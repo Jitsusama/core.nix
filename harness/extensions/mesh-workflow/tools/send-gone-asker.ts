@@ -22,7 +22,9 @@
  *   (mycelium's PROTOCOL.md, a link), as a plain send to such a cell
  *   is (unheard.ts);
  * - its session said its end, or its hypha is sealed: the answer is
- *   refused with what the records say and a way to take.
+ *   refused with what the records say and a way to take, and the cell
+ *   is told to the session as left out, so that an fyi or a finding
+ *   takes that way by itself (unheard.ts).
  */
 
 import { isAddress } from "../../../lib/mesh/address.ts";
@@ -118,6 +120,7 @@ export async function askerWent(
 	if (becameOf(known, now) !== "ended") {
 		return { to, as: to, note: keptSaid(known, now) };
 	}
+	at.leftOut?.([known]);
 	return { to, refused: knownCellSaid(known, now) };
 }
 

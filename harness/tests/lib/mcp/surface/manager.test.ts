@@ -168,8 +168,68 @@ describe("createSurfaceManager", () => {
 		expect(conn.callTool).toHaveBeenCalledWith(
 			"slack_read",
 			{ a: 1 },
-			{ signal: undefined },
+			{ signal: undefined, onlyReads: false },
 		);
+	});
+
+	// What a call is told decides whether it may be asked again after a fault
+	// that may have sent it, so a tool is said to only read on two words, the
+	// server's and the write gate's, and on neither alone.
+	describe("says whether a call only reads", () => {
+		/** What the connection was told of a call of a tool hinted as `hints`. */
+		async function toldOf(
+			hints: McpTool["annotations"],
+			policy?: { writeSignal?(tool: McpTool): boolean },
+			name = "notes_fetch",
+		): Promise<unknown> {
+			const conn = fakeConnection([{ ...tool(name), annotations: hints }]);
+			const m = createSurfaceManager({
+				server,
+				connection: conn,
+				config: () => config(),
+				registry: createFrontEndRegistry({
+					backendOf: defaultBackendOf,
+					defaults: defaultResolved({ writeSignal: () => false }),
+				}),
+				policy,
+			});
+			const descriptor = at((await m.reconcile()).added, 0);
+			await descriptor.execute("id", {}, undefined, undefined, ctx);
+			return at(vi.mocked(conn.callTool).mock.calls, 0)[2];
+		}
+
+		it("where its server says it does", async () => {
+			expect(await toldOf({ readOnlyHint: true })).toMatchObject({
+				onlyReads: true,
+			});
+		});
+
+		it("never where its server says it doesn't, or says nothing", async () => {
+			expect(await toldOf({ readOnlyHint: false })).toMatchObject({
+				onlyReads: false,
+			});
+			expect(await toldOf({})).toMatchObject({ onlyReads: false });
+			expect(await toldOf(undefined)).toMatchObject({ onlyReads: false });
+		});
+
+		// With no policy the default write signal takes a read-only hint as
+		// final, so asked alone it would be the server's word said twice.
+		it("never on its server's word alone where its name says it writes", async () => {
+			for (const policy of [undefined, {}]) {
+				expect(
+					await toldOf({ readOnlyHint: true }, policy, "notes_delete"),
+				).toMatchObject({ onlyReads: false });
+			}
+		});
+
+		it("never where the server's policy calls it a write", async () => {
+			expect(
+				await toldOf({ readOnlyHint: true }, { writeSignal: () => true }),
+			).toMatchObject({ onlyReads: false });
+			expect(
+				await toldOf({ readOnlyHint: true }, { writeSignal: () => false }),
+			).toMatchObject({ onlyReads: true });
+		});
 	});
 
 	it("caps an oversized result through dispatch, regardless of shaper", async () => {
@@ -315,6 +375,23 @@ describe("createSurfaceManager", () => {
 			.reduce((sum, b) => sum + Buffer.byteLength(b.text, "utf-8"), 0);
 		expect(totalBytes).toBeLessThanOrEqual(500);
 		fs.rmSync(storageDir, { recursive: true, force: true });
+	});
+
+	it("hands a tool run by name its call's stop, as one called directly", async () => {
+		const conn = fakeConnection([tool("observe_query")]);
+		const m = manager(conn, () => config({ progressive: ["observe"] }));
+		const runTool = at((await m.reconcile()).progressiveHelpers, 2);
+		const stop = new AbortController();
+		await runTool.execute(
+			"id",
+			{ name: "observe_query", arguments: {} },
+			stop.signal,
+			undefined,
+			ctx,
+		);
+		expect(at(vi.mocked(conn.callTool).mock.calls, 0)[2]).toMatchObject({
+			signal: stop.signal,
+		});
 	});
 
 	it("throws from execute when the call errors", async () => {

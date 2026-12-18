@@ -92,6 +92,7 @@ modules/quickshell/WaitingAfar.js
 modules/quickshell/WaitingOnYou.qml
 modules/quickshell/WaitingRises.js
 modules/quickshell/WaitingTurned.js
+modules/quickshell/WaitingAsked.js
 modules/quickshell/ForYouHolds.qml
 modules/quickshell/Away.qml
 modules/quickshell/Knock.js ?
@@ -202,6 +203,7 @@ harness/lib/internal/session/word-came-in.ts
 harness/lib/internal/session/held-review.ts
 harness/lib/internal/secrets/ask-home.ts ?
 harness/lib/guardian/wanted.ts
+harness/lib/guardian/typed-yes.ts
 harness/lib/guardian/kept-rows.ts
 harness/lib/guardian/typed-lines.ts
 harness/lib/ui/panel/panel-said.ts

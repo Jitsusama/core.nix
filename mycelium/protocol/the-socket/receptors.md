@@ -1886,12 +1886,17 @@ is taken only as that machine answers an ask of it without saying so:
 it is asked again ten to fifteen minutes after it last said so, and
 at once as another cell comes to sense the unit, as it answers again
 after asks of it failed and as a new link reaches it, and the sense
-stays refused all the while. A node keeps each unit a cell is
-refused so through a start, in `sensed/shut.json` beside its
+stays refused all the while. A cell that goes and comes back, as its
+session starts again, is refused as it was and that machine asked at
+once: the unit stays named as refused for an hour after a cell was
+last refused it, and a cell held more loosely than it was shut at
+senses it all along. A node keeps each unit so named
+through a start, in `sensed/shut.json` beside its
 receptors' folder, for its account alone: who shut it, at which fence
 and to how strict a cell, written as that moves and not waited on to
 its disk. One that starts over the file refuses as the node before it
-did and asks that machine at once; one that starts over none, as
+did, the hour counted from its start, and asks that machine at once;
+one that starts over none, as
 after its machine fell over mid-writing, takes such a sense anew and
 refuses it once more as that machine says so again. A unit kept
 under a machine other than the one that made this node's is

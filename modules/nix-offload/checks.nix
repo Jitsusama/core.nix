@@ -528,6 +528,115 @@ onLinux {
       touch $out
     '';
 
+  # What `nix-offload there` built on a lent builder comes back by root,
+  # so Nix here trusts no key a builder signs with. Read: root's door is
+  # where the program asks, opened by the lender's account alone, one
+  # unit an asking that a switch leaves running, through the daemon with
+  # the settings the copier reads, and only where root has lines to vouch
+  # by; with no key named Nix trusts none and the file `there` reads is
+  # written empty, so one a switch left can't keep the account copying.
+  # Run: the door's own command with the machine's Nix, between two
+  # stores, takes a path nothing signed that a checked copy refuses, over
+  # the settings' own link and held to the host key root vouches for, and
+  # refuses a builder root doesn't vouch for before its ssh starts
+  # (tests/ says each case). The real units, as the account, are the VM
+  # test's (tests/vm/admin/offload-lines-vm-test.py).
+  nix-offload-root-brings-back-what-was-built =
+    let
+      machine =
+        settings:
+        (bareNixos [
+          self.nixosModules.nix-offload
+          {
+            users.users.someone = {
+              isNormalUser = true;
+              group = "users";
+            };
+            jitsusama.nix-offload = {
+              account = "someone";
+            }
+            // settings;
+          }
+        ]).config;
+      lines = {
+        project = "a-lab";
+        prefix = "a-builder-";
+        zones = [ "a-zone" ];
+        startupScript = pkgs.writeText "startup-script" "echo a builder\n";
+        images = [ "https://compute.example/images/a-" ];
+        lent = [
+          {
+            uri = "ssh-ng://hook@nix-offload?compress=true";
+            folder = "/run/nix-offload";
+          }
+        ];
+      };
+      lined = machine { inherit lines; };
+      keyed = machine {
+        inherit lines;
+        builderKeys = [ "builders-1:AAAA" ];
+      };
+      bare = machine { };
+      socket = lined.systemd.sockets.nix-offload-bring.socketConfig;
+      door = lined.systemd.services."nix-offload-bring@";
+      started = door.serviceConfig.ExecStart;
+      # Where the program asks, line by line, since a regex's `.` may not
+      # cross a line.
+      asked = lib.concatMap (
+        line:
+        let
+          found = builtins.match "pub const SOCKET: &str = \"(.+)\";" line;
+        in
+        if found == null then [ ] else found
+      ) (lib.splitString "\n" (builtins.readFile ./offload/src/bring.rs));
+      # Read, not built: the settings name gcloud's store path, which the
+      # run needs nothing of.
+      settings = pkgs.writeText "lines.json" (
+        builtins.unsafeDiscardStringContext lined.environment.etc."nix-offload/lines.json".text
+      );
+      wired =
+        holds "nix-offload-root-brings-back-is-wired"
+          (
+            "root's door for what a lent builder built isn't where the program asks, or isn't the "
+            + "lender's account's alone, one unit an asking, root's, through the daemon with the "
+            + "copier's settings, left running by a switch; or it stands on a machine with no lines to "
+            + "vouch by; or a machine naming no builder's key still trusts one, or leaves the file "
+            + "`there` reads as a switch found it."
+          )
+          (
+            asked == [ socket.ListenStream ]
+            && socket.Accept
+            && socket.SocketUser == "someone"
+            && socket.SocketMode == "0600"
+            && !(door.serviceConfig ? User)
+            && !door.restartIfChanged
+            && door.serviceConfig.StandardInput == "socket"
+            && door.environment.NIX_REMOTE == "daemon"
+            && door.environment.NIX_SSHOPTS == lined.systemd.services.nix-daemon.environment.NIX_SSHOPTS
+            && lib.hasSuffix " bring --config /etc/nix-offload/lines.json" started
+            && !(bare.systemd.sockets ? nix-offload-bring)
+            && !(bare.systemd.services ? "nix-offload-bring@")
+            && !(lined.nix.settings ? extra-trusted-public-keys)
+            && lib.elem "f+ /run/nix-offload/builder-keys 0644 root root -" lined.systemd.tmpfiles.rules
+            && keyed.nix.settings.extra-trusted-public-keys == [ "builders-1:AAAA" ]
+            && lib.elem "f+ /run/nix-offload/builder-keys 0644 root root - builders-1:AAAA" keyed.systemd.tmpfiles.rules
+          );
+    in
+    # Kept in Nix because it only joins the door's start, the machine's
+    # settings and the held check; the run itself is its own script.
+    pkgs.runCommandLocal "nix-offload-root-brings-back-what-was-built"
+      {
+        nativeBuildInputs = [ lined.nix.package ];
+      }
+      ''
+        test -e ${wired}
+        ${lib.getExe pkgs.bash} ${./tests/root-brings-back-what-a-builder-built.sh} \
+          ${lib.getExe' pkgs.systemd "systemd-socket-activate"} \
+          ${lib.getExe pkgs.socat} ${lib.getExe pkgs.jq} ${settings} \
+          ${started}
+        touch $out
+      '';
+
   # clippy finds nothing in nix-offload, its tests included.
   nix-offload-passes-clippy = passesClippy "nix-offload-passes-clippy" (
     pkgs.callPackage ./offload/package.nix { }

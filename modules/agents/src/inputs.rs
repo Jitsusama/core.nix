@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::answered::{self, Answer, Waiting};
 use crate::arranged_from::{ArrangedFrom, Unmoved};
 use crate::arrangement::{self, Arrangement, Desk};
+use crate::called::Called;
 use crate::carried::Carried;
 use crate::cell_spend;
 use crate::cells;
@@ -377,6 +378,12 @@ struct LandedMade {
     /// leaving the day it asks for does (landed.rs's `turns`), to the
     /// minute Landed is weighed in, or none while none is to.
     due: Option<i64>,
+    /// How many times the talks had moved as those Joel's words on
+    /// landings were sent as last read as `said`.
+    talks: u64,
+    /// The talk each line fed back was sent as (`Inputs::fed_talks`),
+    /// all a landing reads of the talks.
+    said: Vec<Option<Talk>>,
 }
 
 impl LandedMade {
@@ -402,6 +409,21 @@ impl LandedMade {
         }
         same
     }
+
+    /// Whether the talks Joel's words on landings were sent as read as
+    /// they did when these were made. The talks move by much that is
+    /// no word of his on a landing, so those are folded and compared
+    /// only once the talks moved, and not again until they move anew.
+    fn told_by(&mut self, inputs: &Inputs) -> bool {
+        if self.talks == inputs.talks.taken() {
+            return true;
+        }
+        let same = inputs.fed_talks() == self.said;
+        if same {
+            self.talks = inputs.talks.taken();
+        }
+        same
+    }
 }
 
 /// Each quest's id and title as the node's quest records give them.
@@ -411,26 +433,77 @@ fn titles(quests: &Held) -> impl Iterator<Item = (&str, &str)> {
         .filter_map(|(_, one)| Some((one["id"].as_str()?, one["title"].as_str()?)))
 }
 
-/// All that Landed's records are made from but the quests' titles and
-/// the clock, which `LandedMade` weighs: how many times each source
-/// they read moved, and of what moves with every session, only what a
-/// landing says of its session. Making them all again whenever any
-/// session's step moved was over a third of the agents daemon's work
-/// while it kept 49% of a core busy (perf, 2026-11-16).
-#[derive(PartialEq)]
+/// All that Landed's records are made from but the quests' titles,
+/// the talks and the clock, which `LandedMade` weighs: how many times
+/// each source they read moved, and of what moves with every session,
+/// only what a landing says of its session. Making them all again
+/// whenever any session's step moved was over a third of the agents
+/// daemon's work while it kept 49% of a core busy (perf, 2026-11-16).
 struct LandedFrom {
     landings: u64,
     seen: u64,
-    /// Read only while Joel's words were sent on a landing, else none.
-    talks: u64,
     /// How many landings were fed back, which stands for them only while
     /// one is never replaced or taken back: anything that does needs a
     /// count of its moves, as the sources above have.
     fed_back: usize,
     read: Reading,
     carried: Carried,
+    /// How many times what a machine is called moved, which a
+    /// landing's drawer says.
+    renamed: u64,
     /// Each running or parked session's address, title, id and landings.
     live: Vec<(String, String, String, Value)>,
+}
+
+impl LandedFrom {
+    /// What Landed's records are made from as `inputs` and the
+    /// sessions `live` now read.
+    fn of(inputs: &Inputs, live: &[Session]) -> Self {
+        let said = |one: &Session| {
+            let (address, id) = (one.address().to_owned(), one.id().to_owned());
+            (address, one.named().0, id, landings_of(*one).clone())
+        };
+        Self {
+            landings: inputs.landings.taken(),
+            seen: inputs.seen.moved(),
+            fed_back: inputs.fed_back.len(),
+            read: inputs.read.clone(),
+            carried: inputs.carried.clone(),
+            renamed: inputs.measured.renamed(),
+            live: live.iter().map(said).collect(),
+        }
+    }
+
+    /// Whether `inputs` and the sessions `live` read as these were
+    /// made from ([`Self::of`]), each held against them where it lies.
+    /// Asked at every making, where copying them out to be compared
+    /// was the sessions' part alone 33 of the daemon's 1,127 samples
+    /// on the laptop (perf, 2026-12-18); only a making of Landed's
+    /// records copies them now.
+    fn reads(&self, inputs: &Inputs, live: &[Session]) -> bool {
+        let same =
+            |((address, title, id, landings), one): (&(String, String, String, Value), _)| {
+                let one: Session = one;
+                address == one.address()
+                    && id == one.id()
+                    && landings == landings_of(one)
+                    && *title == one.named().0
+            };
+        self.landings == inputs.landings.taken()
+            && self.seen == inputs.seen.moved()
+            && self.fed_back == inputs.fed_back.len()
+            && self.read == inputs.read
+            && self.carried == inputs.carried
+            && self.renamed == inputs.measured.renamed()
+            && self.live.len() == live.len()
+            && self.live.iter().zip(live.iter().copied()).all(same)
+    }
+}
+
+/// What a session's presence says it landed, null where it says none.
+fn landings_of(one: Session<'_>) -> &Value {
+    one.presence()
+        .map_or(&Value::Null, |presence| &presence["landings"])
 }
 
 impl Inputs {
@@ -731,6 +804,13 @@ impl Inputs {
             .find_map(|(_, one)| one["machine"].as_str().filter(|name| !name.is_empty()))
     }
 
+    /// What each machine the node lists is said as (called.rs): read
+    /// of every machine at once, since a name is short only where it
+    /// names one of them.
+    pub fn called(&self) -> Called {
+        self.measured.called()
+    }
+
     /// Every session there is to reopen, by the sessions running or
     /// parked here now, each worded as its row says it, with Sessions to
     /// Reopen's own record last while any is. One pi's host runs
@@ -784,10 +864,13 @@ impl Inputs {
         let returns = crate::returning::said(self.sessions.records().map(|(_, one)| one));
         crate::returning::passed_said(&returns.let_go(&mut offered));
         let there = |folder: &str| std::path::Path::new(folder).is_dir();
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let wording = reopen::Wording {
             words: &self.words,
             home: &self.home,
             there: &there,
+            called: &called,
         };
         let place = reopen::worded(&mut offered, &wording);
         returns.laid(&mut offered, &self.words.to_reopen);
@@ -844,7 +927,10 @@ impl Inputs {
                 .as_str()
                 .or_else(move || presence["quest"].as_str())
         };
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let shown = recent::Shown {
+            called: &called,
             addresses: live.iter().map(|one| one.address()).chain(listed).collect(),
             quests: live
                 .iter()
@@ -890,45 +976,21 @@ impl Inputs {
             .map(|(_, one)| Session(one))
             .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
             .collect();
-        let from = LandedFrom {
-            landings: self.landings.taken(),
-            seen: self.seen.moved(),
-            talks: if self.fed_back.is_empty() {
-                0
-            } else {
-                self.talks.taken()
-            },
-            fed_back: self.fed_back.len(),
-            read: self.read.clone(),
-            carried: self.carried.clone(),
-            live: live
-                .iter()
-                .map(|one| {
-                    let landings = one
-                        .presence()
-                        .map_or(Value::Null, |presence| presence["landings"].clone());
-                    (
-                        one.address().to_owned(),
-                        one.named().0,
-                        one.id().to_owned(),
-                        landings,
-                    )
-                })
-                .collect(),
-        };
         let mut made = self
             .landed_made
             .0
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         if let Some(made) = made.as_mut()
-            && made.from == from
+            && made.from.reads(self, &live)
             && made.stands_at(now)
             && made.titled_by(&self.quests)
+            && made.told_by(self)
         {
             return (Arc::clone(&made.records), Arc::clone(&made.held));
         }
-        let (records, held) = self.landed_from(&live, now);
+        let said = self.fed_talks();
+        let (records, held) = self.landed_from(&live, &said, now);
         let (records, held) = (Arc::new(records), Arc::new(held));
         // A live session's own landings leave the day as the node's do.
         let carried = live
@@ -945,7 +1007,9 @@ impl Inputs {
             .min()
             .map(|turn| turn.saturating_add(59_999).div_euclid(60_000) * 60_000);
         *made = Some(LandedMade {
-            from,
+            from: LandedFrom::of(self, &live),
+            talks: self.talks.taken(),
+            said,
             quests: self.quests.taken(),
             titles: titles(&self.quests)
                 .map(|(id, title)| (id.to_owned(), title.to_owned()))
@@ -1030,7 +1094,37 @@ impl Inputs {
         ))
     }
 
-    fn landed_from(&self, live: &[Session], now: i64) -> (Vec<Value>, HashSet<String>) {
+    /// The talk each line kept of Joel's words on a landing was sent
+    /// as, folded, in the lines' order, and none where no talk held
+    /// has its id: all a landing reads of the talks (feedback.rs's
+    /// `told`). Of two talks held with one id the later stands.
+    fn fed_talks(&self) -> Vec<Option<Talk>> {
+        let mut said = vec![None; self.fed_back.len()];
+        if said.is_empty() {
+            return said;
+        }
+        for (_, one) in self.talks.records() {
+            let id = one["id"].as_str().unwrap_or("");
+            let sent = |line: &Value| line["sent"].as_str().unwrap_or("") == id;
+            let mut folded = None;
+            for (_, said) in self
+                .fed_back
+                .iter()
+                .zip(&mut said)
+                .filter(|(line, _)| sent(line))
+            {
+                *said = Some(folded.get_or_insert_with(|| talks::folded(one)).clone());
+            }
+        }
+        said
+    }
+
+    fn landed_from(
+        &self,
+        live: &[Session],
+        said: &[Option<Talk>],
+        now: i64,
+    ) -> (Vec<Value>, HashSet<String>) {
         let (mut records, held) = landed::landed(
             self.landings
                 .records()
@@ -1042,13 +1136,14 @@ impl Inputs {
         );
         landed::waiting_for_switch(&mut records, &self.carried);
         let titles = self.quest_titles();
-        landed::drawn(&mut records, &self.words, &titles, &self.carried);
+        let machines = self.called();
+        let called = |name: &str| machines.said(name).to_owned();
+        landed::drawn(&mut records, (&self.words, &called), &titles, &self.carried);
         if !self.fed_back.is_empty() {
-            let talks: HashMap<String, Talk> = self
-                .talks
-                .records()
-                .map(|(_, one)| talks::folded(one))
-                .map(|talk| (talk.id.clone(), talk))
+            let talks: HashMap<String, Talk> = said
+                .iter()
+                .flatten()
+                .map(|talk| (talk.id.clone(), talk.clone()))
                 .collect();
             feedback::told(&mut records, &self.fed_back, &talks, &self.words);
         }
@@ -1446,6 +1541,10 @@ impl Inputs {
         let by_lead = shape::by_lead(self.teams.records().map(|(_, team)| team));
         let shaped = |id: &str| by_lead.get(id).copied();
         let put_off = |one: Session| self.off(one, now_ms);
+        // Read of the machines when a row first says one: a row of a
+        // session here says none (row.rs's `noted`).
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let known = Known {
             joel_can: &joel_can,
             jobs: &jobs,
@@ -1459,6 +1558,7 @@ impl Inputs {
             put_off: &put_off,
             map: self.map.as_deref(),
             home: self.home(),
+            called: &called,
         };
         read(&known)
     }
@@ -1518,6 +1618,9 @@ impl Inputs {
         let trusted = OnceCell::new();
         let quiet =
             |id: &str| (trusted.get_or_init(|| cell_spend::quiet_of(self, now_ms))).contains(id);
+        // Read of the machines when a drawer first says one.
+        let machines = OnceCell::new();
+        let said_as = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let drawn = drawer::Known {
             needs: &needs,
             spend: self.spend.as_ref(),
@@ -1526,6 +1629,7 @@ impl Inputs {
             today: &today,
             now_ms,
             quiet: &quiet,
+            called: &said_as,
         };
         let called = |name: &str| session::called(sessions, name);
         sessions
@@ -1637,7 +1741,16 @@ mod tests {
         );
         inputs.sessions.took(&sessions(&json!("skiff")));
         assert_eq!(inputs.home(), Some("skiff"), "the one here names it");
+        // Its node calls tern petrel: the row of the one there says so,
+        // and what it asks still names the machine whole.
+        inputs.measured.machines.took(&json!({"records": [
+            {"key": "machine:tern", "name": "tern", "declared": {"called": "petrel"}}]}));
         let served = served(&inputs);
+        assert_eq!(
+            served.get("row:agents:A").expect("its row")["row"]["held"]["note"],
+            "on petrel",
+            "the row of a session elsewhere says its machine as its node calls it"
+        );
         let carries = |address: &str| -> Vec<Value> {
             served
                 .get(&format!("row:agents:{address}"))
@@ -2063,6 +2176,24 @@ mod tests {
         );
         inputs.carried = Carried::of(&[1]);
         remade(&mut was, &inputs, "what the system carries");
+        // A landing's drawer said its machine's whole name for as long
+        // as nothing else of Landed moved, where the node said what the
+        // machine is called after its first landing was heard.
+        let tern = |called: &str| {
+            json!({"records": [{"key": "machine:tern", "name": "tern",
+                "declared": {"called": called}}]})
+        };
+        let hear = |inputs: &mut Inputs, called: &str| {
+            let told = crate::measured::Told::Machines(tern(called));
+            inputs.measured.hear(told, std::time::Instant::now());
+        };
+        hear(&mut inputs, "petrel");
+        remade(&mut was, &inputs, "what a machine is called");
+        hear(&mut inputs, "petrel");
+        assert!(
+            Arc::ptr_eq(&was, &inputs.landed_at(now).0),
+            "a machine told again as it was called, yet the landings were made again"
+        );
         // Each step says the whole presence, which a change replaces, so
         // only the one field it names moves; titled by its quest, the
         // session's title doesn't follow its address.
@@ -2105,6 +2236,53 @@ mod tests {
             .talks
             .took(&json!({"changed": [{"key": "talk:t-1", "id": "t-1", "stage": "read"}]}));
         remade(&mut was, &inputs, "a talk, with something fed back");
+    }
+
+    // A landing reads, of all the talks, only those Joel's words on it
+    // were sent as, and one line of his fed back is kept for good.
+    #[test]
+    fn landed_is_made_again_by_no_talk_but_one_joels_words_on_a_landing_were_sent_as() {
+        let mut inputs = inputs();
+        inputs.landings.took(&json!({"records": [
+            {"key": "landing:s:o#1", "session": "s", "ref": "o#1",
+             "at": "2026-11-11T01:00:00Z", "what": "One"}]}));
+        inputs
+            .fed_back
+            .push(json!({"at": 7, "by": "talk", "sent": "talk-7",
+            "landing": "landed:agents:s o#1 2026-11-11T01:00:00Z", "words": "too dim"}));
+        let talk = |id: &str, stage: &str| {
+            json!({"changed": [{"key": format!("talk:S:{id}"), "id": id,
+                "lines": [{"stage": stage, "text": "too dim"}]}]})
+        };
+        let now = 1_763_000_000_000;
+        let stage = |made: &Arc<Vec<Value>>| {
+            let landing = made.iter().find(|one| one["kind"] == "landed");
+            landing.map(|one| one["landed"]["said"][0]["stage"].clone())
+        };
+        inputs.talks.took(&talk("talk-7", "delivered"));
+        let first = inputs.landed_at(now).0;
+        inputs.talks.took(&talk("talk-8", "delivered"));
+        let other = inputs.landed_at(now).0;
+        inputs.talks.took(&talk("talk-8", "read"));
+        let again = inputs.landed_at(now).0;
+        assert!(
+            Arc::ptr_eq(&first, &other) && Arc::ptr_eq(&first, &again),
+            "a talk no word of his on a landing was sent as moved, yet they were made again"
+        );
+        inputs.talks.took(&talk("talk-7", "read"));
+        let read = inputs.landed_at(now).0;
+        assert_eq!(
+            (Arc::ptr_eq(&first, &read), stage(&first), stage(&read)),
+            (false, Some(json!("delivered")), Some(json!("read"))),
+            "the talk his words were sent as was read, which the landing says"
+        );
+        inputs.talks.took(&json!({"gone": ["talk:S:talk-7"]}));
+        let gone = inputs.landed_at(now).0;
+        assert_eq!(
+            (Arc::ptr_eq(&read, &gone), stage(&gone)),
+            (false, Some(json!("sent"))),
+            "the talk his words were sent as is held no longer, which the landing says"
+        );
     }
 
     #[test]

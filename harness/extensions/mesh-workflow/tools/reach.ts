@@ -24,7 +24,7 @@ import type { Presence } from "../../../lib/mesh/presence.ts";
 import type { Reader } from "../../../lib/mesh/thread.ts";
 import { type Refusal, refusedNotes } from "../refusals.ts";
 import type { Local } from "./local.ts";
-import { wantingOf } from "./said.ts";
+import { answered, wantSaid } from "./said.ts";
 import { knownCell } from "./unheard.ts";
 
 /**
@@ -186,9 +186,9 @@ export function reach(
 			return [];
 		}
 		if (one.wants) {
-			return [
-				`${address} (${wantingOf(one.wants)} since ${clock({ at: one.wants.since })})`,
-			];
+			// Its person has answered: it waits on them no longer.
+			if (answered(one.wants)) return [];
+			return [`${address} (${wantSaid(one.wants, (at) => clock({ at }))})`];
 		}
 		// A stub of a session past another link says no want, only that it
 		// waits, so it is named with nothing of what it waits for.

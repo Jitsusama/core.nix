@@ -27,6 +27,8 @@ use crate::carry::kept::Kept;
 use crate::carry::{PI_CARRY, shown};
 use crate::wire::{Settled, SettledScratch, SettledTree, TreeDid};
 
+mod landed;
+
 /// The most characters of why a carry is kept for good that its
 /// refusal quotes, the mark of a cut being one more: with them, and
 /// a machine's name at its longest said twice, the refusal says its
@@ -56,6 +58,16 @@ fn cut(why: &str, most: usize) -> String {
         Some((at, _)) => format!("{}…", &why[..at]),
         None => why,
     }
+}
+
+/// Why `carry`'s trees stay for good, `why` quoted, in words for
+/// whoever asked them let go.
+fn for_good(carry: &Kept, why: &str) -> String {
+    let here = carry.said("from");
+    format!(
+        "{here} keeps that carry's trees for good ({why}); they stay until that session, \
+         carried back to {here}, lets them go there itself"
+    )
 }
 
 /// What `pi-carry settle` wrote, read for its asker.
@@ -183,40 +195,14 @@ impl Settler {
         unread: &mut usize,
     ) -> Result<Settled, String> {
         let here = carry.said("from");
-        let for_good = |why: String| {
-            format!(
-                "{here} keeps that carry's trees for good ({why}); they stay until that \
-                 session, carried back to {here}, lets them go there itself"
-            )
-        };
-        let settled = self.settled().map_err(|error| {
-            format!(
-                "{here} can't read what settling its carries came to ({error}), so it settles \
-                 none as asked; ask again"
-            )
-        })?;
-        let before = settled.get(&carry.id);
-        if let Some(kept) = before.filter(|said| said["did"] == "kept" && said["again"] != true) {
-            let why = kept["why"].as_str().unwrap_or("it said not why");
-            return Err(for_good(cut(why, MOST_KEPT)));
-        }
-        let back = self.back.lock().unwrap_or_else(PoisonError::into_inner);
-        if back.contains(&carry.id) {
-            return Err(for_good(format!("its session came back to {here}")));
-        }
-        drop(back);
-        if !self.settling().insert(carry.id.clone()) {
-            return Err(format!(
-                "{here} is settling that carry now, or lost a settling's answer and asks it \
-                 again once its node starts afresh; ask again in a minute"
-            ));
-        }
+        let before = self.begins(carry)?;
+        let before = before.as_ref();
         let asked = match self.run(carry, tree) {
             Ran::Unnamed(why) => {
                 if tree.is_none() {
                     self.keep_asked(carry, &Outcome::Kept(why.clone()));
                 }
-                Err(for_good(cut(&why, MOST_KEPT)))
+                Err(for_good(carry, &cut(&why, MOST_KEPT)))
             }
             Ran::NotRun(error) => Err(format!(
                 "{here}'s {PI_CARRY} didn't run ({error}), so nothing was let go; ask again \
@@ -249,6 +235,43 @@ impl Settler {
         // is there to read before another settling of the carry begins.
         self.settling().remove(&carry.id);
         asked
+    }
+
+    /// Holds `carry` for a settling asked now, and answers the line
+    /// the day's settling keeps of it, where it keeps one. Whoever is
+    /// answered a hold lets it go as the settling ends.
+    ///
+    /// # Errors
+    ///
+    /// In words for the asker: where what settling came to can't be
+    /// read, the carry is kept for good, or a settling of it is
+    /// under way.
+    fn begins(&self, carry: &Kept) -> Result<Option<Value>, String> {
+        let here = carry.said("from");
+        let settled = self.settled().map_err(|error| {
+            format!(
+                "{here} can't read what settling its carries came to ({error}), so it settles \
+                 none as asked; ask again"
+            )
+        })?;
+        let before = settled.get(&carry.id);
+        if let Some(kept) = before.filter(|said| said["did"] == "kept" && said["again"] != true) {
+            let why = kept["why"].as_str().unwrap_or("it said not why");
+            return Err(for_good(carry, &cut(why, MOST_KEPT)));
+        }
+        let back = self.back.lock().unwrap_or_else(PoisonError::into_inner);
+        if back.contains(&carry.id) {
+            let why = format!("its session came back to {here}");
+            return Err(for_good(carry, &why));
+        }
+        drop(back);
+        if !self.settling().insert(carry.id.clone()) {
+            return Err(format!(
+                "{here} is settling that carry now, or lost a settling's answer and asks it \
+                 again once its node starts afresh; ask again in a minute"
+            ));
+        }
+        Ok(before.cloned())
     }
 
     /// What the asker of `carry`'s settling is answered, `pi-carry`

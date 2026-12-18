@@ -46,6 +46,18 @@ impl<S: Store> Shared<S> {
         let asked = held
             .and_then(|held| self.starts.started(held, &self.machine))
             .and_then(|start| jiff::Timestamp::from_millisecond(start.at).ok());
+        self.present_since(session, asked)
+    }
+
+    /// Whether a session of `session` was present on this machine
+    /// since `asked`, or at any time where that is none, by the
+    /// three readings of [`Self::was_here`]: what each keeps of it
+    /// last said here isn't from before `asked` ([`before`]).
+    pub(in crate::node) fn present_since(
+        &self,
+        session: &str,
+        asked: Option<jiff::Timestamp>,
+    ) -> bool {
         let since = |at: Option<&str>| !before(at, asked);
         let present = (self.store.presences().iter())
             .filter(|one| one.elsewhere.is_none() && one.session == session)

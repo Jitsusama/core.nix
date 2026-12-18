@@ -1,0 +1,12 @@
+# The files a crate's tests read that no commit holds, which red-here
+# makes in its clone before it mutates anything, as a crate's package
+# makes them in its build (its package.nix's postUnpack). Without one,
+# the clone's tests don't build and red-here judges nothing for the crate:
+# on 18 December 2026 that was every crate reading the launcher's words.
+#
+# Each line names the file, from the checkout's top, and then the nix
+# expression of the file put there, read at the top of the clone, so it's
+# made of what the commit holds. A crate whose tests come to read another
+# such file names it here.
+
+modules/quickshell/launcher/words.json (import ./modules/quickshell/launcher/words.nix).file

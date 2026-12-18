@@ -16,6 +16,11 @@
  * said under the count it had, it is the ask it was. Only an ask said
  * from when its file says it stood takes the kept count; one raised
  * anew, or said from another start, counts as it always did.
+ *
+ * The mark of a line written to each is heard the same way, so the
+ * session's log can say where an ask was said with it and no want
+ * bore it (written-to.ts): only what the wants say reaches the
+ * person's machine.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
@@ -37,6 +42,12 @@ export interface KeptRaisings {
 	own(wants: OwnWants): OwnWants;
 	/** `wants` as they are written: each with the count it is said under now. */
 	onto(wants: readonly KeptWant[]): KeptWant[];
+	/**
+	 * Whether the want of `kind`, as it was last said, lacks the mark
+	 * of a line written at `at`. Never where none was heard standing:
+	 * a session with no person says no want at all.
+	 */
+	unsaid(kind: KeptKind, at: string): boolean;
 	/** Stop hearing the wants. */
 	stop(): void;
 }
@@ -56,8 +67,15 @@ export function keptRaisings(
 	read: (session: string) => readonly KeptWant[] | undefined = readCounted,
 ): KeptRaisings {
 	const counts = new Map<string, number>();
+	// When a line was written to each kind, as its want last said it.
+	const marks = new Map<KeptKind, string | undefined>();
 	const stop = onWants(bus, (want) => {
-		if (!isKept(want.kind) || want.said === null) return;
+		if (!isKept(want.kind)) return;
+		if (want.said === null) {
+			marks.delete(want.kind);
+			return;
+		}
+		marks.set(want.kind, want.writtenTo);
 		const raised = want.ask?.raised;
 		if (raised !== undefined) counts.set(nameOf(want.kind, want.said), raised);
 	});
@@ -97,6 +115,11 @@ export function keptRaisings(
 				const raised = counts.get(nameOf(want.kind, want.said));
 				return raised === undefined ? bare : { ...bare, raised };
 			}),
+		unsaid: (kind, at) => {
+			const said = marks.get(kind);
+			const same = said !== undefined && Date.parse(said) === Date.parse(at);
+			return marks.has(kind) && !same;
+		},
 		stop,
 	};
 }

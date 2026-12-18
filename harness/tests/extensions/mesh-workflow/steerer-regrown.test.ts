@@ -35,6 +35,7 @@ const quiet = () => undefined;
 function peer() {
 	const sent: string[] = [];
 	const events = createEventBus();
+	const lives = new Map<string, (() => void)[]>();
 	const state = {
 		peer: { addresses: [ADDRESS], session: SESSION },
 		pausing: { act: quiet, talked: quiet, ahead: quiet },
@@ -44,7 +45,8 @@ function peer() {
 		pi: {
 			sendUserMessage: (text: string) => sent.push(text),
 			sendMessage: quiet,
-			on: quiet,
+			on: (name: string, handler: () => void) =>
+				lives.set(name, [...(lives.get(name) ?? []), handler]),
 			events,
 		},
 		steering: undefined,
@@ -52,7 +54,15 @@ function peer() {
 	};
 	// The steerer is wired against the whole peer state; these are the
 	// parts a machine's word reaches.
-	return { m: state as unknown as MeshState, sent, events };
+	return {
+		m: state as unknown as MeshState,
+		sent,
+		events,
+		/** Every extension's start has finished, as pi says it. */
+		started: () => {
+			for (const handler of lives.get("resources_discover") ?? []) handler();
+		},
+	};
 }
 
 /** An inbox root holding the node's word for the session, as `said`. */
@@ -117,16 +127,20 @@ describe("a node's word that it regrew the session", () => {
 
 describe("the first read of a session's inboxes", () => {
 	it("is said once the look a start makes has ended, and not before", async () => {
+		// No clock moves here: a look that waited on one is never made.
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-		const { m, events } = peer();
+		const { m, events, started } = peer();
 		let heard = 0;
 		onSteersFirstRead(events, SESSION, () => {
 			heard += 1;
 		});
 
 		createSteerer(m).steer(inboxHolding());
-		expect(heard, "as the start is made").toBe(0);
-		await vi.advanceTimersByTimeAsync(3000);
+		for (let turn = 0; turn < 5; turn += 1) {
+			await new Promise((next) => setImmediate(next));
+		}
+		expect(heard, "while its extensions are starting still").toBe(0);
+		started();
 		await vi.waitFor(() => {
 			expect(heard, "once its look has ended").toBe(1);
 		});

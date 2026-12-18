@@ -27,6 +27,7 @@ const TAG: usize = 16;
 /// What a message is, by its `_t`; an event, 1, is what the Apple TV
 /// tells unasked.
 mod said {
+    pub const EVENT: i64 = 1;
     pub const REQUEST: i64 = 2;
     pub const RESPONSE: i64 = 3;
 }
@@ -115,16 +116,62 @@ impl<S: Read + Write> Session<S> {
 
     /// Sends the request `id` carrying `content`, and answers its `_x`.
     fn request(&mut self, id: &str, content: Opack) -> io::Result<i64> {
+        self.message(said::REQUEST, id, content)
+    }
+
+    /// Sends a message of the kind `kind`, `id` carrying `content`, and
+    /// answers its `_x`.
+    fn message(&mut self, kind: i64, id: &str, content: Opack) -> io::Result<i64> {
         let x = self.next;
         self.next += 1;
         let message = Opack::map([
             ("_i", Opack::Text(id.to_owned())),
-            ("_t", Opack::Int(said::REQUEST)),
+            ("_t", Opack::Int(kind)),
             ("_c", content),
             ("_x", Opack::Int(x)),
         ]);
         self.send(E_OPACK, &message.bytes())?;
         Ok(x)
+    }
+
+    /// Tells the Apple TV `id` carrying `content`, as an event, which it
+    /// answers nothing.
+    pub fn tell(&mut self, id: &str, content: Opack) -> io::Result<()> {
+        self.message(said::EVENT, id, content).map(drop)
+    }
+
+    /// What the Apple TV next tells as the event `id`, passing all else,
+    /// or none where it tells none within `within`.
+    pub fn heard(&mut self, id: &str, within: Duration) -> io::Result<Option<Opack>> {
+        let until = Instant::now() + within;
+        for _ in 0..PASSED {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            let (kind, plain) = match self.receive(left) {
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                    ) =>
+                {
+                    return Ok(None);
+                }
+                received => received?,
+            };
+            if kind != E_OPACK || plain.is_empty() {
+                continue;
+            }
+            let message =
+                Opack::read(&plain).ok_or_else(|| unlike("a message that isn't OPACK"))?;
+            let telling = message.get("_t").and_then(Opack::int) == Some(said::EVENT)
+                && message.get("_i").and_then(Opack::text) == Some(id);
+            if telling {
+                return Ok(Some(message.get("_c").cloned().unwrap_or(Opack::Null)));
+            }
+        }
+        Ok(None)
     }
 
     /// Asks `id` with `content`, and answers what the Apple TV's response

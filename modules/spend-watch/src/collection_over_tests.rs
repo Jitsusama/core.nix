@@ -11,8 +11,9 @@ use crate::picture::Picture;
 use crate::time::{DAY, HOUR};
 
 /// One turn of `session` that cost `total` dollars at `at`, on no quest
-/// and rebuilding nothing.
-pub(super) fn turn_of(session: &str, at: f64, total: f64) -> Turn {
+/// and rebuilding nothing. Other files' cases make their turns of it,
+/// so a turn's fields are spelled once.
+pub(crate) fn turn_of(session: &str, at: f64, total: f64) -> Turn {
     Turn {
         session: session.into(),
         at,

@@ -36,13 +36,16 @@ apart from itself:
 - `written.rs`: when the node last saw the person write to a
   session, by its address and its machine, for an act held to their
   line (`typed_within_s`). It is laid for a typed steer the node
-  checked at its own socket and proved the launcher asked, and for
-  no other surface's, once that steer was delivered here or told
+  checked at its own socket and proved the launcher or the portal
+  asked, and for no other surface's, once that steer was delivered
+  here or told
   by its link; for a line a session's own pi said typed where its
   commands are fenced from it; and for the portal's word that their
   keys went to a cell (`keyed.rs`). It is kept in memory alone, one
   time an address, on the clock that never runs back and the time
   of day, the longer age the line's, and bounded as the marks are.
+  One look answers a line's age and the time of day it was seen at,
+  which the record of a run it let keeps.
   Beside each time it keeps how many runs the node began for that
   line of each act whose row counts them (`most_a_line`), gone
   with the line, and kept where the portal's word follows that
@@ -55,8 +58,10 @@ apart from itself:
   the machine declares as `proves_keys`, run by the person's own
   login and still the process that connected, never on a machine no
   person works on, and kept by the address and the machine the node
-  lists the cell under. Which program its asker runs is read as a
-  surface's is (`../asker/surface.rs`), on Linux and on a Mac. The
+  lists the cell under. Its asker is proved the portal by the one
+  proof its word of the surface is taken by too
+  (`../asker/surface/portal.rs`), on Linux and on a Mac, and each
+  cause that fails is refused in this word's own sentence. The
   proof holds against habit and mistake alone. Its cases are in
   `../tests/acted/keyed.rs` and the folder beside it.
 

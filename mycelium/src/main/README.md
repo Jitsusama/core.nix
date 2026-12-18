@@ -46,6 +46,10 @@ than fewer, longer ones.
   root's commands set under headings that name what each set holds,
   and the help a command typed with none of those under it prints,
   bare `mycelium` among them.
+- `helped_json.rs`: a command's help as a program reads it, the
+  terminal kit's `help/1` on one line, made from what each command
+  declares to clap and answered where a line that asks for help says
+  `--format json`, `--format jsonl` or `--json`.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `hyphae_asked.rs`: what is asked of the quests a node holds by the

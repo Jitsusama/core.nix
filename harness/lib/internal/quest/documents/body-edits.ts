@@ -106,7 +106,7 @@ export function setCheckbox(
 }
 
 /** An item's text without the number it is listed by, as `7. `. */
-const ITEM_NUMBER = /^(\d+[a-z]?)[.)]\s+/;
+const ITEM_NUMBER = /^(\d+[a-z]?)[.)]\s+/i;
 
 /**
  * Whether a document numbers its own items, as `7. Write the tests`.
@@ -221,6 +221,26 @@ export interface OutlineItem {
 	 * items itself.
 	 */
 	readonly position?: number;
+}
+
+/**
+ * How an outline's `item` is named to whoever must act on it: the
+ * number `tick` and `show` find it by, which is the one its document
+ * lists it by or else its position, and its words as they read,
+ * without that number. An unnumbered item of a document that numbers
+ * others has no number, as {@link OutlineItem.position} says.
+ */
+export function itemNamed(item: OutlineItem): {
+	number?: string;
+	words: string;
+} {
+	const read = plain(item.text).trim().replace(/\s+/g, " ");
+	const number =
+		ITEM_NUMBER.exec(read)?.[1]?.toLowerCase() ?? item.position?.toString();
+	return {
+		...(number === undefined ? {} : { number }),
+		words: read.replace(ITEM_NUMBER, ""),
+	};
 }
 
 /** One `##` section, as an outline lists it. */

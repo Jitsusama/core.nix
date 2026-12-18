@@ -168,7 +168,7 @@ pub fn place(survey: &Survey) -> Made {
     rows.extend(disk(survey, &whole));
     rows.extend(rest(survey, &whole));
     let node = named(survey.spoken, "node");
-    rows.extend(node_cost::part(survey.spoken, &whole.reached, node));
+    rows.extend(node_cost::part(survey, &whole.reached, node));
     let rows = rows.into_iter().map(Row::made).collect();
     page::headed(PLACE, &glance_of(survey, &whole), rows)
 }
@@ -193,7 +193,7 @@ fn named(spoken: &Spoken, id: &str) -> Row {
 /// The machines that take the most of something, each a figure under the
 /// part that sums it, by what `taken` says of it and ordered by `weight`.
 fn most<W: PartialOrd + Default>(
-    whole: &Whole<'_>,
+    (survey, whole): (&Survey, &Whole<'_>),
     parent: &str,
     weight: impl Fn(&Value) -> Option<W>,
     taken: impl Fn(&Value) -> Option<(String, f64)>,
@@ -216,10 +216,15 @@ fn most<W: PartialOrd + Default>(
         .take(MOST_NAMED)
         .filter_map(|(_, machine)| {
             let (value, share) = taken(machine)?;
+            // Keyed by its whole name and said as its node calls it.
             let name = survey::name_of(machine);
             let id = format!("{parent}:machine:{name}");
-            let row = figure(PLACE, &id, name, &value).under(&key);
-            Some(row.with("graph", page::bar(share)))
+            let row = figure(PLACE, &id, survey.called(name), &value).under(&key);
+            let found = survey.found_by(name).map(Value::from);
+            Some(
+                row.with("graph", page::bar(share))
+                    .with_some("keywords", found),
+            )
         })
         .collect()
 }
@@ -243,7 +248,12 @@ fn processors(survey: &Survey, whole: &Whole) -> Vec<Row> {
         Some((said["said"].as_str()?.to_owned(), survey::busy(machine)?))
     };
     let mut rows = vec![row];
-    rows.extend(most(whole, "processors", survey::busy_cores, taken));
+    rows.extend(most(
+        (survey, whole),
+        "processors",
+        survey::busy_cores,
+        taken,
+    ));
     rows
 }
 
@@ -269,7 +279,7 @@ fn memory(survey: &Survey, whole: &Whole) -> Vec<Row> {
     let used = |machine: &Value| Some(survey::memory(machine)?.0);
     let taken = |machine: &Value| Some(of_bytes(spoken, survey::memory(machine)?));
     let mut rows = vec![row];
-    rows.extend(most(whole, "memory", used, taken));
+    rows.extend(most((survey, whole), "memory", used, taken));
     rows
 }
 
@@ -314,7 +324,7 @@ fn disk(survey: &Survey, whole: &Whole) -> Vec<Row> {
     };
     let taken = |machine: &Value| disk_of(spoken, machine);
     let mut rows = vec![row];
-    rows.extend(most(whole, "disk", fullness, taken));
+    rows.extend(most((survey, whole), "disk", fullness, taken));
     rows
 }
 
@@ -374,18 +384,26 @@ fn rest(survey: &Survey, whole: &Whole) -> Vec<Row> {
     ]
 }
 
-/// A machine's row in a list of what each takes.
-pub(crate) fn taking(spoken: &Spoken, place: &str, machine: &Value, side: Vec<Value>) -> Row {
+/// A machine's row in a list of what each takes, said as its node
+/// calls it and still found by its whole name.
+pub(crate) fn taking(survey: &Survey, place: &str, machine: &Value, side: Vec<Value>) -> Row {
+    let spoken = survey.spoken;
     let name = survey::name_of(machine);
     let to = ready::named(&["machine", name]);
-    Row::new(place, &format!("machine:{name}"), "machine", name)
-        .with("thing", format!("machine:{name}"))
-        .marked(
-            spoken.glyph("agents:machines").unwrap_or_default(),
-            page::MACHINE,
-        )
-        .side(side)
-        .acts(vec![page::step_to(&to)])
+    Row::new(
+        place,
+        &format!("machine:{name}"),
+        "machine",
+        survey.called(name),
+    )
+    .with("thing", format!("machine:{name}"))
+    .with_some("keywords", survey.found_by(name).map(Value::from))
+    .marked(
+        spoken.glyph("agents:machines").unwrap_or_default(),
+        page::MACHINE,
+    )
+    .side(side)
+    .acts(vec![page::step_to(&to)])
 }
 
 /// What each machine takes (`footprint/machines`): every machine the
@@ -419,7 +437,7 @@ pub fn machines(survey: &Survey) -> Made {
             ];
             let bar = survey::busy(machine).unwrap_or(0.0);
             let side = side.into_iter().flatten().collect();
-            let row = taking(spoken, &place, machine, side);
+            let row = taking(survey, &place, machine, side);
             row.with("graph", page::bar(bar)).made()
         })
         .collect();
@@ -472,7 +490,7 @@ pub fn holds(survey: &Survey) -> Made {
             let uses = crate::machine_uses::DiskUses::said(machine);
             let most = uses.and_then(|uses| uses.most(spoken));
             side.push(kept(most.unwrap_or_else(|| spoken.unread()), 1));
-            let row = taking(spoken, &place, machine, side);
+            let row = taking(survey, &place, machine, side);
             row.with("graph", page::bar(held)).made()
         })
         .collect();
@@ -607,7 +625,11 @@ mod tests {
             "the fullest disk is named first under Disk"
         );
         let held = holds(&survey);
-        assert_eq!(held.rows[0]["name"], json!("tern"));
+        assert_eq!(
+            (&held.rows[0]["name"], &held.rows[0]["keywords"]),
+            (&json!("petrel"), &json!("tern")),
+            "named as its node calls it, and still found by its whole name"
+        );
         assert_eq!(
             held.rows[0]["side"],
             json!([
@@ -674,7 +696,11 @@ mod tests {
             .iter()
             .map(|row| row["name"].as_str().unwrap_or_default())
             .collect();
-        assert_eq!(names, ["heron", "osprey", "tern", "harbour", "lighthouse"]);
+        assert_eq!(
+            names,
+            ["heron", "osprey", "petrel", "harbour", "lighthouse"],
+            "each by the name its node calls it, tern as petrel"
+        );
         assert_eq!(
             made.rows[0]["side"],
             json!([

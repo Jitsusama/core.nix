@@ -39,7 +39,7 @@ async function viewedAndSeated() {
 }
 
 // Given 30 s, so one that hangs says so soon: a session first looks at
-// its inbox three seconds after it starts, as it does for a person.
+// its inbox as its start ends, as it does for a person.
 describe("an ordered carry of a session a window views", () => {
 	it("is refused for the window where this machine's node chose it", async () => {
 		const one = await viewedAndSeated();

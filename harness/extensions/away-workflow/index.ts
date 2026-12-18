@@ -36,7 +36,7 @@
  * notification (`reach.ts`): the first call held in an absence, and a
  * run that rests `Blocked:`. A run that rests `Waiting:`, on a peer, a
  * job, a merge or a machine, reaches nobody and takes a `Blocked:`
- * before it back unless it stands (`block-stands.ts`). The session works
+ * before it back unless it stands (`asks-stand.ts`). The session works
  * on the rest. A notice goes once it no longer applies (`notices.ts`).
  *
  * A person who never said they were leaving is covered too
@@ -122,7 +122,7 @@ import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
 import { besideApprovals } from "./approval-stands.ts";
-import { endsBlock, standingBlock } from "./block-stands.ts";
+import { endsAsks, endsHere, standingAsks, standsText } from "./asks-stand.ts";
 import {
 	askedNotice,
 	carryOnText,
@@ -131,7 +131,6 @@ import {
 	lastLine,
 	QUIET_MS,
 	shouldWait,
-	takeBackSaid,
 } from "./carry-on.ts";
 import {
 	absenceEnded,
@@ -202,7 +201,7 @@ import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
 import { wakersOf } from "./wakers.ts";
-import { ASKED_AGAIN_ENTRY, tellWritten } from "./written-to.ts";
+import { askLog } from "./written-to.ts";
 
 /**
  * How long an ending session waits on the desktop to take its notices
@@ -248,16 +247,14 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		taken: readTaken,
 		save: (session, wants, taken) =>
 			writeKept(session, raisings.onto(wants), undefined, taken),
-		// Said in the log, to explain a launcher that stayed quiet for an ask.
-		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
-		// Said with their line, in the turn that answers it (written-to.ts).
-		written: (ask) => tellWritten(pi, latest, ask),
+		// Its log of a line written to an ask, and what it is told with one.
+		...askLog(pi, () => latest, raisings.unsaid),
 		// A question kept under a look, or said beside some (folded.ts).
 		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});
 	// Whether they are away, kept said to the model through every way
-	// it can change, a compaction among them, with a block that stands.
-	tellOfAway(pi, () => wanting.standing("blocked")?.said);
+	// it can change, a compaction among them, with the asks that stand.
+	tellOfAway(pi, () => standsText(wanting));
 	// A roll's fresh log has another name: what stands goes in its record.
 	const unlistenCarry = pi.events.on(ROLLOVER_CARRY, (data) => {
 		if (!isRecord(data) || !isRecord(data.carried)) return;
@@ -452,7 +449,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		const progress = planProgress();
 		const held = heldCalls().length;
 		const ending = endingOf(finished.lastText);
-		const block = standingBlock(wanting, answers);
+		const stood = standingAsks(wanting, answers);
 		const wakers =
 			ending === "blocked" || ending === "waiting"
 				? wakersOf(
@@ -470,7 +467,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 				held,
 				...(progress ? { progress } : {}),
 				...(wakers ? { wakers } : {}),
-				...block,
+				...stood,
 			},
 			memory,
 		);
@@ -483,10 +480,10 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			pi.appendEntry(UNWOKEN_ENTRY, unwoken);
 		}
 		// A run that says nothing is left for them takes a question back
-		// however it goes on, and a `Blocked:` with its notice, but for a
-		// block that stands through a reply to a peer (block-stands.ts).
-		takeBackSaid(pi, finished.lastText, wanting, carrying);
-		if (endsBlock(pi, finished.lastText, block)) {
+		// however it goes on, and a `Blocked:` with its notice, but for
+		// one that stands through a reply to a peer (asks-stand.ts).
+		const said = finished.lastText;
+		if (endsAsks(pi, said, stood, wanting, carrying)) {
 			wanting.settle("blocked");
 			void withdrawNotices(["blocked"]);
 			reached.blockedSaid.clear();
@@ -834,7 +831,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (!isAway()) {
 			if (settledAborted(event)) return stops.here(ctx, ran, whole);
 			// Before a bare wait is sent back, whose answer may be long coming.
-			takeBackSaid(pi, ran.lastText, wanting, carrying);
+			endsHere(pi, ran.lastText, wanting, carrying);
 			const finished = answerJobWait(ctx, ran);
 			if (!finished) return;
 			// An ask sent back to be settled first is not said to them, and

@@ -3,7 +3,7 @@
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
 #
-# Long because Agents is the launcher's largest place: its 31 checks are
+# Long because Agents is the launcher's largest place: its 34 checks are
 # declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
@@ -488,6 +488,48 @@ in
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml starts-left.qml
+      touch $out
+    '';
+
+  # The row of a cell Joel left that goes from For You with no key of his on
+  # it says why in the journal, once, and one a key of his on the row took
+  # says none: each road walked through launcher/StartsLeft.qml in Quickshell
+  # itself, the sessions, niri and Agents stood in
+  # (modules/quickshell/tests/starts-left-says-why.qml), and what the shell
+  # said read after it (tests/starts-left-says-why.sh).
+  a-left-cells-row-says-why-it-went =
+    let
+      # Kept in Nix because it only stands in for what StartsLeft.qml reads
+      # of the sessions: who runs and who is parked, that they were heard,
+      # and the cell the window with the keys shows, as a case says it.
+      sessions = singleton "Sessions.qml" ''
+        property var running: []
+        property var parked: []
+        property bool heard: true
+        property string shown: ""
+        function focusCell() { return shown; }
+        function focusShows(session, cell) { return cell !== "" && session.address === cell; }
+      '';
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # case, or sets what Quickshell runs it with.
+    pkgs.runCommandLocal "a-left-cells-row-says-why-it-went" { } ''
+      mkdir -m 700 runtime
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      ${copied [
+        "Words.qml"
+        "launcher/StartsLeft.qml"
+        "launcher/words.json"
+      ]}
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      cp ${sessions} Sessions.qml
+      cp ${singleton "Niri.qml" "property var focused: null"} Niri.qml
+      cp ${../tests/starts-left-says-why.qml} shell.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml > said.log 2>&1 || { cat said.log; exit 1; }
+      ${lib.getExe pkgs.bash} ${../tests/starts-left-says-why.sh} said.log
       touch $out
     '';
 

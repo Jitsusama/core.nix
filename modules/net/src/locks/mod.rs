@@ -6,6 +6,7 @@
 //! - `curve`: the key each connection agrees before its asks.
 //! - `bluez`: the connection itself, through the system's Bluetooth.
 //! - `heard`: each lock's last reading, kept for the record and the rows.
+//! - `history`: its own log, read back.
 //!
 //! A lock is known by the code kept for it: its Bluetooth address names a
 //! file in net's state, sealed by systemd's credential service as a TV's
@@ -17,6 +18,7 @@
 pub mod bluez;
 pub mod curve;
 pub mod heard;
+pub mod history;
 pub mod wire;
 
 use std::io;
@@ -28,6 +30,7 @@ use ring::rand::SystemRandom;
 use crate::model::Lock;
 use crate::television::kept::{self as sealed, Unopened};
 use bluez::{Link, Unreached};
+use history::{Entry, Log};
 use wire::{Ask, Bolt, Code, Reply, Status, Unread};
 
 /// The lock's service's characteristics: where its key is agreed, and
@@ -111,8 +114,18 @@ impl Session {
 
     /// Asks `ask` and gives what its reply carries.
     fn ask(&self, ask: Ask) -> Result<Vec<u8>, Failed> {
-        let sealed = wire::seal(&self.key, &wire::frame(ask, &self.code));
-        self.link.write(FRAMES, &sealed, true)?;
+        self.ask_carrying(ask, &[])
+    }
+
+    /// Writes `ask`, carrying `carried`.
+    fn write(&self, ask: Ask, carried: &[u8]) -> Result<(), Failed> {
+        let sealed = wire::seal(&self.key, &wire::frame_carrying(ask, &self.code, carried));
+        Ok(self.link.write(FRAMES, &sealed, true)?)
+    }
+
+    /// Asks `ask` carrying `carried` and gives what its reply carries.
+    fn ask_carrying(&self, ask: Ask, carried: &[u8]) -> Result<Vec<u8>, Failed> {
+        self.write(ask, carried)?;
         let mut reply = Reply::default();
         while !reply.whole() {
             reply.take(&wire::open(&self.key, &self.replies.next(ANSWER)?));
@@ -141,6 +154,41 @@ impl Session {
             auto_lock_s,
         })
     }
+
+    /// Its log's newest `asked` entries, or fewer where it holds fewer.
+    fn history(&self, asked: u32) -> Result<Vec<Entry>, Failed> {
+        self.ask(Ask::Login)?;
+        self.write(Ask::History, &history::asking(asked))?;
+        let mut log = Log::new(asked);
+        while !log.whole() {
+            let opened = wire::open(&self.key, &self.replies.next(ANSWER)?);
+            log.take(&opened)
+                .map_err(|unread| Failed::Unread(Ask::History, unread))?;
+        }
+        Ok(log.entries)
+    }
+
+    /// Sets one of its settings, then reads it, so what's said is the
+    /// lock's own word of where it stands.
+    fn set(&self, setting: Setting) -> Result<Reading, Failed> {
+        self.ask(Ask::Login)?;
+        match setting {
+            Setting::AutoLock(seconds) => {
+                self.ask_carrying(Ask::SetAutoLock, &wire::auto_lock_set(seconds))?
+            }
+            Setting::Beeps(on) => self.ask_carrying(Ask::SetMuted, &[u8::from(!on)])?,
+        };
+        self.read()
+    }
+}
+
+/// A lock's setting, as it's set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    /// How many seconds it waits to lock by itself, or that it doesn't.
+    AutoLock(Option<u16>),
+    /// Whether it beeps.
+    Beeps(bool),
 }
 
 /// The key half a lock sends comes in one notice of sixteen bytes.
@@ -173,23 +221,50 @@ pub fn turn(address: &str, code: &Code, to: Bolt) -> Result<Reading, Failed> {
 /// it while connected, and keeps what it said for the record: what it
 /// read, or what it said before with why this try failed.
 pub fn tried(address: &str, code: &Code, to: Option<Bolt>) -> (Lock, Option<Failed>) {
-    // One that can't be held is tried anyway: a lock busy elsewhere says
-    // so itself, as a connection refused.
-    let _held = heard::hold(address).ok();
-    let once = || match to {
+    kept_after(address, || match to {
         None => read(address, code),
         Some(to) => turn(address, code, to),
-    };
-    // A connection the lock's radio broke off before it was made is
-    // tried once more, since nothing was asked of it yet: it breaks off
-    // a few in each dozen, as its bridge holds the radio between.
-    let tried = match once() {
+    })
+}
+
+/// Sets `setting` on the lock at `address`, holding it while connected,
+/// and keeps what it said after, as `tried` keeps a read.
+pub fn set(address: &str, code: &Code, setting: Setting) -> (Lock, Option<Failed>) {
+    kept_after(address, || Session::open(address, code)?.set(setting))
+}
+
+/// Reads the newest `asked` entries of the log of the lock at `address`,
+/// holding it while connected.
+///
+/// # Errors
+///
+/// Why it couldn't be reached or read.
+pub fn history(address: &str, code: &Code, asked: u32) -> Result<Vec<Entry>, Failed> {
+    let _held = heard::hold(address).ok();
+    twice(|| Session::open(address, code)?.history(asked))
+}
+
+/// `once`, tried once more where the lock's radio broke the connection
+/// off before it was made, since nothing was asked of it yet: it breaks
+/// off a few in each dozen, as its bridge holds the radio between.
+fn twice<T>(once: impl Fn() -> Result<T, Failed>) -> Result<T, Failed> {
+    match once() {
         Err(Failed::Unreached(Unreached::Refused(_))) => {
             std::thread::sleep(SETTLING);
             once()
         }
         tried => tried,
-    };
+    }
+}
+
+/// Makes `once` of the lock at `address`, holding it while connected, and
+/// keeps what it said for the record: what it read, or what it said
+/// before with why this try failed.
+fn kept_after(address: &str, once: impl Fn() -> Result<Reading, Failed>) -> (Lock, Option<Failed>) {
+    // One that can't be held is tried anyway: a lock busy elsewhere says
+    // so itself, as a connection refused.
+    let _held = heard::hold(address).ok();
+    let tried = twice(once);
     let lock = heard::of(address, &tried, heard::last(address), crate::time::now());
     if let Err(error) = heard::keep(address, &lock) {
         eprintln!("net: the lock's reading couldn't be kept: {error}");

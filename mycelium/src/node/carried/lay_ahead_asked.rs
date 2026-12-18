@@ -28,6 +28,15 @@
 //! starts none, and an ask of another thing waits for that run's
 //! end. Nothing bounds how long the run takes, since laying is
 //! seconds to minutes: the ask is answered when it ends.
+//!
+//! What it lays stands here as a second copy of a scratch, so the
+//! node keeps each pass in a book of its own ([`super::ahead_kept`])
+//! and lays none it couldn't write down there; lays none where one
+//! part more would take its disk past the line its keeper holds it
+//! under ([`super::ahead_weighed`]); and, once it has answered an
+//! ask, takes away each other session's passes that no ask named
+//! for a day and no session arrived in
+//! ([`super::ahead_unfollowed`]), which no asker waits on.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -37,7 +46,7 @@ use serde_json::Value;
 use tokio::sync::watch;
 
 use super::super::Shared;
-use super::fixed_word::{Ended, Unrun, Word};
+use super::fixed_word::{Ended, OUT_MOST, Unrun, Word};
 use crate::carry::PI_CARRY;
 use crate::store::Store;
 use crate::wire::{LaidAhead, LayAheadAsked, Reply, Response};
@@ -55,7 +64,7 @@ static IN_HAND: Mutex<BTreeMap<(PathBuf, String), (LayAheadAsked, Answered)>> =
 /// answered to its end whether or not its asker hears. Dropped
 /// before it answered all the same, it is taken out, so an ask that
 /// waited on it runs its own.
-struct Running {
+pub(super) struct Running {
     /// The node and the session it is the run of.
     of: (PathBuf, String),
     /// Where its answer is said.
@@ -66,7 +75,7 @@ impl Running {
     /// Takes the run out of those in hand and says `reply` to
     /// whoever joined it: out first, so an ask of another thing that
     /// waited finds none in hand.
-    fn answered(self, reply: &Reply) {
+    pub(super) fn answered(self, reply: &Reply) {
         self.out();
         // Nobody joined it where nobody hears.
         let _ = self.answer.send(Some(reply.clone()));
@@ -244,13 +253,48 @@ impl<S: Store> Shared<S> {
         };
         let reply = self.laid_now(&asked, &from).await;
         running.answered(&reply);
+        self.let_go_after(&asked, &from, &reply);
+        self.unfollowed_taken_after(&asked, &from);
+        reply
+    }
+
+    /// Lays the pass `asked` names, or drops its landing, for the
+    /// machine `from`, as the run in hand for its session: written
+    /// down in this node's book first, a lay weighed against the
+    /// disk next, then run, and what came of it written down.
+    async fn laid_now(&self, asked: &LayAheadAsked, from: &str) -> Reply {
+        let first = self.ahead_named(asked, from)?;
+        let weighed = if asked.drop {
+            Ok(())
+        } else {
+            self.weighed_to_lay(asked, from).await
+        };
+        let (ran, reply) = match weighed {
+            Ok(()) => {
+                said!(
+                    "{}'s node asks that {}",
+                    from.escape_debug(),
+                    if asked.drop {
+                        "its session's landing here be dropped"
+                    } else {
+                        "a pass ahead of its session be laid here"
+                    }
+                );
+                self.ran_ahead(asked, from).await
+            }
+            Err(why) => (false, Err(why)),
+        };
+        self.ahead_came_to(asked, from, (ran, first), &reply);
         reply
     }
 
     /// The run this ask begins for its session, kept as the one in
     /// hand; or, where one is in hand already, whether it is of the
     /// same thing and where its answer is read.
-    fn in_hand_or_begun(&self, asked: &LayAheadAsked) -> Result<Running, (bool, Answered)> {
+    pub(super) fn in_hand_or_begun(
+        &self,
+        asked: &LayAheadAsked,
+    ) -> Result<Running, (bool, Answered)> {
         let of = (self.node.clone(), asked.session.clone());
         let mut in_hand = IN_HAND.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((one, answered)) = in_hand.get(&of) {
@@ -261,9 +305,10 @@ impl<S: Store> Shared<S> {
         Ok(Running { of, answer })
     }
 
-    /// Runs `pi-carry ahead` for `asked`, which the machine `from`
-    /// asks, to its end, and answers what it came to.
-    async fn laid_now(&self, asked: &LayAheadAsked, from: &str) -> Reply {
+    /// Runs `pi-carry ahead` for `asked`, of the passes the machine
+    /// `from` sent, to its end, and answers whether it ran at all
+    /// and what it came to.
+    pub(super) async fn ran_ahead(&self, asked: &LayAheadAsked, from: &str) -> (bool, Reply) {
         let here = &self.machine;
         let fence = self.fence_here(&asked.session, asked.fence);
         let mut words: Vec<String> = ["ahead", &asked.quest, "--session", &asked.session]
@@ -273,36 +318,40 @@ impl<S: Store> Shared<S> {
         if asked.drop {
             words.push("--dropped".to_owned());
         }
-        said!(
-            "{}'s node asks that {}",
-            from.escape_debug(),
-            if asked.drop {
-                "its session's landing here be dropped"
-            } else {
-                "a pass ahead of its session be laid here"
-            }
-        );
         let word = Word {
             words,
             fence,
             quest: &asked.quest,
             from: Some(from),
             named: ("ahead", &asked.session),
+            stdin: None,
+            keeps: OUT_MOST,
         };
-        match self.runs_fixed(word).await {
-            Ok(ended) => answer(here, &ended),
-            Err(Unrun::NoFence(why)) => Err(format!(
-                "{here} lays no pass ahead, having no way to run its {PI_CARRY} in that \
-                 session's fence; send nothing ahead: {why}"
-            )),
-            Err(Unrun::NoScratch(why)) => Err(format!(
-                "{here} lays no pass ahead for {from}, whose hypha it doesn't hold as shared \
-                 with it; send nothing ahead until it is shared: {why}"
-            )),
-            Err(Unrun::Unstarted(why)) => Err(format!(
-                "{here}'s {PI_CARRY} didn't run, so no pass was laid; ask again once it does: \
-                 {why}"
-            )),
-        }
+        // A run that was lost may have laid something before it was.
+        let (ran, unrun) = match self.runs_fixed(word).await {
+            Ok(ended) => return (true, answer(here, &ended)),
+            Err(Unrun::NoFence(why)) => (
+                false,
+                format!(
+                    "{here} lays no pass ahead, having no way to run its {PI_CARRY} in that \
+                     session's fence; send nothing ahead: {why}"
+                ),
+            ),
+            Err(Unrun::NoScratch(why)) => (
+                false,
+                format!(
+                    "{here} lays no pass ahead for {from}, whose hypha it doesn't hold as \
+                     shared with it; send nothing ahead until it is shared: {why}"
+                ),
+            ),
+            Err(Unrun::Unstarted(why)) => (
+                true,
+                format!(
+                    "{here}'s {PI_CARRY} didn't run, so no pass was laid; ask again once it \
+                     does: {why}"
+                ),
+            ),
+        };
+        (ran, Err(unrun))
     }
 }
