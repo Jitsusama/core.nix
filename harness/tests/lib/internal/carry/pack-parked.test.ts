@@ -184,6 +184,36 @@ describe("a parked session packed with no pi", () => {
 		).toBe(1);
 	});
 
+	it("writes the hypha's own done file before the session's, which its node's wait ends on", async () => {
+		const { packing, into } = await parkedHome({ hypha: true });
+		const sessionsWasThere: boolean[] = [];
+		const files: string[] = [];
+
+		const whole = await packParked({
+			...packing,
+			say: (line) => {
+				// Said once the hypha's own done file is written.
+				if (line.kind === "tree" && line.under === QUEST) {
+					sessionsWasThere.push(existsSync(doneFileOf(into, PARKED)));
+				}
+				if (line.kind === "done") files.push(...line.files);
+			},
+		});
+
+		expect(whole, "all of it went").toBe(true);
+		expect(
+			sessionsWasThere,
+			"the session's done file wasn't there when the hypha's own was written",
+		).toEqual([false]);
+		expect(files.at(-1), "and the session's is the last written").toBe(
+			doneFileOf(into, PARKED),
+		);
+		expect(
+			(written(doneFileOf(into, QUEST)).trees as readonly unknown[]).length,
+			"with the hypha's own tree under the hypha's",
+		).toBe(1);
+	});
+
 	it("leaves the done file as it wrote it when asked again", async () => {
 		const { packing, into } = await parkedHome();
 		await packParked(packing);
