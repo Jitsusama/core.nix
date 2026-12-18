@@ -192,7 +192,7 @@ def wake(shell: Shell) -> None:
     timer, so the moves themselves don't keep the cat awake.
     """
     since = shell.mark()
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     if dozing(shell):
         heard(shell, lambda said: not asleep(said), since)
 
@@ -1102,7 +1102,7 @@ def test_the_cat_dozes_off_with_no_keys_drawing_nothing_more(shell: Shell) -> No
     # Its last frame over the new column lands a moment after it says it sits there.
     time.sleep(LANDS)
     since = shell.mark()
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     shell.as_account(f"{counting(shell)} start")
     time.sleep(IDLE)
     still, drawn = cat_frames(shell)
@@ -1116,7 +1116,7 @@ def test_the_cat_dozes_off_with_no_keys_drawing_nothing_more(shell: Shell) -> No
     dozed, drawn = cat_frames(shell)
     assert dozed <= POSED, f"the cat drew {dozed} frames dozing off: {drawn}"
     since = shell.mark()
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     heard(shell, lambda said: not asleep(said), since)
 
 
@@ -2148,7 +2148,7 @@ def test_a_pointer_resting_on_the_cat_leans_it_in(shell: Shell) -> None:
     time.sleep(PETTED_FROM)
     middle = at["y"] + at["size"] / 2
     for across, way in ((1, -1), (at["size"] - 2, 1)):
-        shell.send_key("F24")
+        shell.press_as_him("F24")
         since = shell.mark()
         point(shell, at["x"] + across, middle)
         heard(shell, leaning_to(way), since)
@@ -2247,7 +2247,7 @@ def test_a_click_on_the_cat_drops_its_yarn_in_and_one_on_the_yarn_sends_it_on(
     since = shell.mark()
     played = shell.opened("a column the cat plays with its yarn on")
     at = seat(shell, played, since)
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     since = shell.mark()
     click(shell, at["x"] + at["size"] / 2, at["y"] + at["size"] / 2)
     heard(shell, lambda said: lying(said) is not None, since)
@@ -2291,7 +2291,7 @@ def test_the_cat_never_leans_on_a_pointer_it_came_to_under(shell: Shell) -> None
     leant = [report for report in said if report.startswith(SITS) and leaning(report[len(SITS) :])]
     felt = [report for report in said if report.startswith("feels cat ")]
     assert not leant, f"the cat leaned on a pointer it came to under: {leant[:2]}, felt: {felt}"
-    shell.send_key("F24")
+    shell.press_as_him("F24")
     since = shell.mark()
     shell.as_account(f"{os.environ['WLRCTL']} pointer move 1 0")
     heard(shell, lambda said: leaning(said) != 0, since)
