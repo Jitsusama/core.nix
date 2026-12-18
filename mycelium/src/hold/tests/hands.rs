@@ -279,3 +279,29 @@ fn a_starter_shows_its_holder_no_word_its_command_hands_and_hands_it_the_whole()
         "the holder's standard input didn't give it the command whole, each word ended by a NUL"
     );
 }
+
+// A command that hands its session nothing through `env` is shown
+// whole, as it always was: nothing is handed to its holder, and a
+// holder that waited on its standard input would never say it holds.
+#[test]
+fn a_command_that_hands_nothing_is_shown_its_holder_whole_and_handed_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let plain = command(&["pi", "--session", "a-session"]);
+    let (words, input) = started_with(dir.path(), &plain);
+    let told = words.iter().position(|word| word == "--");
+    let told = told.expect("the holder's own words end at `--`");
+    assert!(
+        !words[..told].iter().any(|word| word == "--handed"),
+        "a holder whose command hands nothing is told that it is handed to it: {words:?}"
+    );
+    assert_eq!(
+        words[told + 1..],
+        plain,
+        "what follows `--` isn't the whole of a command that hands nothing"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&input),
+        "",
+        "the holder of a command that hands nothing was given words on its standard input"
+    );
+}
