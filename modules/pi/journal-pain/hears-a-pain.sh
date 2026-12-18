@@ -21,7 +21,8 @@
 # whatever names its lines carry and all of them twenty, the first past
 # each said, beginning again with the next hour; the count failing
 # failing nothing; a follower that ended failing ending it alike with
-# its cursor kept; 64 for a wrong asking and 66 for a table that can't be
+# its cursor kept; a plain line journald kept as bytes read by its plain
+# letters; 64 for a wrong asking and 66 for a table that can't be
 # read. Given the table the unit is given, every row of it is held to
 # count a line made of its own words, and every place of the agents' in
 # it to be heard from by no line.
@@ -31,9 +32,10 @@
 # The count's script and the journalctl here are stand-ins: the one adds
 # the words it was given to a file, the other keeps what it was asked and
 # prints the lines the case laid that the journal would give for what
-# heard.sh asks: those with either kind, and the node's. The table is
-# three rows of the node's: one with an opening, one without, and one
-# its program counted to a bar of its own.
+# heard.sh asks: those with either kind, the node's and the shell's. The
+# table is rows of the node's, one with an opening, one without, and one
+# its program counted to a bar of its own among them, and one of a shell
+# that colours its lines, which journald then keeps as bytes.
 set -euo pipefail
 
 hears=$1
@@ -68,7 +70,7 @@ case " $* " in
   printf '%s\n' "$*" > "$ASKED"
   jq --compact-output 'select(
     (.OWN_PAIN | type) != "string" or .OWN_PAIN == "failed" or .OWN_PAIN == "refused"
-    or ._COMM == "mycelium"
+    or ._COMM == "mycelium" or ._COMM == ".shell-wra"
   )' "$LAID"
   exit "${JOURNAL_ENDS:-0}"
   ;;
@@ -101,7 +103,10 @@ cat > "$work/lines.json" << 'EOF'
             "kind": "failed", "words": "A link stayed down while another stood"},
            {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
             "opens": "lane: ", "named": true, "holds": ["was left"], "ends": "unasked",
-            "kind": "failed", "words": "was left unasked"}]}
+            "kind": "failed", "words": "was left unasked"},
+           {"program": "shell", "comm": ".shell-wra", "unit": "shell", "slice": "session",
+            "holds": ["sessions: own pain: ", "A held bell rang at a later raising"],
+            "kind": "failed", "words": "A held bell rang at a later raising"}]}
 EOF
 echo '{"agents": [], "persons": [], "lines": []}' > "$work/no-lines.json"
 
@@ -145,6 +150,16 @@ plain() {
   printf ',"_SYSTEMD_CGROUP":"%s/%s/%s"' "$manager" "${6:-agents.slice}" "$3"
   [ -z "${7:-}" ] || printf ',"__REALTIME_TIMESTAMP":"%s000000"' "$7"
   printf ',"SYSLOG_IDENTIFIER":"%s","MESSAGE":"%s"}\n' "$4" "$5"
+}
+# A line of the shell's as journald keeps one that holds a colour: its
+# cursor, then what it said, given as the bytes of it.
+coloured() {
+  jq --compact-output --null-input --arg at "$1" --arg said "$2" --arg place \
+    "$manager/session.slice/shell.service" '{
+      __CURSOR: $at, _COMM: ".shell-wra", _SYSTEMD_USER_UNIT: "shell.service",
+      _SYSTEMD_CGROUP: $place, SYSLOG_IDENTIFIER: "shell-hands-over",
+      MESSAGE: ($said | explode)
+    }'
 }
 
 # Runs it over the lines laid, with the table or the one named, and holds
@@ -204,7 +219,7 @@ real=$(realpath "$work/own-pain.mjs")
 # kind and the lines of the table's process.
 asked=$(< "$ASKED")
 either="OWN_PAIN=failed OWN_PAIN=refused"
-want="--user --follow --output=json --lines=0 $either + _COMM=mycelium"
+want="--user --follow --output=json --lines=0 $either + _COMM=.shell-wra _COMM=mycelium"
 [ "$asked" = "$want" ] || fail "the journal was asked [$asked], not [$want]"
 # The last line's cursor is kept, tried, and the next start begins after it.
 [ "$(< "$cursor")" = c2 ] || fail "the last cursor wasn't kept"
@@ -317,6 +332,28 @@ counted "met|failed|mycelium|Lanes ended with no end asked|0" \
   "met|failed|mycelium|tern was left unasked|0"
 [ ! -s "$work/out" ] || fail "a plain line passed over was spoken of"
 [ "$(< "$cursor")" = t19 ] || fail "a plain line passed over moved the cursor"
+
+# A line journald kept as bytes, as it keeps every line of a program that
+# colours what it writes, is read by its plain letters: the row's words
+# are heard after the colour, wherever they stand, and said as the row
+# tells. One of the shell's that holds only its first word, one that
+# holds both from another process, and one whose bytes are no numbers are
+# passed over. The same words come as text are said as well.
+shown=$'\e[32m  INFO\e[97m qml\e[0m: sessions: '
+rang="own pain: A held bell rang at a later raising"
+{
+  coloured b1 "${shown}${rang}"
+  coloured b2 "${shown}own pain: a row was drawn late"
+  plain b3 mycelium mycelium.service mycelium "a cell said: sessions: $rang"
+  coloured b4 "${shown}${rang}" | jq --compact-output '.MESSAGE = ["s", 1]'
+  coloured b5 "${shown}${rang}" | jq --compact-output '.MESSAGE |= implode'
+  coloured b6 "${shown}a want of 0AB12C was heard"
+} > "$LAID"
+run 0
+counted "met|failed|shell|A held bell rang at a later raising|0" \
+  "met|failed|shell|A held bell rang at a later raising|0"
+[ ! -s "$work/out" ] || fail "a line kept as bytes that was passed over was spoken of"
+[ "$(< "$cursor")" = b5 ] || fail "a line kept as bytes that was passed over moved the cursor"
 
 # A line asked wrongly is passed over, said so once for each way, and its
 # cursor still kept; the line after it is said. So is one written from a

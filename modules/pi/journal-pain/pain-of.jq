@@ -21,7 +21,14 @@
 # place as well as its unit, since a unit an agent's command starts under
 # the node's name lands among the agents' and not where the node runs. A
 # field that is no text, as one journald gave as bytes, reads as empty,
-# and a tab, a line's end or a backslash in one as a space. A line written
+# and a tab, a line's end or a backslash in one as a space. A MESSAGE
+# alone is read where it came as bytes, for a row's words: journald keeps
+# a line so where it holds a byte no text may, and a program that colours
+# what it writes, as a shell of windows does, writes every line so. Its
+# plain letters are read and every other byte left out, so the colour's
+# own letters stay in it and a row hears such a line by its words and
+# no opening. Known wrong: a row's word that is not plain letters is
+# never heard in a line kept as bytes. A line written
 # over an hour before it is read has `stale` for its hour, and one with no
 # time `0`.
 #
@@ -31,6 +38,15 @@
 # made alike, so one pain said with a number that moves is one pain here
 # too.
 def text: if type == "string" then gsub("[\\t\\n\\r\\\\]"; " ") else "" end;
+# What a line said, where journald gave it as text or as its bytes.
+def said:
+  if type == "array" and all(.[]; type == "number") then
+    [.[] | if . == 9 or . == 10 or . == 13 then 32 else . end | select(. >= 32 and . < 127)]
+    | implode
+    | text
+  else
+    text
+  end;
 # Whether a unit's name is $base's own or one named for it.
 def named($base; $kind):
   . == $base + $kind or (startswith($base + "-") and endswith($kind));
@@ -40,7 +56,7 @@ def among($parts): . as $place | any($parts[]; . as $part | $place | contains("/
 | (._COMM | text) as $comm
 | (._SYSTEMD_USER_UNIT | text) as $unit
 | (._SYSTEMD_CGROUP | text) as $placed
-| (.MESSAGE | text) as $said
+| (.MESSAGE | said) as $said
 | (((.__REALTIME_TIMESTAMP | tonumber?) // 0) / 1000000) as $at
 | (if $unit | endswith(".service") then $unit elif $comm != "" then $comm else $program end)
   as $writer
