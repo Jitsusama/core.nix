@@ -64,8 +64,8 @@ QtObject {
         // him or laid, it's the laid bag's own pixels, moved and never redrawn, so no
         // drawing of him can hold a smaller bag or a bigger one.
         const laid = Drawings.poses.mailbag;
-        const canvas = drawing => drawing.flatMap((row, y) => Array.from(row)
-            .map((cell, x) => ({ x, y, cell })).filter(at => /[%&]/.test(at.cell)));
+        const canvas = drawing => drawing.reduce((cells, row, y) => cells.concat(Array.from(row)
+            .map((cell, x) => ({ x, y, cell })).filter(at => /[%&]/.test(at.cell))), []);
         const moves = Array.from({ length: square * 17 },
             (_, at) => ({ across: at % 17 - 8, down: -Math.floor(at / 17) }));
         const itsOwn = cells => moves.some(by => cells.every(at =>
