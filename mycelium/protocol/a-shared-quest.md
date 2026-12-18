@@ -1628,11 +1628,22 @@ marked as taken from that worker for a carry, the file crosses
 with the rest of it. What a worker said of an ahead file before
 such a word stood is kept on their link, in memory, the newest of
 each session and 1,024 sessions at most, and heard at a whole look
-after it stands. Known wrong: a node begun again binds nothing
-until a pass is bound anew; an ahead file asked for under a mark
-that is laid again before it is sent is sent only once the new
-mark is found; and a worker that has stopped naming the quest on
-the link is asked for no ahead file of it.
+after it stands. A worker that holds the quest on the other's own
+word for a pass alone lets the quest go once its node has dropped
+the pass's parts: where its `on-its-word` file stands alone
+between the two, it keeps no word of the quest and another
+machine, no gift of it and no record, its ledger names no file
+outside that worker's own folder of the handover, and its scratch
+holds only ahead files and their marks there, it ends its share of
+the quest, takes those files, the folders left empty and the
+`on-its-word` file away, and writes no taking back, so the quest
+comes on that worker's word again. With anything more of the quest
+there it takes nothing away, and its log says what it holds. Known
+wrong: a node begun again binds nothing until a pass is bound
+anew; an ahead file asked for under a mark that is laid again
+before it is sent is sent only once the new mark is found; and a
+worker that has stopped naming the quest on the link is asked for
+no ahead file of it.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a

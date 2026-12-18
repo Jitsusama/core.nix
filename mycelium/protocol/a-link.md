@@ -6896,7 +6896,7 @@ Three seams shape a link:
   Taking the quest back from that machine here (`mycelium unshare
   <quest> --from <machine>`) takes the file away with the
   handover's mark, and that machine's own word is taken for that
-  quest no more. Two things take the file away with no person's
+  quest no more. Three things take the file away with no person's
   word, so a count never waits on a command. The machine that made
   this one takes it by saying that machine was given the quest, as
   that word is kept: the quest goes by that word from then. And a
@@ -6905,7 +6905,9 @@ Three seams shape a link:
   stop, record or scratch of, is a word left behind: it counts no
   more, it holds the quest to no machine's word, and the next file
   made takes it and the handover's mark away, so that quest comes
-  again as any other does. Six hours are past the longest a carry
+  again as any other does. And a quest held so for a pass ahead
+  alone is let go by this machine's node once it drops the pass's
+  parts (A Shared Quest). Six hours are past the longest a carry
   runs, so the file of an arrival whose handover is still crossing
   is never read so, and neither is a file that says no time. The
   file is read as the maker's word by nothing: no run, no read by a
