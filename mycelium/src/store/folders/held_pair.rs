@@ -13,10 +13,10 @@
 //! never one named in neither, as a keep that writes each whole
 //! does.
 //!
-//! Once the file of what moved is written, either may be written
-//! whole alone to bring that file within its bound
-//! ([`Folders::rest_record`]): the file then holds what moved in the
-//! other, so a node killed there leaves none named in neither.
+//! Neither is written whole for the length of the file of what
+//! moved: [`SINCE_AT_MOST`] is the one bound on what that file says
+//! of a record, so a record said within it lies as it was however
+//! many machines the file speaks of.
 
 use std::io;
 
@@ -30,8 +30,10 @@ use crate::store::held_back::{Hour, Pair, since};
 pub(super) const HELD: &str = ".held";
 
 /// The most text said of one record since its whole before the
-/// record is written whole in its place, whatever room the file of
-/// what moved has under its own bound.
+/// record is written whole in its place. It is the one bound on what
+/// the file of what moved says of such a record: on a node whose
+/// messages come and go, a record written whole for less said as
+/// much again a minute later, and cost a file made anew each time.
 const SINCE_AT_MOST: usize = 16 * 1024;
 
 /// How a record is written out.
@@ -125,40 +127,6 @@ impl Folders {
         let hour = since::written(&pair.hour).map_err(io::Error::other)?;
         write_staged(&self.claims, &held, &hour, |_| Ok(()))?;
         self.together.unsay(&held);
-        Ok(())
-    }
-
-    /// Writes whole, alone, the record kept under `name`, or what is
-    /// `older` beside it, as the last keep made it, and says nothing
-    /// of it after: where this store holds that machine's claim and
-    /// what the keep made is written out, so the file of what moved
-    /// holds, as it was last written, all that moved in the one
-    /// left beside it. A record a keep moved since is left for the
-    /// next write-out, and one that can't be written stays said.
-    pub(super) fn rest_record(&self, name: &str, older: bool) -> io::Result<()> {
-        if !self.under_claim(name) {
-            return Ok(());
-        }
-        let Some(mut pair) = self.held_keeps.pair(name) else {
-            return Ok(());
-        };
-        if pair.unwritten {
-            return Ok(());
-        }
-        if older {
-            let file = format!("{name}{HELD_LONG}");
-            let text = since::written(&pair.older).map_err(io::Error::other)?;
-            write_staged(&self.claims, &file, &text, |_| Ok(()))?;
-            self.together.unsay(&file);
-            pair.stood_older = Some((named(&text), pair.older.clone()));
-        } else {
-            let file = format!("{name}{HELD}");
-            let text = since::written(&pair.hour).map_err(io::Error::other)?;
-            write_staged(&self.claims, &file, &text, |_| Ok(()))?;
-            self.together.unsay(&file);
-            pair.stood = Some((named(&text), pair.hour.clone()));
-        }
-        self.held_keeps.wrote_out(name, pair);
         Ok(())
     }
 

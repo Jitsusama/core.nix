@@ -16,7 +16,6 @@ use super::PATIENCE;
 use super::together::{apart, linked, moved, together};
 use crate::facts::Machine;
 use crate::store::folders::Folders;
-use crate::store::folders::together::holds_here;
 use crate::store::{Change, Changes, Store};
 
 /// Where `tern`'s record lies in `claims`.
@@ -195,9 +194,9 @@ fn much_linked(minute: u64) -> Machine {
 
 // The links come at the fourth minute and stand from there, so each
 // minute after says them again with what was measured. Six minutes
-// on the file is held to a thousand bytes, which they alone pass:
-// the record made whole would be said again within the minute, so
-// it is left as it lies, twice over.
+// on the file says some three thousand bytes of the record and is
+// held to no length of its own: the record made whole would be said
+// again within the minute, so it is left as it lies, twice over.
 #[test]
 fn a_machines_record_is_left_said_whatever_the_file_comes_to() {
     let (dir, store, claims) = together();
@@ -212,13 +211,12 @@ fn a_machines_record_is_left_said_whatever_the_file_comes_to() {
         said(&much_linked(4)),
         "the record lies as the minute the links came wrote it"
     );
-    holds_here(1_000);
     for minute in 11..=12 {
         store.write_together().expect("written out");
         assert_eq!(
             fs::read(record(&claims)).expect("the record is read again"),
             whole,
-            "past its bound the record lies as it did"
+            "the record lies as it did, however much the file says of it"
         );
         let written = fs::read_to_string(moved(&claims)).expect("what moved is written out");
         assert!(
