@@ -225,8 +225,8 @@ QtObject {
                 && on.up === 434).length, goes.length,
                 acts(frames(shown(from, "under", 240, { faces: 1 }, ended.done))).slice(0, 6),
                 frames(shown(from, "under", 240, { faces: 1 }, ended.done)).length],
-            [["SatWag", "SittingDown", "trots", "Squatting"], 8, 267,
-                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 272]);
+            [["SatWag", "SittingDown", "trots", "Squatting"], 8, 235,
+                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 240]);
         // His head goes after her as she rises over his top, and he blinks.
         const up = Waits.looks(other.done, 434 + 20, Ledge.pace);
         const level = Waits.looks(up.done, 434 + 7, Ledge.pace);
@@ -432,9 +432,20 @@ QtObject {
                 const all = frames(Posts.shows(two.done, want("there"),
                     told(again.legs, { her: 0, left: 0 })));
                 const dropped = frames(one);
+                // Her plan a breath longer, as a real niri's was (6.2 s, 2026-12-18): he
+                // stands at his row first, she gone behind him or before him; longer
+                // yet, the floor.
+                const lingers = [[6200, 1], [6200, -1], [7000, 1]].map(([left, faces]) => {
+                    const run = frames(Posts.shows(start, want("there waits to drop"),
+                        told(head.legs, Object.assign({}, waits, { her: -219, left, faces }))));
+                    const off = run.findIndex(on => /Gathering|Bolting/.test(on.pose));
+                    return [off, acts(run.slice(0, off)).join(), run.length,
+                        run.some(on => /Sat/.test(on.pose)), run[run.length - 1].x];
+                });
                 const low = dropped[dropped.length - 1].up;
                 const fell = dropped.filter(on => on.up < dropped[0].up - 12 && on.up > low + 12);
-                return { kinds: [kinds(head).join(), kinds(again).join()], side: head.side,
+                return { lingers, kinds: [kinds(head).join(), kinds(again).join()],
+                    side: head.side,
                     took: [dropped.length, frames(two).length, all.length, went.length],
                     squats: dropped.some(on => /Squat|Leaping|Tucked/.test(on.pose)),
                     bars: barred.map(on => [on.x - start.puppy.x, on.up - dropped[0].up])
@@ -459,15 +470,15 @@ QtObject {
                         all[all.length - 1].x, all[all.length - 1].up] };
             });
         expect("where her plan leaves him no wait, as up a stack on his laptop's thirds, "
-            + "he goes it in one run of 6.6 s: at his canter to his row's end and off it "
+            + "he goes it in one run of 6.3 s: at his canter to his row's end and off it "
             + "in one arc with no squat, then straight down, on from his drop at his race "
             + "from the first frame, never sat, stood or hailing under her level; to the "
-            + "next top he'd be there before her from a third's middle, and waits",
+            + "next top from a third's middle he stands at his row first, and goes it in one",
             chained.map(way => way.ran),
-            [[[395, false, false, true, 0, "8,8,8", 44, 0],
-                [395, false, false, true, 0, "8,8,8", 44, 0]],
-            [[243, false, false, true, 0, "1,8,8", 104, -868],
-                [354, false, false, true, 0, "8,8,8", 44, 0]]]);
+            [[[379, false, false, true, 0, "8,8,8", 44, 0],
+                [379, false, false, true, 0, "8,8,8", 44, 0]],
+            [[374, false, false, true, 0, "8,8,8", 44, 0],
+                [338, false, false, true, 0, "8,8,8", 44, 0]]]);
         // Off the end he's thrown: up his stride's four pixels and on down, never
         // still in the air (E6N55C, 2026-12-18: "the cure is an arc").
         const arcs = chained[0].arc;
@@ -498,10 +509,18 @@ QtObject {
         expect("never past her: she on his row yet between him and its end, he goes after "
             + "her as far as that end and doesn't drop while she's there",
             chained.map(way => way.bars), [[[142, 0]], [[263, 0]]]);
-        expect("where he'd be by her before she sits he waits on the floor: 3.7 s from his "
+        expect("where he'd be by her before she sits he waits on the floor: 3.4 s from his "
             + "set-off to sat there up the stack, and from her whole on her top to his "
-            + "halt 5.2 s and 4.1, where his spring took 4.6 and 4.2",
-            chained.map(way => way.took), [[219, 14, 312, 278], [243, 14, 247, 252]]);
+            + "halt 4.7 s and 3.6, where his spring took 4.1 and 3.7",
+            chained.map(way => way.took), [[203, 14, 280, 246], [227, 14, 215, 220]]);
+        // On his thirds the one run missed by four frames and he sat on the floor,
+        // by her three seconds after she sat (a real niri, 2026-12-18).
+        expect("a breath early for one run, he stands at his row up to 0.8 s, turned to look "
+            + "the way she went where his back was to her, and goes it in one; over that "
+            + "he waits on the floor",
+            chained[0].lingers, [[32, "Veering,About,Veering,trots", 406, false, 44],
+                [41, "trots,Veering,About,Veering", 407, false, 44],
+                [13, "Veering,About,Veering", 203, false, 612]]);
         const air = /Springing|Dropping|Squatting|Landing/;
         const halves = [gone(packed("under", 300, { side: 1 }), "over", 240, glass),
             gone(packed("over", 300, { side: 1 }), "under", 240, glass)];

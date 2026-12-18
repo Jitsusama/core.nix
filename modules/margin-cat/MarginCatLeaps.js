@@ -336,7 +336,17 @@ function plays(to, chase, wait) {
     Waits.hails(to);
     Waits.rouses(to, wait === 0 && Boolean(first.turns) && to.now.puppy.faces > 0
         && to.now.puppy.x >= first.runs - Mail.TURNS);
-    Waits.still(to, wait);
+    // Stood so long at its row before its way round by the floor, it turns to look
+    // the way she went: no statue with its back to her (E6N55C, 2026-12-18: "he
+    // WATCHES her"; it has no drawing of its head up). Not at a top's end it waited
+    // at, where its hop is from where it stands.
+    const turn = 2 * Mail.HELD.veers + Mail.HELD.turns;
+    const looks = wait >= turn && Boolean(first.falls)
+        && (chase.faces ?? to.now.puppy.faces) !== to.now.puppy.faces;
+    if (looks) {
+        Rounds.about(to);
+    }
+    Waits.still(to, wait - (looks ? turn : 0));
     for (const leg of chase.legs) {
         // Dropped to the floor on its way round, it goes round from there.
         if (leg.leaves) {
@@ -386,22 +396,36 @@ function plays(to, chase, wait) {
     }
 }
 
-// Its `chase` as plays() takes it: her as her plan said, by the frame.
+// Its `chase` as plays() takes it: her as her plan said, by the frame, and the way
+// she went (`faces`).
 function chased(to, chase) {
     const tick = Trots.TICK * to.slow;
-    return { legs: chase.legs, tick, her: { tick, out: chase.her,
+    return { legs: chase.legs, tick, faces: chase.faces, her: { tick, out: chase.her,
         pace: chase.pace ?? Trots.STEP, sits: Math.max(0, chase.left / tick) } };
 }
 
-// Whether its whole way round by the floor, begun now, has it by her no sooner than
-// she sits (lacks()): then it has no wait to spend on the floor and goes it in one
-// run, seen running all the way (E6N55C, 2026-12-18: "from the drop into his gallop
-// along the floor, out over the edge, no stand, no hail on the floor, no slow start").
+// How many frames it watches her go before its legs, so it's never by her before
+// she sits (lacks()): the fewest that does, or over `most` where none so few does.
+function bides(to, told, most) {
+    let wait = 0;
+    for (let more = 1; more > 0 && wait <= most; wait += more) {
+        const trial = Object.assign({}, to, { steps: [], now: Mail.copied(to.now) });
+        plays(trial, told, wait);
+        more = lacks(trial, 0, told.her);
+    }
+    return wait;
+}
+
+// Whether its whole way round by the floor has it by her no sooner than she sits,
+// begun now or within LINGERS, 0.8 s it stands at its row and looks after her:
+// then it has no wait to spend on the floor and goes it in one run, seen running all
+// the way (E6N55C, 2026-12-18: "from the drop into his gallop along the floor, out
+// over the edge, no stand, no hail on the floor, no slow start"; on his thirds it
+// missed that by four frames and sat on the floor, by her three seconds after her;
+// a bound nearer her common plan would flip it between the two on a hitch).
+const LINGERS = 48;
 function through(to, chase) {
-    const told = chased(to, chase);
-    const trial = Object.assign({}, to, { steps: [], now: Mail.copied(to.now) });
-    plays(trial, told, 0);
-    return lacks(trial, 0, told.her) === 0;
+    return bides(to, chased(to, chase), LINGERS) <= LINGERS;
 }
 
 // As she climbs it drops to the floor, the hop of its `chase`'s way round that
@@ -444,12 +468,6 @@ function drops(to, chase) {
 // before her (lacks()).
 function goes(to, chase) {
     const told = chased(to, chase);
-    let wait = 0;
-    for (let more = 1; more > 0 && wait <= told.her.sits + Follows.BEAT; wait += more) {
-        const trial = Object.assign({}, to, { steps: [], now: Mail.copied(to.now) });
-        plays(trial, told, wait);
-        more = lacks(trial, 0, told.her);
-    }
-    plays(to, told, wait);
+    plays(to, told, bides(to, told, told.her.sits + Follows.BEAT));
     to.steps[to.steps.length - 1].rest = true;
 }
