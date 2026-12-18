@@ -71,7 +71,7 @@ Usage:
   pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
-  pi-carry trees-ahead HYPHA --session ID --from MACHINE
+  pi-carry trees-ahead HYPHA --session ID --from MACHINE [--dropped]
   pi-carry left [--session ID]
   pi-carry brings FOLDER
   pi-carry reads FOLDER [BEGAN]
@@ -112,7 +112,8 @@ Forms:
            the pass that lays its scratch: each stands on no
            branch at a commit its remote holds, for its arrival
            to take up. One named no more is taken away, as all
-           are where no file stands. Its one line counts those
+           are where no file stands, or with --dropped, which
+           reads none. Its one line counts those
            cut, standing, left to their arrival, taken and kept,
            and it exits 0 whatever came of each tree
   left     say of each session this machine holds, or of one,

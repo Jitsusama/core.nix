@@ -56,6 +56,7 @@ import {
 	passesDropped,
 } from "./scratch-ahead-laid.ts";
 import { type How, passAhead, passLanded } from "./scratch-ahead-packed.ts";
+import { treesAheadRoad } from "./trees-ahead-road.ts";
 
 /** A session's id as a file's name may hold it. */
 const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
@@ -413,11 +414,12 @@ export async function aheadOr(
 	return ASKED_WRONGLY;
 }
 
-/** This machine, as an ask run on it is answered. */
+/** This machine, as an ask run on it is answered, its trees going by their own road. */
 const here = (): AheadAt => ({
 	workspaces: questWorkspacesRoot(),
 	machine: thisMachine(),
 	now: Date.now(),
+	trees: treesAheadRoad(),
 });
 
 /**

@@ -12,7 +12,7 @@
  *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path>]
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
- *   node scripts/pi-carry.ts trees-ahead <quest> --session <id> --from <machine>
+ *   node scripts/pi-carry.ts trees-ahead <quest> --session <id> --from <machine> [--dropped]
  *   node scripts/pi-carry.ts left [--session <id>]
  *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine> | --from <machine>
  *       (a scratch sent ahead of any carry: lib/internal/carry/scratch-ahead-asked.ts)
@@ -267,6 +267,8 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 }
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
+// First: it takes --dropped, which a pass refuses of every other form.
+await treesAheadAsked(positionals, values, { whole: wholePass, dropped });
 await aheadAsked(positionals, values, { whole: wholePass, dropped });
 if (positionals[0] === "takes") {
 	const more = Object.values(values).some((word) => word !== undefined);
@@ -283,7 +285,6 @@ if (positionals[0] === "lays") {
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);
-await treesAheadAsked(positionals, values);
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
