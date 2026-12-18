@@ -5,10 +5,11 @@
 //! session learnt and what it left undone, which a session ending
 //! with its hypha is asked for, went unsaid, and a lane of hundreds
 //! of turns left nothing a later cell reads. The node holding the
-//! lane says that ask itself, as one question to the session that
-//! runs in the hold, before it ends the hold for the cell that
-//! started it, and waits until that session's presence says a turn
-//! ended after the ask, [`WITHIN`] at the most
+//! lane says that ask itself, as one question to the session in
+//! the hold, running or parked, before it ends the hold for the
+//! cell that started it, and waits until that session's presence
+//! says a turn ended after the ask, [`WITHIN`] at the most, or
+//! [`TURN`] more where that session is in a turn then
 //! ([`Shared::words_first`]). Then the hold ends as it did.
 //!
 //! The question's second line opens as the harness's own ask does
@@ -20,21 +21,22 @@
 //! before the opening.
 //!
 //! Nothing is asked where nothing would answer or nothing is there
-//! to say: no session runs in the hold, or the hold began under
-//! [`BRIEF`] ago and its session's presence lists no landing, a
-//! start put right. The person's end and a session's end of its own
-//! hold ask nothing: the one is theirs to make at once, and the
-//! other says its words before it asks. Nor does an end the worker
-//! socket's `EndStarted` asks of a lane held here: a harness says
-//! that only of a lane at rest on a hypha that has ended, whose
-//! session was asked for its words as that hypha ended.
+//! to say: no session is in the hold, running or parked; its
+//! session parked paused, which no message wakes; its session's
+//! presence says its hypha has ended, so it was asked as that
+//! ended; or the hold began under [`BRIEF`] ago and its session's
+//! presence lists no landing, a start put right. The person's end
+//! and a session's end of its own hold ask nothing: the one is
+//! theirs to make at once, and the other says its words before it
+//! asks.
 
 use std::path::PathBuf;
 use std::time::Duration;
 
-use super::super::{Shared, end_asked, idle, peer};
+use super::super::{Shared, end_asked, idle, parked_presence, peer};
+use crate::hold;
 use crate::hold::end::{Asker, Ending};
-use crate::hold::{self, words::WITHIN};
+use crate::hold::words::{TURN, WITHIN};
 use crate::record::{Intent, Session, State};
 use crate::store::Store;
 use crate::wire::Draft;
@@ -55,8 +57,8 @@ const BRIEF: jiff::SignedDuration = jiff::SignedDuration::from_secs(600);
 // The question says its wait in words, so the two move together.
 #[cfg(not(test))]
 const _: () = assert!(
-    WITHIN.as_secs() == 120,
-    "the question says two minutes, so its wait is 120 s"
+    WITHIN.as_secs() + TURN.as_secs() == 240,
+    "the question says four minutes at the most, so its waits come to 240 s"
 );
 
 /// A session asked for its own words, and when.
@@ -79,9 +81,9 @@ fn question(cell: &str, machine: &str) -> String {
          At most 5 learnt and 3 undone, each under 300 characters: what you learnt that the \
          next cell can't read from the code or the journal, and what you leave undone with \
          where it stands. Write that line and stop: {machine}'s node ends this session once \
-         this turn is over, or in two minutes, whether or not the line is written. It is \
-         put as a question only so that it starts your turn: the line is its answer, and no \
-         message is owed."
+         this turn is over, or in four minutes at the most, whether or not the line is \
+         written. It is put as a question only so that it starts your turn: the line is \
+         its answer, and no message is owed."
     )
 }
 
@@ -111,11 +113,12 @@ impl<S: Store> Shared<S> {
             .map_err(|error| format!("{held} didn't end: {error}"))
     }
 
-    /// Asks the session that runs in `held`, held here, for its own
-    /// words, as `cell`, whose start the hold is, is about to have
-    /// it ended, and comes back once that session has ended a turn
-    /// since or [`WITHIN`] is over, or at once where it asks
-    /// nothing ([`Self::asks_words`]). The log says which. It looks
+    /// Asks the session in `held`, held here, for its own words,
+    /// as `cell`, whose start the hold is, is about to have it
+    /// ended, and comes back once that session has ended a turn
+    /// since or [`WITHIN`] is over, [`TURN`] more where it is in a
+    /// turn then, or at once where it asks nothing
+    /// ([`Self::asks_words`]). The log says which. It looks
     /// as the node's sessions change, and each [`EVERY`] all the
     /// same, and holds nothing of the node between its looks.
     pub(in crate::node) async fn words_first(&self, held: &str, cell: &str) {
@@ -136,7 +139,7 @@ impl<S: Store> Shared<S> {
             "asked {session} in {held}, held here, for its own words before {held} is ended \
              for {cell}, whose start it is"
         );
-        let until = tokio::time::Instant::now() + WITHIN;
+        let (mut until, mut within) = (tokio::time::Instant::now() + WITHIN, WITHIN);
         loop {
             if self.ended_a_turn(&asked) {
                 said!(
@@ -146,10 +149,21 @@ impl<S: Store> Shared<S> {
                 return;
             }
             if tokio::time::Instant::now() >= until {
+                if within == WITHIN && self.in_a_turn(&asked) {
+                    said!(
+                        "{session} in {held} is in a turn {} s after it was asked for its \
+                         own words, so {held} is ended for {cell} once that turn is over, \
+                         or {} s on",
+                        WITHIN.as_secs(),
+                        TURN.as_secs()
+                    );
+                    (until, within) = (until + TURN, WITHIN + TURN);
+                    continue;
+                }
                 said!(
                     "{session} in {held} ended no turn within {} s of being asked for its \
                      own words, so {held} is ended for {cell} all the same",
-                    WITHIN.as_secs()
+                    within.as_secs()
                 );
                 return;
             }
@@ -161,24 +175,33 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Says the question to the session that runs in `held`, for
-    /// `cell`, and gives which session that is and when it was
-    /// asked.
+    /// Says the question to the session in `held`, one that runs
+    /// before one parked there, for `cell`, and gives which session
+    /// that is and when it was asked.
     ///
     /// # Errors
     ///
-    /// Why nothing was asked: no session runs in the hold, the hold
+    /// Why nothing was asked: no session is in the hold, its
+    /// session parked paused or says its hypha has ended, the hold
     /// is a start put right, or the question couldn't be said.
     fn asks_words(&self, held: &str, cell: &str) -> Result<Asked, String> {
         let sessions = self.lock().state.sessions();
-        let runs = |one: &&Session| {
-            one.machine == self.machine
-                && one.held.as_deref() == Some(held)
-                && matches!(one.state, State::Busy | State::Idle)
+        let here =
+            |one: &&Session| one.machine == self.machine && one.held.as_deref() == Some(held);
+        let runs = |one: &&Session| matches!(one.state, State::Busy | State::Idle);
+        let within = || sessions.iter().filter(here);
+        let parked = || within().find(|one| parked_presence(one));
+        let Some(session) = within().find(runs).or_else(parked) else {
+            return Err("no session is in it".to_owned());
         };
-        let Some(session) = sessions.iter().find(runs) else {
-            return Err("no session runs in it".to_owned());
-        };
+        if parked_presence(session) && session.presence["paused"] == true {
+            return Err("its session parked paused, which no message wakes".to_owned());
+        }
+        // The harness's words for a hypha that has ended.
+        let status = session.presence["questInfo"]["status"].as_str();
+        if matches!(status, Some("concluded" | "retired")) {
+            return Err("its session's presence says its hypha has ended".to_owned());
+        }
         let now = jiff::Timestamp::now();
         let began = hold::held(&self.held)
             .into_iter()
@@ -209,13 +232,22 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// Whether the session `asked` names stands idle on a turn that
-    /// ended at or after it was asked, as its presence says.
+    /// Whether the session `asked` names is in a turn, as its
+    /// presence says.
+    fn in_a_turn(&self, asked: &Asked) -> bool {
+        let sessions = self.lock().state.sessions();
+        let mut named = sessions.iter().filter(|one| one.id == asked.session);
+        named.any(|one| one.state == State::Busy)
+    }
+
+    /// Whether the session `asked` names stands idle, or parked
+    /// again, on a turn that ended at or after it was asked, as its
+    /// presence says.
     fn ended_a_turn(&self, asked: &Asked) -> bool {
         let sessions = self.lock().state.sessions();
         sessions.iter().any(|one| {
             one.id == asked.session
-                && one.state == State::Idle
+                && (one.state == State::Idle || parked_presence(one))
                 && idle::idle_since(one).is_some_and(|ended| ended >= asked.when)
         })
     }
