@@ -21,17 +21,17 @@
 //! said of a time given are its inotify's.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
-use notify::event::{DataChange, MetadataKind, ModifyKind};
+use notify::event::{DataChange, Flag, MetadataKind, ModifyKind};
 use notify::{Event, EventKind};
 use serde_json::json;
 
 use super::super::super::{Folders, hears};
-use super::super::{leases_moved, own_leases, scanned, shared, time};
-use super::closed::watched;
+use super::super::{age, aged, leases_moved, own_leases, scanned, shared, store, time};
+use super::closed::{holds, watched};
 use super::opened::{Opens, told_after};
 use super::{put, sessions, standing, title, until};
 use crate::store::Store;
@@ -318,5 +318,228 @@ async fn a_record_given_new_permissions_alone_moves_its_generation_once() {
         moved(),
         (alone + 1, 1),
         "and not again by the minute's listing"
+    );
+}
+
+/// Gives `file` the `time` as when it was last written and nothing
+/// else, as the keep of an end built before this does.
+fn given_written_time(file: &Path, time: SystemTime) {
+    (fs::File::options().append(true).open(file))
+        .and_then(|file| file.set_modified(time))
+        .expect("its written time is given");
+}
+
+// A pin: an end built before this gives the written time alone,
+// which the system tells a watch of as of a write, so its keep is
+// read as a write is, once a file.
+#[tokio::test]
+async fn a_keep_that_gives_the_written_time_alone_is_read_as_a_write_is() {
+    let (dir, node, _changes) = watched();
+    let presence = dir.path().join("mesh/presence");
+    let far_ones = far_ones();
+    first_read(&node);
+    for session in &far_ones {
+        put(&node, session, "first");
+    }
+    told_after(&node, &presence, AFTER);
+    assert_eq!(sessions(&node).len(), FAR + 1, "the node reads each");
+    let opens = Opens::of(&[&presence]);
+    for session in &far_ones {
+        given_written_time(&presence.join(format!("{session}.json")), SystemTime::now());
+    }
+    told_after(&node, &presence, LAST);
+    assert_eq!(sessions(&node).len(), FAR + 2, "each stands, kept");
+    assert_eq!(
+        opens.counted(),
+        FAR,
+        "twelve files given a written time alone, each told as written and \
+         opened once by the look after"
+    );
+}
+
+// A pin: only the watch's word tells a time given from a write, so
+// where no watch stands a file an end apart kept is read at the
+// next look, as every file whose stamp moved is.
+#[test]
+fn a_keep_of_an_end_aparts_is_read_as_a_write_is_where_no_watch_stands() {
+    let (dir, node) = store();
+    let end = end_on(&dir);
+    let far_ones = far_ones();
+    for session in &far_ones {
+        put(&end, session, "first");
+    }
+    assert_eq!(sessions(&node).len(), FAR, "the node reads each");
+    assert_eq!(sessions(&end).len(), FAR, "the end reads each");
+    let opens = Opens::of(&[&dir.path().join("mesh/presence")]);
+    for session in &far_ones {
+        end.keep_presence(session, "tern").expect("kept");
+    }
+    assert_eq!(sessions(&node).len(), FAR, "each stands, kept");
+    assert_eq!(
+        opens.counted(),
+        FAR,
+        "twelve files given a time with no watch standing, each opened once by \
+         the look after"
+    );
+}
+
+// Its own fault: a file standing on a word of its time that a
+// write after it doesn't end, or a stamp that stands for a file at
+// another, so what another program writes in place to the very
+// length after a keep the watch told of is never read.
+#[tokio::test]
+async fn a_presence_written_in_place_after_an_end_aparts_keep_is_read() {
+    let (dir, node, _changes) = watched();
+    let presence = dir.path().join("mesh/presence");
+    let (end, file) = (end_on(&dir), presence.join("s-far.json"));
+    first_read(&node);
+    put(&end, "s-far", "first");
+    told_after(&node, &presence, AFTER);
+    assert_eq!(sessions(&end).len(), 2, "the end reads it");
+    end.keep_presence("s-far", "tern").expect("kept");
+    told_after(&node, &presence, LAST);
+    assert_eq!(
+        title(&node, "s-far").as_deref(),
+        Some("first"),
+        "kept, it reads as it did"
+    );
+    written_in_place(&file, time(&file));
+    until("the file written in place is read", || {
+        title(&node, "s-far").as_deref() == Some("other")
+    });
+}
+
+// A pin: a session's time is read from its file, by whoever looks
+// at it, and from no word of the store's: one whose time stood long
+// bears the time now as soon as an end apart keeps it, whether or
+// not the node's watch has told of the keep, and the node holds
+// the session throughout.
+#[tokio::test]
+async fn a_session_kept_again_after_its_time_stood_long_bears_the_time_at_once() {
+    let (dir, node, _changes) = watched();
+    let presence = dir.path().join("mesh/presence");
+    let (end, file) = (end_on(&dir), presence.join("s-far.json"));
+    first_read(&node);
+    put(&end, "s-far", "first");
+    age(&file);
+    told_after(&node, &presence, AFTER);
+    assert_eq!(sessions(&end).len(), 2, "the end reads it, aged");
+    assert_eq!(time(&file), Some(aged()), "its time stood long");
+    end.keep_presence("s-far", "tern").expect("kept");
+    assert_ne!(
+        time(&file),
+        Some(aged()),
+        "its file bears the time once the keep returns"
+    );
+    told_after(&node, &presence, LAST);
+    assert!(holds(&node, "s-far"), "and the node holds its session");
+}
+
+// Its own fault: a file taken as given a time alone though the
+// watch heard of it since the stamp it is kept at: one written in
+// place to the very length and then given a time, both told
+// before a look reads it, reads as it was kept.
+#[tokio::test]
+async fn a_write_in_place_heard_before_the_word_of_a_time_given_after_it_is_read() {
+    let (_dir, store, _watch, file) = kept_standing();
+    let was = time(&file);
+    written_in_place(&file, was);
+    given_times(&file);
+    heard_of(&store, WRITTEN, &file);
+    heard_of(&store, TIMES, &file);
+    assert_eq!(
+        title(&store, "s-far").as_deref(),
+        Some("other"),
+        "what was written before the time was given is read"
+    );
+}
+
+// Its own fault: a file taken as given a time alone on the word,
+// whatever stamp it is found at: one written in place to another
+// length, of which a watch said only that its times moved, reads
+// as it was kept.
+#[tokio::test]
+async fn a_word_of_its_times_leaves_a_file_found_at_another_length_to_be_read() {
+    let (_dir, store, _watch, file) = kept_standing();
+    let kept = fs::read_to_string(&file).expect("its file reads");
+    fs::write(&file, kept.replace("first", "another")).expect("written in place");
+    heard_of(&store, TIMES, &file);
+    assert_eq!(
+        title(&store, "s-far").as_deref(),
+        Some("another"),
+        "a file whose length moved with its times is read"
+    );
+}
+
+/// When the standing of `file` last changed, which a file given
+/// other permissions moves and a file written needn't.
+fn changed(file: &Path) -> (i64, i64) {
+    let found = fs::metadata(file).expect("its file");
+    (found.ctime(), found.ctime_nsec())
+}
+
+// Its own fault: a stamp taken for one given a time alone though
+// its written time stands: a file whose standing changed and
+// nothing else of it, as one given other permissions and then its
+// own again, is left standing as it was read on the word of it.
+#[tokio::test]
+async fn a_word_of_a_standing_changed_at_the_written_time_it_had_moves_the_generation() {
+    let (_dir, store, _watch, file) = kept_standing();
+    let mode = fs::metadata(&file).expect("its file").permissions().mode();
+    let (written, was) = (time(&file), changed(&file));
+    until("its standing changes at another time", || {
+        for mode in [mode ^ 0o004, mode] {
+            fs::set_permissions(&file, fs::Permissions::from_mode(mode)).expect("its mode");
+        }
+        changed(&file) != was
+    });
+    assert_eq!(time(&file), written, "its written time stands");
+    let before = store.presence_generation();
+    heard_of(&store, TIMES, &file);
+    assert_eq!(
+        store.presence_generation() - before,
+        1,
+        "it is no file given a time alone, so the word of it moves the \
+         generation"
+    );
+}
+
+// Its own fault: a file left standing on a word of its time heard
+// once no watch stands, as a watch's last word may be: nothing
+// then hears the write that ends it, so a file given a time and
+// written in place to the very length reads as it was kept.
+#[test]
+fn a_word_of_its_times_heard_where_no_watch_stands_leaves_a_file_to_be_read() {
+    let (dir, store) = store();
+    put(&store, "s-far", "first");
+    assert_eq!(sessions(&store), ["s-far"], "the first reading keeps it");
+    let file = dir.path().join("mesh/presence/s-far.json");
+    let was = time(&file);
+    given_times(&file);
+    written_in_place(&file, was);
+    heard_of(&store, TIMES, &file);
+    assert_eq!(
+        title(&store, "s-far").as_deref(),
+        Some("other"),
+        "with no watch standing the file is read as it is found"
+    );
+}
+
+// Its own fault: files left standing on a word of their times by a
+// watch that may have missed a word since: the write in place it
+// missed is never read.
+#[tokio::test]
+async fn a_watch_that_may_have_missed_a_word_has_each_file_kept_by_another_read() {
+    let (_dir, store, _watch, file) = kept_standing();
+    let was = time(&file);
+    given_times(&file);
+    written_in_place(&file, was);
+    heard_of(&store, TIMES, &file);
+    let overflowed = Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan));
+    heard(&store, &overflowed);
+    assert_eq!(
+        title(&store, "s-far").as_deref(),
+        Some("other"),
+        "what the watch may have missed is read by the listing after"
     );
 }
