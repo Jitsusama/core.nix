@@ -479,7 +479,9 @@ Provider {
         for (const session of Holders.owners(Sessions.takingWords(), holder)) {
             const sided = Holders.talkSide(session.title,
                 agents?.standingOf(session.address)?.doing ?? "");
-            // Its talk shows under the field as Agents' Talk shows one.
+            // Its talk shows under the field as Agents' Talk shows one. No talk here is
+            // picked for an act of its own, so an answer shown stays unheard on its
+            // session's row, where his Return or dd reads it (Agents.qml's talking).
             const talking = agents?.talking(session.address, session.title) ?? null;
             rows.push(act("talk", {
                 key: `verb:disk:talk:${holder.path}:${session.address}`,
@@ -490,7 +492,6 @@ Provider {
                 chip: session.title,
                 state: () => provider.talked,
                 talks: talking?.talks,
-                heard: talking?.heard,
                 given: words => HeardOf.given(words, {
                     talk: () => Sessions.talk(session.address, `${words.trim()} ${about}`),
                     went: () => {

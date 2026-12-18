@@ -31,7 +31,7 @@ function saveOf(row, actions) {
 
 // What s is said to do with a save, at the foot and while it waits: the
 // save's own word where it says one (`saves`), as Bring It Back says
-// "bring back", else its verb, as Save It for Later's is "later".
+// "back", else its verb, as Save It for Later's is "later".
 function savesSaid(save, verb) {
     return save.saves ?? verb;
 }

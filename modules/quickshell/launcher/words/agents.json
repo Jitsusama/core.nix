@@ -363,7 +363,7 @@
         "unstartedUnanswered": "unanswered",
         "unstartedLost": "never came up",
         "leftThere": "you were there {time} \u00b7 still unread",
-        "leftGoes": "go to it, and it's read",
+        "leftGoes": "go to it, read",
         "unread": "its node's answer couldn't be read",
         "empty": "say what the work is: a link or a few words",
         "unplaced": "that folder isn't a whole path",
@@ -1354,6 +1354,14 @@
       "name": "Send It On As a Line",
       "verb": "send",
       "glyph": "reply"
+    },
+    {
+      "id": "verb:agent:talk:heard",
+      "act": "do",
+      "in": "agents",
+      "name": "Mark It Heard",
+      "verb": "heard",
+      "glyph": "read"
     },
     {
       "id": "verb:agent:map",

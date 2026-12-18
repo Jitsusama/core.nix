@@ -6,7 +6,10 @@
       "in": "notices",
       "name": "Open",
       "verb": "open",
-      "glyph": "offer"
+      "glyph": "offer",
+      "said": {
+        "reads": "open, read"
+      }
     },
     {
       "id": "verb:notice:goTo",
@@ -16,6 +19,7 @@
       "verb": "go to",
       "glyph": "windows",
       "said": {
+        "reads": "go to it, read",
         "gone": "its session isn't here",
         "why": "it has ended, or runs where this launcher can't see it",
         "moved": {
@@ -34,7 +38,10 @@
       "in": "notices",
       "name": "Talk",
       "verb": "talk",
-      "glyph": "reply"
+      "glyph": "reply",
+      "said": {
+        "reads": "talk, read"
+      }
     },
     {
       "id": "verb:notice:copy",
@@ -51,6 +58,9 @@
       "name": "Mark It Read",
       "verb": "mark",
       "glyph": "read",
+      "said": {
+        "reads": "mark read"
+      },
       "states": {
         "read": {
           "name": "Mark It Unread",
@@ -64,7 +74,10 @@
       "in": "notices",
       "name": "Reply",
       "verb": "reply",
-      "glyph": "reply"
+      "glyph": "reply",
+      "said": {
+        "reads": "reply, read"
+      }
     },
     {
       "id": "notices:asks:reply",
@@ -106,7 +119,10 @@
       "in": "notices",
       "name": "Open the Link",
       "verb": "open",
-      "glyph": "link"
+      "glyph": "link",
+      "said": {
+        "reads": "open, read"
+      }
     },
     {
       "id": "verb:notices:all",

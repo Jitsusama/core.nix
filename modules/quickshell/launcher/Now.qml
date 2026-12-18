@@ -759,19 +759,6 @@ Provider {
         };
     }
 
-    // A step into the desktop's or Slack's list marks every notice he missed as seen, with
-    // no key or click of his on any of them. Each mark made so is said in the journal,
-    // by what was marked and what did it, so an hour counts them until its road is cut
-    // (O3RDTN's design, 2026-12-18: nothing is marked by where he rests); the others
-    // are the keys staying in a session's window (keysMoved's reader) and an answer
-    // shown under the field (Agents.qml's talking).
-    function noticesSteppedInto(key) {
-        if (Notices.missed > 0)
-            console.info("Now: marked seen with no key or click of his: "
-                + `${Presented.quoted(key)} by the step into its list`);
-        Notices.seen();
-    }
-
     function waitingSaid(id, fill) {
         return filledIn((Words.of("on:waiting").said ?? {})[id] ?? id, fill);
     }
@@ -2143,6 +2130,19 @@ Provider {
         return true;
     }
 
+    // What the foot at rest says of Return on look `one` where opening it is what ends it,
+    // "open, seen" (Launcher.qml's returnSaid): one with a file of its own that waits is
+    // settled as opened at his Return, and one raised as a want that asks nothing back is
+    // answered as seen (lookSeenOpened), so the key says it before it does it. Nothing for
+    // any other, whose Return says its verb alone: one in History, read already, and one
+    // that asks, which opening leaves his to answer.
+    function lookSeenSaid(one, opens) {
+        const ends = one.want !== undefined ? LookWants.openAnswers(one) !== null
+            : one.state === "waiting";
+        const said = String((Words.of(opens).said ?? {}).seen ?? "");
+        return ends && said !== "" ? { verbSaid: said } : {};
+    }
+
     // A look he read or cleared that waits only on its session hearing so leaves his list
     // at that press, kept out as what d takes out of its row is (ForYouGone.js), so through
     // a shell started again and whatever its session does after: one a session's presence
@@ -3366,7 +3366,7 @@ Provider {
         } : Object.assign({
             verb: Words.verb(opens),
             run: () => provider.openLook(one)
-        }, when);
+        }, lookSeenSaid(one, opens), when);
         // A choice's drawer says what follows it, where the look says, so
         // Joel reads what his Return does before he presses it.
         const followsOf = choice => choice.follows === "" || !LookForm.secondForm(one) ? {} : {
@@ -6915,10 +6915,11 @@ Provider {
     // Notices, then Mark Them Read, and last its History, what's read.
     // With none unread it says so where an empty place does, over its
     // History alone, the cursor on it: a row Return does nothing on would
-    // be a fake one (VKCF3Z, 2026-11-09). Stepping in
-    // counts them seen, so the margin no longer says any were missed; `:`
-    // listing its acts doesn't. It's after the step, so the history isn't
-    // changed while it's read.
+    // be a fake one (VKCF3Z, 2026-11-09). Stepping in marks none of them:
+    // a notice there is read by Return on it, whose foot says so, by dd
+    // on it or where it lives, and the margin says how many were missed
+    // until then, or until Mark Them Read (O3RDTN's design, 2026-12-18:
+    // nothing is marked by where he rests).
     function noticesRow(from, senders, forYou) {
         const words = Words.of(`for-you:source:${from}`);
         const said = Words.of("for-you:source:desktop").said ?? {};
@@ -6960,7 +6961,6 @@ Provider {
             operands: () => provider.latelyOperands(from, row),
             verbs: listed,
             targets: listed,
-            stepped: () => Qt.callLater(() => provider.noticesSteppedInto(row.key)),
             // The desktop's lists the notices the screen shows, so the arrival
             // line steps aside while it's open (NoticeLine.js's up), each in
             // one place; Slack's, standing in while its daemon doesn't answer,
@@ -7005,7 +7005,6 @@ Provider {
             thing: true,
             verbs: listed,
             targets: listed,
-            stepped: () => Qt.callLater(() => provider.noticesSteppedInto(row.key)),
             gathers: true,
             run: () => provider.launcher?.enter(row)
         });

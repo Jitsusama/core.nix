@@ -438,7 +438,7 @@
         "clearedToldBack": "cleared \u00b7 its session is told once it's back \u00b7 u brings it back",
         "broughtBack": "back in {menu} \u00b7 u undoes it",
         "backInLater": "back in Later",
-        "bringsBack": "bring back",
+        "bringsBack": "back",
         "recommended": "recommended",
         "answered": "answered {label}",
         "bidPosts": "posts in your name on {change}",
@@ -818,7 +818,7 @@
         "sideWhen": "you answered {clock} \u00b7 it reached nobody",
         "sideWhenMay": "you answered {clock} \u00b7 it may not have arrived",
         "wordsGone": "given {clock} \u00b7 its words are held no more",
-        "goes": "go to its session",
+        "goes": "go to it",
         "ended": "its session has ended \u00b7 dd clears this",
         "outside": "the launcher cleared nothing: an answer that reached nobody is the person's to clear, by dd on its row \u00b7 nothing asked from outside clears one: ask again what you asked, if it is still wanted"
       }
@@ -1140,7 +1140,10 @@
       "in": "on",
       "name": "Open",
       "verb": "open",
-      "glyph": "link"
+      "glyph": "link",
+      "said": {
+        "seen": "open, seen"
+      }
     },
     {
       "id": "verb:on:look:place",
@@ -1151,6 +1154,7 @@
       "verb": "show",
       "glyph": "agent",
       "said": {
+        "seen": "show, seen",
         "outside": "a look's place is shown only by Return on its row in the launcher \u00b7 nothing asked from outside shows one"
       }
     },
@@ -1205,7 +1209,10 @@
       "in": "on",
       "name": "Go To",
       "verb": "go to",
-      "glyph": "windows"
+      "glyph": "windows",
+      "said": {
+        "seen": "go to it, seen"
+      }
     },
     {
       "id": "verb:on:waiting:explain",

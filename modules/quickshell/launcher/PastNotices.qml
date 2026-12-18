@@ -171,6 +171,16 @@ Provider {
                 targets: one.verbs, wordsId: undefined,
                 run: () => provider.launcher?.enter(one) });
         }
+        // Unread, the act its Return does reads it as well, every act on a
+        // notice marking it read (the daemon's row.rs), so the foot at rest
+        // says so with the act's word, "open, read", or "mark read" where
+        // there is nothing to open (Launcher.qml's returnSaid): a notice is
+        // read only by a key whose foot said it would be. One that steps in
+        // among its acts reads nothing, and says nothing more.
+        const reads = held.read === true || one.verb === "more" ? ""
+            : String((Words.of((row.acts ?? [])[0]?.key ?? "").said ?? {}).reads ?? "");
+        if (reads !== "")
+            one.verbSaid = reads;
         // Where Ctrl+] goes from it, as Vim follows a tag: its sender's own
         // row, among Programs (Applications.qml), or nowhere for a sender
         // no program is, as the daemon found its entry.

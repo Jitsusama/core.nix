@@ -3858,12 +3858,15 @@ Scope {
     }
 
     // Return's word for a row as the foot at rest alone says it: where the
-    // row, or the act its Return does, says it whole (`verbSaid`), those
-    // words, as "go to it, and it's read" tells what going there ends, so no
-    // row is read by a key whose foot didn't say it would be; else its one
-    // word (verbOf), which every other reader of a verb still takes.
+    // row, or the act its Return does, says it with what comes of it
+    // (`verbSaid`), those words, as "go to it, read" tells what going
+    // there ends, so no row is read by a key whose foot didn't say it
+    // would be; else its one word (verbOf), which every other reader of a
+    // verb still takes. The verb and one word of what comes of it, no
+    // more: each letter there is room a mark would have had (O3RDTN's
+    // ruling of 2026-12-18).
     function returnSaid(row) {
-        const said = String((row?.returns ?? row)?.verbSaid ?? "");
+        const said = String(row?.verbSaid ?? row?.returns?.verbSaid ?? "");
         return said !== "" ? said : verbOf(row);
     }
 
@@ -4447,17 +4450,27 @@ Scope {
     // - is the one way back (VKCF3Z, 2026-11-08, on a look's foot at 2
     // saying only "Space ? keys \u00b7 \u21b5 open"). The s that saves a row
     // for later and then a d marked as lasting give way after the colon
-    // instead (Standing.restYielding). Other modes give way furthest from
-    // Return first.
+    // instead (Standing.restYielding). On an entry of For You - up and
+    // Space ? give way before those two as well (footEntry). Other modes
+    // give way furthest from Return first.
     readonly property var footYielding: {
         const hints = Words.field.hints ?? {};
         if (prompt.mode === "find")
             return [hints.complete, hints.enough, hints.nextTime].filter(word => !!word);
         if (prompt.modal && prompt.mode === "normal" && !visual)
             return Standing.restYielding(hints.in, selected ? operatorKeys(selected) : [],
-                hints.commands);
+                hints.commands, footEntry ? { up: hints.up, keys: hints.keys } : null);
         return [];
     }
+    // Whether the foot at rest names the keys of an entry of For You, a
+    // thing filed there as one of its kinds (Now.qml's forYou): a thing is
+    // read only by a key whose foot said it would be, so there Return, dd
+    // and ss outlast every other key, and where the three still lack room
+    // the facts' marks give way to them (Standing.js's entryFitted and
+    // fittedFrom; O3RDTN's ruling of 2026-12-18, on a look's foot that
+    // named no ss at 1.5 and no dd at 2).
+    readonly property bool footEntry: prompt.modal && prompt.mode === "normal" && !visual
+        && !!selected?.forYou
 
     // An ending row's keys: Return and the line it writes, "\u21b5 :disconnect";
     // on the find, how to get to normal's keys; in normal, - up where a step
@@ -4546,7 +4559,7 @@ Scope {
         if (ending !== null && ending !== choice)
             keys.push(Standing.endingKey(keyOf("ending"), ending.ends || verbOf(ending),
                 ending));
-        // s says what it saves by, "ss later", or "ss bring back" on one he
+        // s says what it saves by, "ss later", or "ss back" on one he
         // saved, after d's own, where the row has a save its Return isn't.
         // Marked as the save, which a foot short of room keeps past the
         // colon (Standing.savingKey).
@@ -4980,15 +4993,23 @@ Scope {
     // Anything the foot says in place of the keys is cut so, a key's word
     // ("not here") as a tell is, since each is words that would otherwise
     // run over; a row's own keys, which say nothing, are never cut.
+    // `rooms` is the room the facts at their least leave the keys (`room`)
+    // and the room with no fact drawn (`most`), which only an entry of For
+    // You's Return, dd and ss are fitted in, and only where the first has
+    // no room for the three (Standing.entryFitted).
     readonly property var footFitted: ({ keys: 0, facts: 0 })
-    function keysFittedIn(told, loose, room) {
+    function keysFittedIn(told, loose, rooms) {
         footFitted.keys += 1;
+        const room = rooms.room;
         const wide = keys => keysWide(keys, loose);
         const whole = toldSaid.tells.length > 1 && ToldShut.sameWords(told, toldSaid.said)
             ? ToldShut.fitting(toldSaid.tells, keys => wide(keys) <= room) : told;
-        const fitted = Standing.keysFitted(whole, wide, room, footYielding);
         const said = loose === true || (sayingNow && told === saying);
-        return said ? Standing.toldCut(fitted, wide, room) : fitted;
+        if (said)
+            return Standing.toldCut(Standing.keysFitted(whole, wide, room, footYielding),
+                wide, room);
+        return footEntry ? Standing.entryFitted(whole, wide, rooms, footYielding)
+            : Standing.keysFitted(whole, wide, room, footYielding);
     }
 
     // How wide a row's keys are, Return in its place, or loose (say) at
@@ -5145,6 +5166,10 @@ Scope {
     // opened (Standing.js's fittedFrom), which they never read longer than
     // until it closes.
     property int footStage: 0
+    // How many of the ways the facts' marks give way to an entry of For
+    // You's three keys have gone since then (fittedFrom's `gone`), which
+    // stay gone as long, so no mark comes and goes from row to row.
+    property int footGone: 0
     // The room each of the foot's facts has needed since the launcher
     // opened, by its label and the way it reads, which it keeps: the
     // battery going from 100% to 99%, or the agents from "10 working" to
@@ -5266,6 +5291,7 @@ Scope {
             // shorten, or a form normal forced would outlive it (Y2YBTS).
             root.footReset();
             root.footStage = 0;
+            root.footGone = 0;
             root.factsWidest = {};
             root.noteKeys();
         }
@@ -7098,8 +7124,8 @@ Scope {
                 steppedAt);
         }
         // A row that marks what it holds once Joel's looked inside, as
-        // For You's notices count as seen, says so only on a step in,
-        // never when `:` lists its acts (Now.qml's noticesRow).
+        // What Moved is looked at, says so only on a step in, never when
+        // `:` lists its acts (Now.qml's movedMade).
         if (typeof row.stepped === "function")
             row.stepped();
         const opened = Date.now();
@@ -7242,8 +7268,9 @@ Scope {
         talkActs = typeof talkRead?.run === "function" ? String(talkRead.key ?? "") : "";
     }
     // The key of the talk picked while it offers an act of its own at Return, as his words
-    // never sent that a Return sends on as a line (Agents.qml's answerRead), "" for any
-    // other: the pick is an index, and such a Return acts on whatever stands there, so it
+    // never sent that a Return sends on as a line (Agents.qml's answerRead) and an answer
+    // he hasn't heard, which his Return hears (Agents.qml's talking), "" for any other: the
+    // pick is an index, and such a Return acts on whatever stands there, so it
     // is let go once another talk does, as one come above it, and as he types, since a
     // Return after words is for the words. Only he, stepping there, picks one again.
     property string talkActs: ""
@@ -7254,18 +7281,6 @@ Scope {
     function talkLetGo() {
         talkActs = "";
         talkPicked = -1;
-    }
-    // An answer shown under the field two seconds is one Joel has read, his Talk having asked
-    // for it there, which its place tells whoever keeps it, so it's open no more after a
-    // restart; a drawer kept on a row reads none (Agents.qml's heard). It's told again each
-    // two seconds while one is shown unread, since the daemon may not yet have heard of the
-    // answer the shell shows.
-    Timer {
-        interval: 2000
-        repeat: true
-        running: root.open && root.talkAsked && root.talks.length > 0
-            && typeof root.asking.heard === "function"
-        onTriggered: root.asking.heard()
     }
 
     // Asks for words in the field, with nothing to choose from below it,
@@ -13186,6 +13201,9 @@ Scope {
                 placeSays: foot.told.length === 0 ? 0
                     : Math.round(statusLine.keys.advance(foot.told[0][0], foot.told[0][1])),
                 mode: Math.round(modeWord.room), least: Math.round(standing.least),
+                // The room with no fact drawn, an entry of For You's three
+                // keys' alone, and how many ways the marks have given way.
+                most: Math.round(foot.keysMost), gone: root.footGone,
                 // How much wider the keys' room holds Return than its place
                 // draws it: the widest verb the words name, held so the
                 // facts never slide, against the rows' own (footReset).
@@ -14410,6 +14428,7 @@ Scope {
             footCatchUp();
             lap("catching up");
             footStage = 0;
+            footGone = 0;
             if (Object.keys(factsWidest).length > 0)
                 factsWidest = {};
             figuresStep = "";
@@ -15342,8 +15361,7 @@ Scope {
 
     // Keeps a place a source leads to as its walk would leave it, each row
     // it steps through held as a step, but stepping into none, since a
-    // step in tells its source it opened, and the notices on screen count
-    // as seen once stepped into (Now.qml's onScreenRow). No rows are kept,
+    // step in tells its source it opened. No rows are kept,
     // since they're listed as they stand as it opens (ledListing).
     function warmLed(name) {
         const led = leadingTo(name);
@@ -20539,6 +20557,12 @@ Scope {
                         readonly property real keysRoom: width - card.inset
                             - statusLine.factsAt - standing.least - Theme.space.rung.groups
                             - (prompt.mode === "find" ? 0 : modeWord.room)
+                        // The keys' room with no fact drawn but what waits,
+                        // which never gives way: where an entry of For You's
+                        // Return, dd and ss lack the room above, the marks
+                        // give way to those three (root.footEntry).
+                        readonly property real keysMost: keysRoom + standing.least
+                            - standing.bare
                         // Fitted once a step out has landed (root.steppingOut):
                         // while it's under way, this reads nothing else, so
                         // nothing it reads changing fits them again. Kept
@@ -20546,7 +20570,8 @@ Scope {
                         // a Binding's `when` turned after its value did, so
                         // it set kept to null first.
                         readonly property var keptNow: root.steppingOut ? null
-                            : root.keysFittedIn(told, foot.loose, keysRoom)
+                            : root.keysFittedIn(told, foot.loose,
+                                { room: keysRoom, most: keysMost })
                         property var kept: []
                         onKeptNowChanged: {
                             if (keptNow !== null)
@@ -20895,9 +20920,9 @@ Scope {
                                 const left = foot.room - (waiting.length === 0 ? 0
                                     : place(waiting[0]) + spacing);
                                 return Standing.fittedFrom(facts, told => wide(told) <= left,
-                                    root.footStage);
+                                    root.footStage, { gone: root.footGone, may: root.footEntry });
                             }
-                            property var fit: ({ told: [], stage: 0 })
+                            property var fit: ({ told: [], stage: 0, gone: 0 })
                             onFitNowChanged: {
                                 if (fitNow !== null)
                                     fit = fitNow;
@@ -20912,6 +20937,11 @@ Scope {
                                 return floor.reduce((sum, fact) => sum + place(fact), 0)
                                     + Math.max(0, floor.length - 1) * spacing;
                             }
+                            // The room what waits takes alone, the one fact
+                            // left where every mark and the time have given
+                            // way to an entry's keys (foot.keysMost).
+                            readonly property real bare: waiting.length === 0 ? 0
+                                : place(waiting[0])
 
                             // Noted once the binding has settled, since `fit`
                             // reads what this writes.
@@ -20920,6 +20950,8 @@ Scope {
                             function noteStage() {
                                 if (root.open && foot.room > 0 && fit.stage > root.footStage)
                                     root.footStage = fit.stage;
+                                if (root.open && foot.keysMost > 0 && fit.gone > root.footGone)
+                                    root.footGone = fit.gone;
                                 if (!root.open)
                                     return;
                                 const widest = Object.assign({}, root.factsWidest);

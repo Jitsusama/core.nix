@@ -531,7 +531,6 @@ Provider {
             state: () => provider.told,
             talks: talk.talks,
             talkRead: talk.read,
-            heard: talk.heard,
             given: words => {
                 const text = words.trim();
                 if (text === "")
@@ -1488,9 +1487,10 @@ Provider {
     }
 
     // Joel has read what a session answered him: by a key of his alone, his
-    // Go To the session or his Talk showing the answer under the field. A
-    // drawer kept on its row reads nothing, however long: it follows the
-    // selection unasked, and where that rests is no act of his (Joel,
+    // Go To the session or his Return on the answer picked under its Talk's
+    // field (talking). A drawer kept on its row reads nothing, however long,
+    // and nor does an answer shown under the field: each follows what he
+    // rests on unasked, and where that rests is no act of his (Joel,
     // 2026-12-18: "some just hovering over them marks them as read").
     function heard(address) {
         rowsKind?.ask({ ask: "heard", address });
@@ -1578,14 +1578,13 @@ Provider {
     // the words sent at once.
     property var saidTo: ({})
 
-    // The answer last said in the journal as heard for having been shown, by its session's
-    // address and its own id (talking's heard).
-    property string heardUnpressed: ""
-
     // What a talk to the session at `address` asks with its words, for the launcher to show
     // the talk under the field as Super+S's line does: the talks shown, newest first
-    // (SessionTalks.js's spoken), named by `name`; the words sent once he's said them; and, once
-    // it shows an answer he hasn't heard, that he has, so the daemon keeps it no longer open.
+    // (SessionTalks.js's spoken), named by `name`, and the words sent once he's said them.
+    // An answer he hasn't heard is heard by his Return on it, picked under the field, whose
+    // foot says so, "\u21b5 heard"; shown there and left alone it stays unheard on its
+    // session's row, however long it's shown (O3RDTN's design, 2026-12-18: a thing is read
+    // only by a key of his whose foot said it would be).
     function talking(address, name) {
         const to = String(address).toUpperCase();
         const served = () => Said.sessionTalks(saidTo[to] ?? [], servedTalks(to));
@@ -1604,7 +1603,17 @@ Provider {
         // row and the one drawer wherever a talk is read, under Talk's field and inside a
         // closed orchestrator alike.
         const marks = source("orchestrators")?.stageMarks ?? {};
-        const row = one => thing({
+        // His own Return alone hears one: a walk from outside, which any program of his
+        // may ask, would tell its session he read an answer nobody saw (Pressed.his).
+        const hears = {
+            verb: Words.verb("verb:agent:talk:heard"),
+            stays: true,
+            run: () => {
+                if (Pressed.his(provider.launcher))
+                    provider.heard(to);
+            }
+        };
+        const row = one => thing(Object.assign({
             thing: true,
             key: `talk:${to}:${one.id || one.at}`,
             name: one.words,
@@ -1612,7 +1621,7 @@ Provider {
             hue: "voice",
             side: spoken(one).side,
             drawer: () => Said.read(spoken(one), name, parts)
-        });
+        }, Said.unheard(one) ? hears : {}));
         const said = (text, at) => {
             saidTo = Object.assign({}, saidTo, { [to]: [Said.toSession(text, at ?? Date.now())]
                 .concat((saidTo[to] ?? []).slice(0, 2)) });
@@ -1638,21 +1647,6 @@ Provider {
             sent: text => {
                 provider.launcher?.drafts?.saidBeside(to, text);
                 said(text);
-            },
-            heard: () => {
-                const unheard = served().find(Said.unheard) ?? null;
-                if (unheard === null)
-                    return;
-                provider.heard(to);
-                // It's read with no key or click of his on it, which the journal says once
-                // for each answer, however often it's told again (Now.qml's
-                // noticesSteppedInto).
-                const which = `${to} ${unheard.id || unheard.at}`;
-                if (which === heardUnpressed)
-                    return;
-                heardUnpressed = which;
-                console.info("Now: marked heard with no key or click of his: "
-                    + `${Presented.quoted(to)} by its answer shown under the field`);
             }
         };
     }
@@ -2463,7 +2457,6 @@ Provider {
                 // those first that selects a row (answerRead).
                 talkRead: at => provider.answerRead(current(), at)
                     ?? talk.read(at - provider.answerTalks(current()).length),
-                heard: talk.heard,
                 given: words => {
                     const text = words.trim();
                     if (text === "")
@@ -4721,6 +4714,9 @@ Provider {
         const given = sifted.waiting.map(one => ({
             row: kept(one, {
                 key: `on:waiting:try:${one.key}`,
+                // Return reads it as it opens it (opens), which the foot at rest
+                // says as a look's does, "open, seen" (Launcher.qml's returnSaid).
+                verbSaid: String((Words.of("verb:on:look:open").said ?? {}).seen ?? ""),
                 hue: "action",
                 forYou: { kind: "try", source: "sessions" }
             }),
