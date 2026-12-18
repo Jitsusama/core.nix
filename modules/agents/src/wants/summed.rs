@@ -9,9 +9,10 @@ use std::borrow::Cow;
 /// kind, its line and its whole question as its session wrote them,
 /// and everything it offers (the harness's `ask`: each answer with
 /// what follows it, the one recommended, whether his own words are
-/// taken, and a look's kind, target, title and carried text, though
-/// not its kind of notice: `shown`), sixteen hex digits and none of
-/// its letters. "" where it can't be written
+/// taken, the call a gate is for (`act`, by which two calls that read
+/// alike are two asks: `summed_was`), and a look's kind, target, title
+/// and carried text, though not its kind of notice: `shown`), sixteen
+/// hex digits and none of its letters. "" where it can't be written
 /// out, which no reader takes for a sum, and where it says nothing
 /// (`says_nothing`). Such a want summed by its kind alone, so every
 /// one of a kind summed alike, and the shell, which takes an equal
@@ -44,23 +45,40 @@ pub(super) fn summed(wants: &Value) -> String {
     summed_by(wants, false)
 }
 
-/// The sum `wants` had while a look's kind of notice was summed with
-/// the rest, where it is a look that says one; none for every other
-/// ask, whose sum never moved. It is served beside the sum (`sumWas`),
-/// since what was kept of such a look before the kind left the sum,
-/// his putting off here and in the shell and an answer of his still
-/// owed it, is kept under this one: held to the sum alone, each such
-/// look stood again once, put off or opened, at the update that
-/// changed how it sums. Whoever keeps a sum takes an ask as the one
-/// kept where either meets it.
+/// The sum `wants` had before what it says moved its sum with no
+/// word of it changed, where it says either of the two parts that
+/// did; none for every other ask, whose sum never moved. A look that
+/// says a kind of notice had the sum with that kind summed with the
+/// rest. A gate that says the call it is for (`ask.act`, sixteen hex
+/// its harness keeps of the guard, the title and the call whole) had
+/// the sum with no such part, as its harness said it before gates
+/// said one: two calls that read alike summed alike, and the second
+/// was taken for the first ringing again (two comments on one issue,
+/// 2026-12-18), so the act is summed, and with it every gate standing
+/// at its harness's update sums anew. An ask that says both, which no
+/// harness raises, had the sum with the kind and without the act.
+///
+/// It is served beside the sum (`sumWas`), since what was kept of such
+/// an ask before its sum moved, his putting off here and in the shell
+/// and an answer of his still owed it, is kept under this one: held
+/// to the sum alone, each such look stood again once, put off or
+/// opened, at the update that changed how it sums, and each such gate
+/// he had answered would be asked of him again. Whoever keeps a sum
+/// takes an ask as the one kept where either meets it.
 pub(super) fn summed_was(wants: &Value) -> Option<String> {
-    let _ = wants["ask"]["look"].get("noticeKind")?;
+    let ask = &wants["ask"];
+    let _ = ask["look"].get("noticeKind").or_else(|| ask.get(ACT))?;
     Some(summed_by(wants, true)).filter(|sum| !sum.is_empty())
 }
 
-/// The sum of `wants`, a look's kind of notice summed with the rest
-/// where `kind_too`, as it was, and left out otherwise (`shown`).
-fn summed_by(wants: &Value, kind_too: bool) -> String {
+/// The part of an ask that says which guarded call a gate is for.
+const ACT: &str = "act";
+
+/// The sum of `wants`: as it is, a look's kind of notice left out
+/// (`shown`) and the call a gate is for summed as any part; or, where
+/// `as_it_was`, as it was before either moved it, the kind summed
+/// with the rest and the act left out.
+fn summed_by(wants: &Value, as_it_was: bool) -> String {
     if says_nothing(wants) {
         return String::new();
     }
@@ -70,15 +88,18 @@ fn summed_by(wants: &Value, kind_too: bool) -> String {
     // nothing else, so no standing question rings anew or loses its
     // putting off at the update that has its session say them.
     let own_words = super::own_words::takes(&wants["ask"]);
-    let unsummed =
-        |part: &str| part == "raised" || (own_words && matches!(part, "choices" | "allowOther"));
+    let unsummed = |part: &str| {
+        part == "raised"
+            || (as_it_was && part == ACT)
+            || (own_words && matches!(part, "choices" | "allowOther"))
+    };
     let offered = wants["ask"]
         .as_object()
         .map(|ask| {
             ask.iter()
                 .filter(|(part, _)| !unsummed(part))
                 .map(|(part, said)| match part.as_str() {
-                    "look" if !kind_too => (part, shown(said)),
+                    "look" if !as_it_was => (part, shown(said)),
                     _ => (part, Cow::Borrowed(said)),
                 })
                 .collect::<Vec<_>>()
@@ -164,6 +185,7 @@ pub(super) fn is_sum(said: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::kept::{Heard, Kept};
     use super::super::{PutOff, Session, asks};
     use serde_json::{Value, json};
 
@@ -449,6 +471,139 @@ mod tests {
             (false, false, false),
             "whether a look that says another title, under the name of one he put off, is \
              served put off, rings, and holds its session put off"
+        );
+    }
+
+    /// A gate raised for a guarded call, as a harness raises one: an
+    /// approval that offers going ahead, with the call it is for said
+    /// (`act`) where `act` names one.
+    fn gate(act: Option<&str>) -> Value {
+        let mut want = json!({"id": "approval@2026-12-18T19:44:00.000Z", "kind": "approval",
+            "said": "A call waits: comment_post (\"issue\": \"TIDE-42\")",
+            "asked": ANSWERED_AT_WINDOW, "since": "2026-12-18T19:44:00.000Z",
+            "ask": {"choices": [{"value": "approve", "label": "Approve"}], "raised": 3}});
+        if let Some(act) = act {
+            want["ask"]["act"] = json!(act);
+        }
+        want
+    }
+
+    /// What a gate whose panel its row can't say whole asks in words,
+    /// the same of every such gate (the harness's `gateRow`, read at
+    /// ca22c232, 2026-12-18).
+    const ANSWERED_AT_WINDOW: &str = "This approval shows more than its row here can say \
+        whole and as written, so it offers no choice here: answer it in its session's window.";
+
+    /// When `gate` says it began, in milliseconds.
+    const BEGAN: i64 = 1_797_623_040_000;
+
+    /// The sum `gate` had while no gate said the call it is for: what
+    /// the daemon at ca22c232 served of it, and so what a file written
+    /// before a harness said `act` keeps.
+    const BEFORE_ITS_ACT: &str = "c5e9759ae239a868";
+
+    /// Two calls of one tool that write two things in one place said
+    /// one line and one whole question, summed alike, and the second
+    /// read as the first ringing again (two comments on one issue,
+    /// 2026-12-18). A gate says the call it is for (`act`), a part
+    /// summed with the rest, so two calls sum apart and the same call
+    /// made again sums as it did. Such a gate is served the sum it had
+    /// while it said none (`sumWas`), so what was kept of it before
+    /// its harness said one is still held to be it; a gate that says
+    /// none is served no such sum, and a look that says a kind of
+    /// notice and an act, which no harness raises, the sum it had
+    /// before either moved it.
+    #[test]
+    fn a_gate_that_says_its_act_is_served_the_sum_it_had_too() {
+        let served = |want: &Value| asks("SKIFF", want, (&PutOff::default(), 0));
+        let (unsaid, one, other) = (
+            served(&gate(None)),
+            served(&gate(Some("0a1b2c3d4e5f6a7b"))),
+            served(&gate(Some("7b6a5f4e3d2c1b0a"))),
+        );
+        assert_eq!(
+            (&unsaid["sum"], &unsaid["sumWas"]),
+            (&json!(BEFORE_ITS_ACT), &Value::Null),
+            "a gate that says no act, as (its sum, the sum it is served as having had)"
+        );
+        assert_eq!(
+            [&one["sumWas"], &other["sumWas"]],
+            [&json!(BEFORE_ITS_ACT); 2],
+            "the sum each of two gates that say an act is served as having had"
+        );
+        assert_eq!(
+            (
+                one["sum"] == other["sum"],
+                one["sum"] == unsaid["sum"],
+                one["sum"] == served(&gate(Some("0a1b2c3d4e5f6a7b")))["sum"],
+            ),
+            (false, false, true),
+            "whether a gate that says an act sums as one for another call, as the same \
+             gate saying none, and as the same call asked again"
+        );
+        let mut both = read(Some("interest"), "The report");
+        both["ask"]["act"] = json!("0a1b2c3d4e5f6a7b");
+        assert_eq!(
+            served(&both)["sumWas"],
+            json!(AS_IT_WAS),
+            "the sum a look that says a kind of notice and an act is served as having had"
+        );
+    }
+
+    /// A gate he put off or answered before its harness said the call
+    /// it is for is kept under the sum it had (`BEFORE_ITS_ACT`). Said
+    /// again with its act it is still that gate: put off to its record
+    /// and to its session's standing, and his yes kept while its
+    /// session was unheard is given to it with no line of a loss,
+    /// where a yes of his is asked for once (his word, 2026-12-18). A
+    /// gate for another call is neither.
+    #[test]
+    fn a_gate_kept_before_it_said_its_act_is_still_that_gate() {
+        let acted = gate(Some("0a1b2c3d4e5f6a7b"));
+        let known = asks("SKIFF", &acted, (&PutOff::default(), 0))["known"]
+            .as_str()
+            .unwrap_or("none served")
+            .to_owned();
+        let mut put_off = PutOff::default();
+        let _ = put_off.put(&known, BEFORE_ITS_ACT, 1_000);
+        let held = |want: &Value| {
+            let record = asks("SKIFF", want, (&put_off, 2_000));
+            let session = json!({"standing": "running",
+                "presence": {"addresses": ["SKIFF"], "wants": want}});
+            (
+                record["putOff"] == true,
+                put_off.holds_for(Session(&session), 2_000),
+            )
+        };
+        let mut worded = acted.clone();
+        worded["said"] = json!("A call waits: comment_post (\"issue\": \"TIDE-43\")");
+        assert_eq!(
+            [held(&acted), held(&worded)],
+            [(true, true), (false, false)],
+            "whether a gate put off before it said its act, then one for another call \
+             under its name, is (served put off, holding its session put off)"
+        );
+
+        let record = |want: &Value| {
+            let mut record = asks("SKIFF", want, (&PutOff::default(), 0));
+            record["address"] = json!("SKIFF");
+            record
+        };
+        let given = |anew: &Value| {
+            let mut kept = Kept::default();
+            let _ = kept.heard(&[record(&gate(None))], |_| Heard::Unheard, BEGAN);
+            let _ = kept.heard(&[], |_| Heard::Unheard, BEGAN + 1);
+            let yes = json!({"want": gate(None)["id"], "value": "approve"});
+            let answered = kept.answered("SKIFF", &yes, BEGAN + 2);
+            let lines = kept.heard(&[record(anew)], |_| Heard::Unheard, BEGAN + 3);
+            (answered, lines.len(), kept.to_give(BEGAN + 3).len())
+        };
+        assert_eq!(
+            [given(&acted), given(&worded)],
+            [(true, 0, 1), (true, 1, 0)],
+            "his yes to a gate, kept while its session was unheard, as (whether it was \
+             kept, the lines said of its loss, the answers to give) once the gate is said \
+             again with its act, then once a gate for another call is said in its place"
         );
     }
 

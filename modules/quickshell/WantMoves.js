@@ -21,7 +21,7 @@
 // highest raising of it that did, where the thing says another: ""
 // where it says that sum or none, where that ask said none, and where
 // none of its want went by. Nor is it another where it is the sum the
-// daemon says the thing had before it summed a look otherwise
+// daemon says the thing had before a look or a gate summed otherwise
 // (`sumWas`, WantSums.js): the daemon moved that one, and no start.
 // Asked of one a start said again (wantAgain), so the journal says
 // how often a start moves an ask's sum, which is what the bell asked

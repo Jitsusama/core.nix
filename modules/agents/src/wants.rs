@@ -1337,8 +1337,9 @@ impl PutOff {
     }
 
     /// Whether the want `known` is put off at `now_ms` under `was`,
-    /// the sum it had while a look's kind of notice was summed with
-    /// the rest: never an ask that had no other sum than it has.
+    /// the sum it had before a part it says moved its sum, a look's
+    /// kind of notice or the call a gate is for (`summed::summed_was`):
+    /// never an ask that had no other sum than it has.
     fn holds_as_it_was(&self, known: &str, was: Option<&str>, now_ms: u128) -> bool {
         was.is_some_and(|was| self.holds(known, was, now_ms))
     }
@@ -1491,9 +1492,10 @@ pub(crate) fn changed_after_word(wants: &Value) -> Option<&str> {
 /// it says apart, what led to it among them (`parts`, there only
 /// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
-/// from one that isn't; and, for a look that says a kind of notice,
-/// the sum it had while that was summed (`sumWas`,
-/// `summed::summed_was`), which what was kept of it then is under.
+/// from one that isn't; and, for a look that says a kind of notice
+/// and a gate that says the call it is for, the sum it had before
+/// that part moved its sum (`sumWas`, `summed::summed_was`), which
+/// what was kept of it then is under.
 /// One he put off says so (`putOff`) and rings for nothing, and one
 /// of those he saved for later says that too (`later`, there only
 /// then), by which the shell tells what is held until he brings it
