@@ -24127,6 +24127,7 @@ mod tests {
     mod braked;
     pub(in crate::node) mod carried;
     mod held_open;
+    mod long_folder;
     // And a carry an agents' machine's session asks of itself.
     mod carries_itself;
     // And a carry of a quest its machine couldn't share.
@@ -44270,10 +44271,8 @@ exec sleep 30 >/dev/null 2>&1
         };
         let record = serde_json::to_vec(&record).expect("a record");
         fs::write(folder.join(format!("{id}.json")), record).expect("the record is written");
-        let answers = std::os::unix::net::UnixListener::bind(folder.join(format!("{id}.sock")))
-            .expect("its socket answers");
         // It answers for as long as the test runs, as a live holder's does.
-        std::mem::forget(answers);
+        std::mem::forget(crate::stand_in::bound(&hold::socket(folder, id)));
         (holder, program)
     }
 
