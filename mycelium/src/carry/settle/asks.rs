@@ -71,7 +71,9 @@ impl Settler {
     /// Runs `pi-carry settle` for `carry`, of its one tree `tree` where
     /// that is named, to its end, and says how it ended. It says in
     /// the node's log when the program takes longer than it may and
-    /// waits on, never ending it part way.
+    /// waits on, never ending it part way. What it said of how the
+    /// session left is kept as it ends ([`recorded`]), where it was
+    /// asked of the whole carry and didn't refuse the ask as put.
     pub(super) fn run(&self, carry: &Kept, tree: Option<&str>) -> Ran {
         for field in ["quest", "session"] {
             let value = carry.said(field);
@@ -139,7 +141,12 @@ impl Settler {
             said.recv().unwrap_or_default()
         });
         match asked.wait().ok().and_then(|ended| ended.code()) {
-            Some(code) => Ran::Ended(code, output),
+            Some(code) => {
+                if tree.is_none() && !matches!(code, 2 | 64) {
+                    self.keep_recorded(carry, &output);
+                }
+                Ran::Ended(code, output)
+            }
             None => Ran::Signalled,
         }
     }

@@ -69,8 +69,21 @@ impl Recorded {
     /// session, or one that says `whole` in another shape, is no word
     /// of this one.
     pub(in crate::carry::settle) fn read(output: &[u8], session: &str) -> Self {
-        let _ = (output, session, RECORD);
-        Self::NoRecord
+        let output = String::from_utf8_lossy(output);
+        let said = output.lines().rev().find_map(|line| {
+            let line: Value = serde_json::from_str(line).ok()?;
+            let names = line["kind"] == RECORD && line["session"] == session;
+            (names && line["whole"].is_boolean()).then_some(line)
+        });
+        let Some(said) = said else {
+            return Self::NoRecord;
+        };
+        let lacks = said["lacks"].as_array().map_or(0, Vec::len);
+        if said["whole"] == true && lacks == 0 {
+            Self::Whole
+        } else {
+            Self::Unwhole(u64::try_from(lacks).unwrap_or(u64::MAX))
+        }
     }
 
     /// What a kept line says of it: no `whole` where the program
@@ -188,8 +201,10 @@ impl Settler {
     /// When what settling came to, or what it said of a carry, is
     /// there but can't be read.
     pub fn unwhole(&self, carries: Vec<Kept>) -> io::Result<Vec<Kept>> {
-        let _ = (self, carries);
-        Ok(Vec::new())
+        let settled = self.settled()?;
+        let (said, since) = self.said_whole()?;
+        let unwhole = |carry: &Kept| unwhole(settled.get(&carry.id), said.get(&carry.id), since);
+        Ok(carries.into_iter().filter(unwhole).collect())
     }
 }
 
