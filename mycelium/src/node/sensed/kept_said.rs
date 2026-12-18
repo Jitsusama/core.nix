@@ -13,6 +13,10 @@
 //! read where a move named none and each minute, so how a machine
 //! stands by something no move tells of, a link let in or left to
 //! rest, is said within the minute.
+//!
+//! A machine's line says what its record holds of its system, its
+//! harness, its node and its disks too ([`super::machine_said`]),
+//! this machine's from its own minute's measure.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, PoisonError};
@@ -20,6 +24,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
+use super::machine_said::{Steps, Stood};
 use crate::facts::{self, Readiness};
 use crate::node::{Shared, ticking};
 use crate::record::{Session, State};
@@ -71,10 +76,10 @@ fn cell(here: &str, session: &Session) -> Option<Value> {
 }
 
 /// The line of the machine `name`, as the node `here` lists it, which
-/// stands as `reach` says and runs `sessions` sessions.
-fn machine(here: &str, name: &str, reach: Readiness, sessions: usize) -> Option<Value> {
-    let mut fields = Map::new();
-    fields.insert("reach".to_owned(), json!(reach));
+/// stands as `stood` says and runs `sessions` sessions.
+fn machine(here: &str, name: &str, stood: &Stood, sessions: usize) -> Option<Value> {
+    let mut fields = stood.said.clone();
+    fields.insert("reach".to_owned(), json!(stood.reach));
     fields.insert("sessions".to_owned(), json!(sessions));
     line(format!("{MACHINES}/{here}/{name}"), fields)
 }
@@ -90,7 +95,7 @@ fn cell_lines(here: &str, sessions: &[Session]) -> Vec<Value> {
 fn machine_lines<'a>(
     here: &str,
     sessions: &[Session],
-    reach: impl Iterator<Item = (&'a str, Readiness)>,
+    reach: impl Iterator<Item = (&'a str, &'a Stood)>,
 ) -> Vec<Value> {
     let runs = |name: &str| {
         let on = |session: &&Session| session.machine == name;
@@ -104,22 +109,38 @@ fn machine_lines<'a>(
 
 /// Each line of `sessions` and of `machines` the node `here` lists,
 /// by source: this machine is ready, being the one that says so, and
-/// each counts the sessions on it that run.
+/// each counts the sessions on it that run. Each disk is settled
+/// against the step `steps` last said of it.
 fn lines(
     here: &str,
     sessions: &[Session],
     machines: &[facts::Machine],
+    steps: &mut Steps,
 ) -> [(&'static str, Vec<Value>); 2] {
-    let others = machines.iter().filter(|one| one.name != here);
-    let reach = std::iter::once((here, Readiness::Ready))
-        .chain(others.map(|one| (one.name.as_str(), one.state)));
-    let machines = machine_lines(here, sessions, reach);
-    [(CELLS, cell_lines(here, sessions)), (MACHINES, machines)]
+    whole(here, sessions, &read_as(machines, steps))
 }
 
-/// How each other machine the node lists stood when last read, by
-/// its name.
-pub(super) type Reach = BTreeMap<String, Readiness>;
+/// How each of `machines` stands by its record, by its name, each
+/// disk settled against the step `steps` last said of it.
+fn read_as(machines: &[facts::Machine], steps: &mut Steps) -> Reach {
+    let stood = |one: &facts::Machine| (one.name.clone(), Stood::of(one, steps));
+    machines.iter().map(stood).collect()
+}
+
+/// How each machine the node lists stood when last read, by its
+/// name: each other one, and this one where its measure was read.
+pub(super) type Reach = BTreeMap<String, Stood>;
+
+/// The turn to say each cell and machine the node lists: when a
+/// saying for a place that began to sense last ended, in
+/// milliseconds since the epoch, and the step each machine's disks
+/// were last said at, which whoever holds the turn settles them
+/// against.
+#[derive(Debug, Default)]
+pub(super) struct Turn {
+    asked: Option<i64>,
+    steps: Steps,
+}
 
 /// The machines whose moves named them since the node last said its
 /// lists, with how many moves named one. Every move of a machine
@@ -162,10 +183,15 @@ pub(super) fn owed(named: Named, moves: u64) -> Moved {
 }
 
 /// Each cell of `sessions`, this machine and each machine of
-/// `reach` as lines of the node `here`, by source.
+/// `reach` as lines of the node `here`, by source: this machine is
+/// ready, being the one that says so, with what its measure gave its
+/// line where that was read.
 fn whole(here: &str, sessions: &[Session], reach: &Reach) -> [(&'static str, Vec<Value>); 2] {
-    let others = reach.iter().map(|(name, reach)| (name.as_str(), *reach));
-    let all = std::iter::once((here, Readiness::Ready)).chain(others);
+    let own = reach.get(here).cloned();
+    let own = own.unwrap_or_else(|| Readiness::Ready.into()).ready();
+    let others = reach.iter().filter(|(name, _)| *name != here);
+    let others = others.map(|(name, stood)| (name.as_str(), stood));
+    let all = std::iter::once((here, &own)).chain(others);
     let machines = machine_lines(here, sessions, all);
     [(CELLS, cell_lines(here, sessions)), (MACHINES, machines)]
 }
@@ -196,7 +222,7 @@ pub(super) fn said_at(
     let mut read = read(Some(&named));
     read.retain(|name, _| named.contains(name));
     kept.retain(|name, _| !named.contains(name));
-    let stand = read.iter().map(|(name, reach)| (name.as_str(), *reach));
+    let stand = read.iter().map(|(name, stood)| (name.as_str(), stood));
     let machines = machine_lines(here, sessions, stand);
     kept.append(&mut read);
     [(CELLS, Vec::new()), (MACHINES, machines)]
@@ -224,6 +250,34 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     fn others_heard(&self, named: Option<&BTreeSet<String>>) -> Vec<facts::Machine> {
         let others = named.map_or_else(|| self.others(), |named| self.others_named(named));
         self.as_heard(others)
+    }
+
+    /// The machines the node lists as their lines read them: this
+    /// one as its minute's measure found it, once there has been one,
+    /// said ready as the one saying so, and each other one as heard.
+    /// Those of `named` alone, or every one where none is named.
+    fn machines_said(&self, named: Option<&BTreeSet<String>>) -> Vec<facts::Machine> {
+        let own = named.is_none_or(|named| named.contains(&self.machine));
+        let measured = self.measured.lock();
+        let measured = measured.unwrap_or_else(PoisonError::into_inner).clone();
+        let ready = |mut own: facts::Machine| {
+            own.state = Readiness::Ready;
+            own
+        };
+        let own = measured.filter(|_| own).map(ready);
+        own.into_iter().chain(self.others_heard(named)).collect()
+    }
+
+    /// How the machines the node lists stand by their records
+    /// ([`Self::machines_said`]), by name: those of `named` alone, or
+    /// every one where none is named, the steps of any other then
+    /// kept no longer.
+    fn machines_read(&self, named: Option<&BTreeSet<String>>, steps: &mut Steps) -> Reach {
+        let machines = self.machines_said(named);
+        if named.is_none() {
+            steps.keep(&machines.iter().map(|one| &one.name[..]).collect());
+        }
+        read_as(&machines, steps)
     }
 
     /// The sessions a saying as `moved` did counts or says: every one,
@@ -285,9 +339,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// As [`Self::say_kept_for_one_asking`], by the time `clock` reads,
     /// in milliseconds since the epoch, as the saying begins and ends.
     pub(super) async fn say_kept_asking_by(&self, clock: impl Fn() -> i64) {
-        let mut asked = self.sensing.tray.kept_said.lock().await;
-        if !stands(*asked, clock()) && self.say_kept_lists().await {
-            *asked = Some(clock());
+        let mut turn = self.sensing.tray.kept_said.lock().await;
+        if !stands(turn.asked, clock()) && self.say_kept_lists(&mut turn.steps).await {
+            turn.asked = Some(clock());
         }
     }
 
@@ -295,23 +349,23 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// saying under way has ended, keeping in `reach` how each other
     /// machine stood when last read.
     async fn say_kept_moved(&self, moved: Moved, reach: &mut Option<Reach>) {
-        let _turn = self.sensing.tray.kept_said.lock().await;
+        let mut turn = self.sensing.tray.kept_said.lock().await;
         let sessions = self.sessions_said(&moved, reach.is_some());
-        let read = |named: Option<&BTreeSet<String>>| -> Reach {
-            let others = self.others_heard(named).into_iter();
-            others.map(|one| (one.name, one.state)).collect()
-        };
+        let steps = &mut turn.steps;
+        let read = |named: Option<&BTreeSet<String>>| self.machines_read(named, steps);
         let lines = said_at(&self.machine, moved, reach, &sessions, read);
         self.say_lines(lines).await;
     }
 
-    /// Says each cell and machine the node lists now to its tray.
+    /// Says each cell and machine the node lists now to its tray,
+    /// each disk settled against the step `steps` last said of it.
     /// Whether they were said ([`Self::say_lines`]).
-    async fn say_kept_lists(&self) -> bool {
+    async fn say_kept_lists(&self, steps: &mut Steps) -> bool {
         let sessions = self.lock().state.sessions();
-        let machines = self.others_heard(None);
-        self.say_lines(lines(&self.machine, &sessions, &machines))
-            .await
+        let machines = self.machines_said(None);
+        steps.keep(&machines.iter().map(|one| &one.name[..]).collect());
+        let lines = lines(&self.machine, &sessions, &machines, steps);
+        self.say_lines(lines).await
     }
 
     /// Says `lines`, by source, to the tray as the node's own word, on
@@ -384,7 +438,9 @@ mod tests {
             machine_of("tern", Readiness::Unreachable),
             machine_of("skiff", Readiness::Stopped),
         ];
-        let [(cells, cells_said), (machines, machines_said)] = lines("tern", &sessions, &machines);
+        let steps = &mut Steps::default();
+        let [(cells, cells_said), (machines, machines_said)] =
+            lines("tern", &sessions, &machines, steps);
         assert_eq!(
             (cells, machines),
             (CELLS, MACHINES),
