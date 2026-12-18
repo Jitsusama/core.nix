@@ -19,11 +19,16 @@
 //! cell past those the answer lists, it is listed closed. Those the harness lists are matched
 //! as it names them, and only the ones found are made in to records,
 //! since each record asks the disk of its folders.
-//! Nothing is kept between searches: with five thousand cells a search
-//! reads each once, and only the fifty it lists are made in to rows.
+//! With five thousand cells a search reads each once, and only the fifty
+//! it lists are made in to rows. Between searches only what each cell
+//! is found by is kept, made ready to match (readied.rs), so a letter
+//! typed scores the cells and makes none of their texts again.
+
+mod readied;
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, PoisonError};
 
 use ready_rows::fuzzy::{Item, Typed};
 use serde_json::{Map, Value, json};
@@ -31,20 +36,22 @@ use serde_json::{Map, Value, json};
 use crate::address::{capitals, shaped};
 use crate::cells_place::PLACE;
 use crate::closed::Resume;
+use crate::inputs::Inputs;
 use crate::realm::{Cell, Realm};
 use crate::session::Session;
 use crate::{cell_row, closed, mission, networks_place};
 
+pub use self::readied::Readied;
+
 /// How many cells an answer lists at the most.
 pub const FOUND_MOST: usize = 50;
 
-/// What a cell is found by, the nearest to its name first.
-fn found_by(realm: &Realm, cell: &Cell) -> [String; 3] {
+/// What a cell is found by, the nearest to its name first; `short` is
+/// the short name the harness lists it by, or "".
+fn found_by(cell: &Cell, short: &str) -> [String; 3] {
     let session = cell.session;
     let presence = session.presence();
     let (title, folder) = session.named();
-    let short =
-        (realm.known.listed)(session.address()).map_or_else(String::new, |(short, _)| short);
     let repositories: Vec<&str> = presence
         .and_then(|presence| presence.get("trees"))
         .and_then(Value::as_array)
@@ -84,17 +91,20 @@ fn best_first(one: &Hit, other: &Hit) -> Ordering {
     one.0.cmp(&other.0).then(other.1.cmp(&one.1))
 }
 
-/// How well `typed` finds a closed orchestrator, by its name and its
-/// title, which is as near as a cell's own name. `one` is an
-/// orchestrator as the harness lists it, or as its record says it: the
-/// two name it alike.
-fn closed_scored(one: &Value, typed: &Typed) -> Option<i32> {
+/// What a closed orchestrator is found by: its name and its title, which
+/// is as near as a cell's own name. `one` is an orchestrator as the
+/// harness lists it, or as its record says it: the two name it alike.
+fn closed_named(one: &Value) -> String {
     let said = |field: &str| one[field].as_str().unwrap_or("");
-    let named = match (said("short"), said("title")) {
+    match (said("short"), said("title")) {
         ("", "") => said("address").to_owned(),
         (short, title) => format!("{short} {title}"),
-    };
-    Item::of(&named).score(typed)
+    }
+}
+
+/// How well `typed` finds the closed orchestrator `one`.
+fn closed_scored(one: &Value, typed: &Typed) -> Option<i32> {
+    Item::of(&closed_named(one)).score(typed)
 }
 
 /// Which of the closed orchestrators `scored` (each its address in
@@ -161,35 +171,51 @@ fn nearest(
         .collect()
 }
 
-/// The closed orchestrators `typed` finds that are listed closed beside
-/// the `cells` it found, best first, and how many an answer of every
-/// row would list, which is the same however many rows are asked for:
-/// those whose own cell the words don't find. Only those that can come
-/// within the `most` the answer lists are made in to records, since
-/// each record asks the disk of its folders.
+/// The orchestrators the harness lists, or none.
+fn listed(inputs: &Inputs) -> &[Value] {
+    (inputs.orchestrators.as_ref())
+        .and_then(|said| said.get("orchestrators")?.as_array())
+        .map_or(&[][..], Vec::as_slice)
+}
+
+/// The closed orchestrators `typed` finds, each its address in capitals
+/// and how well it is found, each name made ready as `readied` keeps
+/// it.
+fn closed_scores(realm: &Realm, typed: &Typed, readied: &mut Readied) -> Vec<(String, i32)> {
+    let inputs = realm.inputs;
+    let listed = listed(inputs);
+    readied.closed_within(listed.len());
+    // Closed as closed.rs has it: one whose session runs or is parked
+    // is no closed one, and is counted as none.
+    let live = closed::live(inputs.sessions.records().map(|(_, one)| Session(one)));
+    (listed.iter())
+        .filter_map(|one| {
+            let address = one["address"].as_str()?;
+            if !shaped(address) || live.contains(address) {
+                return None;
+            }
+            Some((capitals(address), readied.closed_scored(one, typed)?))
+        })
+        .collect()
+}
+
+/// The closed orchestrators `typed` finds (`scored`, by `closed_scores`)
+/// that are listed closed beside the `cells` it found, best first, and
+/// how many an answer of every row would list, which is the same
+/// however many rows are asked for: those whose own cell the words
+/// don't find. Only those that can come within the `most` the answer
+/// lists are made in to records, since each record asks the disk of its
+/// folders.
 fn closed_found<'a>(
     realm: &Realm,
-    typed: &Typed,
+    (typed, scored): (&Typed, &[(String, i32)]),
     cells: &[Hit],
     most: usize,
 ) -> (Vec<Hit<'a>>, usize) {
     let inputs = realm.inputs;
-    let listed = (inputs.orchestrators.as_ref())
-        .and_then(|said| said["orchestrators"].as_array())
-        .map_or(&[][..], Vec::as_slice);
-    // Closed as closed.rs has it: one whose session runs or is parked
-    // is no closed one, and is counted as none.
-    let live = closed::live(inputs.sessions.records().map(|(_, one)| Session(one)));
-    let scored: Vec<(String, i32)> = (listed.iter())
-        .filter_map(|one| {
-            let address = one["address"].as_str()?;
-            let rests = shaped(address) && !live.contains(address);
-            let score = closed_scored(one, typed).filter(|_| rests)?;
-            Some((capitals(address), score))
-        })
-        .collect();
-    let rested = kept(&scored, cells, usize::MAX).len();
-    let kept = kept(&scored, cells, most);
+    let listed = listed(inputs);
+    let rested = kept(scored, cells, usize::MAX).len();
+    let kept = kept(scored, cells, most);
     // None kept at this cut means none rested at any: a wider cut
     // only drops more, each beside its own cell listed.
     if kept.is_empty() {
@@ -214,18 +240,10 @@ fn closed_found<'a>(
     (made, rested)
 }
 
-/// The cells `typed` finds, each with the tier it is found at and how
-/// well.
-fn cells_found<'a>(realm: &'a Realm, typed: &Typed) -> Vec<Hit<'a>> {
-    (realm.cells().iter())
-        .filter_map(|cell| {
-            let (tier, score) = found_by(realm, cell)
-                .iter()
-                .enumerate()
-                .find_map(|(tier, text)| Some((tier, Item::of(text).score(typed)?)))?;
-            Some((tier, score, Found::Cell(cell)))
-        })
-        .collect()
+/// The answer to a search ask as [`answer_keeping`] gives it, keeping
+/// nothing for the next.
+pub fn answer(realm: &Realm, said: &Value) -> Value {
+    answer_keeping(realm, said, &Mutex::new(Readied::default()))
 }
 
 /// The answer to a search ask, without its id: what its `words` find of
@@ -233,7 +251,9 @@ fn cells_found<'a>(realm: &'a Realm, typed: &Typed) -> Vec<Hit<'a>> {
 /// `most` it says, where that's fewer) with each one's row beside them
 /// by key, how many were found in all, and the grade the launcher's
 /// searches answer with. An ask of another place is refused, saying so.
-pub fn answer(realm: &Realm, said: &Value) -> Value {
+/// What each cell is found by is read from `readied` and kept there,
+/// held only while the cells are scored: no row is made holding it.
+pub fn answer_keeping(realm: &Realm, said: &Value, readied: &Mutex<Readied>) -> Value {
     let words = said["words"].as_str().unwrap_or("");
     let place = said["place"].as_str().unwrap_or(PLACE);
     if place != PLACE {
@@ -252,9 +272,13 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
     if !typed.is_empty() {
         // Stable sorts, so those alike keep the one order of cells, and
         // a closed orchestrator follows a cell found as well.
-        found = cells_found(realm, &typed);
+        let scored = {
+            let mut readied = readied.lock().unwrap_or_else(PoisonError::into_inner);
+            found = readied.cells_found(realm, &typed);
+            closed_scores(realm, &typed, &mut readied)
+        };
         found.sort_by(best_first);
-        let (closed, rested) = closed_found(realm, &typed, &found, most);
+        let (closed, rested) = closed_found(realm, (&typed, &scored), &found, most);
         total = found.len() + rested;
         found.extend(closed);
         found.sort_by(best_first);

@@ -10,6 +10,7 @@
 //! Long because its cases are near half of it: each feeds several sources
 //! at once to show how they meet in one record, which only this file can.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -1255,9 +1256,12 @@ impl Inputs {
     pub fn knowing<R>(&self, now_ms: u128, read: impl FnOnce(&Known) -> R) -> R {
         let joel_can = self.joel_can(now_ms);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
-        let named = self.named_today(now_ms);
+        // Whom the books name each session by is read once a row first
+        // says what one spent, so a search that lists no row reads it
+        // for none: at 472 cells it was a ninth of such a search.
+        let named = OnceCell::new();
         let spent = |id: &str| {
-            let (who, short) = named.get(id)?;
+            let (who, short) = named.get_or_init(|| self.named_today(now_ms)).get(id)?;
             self.spent(*who, *short)
         };
         let family = |quest: &str| self.family(quest);

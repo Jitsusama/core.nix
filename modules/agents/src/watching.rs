@@ -386,13 +386,19 @@ fn spoken(inputs: &Inputs) -> Vec<(String, i64)> {
 
 /// What a search or a name asked is answered from `inputs` as they stand,
 /// at `desk` in the realm `name`: a realm made for the one ask, on the
-/// thread that asked it.
-fn found(inputs: &Inputs, said: &serde_json::Value, desk: &Desk, name: &str) -> serde_json::Value {
+/// thread that asked it, a search reading what the searches before it
+/// kept of each cell (`readied`).
+fn found(
+    inputs: &Inputs,
+    said: &serde_json::Value,
+    (desk, name): (&Desk, &str),
+    readied: &Mutex<cells_search::Readied>,
+) -> serde_json::Value {
     in_realm(inputs, desk, name, |realm| {
         if said["ask"] == named::ASK {
             named::answer(realm, said)
         } else {
-            cells_search::answer(realm, said)
+            cells_search::answer_keeping(realm, said, readied)
         }
     })
 }
@@ -444,9 +450,10 @@ impl Places {
     pub fn holding(&self, inputs: Inputs) -> Arc<RwLock<Inputs>> {
         let held = Arc::new(RwLock::new(inputs));
         let read_by = Arc::clone(&held);
+        let readied = Mutex::new(cells_search::Readied::default());
         self.asks.finds_by(move |said, desk, name, waits| {
             let inputs = read_within(&read_by, waits)?;
-            Some(found(&inputs, said, desk, name))
+            Some(found(&inputs, said, (desk, name), &readied))
         });
         let beside = Beside {
             inputs: Arc::clone(&held),
