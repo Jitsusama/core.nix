@@ -407,6 +407,14 @@ pub struct Hello {
     /// frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub got: bool,
+    /// Whether its node writes `from_proved` only into a line whose
+    /// sender it proved, and strikes the key from every other line
+    /// it hands on; an end from before this sends a file whole, so
+    /// no key is taken from it. It holds of an end newer than its
+    /// node too: an end sends the key only for what the memory of
+    /// its own process keeps as proved, which no file feeds.
+    #[serde(default)]
+    pub proves_from: bool,
     /// Whether it keeps the key the end that made its machine says
     /// it swears its carries by
     /// ([`Frame::SwearBy`](super::Frame::SwearBy)) and takes the
@@ -426,14 +434,6 @@ pub struct Hello {
     /// none is asked of it.
     #[serde(default)]
     pub joins_back: bool,
-    /// Whether its node writes `from_proved` only into a line whose
-    /// sender it proved, and strikes the key from every other line
-    /// it hands on; an end from before this sends a file whole, so
-    /// no key is taken from it. It holds of an end newer than its
-    /// node too: an end sends the key only for what the memory of
-    /// its own process keeps as proved, which no file feeds.
-    #[serde(default)]
-    pub proves_from: bool,
 }
 
 /// Which machines a node links with.
@@ -638,6 +638,7 @@ impl Membership for Realm {
             watched: true,
             watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,
+            proves_from: true,
             away: true,
             biddings: true,
             arrangements: true,
@@ -651,7 +652,6 @@ impl Membership for Realm {
             swears: true,
             settles: true,
             joins_back: true,
-            proves_from: true,
         }
     }
 
