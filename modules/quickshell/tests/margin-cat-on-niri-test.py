@@ -2573,9 +2573,11 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     time.sleep(8)
     late, _ = shell.said_since(since)
     lines: list[str] = []
+    last = ""
     for nth, report in enumerate(late):
         if nth == len(early):
             lines.append("---- PUT OUT ----")
+            last = ""
         if not report.startswith(SITS):
             continue
         at = placed(report[len(SITS) :])
@@ -2583,14 +2585,16 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
             continue
         walk = at.get("walk") or {}
         puppy = at["ledge"]["puppy"] or {}
-        line = (
-            f"{at['x']},{at['y']} air {at['air']} win {at['window']} dep {at['departing']} "
-            f"walk {walk.get('beat')} move {bool(at.get('move'))} | {at['ledge']['beat']} "
-            f"{puppy.get('pose')} {puppy.get('x')}"
+        column = report.split(" over ", 1)[1][:60]
+        key = (
+            f"air {at['air'] > 0} win {at['window']} dep {at['departing']} str "
+            f"{at.get('strolling')} walk {walk.get('beat')} move {bool(at.get('move'))} | "
+            f"{at['ledge']['beat']} {puppy.get('pose')} {puppy.get('up')} over {column}"
         )
-        if not lines or lines[-1] != line:
-            lines.append(line)
-    raise AssertionError("PROBE\n" + "\n".join(lines[-170:]))
+        if key != last:
+            lines.append(f"{nth} her {at['x']},{at['y']} his {puppy.get('x')} {key}")
+            last = key
+    raise AssertionError("PROBE\n" + "\n".join(lines[-230:]))
     laid_beside(shell, lower, out, letters=letters)
     takes_her_window_back(shell, lower, letters)
     again = shell.mark()
