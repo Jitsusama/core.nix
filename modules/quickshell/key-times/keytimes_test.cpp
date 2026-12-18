@@ -10,7 +10,8 @@
 // holds, are run from here. And that the thread's
 // major page faults are read, leaving out its minor ones. And that the
 // event loop's turns are kept: those told by hand, by their times, and one
-// of the loop's own, which a handler held. It exits 0
+// of the loop's own, which a handler held. And that a turn that held the
+// thread long is said, once the loop turns again. It exits 0
 // once all hold, and otherwise 1, saying which didn't.
 #include "keytimes.h"
 #include "walltimer_test.h"
@@ -632,6 +633,32 @@ bool turnsKept(KeyTimes &times) {
     return holds && held;
 }
 
+// A turn told by hand that held the thread HELD_LONG_MS is said with its
+// times, and one half a millisecond short of it isn't: by their times
+// alone, so no clock is judged. It's said only once the loop turns again,
+// so what hears it is no part of the turn it tells of.
+bool longTurnsSaid(KeyTimes &times) {
+    QByteArrayList said;
+    const QMetaObject::Connection heard = QObject::connect(
+        &times, &KeyTimes::heldLong, &times, [&said](double began, double ended) {
+            said.append(QByteArray::number(began, 'f', 0) + '-'
+                        + QByteArray::number(ended, 'f', 0));
+        });
+    times.turnBegan(9000);
+    times.turnEnded(9000 + KeyTimes::HELD_LONG_MS - 0.5);
+    times.turnBegan(9200);
+    times.turnEnded(9200 + KeyTimes::HELD_LONG_MS);
+    const QByteArray within = said.join(' ');
+    QCoreApplication::processEvents();
+    QObject::disconnect(heard);
+    bool holds = turnsAre("a turn that held the thread long is not said inside its own end",
+                          within, "");
+    holds = turnsAre("it is said once the loop turns, and one half a millisecond short of"
+                     " long is not",
+                     said.join(' '), "9200-9300") && holds;
+    return holds;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -653,5 +680,7 @@ int main(int argc, char **argv) {
     const bool timed = threadTimed(times);
     const bool faults = faultsCounted(times);
     const bool turns = turnsKept(times);
-    return fromPress && fromRepeat && heard && arrive && timed && walled && faults && turns ? 0 : 1;
+    const bool longs = longTurnsSaid(times);
+    return fromPress && fromRepeat && heard && arrive && timed && walled && faults && turns
+            && longs ? 0 : 1;
 }

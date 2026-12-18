@@ -82,6 +82,9 @@ public:
     Q_INVOKABLE double turnsKeptSince() const;
     static constexpr double HELD_LEAST_MS = 2;
     static constexpr std::size_t TURNS_KEPT = 256;
+    // How long a turn holds the thread before it is said as it ends
+    // (heldLong): a tenth of a second, twice what a key is given.
+    static constexpr double HELD_LONG_MS = 100;
 
     // A turn began as the loop found what was ready, or ended as it went to
     // look again: the loop's own source says each (keytimes.cpp), and a
@@ -97,6 +100,14 @@ signals:
     // aimed by the clock at a collection's start missed every one of 24 on
     // a loaded builder (2026-11-29).
     void inputArriving();
+    // A turn of the loop that held the thread `HELD_LONG_MS` or more has
+    // ended, from `began` to `ended` on the monotonic clock. Said once
+    // the loop turns again, so what hears it runs in a turn of its own
+    // and is no part of the hold. The ring of kept turns is asked of a
+    // span by whoever already knows one, as an opening's stall does, so
+    // a hold nothing was waiting on went unsaid: the shut shell's thread
+    // stood held 9 s and 32 s on 18 Dec 2026 with no line of either.
+    void heldLong(double began, double ended);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

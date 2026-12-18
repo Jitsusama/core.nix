@@ -1144,6 +1144,50 @@ QtObject {
             + " weren't read",
             Thread.turned({ turns: [] }, 100, 134, waking)
                 + Thread.turned(undefined, 100, 134, waking), "");
+        // A turn that held the thread long is said whether or not anything waited on it
+        // (KeyTimes.heldLong): his shut shell stood held 9 s and then 32 s after he
+        // switched windows on 18 Dec 2026, four fifths of it the collector's, and its
+        // journal held no line of either.
+        const heap = (collected, made) => ({ collected, made });
+        const heldLine = (turn, told, more) => Thread.heldSaid(Object.assign({ turn,
+            since: told.since, unsaid: told.unsaid, longest: told.longest }, more));
+        const first = Thread.heldCounted(Thread.heldNone(), [1000, 9617], heap(7000, 2200));
+        check(failures, "the first long hold of the thread is said, with none said before it",
+            JSON.stringify([first.says, first.since, first.unsaid]), "[true,null,0]");
+        check(failures, "its line says how long it was held, until when, that the launcher was"
+            + " shut and what ran in it",
+            heldLine([1000, 9617], first, { clock: "15:31:50.123", shown: false,
+                into: "hearing a line from agents 12, 8605 unnamed" }),
+            "launcher: the shell's thread was held 8617 ms until 15:31:50.123, the launcher"
+            + " shut, running hearing a line from agents 12, 8605 unnamed");
+        const second = Thread.heldCounted(first.kept, [12617, 44617], heap(34000, 12200));
+        check(failures, "the next says what came from the end of the one said before it to its"
+            + " own, an open launcher, and that nothing it ran had a name",
+            heldLine([12617, 44617], second, { clock: "15:32:25.000", shown: true, into: "" }),
+            "launcher: the shell's thread was held 32000 ms until 15:32:25.000, the launcher"
+            + " open, running nothing named; since the hold said before it, 3 s earlier, the"
+            + " collector ran 27000 ms and 10000 MB were made");
+        let holding = Thread.heldNone();
+        const holdsSaid = [];
+        for (let at = 0; at < 9; at += 1) {
+            const one = Thread.heldCounted(holding, [1000 * at, 1000 * at + 100 + at],
+                heap(at, at));
+            holding = one.kept;
+            holdsSaid.push(one.says);
+        }
+        check(failures, "six holds are said in a minute and the rest of it are counted",
+            holdsSaid.join(), "true,true,true,true,true,true,false,false,false");
+        const minuteOn = Thread.heldCounted(holding, [61000, 61150], heap(40, 50));
+        check(failures, "the first hold a minute on is said, from the last one said, with how"
+            + " many went unsaid meanwhile and the longest of them",
+            heldLine([61000, 61150], minuteOn, { clock: "15:33:26.150", shown: false, into: "" }),
+            "launcher: the shell's thread was held 150 ms until 15:33:26.150, the launcher"
+            + " shut, running nothing named; since the hold said before it, 56 s earlier, the"
+            + " collector ran 35 ms and 45 MB were made; 3 more held it unsaid meanwhile, the"
+            + " longest 108 ms");
+        check(failures, "and the count of those unsaid begins again from it",
+            JSON.stringify([minuteOn.kept.said, minuteOn.kept.unsaid, minuteOn.kept.longest]),
+            "[1,0,0]");
         // The plugin keeps its last 256 turns, and a line is written up to fifteen
         // seconds after its stall: one whose turns were written over would read as
         // one no turn held, or as held by fewer, which is the very reading the
@@ -2682,6 +2726,14 @@ QtObject {
                 + " const meanwhile = DrawerSaid.beforeIt(\"was heard\",",
             "{ from: heard - late, to: heard }, () => loopHeld(heard - late, heard),"
                 + " Hearing.latelyRan); if (meanwhile !== \"\")",
+            "Connections { target: KeyTimes function onHeldLong(began, ended) {"
+                + " root.heldLong(began, ended); } }",
+            "function heldLong(began, ended) { const told = Thread.heldCounted(heldKept.tally,"
+                + " [began, ended], { collected: Heap.collected(),"
+                + " made: Heap.standing().madeInAll }); heldKept.tally = told.kept;"
+                + " if (!told.says) return;",
+            "into: Pacing.stallSpent(Hearing.latelyRan(), began, ended), since: told.since,"
+                + " unsaid: told.unsaid, longest: told.longest }));",
             "const ended = KeyTimes.now(); Hearing.ranLately(() =>"
                 + " `${source.settings.name} changing`, started, ended);"];
         check(failures, "the launcher's source takes a drawer's wait as these read",
