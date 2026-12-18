@@ -1272,3 +1272,45 @@ fn a_measure_is_owed_to_whom_the_owner_line_for_the_hour_names() {
          hour names left its own owner: {ledger}"
     );
 }
+
+/// A measure whose figure names no owner is cadence's keeper's, and the
+/// keeper is named once: the merge train's time on the tick's card and
+/// code-health's stopped read went to two addresses of core's own, each
+/// an earlier holder's, after the keeper moved on 18 December. One the
+/// machine's owner lines name an owner for goes to that owner, as any
+/// measure does.
+#[test]
+fn a_measure_naming_no_owner_is_owed_to_cadences_keeper_or_whom_a_line_names() {
+    let account = account();
+    let state = account.path().join("state");
+    fs::create_dir_all(state.join("code-health")).expect("code-health's folder");
+    fs::write(
+        state.join("code-health/hour.json"),
+        r#"{"at": "2026-11-01T00:00:00Z", "measures": [], "left_out": ["zone"]}"#,
+    )
+    .expect("code-health's read, long stopped, with a repository left out");
+    fs::create_dir_all(state.join("cadence")).expect("cadence's folder");
+    fs::write(
+        state.join("cadence/card.txt"),
+        "Last commit to merge, outside boot (target median 20): median 40.0, p90 40.0, \
+         max 40.0 min (n 1).\n",
+    )
+    .expect("the tick's card");
+
+    let line = "hour:clean-zones-left-out=ABC123";
+    let ran = hour(account.path(), &["--to", "WCJQSG", "--owner", line]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let ledger = fs::read_to_string(state.join("cadence/findings.jsonl")).expect("the ledger");
+    assert_eq!(
+        [
+            "hour:commit-to-merge",
+            "hour:clean-zones-old",
+            "hour:clean-zones-left-out"
+        ]
+        .map(|key| owed(&ledger, key)),
+        ["CFHSBM", "CFHSBM", "ABC123"].map(|owner| Some(owner.to_owned())),
+        "a measure naming no owner wasn't owed to cadence's keeper, or one an owner \
+         line names wasn't owed to whom it names: {ledger}"
+    );
+}
