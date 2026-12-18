@@ -6,8 +6,10 @@
 //! names its socket asks that socket all the same, and looks for the
 //! sessions held beside it, never in the shared folder; a node told a
 //! temporary folder alone serves in it, and a command told one looks
-//! for the sessions held there whatever socket it names. The cases run
-//! off macOS alone, where the system itself names the account's folder.
+//! for the sessions held there whatever socket it names. At a terminal
+//! a command is told so in parts, as any refusal it ends on is. The
+//! cases run off macOS alone, where the system itself names the
+//! account's folder.
 
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
@@ -17,6 +19,8 @@ use std::time::{Duration, Instant};
 use process::{made, mycelium};
 
 mod process;
+#[cfg(not(target_os = "macos"))]
+mod terminal;
 
 /// How long a node has to end by itself.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -103,6 +107,30 @@ fn a_command_whose_login_names_no_folder_looks_for_no_node_and_says_which_variab
     assert_eq!(asked.status.code(), Some(77), "it ends refused: {err}");
     assert_eq!(err, NONE_LOOKED_FOR, "told the variable and the flag");
     assert!(out.is_empty(), "and prints no line: {out}");
+}
+
+// A person at a terminal reads what is wrong under the failed mark and
+// what to set or type under that, where the one line a program reads
+// ran past the window's width, and the command ends 77 all the same.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn at_a_terminal_a_command_whose_login_names_no_folder_is_told_in_parts_and_ends_the_same() {
+    let home = tempfile::tempdir().expect("a home");
+    let mut asked = named_no_folder(home.path(), &["sessions"]);
+    asked.env("NO_COLOR", "1").env_remove("COLUMNS");
+
+    let (code, told) = terminal::ran(asked, Some(500), PATIENCE);
+
+    let line = NONE_LOOKED_FOR.trim_end().strip_prefix("mycelium: ");
+    let (wrong, way) = line
+        .and_then(|line| line.split_once("; "))
+        .expect("what is wrong, then a way");
+    assert_eq!(code, Some(77), "it ends refused: {told}");
+    assert_eq!(
+        told,
+        format!("✕ {wrong}\n  {way}\n"),
+        "every word of the one line, in its parts"
+    );
 }
 
 #[cfg(not(target_os = "macos"))]

@@ -1,12 +1,14 @@
 //! A lane sprouted beside whose session a carry moved to another
 //! machine: the cell that sprouted it ends it by the id its sprout
 //! was answered, and its node asks the machine it hears that session
-//! stand on now, in the hold heard there. Skiff holds the cell, tern
+//! stand on now, in the hold heard there, and tells the cell that
+//! lane no more once it ended there. Skiff holds the cell, tern
 //! began the lane and kestrel is where a carry took it.
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
 use super::ended::{answers_to, asks_socket};
+use super::sprouted_own::{lanes, told};
 use super::*;
 use crate::hold::end::Asker;
 
@@ -86,6 +88,66 @@ async fn a_cell_ends_the_lane_it_sprouted_beside_on_the_machine_a_carry_took_it_
     assert!(
         skiff.lost.end_relayed("kestrel", "0b0b0b0b"),
         "the end kestrel took is noted, so the cell is told of no loss"
+    );
+}
+
+// A cell on a worker sprouts a lane on the worker beside it, carries
+// it to a third and ends it there. Were the end noted of the hold
+// the lane stood in on the third alone, and not of the machine and
+// the id its book keeps the lane by, each read after would tell the
+// cell that lane still, with no address.
+// An end answered where a carry took the lane is kept of the
+// machine it began on and the id its sprout was answered too.
+#[tokio::test]
+async fn a_cell_is_told_no_more_of_a_lane_it_ended_where_a_carry_took_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _terns) = sprouted_on_tern(dir.path()).await;
+    let _kestrels = skiff.asks.ending_as("kestrel", "0b0b0b0b", None);
+    heard_in(&skiff, LANE, "kestrel", "0b0b0b0b");
+    let living = told(&skiff).await;
+    assert_eq!(
+        living["Ok"]["SproutedOwn"]["lanes"][0]["held"], "7e7e7e7e",
+        "moved and living, it is told by the id its sprout was answered: {living}"
+    );
+
+    let ended = asks_socket(&skiff, &end_of_its_lane()).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["machine"], "kestrel",
+        "it ends where the carry took it: {ended}"
+    );
+
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([])),
+        "ended where the carry took it, it is told to its cell no more"
+    );
+}
+
+// A carry that failed leaves the lane on the machine it began on,
+// begun again there in another hold. Its end is asked of that
+// machine by the id the cell asked, and answered of that id, so the
+// end kept is of the lane as the book names it, and it is told no
+// more.
+#[tokio::test]
+async fn a_lane_begun_again_where_it_began_and_ended_there_is_told_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, terns) = sprouted_on_tern(dir.path()).await;
+    heard_in(&skiff, LANE, "tern", "0d0d0d0d");
+
+    let ended = asks_socket(&skiff, &end_of_its_lane()).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["machine"], "tern",
+        "it ends where it began: {ended}"
+    );
+    assert_eq!(
+        asked_of(&terns).last().map(|(held, _)| held.as_str()),
+        Some("7e7e7e7e"),
+        "asked by the id its sprout was answered"
+    );
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([])),
+        "ended where it began, in whatever hold, it is told to its cell no more"
     );
 }
 

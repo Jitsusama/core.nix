@@ -3856,6 +3856,16 @@ Scope {
         return kindOf(row) !== "" ? "open" : oneWord(Rank.verbIn(row.name ?? "") || "open");
     }
 
+    // Return's word for a row as the foot at rest alone says it: where the
+    // row, or the act its Return does, says it whole (`verbSaid`), those
+    // words, as "go to it, and it's read" tells what going there ends, so no
+    // row is read by a key whose foot didn't say it would be; else its one
+    // word (verbOf), which every other reader of a verb still takes.
+    function returnSaid(row) {
+        const said = String((row?.returns ?? row)?.verbSaid ?? "");
+        return said !== "" ? said : verbOf(row);
+    }
+
     // What the keys do for a row, as the foot says them, a key and its
     // word each: Return's verb, Shift+Return where it can, where the arrows
     // step. Tab is said in the field, at its right edge while there's a
@@ -4353,12 +4363,12 @@ Scope {
         // (VKCF3Z, 2026-11-07; design.md's Return table), and no arrow,
         // since the find's arrows move the caret.
         if (lands(choice))
-            return [["\u21b5", verbOf(choice)]];
+            return [["\u21b5", returnSaid(choice)]];
         // Going elsewhere keeps Return's own word, where it takes him.
         // Return going in says open, on the find and in normal alike, as
         // oil's Return opens a folder, it being the one way in: stepping in
         // has one word wherever it's done (1JQ9TO, 2026-11-05).
-        const more = leadsElsewhere(choice) ? verbOf(choice)
+        const more = leadsElsewhere(choice) ? returnSaid(choice)
             : ((Words.field.hints ?? {}).open ?? "");
         const stepping = stepsIn(choice) || stepsThing(choice);
         // Normal names its keys by letter and lowercase verb, from the
@@ -4370,7 +4380,7 @@ Scope {
         // nothing else steps by them (Joel, 2026-11-05). One with nothing to do yet (`still`), as the file chooser's Open
         // the Marked before anything is marked, says no Return at all
         // rather than a word Return wouldn't do (VKCF3Z, 2026-11-03).
-        const keys = choice.still ? [] : [["\u21b5", stepping ? more : verbOf(choice)]];
+        const keys = choice.still ? [] : [["\u21b5", stepping ? more : returnSaid(choice)]];
         keys.push(...findTaught(choice));
         // Where the line holds a prompt's words, it says how to get to
         // normal's keys and to the list of them, just before Return
@@ -4467,7 +4477,7 @@ Scope {
     // in, - where there's a place to go up to, then : and Space ?.
     function normalKeys(choice, stepping, more) {
         const hints = Words.field.hints ?? {};
-        const keys = choice.still ? [] : [["\u21b5", stepping ? more : verbOf(choice)]];
+        const keys = choice.still ? [] : [["\u21b5", stepping ? more : returnSaid(choice)]];
         // A row that opens on Return but holds parts says Tab goes into
         // them, drawn first, furthest from Return, so it is the first to give
         // way, and Space ? stays just before Return (VKCF3Z, 2026-11-07:
@@ -7310,6 +7320,25 @@ Scope {
     }
     // Words handed over, until the frame begun after them is swapped.
     property var wordsGiven: null
+
+    // A talk's `words` to the session at `address` were refused by its node, which
+    // came to live where no words reach it between their Return and its answer
+    // (Sessions' refusedAfar): kept as its draft, or under what he has typed to it
+    // since (Drafts.js's refused), and laid back whole in the field, their caret at
+    // their end, where the field they were typed in still asks for that address
+    // and is empty. Gives whether they stand in the field again: where they don't,
+    // its asker says where they are read.
+    function refusedBack(address, words) {
+        const key = String(address).toUpperCase();
+        drafts.refused(key, words);
+        if (!open || drafting !== key || prompt.text !== "")
+            return false;
+        const text = String(words).trim();
+        prompt.text = text;
+        prompt.caretTo(text.length);
+        drafted();
+        return true;
+    }
 
     // What a talk's field is still asking for, by whom it goes to.
     readonly property string drafting: asking?.draft ?? ""
@@ -13451,6 +13480,18 @@ Scope {
             askedToOpen();
         if (!open && !opening)
             openChord = name;
+        // Opened whole from shut over a home already kept, as the first
+        // chord under a share is and a place a program asks for, only its
+        // own source is wanted as it's entered, as in a kept place's fill
+        // (filled): the rest sleep and follow the open as each wakes, a
+        // few a frame after its own (wakeNext). All followed in the turn
+        // it opened in: the six of Joel's sixty openings not drawn from
+        // what was kept spent 14 to 20 ms of their settling there and
+        // reached the screen 44 to 53 ms from the chord (2026-12-18). With
+        // no home kept, home is found as it opens, from every source.
+        const sliced = !open && !opening && homeKept.length > 0 && !wantedEarly;
+        if (sliced)
+            wakeQueued(true);
         const walked = (way ?? []).length > 0;
         if (walked) {
             const begun = stepBegun();
@@ -13467,6 +13508,11 @@ Scope {
         }
         if (walked || !asks)
             keepPlace(name);
+        if (sliced) {
+            wakeBegan = KeyTimes.now();
+            wakeCharged = [];
+            wakeLater();
+        }
         if (asked)
             askDone();
     }
@@ -15813,26 +15859,10 @@ Scope {
         // nothing saying which part (BXNMUC, 2026-11-14, 09:18 to 09:45).
         const joinedBefore = choicesJoined;
         const ordering = KeyTimes.now();
-        wakeQueue = wakingOrder();
-        // Each follows the open as it wakes, not in the turn the launcher
-        // opens in (Provider.qml's followsOpen), unless its rows are wanted
-        // before then: a place a chord opens has its own follow as it's
-        // entered, as the source of each step it's drawn holding does here
-        // (wantedOf), and the source of a row held becoming, as a quest
-        // being carried home holds its session's for minutes. A share begun
-        // fills it with every source following, so each one's hiding is
-        // read as an open launcher's.
-        const late = !wantedEarly && by !== "key" && by !== "click" && by !== "share";
-        for (const source of wakeQueue) {
-            source.followsOpen = !late;
-            source.asleep = true;
-        }
-        followThose(wantedOf, "a place, step or act held");
+        // A share begun fills it with every source following, so each
+        // one's hiding is read as an open launcher's.
+        wakeQueued(!wantedEarly && by !== "key" && by !== "click" && by !== "share");
         feltSpan("ordering waking", ordering);
-        wakeSlices = [];
-        wakeRefreshedBeside = 0;
-        wakeRefreshedLast = false;
-        waking = true;
         // A place a chord opened, opened whole now, as its chord would.
         const place = openInto;
         const setBefore = stepsSet.times;
@@ -15886,7 +15916,31 @@ Scope {
         fillEarly = null;
     }
 
-    // Whether a kept opening's sources are waking, and those still to wake,
+    // Puts every source that waits its turn to sleep, in the order they
+    // wake (wakingOrder), and begins the waking anew, for an opening about
+    // to open: a kept card's fill (filled) and a place opened whole from
+    // shut (into). `late`, each follows the open as it wakes, not in the
+    // turn the launcher opens in (Provider.qml's followsOpen), unless its
+    // rows are wanted before then: a place a chord opens has its own
+    // follow as it's entered, as the source of each step it's drawn
+    // holding does here (wantedOf), and the source of a row held
+    // becoming, as a quest being carried home holds its session's for
+    // minutes. Its caller wakes the first slice once it has opened
+    // (wakeLater).
+    function wakeQueued(late) {
+        wakeQueue = wakingOrder();
+        for (const source of wakeQueue) {
+            source.followsOpen = !late;
+            source.asleep = true;
+        }
+        followThose(wantedOf, "a place, step or act held");
+        wakeSlices = [];
+        wakeRefreshedBeside = 0;
+        wakeRefreshedLast = false;
+        waking = true;
+    }
+
+    // Whether an opening's sources are waking, and those still to wake,
     // in order, each `asleep` till then (Provider.qml). Each woke inside
     // `open` at once before, and Joel's kept openings stood 195 to 220 ms
     // past their first frame with the thread busy throughout: a fifth of
@@ -16301,7 +16355,7 @@ Scope {
         const last = openingsTimed[openingsTimed.length - 1];
         if (openAsked >= 0)
             wokeEarly = woke;
-        else if (last?.kept && last.slices === undefined)
+        else if ((last?.kept || last?.sliced) && last.slices === undefined)
             openingsTimed = openingsTimed.slice(0, -1).concat([Object.assign({}, last, woke)]);
         const said = wakeSlices.map(one => one.refreshed
             ? `a held refresh ${Math.round(one.took)}`
@@ -17037,8 +17091,13 @@ Scope {
             frames: kept ? openFramesWaited : 1, woke: kept ? {} : openWoke,
             into: openChord, over: over?.viewer ?? "", thread,
             collecting: Math.round(collecting) };
+        // One opened whole whose sources wake after its frame (into) says
+        // so, and takes its waking as a kept one does, here where it ended
+        // before the frame and as it ends where it hasn't (wokeSaid).
         if (kept)
             Object.assign(timed, { shown: rowsSaid() }, wokeEarly ?? {});
+        else if (waking || wokeEarly !== null)
+            Object.assign(timed, { sliced: true }, wokeEarly ?? {});
         wokeEarly = null;
         openingsTimed = openingsTimed.concat([timed]).slice(-20);
         if (kept)

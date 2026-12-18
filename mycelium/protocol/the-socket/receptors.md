@@ -1128,6 +1128,11 @@ within the minute and still remembers, and the cell is judged as one
 the look leaves out. No hold tells a cell whose session two presences
 that stand on the machine name, whether or not either says a want; a
 cell whose session one alone names is told by its hold all the same.
+A lane's read of what its cell was told is judged at its hold's fence
+too, by that same word of the node's: through the worker socket it is
+shown the records of units the table opens to a cell fenced as the
+node says it started the hold, and what every cell may where the node
+says no fence of it or runs its sessions as its own account.
 After a node starts again the presence the node before it kept of a
 lane reads as of a process that ended once that node's process is
 seen to have, so no sense of the lane is gathered until a process in
@@ -1979,7 +1984,11 @@ the day a unit is kept.
 Past its first whole write in a run, a rest appends to `sensed.moves`
 beside it only what moved: one line holding each unit and record
 whose text moved, by its unit or its session and want, and each gone
-since the rest before. The file is written whole again at the first
+since the rest before. A record's text that moved only by the node's
+count it rests at (`as`) is no move: the line names each record that
+rested before the node and waits to be taken up (`again`), and every
+other record in the file is laid at the line's count as it is read.
+The file is written whole again at the first
 of three: once those lines pass it in size, an hour after it was last
 written whole, or as the node stops. The lines go then. A node that
 starts again reads the file and lays each line over it in turn,

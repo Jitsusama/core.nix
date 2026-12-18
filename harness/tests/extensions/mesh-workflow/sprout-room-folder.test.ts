@@ -13,8 +13,13 @@
 
 import { describe, expect, it } from "vitest";
 import { sproutFrom } from "../../../extensions/mesh-workflow/tools/sprout.ts";
-import type { Ran } from "../../../lib/mesh/sprout.ts";
-import { AT_ITS_NODE, answering, said, seat } from "./support/sprout.ts";
+import {
+	AT_ITS_NODE,
+	answering,
+	refusing,
+	said,
+	seat,
+} from "./support/sprout.ts";
 
 /** How a room's node ends each refusal of a folder. */
 const ENDS =
@@ -35,13 +40,6 @@ const WRONG = [
 const REFUSALS = [ENDS, ENDS_NEWER].flatMap((ends) =>
 	WRONG.map((wrong) => [wrong, ends] as const),
 );
-
-/** A node's refusal `why`, as mycelium writes one it was answered. */
-const refusing = (why: string): Ran => ({
-	code: 0,
-	stdout: `${JSON.stringify({ Err: why })}\n`,
-	stderr: "",
-});
 
 /** What the answer says to ask in the folder's place. */
 const INSTEAD =
@@ -113,7 +111,9 @@ describe("a folder a room's node refuses", () => {
 			expect(said(answer)).toContain(
 				"a lane begins in a folder within its asker's tree, named with --in",
 			);
-			expect(said(answer)).toContain("same words, folder and machine");
+			expect(said(answer)).toContain(
+				"same words, folder, machine and tolerates",
+			);
 			expect(said(answer)).not.toMatch(INSTEAD);
 		}
 	});

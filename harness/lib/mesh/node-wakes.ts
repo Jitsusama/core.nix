@@ -33,6 +33,7 @@ import { machineNameHere } from "../internal/carry/machine-here.ts";
 import { messageOf } from "../internal/carry/message.ts";
 import { isRecord } from "../internal/record.ts";
 import { byName, type Runs } from "../internal/reload/begins-asked.ts";
+import { nodesMycelium } from "./nodes-program.ts";
 
 /**
  * The commit time, in seconds, of the first node build held to wake a
@@ -108,7 +109,7 @@ function buildHere(
 ): number | string {
 	let revision: unknown;
 	try {
-		const ran = runs("mycelium", [
+		const ran = runs(nodesMycelium(env), [
 			"machines",
 			machineNameHere(env),
 			"-o",

@@ -9,6 +9,10 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::Sender;
 use std::thread;
 
+/// These pings feed only the quiet round trips in status. A fresh
+/// reading each second is enough. The controller's probes are separate.
+pub const INTERVAL_S: f64 = 0.9;
+
 /// One ping's outcome: its link, its host, and its round trip in
 /// milliseconds, or None when it never came back.
 #[derive(Clone, Debug, PartialEq)]
@@ -55,12 +59,12 @@ pub struct Probes {
 }
 
 impl Probes {
-    pub fn start(link: &str, hosts: &[String], interval_s: f64, to: &Sender<Echo>) -> Probes {
+    pub fn start(link: &str, hosts: &[String], to: &Sender<Echo>) -> Probes {
         let mut children = Vec::new();
         for host in hosts {
             let child = Command::new("ping")
                 .args(["-n", "-O", "-W", "1", "-i"])
-                .arg(format!("{interval_s}"))
+                .arg(INTERVAL_S.to_string())
                 .args(["-I", link, host])
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())

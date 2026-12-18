@@ -21,11 +21,15 @@ use std::time::{Duration, Instant};
 
 use process::{made, mycelium};
 
+mod homes;
 mod process;
 use serde_json::{Value, json};
 
 /// How long the node has to start, and then to answer.
 const PATIENCE: Duration = Duration::from_secs(30);
+
+/// How far below its home a node's socket lies.
+const SOCKET_BELOW: usize = "/r/mycelium/work.sock".len();
 
 /// A node that is stopped once the test is done with it, however it ends.
 struct Running(Child);
@@ -39,14 +43,10 @@ impl Drop for Running {
 
 #[test]
 fn a_node_says_the_folders_its_flags_named() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = homes::short_home(SOCKET_BELOW);
     // As the node itself reads where it stands.
     let home = fs::canonicalize(home.path()).expect("the home, with no link in it");
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(home.join("r"))
-        .expect("its runtime folder is made");
+    runtime_in(&home);
 
     let _node = Running(
         mycelium(
@@ -685,7 +685,7 @@ fn kept(home: &Path) -> Value {
 // route to this word, 6 December 2026).
 #[test]
 fn a_node_says_where_it_reads_its_holds() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = homes::short_home(SOCKET_BELOW);
     // As the node itself reads where it stands.
     let home = fs::canonicalize(home.path()).expect("the home, with no link in it");
     // Told its folder from where it stands, it says it from the root.
@@ -793,7 +793,7 @@ fn the_word_says_when_its_node_reads_no_hold() {
 // on this word's second line, 6 December 2026).
 #[test]
 fn the_word_says_when_its_node_reads_holds_elsewhere() {
-    let home = tempfile::tempdir().expect("a home");
+    let home = homes::short_home(SOCKET_BELOW);
     let home = fs::canonicalize(home.path()).expect("the home, with no link in it");
     let _node = serving(&home, &["--machine", "kestrel"].map(OsStr::new));
     let read = home.join("s").join("mycelium").join("held-off");

@@ -49,6 +49,20 @@ pub fn tell(line: &str) {
     said_to(&mut log(), &crate::declared::controls_escaped(line));
 }
 
+/// How long something must have lasted for a line to say how long: what
+/// ends inside it says nothing of that, so a line unsaid reads as under
+/// a second.
+const LASTED_SAID_FROM: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// What a line says of something that `took` so long, its seconds to a
+/// tenth, as a dial that failed and a hello that came each say how long
+/// after their dial that was; none of what took under
+/// [`LASTED_SAID_FROM`].
+#[must_use]
+pub fn lasted(took: std::time::Duration) -> Option<String> {
+    (took >= LASTED_SAID_FROM).then(|| format!("{:.1} s", took.as_secs_f64()))
+}
+
 /// Writes `controls` to stderr as they are, only where it is a terminal:
 /// the escapes that put a terminal back as it was, which no line carries
 /// and nowhere else wants.

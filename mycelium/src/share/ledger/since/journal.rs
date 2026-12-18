@@ -288,6 +288,37 @@ pub(super) fn after(
     seen.into_iter().map(text).collect()
 }
 
+/// What each line the journal holds of the ledger at `path` says
+/// moved, with the number of the whole it follows, whatever whole
+/// that is, in the order they stand: what is joined to a whole
+/// that names no number ([`super::older`]). A line whose `moved`
+/// doesn't read is none of them.
+///
+/// # Errors
+///
+/// When the journal can't be read.
+pub(super) fn every(path: &Path) -> io::Result<Vec<(u64, Moved)>> {
+    let Some(quest) = path.file_stem().and_then(|quest| quest.to_str()) else {
+        return Ok(Vec::new());
+    };
+    let mut read = read();
+    let journal = beside(path);
+    let known = read_on(&mut read, &journal).map_err(|error| unread(&journal, &error))?;
+    let Some(known) = known else {
+        return Ok(Vec::new());
+    };
+    let mut every = Vec::new();
+    for seen in known.lines.get(quest).into_iter().flatten() {
+        let mut text = vec![0; seen.len];
+        let read = known.file.read_exact_at(&mut text, seen.at);
+        read.map_err(|error| unread(&journal, &error))?;
+        if let Ok(held) = serde_json::from_slice::<Held>(&text) {
+            every.push((seen.follows, held.moved));
+        }
+    }
+    Ok(every)
+}
+
 /// Makes in `ledger` what each of `lines` says moved, each with its
 /// count, on from what `laid` says was laid before, up to the first
 /// whose count is more than one past the last laid or whose text

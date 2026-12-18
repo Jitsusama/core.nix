@@ -24,7 +24,7 @@ const HYPHA: &str = "QEST-20261207-K3STR1";
 
 /// What the sprout of `words` on `tern` starts that says `more`
 /// beside them, as a socket of osprey's node reads it.
-fn started_saying(words: &[&str], more: &serde_json::Value) -> Sprouted {
+pub(super) fn started_saying(words: &[&str], more: &serde_json::Value) -> Sprouted {
     let mut asked = serde_json::json!({"words": words, "folder": "src/rows", "on": "tern"});
     let said = asked.as_object_mut().expect("an object");
     said.extend(more.as_object().expect("an object").clone());
@@ -33,6 +33,29 @@ fn started_saying(words: &[&str], more: &serde_json::Value) -> Sprouted {
     let home = Path::new("/home/kestrel");
     starting(&asked, home, home, "osprey", &Held::of(&[], &[]))
         .unwrap_or_else(|refused| panic!("a sprout saying {more} starts: {refused:?}"))
+}
+
+/// What a seed left out says of words one unit past what a session
+/// reads.
+pub(super) fn left_out_for_its_words() -> String {
+    format!(
+        "its seed is left out, its id with it: {} UTF-16 units of words, past the \
+         {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
+         session of it started again can't tell it made one",
+        SEED_MOST + 1
+    )
+}
+
+/// What a seed left out says where its session was told one unit
+/// past what a session reads, of a seed that held what `went` says
+/// went with it.
+pub(super) fn left_out_for_what_it_was_told(went: &str) -> String {
+    format!(
+        "its seed is left out, its id with it: {} UTF-16 units it was told, past the \
+         {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
+         session of it started again can't tell it made one, {went}",
+        SEED_MOST + 1
+    )
 }
 
 // The machine a session starts on knows which model does each kind
@@ -180,15 +203,7 @@ fn a_sprout_whose_seed_is_left_out_says_the_kind_went_with_it() {
     );
     assert_eq!(
         asked.left_out.reasons,
-        [
-            format!(
-                "its seed is left out, its id with it: {} UTF-16 units of words, past the \
-                 {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
-                 session of it started again can't tell it made one",
-                SEED_MOST + 1
-            ),
-            WENT.to_owned(),
-        ],
+        [left_out_for_its_words(), WENT.to_owned()],
         "and what that leaves says why the seed went and that the kind went too"
     );
 }
@@ -203,12 +218,7 @@ fn a_seed_left_out_for_what_it_was_told_says_the_kind_went_with_it() {
 
     assert_eq!(
         gone,
-        Some(format!(
-            "its seed is left out, its id with it: {} UTF-16 units it was told, past the \
-             {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
-             session of it started again can't tell it made one, {WENT}",
-            SEED_MOST + 1
-        )),
+        Some(left_out_for_what_it_was_told(WENT)),
         "why it went, and that the kind went with it"
     );
 }

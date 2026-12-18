@@ -2,14 +2,16 @@
 
 What the tests of a room's session folders share.
 
-- `aside.ts`: a folder set aside with a repository deep in it, the
-  ask a keep of its git work is made with, and a keep read back by
-  its note. `lane-aside-work.test.ts` and
+- `aside.ts`: what a file of the keep's tests sets up once (the
+  folders its tests make, removed after each, and a folder set
+  aside among them with a repository deep in it), the ask a keep of
+  its git work is made with, and a keep read back by its note. `lane-aside-work.test.ts` and
   `lane-aside-work-unseen.test.ts` both keep through it.
 - `pass.ts`: a room with a session folder of each kind (an ended
   session's, a living one's, one whose session can't be told, one
   nobody's and one of another shape) and a hypha's record; a pass of
   the sweep over it as its records stand, with what it said to
-  sessions and wrote in the Journey; and the list a pass wrote, a
-  folder's name against the rest of its line. `lanes-pass.test.ts`
+  sessions and wrote in the Journey; what every take of one of its
+  folders asks, for a test's own take to add to; and the list a
+  pass wrote, a folder's name against the rest of its line. `lanes-pass.test.ts`
   and `lanes-pass-aside.test.ts` both run their passes through it.

@@ -147,6 +147,49 @@ fn a_hypha_given_whole_to_a_worker_that_holds_its_readme_is_written_as_the_rest_
     skiff.places.ledgers().write_unwritten();
 }
 
+// A worker may say a file once, as it takes it, and no more of
+// one it held before the gift. Awaited of the gift all the same,
+// that file would never leave it, and the gift's last word would
+// be held back as any word is.
+#[test]
+fn a_file_a_worker_held_before_a_gift_and_says_no_more_of_is_not_awaited_of_it() {
+    let (skiff, _tern, mut near, _far) = given_a_session_under_two();
+    skiff.places.ledgers().write_unwritten();
+    crate::share::ledger::unwritten_for_here(HELD_BACK);
+    let offered = skiff.places.offer_to("tern", TWO_ABOVE, &[]);
+    offered.expect("shared with tern");
+    let given = skiff.places.give_a_session("tern", TWO_ABOVE);
+    given.expect("a session given");
+    // Said, and answered by hand: tern says what it took, alone.
+    near.watch.hear_anything();
+    let said = near.look().expect("skiff looks");
+    let holds = said.into_iter().find_map(|say| match say {
+        Say::Holds { quest, files } if quest == TWO_ABOVE => Some(files),
+        _ => None,
+    });
+    let mut took = holds.expect("the control: skiff says what it holds of the hypha given whole");
+    assert!(
+        took.remove(README).is_some(),
+        "the control: skiff says the README of the hypha, which tern holds already"
+    );
+    assert!(
+        !took.is_empty(),
+        "the control: skiff says files of the hypha that tern lacks"
+    );
+    let holds = Say::Holds {
+        quest: TWO_ABOVE.to_owned(),
+        files: took,
+    };
+    near.hear(holds).expect("skiff hears");
+    assert!(
+        !held_back(&skiff, TWO_ABOVE),
+        "tern said it holds each file it lacked of a hypha just given it whole, and \
+         skiff's ledger of the hypha stands unwritten: the README tern held before the \
+         gift, and said no more of, was awaited of it"
+    );
+    skiff.places.ledgers().write_unwritten();
+}
+
 // A link awaits a thousand files and no more, and a worker that
 // never says it holds every copy of one gift leaves that gift's
 // files awaited: kept for as long as the link, they left a later

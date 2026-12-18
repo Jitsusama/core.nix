@@ -27,7 +27,8 @@ read a cell's records. Each module beside it keeps one part apart:
   fives that move only a whole step from the one last said, which
   a node that starts again reads from the line that rested.
 - `moved.rs`: what moved of a cell's records after a count, read by the
-  node to wake a parked cell.
+  node to wake a parked cell, and the count a park newly held is
+  woken after: below the oldest move its cell was never shown.
 - `source.rs`: how each source is read, the node's own `changes` or
   one the machine's table of senses says.
 - `retaken.rs`: the person's table of open units taken again, in place
@@ -56,7 +57,9 @@ read a cell's records. Each module beside it keeps one part apart:
   fence its line was asked for, a stricter cell's sense awaiting the
   unit until a line its cell may be told says it.
 - `lanes.rs`: the tray on a room, where a reader running as the lanes'
-  account says what it found, and every record is marked as their word.
+  account says what it found, and every record is marked as their word;
+  and a lane's read of its cell's records, judged at the fence the node
+  says it started the lane's hold in.
 - `tied.rs`: the ties a find makes, from a receptor to each cell it
   feeds, and in `tied/kept.rs` how many feedings each receptor
   counted in the day, kept through a start.

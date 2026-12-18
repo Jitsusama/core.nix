@@ -163,7 +163,9 @@ let
   writtenIn = words: text: builtins.replaceStrings [ words ] [ "" ] text != text;
   # The provider's script with its waits on the cloud cut to seconds: a
   # make's own end `seconds` from its start, a create waited on forty,
-  # far past that end, and an ask a second after the last. So a check
+  # far past that end, an insert by the API four before the make answers
+  # with it running, a first link's wait on that insert three, and an
+  # ask a second after the last. So a check
   # sees a wait run to its end, and which end stopped it, in seconds,
   # and the provider keeps no setting a caller could shorten. Refused
   # when a wait is no longer written as it is here.
@@ -174,14 +176,20 @@ let
       written = [
         "create_within=120\n"
         "answer_within=240\n"
+        "insert_within=15\n"
+        "insert_runs_for=540\n"
+        "insert_every=10\n"
         "ask_every=5\n"
       ];
     in
     assert lib.assertMsg (lib.all (wait: writtenIn wait text) written)
-      "provider.sh no longer holds each wait the check hurries: create_within, answer_within and ask_every";
+      "provider.sh no longer holds each wait the check hurries: create_within, answer_within, insert_within, insert_runs_for, insert_every and ask_every";
     lib.replaceStrings written [
       "create_within=40\n"
       "answer_within=${toString seconds}\n"
+      "insert_within=4\n"
+      "insert_runs_for=3\n"
+      "insert_every=1\n"
       "ask_every=1\n"
     ] text;
   # The provider's script with the seconds a make gives a clone cut to
@@ -205,6 +213,31 @@ let
     lib.replaceStrings written [
       "clone_within=6\n"
       "ask_every=1\n"
+    ] text;
+  # The provider's script with a start's wait on its boot cut to eight
+  # seconds, read each second, so the case of a boot that never says
+  # it answers sees the start give it up in seconds, and the case of a
+  # boot said late sees it read again with room to spare on a busy
+  # builder, where three seconds left it one; and with gcloud given two
+  # seconds to read the word, so the case of a read that hangs sees it
+  # cut off. Refused when any is no longer written as it is here.
+  hastyBoot =
+    script:
+    let
+      text = builtins.readFile script;
+      written = [
+        "boot_within=240\n"
+        "boot_every=7\n"
+        "boot_read_within=20\n"
+      ];
+    in
+    assert lib.assertMsg (lib.all (
+      wait: writtenIn wait text
+    ) written) "provider.sh no longer holds each boot wait the check hurries";
+    lib.replaceStrings written [
+      "boot_within=8\n"
+      "boot_every=1\n"
+      "boot_read_within=2\n"
     ] text;
   # The provider's script with one word more in its create than the
   # API's body holds a translation of (create-body.jq), as a make
@@ -233,11 +266,12 @@ let
   '';
   # The check's commands for a start and a stop by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
-  # token program, and `spot`'s own, which names none.
+  # token program, and `spot`'s own, which names none, each with its
+  # start's wait on the boot hurried.
   starts = script: ''
     ${lib.getExe pkgs.bash} ${./a-start-reaches-the-cloud-by-its-api.sh} \
-      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
-      ${lib.getExe (provider script)}
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (hastyBoot script))} \
+      ${lib.getExe (provider (hastyBoot script))}
   '';
   # The check's commands for a make by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
@@ -645,10 +679,12 @@ onLinux {
 
   # A provider built with a program that says the agents' account's
   # token starts and stops a place by Compute Engine's API and starts no
-  # gcloud: one token, the VM and its boot disk read by two GETs, the
-  # start asked by one POST and its operation waited out, each guard
-  # held on what the API said, how long after the ask the cloud heard
-  # written down, a stop's label laid before its stop; where no token
+  # gcloud: one token, the VM, its boot disk and its boot's word read by
+  # three GETs, the start asked by one POST and its operation waited
+  # out, each guard held on what the API said, how long after the ask
+  # the cloud heard written down, the start said only once the new boot
+  # says it answers or its bound is past, a stop's label laid before
+  # its stop; where no token
   # is said, or the API answers a read, an ask or the wait on one with
   # anything but what it asked for, it goes by gcloud as it stood and
   # says why in `stops`; a start or stop the cloud took and ended with

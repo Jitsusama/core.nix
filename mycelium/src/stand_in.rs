@@ -13,6 +13,9 @@
 //! And a folder short enough for the sockets a test binds beneath it,
 //! wherever the test is run ([`short_folder`]).
 //!
+//! And a socket bound where a test names it, however long the path
+//! to it ([`bound`]).
+//!
 //! And a pipe laid in a file's place with a read of it made apart,
 //! for the cases of each reader that must wait on none ([`piped`]).
 //!
@@ -305,6 +308,60 @@ pub fn short_folder() -> tempfile::TempDir {
         .unwrap_or_else(|| "/tmp".into());
     tempfile::tempdir_in(&within)
         .unwrap_or_else(|error| panic!("no temporary folder in {}: {error}", within.display()))
+}
+
+/// Binds a socket at `at` for a test that stands in for whoever
+/// listens there, however long the path: as any socket is bound
+/// where the path is one a socket's may be, and else through a link
+/// of a short name to its folder, so the socket lies at `at` all the
+/// same. A socket's path is 107 bytes at most, 103 on a Mac, and the
+/// whole path of the temporary folder a run is given may alone be
+/// longer; a link is followed on both, where a path through a
+/// process's open files is Linux's alone. Whoever looks for the file
+/// finds it at `at`. Nothing connects by a path that long, the code
+/// a test asks no more than the test, so a case whose socket must be
+/// reached makes its folder short instead ([`short_folder`]).
+///
+/// # Panics
+///
+/// When `at` names no file in a folder that is there, or no socket
+/// can be bound at it.
+#[must_use]
+pub fn bound(at: &Path) -> std::os::unix::net::UnixListener {
+    use std::os::unix::net::UnixListener;
+    let refused = match UnixListener::bind(at) {
+        Ok(bound) => return bound,
+        Err(refused) => refused,
+    };
+    // A path past a socket's is refused so, before the system is
+    // asked; any other refusal a link would meet too.
+    assert_eq!(
+        refused.kind(),
+        std::io::ErrorKind::InvalidInput,
+        "no socket is bound at {}: {refused}",
+        at.display()
+    );
+    let (Some(folder), Some(name)) = (at.parent(), at.file_name()) else {
+        panic!("{} names no file in a folder", at.display());
+    };
+    // A link names what it leads to from where the link lies, so it
+    // is given the folder's whole path.
+    let folder = std::fs::canonicalize(folder).expect("the socket's folder is there");
+    let short = short_folder();
+    let link = short.path().join("to");
+    std::os::unix::fs::symlink(folder, &link).expect("a short link to the socket's folder");
+    let through = link.join(name);
+    let bound = UnixListener::bind(&through);
+    // The link goes before the folder it lies in, so nothing that
+    // takes that folder away is asked to pass through it.
+    std::fs::remove_file(&link).expect("the short link is taken away");
+    bound.unwrap_or_else(|error| {
+        panic!(
+            "no socket is bound at {} through {}: {error}",
+            at.display(),
+            through.display()
+        )
+    })
 }
 
 /// Has `folder` and every file in it say it was last written an hour

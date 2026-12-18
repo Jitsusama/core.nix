@@ -164,7 +164,8 @@ pub(crate) fn read() -> (System, Notes) {
     let mut asked: Vec<&[&str]> = vec![
         &["mycelium", "machines"],
         &["mycelium", "health"],
-        &["net", "--json"],
+        // The leaf by name: net typed bare answers its help.
+        &["net", "status", "--json"],
         &["repos", "--json"],
     ];
     let journal_asked = system::power::worth_asking(&FOUND, since_boot);

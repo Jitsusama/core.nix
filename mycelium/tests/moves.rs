@@ -4,7 +4,8 @@
 //! keeps and those a machine it made laid for it are said as one line
 //! and a line a move, that an hour with none prints nothing, and that
 //! a carry a machine it made told its node of is said from the folder
-//! that node keeps what it is told in.
+//! that node keeps what it is told in, landing as the machine it went
+//! to said where that node keeps such words.
 
 use std::fs;
 use std::path::Path;
@@ -56,8 +57,9 @@ fn held(home: &Path, own: &Value, laid: &Value) {
 /// Lays under `home`, where kestrel's node keeps what each machine
 /// told it of its carries, what skiff's told of the carry of
 /// `session` to tern, of a quest skiff began, asked `minutes` ago:
-/// the carry's line with what [`line`] says it took.
-fn told(home: &Path, session: &str, minutes: i64) {
+/// the carry's line with what [`line`] says it took. It answers that
+/// line.
+fn told(home: &Path, session: &str, minutes: i64) -> Value {
     let carried = line("skiff", "node@skiff", session, minutes);
     let asked = &carried["sessions"][0]["asked"];
     let said = json!([{
@@ -70,6 +72,7 @@ fn told(home: &Path, session: &str, minutes: i64) {
     let claims = home.join("state").join("claims");
     fs::create_dir_all(&claims).expect("where what machines told is kept");
     fs::write(claims.join("skiff.carries"), said.to_string()).expect("what skiff told");
+    said[0].clone()
 }
 
 /// What `mycelium timings --moves` prints of the last `hours` on the
@@ -171,6 +174,50 @@ fn a_move_a_made_machines_node_told_of_is_said() {
         lines[1].starts_with("clock kind=move of=01b4 at=")
             && lines[1].ends_with(" end=ok by=software landed=unknown"),
         "and its own line says it ran where it went: {}",
+        lines[1]
+    );
+}
+
+// The file of that carry's arrival stays on tern, which says how it
+// landed beside the sworn line it tells kestrel's node of the carry.
+// That node keeps the word in its own folder, and the move lands by
+// it.
+#[test]
+fn a_move_a_made_machines_node_told_of_lands_as_the_machine_it_went_to_said() {
+    let home = tempfile::tempdir().expect("a folder");
+    held(
+        home.path(),
+        &line("kestrel", "7KX2QD", "01b2", 150),
+        &line("skiff", "node@skiff", "01b3", 90),
+    );
+    let carry = told(home.path(), "01b4", 10);
+    let ordered = carry["at"].as_str().expect("when it was ordered");
+    let ordered: jiff::Timestamp = ordered.parse().expect("a time");
+    let came = ordered + jiff::SignedDuration::from_secs(30);
+    let word = json!([{
+        "from": "skiff", "to": "tern", "quest": carry["quest"], "session": "01b4",
+        "at": carry["at"], "landed": {"at": came.to_string(), "whole": true},
+    }]);
+    let kept = home.path().join("state").join("landed-told");
+    fs::create_dir_all(&kept).expect("where what machines said of landings is kept");
+    fs::write(kept.join("tern"), word.to_string()).expect("what tern said");
+
+    let lines = lines(&asked(home.path(), "1"));
+
+    assert_eq!(
+        lines.len(),
+        2,
+        "one line of the hour, then the move skiff's node told of: {lines:?}"
+    );
+    assert!(
+        lines[0].ends_with("; 1 whole, 0 not, 0 not known"),
+        "the hour's line counts it as landed whole: {}",
+        lines[0]
+    );
+    assert!(
+        lines[1].starts_with("clock kind=move of=01b4 at=")
+            && lines[1].ends_with(" end=ok by=software landed=whole"),
+        "and its own line says it landed as tern said: {}",
         lines[1]
     );
 }

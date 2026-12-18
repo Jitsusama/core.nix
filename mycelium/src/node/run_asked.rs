@@ -157,21 +157,19 @@ pub(super) struct Input {
 /// The count `asked`, a run that is fed, is held to, its command made
 /// the one its input is for. It keeps what it said of its input, for
 /// the link that carries it where it is placed on another machine
-/// ([`afar`]). One that came over a link is held as any other.
+/// ([`afar`]). One that came over a link is held as any other. An
+/// act that is fed names no command beside its count, and is held
+/// to the count alone here: what its machine's row lets it be fed
+/// is the act's road's to judge ([`Shared::act`]).
 ///
 /// # Errors
 ///
-/// When it says an act, runs at a commit, names a command of its own
-/// beside the one it is fed, or says more input follows than a run
-/// is fed: before anything starts.
+/// When it runs at a commit, names a command of its own beside the
+/// one it is fed, or says more input follows than a run is fed:
+/// before anything starts.
 fn named(asked: &mut Run) -> Result<Counted, String> {
     if let Some(more) = (asked.commit.as_ref()).and(crate::run::at_commit::says_more(asked)) {
         return Err(crate::run::at_commit::said_more(more));
-    }
-    if asked.act.is_some() {
-        return Err(format!(
-            "an act takes no input, so nothing was started: {TELLS}"
-        ));
     }
     let Some(fed) = &asked.fed else {
         return Err(format!(
@@ -280,15 +278,41 @@ impl<S: Store> Shared<S> {
 }
 
 /// Runs what a client asks with input, as [`hand_on_run`] runs any
-/// other, feeding it what the client says after its ask; the node's
+/// other, feeding it what the client says after its ask: an act by
+/// the act's road, and any other run placed and counted; the node's
 /// stop, as `stops` hears it, stops it and is told as its end.
 async fn hand_on_fed<S: Store>(
     shared: &Shared<S>,
+    asked: Run,
+    reading: BufReader<OwnedReadHalf>,
+    writing: OwnedWriteHalf,
+    stops: Hears,
+) {
+    let runs = |asked: Run, input| async move {
+        shared.dialled_for(&asked.work, "a run names it").await;
+        if asked.act.is_some() {
+            shared.act(asked, Some(input)).await
+        } else {
+            shared.run_counted(asked, Some(input)).await
+        }
+    };
+    fed_by(asked, reading, writing, stops, runs).await;
+}
+
+/// Has `runs` run `asked`, a run that is fed, with its input as it
+/// comes from `reading`, the lines its asker says after its ask,
+/// and writes to `writing` where it runs and then what it says as
+/// it goes, or why it doesn't run.
+pub(super) async fn fed_by<R, F>(
     mut asked: Run,
     mut reading: BufReader<OwnedReadHalf>,
     mut writing: OwnedWriteHalf,
     mut stops: Hears,
-) {
+    runs: R,
+) where
+    R: FnOnce(Run, Input) -> F,
+    F: Future<Output = Result<(String, mpsc::Receiver<Ran>), String>>,
+{
     let mut counted = match named(&mut asked) {
         Ok(counted) => Some(counted),
         Err(why) => {
@@ -302,10 +326,7 @@ async fn hand_on_fed<S: Store>(
         said: counted.as_ref().map_or(0, Counted::said),
         pieces,
     };
-    let placing = Box::pin(async {
-        shared.dialled_for(&asked.work, "a run names it").await;
-        shared.run_counted(asked, Some(input)).await
-    });
+    let placing = Box::pin(runs(asked, input));
     let (machine, said) = match stops.unless_stopped(placing).await {
         Ok(running) => running,
         Err(why) => {

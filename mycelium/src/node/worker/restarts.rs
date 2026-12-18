@@ -30,8 +30,10 @@
 //! writes its done file and ends, whoever told it and from which
 //! machine, and that end is the carry's own close, which whoever
 //! carries it waits on. So an end is written as it is said where
-//! its session's done file says it left within [`LEFT_WITHIN`]
-//! ([`left_for_a_carry`]).
+//! its session's done file says it left within [`LEFT_WITHIN`],
+//! and since the hold it ran in began ([`left_for_a_carry`]): a
+//! done file older than that hold is of a carry the session came
+//! back from, into that hold.
 //!
 //! The end is written as it was said ([`Present::ends_as_said`])
 //! once nothing vouches for a start:
@@ -76,9 +78,12 @@
 //! against a worker meanwhile ([`Holdings::is_a_last_word`]), and
 //! the session that presents again takes it over. One that says no
 //! end goes as before, as does the end of a session that left for
-//! a carry or that this node's carries say was carried from here:
-//! the machine it went to speaks for it. A node that ends inside
-//! the minute takes its presences with it, as it always did.
+//! a carry or that this node's carries say was carried from the
+//! hold it ended in ([`super::carried_from`]): the machine it went
+//! to speaks for it. The end of a session that came back from a
+//! carry, said in a hold begun since, stands as any does. A node
+//! that ends inside the minute takes its presences with it, as it
+//! always did.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -147,12 +152,20 @@ fn starts(held: &Path, wake: &str, session: &str) -> bool {
 /// carry within [`LEFT_WITHIN`]: the one in this machine's
 /// handover of the quest `body`, its presence, names, under the
 /// scratch `shared` keeps, as every reader of one reads it
-/// ([`through::left`]). Where that presence names no quest, the
+/// ([`through::left`]), and no earlier than `began`, when the hold
+/// the session ran in began, where that is known: a done file
+/// written before it is of a carry the session came back from.
+/// Where that presence names no quest, the
 /// one the store keeps of the session names it, since an end may
 /// say less than the presence before it. None is read where this
 /// node keeps no scratch, or neither names a quest, or the quest
 /// or the session is no plain word, since both name the file read.
-fn left_for_a_carry<S: Store>(shared: &Shared<S>, session: &str, body: &Value) -> bool {
+fn left_for_a_carry<S: Store>(
+    shared: &Shared<S>,
+    session: &str,
+    body: &Value,
+    began: Option<jiff::Timestamp>,
+) -> bool {
     let plain = |word: &str| {
         let fits = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_';
         !word.is_empty() && word.bytes().all(fits)
@@ -170,6 +183,7 @@ fn left_for_a_carry<S: Store>(shared: &Shared<S>, session: &str, body: &Value) -
     }
     let now = jiff::Timestamp::now();
     let since = now.checked_sub(LEFT_WITHIN).unwrap_or(now);
+    let since = began.map_or(since, |began| since.max(began));
     let handover = through::handover(scratch, &quest, &shared.machine);
     through::left(&handover, session, since)
 }
@@ -180,15 +194,22 @@ impl Holdings {
     /// it as this machine's own and saying its session ended, and
     /// that end is no carry's, by the session's done file
     /// ([`left_for_a_carry`]) or by this node's carries
-    /// ([`Shared::carried_past_close`]). It stands from now, and is
-    /// let go at a look ([`Self::let_go_last_words`]).
-    fn keeps_last_word<S: Store>(&self, shared: &Shared<S>, session: &str) -> bool {
+    /// ([`Shared::carried_past_close`]), each read of the hold the
+    /// session ran in, which began at `began`
+    /// ([`Present::began_in`]). It stands from now, and is let go
+    /// at a look ([`Self::let_go_last_words`]).
+    fn keeps_last_word<S: Store>(
+        &self,
+        shared: &Shared<S>,
+        session: &str,
+        began: Option<jiff::Timestamp>,
+    ) -> bool {
         let kept = shared.store.presences();
         let own = (kept.iter()).find(|one| one.elsewhere.is_none() && one.session == session);
         let stands = own.is_some_and(|own| {
             own.body.get("ended").is_some_and(|ended| !ended.is_null())
-                && !left_for_a_carry(shared, session, &own.body)
-                && !shared.carried_past_close().took(session)
+                && !left_for_a_carry(shared, session, &own.body, began)
+                && !shared.carried_past_close().took(session, began)
         });
         if stands {
             let now = Instant::now();
@@ -279,8 +300,8 @@ impl<S: Store> Present<'_, S> {
     /// write it, is held on this connection and not written: it
     /// says the session ended, this connection holds that session
     /// already, and the hold `wake` wakes starts it again
-    /// ([`starts`]), and the session left for no carry of late
-    /// ([`left_for_a_carry`]), which the log says where it did. Any
+    /// ([`starts`]), and the session left that hold for no carry of
+    /// late ([`left_for_a_carry`]), which the log says where it did. Any
     /// other presence of that session drops an end held here, as
     /// does any said while this connection holds none; an end said
     /// again is held since the first, so a program that keeps
@@ -295,7 +316,7 @@ impl<S: Store> Present<'_, S> {
         let anothers = before.is_some() && !ours;
         let again =
             says && ours && wake.is_some_and(|wake| starts(&self.shared.held, wake, session));
-        let carried = again && left_for_a_carry(self.shared, session, body);
+        let carried = again && left_for_a_carry(self.shared, session, body, self.began_in());
         let held = again && !carried;
         if carried {
             // A session may say it as often as it likes while its
@@ -334,14 +355,15 @@ impl<S: Store> Present<'_, S> {
             connection.ended = None;
         }
         self.unlease(was);
-        self.lets_presence_go(was);
+        self.lets_presence_go(was, self.began_in());
     }
 
     /// Takes away the presence of `session`, which the node holds
     /// no more, unless it stands on for its session's last word
-    /// ([`Holdings::keeps_last_word`]).
-    pub(super) fn lets_presence_go(&self, session: &str) {
-        if self.holdings.keeps_last_word(self.shared, session) {
+    /// ([`Holdings::keeps_last_word`]), judged by when the hold it
+    /// ran in began, `began`.
+    pub(super) fn lets_presence_go(&self, session: &str, began: Option<jiff::Timestamp>) {
+        if self.holdings.keeps_last_word(self.shared, session, began) {
             return;
         }
         if let Err(error) = self.shared.store.remove_own_presence(session) {

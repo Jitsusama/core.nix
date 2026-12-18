@@ -47,7 +47,10 @@
 //! them and holds what they held. Where it names none, a mycelium
 //! that reads no lines wrote it, from the whole before without
 //! them: what they held is lost, and the log says so once a whole
-//! ([`passed::over`]).
+//! ([`passed::over`]). Where it names none and no file of lines
+//! stands beside it, the journal's lines of its hypha are joined
+//! to it, so no count this machine held of a file falls
+//! ([`older`]).
 //! A last line with no end is passed over too: it was never whole on
 //! the disk, so nothing counted on it. And a whole line that doesn't
 //! read as what moved is passed over with every line after it, since
@@ -83,6 +86,7 @@ mod heard;
 mod journal;
 mod keys;
 mod number;
+mod older;
 mod passed;
 mod turn;
 
@@ -441,6 +445,8 @@ fn covers(known: Option<Lines>, read: Option<Lines>) -> bool {
 /// `parted`, with each line that follows it made in it: those of
 /// the file beside it, or with none there those of the node's
 /// journal, which are passed over where a file stands beside it.
+/// To a whole that names no number, with no file beside it, the
+/// journal's lines of its hypha are joined ([`older`]).
 /// `None` where the whole was written again while its lines were
 /// read, so the two may be of different writes.
 ///
@@ -463,12 +469,17 @@ pub(super) fn joined(
     };
     let beside = text_from(path, 0)?;
     let added = journal::after(path, number, Laid::default())?;
-    if beside.is_none() && added.is_empty() {
+    let older = match (number, &beside) {
+        (None, None) => journal::every(path)?,
+        _ => Vec::new(),
+    };
+    if beside.is_none() && added.is_empty() && older.is_empty() {
         return Ok(Some(kept_read(path, read(None, Laid::default(), ledger))));
     }
     if !standing(path, json) {
         return Ok(None);
     }
+    older::joined(path, json, older, &mut ledger);
     let lines = beside.map(|beside| laid_beside(path, json, number, beside, &mut ledger));
     let mut journal = Laid::default();
     if lines.is_some() {
@@ -741,4 +752,5 @@ pub(super) fn taken_away(path: &Path) {
 pub(super) fn let_go(path: &Path) {
     stood().remove(path);
     passed::let_go(path);
+    older::let_go(path);
 }

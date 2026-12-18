@@ -37,7 +37,8 @@ mod business;
 pub use business::{Business, Linked};
 mod carried;
 pub use carried::{
-    ScratchDid, Settle, SettleAsked, Settled, SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
+    LaidAhead, LayAhead, LayAheadAsked, ScratchDid, Settle, SettleAsked, Settled, SettledScratch,
+    SettledTree, Taking, TreeDid, Unbegun,
 };
 mod carry;
 pub use carry::{Carry, Newer};
@@ -130,7 +131,7 @@ pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod spawned;
 pub use spawned::Spawned;
 mod sprout;
-pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout};
+pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout, WhyItStays};
 mod stands;
 pub use stands::{FailedCarry, Stands, StandsOn, StandsSaid};
 mod start;
@@ -430,15 +431,7 @@ pub enum Request {
     /// The carry the starter of a lane here asks ([`CarryStart`]), in a
     /// request of its own, which a node from before it answers as no ask.
     CarryStart(CarryStart),
-    /// Whether the arrival of a carried session that another
-    /// machine's carry asked of this one began no session here
-    /// ([`Unbegun`]), answered [`Response::Noted`] where none did:
-    /// no hold here names the session, none of it waits to start, and
-    /// none was present here since its start was asked. Anything else
-    /// is refused saying which, and is no yes. It is answered only to the
-    /// end of its link with the machine that asks, which says that
-    /// machine as `from`; a client that says no `from` is refused:
-    /// a session has no say in where another runs.
+    /// An arrival asked after ([`Unbegun`]).
     Unbegun(Unbegun),
     /// That this node let go now the trees a carried session's carry
     /// left here ([`SettleAsked`]), answered [`Response::Settled`].
@@ -451,6 +444,10 @@ pub enum Request {
     /// that machine's over its link, for the session it reads
     /// asking, and answers what that node says.
     Settle(Settle),
+    /// A pass ahead asked laid on the machine a session will land on ([`LayAhead`]).
+    LayAhead(LayAhead),
+    /// The same, as the end of a link hands it to that machine's node ([`LayAheadAsked`]).
+    LayAheadAsked(LayAheadAsked),
     /// How the holds that one machine's relayed starts began on this
     /// one ended ([`relayed_ended::Asked`]), answered
     /// [`Response::RelayedEnded`] by this node's own book of starts.

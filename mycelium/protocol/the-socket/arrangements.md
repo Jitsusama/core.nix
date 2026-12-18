@@ -103,11 +103,13 @@ A `mode` or a `state` that is no word of theirs is refused as any
 ask that doesn't read is, by the socket's own words.
 
 The node keeps its arrangements in `arrangements-<realm>.json` beside
-`carries.jsonl`, written whole and flushed to the disk with its
-folder before the ask is answered. An ask the file can't take is
+`carries.jsonl`, written whole, flushed to the disk, renamed into
+place and flushed once more under its name before the ask is
+answered. Its folder is never flushed: that would empty each file
+another writer renamed into it unflushed. An ask the file can't take is
 refused and what the node held stands, in memory as in the file, so
-what it answers as kept is what its next start reads. Where the
-folder alone can't be flushed the arrangement is kept all the same
+what it answers as kept is what its next start reads. Where the file
+can't be flushed under its name the arrangement is kept all the same
 and the node's log says so; a power loss before the disk settles may
 then bring back what stood there. An arrangement that stands never
 lapses: it stands until the person ends it. At most 1024 are kept,

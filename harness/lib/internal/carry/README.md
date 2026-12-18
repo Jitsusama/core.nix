@@ -90,7 +90,7 @@ last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else, a folder named as one passes are laid in among them unless
-this machine's state keeps which pass stands in it,
+the scratch keeps which pass stands in it,
 `scratch-ahead.ts` for a scratch sent ahead of any carry to the
 machine its session would land on, in passes that each hold what
 changed since the last one that landed, named by a file of their
@@ -121,7 +121,13 @@ machine left down reads that every file its carry named stands
 where it landed, by name and size,
 `scratch-ahead-held.ts` for the hold that lets one
 process at a time pack or lay a session's passes, kept fresh while
-its process lives, and
+its process lives,
+`scratch-ahead-record.ts` for where that hold and what this
+machine knows of a session's passes are kept (what they sent,
+which stands, what a carry placed): in the scratch beside its
+arrivals' records, as `<session>@<machine>.ahead-<kind>.json`,
+where the run in the agent fence a node packs and lays a pass by
+can write, and
 `scratch-ahead-asked.ts` for `pi-carry ahead`, as a node asks a
 pass packed, kept as landed, or laid, and what a landing named
 ahead and not taken holds taken away (`--dropped`), each refused
@@ -259,6 +265,9 @@ by `pi-carry lays` as the session's pi starts it and as a run of it
 begins, and
 `parent-owed.ts` for the word home naming one not yet laid among
 what stayed and is needed, so the machine left is kept until it is,
+`archive-stands.ts` for whether a file under the archive's name is
+the archive, by the size its done file gives it, and for the
+archive that holds nothing, which no arrival waits for,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
 `scratch-held.ts` for that archive held against the scratch, file by
@@ -269,9 +278,11 @@ is laid and taken away once it is,
 `disk-synced.ts` for the one sync of the scratch's disk that makes
 sure of a part laid, before it goes,
 `scratch-parts-record.ts` for what this machine writes down of
-that laying before a part goes, so an arrival asked again takes it
-up where it stood (`scratch-laid-stands.ts` is where a laying
-stands between two archives),
+that laying before a part goes, in the scratch beside its arrivals'
+records, where a laying run in the agent fence can write, so an
+arrival asked again takes it up where it stood
+(`scratch-laid-stands.ts` is where a laying stands between two
+archives),
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written

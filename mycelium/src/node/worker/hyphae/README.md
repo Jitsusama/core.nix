@@ -14,6 +14,12 @@ What `../hyphae.rs` keeps apart from itself:
   asker in a hold or one proved the one session that asks in
   none: how many, how many at once, inside what wait,
   and which of them an answer names.
+- `kept_read.rs`: a quest read of what this node kept of it, where
+  the machine the node hangs from gives no answer: what that
+  machine answered whole is kept as it is answered
+  (`../../hyphae/kept.rs`), and a record, a document, a view or a
+  need's words are read of it, when and ahead of which machines, and
+  said as a copy with this machine's name.
 - `machines.rs`: the asks a quest's read makes of other machines
   over this node's links. The machine a node hangs from, where it
   hangs from one, and the machines beside it: in what order and for
@@ -35,7 +41,8 @@ What `../hyphae.rs` keeps apart from itself:
 - `view_of_a_copy.rs`: a quest's open view where the machine the
   node hangs from gives it no answer and no link says its machine
   keeps copies: read of this machine's own copy where its index
-  holds the quest, else of the machines beside as a record is, and
+  holds the quest, else of what its node kept of the quest
+  (`kept_read.rs`), else of the machines beside as a record is, and
   how long that machine, asked and silent, is waited on first. Each
   view read so, and each refused for want of a copy, is counted for
   the node's list.

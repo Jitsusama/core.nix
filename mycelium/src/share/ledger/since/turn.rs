@@ -8,7 +8,11 @@
 //! it holds the journal's lock alone, so no line is added
 //! meanwhile, writes beside it each line whose ledger's whole still
 //! names the number the line follows, and puts that in the
-//! journal's place. A reader holds the journal it read open, finds
+//! journal's place. A line of a ledger whose whole stands and names
+//! no number is carried over too: a mycelium older than the journal
+//! wrote that whole, and the lines are joined to it by the next
+//! read ([`super::older`]), whose keep numbers the whole, so they
+//! go at the turn after. A reader holds the journal it read open, finds
 //! another under its name, and reads that from its start
 //! ([`super::journal`]).
 //!
@@ -64,12 +68,14 @@ fn due(file: &fs::File) -> io::Result<bool> {
     Ok(len > carried.saturating_mul(2))
 }
 
-/// The number the whole at `whole` names itself by, or nothing
-/// where it names none or no whole stands there.
-fn number_standing(whole: &Path) -> io::Result<Option<u64>> {
+/// Whether a line that follows the whole numbered `follows` is
+/// read still, by what stands at `whole`: a whole that names that
+/// number, or one that names none, to which every line of its
+/// hypha is joined. No whole standing there reads none.
+fn read_still(whole: &Path, follows: u64) -> io::Result<bool> {
     let mut file = match fs::File::open(whole) {
         Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error),
     };
     let mut text = Vec::with_capacity(NUMBER_WITHIN);
@@ -80,7 +86,7 @@ fn number_standing(whole: &Path) -> io::Result<Option<u64>> {
         // anywhere, or nowhere.
         file.read_to_end(&mut text)?;
     }
-    Ok(number_of(&text))
+    Ok(number_of(&text).is_none_or(|number| number == follows))
 }
 
 /// Turns the journal at `journal`, found `len` bytes long by the
@@ -118,8 +124,7 @@ pub(super) fn turned_where_due(journal: &Path, len: u64) -> io::Result<()> {
         let asked = stand.entry((named.quest, named.follows));
         let stands = *asked.or_insert_with(|| {
             let whole = journal.with_file_name(format!("{}.json", named.quest));
-            let number = number_standing(&whole);
-            number.map_or(true, |number| number == Some(named.follows))
+            read_still(&whole, named.follows).unwrap_or(true)
         });
         if stands {
             anew.extend_from_slice(line);
