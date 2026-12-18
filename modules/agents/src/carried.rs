@@ -39,8 +39,11 @@
 //! from another history holds none of them. Where the install or the
 //! files can't be read, a merge the system holds is not let through on
 //! that alone (DM2UB0, c98b3c51): it is `untold`, held back and counted,
-//! and weighed again at the next read. Only a machine that can't say
-//! which core its system runs still holds nothing of core's back.
+//! and weighed again at the next read. So is every landing of core's
+//! while the clone doesn't hold the core the system followed, as just
+//! after a switch that ran ahead of a fetch. Only a machine that can't
+//! say which core its system runs, or keeps no clone of core's to read
+//! it in, still holds nothing of core's back.
 //!
 //! When each of core's merges reached the machine is told by the
 //! switches the integration record lists, a line a switch with when and
@@ -95,6 +98,10 @@ pub struct Carried {
     /// When the arrival that brought each merge happened, in ms, by its
     /// repository's name and its number, where that's told.
     since: HashMap<&'static str, HashMap<u64, i64>>,
+    /// Whether the system's merges are unread only for now: it says
+    /// which core it followed and keeps a clone of core's, which doesn't
+    /// hold that core yet.
+    unfetched: bool,
     /// Core's merges the harness installed holds, where that harness is
     /// cut from core's history, as it is since the harness became a
     /// folder of core's.
@@ -182,6 +189,10 @@ impl Carried {
             (Some(clone), Some(core)) => of_cores(through, clone, core, install),
             _ => (None, HashMap::new()),
         };
+        let cloned = said
+            .clone
+            .is_some_and(|clone| clone.join("objects").is_dir());
+        let unfetched = core.is_none() && running.is_some() && cloned;
         let mut since = HashMap::new();
         if let (Some(clone), Some(switches)) = (said.clone, said.switches) {
             // A stray byte costs its line, never the record.
@@ -196,13 +207,16 @@ impl Carried {
             harness,
             mycelium,
             since,
+            unfetched,
             installed,
             moved,
         }
     }
 
     /// How core's merge `number` stands here. With the system's merges
-    /// unread, nothing of core's is held back, as before. Else one that
+    /// unread it is untold where the clone is only behind (`unfetched`),
+    /// and else carried, nothing of core's being held back, as before.
+    /// With them read, one that
     /// neither the system nor the install holds waits; one both hold is
     /// carried; and one that only one of them holds goes by what its
     /// merge moved: carried where that one holds all of it, waiting
@@ -210,7 +224,11 @@ impl Carried {
     /// files, or the install its files need, can't be read.
     fn stands(&self, number: u64) -> Stands {
         let Some(core) = &self.core else {
-            return Stands::Carried;
+            return if self.unfetched {
+                Stands::Untold
+            } else {
+                Stands::Carried
+            };
         };
         let in_core = core.contains(&number);
         let in_harness = self.installed.as_ref().map(|held| held.contains(&number));
@@ -1681,16 +1699,18 @@ mod tests {
         };
         let number = |n: u64| json!({"repo": "Jitsusama/core.nix", "ref": format!("core.nix#{n}")});
         // No commit merges #12, so a read that knows its history holds it
-        // back, and one that can't say lets it through.
+        // back, and so does one of a commit the clone doesn't hold yet,
+        // as untold.
         let (eleventh, twelfth) = (number(11), number(12));
 
         assert!(
             !read(&ten).carries(&eleventh),
             "a commit before a merge doesn't carry it"
         );
+        let unfetched = read(&eleven);
         assert!(
-            read(&eleven).carries(&twelfth),
-            "a commit not yet fetched can't say, so holds nothing back"
+            !unfetched.carries(&twelfth) && unfetched.untold(&twelfth),
+            "a commit not yet fetched can't say, so what it may hold isn't held back as untold"
         );
         fetch();
         let fetched = read(&eleven);
