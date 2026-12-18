@@ -446,7 +446,18 @@ impl Inputs {
         at: (Instant, i64),
     ) -> Option<bool> {
         let (moved, lift) = self.heard_all(said, still, paths, at);
-        let found = Moved::of(&self.weighing, moved);
+        let before = self.folds_before.take();
+        let found = match Moved::of(&self.weighing, moved) {
+            // Whether sessions work or listen moves no record told at
+            // once and brings none but a fold. Where the tree lays no
+            // fold it didn't before they said so, the move is left to
+            // the watch's pace as a step is, and no making is let run
+            // that would move nothing; where it does, a light making
+            // finds the fold and makes the rows, as before.
+            Moved::Stands if self.fold_came(before.as_deref(), at.1) => Moved::Doing,
+            Moved::Stands => Moved::Paced,
+            found => found,
+        };
         let made = floor.makes(found, lift, at.0);
         // Said for the loop, which makes the places for it all the same.
         self.weighing.left = found == Moved::Paced && made.is_none();
@@ -473,11 +484,18 @@ impl Inputs {
         let mut lift = Lift::None;
         let mut found = Weighing::default();
         let networks = self.networks_moved;
+        self.folds_before = None;
         for one in said {
             let (places, whose, name) = (one.moves_places(), one.whose(), one.name());
             match &one {
                 Heard::Sessions(answer) => {
                     let fields = turns::differing(&self.sessions, answer);
+                    // The folds as laid before sessions say only that
+                    // they work or listen, held against those laid
+                    // once all is taken (`weighed`).
+                    if self.folds_before.is_none() && crate::weighed::stand_alone(&fields) {
+                        self.folds_before = Some(self.folds(ms));
+                    }
                     found.fields.extend(fields);
                 }
                 Heard::Files(landed) => {
@@ -2155,17 +2173,17 @@ pub(crate) mod tests {
     // light, and where that brings a row the rows are made with it,
     // as they are for whatever else may bring one and does; the rest
     // waits for the whole making owed, ahead of the telling, and what
-    // no record told at once reads is left to that alone.
+    // no record told at once reads is left to that alone, as is a
+    // session that works or listens again and brings no fold.
     #[test]
     fn how_sessions_do_is_made_light_until_it_brings_a_row() {
-        use crate::served::Tier;
+        use crate::served::{Served, Tier};
 
         let paths = paths_in(&std::env::temp_dir().join("agents-made-light"));
         let mut inputs = Inputs::default();
-        let (mut still, mut floor) = (Still::default(), Floor::default());
-        let mut served = crate::served::Served::default();
-        let start = Instant::now();
-        let ms = 1_794_312_000_000;
+        let (mut still, mut floor, mut served) =
+            (Still::default(), Floor::default(), Served::default());
+        let (start, ms) = (Instant::now(), 1_794_312_000_000);
         (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
         let session = |address: &str, mut presence: Value| {
             presence["addresses"] = json!([address]);
@@ -2209,7 +2227,10 @@ pub(crate) mod tests {
             (4000, 6000),
         );
         let begun = turn(vec![session("Q", json!({"busy": true}))], (6000, 4000));
-        let after = turn(vec![session("O", json!({}))], (8000, 2000));
+        // What it waits on is how it does, and no more than that.
+        let waits = |busy: bool| session("O", json!({"busy": busy, "waits": [{"job": "j7"}]}));
+        let waited = turn(vec![waits(true)], (7000, 3000));
+        let after = turn(vec![waits(false)], (8000, 2000));
         // Its machine lost, which says which sessions are offered again.
         let mut lost = session("P", listens("writing"));
         lost["state"] = json!("unreachable");
@@ -2221,8 +2242,7 @@ pub(crate) mod tests {
             (tier, rows.iter().any(|one| one == row))
         };
         let drawn = |made: &Option<(Tier, Vec<String>)>| {
-            let (_, rows) = made.clone().unwrap_or_default();
-            rows.iter().any(|one| one.starts_with("drawer:"))
+            (made.iter().flat_map(|one| &one.1)).any(|row| row.starts_with("drawer:"))
         };
         assert_eq!(
             (
@@ -2230,6 +2250,7 @@ pub(crate) mod tests {
                 stepped,
                 moved(&folded, "row:agents:fold:O"),
                 moved(&begun, "row:agents:Q"),
+                waited,
                 after,
                 moved(&away, "row:agents:P"),
                 moved(&owed, "drawer:agents:Q")
@@ -2240,20 +2261,23 @@ pub(crate) mod tests {
                 (Tier::Rows, true),
                 (Tier::Rows, true),
                 Some((Tier::Light, Vec::new())),
+                None,
                 (Tier::Laid, false),
                 (Tier::Whole, true)
             ),
             "the first making whole; a step makes nothing; two that stop working \
              fold, a row to come, so the rows are made; a session begun is made \
-             with the rows; one that stops working and folds nothing is made \
-             light, no row moved; one out of reach, the rows laid the ones \
+             with the rows; what one waits on is made light, no row moved; \
+             one that stops working and folds nothing makes nothing; one out \
+             of reach, the rows laid the ones \
              served, has only what is told at once made; and the whole making \
              owed is made ahead of the telling, the begun session's drawer with it"
         );
         assert_eq!(
             left,
-            [false, true, false, false, false, false, false],
-            "and only the step is said left to the watch's pace"
+            [false, true, false, false, false, true, false, false],
+            "and only the step and the one that stopped working and folded \
+             nothing are said left to the watch's pace"
         );
         assert_eq!(
             [&folded, &begun, &away].map(drawn),
