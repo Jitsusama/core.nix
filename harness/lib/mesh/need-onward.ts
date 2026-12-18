@@ -18,7 +18,11 @@
  * asker's harness then sends the need on with no turn of its own: to
  * the cell named, else past every cell that said so to the next that
  * works on it, and after `MOST_NOT_MINE` of them to a cell of its own
- * (need-start.ts), since three live cells' word is the network's.
+ * (need-start.ts), since three live cells' word is the network's. A
+ * need walks at most one cell by one word alone: once such a cell has
+ * turned it away, its message names that cell and the word, and it
+ * goes on only to a cell that works on two words of it or more
+ * (need-one-word.ts).
  *
  * Everything here is read from a message another process wrote, so
  * each field is held to a shape and a size before it is taken, and a
@@ -58,6 +62,13 @@ export function needAsker(id: string): string {
 	return id.slice(0, Math.max(0, id.indexOf("/")));
 }
 
+/** The cell a need reached by one word alone that said it is none of its own. */
+export interface ReachedAlone {
+	readonly cell: string;
+	/** The one word of the need that cell was found by. */
+	readonly word: string;
+}
+
 /** A need as its message carries it to the cell it was found for. */
 export interface NeedPut {
 	/** The need's id, the same wherever it goes on to. */
@@ -68,6 +79,8 @@ export interface NeedPut {
 	readonly by: readonly string[];
 	/** The cells that said it is none of theirs, first to last. */
 	readonly passed: readonly string[];
+	/** The first of those it reached by one word alone, where one was. */
+	readonly alone?: ReachedAlone;
 }
 
 /** A cell's word that a need it was sent is no work of its own. */
@@ -89,6 +102,9 @@ export function needPutOmni(put: NeedPut): Omni {
 			...(put.passed.length > 0
 				? { passed: put.passed.slice(0, MOST_NOT_MINE) }
 				: {}),
+			...(put.alone === undefined
+				? {}
+				: { alone: { cell: put.alone.cell, word: put.alone.word } }),
 		},
 	};
 }
@@ -139,6 +155,19 @@ function cellsOf(value: unknown): string[] | undefined {
 	return cells.length === value.length ? cells : undefined;
 }
 
+/**
+ * A record's cell reached by one word alone: nothing where it names
+ * none, and `false` where what it names is out of shape.
+ */
+function aloneOf(value: unknown): ReachedAlone | undefined | false {
+	if (value === undefined) return undefined;
+	if (!isRecord(value)) return false;
+	const { cell } = value;
+	const [word] = wordsOf([value.word]) ?? [];
+	if (typeof cell !== "string" || !isAddress(cell)) return false;
+	return word === undefined ? false : { cell, word };
+}
+
 /** The need's record a message carries, of this schema, or nothing. */
 function recordIn(
 	message: Pick<Message, "omni">,
@@ -162,8 +191,10 @@ export function needPutIn(message: Pick<Message, "omni">): NeedPut | undefined {
 	if (id === undefined || about === undefined || about.length === 0) {
 		return undefined;
 	}
+	const alone = aloneOf(said.alone);
 	if (by === undefined || passed === undefined) return undefined;
-	return { id, about, by, passed };
+	if (alone === false) return undefined;
+	return { id, about, by, passed, ...(alone === undefined ? {} : { alone }) };
 }
 
 /**

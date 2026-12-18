@@ -388,10 +388,20 @@ fn prune(dir: &Path, now: SystemTime) {
         let name = entry.file_name();
         let name = name.to_string_lossy();
         let ended = [".ended", ".ended.part", ".asker", ".asker.part"];
-        let kept = ended.into_iter().chain([".unstarted", ".unstarted.part"]);
-        if old && kept.into_iter().any(|end| name.ends_with(end)) {
+        let tried = [".unstarted", ".unstarted.part", ".unstarted.told"];
+        if old
+            && ended
+                .into_iter()
+                .chain(tried)
+                .any(|end| name.ends_with(end))
+        {
             // Another holder ending may take it away first.
-            let _ = fs::remove_file(path);
+            let _ = fs::remove_file(&path);
+            // A node's mark that it told what was tried is written
+            // after it, and goes with it.
+            if let Some(id) = name.strip_suffix(".unstarted") {
+                let _ = fs::remove_file(unstarted::told(dir, id));
+            }
         }
     }
 }

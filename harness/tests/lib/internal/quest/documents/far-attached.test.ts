@@ -102,7 +102,7 @@ const show = (
 	more: { readonly title?: string; readonly query?: string } = {},
 ) =>
 	showFar(session, { action: "show", id, ...more }, NONE, ask, undefined, () =>
-		Promise.resolve([QUEST]),
+		Promise.resolve([{ quest: QUEST, addresses: [], at: "" }]),
 	);
 
 describe("a document named beneath a hypha another machine keeps", () => {

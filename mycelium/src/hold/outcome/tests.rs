@@ -224,6 +224,42 @@ fn what_a_holder_tried_goes_past_its_week_as_an_outcome_does() {
     assert!(tried("kept4").exists(), "one within its week went too");
 }
 
+// The node's mark that it told what a holder tried is written after
+// what it is of, so by its own age it would stand past it: it goes
+// with what it is of, and one left with nothing beside it goes at
+// its own week.
+#[test]
+fn the_nodes_mark_of_what_a_holder_tried_goes_with_it_past_its_week() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let tried = |id: &str| unstarted::path(dir.path(), id);
+    let told = |id: &str| unstarted::told(dir.path(), id);
+    for kept in [tried("old5"), told("old5"), tried("kept5"), told("kept5")] {
+        fs::write(kept, b"{}").expect("it is kept");
+    }
+    fs::write(told("left5"), b"{}").expect("a mark with nothing beside it");
+    let old = SystemTime::now() - KEPT_FOR - Duration::from_secs(60);
+    for aged in [tried("old5"), told("left5")] {
+        fs::File::options()
+            .write(true)
+            .open(aged)
+            .and_then(|file| file.set_modified(old))
+            .expect("it is made a week old");
+    }
+
+    write(dir.path(), &ended("new5")).expect("a new outcome is kept");
+
+    assert!(!tried("old5").exists(), "one past its week is kept");
+    assert!(
+        !told("old5").exists(),
+        "its mark, written since, outlived it"
+    );
+    assert!(!told("left5").exists(), "a mark past its week is kept");
+    assert!(
+        tried("kept5").exists() && told("kept5").exists(),
+        "one within its week went, or its mark did"
+    );
+}
+
 // Round council-20261202T074457221-000004: what came once a key was
 // typed was kept for a week, its echo among it.
 #[test]

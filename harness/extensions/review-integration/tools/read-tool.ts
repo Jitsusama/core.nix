@@ -32,11 +32,15 @@ const REVIEW_PARAMETERS = Type.Object({
 	),
 	change: Type.Optional(
 		Type.String({
-			description: "Reference to a hosted change: URL, short form or number.",
+			description:
+				"Reference to a hosted change: URL, short form, or a number alone, read in the checkout repo names or the session stands in.",
 		}),
 	),
 	repo: Type.Optional(
-		Type.String({ description: "Checkout path for a local review." }),
+		Type.String({
+			description:
+				"Checkout path, for a local review or a change named by number alone.",
+		}),
 	),
 	base: Type.Optional(
 		Type.String({
@@ -74,7 +78,7 @@ export function registerReviewTool(pi: ExtensionAPI): void {
 			"Attach a change once and every later call can leave it out. Use review_see to read, review_say to answer a remark, review_draft to compose a whole review.",
 			// Said once here for every review tool, rather than once on each:
 			// every tool's rules are read on every turn.
-			"A change can be a URL, an owner/repo#number short form or a bare number; or pass base and head, or refs, for something nobody has proposed. Leave it out to use the attached change.",
+			"A change can be a URL, an owner/repo#number short form or a bare number, which is read in the checkout repo names or the session stands in; or pass base and head, or refs, for something nobody has proposed. Leave it out to use the attached change.",
 			"Never assume GitHub. The provider is resolved from config, then provider claims, then the reference's shape.",
 			"When a stack or a capability is missing, say which provider was asked rather than reporting a generic failure.",
 			"Describe what you are about to do before calling review_say or review_offer. No confirmation gate opens unless the person set these guards to ask, so by default the call goes as you make it: review_say held by what the posting rule can prove of whose change it is and whether the person is behind the session, with a top-level comment on a change not the person's own refused outright; and an act of review_offer on another's change, like the comment that queues a merge, only by a line the person typed for that act, or their yes.",

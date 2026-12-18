@@ -138,9 +138,13 @@ describe("a host's compile cache", () => {
 					"its own folders left in pi's state are swept, and no other host's",
 				).toEqual(["work-background-0123456789abcdef"]);
 				expect(
-					readdirSync(nodeCache),
-					"what node's cache holds that nothing used for a day is swept, as memory",
-				).toEqual(["used"]);
+					readdirSync(nodeCache).sort(),
+					"node's cache for every pi is walked by no start: a pass of its own sweeps it",
+				).toEqual(["unused", "used"]);
+				expect(
+					readdirSync(join(runtime, "pi-compile", "node")),
+					"and no stamp is laid there",
+				).toEqual(["v24-x64-1"]);
 			} finally {
 				vi.unstubAllEnvs();
 			}
@@ -188,11 +192,8 @@ describe("a host's compile cache", () => {
 			vi.stubEnv("XDG_STATE_HOME", join(dir, "state"));
 			// A realm of the test's own, so the start sweeps no folder of a
 			// host this login runs, and its own is removed after. Node's cache
-			// there is the machine's own, 49,489 files on one room, and the
-			// walk of it took this case past its five seconds twice on rooms
-			// under load. The start is handed a sweep that only says where it
-			// was sent: the first case here holds what the real one takes.
-			const swept: string[] = [];
+			// there is the machine's own, 49,489 files on one room, and a start
+			// walks none of it: the first case here holds that.
 			let folder = "";
 			try {
 				folder = folderOf(
@@ -206,16 +207,12 @@ describe("a host's compile cache", () => {
 						},
 						harnessRoot: harness,
 						enable,
-						sweep: (node) => swept.push(node),
 					}),
 				);
 				expect(
 					folder.startsWith(`${join(login, "pi-compile", "host")}/`),
 					`the cache folder ${folder} sits in the login's pi-compile/host`,
 				).toBe(true);
-				expect(swept, "the sweep is sent to node's cache there, once").toEqual([
-					join(login, "pi-compile", "node"),
-				]);
 			} finally {
 				vi.unstubAllEnvs();
 				if (folder) rmSync(folder, { recursive: true, force: true });
