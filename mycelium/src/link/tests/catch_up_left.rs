@@ -4,8 +4,9 @@
 //! And where a keep asks its store of the folders whole, its
 //! catch-up's listing of the messages held and its keeping of what
 //! it holds back: away from the thread its link shares with every
-//! other link and its node's loop, and what a keep does where the
-//! task that asks is lost.
+//! other link and its node's loop, what a keep does where the
+//! task that asks is lost, and that a link ending amid a keep's
+//! writing waits it out.
 //!
 //! Our council on the cases of what a catch-up leaves (000020, 11
 //! December 2026) found that no case held either refusal of the
@@ -24,6 +25,32 @@ fn told_so_far(
     told: &mut mpsc::UnboundedReceiver<std::thread::ThreadId>,
 ) -> Vec<std::thread::ThreadId> {
     std::iter::from_fn(|| told.try_recv().ok()).collect()
+}
+
+/// A membership that is `by`'s until a case withdraws it, telling
+/// the case as its link is told so.
+struct Withdrawn<M> {
+    by: M,
+    asked: Arc<AtomicBool>,
+    told: mpsc::UnboundedSender<()>,
+}
+
+impl<M: Membership> Membership for Withdrawn<M> {
+    fn hello(&self) -> Hello {
+        self.by.hello()
+    }
+
+    fn admit(&self, other: &Hello) -> Result<(), String> {
+        self.by.admit(other)
+    }
+
+    fn withdrawn(&self) -> Option<String> {
+        self.asked.load(Ordering::Relaxed).then(|| {
+            // A case no longer hearing it has let its link go.
+            let _ = self.told.send(());
+            "a case withdrew it".to_owned()
+        })
+    }
 }
 
 // A node's links and its loop share one thread, and a store's
@@ -153,6 +180,91 @@ async fn a_keep_whose_record_of_what_is_held_back_is_lost_writes_it_at_the_next(
         said.len(),
         1,
         "one line says the record that was lost wasn't kept: {said:?}"
+    );
+}
+
+// A keep let go of amid its writing, as one whose link's membership
+// is withdrawn under it is, leaves that writing going on a thread
+// of its own. The link's end writes the record too, on the link's
+// thread, and the later of the two is the one that stands: begun
+// before the keep's has ended, the end's could land first and the
+// older stand, a line held back since lost to the next link. So
+// the end waits the keep's writing out. The clock stands while a
+// writing is held, so the case moves it past the look a link takes
+// for its membership; and this thread, the link's own, passes what
+// holds the keep's writing, as the end's writing on it must.
+#[tokio::test(start_paused = true)]
+async fn a_link_that_ends_amid_a_keeps_writing_waits_it_out_before_its_own() {
+    Memory::pass_reads_here();
+    let here = std::thread::current().id();
+    let skiff = Memory::default();
+    skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+    let osprey = json!({"session": "osprey-1", "addresses": ["20KSI7"]});
+    (skiff.put_presence("osprey-1", "osprey", &osprey)).expect("a memory store puts");
+    (skiff.mark_linked("kestrel", now() - 60_000)).expect("a memory store marks");
+    let withdrawn = Arc::new(AtomicBool::new(false));
+    let (told, mut told_withdrawn) = mpsc::unbounded_channel();
+    let membership = Withdrawn {
+        by: realm("skiff"),
+        asked: Arc::clone(&withdrawn),
+        told,
+    };
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let store = skiff.clone();
+    let _skiff_end = tokio::spawn(async move {
+        run(store, &membership, connection(reading, writing), None, None).await
+    });
+    let (far_reading, mut far_writing) = tokio::io::split(far);
+    let have = Frame::Have {
+        messages: Vec::new(),
+        living: Some(Vec::new()),
+    };
+    says(
+        &mut far_writing,
+        &[Frame::Hello(realm("kestrel").hello()), have],
+    )
+    .await;
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+
+    let (tell, mut written) = mpsc::unbounded_channel();
+    skiff.tell_keeps_back(tell);
+    let held = skiff.hold_keeps_back();
+    let kept = recent(0, "16V6F4", 0);
+    said(&skiff, &kept, "@20KSI7");
+    let on = tokio::time::timeout(2 * KEEP_EVERY, written.recv()).await;
+    let on = on.expect("a keep of two writes what was held back since the last");
+    assert_ne!(
+        on.expect("the store tells while it stands"),
+        here,
+        "a keep's writing of what it holds back is under way on its link's own thread, \
+         where no end of its link can come amid it"
+    );
+    withdrawn.store(true, Ordering::Relaxed);
+    tokio::time::advance(KEEP_EVERY).await;
+    let asked = told_withdrawn.recv().await;
+    assert!(
+        asked.is_some(),
+        "the link is told its membership is withdrawn, amid its keep"
+    );
+
+    let early = told_so_far(&mut written);
+    assert!(
+        early.is_empty(),
+        "the link's end began its record of what is held back while its keep's was still \
+         being written: {early:?}"
+    );
+    drop(held);
+    let after = tokio::time::timeout(PATIENCE, written.recv()).await;
+    assert_eq!(
+        after.ok().flatten(),
+        Some(here),
+        "the link's end writes its record on its link's thread, once its keep's has ended"
+    );
+    assert!(
+        skiff.held_back("kestrel", 0).contains(&kept),
+        "the record that stands, the end's, holds the line held back"
     );
 }
 

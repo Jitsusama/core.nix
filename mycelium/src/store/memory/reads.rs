@@ -5,8 +5,9 @@
 //! their count here, by what waits and not by a clock. And the two
 //! asks a link's keep makes of the folders whole, its listing of the
 //! messages held and its keeping of what is held back: the thread
-//! each is made on is told, and either fails outright where a test
-//! asks, as one whose task is lost does.
+//! each is made on is told, either fails outright where a test
+//! asks, as one whose task is lost does, and the keeping waits
+//! where a test holds it.
 
 use std::collections::BTreeSet;
 use std::sync::mpsc::Sender;
@@ -35,6 +36,8 @@ struct Asked {
     on: Option<UnboundedSender<ThreadId>>,
     /// Whether each fails outright, as one whose task is lost does.
     lost: bool,
+    /// Where each waits, as at a disk slow to list a folder.
+    gate: Option<Arc<Gate>>,
 }
 
 /// What a store's reads of messages wait on and tell, where a test
@@ -137,13 +140,26 @@ impl Memory {
         self.held().reads.kept_back.lost = lost;
     }
 
+    /// Holds each keeping of what is held back, as a disk slow to
+    /// list a folder would, until what this answers is dropped: it
+    /// waits told and with the store let go, so nothing else waits.
+    /// One made on a thread whose reads pass
+    /// ([`Self::pass_reads_here`]) waits for none.
+    #[must_use]
+    pub fn hold_keeps_back(&self) -> ReadsHeld {
+        let gate = shut();
+        self.held().reads.kept_back.gate = Some(Arc::clone(&gate));
+        ReadsHeld(gate)
+    }
+
     /// The store, held for the ask `whole`, which is told the thread
-    /// it is made on first and fails there where a test asked.
+    /// it is made on first, fails there where a test asked, and
+    /// waits there where a test holds it.
     pub(super) fn asked(&self, whole: Whole) -> MutexGuard<'_, Held> {
-        let (on, lost) = {
+        let (on, lost, gate) = {
             let mut held = self.held();
             let asked = held.reads.asked(whole);
-            (asked.on.clone(), asked.lost)
+            (asked.on.clone(), asked.lost, asked.gate.clone())
         };
         if let Some(on) = on {
             // A test no longer hearing them has let them go.
@@ -153,6 +169,9 @@ impl Memory {
             !lost,
             "a store's ask of the folders whole fails outright, as it was asked to: {whole:?}"
         );
+        if let Some(gate) = gate {
+            gate.wait();
+        }
         self.held()
     }
 
