@@ -174,7 +174,10 @@ impl<S: Store> Shared<S> {
         let hypha = carry.said("quest");
         let sessions = self.lock().state.shared_sessions();
         let of_hypha = |one: &std::sync::Arc<crate::record::Session>| {
-            one.machine == *here && one.quest.as_deref() == Some(hypha) && super::super::stands(one)
+            one.id != session
+                && one.machine == *here
+                && one.quest.as_deref() == Some(hypha)
+                && super::super::stands(one)
         };
         if sessions.iter().any(of_hypha) {
             return Err(format!(
