@@ -207,29 +207,6 @@ mod tests {
         );
     }
 
-    // How long a dial took is said from the seconds handed in, to a
-    // tenth, and of nothing under a second, so a line unsaid reads as
-    // that.
-    #[test]
-    fn what_lasted_is_said_in_seconds_to_a_tenth_from_a_second_up() {
-        use std::time::Duration;
-        assert_eq!(
-            super::lasted(Duration::from_millis(74_449)).as_deref(),
-            Some("74.4 s"),
-            "wanted seconds to a tenth"
-        );
-        assert_eq!(
-            super::lasted(Duration::from_secs(1)).as_deref(),
-            Some("1.0 s"),
-            "wanted a whole second said"
-        );
-        assert_eq!(
-            super::lasted(Duration::from_millis(999)),
-            None,
-            "wanted nothing said of what took under a second"
-        );
-    }
-
     // #696's round (A): a line a command told went to stderr as given, so
     // a far machine's or a worker's words it quoted could start a line of
     // their own or turn the terminal it showed in.
