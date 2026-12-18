@@ -122,6 +122,7 @@ import {
 	keepFaultRoad,
 	shareThisQuests,
 } from "./own-landed.ts";
+import { hearStaysGiven } from "./stays-at-start.ts";
 import { askNodeFor } from "./vouched.ts";
 
 /** The message a session is told its own changes went unkept with. */
@@ -376,6 +377,9 @@ export function onBus(m: MeshState, f: Handing) {
 			if (said.session === m.peer?.session) m.peer.holds(said.held);
 		});
 	}
+
+	// The word its start gave of why it stays, read from its seed.
+	hearStaysGiven(m);
 
 	// The jobs it has running, as its job host notes them, said in its
 	// presence for a node judging whether it is idle. Before the peer is

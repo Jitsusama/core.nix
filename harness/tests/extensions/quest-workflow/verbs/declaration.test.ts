@@ -26,8 +26,13 @@ import {
  * fence refuses there is said where the start is asked. It rose by 35
  * the same day for the machine a `host` starts a session on: a caller
  * that reads only «the shared pi host» names this machine beside it.
+ * It rose by 262 that day for `stays`, the why a start gives that its
+ * session stays on its machine: only a start can give it, so no
+ * refusal comes first to say it, and it must say the why quotes
+ * nothing the person typed, since a presence carries it to every
+ * machine.
  */
-const MOST_DECLARED = 6_955;
+const MOST_DECLARED = 7_217;
 
 /** What the declaration says of the argument `name`. */
 function said(name: keyof typeof QUEST_PARAMETERS.properties): string {
@@ -56,6 +61,15 @@ describe("the quest tool's declaration", () => {
 		);
 		expect(said("reason")).toContain(
 			"mission: the word that changes one stated.",
+		);
+	});
+
+	// The steward's ruling of 18 December: a why goes wherever its
+	// session's presence is read, so a starter is told it is a sentence
+	// of its own.
+	it("says a why to stay is the starter's own sentence, quoting nothing the person typed", () => {
+		expect(said("stays")).toContain(
+			"in a sentence of your own quoting nothing the person typed",
 		);
 	});
 

@@ -33,6 +33,7 @@ import {
 } from "../../../lib/internal/session/person-behind.ts";
 import { mintedAt } from "../../../lib/internal/void-line/minted.ts";
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
+import { STAYS_SAID } from "../../../lib/mesh/presence-stays.ts";
 import {
 	callsName,
 	type DeclaredFence,
@@ -61,6 +62,11 @@ import {
 	extendedBy,
 	givesOnASprout,
 } from "../../../lib/mesh/sprout-ramus.ts";
+import {
+	BEFORE_STAYS,
+	sayingStays,
+	staysRefused,
+} from "../../../lib/mesh/sprout-stays.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import {
 	KIND_SAYS,
@@ -106,6 +112,8 @@ export interface SproutParams {
 	readonly name?: string;
 	/** The fence the session it starts must run its commands in. */
 	readonly fence?: "strict";
+	/** Why the session it starts stays on the machine it starts on. */
+	readonly stays?: string;
 }
 
 /** Where the session asking sits, as far as a sprout must know. */
@@ -281,6 +289,11 @@ const SPROUT_SAYS = {
 				description: `Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says. ${FENCED_AT_HOME} A sprout takes no none: start work needing one of them with hypha inoculate, fence none and a reason`,
 			}),
 		),
+		stays: Type.Optional(
+			Type.String({
+				description: `Say ${STAYS_SAID}. Nothing starts where this machine's mycelium or its node takes no such word, or where the start lands on a cloud machine`,
+			}),
+		),
 	}),
 };
 
@@ -311,6 +324,10 @@ export async function sproutFrom(
 ): Promise<Answer> {
 	const refused = nameRefused(params.name?.trim());
 	if (refused) return answer(`⊘ Nothing was sprouted: ${refused}`, {});
+	const unsaid = staysRefused(params.stays);
+	if (unsaid) return answer(`⊘ Nothing was sprouted: ${unsaid}`, {});
+	// Said on every ask of this start, and never left out to get one.
+	const stays = sayingStays(run, params.stays);
 	// A call with no words is refused unasked, and one under a name a
 	// piece went by as a cell of its own joins that cell: neither names
 	// a ramus, so none is germinated for it.
@@ -323,7 +340,14 @@ export async function sproutFrom(
 		return answer(`⊘ Nothing was sprouted: ${piece.why}`, {});
 	}
 	const asks = (asked: SproutParams, from: Seat, ramus?: PieceRamus) =>
-		sproutAsked(asked, cwd, address, { run, signal }, from, ramus);
+		sproutAsked(
+			asked,
+			cwd,
+			address,
+			{ run: stays.run, signal, before: stays.unknown },
+			from,
+			ramus,
+		);
 	if (piece.kind !== "ramus") {
 		const { said } = await asks(params, seat);
 		if (piece.kind === "own") return saying(said, piece.why);
@@ -337,6 +361,8 @@ export async function sproutFrom(
 	const back = piece.made
 		? await seat.ramus?.back(piece.ramus, NO_LANE_BEGAN)
 		: undefined;
+	// A mycelium from before the word takes it under no other name.
+	if (stays.unknown()) return first.said;
 	// A node that refused the first ask may answer one under its name
 	// the same, so this one goes under a name of its own.
 	const { name: _earlier, ...unnamed } = params;
@@ -358,6 +384,8 @@ const OWN_CELL = "\nown cell";
 interface Running {
 	readonly run: RunProgram;
 	readonly signal: AbortSignal | undefined;
+	/** Whether this machine's mycelium is from before a word that it stays. */
+	readonly before: () => boolean;
 }
 
 /**
@@ -369,7 +397,7 @@ async function sproutAsked(
 	params: SproutParams,
 	cwd: string,
 	address: string | undefined,
-	{ run, signal }: Running,
+	{ run, signal, before }: Running,
 	seat: Seat,
 	ramus: PieceRamus | undefined,
 ): Promise<{ said: Answer; went: SproutAnswer }> {
@@ -402,8 +430,10 @@ async function sproutAsked(
 		...(ramus && seat.worker ? { give: true } : {}),
 	};
 	// A start its node places says it needs a cloud machine, as a need's
-	// own start does (lib/mesh/sprout-cloud.ts).
-	const placed = askedOfACloudMachine(sprouting);
+	// own start does (lib/mesh/sprout-cloud.ts); never one that says its
+	// session stays, whose work is one machine's alone and no cloud's.
+	const placed =
+		params.stays === undefined ? askedOfACloudMachine(sprouting) : undefined;
 	// A name mycelium itself refused reached no node, so nothing began:
 	// the start is asked under none, as it was before a call named one.
 	// One the call brought is an earlier answer's, and its start may
@@ -454,6 +484,10 @@ async function sproutAsked(
 		fell === undefined
 			? first
 			: await asks({ ...sprouting, once: named(PLAIN) });
+	if (before()) {
+		const said = answer(`⊘ Nothing was sprouted: ${BEFORE_STAYS}`, {});
+		return { said, went: answered };
+	}
 	if (!answered.ok) {
 		const outside =
 			folderRefused(answered, params, seat) ??

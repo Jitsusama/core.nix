@@ -12,6 +12,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { whyOf } from "../../../mesh/presence-stays.ts";
 import { isRecord } from "../../record.ts";
 import {
 	type NamedModel,
@@ -86,6 +87,12 @@ export interface SproutSeed {
 	 * the seed as `quest_as`, so they can say the cell's address at once.
 	 */
 	readonly under?: string;
+	/**
+	 * Why the session stays on the machine it starts on, where whoever
+	 * asked its start said: one sentence of that asker's own, which the
+	 * session says in its presence (lib/mesh/presence-stays.ts).
+	 */
+	readonly stays?: string;
 }
 
 /**
@@ -115,7 +122,8 @@ function webLink(text: string): string | undefined {
  * that isn't a string of words, or runs past {@link MOST_WORDS}, is
  * left out alone too, since the work stands without it, and so is each
  * model it says was named that is no name and a time, and so is an
- * id to make the quest under (`quest_as`) that no node would carry. Keys it
+ * id to make the quest under (`quest_as`) that no node would carry, and
+ * so is a `stays` that is no sentence a node would send. Keys it
  * doesn't know are left alone.
  */
 export function sproutSeedFrom(
@@ -159,6 +167,7 @@ export function sproutSeedFrom(
 	if (f && !isCellAddress(f)) return undefined;
 	if (i && !SPROUT_ID.test(i)) return undefined;
 	const named = namedModelsFrom(parsed.persons_model);
+	const stays = whyOf(parsed.stays);
 	return {
 		...(w ? { words: w } : {}),
 		...(href ? { link: href } : {}),
@@ -169,6 +178,7 @@ export function sproutSeedFrom(
 		...(toldLeftOut ? { toldLeftOut } : {}),
 		...(named.length > 0 ? { named } : {}),
 		...(carried ? { under: carried } : {}),
+		...(stays ? { stays } : {}),
 	};
 }
 

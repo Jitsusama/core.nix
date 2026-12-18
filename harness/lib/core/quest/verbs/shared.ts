@@ -54,6 +54,11 @@ export interface QuestToolParams {
 	model?: string;
 	/** spawn: the session's thinking level, off to max. */
 	thinking?: string;
+	/**
+	 * spawn: why the session it starts stays on the machine it starts
+	 * on, in one sentence of the asking cell's own.
+	 */
+	stays?: string;
 	command?: string;
 	cwd?: string;
 	sessionId?: string;

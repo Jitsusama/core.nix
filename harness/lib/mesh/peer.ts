@@ -113,6 +113,7 @@ import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { beganKept, sameRun } from "./presence-run.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
+import { type Stays, staysKept } from "./presence-stays.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
 import { stuckHeld } from "./presence-stuck.ts";
 import {
@@ -504,6 +505,13 @@ export interface Surroundings {
 	 * realm, as the start took it from its environment (presence-realm.ts).
 	 */
 	readonly realmChosenBy?: string;
+	/**
+	 * Why its session stays on this machine, as its start's word was
+	 * taken (presence-stays.ts), read at each publish, since a seed's
+	 * word may be read after the peer is made; nothing where this start
+	 * took none, and what its own presence here last said is said on.
+	 */
+	readonly stays?: () => Stays | undefined;
 	/** The failed-carry steps its harness believes, when it says. */
 	readonly carryFailedSteps?: readonly string[];
 	/** What its carry leaves where it lies, when its harness says. */
@@ -724,6 +732,8 @@ export function localPeer(at: Surroundings): Peer {
 	// Who chose its realm: what this start took, or what the session's
 	// own presence here last said, read once as the peer is made.
 	const realmChosenBy = realmChosenKept(before, at);
+	// Why it stays on this machine, where its own presence here said so.
+	const stayed = staysKept(before, at);
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
 	// Whether the end it is making was chosen, once it has said so.
@@ -1012,6 +1022,7 @@ export function localPeer(at: Surroundings): Peer {
 		const waited = shownFirst(personal());
 		const doing = doingOf(at.records.doing, at.session);
 		const title = at.title?.();
+		const stays = at.stays?.() ?? stayed;
 		const lines = Object.fromEntries(
 			Object.entries(strip ?? {}).filter(([, line]) => !kept(line.at)),
 		);
@@ -1032,6 +1043,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
 			began,
 			...(realmChosenBy ? { realmChosenBy } : {}),
+			...(stays ? { stays } : {}),
 			...(ended ? { ended } : {}),
 			...(endChosen ? { endChosen: true as const } : {}),
 			...(busy && since ? { since } : {}),

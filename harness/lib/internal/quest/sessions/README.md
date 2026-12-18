@@ -9,7 +9,8 @@ alive by that and by the cells present, every realm's records read for that
 with what wouldn't read, the sessions a room keeps beside a
 hypha's README rather than in it, the first words a spawned session
 is told, a ramus asked for over the bus and taken back over it,
-whether a spawn's answer says a session was started, the
+whether a spawn's answer says a session was started, what
+a spawn hands on of the word that its session stays, the
 seed a sprouted session keeps in its own log, whether the person
 wrote in a session on a hypha other than the one closing it, read
 from those sessions' logs on this machine, a log without the lines

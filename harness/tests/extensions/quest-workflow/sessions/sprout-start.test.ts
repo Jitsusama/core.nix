@@ -260,7 +260,13 @@ async function start(
 		if (options.createFails !== "throws" && !options.throws) throw error;
 		threw = error;
 	}
-	return { state, source, threw, words: pendingWords(ctx).hints?.firstWords };
+	return {
+		state,
+		source,
+		threw,
+		words: pendingWords(ctx).hints?.firstWords,
+		emitted: pi.recorded.emitted,
+	};
 }
 
 /**
@@ -729,6 +735,61 @@ describe("a sprouted session's start, sharing the quest it made", () => {
 		expect(startsWords(pendingWords(ctx).hints?.firstWords)).toContain(
 			`Shared from this room as it was made, as its node says: "${state.questId} is shared here" ${REPORT}`,
 		);
+	});
+});
+
+describe("a sprouted session's start, where its seed says why it stays", () => {
+	/** Each word that a session stays, as the start said it on pi's events. */
+	const staysSaid = (emitted: readonly (readonly [string, unknown])[]) =>
+		emitted.filter(([channel]) => channel === "mesh-stays-given");
+
+	it("says it for its session, by the cell that asked the start", async () => {
+		const { emitted } = await start(
+			{ words: "tea", id: "S1", from: "TERN02", stays: "the key is here" },
+			{ sessionId: "sess-stays" },
+		);
+
+		expect(staysSaid(emitted)).toEqual([
+			[
+				"mesh-stays-given",
+				{
+					session: "sess-stays",
+					given: { why: "the key is here", by: "TERN02" },
+				},
+			],
+		]);
+	});
+
+	it("names no cell where its seed says none asked", async () => {
+		const { emitted } = await start(
+			{ words: "tea", id: "S1", stays: "the key is here" },
+			{ sessionId: "sess-stays" },
+		);
+
+		expect(staysSaid(emitted)).toEqual([
+			[
+				"mesh-stays-given",
+				{ session: "sess-stays", given: { why: "the key is here" } },
+			],
+		]);
+	});
+
+	it("says it though no quest could be made, since the session still stays", async () => {
+		const { emitted } = await start(
+			{ words: "tea", id: "S1", stays: "the key is here" },
+			{ sessionId: "sess-stays", createFails: "refused" },
+		);
+
+		expect(staysSaid(emitted)).toHaveLength(1);
+	});
+
+	it.each([
+		["says none", {}],
+		["says one that is no sentence", { stays: "..." }],
+	])("says nothing where its seed %s", async (_, over) => {
+		const { emitted } = await start({ words: "tea", id: "S1", ...over });
+
+		expect(staysSaid(emitted)).toEqual([]);
 	});
 });
 

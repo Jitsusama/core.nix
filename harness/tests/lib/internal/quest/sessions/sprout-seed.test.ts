@@ -200,6 +200,30 @@ describe("a sprout's seed", () => {
 		});
 	});
 
+	it("keeps why its session stays where it starts, on one line", () => {
+		expect(
+			sproutSeedFrom(
+				seed({
+					words: "tea",
+					stays: " the key\nis kept here ",
+					from: "TERN02",
+				}),
+			),
+		).toEqual({ words: "tea", from: "TERN02", stays: "the key is kept here" });
+	});
+
+	it.each([
+		["empty", ""],
+		["without a letter", "--- 12"],
+		["past the most a node sends", "b".repeat(241)],
+		["no words", 7],
+		["a yes", true],
+	])("leaves out alone a why to stay that is %s", (_, stays) => {
+		expect(sproutSeedFrom(seed({ words: "tea", stays }))).toEqual({
+			words: "tea",
+		});
+	});
+
 	it("keeps what the start tells the session, apart from the words", () => {
 		expect(
 			sproutSeedFrom(seed({ words: "tea", told: " Work in home/x. " })),

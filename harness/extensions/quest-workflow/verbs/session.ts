@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { FolderBudget } from "../../../lib/budget/host.ts";
 import { sessionEnv } from "../../../lib/core/session/index.ts";
-import { onRoom } from "../../../lib/internal/away/room.ts";
+import { isRoom, onRoom } from "../../../lib/internal/away/room.ts";
 import {
 	type Begun,
 	begunAs,
@@ -70,6 +70,10 @@ import {
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import { deriveLiveness } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { REACHED } from "../../../lib/internal/quest/sessions/spawn-started.ts";
+import {
+	type SpawnStaysAsked,
+	spawnStays,
+} from "../../../lib/internal/quest/sessions/spawn-stays.ts";
 import { strictStartsIn } from "../../../lib/internal/sandbox/unfenced-folder.ts";
 import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
@@ -476,6 +480,21 @@ async function spawnNaming(
 	if (runsOn.said) said.model = runsOn.said;
 	const unkind = spawnKindRefused(params);
 	if (unkind) return refuse(unkind);
+	// The word that its session stays, judged first by what the call
+	// alone says: its shape, its host and its command, before anything
+	// is read for it (sessions/spawn-stays.ts).
+	const own = params.command?.trim();
+	const ownResumes = own
+		? (resumedBy(own)?.id ?? sessionResumedBy(own))
+		: undefined;
+	const staysCalled: SpawnStaysAsked = {
+		stays: params.stays,
+		...(params.host !== undefined ? { host: params.host } : {}),
+		...(own ? { startsPi: startsPi(own) } : {}),
+		...(ownResumes !== undefined ? { resumes: ownResumes } : {}),
+	};
+	const staysAtCall = spawnStays(staysCalled);
+	if (!staysAtCall.ok) return refuse(staysAtCall.refusal);
 	// A note is the spawner's order to the new session, so it says whose
 	// limit it puts on a verdict, as a pivot does (unasked-limits.ts).
 	const unasked = params.note ? unaskedLimit(params.note) : undefined;
@@ -618,9 +637,11 @@ async function spawnNaming(
 		needs.length === 0 &&
 		!reopen.holds &&
 		!target.kind?.trim() &&
-		!params.command?.trim();
+		!params.command?.trim() &&
+		params.stays === undefined;
 	const machine = await machineByDefault(chosen.machine, needs, {
 		resumes: reopen.holds,
+		...(params.stays !== undefined ? { staysHere: true } : {}),
 		reopens: reopen.leaves(false) !== undefined,
 		...(target.kind ? { host: target.kind } : {}),
 		...(params.command ? { command: params.command } : {}),
@@ -669,6 +690,24 @@ async function spawnNaming(
 	// writer. A command of the caller's own resumes nothing.
 	const resuming =
 		resume && "id" in resume && !params.command?.trim() ? resume.id : undefined;
+	// The word that its session stays, judged again now that where it
+	// lands and what it takes up are known, before anything is listed,
+	// counted or reached: a session its host holds answers below.
+	const landsOn = machine ?? hostname().split(".")[0] ?? "";
+	const onCloud = landsHere
+		? onRoom(parent)
+		: needs.some((need) => need.kind === "cloud") || isRoom(landsOn);
+	const staysPlaced: SpawnStaysAsked = {
+		...staysCalled,
+		...(resuming !== undefined ? { resumes: resuming } : {}),
+		swapped: {
+			agents: swappedAgents(realmAgents, landsOn),
+			machine: landsOn,
+		},
+		...(onCloud ? { room: landsOn } : {}),
+	};
+	const staysAtPlace = spawnStays(staysPlaced);
+	if (!staysAtPlace.ok) return refuse(staysAtPlace.refusal);
 	// None is listed before anything starts: under the session it takes
 	// up, which lifts its fence as it next starts, else under the hypha a
 	// fresh one loads. What a session it takes up was listed as is read
@@ -815,6 +854,14 @@ async function spawnNaming(
 		spawned.resumedSessionId ??
 		resumedBy(spawned.command)?.id ??
 		sessionResumedBy(spawned.command);
+	// The word that its session stays, as the pi it starts is handed
+	// it, with the cell that gives it (sessions/spawn-stays.ts).
+	const stays = spawnStays({
+		...staysPlaced,
+		...(restartAsked !== undefined ? { resumes: restartAsked } : {}),
+		...(askingCell !== undefined ? { by: askingCell } : {}),
+	});
+	if (!stays.ok) return refuse(stays.refusal);
 	// A kind of work the spawn names chooses what a fresh pi runs on, now
 	// that where it lands is settled (spawn-model.ts).
 	const kinded = await spawnOnKind(
@@ -1052,7 +1099,7 @@ async function spawnNaming(
 			fence,
 			...(sandbox ? { sandbox } : {}),
 			...(staged && local ? { stage: staged } : {}),
-			chosen: realmChosen,
+			chosen: { ...realmChosen, ...stays.env },
 			command,
 			...(names
 				? { namesSession: (id: string) => namingSession(command, id) }
@@ -1122,7 +1169,14 @@ async function spawnNaming(
 		command,
 		cwd,
 		questId: questIdForSpawn,
-		named: Boolean(params.terminal?.trim() || asked || params.nesting?.trim()),
+		// One given a word that it stays opens here, where its
+		// environment carries the word: the launcher carries only an id.
+		named: Boolean(
+			params.terminal?.trim() ||
+				asked ||
+				params.nesting?.trim() ||
+				params.stays !== undefined,
+		),
 		// A default fence still goes by the launcher, which carries only an
 		// id: the session is listed for the fence by that id, below.
 		sandboxed: sandbox !== undefined && !said.defaulted,
@@ -1135,7 +1189,7 @@ async function spawnNaming(
 	const token = leftUnder(forLauncher?.id ?? uuidv7());
 	if (token) env[FIRST_WORDS_VARIABLE] = token;
 	if (staged) env[STAGE_VARIABLE] = staged;
-	Object.assign(env, declaredSandbox(sandbox), realmChosen);
+	Object.assign(env, declaredSandbox(sandbox), realmChosen, stays.env);
 	if (staged && forLauncher?.fresh) stagedById(forLauncher.id, stage);
 	// The launcher hands on no environment, so a session it starts fenced
 	// by default is listed by its id, for the fence and for its way back.

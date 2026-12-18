@@ -1042,6 +1042,54 @@ describe("spawn through the desktop's launcher", () => {
 		expect(openedEnv?.PI_SANDBOX, "its sandbox goes with it").toBe("fence");
 	});
 
+	it("opens a spawn that says why its session stays itself, since the launcher hands on only its id", async () => {
+		const { state, id } = await quest();
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
+			action: "spawn",
+			id,
+			stays: "the key is kept here",
+		});
+		if (!result.ok) throw new Error(result.guidance);
+		expect(handed(), "nothing goes to the launcher").toBeUndefined();
+		expect(opened, "the window opens here").toBe("pi");
+		expect(
+			JSON.parse(openedEnv?.PI_SESSION_STAYS ?? "null"),
+			"its word goes with it",
+		).toMatchObject({ why: "the key is kept here" });
+	});
+
+	it("opens nothing for a spawn that says why its session stays on a machine that starts another agent", async () => {
+		const { state, id } = await quest();
+		const here = hostname().split(".")[0] ?? "";
+		const stop = await nodeAnswering(
+			[
+				{ name: here, declared: { agents: { personal: "pi" } } },
+				{ name: "other", declared: { agents: { personal: "pi-claude" } } },
+			],
+			"other",
+		);
+		try {
+			const result = await handle(state, fakePi(), fableAsking(), {
+				action: "spawn",
+				id,
+				stays: "the key is kept here",
+				machine: "other",
+			});
+			expect(
+				result.ok,
+				"a machine starting another agent says no word that it stays",
+			).toBe(false);
+			if (result.ok) return;
+			expect(result.guidance).toContain(
+				"other starts pi-claude for its sessions in pi's place, and only a pi says in its presence that it stays",
+			);
+			expect(handed()).toBeUndefined();
+			expect(opened, "no window was opened").toBeUndefined();
+		} finally {
+			await stop();
+		}
+	});
+
 	it("asks nothing on a dry run, saying the launcher goes first", async () => {
 		const { state, id } = await quest();
 		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {

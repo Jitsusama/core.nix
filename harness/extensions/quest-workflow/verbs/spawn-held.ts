@@ -749,6 +749,12 @@ export interface StaysAsked {
 	readonly host?: string;
 	/** A command the call named, of the caller's own. */
 	readonly command?: string;
+	/**
+	 * The call says why its session stays on the machine it starts on
+	 * (lib/internal/quest/sessions/spawn-stays.ts), so naming none it
+	 * starts on this one and is asked of no cloud machine.
+	 */
+	readonly staysHere?: boolean;
 	/** Only a plan is asked for, so nothing starts to be counted. */
 	readonly dryRun?: boolean;
 	/** The fence it declares, which the node places it by. */
@@ -785,6 +791,9 @@ export interface StaysAsked {
  * idle session it reopens, placed here, reopens as before rather than
  * held, so whatever holds it is settled first. A quest needing Joel's
  * screen, Linux or KVM says so in its needs, which the node was asked.
+ * A spawn that says why its session stays is of work one machine
+ * alone can do, and naming none that is this one: it starts held
+ * here where the node takes it so, and in a window where none does.
  *
  * Only a reopen placed here starts itself, so only it asks to start
  * (`askToStart`); every other spawn starts through the node's start,
@@ -800,6 +809,13 @@ export async function machineByDefault(
 	if (machine !== undefined || needs.length > 0) return machine;
 	if (asked.resumes || asked.host?.trim() || asked.command?.trim()) {
 		return undefined;
+	}
+	if (asked.staysHere) {
+		// What it would reopen is settled here, as any reopen is.
+		if (asked.reopens) return undefined;
+		const me = name.split(".")[0] ?? name;
+		const held = await place([{ kind: "machine", value: me }], asked.fence);
+		return held.ok ? me : undefined;
 	}
 	// An idle session to reopen stays where the node places plain work,
 	// this machine included: asked for a cloud machine it could never be
