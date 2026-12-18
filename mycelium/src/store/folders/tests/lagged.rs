@@ -228,6 +228,32 @@ fn each_word_a_peer_acts_on_is_written_as_it_moves_with_the_run_held_before_it()
     }
 }
 
+// Whether a session is parked is the one thing a session acts on
+// among the words of a run, as read from the file: by it a far
+// session counts as present, answers to its address and is live on
+// its hypha. So a state that moves to parked or from it is written
+// as it moves, with what was held before it, and one that moves
+// among the rest is held.
+#[test]
+fn a_far_state_that_moves_to_parked_or_from_it_is_written_as_it_moves() {
+    let (_dir, store) = begun();
+    let first = written(&store);
+    put(&store, 20, &json!({"state": "busy", "step": "edit"}));
+    assert_eq!(written(&store), first, "a run begun isn't written");
+    put(&store, 40, &json!({"state": "parked", "step": "edit"}));
+    let parked = (json!("parked"), json!("edit"), json!(at(40)));
+    assert_eq!(run_of(&written(&store).1), parked, "parked, with its step");
+    put(&store, 60, &json!({"state": "parked", "step": "rest"}));
+    assert_eq!(run_of(&written(&store).1), parked, "a step of one parked");
+    put(&store, 80, &json!({"state": "listening", "step": "rest"}));
+    let woken = (json!("listening"), json!("rest"), json!(at(80)));
+    assert_eq!(run_of(&written(&store).1), woken, "woken, with its step");
+    put(&store, 100, &json!({"state": "busy", "step": "rest"}));
+    assert_eq!(run_of(&written(&store).1), woken, "a run begun after isn't");
+    let runs = (json!("busy"), json!("rest"), json!(at(100)));
+    assert_eq!(run_of(&read(&store)), runs, "and is read as said");
+}
+
 // A run's words are held only under a stamp that is later than the
 // file's and under five minutes on from it: one the same as the
 // file's, one gone back and one five minutes on are written with
