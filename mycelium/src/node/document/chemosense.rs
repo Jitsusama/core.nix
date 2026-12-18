@@ -693,6 +693,33 @@ mod tests {
         );
     }
 
+    // Two writings within one tick of a file system's clock can
+    // leave a README its length and its times, so what one written
+    // a moment ago says answers the ask that read it and none after.
+    #[test]
+    fn a_readme_written_a_moment_ago_is_read_again_at_the_next_ask() {
+        let (dir, documents) = sharing(&[(KESTRL, OPEN)], None);
+        let began = Instant::now();
+        loop {
+            write(dir.path(), KESTRL, OPEN);
+            let written = Instant::now();
+            let (_, first) = said(&documents, UNSAID, false);
+            let (_, second) = said(&documents, UNSAID, false);
+            if written.elapsed() < Duration::from_secs(1) {
+                assert!(
+                    first > 0 && second > 0,
+                    "each of two asks within a second of a README's writing reads it: \
+                     the first took {first} lines of it and the second {second}"
+                );
+                return;
+            }
+            assert!(
+                began.elapsed() < WITHIN,
+                "no two asks ended within a second of a README's writing in {WITHIN:?}"
+            );
+        }
+    }
+
     // A README that names another realm than its store's node keeps
     // its hypha's documents home, so what a README was read to say
     // holds for the realm it was read against and no other.
