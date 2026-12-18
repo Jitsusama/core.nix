@@ -1,0 +1,7 @@
+{
+	"name": "WAITS_MS",
+	"where": "lib/internal/carry/settle-arrive-apart.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long an arrival waits on a settle of its own session that keeps its mark fresh before it is given up with nothing laid: a settle takes seconds to minutes, the letting-go of a large scratch among them, and a session that waited longer runs nowhere, so its node brings it back where it left."
+}

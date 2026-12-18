@@ -9,7 +9,9 @@ beside each other, and the gates' scripts at either word for how wide
 the unit lane runs (`lane-rooms.ts`), a machine that asks a room with the program a room
 is sent (`gate-there.ts`), the gates' scripts with their word for
 the package's folder as a test needs it, or with any one line of one
-script written as a test asks (`gate-folder.ts`), what
+script written as a test asks (`gate-folder.ts`), a list of main's
+files the gates keep, with what its lines name in a repository made
+for a case (`gate-list.ts`), what
 merge-gate.sh judges a change against on a main, with the tools it
 looks for installed (`merge-gate-fixture.ts`), a machine kept
 for the gate run, with its stand-ins (`hgate-run.ts`), a run of

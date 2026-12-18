@@ -549,7 +549,10 @@ describe("a talk the steerer hands a session", () => {
 			true,
 		);
 
-		expect(sent.map(([, options]) => options)).toEqual([undefined]);
+		// pi reads followUp only into a run, and begins a turn with words that meet none.
+		expect(sent.map(([, options]) => options)).toEqual([
+			{ deliverAs: "followUp" },
+		]);
 		const [said] = sent[0] ?? [];
 		expect(said).not.toContain(BUSY_FRAMING);
 		expect(steered).toBe(0);
@@ -571,7 +574,8 @@ describe("a talk the steerer hands a session", () => {
 
 		expect(sent).toEqual([
 			["the look's answer", { deliverAs: "followUp" }],
-			["the look's answer", undefined],
+			// Idle, pi begins a turn with it: it reads followUp only into a run.
+			["the look's answer", { deliverAs: "followUp" }],
 		]);
 		expect(steered()).toBe(0);
 	});

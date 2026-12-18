@@ -23,8 +23,11 @@ pub(super) fn said_unkept(noted: io::Result<()>, machine: &str, held: &str) {
 
 impl Telling {
     /// Notes that the end of the hold `held` on `machine` this node
-    /// asked at `asked` went to the link to it unanswered. One that
-    /// can't be kept is said, and held for this node's life.
+    /// asked at `asked` went to the link to it unanswered; or, of a
+    /// lane a carry moved, that the end asked where it stands did,
+    /// noted of the machine it began on and the id its sprout was
+    /// answered. One that can't be kept is said, and held for this
+    /// node's life.
     pub fn asked_end(&self, machine: &str, held: &str, asked: jiff::Timestamp) {
         said_unkept(self.relayed.asked(machine, held, asked), machine, held);
     }

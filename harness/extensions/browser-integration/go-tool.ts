@@ -252,8 +252,14 @@ const parameters = Type.Object({
 		Type.Boolean({
 			description:
 				"Carry your own Chrome cookies into this browser, for sites " +
-				"you are already signed in to. Applies when the browser is " +
-				"first opened. Defaults to false: a browser is a clean user.",
+				"you are already signed in to. None is carried for a page " +
+				"this machine itself serves (localhost, a loopback address or " +
+				"a name that resolves to one or to nothing), since a server " +
+				"there may take " +
+				"one as proof the browser is the person's own: such a page " +
+				"opens signed out, so sign in there as a clean user would. " +
+				"Applies when the browser is first opened. Defaults to " +
+				"false: a browser is a clean user.",
 		}),
 	),
 });

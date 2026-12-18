@@ -6,11 +6,14 @@
  * rules that count, of their lists and of the helper they import, and
  * names what main's Biome configs and plugins would fault. So for a
  * head that holds all a later main has of the package, a pass made
- * against one main is a pass against the later one only where none of
- * those moved between the two, which the repository's own gate is to
- * ask of the list before it lets a pass made early stand: a path left
- * off is a judge main changed that the pass never met. This holds the
- * list to the scripts as they stand. Every path merge-gate.sh names
+ * against one main is a pass by the later one's judges only where
+ * none of those moved between the two: a path left off is a judge
+ * main changed that nothing can say the pass never met. Which of
+ * them void a pass made early is the shorter list's to say, the one
+ * of what decides a lane's run, which names only paths this one
+ * does (`the-gate-lists-what-decides-a-lane.test.ts`); a gate that
+ * lets a pass stand across a move of another says so on the pass.
+ * This holds the list to the scripts as they stand. Every path merge-gate.sh names
  * for main's copy is on it, and so is every script a kept run runs as
  * main's gate: the folder's shell scripts, and each program one of
  * them runs from the folder it lies in. A kept run lays the folder
@@ -45,23 +48,19 @@
  * runs it.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { wordIn } from "../../scripts/support/gate-folder.ts";
 import {
-	disposeRepo,
-	freshRepo,
-	git,
-	REAL_GIT_MS,
-} from "../../support/git-fixture.ts";
-import { packageFiles } from "./package-files.ts";
+	fromTop,
+	gateList,
+	holding,
+	holdingThePackage,
+	ranBeside,
+	script,
+	shells,
+} from "../../scripts/support/gate-list.ts";
+import { disposeRepo, REAL_GIT_MS } from "../../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a
 // script it reads changes alone.
 import "../../../scripts/gate-there-run.sh";
@@ -69,28 +68,8 @@ import "../../../scripts/hgate-run.sh";
 import "../../../scripts/host-gate.sh";
 import "../../../scripts/merge-gate.sh";
 
-const ROOT = join(import.meta.dirname, "..", "..", "..");
-const SCRIPTS = join(ROOT, "scripts");
-const LIST = join(SCRIPTS, "judged-by-main.txt");
+const LIST = gateList("judged-by-main.txt");
 const WEIGHED = join(import.meta.dirname, "gate-lines-naming-main.txt");
-
-/** A gate script's text, as it stands. */
-const script = (name: string): string =>
-	readFileSync(join(SCRIPTS, name), "utf8");
-
-/** The list's lines that name a path, or none where no list is there. */
-function listed(): string[] {
-	if (!existsSync(LIST)) return [];
-	return readFileSync(LIST, "utf8")
-		.split("\n")
-		.filter((line) => line !== "" && !line.startsWith("#"));
-}
-
-/** `path` of the package as the repository's top names it. */
-function fromTop(path: string): string {
-	const folder = wordIn();
-	return folder === "" ? path : `${folder}/${path}`;
-}
 
 /** The words between `NAME=(` and its `)` in `text`, quotes taken off. */
 function array(text: string, name: string): string[] {
@@ -129,8 +108,7 @@ function namingMain(): string[] {
 	const names =
 		/\$\{?(?:main_id|asked_main|main|laying|began_on|MAIN_SHA)\b|main_index |\bmain=|origin\/main|origin main|refs\/heads\/main|archive "\$from"/;
 	const says = /^(?:say|echo|printf|fail|local out=|")/;
-	return readdirSync(SCRIPTS)
-		.filter((name) => name.endsWith(".sh"))
+	return shells()
 		.flatMap((name) =>
 			script(name)
 				.split("\n")
@@ -144,35 +122,18 @@ function namingMain(): string[] {
 		.sort();
 }
 
-/** The folder's shell scripts, by name. */
-const shells = (): string[] =>
-	readdirSync(SCRIPTS).filter((name) => name.endsWith(".sh"));
-
 /**
  * The programs a shell script of the folder runs from the folder it
- * lies in, which for a kept run is main's laid copy: one named behind
- * the script's own folder, however the script says that. One named
- * from the working folder is the head's own copy, run where the head
- * is checked out, and is no judge of main's.
+ * lies in, by every line of the scripts that is no comment.
  */
-function ranBeside(): string[] {
-	const beside =
-		/(?:\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)|\$here|\$gate)\/([\w-]+\.(?:ts|mts|mjs|js))\b/g;
-	return [
-		...new Set(
-			shells().flatMap((name) =>
-				script(name)
-					.split("\n")
-					.filter((line) => !line.trim().startsWith("#"))
-					.flatMap((line) =>
-						[...line.matchAll(beside)].map((found) => found[1]),
-					),
-			),
+const programs = (): string[] =>
+	ranBeside(
+		shells().flatMap((name) =>
+			script(name)
+				.split("\n")
+				.filter((line) => !line.trim().startsWith("#")),
 		),
-	]
-		.filter((name) => name !== undefined)
-		.sort();
-}
+	);
 
 /** The lines the list was last weighed against, as the file keeps them. */
 const weighed = (): string[] =>
@@ -191,8 +152,9 @@ const samples = (): string[] =>
 		"plugin.grit",
 		"lib/deep/plugin.grit",
 		...shells().map((name) => `scripts/${name}`),
-		...ranBeside().map((name) => `scripts/${name}`),
+		...programs().map((name) => `scripts/${name}`),
 		"scripts/judged-by-main.txt",
+		"scripts/lanes-decided-by-main.txt",
 	].map(fromTop);
 
 /**
@@ -214,21 +176,8 @@ describe("the list of what main's gate reads of main", () => {
 	let covered = new Set<string>();
 
 	beforeAll(async () => {
-		repo = await freshRepo("judged-by-main");
-		for (const path of [...samples(), ...others()]) {
-			mkdirSync(dirname(join(repo, path)), { recursive: true });
-			writeFileSync(join(repo, path), "held\n");
-		}
-		await git(repo, "add", "-A");
-		const lines = listed();
-		if (lines.length === 0) return;
-		const said = await git(
-			repo,
-			"ls-files",
-			"--",
-			...lines.map((line) => `:(top,glob)${line}`),
-		);
-		covered = new Set(said.split("\n"));
+		repo = await holding("judged-by-main", [...samples(), ...others()]);
+		covered = await LIST.namedIn(repo);
 	}, REAL_GIT_MS);
 
 	afterAll(() => {
@@ -236,12 +185,8 @@ describe("the list of what main's gate reads of main", () => {
 	});
 
 	it("holds a path, and every line names one under the package's folder", () => {
-		const lines = listed();
-
-		expect(lines.length, "the list holds no path").toBeGreaterThan(0);
-		expect(
-			lines.filter((line) => !line.startsWith(fromTop("")) || /\s/.test(line)),
-		).toEqual([]);
+		expect(LIST.lines().length, "the list holds no path").toBeGreaterThan(0);
+		expect(LIST.outside()).toEqual([]);
 	});
 
 	it("names every rule, list and helper merge-gate.sh takes from main", () => {
@@ -255,11 +200,11 @@ describe("the list of what main's gate reads of main", () => {
 	});
 
 	it("names each program a gate script runs from the folder it lies in", () => {
-		expect(ranBeside(), "what host-gate.sh walks main's tree by").toContain(
+		expect(programs(), "what host-gate.sh walks main's tree by").toContain(
 			"host-reach.ts",
 		);
 		expect(
-			ranBeside()
+			programs()
 				.map((name) => fromTop(`scripts/${name}`))
 				.filter((path) => !covered.has(path)),
 		).toEqual([]);
@@ -276,21 +221,9 @@ describe("the list of what main's gate reads of main", () => {
 	it(
 		"names with every line a file the package holds",
 		async () => {
-			const held = await freshRepo("judged-by-main-held");
+			const held = await holdingThePackage("judged-by-main-held");
 			try {
-				for (const file of packageFiles(ROOT)) {
-					const path = join(held, fromTop(file));
-					mkdirSync(dirname(path), { recursive: true });
-					writeFileSync(path, "");
-				}
-				await git(held, "add", "-A");
-				const naming: string[] = [];
-				for (const line of listed()) {
-					const said = await git(held, "ls-files", "--", `:(top,glob)${line}`);
-					if (said.trim() !== "") naming.push(line);
-				}
-
-				expect(naming).toEqual(listed());
+				expect(await LIST.namingNothingIn(held)).toEqual([]);
 			} finally {
 				disposeRepo(held);
 			}

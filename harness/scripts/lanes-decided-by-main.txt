@@ -1,0 +1,110 @@
+# The files of main that decide what a lane runs: which tests a
+# change reaches, which lane a test runs in, whether test:host is
+# owed, what a run over a join of main and a head runs, and which
+# lanes there are. One path a line from the repository's top, as git
+# reads a glob pathspec (`*` within a folder, `**` across folders),
+# written as judged-by-main.txt beside this is: a line opening with
+# `#` is a comment and a blank line is passed over.
+#
+# The rule. A pass names the main it was made against. Main moving a
+# judge after that pass began voids it only where the judge is named
+# here. Any other file judged-by-main.txt names may move under a pass
+# and the pass stands.
+#
+# Why these and no more. A head whose pass main has moved past is
+# weighed again by the merge line's run over what git makes of the
+# newer main and the head (hgate-run.sh told MERGED=1): lint, the
+# type check, knip, every test under tests/package and
+# tests/core/package and the load check, by that main's own copies
+# (merged-rules.sh). So what a judge off this list judges, Biome,
+# the counts and the rules that read the package whole, is judged
+# again by the newer judge, and a move of it leaves an older pass
+# short of nothing. That run runs no lane: not the tests the head's
+# change reaches, and no test:host. A move that has the newer main's
+# gate run more of those for the same change, or a lane more, is one
+# the older pass never met and nothing after it runs. Only such a
+# file stands here.
+#
+# Before this list a move of anything judged-by-main.txt names
+# voided every pass made before it. In the seven days to 18 December
+# 2026, 40 landings on main moved such a file, and 16 of them one
+# named here.
+#
+# A file is one path, so a move that changes only how a listed file
+# runs a lane (how many files at once, on which room, what it says)
+# voids as one that changes what it runs does. The two landings of
+# 18 December that had a run over a join run a host's tests on a
+# runtime, and the check's lanes run beside each other, each moved a
+# file named here, and would void by this list as they did by that
+# one. What picks the tests is told from what runs them only once
+# it lies in a file of its own.
+#
+# The list is main's copy, never a head's, and it names itself: a
+# landing that took a line off as it moved the file would otherwise
+# void nothing. Two reads of the harness's own ask it. The last gate
+# asks it before it writes a pass against the main the whole gate
+# began on, where main moved the package while the gates ran
+# (lanes_unmoved in gate-lists.sh). A kept run told a main to join
+# a head with asks it of origin's main since that main, and ends 96
+# where one of these moved (hgate-run.sh). Each says «judge moved
+# since: MAIN» where a judge off this list moved and the pass
+# stands: the last gate on a line of its own and in the pass, before
+# its last line, and the kept run in its result. The repository's
+# own gate (`merge-net ready`) holds a pass made against an older
+# main to the whole of judged-by-main.txt until it asks this list in
+# that one's place, so a pass these two let stand it may refuse.
+#
+# Its case, tests/package/code/the-gate-lists-what-decides-a-lane.test.ts,
+# holds the list to the scripts as they stand: every line names a
+# file the package holds and one judged-by-main.txt names, and every
+# script of the gate that starts tests, or the check that picks
+# them, is here or weighed and left off there, with why. It is a
+# guard against forgetting and no fence.
+#
+# Left off, each weighed. hgate-run.sh, the kept run's own program:
+# a run is laid with the copy of the main of its minute, what its
+# gate runs is the scripts' below, and what its run over a join is
+# given to run is the lists' below. merge-gate.sh, which runs
+# main's counting rules and no test a change reaches. The scripts
+# that say where and how a gate runs and what it writes: lent-check.sh,
+# gate-objects.sh, gate-lists.sh, gate-here.sh, gate-there.sh, gate-there-run.sh,
+# gate-room.sh, host-attach.sh and the rest of the folder's. The
+# rules, their lists, Biome's configs and host/generation, a number
+# a head that must raise it moves itself, so main raising it too is
+# a path both moved, which no run over a join lets by. And two files
+# that do decide a lane and that no gate reads of main by their
+# path: vitest.config.ts, which says which lane a test is in and
+# which files' change reaches every test, and package.json, which
+# says what each `pnpm` word runs. A gate runs the copy of the
+# checkout it judges, so main moving one reaches a head as any
+# change to the package does, at the join, and has never voided a
+# pass; main moved the first thirteen times in those seven days.
+# What a pass made before such a move didn't run, the net after the
+# landing does.
+
+# The check's lanes: which there are and what each is told to run
+# (gate-lanes.sh), whether the check runs for a change and against
+# which commit its tests are picked (lent-check-gate.sh), and the
+# tests a change reaches, the lane of vitest's each of the check's
+# lanes takes and the rules run whole (lent-check-run.sh).
+harness/scripts/gate-lanes.sh
+harness/scripts/lent-check-gate.sh
+harness/scripts/lent-check-run.sh
+
+# Whether test:host is owed: the paths a host runs, as host-gate.sh
+# names them, and the walk of main's tree for what a host's program
+# reaches past those (host-reach.ts).
+harness/scripts/host-gate.sh
+harness/scripts/host-reach.ts
+
+# What a run over a join of main and a head runs: the rules, the
+# paths both moved that it gives to the rules alone or to the tests
+# that reach them, and the host's tests among those, run again on
+# the hosts' runtime.
+harness/scripts/merged-rules.sh
+harness/scripts/related-host.sh
+harness/scripts/both-moved-by-rules.txt
+harness/scripts/both-moved-by-tests.txt
+
+# This list.
+harness/scripts/lanes-decided-by-main.txt

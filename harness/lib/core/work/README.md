@@ -116,7 +116,11 @@ one, has the remote asked for its trunk's tip (`trunk-held.ts`).
 Where the tree lacks that commit the trunk is fetched and
 `publish.ts` pushes once more, since such a hook may read the
 trunk's own merges as the branch's until the tree holds the tip. A
-checkout with a `fetches` rule is never fetched so. What the
+checkout with a `fetches` rule is never fetched so. A push its
+remote's host never took up, by refusing the connection or
+answering the first ask 502, 503 or 504, was sent nothing, so
+`publish.ts` makes it again up to four times over fifteen seconds
+(`unreached.ts`). What the
 checkout keeps of a published branch, its fetch refspec and its
 tracking ref, is `publish-tracking.ts`.
 

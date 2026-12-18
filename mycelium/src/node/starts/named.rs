@@ -36,6 +36,19 @@ impl Starts {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Starters(pub(super) Arc<BTreeMap<(String, String), String>>);
 
+/// A lane a cell sprouted, as the book's newest lines keep it
+/// ([`Starts::sprouted_by`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SproutedLane {
+    /// The machine its start landed on.
+    pub machine: String,
+    /// The hold it landed as there, the id its sprout was answered.
+    pub held: String,
+    /// The sessions that named that hold ([`Kept::session`]), by
+    /// which the lane is found where a carry moved it.
+    pub session: Vec<String>,
+}
+
 impl Starts {
     /// The lanes the cell `starter` sprouted from the hold `below`, as
     /// the book's newest lines say, each by its machine and its hold,
@@ -43,11 +56,13 @@ impl Starts {
     /// hold they name it the starter of ([`Self::starters`]), in
     /// whatever case its letters are, and keep as sprouted from that
     /// hold ([`Self::sprouted`]), on the machine the newest start held
-    /// so landed on ([`Self::landed_on`]). Read under one hold of the
-    /// book, so a cell with many starts costs its node one reading
-    /// of it, and what it is told is the book at one moment.
+    /// so landed on ([`Self::landed_on`]), with the sessions that
+    /// start's line keeps as naming its hold ([`Self::started`]).
+    /// Read under one hold of the book, so a cell with many starts
+    /// costs its node one reading of it, and what it is told is the
+    /// book at one moment.
     #[must_use]
-    pub fn sprouted_by(&self, starter: &str, below: &str) -> Vec<(String, String)> {
+    pub fn sprouted_by(&self, starter: &str, below: &str) -> Vec<SproutedLane> {
         let book = self.lock();
         let starters = self.starters_held(&book);
         let mut sprouted: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
@@ -58,7 +73,13 @@ impl Starts {
                 .or_insert_with(|| sprouted_on(&book, machine));
             let landed = book.newest_as(held).and_then(|one| one.machine.as_deref());
             if from.get(held).map(String::as_str) == Some(below) && landed == Some(machine) {
-                lanes.push((machine.to_owned(), held.to_owned()));
+                let start = book.newest_on(machine, held);
+                let start = start.filter(|one| one.refused.is_none());
+                lanes.push(SproutedLane {
+                    machine: machine.to_owned(),
+                    held: held.to_owned(),
+                    session: start.map(|one| one.session.clone()).unwrap_or_default(),
+                });
             }
         }
         lanes

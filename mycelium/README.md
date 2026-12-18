@@ -22,8 +22,9 @@ The harness mesh's messages and presence, carried between machines:
   `HYPH` with `mycelium rename`, on a machine no machine made, where
   no session lives on it: its record, scratch, ledger and marks there
   go by the new id at once, what its record says of the old id is
-  rewritten, each machine that shares it takes the rename at its
-  link's next look, and the old id finds it too.
+  rewritten but in the files a machine keeps under its own name, as
+  a day's journal is, each machine that shares it takes the rename
+  at its link's next look, and the old id finds it too.
 - A quest carried with `mycelium carry --to`
   goes to another machine with
   its sessions: each carries its work into the quest's handover and ends
