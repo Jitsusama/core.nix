@@ -35,7 +35,9 @@
 #   zone holding more than one answer does, while $LIST_EMPTY is set
 #   it lists none, as a filter read otherwise would, of the zone
 #   $LIST_UNANSWERED_IN names it answers 503, and of the zone
-#   $LIST_BODILESS_IN names 200 with no body. While $MOVED_AS_LISTED
+#   $LIST_BODILESS_IN names 200 with no body. A list asked while make's
+#   lock is held, which every make and start then waits on, leaves the
+#   file `list-asked-under-the-lock` beside the cloud. While $MOVED_AS_LISTED
 #   names two folders, the first is moved to the second as a list is
 #   asked, as a place another asker made just then lands. A list asked by a
 #   process holding a place's `starting` mark open, as one asked
@@ -234,6 +236,8 @@ for nth in "${!urls[@]}"; do
     for held in "/proc/$$/fd/"*; do
       [[ "$(readlink "${held}" 2>/dev/null)" != */starting ]] || : >"${beside}/list-held-a-mark"
     done
+    making=${outs[nth]%/.asked.*}/.making
+    [[ ! -e "${making}" ]] || flock -n "${making}" true 2>/dev/null || : >"${beside}/list-asked-under-the-lock"
     if [[ -n "${MOVED_AS_LISTED:-}" && -d "${MOVED_AS_LISTED%% *}" ]]; then
       mv "${MOVED_AS_LISTED%% *}" "${MOVED_AS_LISTED#* }"
     fi
