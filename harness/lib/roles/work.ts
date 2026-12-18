@@ -11,8 +11,8 @@
  * A table gives each role its candidates in order, each a provider, a
  * model id and an effort after a colon:
  *
- *     { "table": { "find": ["anthropic/claude-opus-5-5:high",
- *                           "openai/gpt-6.3-astra:high"] } }
+ *     { "table": { "find": ["openai/gpt-6.3-astra:high",
+ *                           "anthropic/claude-opus-5-5:high"] } }
  *
  * The first whose model the session can ask is taken. A role with no
  * candidate the session can ask, or one the table leaves out, resolves
