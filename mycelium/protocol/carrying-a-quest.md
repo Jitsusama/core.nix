@@ -564,6 +564,32 @@ in order and says each step:
    only shaped as an arrival runs nothing of its own there; a node
    takes a start for a carry's arrival only where it is these words
    exactly (The Socket).
+
+   An arrival that lands parked is nine words, each in its place,
+   and no other: `sh`, `-c`, the one line `exec pi-carry arrive "$1"
+   --from "$2" --session "$3" --by="$4" --why="$5" --parked`,
+   `pi-carry`, the hypha, this machine, the session's id, the
+   address of who ordered the carry and its reason. No first prompt
+   is among them, since no pi starts: `pi-carry arrive` lays the
+   session where it lands and names its hold's next start, and the
+   hold parks as it ends. Who ordered it and its reason are each
+   said, within what a session's own arrival may say as its reason,
+   and who is never the person, whose carry lands awake. A start of
+   those words that says either out of those bounds, one with a
+   word more or less, and one whose session is the hypha, whose own
+   trees no pi starts for either way, is no arrival: a node judges
+   it as any other start, and the end of a link between two
+   siblings refuses it as no carried session's arrival word for
+   word. It is asked under a name of its own, so it joins no
+   waking arrival of the same session. Everywhere an arrival a
+   carry was ordered for is judged, by who it says ordered it and
+   why, a parked one is judged the same. A launcher that reads an
+   arrival's words by their place reads these nine so too, and runs
+   `pi-carry arrive` with `--parked` where its sessions begin; a
+   machine says its launcher does by declaring `lands_parked` (The
+   Socket), and is sent no such start where it doesn't, nor where
+   the end of its link didn't say `lands_parked` in its hello (A
+   Link): its session's arrival wakes, as above.
 5. `close`: the sessions here are seen to end.
 6. `answer`: each session started is seen to run on the machine, its
    own record there reading `busy` or `idle`, since a start that landed

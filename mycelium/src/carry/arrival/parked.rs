@@ -9,31 +9,113 @@
 //! arrival does, each a word of the start and never part of the
 //! script, so every judging of an ordered arrival reads it the same.
 
-use super::super::{Done, Ordered, OrderedArrival};
+use super::super::{
+    Arrives, BY_THE_PERSON, Done, Ordered, OrderedArrival, PI_CARRY, ordered_arrival,
+    sessions_why_holds,
+};
+use super::{arrival_name, arriving};
 use crate::wire::Start;
 
-/// A stand-in that builds none, so the cases below fail until the
-/// start is built.
+/// The script a parked arrival's start runs, whole: `pi-carry arrive`
+/// in the shell's own place, so the hold's program ends as it does,
+/// told the hypha, the machine left and the session as a waking
+/// arrival tells them, then who ordered the carry and why, each
+/// joined to its flag so a reason opening with a dash isn't read as
+/// an option, and that it lands parked. One constant, so the builder
+/// and the reader can't differ by a letter.
+const SCRIPT: &str =
+    r#"exec pi-carry arrive "$1" --from "$2" --session "$3" --by="$4" --why="$5" --parked"#;
+
+/// Whether `by` and `why` may ride a parked arrival as who ordered
+/// its carry and why: each said, and within what a session's own
+/// arrival may say as its reason ([`sessions_why_holds`]), since
+/// both go to what runs; and `by` never the person, whose carry
+/// lands awake.
+fn rides(by: &str, why: &str) -> bool {
+    let said = |word: &str| !word.is_empty() && sessions_why_holds(word);
+    said(by) && said(why) && !by.eq_ignore_ascii_case(BY_THE_PERSON)
+}
+
+/// The start that lands `one` parked on `to`, carried from `from` by
+/// the order `ordered`: what [`arriving`] says of an ordered
+/// arrival's start, but for its command, which runs `pi-carry
+/// arrive` alone ([`SCRIPT`]) and tells pi nothing first, and the
+/// name it is asked under, its own, so it joins no waking arrival
+/// of the same session. None where the shape can't say it: the
+/// hypha's own trees, which no pi starts for either way, or an
+/// order whose who or why wouldn't be read back ([`parked_arrival`]),
+/// the person's among them; its caller asks the waking arrival.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the node a session leaves asks it")
+)]
 pub(crate) fn parked_arriving(
-    _quest: &str,
-    _from: &str,
-    _to: &str,
-    _one: &Done,
-    _ordered: &Ordered,
+    quest: &str,
+    from: &str,
+    to: &str,
+    one: &Done,
+    ordered: &Ordered,
 ) -> Option<Start> {
-    None
+    if one.session == quest || !rides(&ordered.by, &ordered.why) {
+        return None;
+    }
+    let mut start = arriving(quest, from, to, one, Some(ordered));
+    start.command = [
+        "sh",
+        "-c",
+        SCRIPT,
+        PI_CARRY,
+        quest,
+        from,
+        &one.session,
+        &ordered.by,
+        &ordered.why,
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    start.once = Some(arrival_name(quest, to, one, true));
+    Some(start)
 }
 
-/// A stand-in that reads none, so the cases below fail until the
-/// shape is read.
-pub(crate) fn parked_arrival(_command: &[String]) -> Option<OrderedArrival<'_>> {
-    None
+/// The parked arrival `command` starts, where it is word for word
+/// what [`parked_arriving`] gives a start and nothing more, so no
+/// other work hides behind one, with who it says ordered it and why;
+/// or none, as for a shape that says neither, says either out of
+/// bounds ([`rides`]) or names the hypha's own trees. Its words
+/// prove nothing of who ordered it: its caller holds them to the
+/// carry it kept, as it holds an ordered arrival's.
+pub(crate) fn parked_arrival(command: &[String]) -> Option<OrderedArrival<'_>> {
+    let [sh, c, script, name, quest, from, session, by, why] = command else {
+        return None;
+    };
+    let exact = sh == "sh"
+        && c == "-c"
+        && script == SCRIPT
+        && name == PI_CARRY
+        && session != quest
+        && rides(by, why);
+    exact.then_some(OrderedArrival {
+        arrives: Arrives {
+            quest,
+            from,
+            session,
+        },
+        by,
+        why,
+    })
 }
 
-/// A stand-in that reads a waking arrival alone, so the cases below
-/// fail until it reads a parked one too.
+/// The arrival a carry was ordered for that `command` starts, waking
+/// ([`ordered_arrival`]) or parked ([`parked_arrival`]), read word
+/// for word either way; or none.
 pub(crate) fn arrives_ordered(command: &[String]) -> Option<OrderedArrival<'_>> {
-    super::super::ordered_arrival(command)
+    ordered_arrival(command).or_else(|| parked_arrival(command))
+}
+
+/// Whether `script` opens as a parked arrival's does: `pi-carry
+/// arrive` in the shell's own place.
+pub(in crate::carry) fn opens(script: &str) -> bool {
+    script.starts_with("exec pi-carry arrive ")
 }
 
 #[cfg(test)]
@@ -171,7 +253,7 @@ mod tests {
         );
     }
 
-    // DRKJME's term of 18 December 2026: only a carry software
+    // Only a carry software
     // ordered lands parked, so a shape that says no orderer, or the
     // person, or a reason that is none, is no parked arrival, and
     // none is built for such an order. Nor is one a word longer, a
@@ -298,7 +380,7 @@ mod tests {
         told_by_its_maker(&told, asked, "skiff", now).map(str::to_owned)
     }
 
-    // KP0L6A's term of 18 December 2026: a sibling's end judges a
+    // A sibling's end judges a
     // parked arrival as the ordered arrival it says it is, by who and
     // why, and none loosens: held to its maker's told carry by both
     // words, let as a session's own only by a cell's address or the
