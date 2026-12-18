@@ -5,7 +5,11 @@
 //! carry's, which is exactly what it slept, so no case here is held
 //! to a clock. What ends a look sooner, a done file or a refusal
 //! landing in the handover, is read from what the looks keep of how
-//! each one's sleep ended.
+//! each one's sleep ended. The kernel tells of a file's close only as
+//! the last to hold the file lets go, and a program started beside
+//! its writer holds it until it begins: so no case here counts on a
+//! close being told by any one look, nor on none being told once a
+//! done file or a refusal was written.
 
 use std::fs;
 use std::path::Path;
@@ -30,6 +34,20 @@ fn look(hands: &mut Through) -> Duration {
     let before = hands.until;
     assert!(hold_wait(hands), "a look within the wait");
     hands.until - before
+}
+
+/// Looks of `hands` until one's sleep is ended by what landed, and
+/// what ended each, in order. Word of a close comes as the last to
+/// hold its file lets go, so no one look is held to hear it: half a
+/// minute of looks that hear nothing say none is told.
+fn looks_until_landed(hands: &mut Through) -> Vec<Woke> {
+    let by = Instant::now() + Duration::from_secs(30);
+    let mut ended = Vec::new();
+    while ended.last() != Some(&Woke::Landed) && Instant::now() < by {
+        look(hands);
+        ended.extend(woke());
+    }
+    ended
 }
 
 /// Lands the file `named`, holding `text`, in the handover `at` as
@@ -98,7 +116,9 @@ mod woken {
     use std::fs;
     use std::time::Duration;
 
-    use super::{LOOK_EVERY, Woke, carried, carries, hands_at, lands, linked, look, woke};
+    use super::{
+        LOOK_EVERY, Woke, carried, carries, hands_at, lands, linked, look, looks_until_landed, woke,
+    };
 
     // A session takes seconds to write its handover, so its done file
     // lands once its carry's looks stand as far apart as they come:
@@ -154,11 +174,12 @@ mod woken {
         look(&mut hands);
         assert_eq!(woke(), [Woke::Landed], "a refusal ends one");
         fs::write(at.join("s-two.done.json"), r#"{"session": "s-two"}"#).expect("written");
-        look(&mut hands);
+        let ended = looks_until_landed(&mut hands);
         assert_eq!(
-            woke(),
-            [Woke::Landed],
-            "and so does a done file written where it stands, once it is closed"
+            ended.last(),
+            Some(&Woke::Landed),
+            "and so does a done file written where it stands, once it is closed and \
+             the last to hold it has let go: {ended:?}"
         );
     }
 
@@ -182,7 +203,8 @@ mod woken {
     // A handover is made as the first session carries into it, which
     // may be after its carry's hands are: the watch is laid at the
     // first look that finds the folder, and tells nothing of what
-    // landed before it.
+    // landed before it. Word of that done file's close may yet come
+    // to it, and end the look after sooner than its own time would.
     #[test]
     fn a_watch_laid_late_is_followed_by_a_look_at_once() {
         let (_dir, at, mut hands) = hands_at("QEST-20261218-WOKEN4");
@@ -202,10 +224,21 @@ mod woken {
             ["s-one"],
             "so what landed ahead of the watch is read at once"
         );
+        let (slept, ended) = (look(&mut hands), woke());
+        let due = 4 * Duration::from_millis(50);
+        assert!(
+            slept <= due,
+            "and the look after it comes no later for it: {slept:?}"
+        );
+        assert!(
+            slept == due || ended == [Woke::Landed],
+            "nor sooner, but where word of the done file's close ends it: {slept:?}, \
+             ended by {ended:?}"
+        );
         assert_eq!(
-            look(&mut hands),
-            4 * Duration::from_millis(50),
-            "and the look after it comes no later for it"
+            carried(&mut hands),
+            ["s-one"],
+            "and a look so ended finds nothing new"
         );
         let said = crate::lines::said_holding("a watch couldn't be laid");
         assert!(
