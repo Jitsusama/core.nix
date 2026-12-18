@@ -59,6 +59,22 @@ QtObject {
             Object.keys(Drawings.poses).filter(name => !packed.test(name)
                 && /[%&~;:]/.test(Drawings.poses[name].join(""))),
             []);
+        // His bag is one drawing (Joel, 2026-12-17 23:10Z: "Even his bag changes sizes
+        // when it is on or off him"): wherever its canvas shows, across his back, behind
+        // him or laid, it's the laid bag's own pixels, moved and never redrawn, so no
+        // drawing of him can hold a smaller bag or a bigger one.
+        const laid = Drawings.poses.mailbag;
+        const canvas = drawing => drawing.flatMap((row, y) => Array.from(row)
+            .map((cell, x) => ({ x, y, cell })).filter(at => /[%&]/.test(at.cell)));
+        const moves = Array.from({ length: square * 17 },
+            (_, at) => ({ across: at % 17 - 8, down: -Math.floor(at / 17) }));
+        const itsOwn = cells => moves.some(by => cells.every(at =>
+            (laid[at.y - by.down] ?? "")[at.x - by.across] === at.cell));
+        const bagged = Object.keys(Drawings.poses)
+            .filter(name => /[%&]/.test(Drawings.poses[name].join("")));
+        expect("his bag is the laid bag's own pixels wherever he has it",
+            [bagged.length > 60, bagged.filter(name => !itsOwn(canvas(Drawings.poses[name])))],
+            [true, []]);
     }
 
     // Her face, wherever she faces him with her mouth shut (Joel,
