@@ -38,6 +38,8 @@
 #   a session of its own, so ending a call's process group leaves the
 #   tunnel every other call shares, and in a user scope of its own where
 #   systemd makes one, so ending the unit that dialled it leaves it too.
+#   A master whose own dial fails ends the call there, never dialling
+#   alone a second tunnel to a machine the first found silent.
 # - A run opens for the person on any VM, an agent's included, and
 #   otherwise only for the asker the VM was made for, said exactly as
 #   then; a place keeping no asker opens for the person alone, and each
@@ -528,6 +530,22 @@ if [[ -s "${unshared}" ]]; then
 fi
 [[ "$(cat "${socket}")" = master ]] ||
   fail "a link left a dead master's socket where a master should answer"
+# A master whose own dial brings no greeting, as from a machine whose
+# sshd doesn't listen yet, ends the call there, failing as ssh does: a
+# call dialled alone after it opened a second tunnel to the same silent
+# machine, which failed as the first did in as long again (20JEF4
+# 47096f1e; home's tunnels of 18 December). A link after it starts a
+# master again.
+rm -f "${socket}"
+: >"${ASKED}"
+linked=0
+STAND_IN_MASTER_SILENT=1 "${provider}" link --realm work "${place}" </dev/null 2>/dev/null || linked=$?
+[[ "${linked}" = 255 ]] || fail "a link whose master brought no greeting ended ${linked}, not 255"
+[[ "$(grep -c "^ssh-master	" "${ASKED}")" = 1 ]] ||
+  fail "a link whose master brought no greeting didn't dial that master once"
+! grep -q "^ssh	" "${ASKED}" || fail "a link whose master brought no greeting dialled again alone"
+"${provider}" link --realm work "${place}" </dev/null || fail "a link after a master's silent dial failed"
+[[ "$(cat "${socket}")" = master ]] || fail "a link after a master's silent dial started no master"
 # A master answering no check whose process still holds its socket
 # bound, as a loaded laptop's check reads a live one, keeps its socket:
 # the link dials alone beside it, and no master is started over it
