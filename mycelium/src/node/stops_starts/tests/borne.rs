@@ -97,6 +97,21 @@ fn a_way_of_its_own_links_file_is_followed_only_where_roots_file_bears_it_out() 
     }
 }
 
+// A machine the node started by a mark is one root's file doesn't
+// name, and its line stays in the node's own links file for as
+// long as a line of root's file names a mark, so its way is
+// followed for as long: under a note that names a machine, to
+// whatever place it leads, beside a way root's file bears out.
+#[test]
+fn a_way_to_a_machine_roots_file_doesnt_name_is_followed_while_it_names_a_mark() {
+    let said = "# gull 100\np:gull-vm\n# osprey 100\np:osprey-vm\n";
+    assert_eq!(
+        borne_by(said, &armed(), true),
+        (said.to_owned(), places(&[])),
+        "gull is named by no line of root's file, which names a mark"
+    );
+}
+
 // Discovery reads the node's own file through that: the file
 // named `started` in a folder named `stops-and-starts`. A test
 // can lay no arming file root owns, so none of its ways is
