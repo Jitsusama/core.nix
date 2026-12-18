@@ -96,7 +96,7 @@ const REMOTE =
 const RULE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/u;
 
 /** The shape in words, as every sentence about it says. */
-const PUBLIC_COMMITS_RULE = `an object holding remotes, a list of at most ${MOST_REMOTES} remotes, each a host in lower case and a path with no scheme, user or ".git", one ending in "/" naming every repository under it, and refuse, a list of at most ${MOST_RULES} rules, no two of one name, each holding rule, a name of at most 40 lower-case letters, digits and hyphens, and text, path or both, each a JavaScript regular expression of at most ${MOST_PATTERN} characters, and, where its case is not to tell, anyCase set true`;
+const PUBLIC_COMMITS_RULE = `an object holding remotes, a list of at most ${MOST_REMOTES} remotes, each a host in lower case and a path with no scheme or user, a ".git" at its end dropped, one ending in "/" naming every repository under it, and refuse, a list of at most ${MOST_RULES} rules, no two of one name, each holding rule, a name of at most 40 lower-case letters, digits and hyphens, and text, path or both, each a JavaScript regular expression of at most ${MOST_PATTERN} characters, and, where its case is not to tell, anyCase set true`;
 
 /** The keys a rule holds. */
 const RULE_KEYS = ["rule", "text", "path", "anyCase"];

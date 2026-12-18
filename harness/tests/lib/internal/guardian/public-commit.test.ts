@@ -6,8 +6,8 @@
  * public remote is never read.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Exec, spawnExec } from "../../../../lib/core/exec/index.ts";
 import {
@@ -106,6 +106,22 @@ describe("the lines a diff adds", () => {
 	});
 });
 
+describe("the lines a diff adds, of a file whose lines end in a carriage return", () => {
+	it("are each read without it", () => {
+		const diff = [
+			"diff --git a/notes.md b/notes.md",
+			"--- a/notes.md",
+			"+++ b/notes.md",
+			"@@ -1,0 +2 @@",
+			"+second\r",
+		].join("\n");
+
+		expect(addedLines(diff)).toEqual([
+			{ path: "notes.md", line: 2, text: "second" },
+		]);
+	});
+});
+
 describe("a commit read against the machine's list", () => {
 	it("asks git nothing on a machine that tells no list", async () => {
 		lay("deploy/wharf.yml", "host: wiki.tideline.inner.example\n");
@@ -168,18 +184,138 @@ describe("a commit read against the machine's list", () => {
 		});
 	});
 
-	it("goes unread, and says so, where git can't say what it takes", async () => {
+	it.each([
+		[
+			"what is staged",
+			(args: string[]) => args.includes("diff") && args.includes("--cached"),
+			"`git diff --name-only -z --diff-filter=d --cached` ended 128",
+		],
+		[
+			"what is changed and not staged",
+			(args: string[]) => args.includes("diff") && !args.includes("--cached"),
+			"`git diff --name-only -z --diff-filter=d` ended 128",
+		],
+		[
+			"which files it doesn't track",
+			(args: string[]) => args.includes("ls-files"),
+			"`git ls-files --others --exclude-standard -z` ended 128",
+		],
+		[
+			"where the tree's top is",
+			(args: string[]) => args.includes("rev-parse"),
+			"`git rev-parse --show-toplevel` ended 128",
+		],
+	])(
+		"is refused, naming the read that failed, where git can't say %s",
+		async (_what, fails, named) => {
+			const real = exec;
+			exec = (command, args) =>
+				fails(args)
+					? Promise.resolve({ code: 128, stdout: "", stderr: "fatal" })
+					: real(command, args);
+
+			const words = await refused(CLEAN, []);
+
+			expect(words).toContain(
+				`This machine refuses the commit in ${repo}: it is bound for a public remote, quay.example/tideline/skiff, and can't be read`,
+			);
+			expect(words).toContain(named);
+			expect(words).toContain("commit again");
+		},
+	);
+
+	it("is refused where git can't say which remotes its folder pushes to, and not where the folder is no repository", async () => {
 		const real = exec;
 		exec = (command, args) =>
-			args.includes("diff")
-				? Promise.resolve({ code: 128, stdout: "", stderr: "fatal" })
+			args.includes("remote")
+				? Promise.resolve({ code: 1, stdout: "", stderr: "" })
 				: real(command, args);
+		expect(await refused(CLEAN)).toContain("`git remote -v` ended 1");
 
-		expect(await said("docs: see wiki.tideline.inner.example")).toEqual({
-			unread: expect.stringMatching(
-				/^Git didn't say what the commit in .* takes, so it was not read .* as quay\.example\/tideline\/skiff is\./u,
-			),
+		exec = real;
+		const bare = join(dirname(repo), `${basename(repo)}-no-repository`);
+		mkdirSync(bare);
+		try {
+			expect(
+				await publicCommitObjection(exec, { dir: bare, message: CLEAN }, TOLD),
+			).toBeUndefined();
+		} finally {
+			rmSync(bare, { recursive: true, force: true });
+		}
+	});
+
+	it("is refused where no folder stands at the one it is written to run in, as one written with a variable or a tilde", async () => {
+		for (const written of ["~/skiff", "$SKIFF"]) {
+			const dir = join(repo, written);
+			const objection = await publicCommitObjection(
+				exec,
+				{ dir, message: CLEAN },
+				TOLD,
+			);
+
+			expect(objection, written).toEqual({
+				refusal: expect.stringContaining(`finds no folder at ${dir}`),
+			});
+		}
+	});
+
+	it("is read where the list writes its remote with .git", async () => {
+		const told = settledList({
+			...MADE_UP_LIST,
+			remotes: ["quay.example/tideline/skiff.git"],
 		});
+
+		const objection = await publicCommitObjection(
+			exec,
+			{ dir: repo, message: "docs: see wiki.tideline.inner.example" },
+			told,
+		);
+
+		expect(objection).toEqual({
+			refusal: expect.stringContaining("line 1 of the message"),
+		});
+	});
+
+	it("reads a line that ends in a carriage return without it, in its message, a staged file and an untracked one", async () => {
+		const told = settledList({
+			...MADE_UP_LIST,
+			refuse: [{ rule: "ends-inner", text: "inner\\.example$" }],
+		});
+		lay("staged.md", "first\r\nsee tideline.inner.example\r\n");
+		await git(repo, "add", "-A");
+		lay("loose.md", "see tideline.inner.example\r\n");
+
+		const objection = await publicCommitObjection(
+			exec,
+			{
+				dir: repo,
+				message: "docs: x\r\n\r\nsee tideline.inner.example\r\n",
+				stages: [],
+			},
+			told,
+		);
+		const words = objection && "refusal" in objection ? objection.refusal : "";
+
+		expect(words).toContain("- line 3 of the message, by the rule ends-inner");
+		expect(words).toContain("- staged.md line 2, by the rule ends-inner");
+		expect(words).toContain("- loose.md line 1, by the rule ends-inner");
+	});
+
+	it("reads an untracked file's lines only where it is a file of text within a mebibyte, and never through a link", async () => {
+		const named = "see wiki.tideline.inner.example\n";
+		const outside = join(dirname(repo), `${basename(repo)}-outside.md`);
+		writeFileSync(outside, named);
+		symlinkSync(outside, join(repo, "linked.md"));
+		lay("large.md", `${"x".repeat(1024 * 1024)}\n${named}`);
+		lay("packed.bin", `\0${named}`);
+		try {
+			expect(await refused(CLEAN, [])).toBeUndefined();
+
+			lay("small.md", named);
+			expect(await refused(CLEAN, [])).toContain("- small.md line 1,");
+		} finally {
+			rmSync(outside, { force: true });
+		}
 	});
 
 	it("goes through where it holds nothing the list names", async () => {

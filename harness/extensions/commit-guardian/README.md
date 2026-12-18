@@ -20,8 +20,10 @@ Before that, three guards read the commit:
   adds, and for the paths it adds or changes. A match refuses the
   commit, naming the rule and the line or path, since after a push
   it is mended only by rewording commits already signed. A commit
-  that stages as it is made has every change in the tree read. No
-  mode lifts it; a machine that tells no list never has it fire,
+  that stages as it is made has every change in the tree read, and
+  every commit a call makes is read. A read git refuses, or a
+  folder that isn't there, refuses the commit too, naming the read:
+  a commit half read is not made. No mode lifts it; a machine that tells no list never has it fire,
   and `work record` asks the same reading.
   `lib/internal/workplace/public-commits.ts` has the list's shape.
 - `commit-verification` asks the verification workflow, at the

@@ -100,10 +100,30 @@ describe("the changes a commit stages as it is made", () => {
 			"git add -A && git commit -m 'docs: x'",
 			"make notes; git commit -m 'docs: x'",
 			"git commit -m 'docs: x' README.md",
+			"git commit --pathspec-from-file=listed -m 'docs: x'",
 			"git commit --author 'A <a@quay.example>' -m 'docs: x'",
 		]) {
 			expect(commitStages(command), command).toEqual([]);
 		}
+	});
+});
+
+describe("a call that makes more than one commit", () => {
+	it("has each read: a later one's message, in a later one's folder", async () => {
+		const words = await refused(
+			`git -C ${home} commit --allow-empty -m 'docs: one'; git -C ${repo} commit --allow-empty -m 'docs: two' -m 'See wiki.tideline.inner.example for it.'`,
+		);
+
+		expect(words).toContain(`This machine refuses the commit in ${repo}:`);
+		expect(words).toContain("- line 3 of the message, by the rule inner-host");
+	});
+
+	it("has a later one read where the first carries no message to read", async () => {
+		const words = await refused(
+			`git -C ${repo} commit --allow-empty --fixup HEAD && git -C ${repo} commit --allow-empty -m 'docs: see wiki.tideline.inner.example'`,
+		);
+
+		expect(words).toContain("- line 1 of the message, by the rule inner-host");
 	});
 });
 
@@ -119,7 +139,7 @@ describe("a shell commit bound for a public remote", () => {
 		);
 
 		expect(words).toContain("- line 3 of the message, by the rule inner-host");
-		expect(words).not.toContain("send the same call again");
+		expect(words).not.toContain("the same call again");
 		expect(seen).toContainEqual(
 			expect.objectContaining({ guard: "public-commit", kind: "refused" }),
 		);

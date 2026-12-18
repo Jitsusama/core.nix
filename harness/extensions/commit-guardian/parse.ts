@@ -10,6 +10,7 @@ import { tokenize } from "../../lib/command/tokenize.ts";
 import {
 	commitCwd,
 	findGitCommand,
+	gitSubcommandWord,
 	isGitCommitCommand,
 } from "../../lib/core/internal/guardian/commit-shell.ts";
 import { unquote } from "../../lib/shell/index.ts";
@@ -23,6 +24,25 @@ export { extractMessage } from "../../lib/core/internal/guardian/commit-shell.ts
  */
 export function isCommitCommand(command: string): boolean {
 	return isGitCommitCommand(command);
+}
+
+/**
+ * A call once for each commit it makes, in their order: the call as
+ * written, then the call with each commit before the one meant turned
+ * to `git status`, a word of the same length, so every reader here,
+ * which reads a call's first commit, reads that one with each word
+ * where it stood.
+ */
+export function eachCommit(command: string): string[] {
+	const each: string[] = [];
+	let rest = command;
+	for (;;) {
+		const commit = findGitCommand(tokenize(rest), "commit");
+		const word = commit && gitSubcommandWord(commit);
+		if (!word) return each;
+		each.push(rest);
+		rest = `${rest.slice(0, word.span.start)}status${rest.slice(word.span.end)}`;
+	}
 }
 
 /** A commit's flag whose next word is its value: a message or its file. */
@@ -50,6 +70,8 @@ export function commitStages(command: string): readonly string[] | undefined {
 		const word = argv[i] ?? "";
 		if (!word.startsWith("-") || word === "--") return [];
 		if (word === "--all" || STAGES_ALL.test(word)) return [];
+		// Paths named in a file are paths named: which, this doesn't read.
+		if (word.startsWith("--pathspec-from-file")) return [];
 		if (TAKES_NEXT.test(word)) i++;
 	}
 	return undefined;

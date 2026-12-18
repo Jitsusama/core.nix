@@ -33,7 +33,10 @@ import {
 	type GuardianResult,
 } from "../../lib/guardian/types.ts";
 import { GUARDS } from "../../lib/internal/guardian/guards.ts";
-import { publicCommitObjection } from "../../lib/internal/guardian/public-commit.ts";
+import {
+	type CommitToRead,
+	publicCommitObjection,
+} from "../../lib/internal/guardian/public-commit.ts";
 import { sessionGateDeps } from "../../lib/internal/guardian/session-deps.ts";
 import { drawsNothing } from "../../lib/internal/session/no-screen.ts";
 import { currentVerificationFailure } from "../../lib/internal/verification/signal.ts";
@@ -41,6 +44,7 @@ import { toldPublicCommits } from "../../lib/internal/workplace/public-commits.t
 import {
 	commitDirectory,
 	commitStages,
+	eachCommit,
 	extractMessage,
 	isCommitCommand,
 } from "./parse.ts";
@@ -66,6 +70,13 @@ interface CommitParsed {
 	 * what it takes, and nothing else is reviewed of it.
 	 */
 	unsaid?: boolean;
+	/**
+	 * The commits its call makes after it, on a machine whose config
+	 * tells a list for commits bound for a public remote: each is read
+	 * against the list as this one is, and nothing else of them is
+	 * reviewed, as nothing was before.
+	 */
+	later?: readonly CommitToRead[];
 }
 
 /**
@@ -104,14 +115,34 @@ export function createCommitGuardian(
 			// machine told a list for commits bound for a public remote:
 			// what such a commit takes is read whatever words it carries.
 			const unsaid = !message && !isAmend;
-			if (unsaid) {
+			const after = eachCommit(command).slice(1);
+			let later: CommitToRead[] = [];
+			if (unsaid || after.length > 0) {
 				const told = toldPublicCommits();
-				if (told.value === undefined && told.unread === undefined) return null;
+				const tells = told.value !== undefined || told.unread !== undefined;
+				if (unsaid && !tells) return null;
+				if (tells) {
+					later = after.map((call) => {
+						const at = commitDirectory(call, base);
+						const takes = commitStages(call);
+						const words = extractMessage(
+							call,
+							(path, shellBase) => readCommitFile(path, at ?? shellBase),
+							base,
+						);
+						return {
+							dir: at,
+							message: words ?? "",
+							...(takes ? { stages: takes } : {}),
+						};
+					});
+				}
 			}
 			return {
 				message: message ?? "",
 				isAmend,
 				...(unsaid ? { unsaid } : {}),
+				...(later.length > 0 ? { later } : {}),
 				...(dir ? { dir } : {}),
 				...(stages ? { stages } : {}),
 			};
@@ -127,27 +158,30 @@ export function createCommitGuardian(
 			// mended here by rewording, and after a push only by rewording
 			// commits already signed. A machine that tells no list asks git
 			// nothing. A list that can't be read holds no commit: the
-			// commit's result says it went unread.
-			const bound = await publicCommitObjection(
-				spawnExec({
-					timeoutMs: COMMIT_READ_MS,
-					...(ctx.signal ? { signal: ctx.signal } : {}),
-				}),
-				{
-					dir: parsed.dir,
-					message: parsed.message,
-					...(parsed.stages ? { stages: parsed.stages } : {}),
-				},
-			);
-			if (bound && "refusal" in bound) {
-				const refused = refusalUnder(
-					GUARDS.publicCommit.name,
-					{ block: true as const, reason: bound.refusal },
-					"Commit bound for a public remote",
-				);
-				if (refused) return refused;
+			// commit's result says it went unread. Every commit the call
+			// makes is read, each in its own folder with its own words.
+			const exec = spawnExec({
+				timeoutMs: COMMIT_READ_MS,
+				...(ctx.signal ? { signal: ctx.signal } : {}),
+			});
+			const first: CommitToRead = {
+				dir: parsed.dir,
+				message: parsed.message,
+				...(parsed.stages ? { stages: parsed.stages } : {}),
+			};
+			let unread: string | undefined;
+			for (const commit of [first, ...(parsed.later ?? [])]) {
+				const bound = await publicCommitObjection(exec, commit);
+				if (bound && "refusal" in bound) {
+					const refused = refusalUnder(
+						GUARDS.publicCommit.name,
+						{ block: true as const, reason: bound.refusal },
+						"Commit bound for a public remote",
+					);
+					if (refused) return refused;
+				}
+				if (bound && "unread" in bound) unread ??= bound.unread;
 			}
-			const unread = bound && "unread" in bound ? bound.unread : undefined;
 			if (parsed.unsaid) {
 				if (unread) saying.set(parsed, () => unread);
 				return ALLOW;
