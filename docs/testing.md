@@ -742,7 +742,21 @@ Each test asks for what it needs, a window or a notice, as a fixture, so it
 runs alone. Each run has its own short runtime folder, since the
 driver keeps its network switch's socket and the machines' state under
 `XDG_RUNTIME_DIR`, so two runs at once don't collide; the folder has to be
-short, as a socket's path can't pass 108 bytes. The pictures land in the
+short, as a socket's path can't pass 108 bytes. Outside a Nix build that
+folder is on a disk, `run.` and eight letters in `~/.cache/run-subtests`
+(`XDG_CACHE_HOME`'s), never in the person's own runtime folder: that one is
+memory, and a machine's disks are 3 to 10 GB each. Where the cache folder
+is too long or itself memory it is `/var/tmp/run-subtests-<uid>`, and
+where that is memory too nothing runs (exit 73). A run that begins there
+removes each folder a run left that ended without removing its own, as one
+killed does, told by a lock no live run holds; says what each check's
+machines kept with `-K` take and when they were last written, and removes
+those nothing has written for seven days (each in `vm.` and a digest of
+the check's name, so it is as short as a run's, with the name in its file
+`check`); and boots
+no machine with under 30 GB free on that disk (exit 75), though it still
+lists. Inside a build, as `--there` makes, the folder is the build's own.
+The pictures land in the
 folder it prints. A break is watched failing this way too, never by
 copying the tree and running the whole test.
 

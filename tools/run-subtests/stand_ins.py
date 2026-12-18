@@ -9,11 +9,12 @@ it's a program rather than a module; conftest.py loads it.
 
 import json
 import os
+import shutil
 import sys
 from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     import pytest
@@ -35,19 +36,36 @@ else:
 """
 
 # A stand-in for a check's driver: it notes the script it was handed, the
-# options pytest would read, which go with the run's folder, and how it was
-# run. Asked for a listing, it lists two tests as pytest's quiet listing
-# does, past a warning and a byte no text reads, or as -v lists them when
-# told; and it fails as told.
+# options pytest would read, which go with the run's folder, the runtime
+# folder it was given, whether it was handed that folder's lock open, and
+# how it was run. Asked for a listing, it lists two
+# tests as pytest's quiet listing does, past a warning and a byte no text
+# reads, or as -v lists them when told; and it fails as told.
 DRIVER = """
 import json, os, sys
 script = open(sys.argv[sys.argv.index("--test-script") + 1]).read()
+def opened(path):
+    try:
+        lock = os.stat(path)
+    except OSError:
+        return False
+    for fd in range(3, 64):
+        try:
+            found = os.fstat(fd)
+        except OSError:
+            continue
+        if (found.st_dev, found.st_ino) == (lock.st_dev, lock.st_ino):
+            return True
+    return False
 with open(os.environ["STAND_IN_RAN"], "w") as ran:
     json.dump({
         "script": script,
         "pytest": os.environ.get("PYTEST_ADDOPTS"),
         "unbuffered": os.environ.get("PYTHONUNBUFFERED"),
         "interactive": "--interactive" in sys.argv,
+        "keeps": "--keep-machine-state" in sys.argv,
+        "runtime": os.environ.get("XDG_RUNTIME_DIR"),
+        "holds": opened(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "lock")),
     }, ran)
 if "--collect-only" in os.environ.get("PYTEST_ADDOPTS", ""):
     if os.environ.get("STAND_IN_LISTS_VERBOSE"):
@@ -132,9 +150,22 @@ class Tool(Protocol):
     def nix_string(self, text: str) -> str:
         """Write text as a Nix string."""
 
+    # Where the tool reads the mounts, and the folder it lays runs under when
+    # the cache folder can't hold them, each put in a test's own folder.
+    MOUNTS: Path
+    ELSEWHERE: Path
+
     @property
     def USAGE(self) -> int:  # noqa: N802 the module's constant, read through the protocol
         """What a run asked for wrongly is refused with."""
+
+    @property
+    def NOWHERE(self) -> int:  # noqa: N802 the module's constant, read through the protocol
+        """What a run with no folder on a disk to run in ends with."""
+
+    @property
+    def LATER(self) -> int:  # noqa: N802 the module's constant, read through the protocol
+        """What a run that can't begin now, but may later, ends with."""
 
 
 def program(path: Path, source: str) -> None:
@@ -144,14 +175,36 @@ def program(path: Path, source: str) -> None:
 
 
 class StandIn:
-    """A check's driver and the nix that builds it, first on the path."""
+    """A check's driver and the nix that builds it, first on the path.
 
-    def __init__(self, folder: Path, runtime: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    The run is one outside a Nix build, though a build runs these tests: the
+    person has a runtime folder, a cache folder on a disk with room, which
+    `state` is in, and /var/tmp's stand-in, `elsewhere`, on that disk too.
+    """
+
+    def __init__(
+        self, folder: Path, short: Path, tool: Tool, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Lay the stand-ins out in folder, and put them first on the path.
 
-        The runtime folder is short, as the tool asks of one it runs a driver under.
+        The short folder is short enough for what the tool runs a driver
+        under, as a test's own folder may not be.
         """
         self.folder = folder
+        self.tool = tool
+        self.monkeypatch = monkeypatch
+        self.runtime = short / "rt"
+        self.runtime.mkdir()
+        self.state = short / "c" / "run-subtests"
+        self.elsewhere = short / "v"
+        self.elsewhere.mkdir()
+        monkeypatch.setattr(tool, "ELSEWHERE", self.elsewhere)
+        monkeypatch.setattr(tool, "MOUNTS", folder / "mountinfo")
+        self.mounted({})
+        self.free(100)
+        monkeypatch.setenv("XDG_CACHE_HOME", str(short / "c"))
+        monkeypatch.delenv("NIX_BUILD_TOP", raising=False)
+        monkeypatch.delenv("IN_NIX_SHELL", raising=False)
         driver = folder / "driver"
         (driver / "bin").mkdir(parents=True)
         (folder / "bin").mkdir()
@@ -165,11 +218,26 @@ class StandIn:
         monkeypatch.setenv("PATH", f"{folder / 'bin'}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv("STAND_IN_DRIVER", str(driver))
         monkeypatch.setenv("STAND_IN_RAN", str(folder / "ran.json"))
-        monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+        monkeypatch.setenv("XDG_RUNTIME_DIR", str(self.runtime))
         monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
         monkeypatch.delenv("STAND_IN_QUARANTINE", raising=False)
         monkeypatch.delenv("STAND_IN_QUARANTINE_FOLDER", raising=False)
         monkeypatch.delenv("DIRENV_DIR", raising=False)
+
+    def mounted(self, kinds: Mapping[Path, str]) -> None:
+        """Have the mounts say / is a disk's, and each folder given a filesystem of that kind."""
+        lines = ["22 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw"]
+        lines += [
+            f"{at} 22 0:{at} / {os.path.realpath(point)} rw,nosuid shared:{at} - {kind} {kind} rw"
+            for at, (point, kind) in enumerate(kinds.items(), start=40)
+        ]
+        (self.folder / "mountinfo").write_text("".join(f"{line}\n" for line in lines))
+
+    def free(self, gigabytes: float) -> None:
+        """Have every disk say it has that much free."""
+        free = int(gigabytes * 2**30)
+        usage = shutil.disk_usage(self.folder)._replace(free=free)
+        self.monkeypatch.setattr(shutil, "disk_usage", lambda _folder: usage)
 
     def ran(self) -> dict[str, object] | None:
         """Give how the driver was run, or None if it wasn't."""
