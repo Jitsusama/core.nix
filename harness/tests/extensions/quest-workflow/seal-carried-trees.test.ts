@@ -177,6 +177,9 @@ describe("a tree a carry brought, as its hypha is sealed", () => {
 		const clean = await carriedClone();
 		const dirty = await carriedClone("lab");
 		writeFileSync(join(dirty, "notes.txt"), "half a thought\n");
+		const stashed = await carriedClone("shelf");
+		writeFileSync(join(stashed, "notes.txt"), "put by\n");
+		await git(stashed, "stash", "-u", "-q");
 		const { state, act, journey } = await hypha();
 		const before = journey();
 
@@ -185,13 +188,16 @@ describe("a tree a carry brought, as its hypha is sealed", () => {
 		);
 
 		expect(read.message).toContain(
-			`- ${clean}: nothing uncommitted or unpushed; it would be given back, as a tree a carry brought.`,
+			`- ${clean}: nothing uncommitted or unpushed; it would be given back, as a tree that came here from another machine.`,
+		);
+		expect(read.message).toContain(
+			`- ${stashed}: it would be left standing: it holds a stash.`,
 		);
 		expect(read.message).toContain(
 			`- ${dirty}: it would be left standing: it holds uncommitted work.`,
 		);
 		expect(existsSync(clean), "its folder stands").toBe(true);
-		expect(records(), "the carry's records").toHaveLength(2);
+		expect(records(), "the carry's records").toHaveLength(3);
 		expect(journey(), "the Journey is told nothing").toBe(before);
 		expect(state.questStatus).toBe("active");
 	});

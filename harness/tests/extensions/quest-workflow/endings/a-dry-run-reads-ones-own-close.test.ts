@@ -33,6 +33,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { questWorkspace } from "../../../../lib/core/internal/quest/workspace.ts";
 import { unmarked } from "../../../../lib/core/quest/verbs/shared.ts";
+import { heldActs } from "../../../../lib/guardian/wanted.ts";
 import { questWorkspacesRoot } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
 import { refused, succeeded } from "../_helpers.ts";
@@ -179,7 +180,7 @@ describe("a dry run of autolysing the hypha a session extends", () => {
 
 		expect(real.guidance).toContain("record is not whole yet");
 		expect(answer).toContain(
-			`Run for real it would be refused, and change nothing, in these words: ${unmarked(real.guidance)}`,
+			`Run for real with no \`reason\` it would be refused in these words: ${unmarked(real.guidance)}`,
 		);
 		expect(state.questStatus).toBe("active");
 	});
@@ -240,6 +241,33 @@ describe("a dry run of autolysing a hypha of the person's with something open", 
 		expect(row(), "a dry run raised a row").toBeUndefined();
 		expect(state.questStatus).toBe("active");
 		expect(answer.message.split("\n").at(-1)).toBe(NOTHING_DONE);
+	});
+
+	it("holds no act for a yes they type, where the session has a window", async () => {
+		const { act, ctx, id } = await theirs();
+		(ctx as { hasUI: boolean }).hasUI = true;
+
+		succeeded(
+			await act({ action: "conclude", id, dryRun: true, reason: "soon" }),
+		);
+
+		expect(heldActs(ctx)).toEqual([]);
+	});
+
+	it("leaves a row the close raised standing once nothing is open", async () => {
+		const { act, row, id, state } = await theirs();
+		refused(await act({ action: "conclude", id, reason: "soon" }));
+		const raised = row();
+		expect(raised, "the close raised its row").toBeDefined();
+		writeFileSync(
+			state.documentPath ?? "",
+			"# The plan\n\n## Work\n- [x] open item\n",
+		);
+
+		const answer = said(await act({ action: "conclude", id, dryRun: true }));
+
+		expect(answer).toContain("Nothing read here would refuse it.");
+		expect(row(), "a dry run lowered the row").toEqual(raised);
 	});
 
 	it("says what the close itself is then told, word for word", async () => {

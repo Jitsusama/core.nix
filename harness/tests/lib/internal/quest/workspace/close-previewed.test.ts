@@ -43,9 +43,20 @@ describe("closePreviewSaid", () => {
 		const said = lines({ refusal: "Its record is not whole yet." });
 
 		expect(said[1]).toBe(
-			"Run for real it would be refused, and change nothing, in these words: Its record is not whole yet.",
+			"Run for real with no `reason` it would be refused in these words: Its record is not whole yet.",
 		);
-		expect(said[2]).toBe("Once nothing refuses it, it would do what follows.");
+		expect(said[2]).toBe(
+			"A dry run raises no row for the person; the real call raises one where those words say so.",
+		);
+		expect(said[3]).toBe("Once nothing refuses it, it would do what follows.");
+	});
+
+	it("says a regress's refusal as one of the call as it was made", () => {
+		const said = lines({ action: "retire", refusal: "It is held on a row." });
+
+		expect(said[1]).toBe(
+			"Run for real it would be refused in these words: It is held on a row.",
+		);
 	});
 
 	it("says the record's status and growth, and a growth that stays", () => {

@@ -168,7 +168,8 @@ export function closePreviewSaid(read: CloseRead): string {
 		lines.push("Nothing read here would refuse it.");
 	} else {
 		lines.push(
-			`Run for real it would be refused, and change nothing, in these words: ${refusal}`,
+			`Run for real${read.action === "conclude" ? " with no `reason`" : ""} it would be refused in these words: ${refusal}`,
+			"A dry run raises no row for the person; the real call raises one where those words say so.",
 			"Once nothing refuses it, it would do what follows.",
 		);
 	}

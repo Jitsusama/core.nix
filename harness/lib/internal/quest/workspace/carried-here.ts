@@ -231,7 +231,15 @@ const saidBy = (ran: GiveBackGit) =>
  */
 function gitIn(path: string, exec: Exec) {
 	const git = (...args: string[]) =>
-		exec("git", ["-C", path, "-c", "core.fsmonitor=false", ...args]);
+		exec("git", [
+			// A read takes no lock a session at work in the tree waits on.
+			"--no-optional-locks",
+			"-C",
+			path,
+			"-c",
+			"core.fsmonitor=false",
+			...args,
+		]);
 	const said: Said = async (...args) => {
 		const result = await git(...args);
 		return result.code === 0 ? result.stdout.trim() : undefined;
@@ -292,8 +300,8 @@ export async function workHeld(
  * check holds, by the git `ran` runs: answers nothing once its folder
  * is gone and its record forgotten, and otherwise why it stands,
  * changing nothing but where the removal itself failed part way. With
- * `listOnly` it judges and removes nothing: nothing is answered where
- * the tree would be given back.
+ * `listOnly` it judges, by reads alone, and removes nothing: nothing
+ * is answered where the tree would be given back.
  */
 export async function givenBack(
 	path: string,
@@ -311,10 +319,12 @@ export async function givenBack(
 		return "its record doesn't say an arrival made the folder that stands there";
 	}
 	const held = await workHeld(path, ran);
-	if (held !== undefined || listOnly) return held;
+	if (held !== undefined) return held;
 	const by = saidBy(ran);
 	const { git, said } = gitIn(path, ran.exec);
-	const why = await (ownsItsGit(path)
+	const whole = ownsItsGit(path);
+	if (listOnly) return whole ? keptWhole(said, by) : undefined;
+	const why = await (whole
 		? removedWhole(path, said, by)
 		: uncut(path, said, git, by));
 	if (why !== undefined) return why;
@@ -474,15 +484,11 @@ async function runsAProgram(
 }
 
 /**
- * Removes the repository at `path` whole, where it holds no stash and
- * no worktree is cut from it; answers why it stands, or nothing once
- * it is gone. `by` names the git that was asked.
+ * Why a repository that holds no work is still kept whole: it holds a
+ * stash, or another worktree is cut from it, or git couldn't say.
+ * Nothing where it may go. `by` names the git that was asked.
  */
-async function removedWhole(
-	path: string,
-	said: Said,
-	by: string,
-): Promise<string | undefined> {
+async function keptWhole(said: Said, by: string): Promise<string | undefined> {
 	const stash = await said("stash", "list");
 	if (stash === undefined) return `${by} couldn't say whether it holds a stash`;
 	if (stash !== "") return "it holds a stash";
@@ -493,6 +499,21 @@ async function removedWhole(
 	if (trees.split("\n").filter((l) => l.startsWith("worktree ")).length > 1) {
 		return "another worktree is cut from it";
 	}
+	return undefined;
+}
+
+/**
+ * Removes the repository at `path` whole, where it holds no stash and
+ * no worktree is cut from it; answers why it stands, or nothing once
+ * it is gone. `by` names the git that was asked.
+ */
+async function removedWhole(
+	path: string,
+	said: Said,
+	by: string,
+): Promise<string | undefined> {
+	const kept = await keptWhole(said, by);
+	if (kept !== undefined) return kept;
 	try {
 		await removeTreeOff(path);
 	} catch (error) {

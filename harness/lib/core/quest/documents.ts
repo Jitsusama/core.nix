@@ -76,10 +76,12 @@ interface DocumentRead {
 
 /**
  * Every document under a quest that a sealing can read, in the order
- * it reads them. An unreadable document is skipped, not fatal.
+ * it reads them, each read only as it is reached: a sealing writes
+ * one from what its file held a moment before, never from a reading
+ * made before it wrote the others. An unreadable document is skipped,
+ * not fatal.
  */
-function documentsRead(questDir: string): DocumentRead[] {
-	const read: DocumentRead[] = [];
+function* documentsRead(questDir: string): Generator<DocumentRead> {
 	for (const kindDir of DOC_KIND_DIRS) {
 		const dir = join(questDir, kindDir);
 		let entries: Dirent<string>[];
@@ -98,10 +100,9 @@ function documentsRead(questDir: string): DocumentRead[] {
 				continue;
 			}
 			const parsed = parseDocumentFrontMatter(text);
-			if (parsed) read.push({ path: docPath, ...parsed });
+			if (parsed) yield { path: docPath, ...parsed };
 		}
 	}
-	return read;
 }
 
 /** A document as a quest's sealing would leave it. */
@@ -123,7 +124,7 @@ export function documentsAtSeal(
 	questDir: string,
 	target: "concluded" | "retired",
 ): DocumentAtSeal[] {
-	return documentsRead(questDir).map(({ frontMatter }) => ({
+	return [...documentsRead(questDir)].map(({ frontMatter }) => ({
 		id: frontMatter.id,
 		kind: frontMatter.kind,
 		stage: frontMatter.stage,

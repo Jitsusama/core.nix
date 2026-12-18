@@ -7,7 +7,7 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -29,6 +29,7 @@ import {
 	closePreviewSaid,
 	type TreeAtClose,
 } from "../../../lib/internal/quest/workspace/close-previewed.ts";
+import { isReapableScratch } from "../../../lib/internal/quest/workspace/scratch.ts";
 import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
 import { listTreesOnQuest } from "../../../lib/internal/quest/workspace/trees.ts";
 import { count } from "../../../lib/ui/count.ts";
@@ -233,17 +234,26 @@ async function treesAtClose(
 		true,
 	);
 	for (const path of carried.back) {
+		// One a carry brought is read before it is listed as going; one
+		// that stands here under another machine's record is read now.
+		const held = await work(path);
 		trees.push({
 			path,
-			work: HOLDS_NO_WORK,
-			fate: "it would be given back, as a tree a carry brought",
+			work: held,
+			fate:
+				held === HOLDS_NO_WORK
+					? "it would be given back, as a tree that came here from another machine"
+					: "its provider would be asked for a plain release, which refuses a tree that holds work",
 		});
 	}
 	for (const { path, why } of carried.left) {
 		trees.push({ path, fate: `it would be left standing: ${why}` });
 	}
+	// The hypha names a checkout in a `src` by the folder above it.
 	const said = new Set(
-		trees.flatMap((tree) => [tree.path, dirname(tree.path)]),
+		trees.flatMap(({ path }) =>
+			basename(path) === "src" ? [path, dirname(path)] : [path],
+		),
 	);
 	const listing = state.questDir ? listTreesOnQuest(state.questDir) : undefined;
 	for (const { path, origin } of listing?.ok ? treesHere(listing.trees) : []) {
@@ -314,7 +324,17 @@ export async function ownCloseRead(
 			: sealRefused(state, action, real).refusal;
 	const here = currentSessionId(session, undefined);
 	const place = here ? { session: here, cwd: session.cwd } : undefined;
-	const older = state.scratchDir;
+	const older =
+		state.scratchDir && existsSync(state.scratchDir)
+			? state.scratchDir
+			: undefined;
+	const reaped = older !== undefined && isReapableScratch(older);
+	const trees = await treesAtClose(state, place, signal);
+	if (signal?.aborted) {
+		return refuse(
+			"The dry run was stopped before it had read the close whole, so nothing is said of it here. Nothing was done; ask it again to read it.",
+		);
+	}
 	const scratch = scratchAtSeal(id, state.inUse);
 	const elsewhere = scratchLeftElsewhere(id, sessionsOnRecord(state));
 	const open = action === "conclude" ? openChangesLeft(id) : undefined;
@@ -325,10 +345,15 @@ export async function ownCloseRead(
 			status: state.questStatus ?? "active",
 			priority: state.questPriority ?? "active",
 			...(scratch ? { scratch } : {}),
-			...(older && existsSync(older) ? { older } : {}),
-			trees: await treesAtClose(state, place, signal),
+			...(older !== undefined && reaped ? { older } : {}),
+			trees,
 			documents: documentsAtSeal(questDir, target),
 			more: [
+				...(older !== undefined && !reaped
+					? [
+							`Its older scratch directory, ${older}, would stay, with only the record of it cleared: a close removes one only under this machine's temporary folder.`,
+						]
+					: []),
 				...(elsewhere ? [elsewhere] : []),
 				...(open ? [open] : []),
 				...(closing
