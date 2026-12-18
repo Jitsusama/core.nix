@@ -55,7 +55,11 @@ impl Written {
     /// What `body` says, written.
     #[must_use]
     pub fn of(body: &Value) -> Self {
-        todo!("what {body} says, kept as its text")
+        let named = body.get("session").and_then(Value::as_str);
+        Self {
+            named: named.map(Arc::from),
+            text: Arc::from(body.to_string()),
+        }
     }
 
     /// What it says, read anew by the crate's reader of a heard word
@@ -66,7 +70,9 @@ impl Written {
     /// read as null, as a presence its file can't say does.
     #[must_use]
     pub fn read(&self) -> Value {
-        todo!("what {} says, read anew", self.text)
+        #[cfg(test)]
+        READS.set(READS.get() + 1);
+        crate::heard::read(&self.text).unwrap_or_default()
     }
 
     /// How many presences this thread has read so.
