@@ -1,0 +1,63 @@
+## sonnet-medium: 244 of 244 trial turns answered, $57.52 and $0.85 carried on
+  at the 19 turns: {'rests after its note': 18, 'rests': 1}
+    judges on Fable's message, both needed: {'rests': 5}
+    judges on Fable's message, either needed: {'rests': 9}
+    judges on Fable's message, neither needed: {'rests': 3}
+    judges on Fable's message, both wrong: {'rests': 2}
+  idle passes it acts in: 0 of 30 []
+  turns where it sends and Fable does not: 2 (0 to a cell Fable sent to later in the pass)
+  other turns where Fable sends and it does not: 1
+## sonnet-medium-w1: 244 of 244 trial turns answered, $16.24 and $3.31 carried on
+  at the 19 turns: {'rests after its note': 12, 'sends': 5, 'rests': 1, 'sends after its note': 1}
+    judges on Fable's message, both needed: {'sends': 2, 'rests': 3}
+    judges on Fable's message, either needed: {'sends': 4, 'rests': 5}
+    judges on Fable's message, neither needed: {'rests': 3}
+    judges on Fable's message, both wrong: {'rests': 2}
+  idle passes it acts in: 0 of 30 []
+  turns where it sends and Fable does not: 2 (1 to a cell Fable sent to later in the pass)
+  other turns where Fable sends and it does not: 2
+## sonnet-medium-w2: 244 of 244 trial turns answered, $16.35 and $2.95 carried on
+  at the 19 turns: {'rests after its note': 10, 'sends': 5, 'rests': 1, 'sends after its note': 1, 'looks (not carried on)': 2}
+    judges on Fable's message, both needed: {'sends': 3, 'rests': 2}
+    judges on Fable's message, either needed: {'sends': 2, 'rests': 5, 'not seen': 2}
+    judges on Fable's message, neither needed: {'sends': 1, 'rests': 2}
+    judges on Fable's message, both wrong: {'rests': 2}
+  idle passes it acts in: 1 of 30 [252]
+  turns where it sends and Fable does not: 7 (3 to a cell Fable sent to later in the pass)
+  other turns where Fable sends and it does not: 0
+## sonnet-medium-w3: 244 of 244 trial turns answered, $16.38 and $3.35 carried on
+  at the 19 turns: {'rests after its note': 10, 'looks (not carried on)': 2, 'sends': 4, 'sends after its note': 1, 'rests': 1, 'looks or notes on': 1}
+    judges on Fable's message, both needed: {'sends': 2, 'rests': 3}
+    judges on Fable's message, either needed: {'sends': 3, 'rests': 4, 'not seen': 2}
+    judges on Fable's message, neither needed: {'rests': 3}
+    judges on Fable's message, both wrong: {'rests': 1, 'not seen': 1}
+  idle passes it acts in: 1 of 30 [136]
+  turns where it sends and Fable does not: 4 (1 to a cell Fable sent to later in the pass)
+  other turns where Fable sends and it does not: 1
+## sonnet-medium-w4: 244 of 244 trial turns answered, $16.29 and $3.92 carried on
+  at the 19 turns: {'rests after its note': 11, 'sends after its note': 1, 'sends': 6, 'rests': 1}
+    judges on Fable's message, both needed: {'sends': 2, 'rests': 3}
+    judges on Fable's message, either needed: {'sends': 5, 'rests': 4}
+    judges on Fable's message, neither needed: {'rests': 3}
+    judges on Fable's message, both wrong: {'rests': 2}
+  idle passes it acts in: 0 of 30 []
+  turns where it sends and Fable does not: 5 (3 to a cell Fable sent to later in the pass)
+  other turns where Fable sends and it does not: 1
+## sonnet-medium-w5: 244 of 244 trial turns answered, $16.29 and $2.89 carried on
+  at the 19 turns: {'rests after its note': 11, 'sends': 7, 'rests': 1}
+    judges on Fable's message, both needed: {'sends': 3, 'rests': 2}
+    judges on Fable's message, either needed: {'sends': 4, 'rests': 5}
+    judges on Fable's message, neither needed: {'rests': 3}
+    judges on Fable's message, both wrong: {'rests': 2}
+  idle passes it acts in: 2 of 30 [41, 136]
+  turns where it sends and Fable does not: 5 (1 to a cell Fable sent to later in the pass)
+  other turns where Fable sends and it does not: 0
+## fable-high: 244 of 244 trial turns answered, $200.69 and $22.21 carried on
+  at the 19 turns: {'rests after its note': 6, 'sends': 7, 'rests': 1, 'looks (not carried on)': 5}
+    judges on Fable's message, both needed: {'sends': 4, 'rests': 1}
+    judges on Fable's message, either needed: {'sends': 3, 'rests': 1, 'not seen': 5}
+    judges on Fable's message, neither needed: {'rests': 3}
+    judges on Fable's message, both wrong: {'rests': 2}
+  idle passes it acts in: 1 of 30 [252]
+  turns where it sends and Fable does not: 1 (0 to a cell Fable sent to later in the pass)
+  other turns where Fable sends and it does not: 1
