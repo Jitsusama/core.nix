@@ -44,7 +44,8 @@
 //! hold for its starter only where its own book took the start as
 //! relayed from here. On 30 Nov 2026 a lane on a laptop its own machine
 //! had started was offered that end, which refused. Any other lane is
-//! asked to end itself, with `mycelium holds self end`.
+//! asked to end itself, with `mycelium holds self end`, and so is every
+//! lane in what a cell that didn't start it is told ([`Door::told_to`]).
 //!
 //! The hold a lane elsewhere is held as is its machine's word, and it
 //! may be an id a hold on this machine bears. This node reads an id as
@@ -65,7 +66,10 @@ use serde_json::Value;
 use crate::forage;
 use crate::record::{Session, State};
 
+mod door;
 mod outlasts;
+
+pub use door::Door;
 
 /// How the harness opens the subject of the lease it claims for each
 /// background command a session hands off, given up as the command ends.
@@ -315,22 +319,6 @@ struct Idle<'a> {
     door: Door,
 }
 
-/// How a lane a notice lists is ended from the machine that tells of
-/// it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Door {
-    /// `mycelium holds HELD end` here ends it.
-    ByItsHold,
-    /// Only its own ask ends it.
-    Itself,
-    /// Only its own ask ends it, and the hold its machine names isn't
-    /// repeated: something of a hold on the telling machine bears that
-    /// id, or that machine can't look, so it can't tell the id from
-    /// a hold of its own, which an end asked there by it would end
-    /// where one lives.
-    ItselfUnnamed,
-}
-
 /// The sessions waiting on a command of their own, by id: each whose
 /// holding among `holdings`, the mesh's lease files, holds a heavy lease
 /// the harness claimed for a background command, not lapsed by `now`,
@@ -388,7 +376,8 @@ pub fn notices(
             if told.told(&cell, &stretch) {
                 continue;
             }
-            due.entry(cell).or_default().push(lane);
+            let door = lane.door.told_to(session, &cell);
+            due.entry(cell).or_default().push(Idle { door, ..lane });
         }
     }
     due.into_iter()
