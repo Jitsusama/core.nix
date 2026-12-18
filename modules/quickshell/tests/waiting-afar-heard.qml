@@ -18,7 +18,10 @@ pragma ComponentBehavior: Bound
 // runs it three times more, each over a state folder of its own, for
 // when a notice is given (DM2UB0, 2026-12-18: as a row rises on his
 // list, once): left, resaid and renamed, as `risesStages` says each.
-// Long because its cases are the stages of five runs over the one
+// And twice more over one state folder, for one he never answered
+// whose ask changes: changed, and restarted, a shell begun after it
+// changed again while none ran.
+// Long because its cases are the stages of seven runs over the one
 // stand-in node and to-do daemon, which each of them needs whole.
 import qs
 import Quickshell
@@ -129,6 +132,14 @@ ShellRoot {
             id: "house", title: "Home", ready: true, minutes: 1 })
     readonly property var garden: ({ key: "waiting:slack:garden", kind: "waiting", heard: 3,
             id: "garden", title: "Garden", ready: true, minutes: 1 })
+    // The folder's own as its session gives it steps, as it then sets it
+    // a deadline, and as the restarted run finds it, retitled since.
+    readonly property var homeSteps: ({ key: "waiting:slack:home", kind: "waiting", heard: 2,
+            id: "home", title: "Home", ready: true, minutes: 1, steps: ["Lock up"] })
+    readonly property var homeDue: Object.assign({}, homeSteps, { heard: 3,
+        deadline: "2099-01-01T00:00:00.000Z" })
+    readonly property var homeRetitled: Object.assign({}, homeDue, { heard: 4,
+        title: "Home by the gate" })
     // One he says done, and as its session raises it anew after.
     readonly property var anew: far("anew", { minutes: 7 })
     readonly property var anewRaised: far("anew", { minutes: 7, said: 4,
@@ -136,8 +147,9 @@ ShellRoot {
 
     // What the node serves: one to-do of the folder's own, of no quest,
     // and the one quest of the two its index holds.
-    property var waitingRecords: [{ key: "waiting:slack:home", kind: "waiting", heard: 1,
-        id: "home", title: "Home", ready: true, minutes: 1 }]
+    property var waitingRecords: run === "restarted" ? [homeRetitled]
+        : [{ key: "waiting:slack:home", kind: "waiting", heard: 1,
+            id: "home", title: "Home", ready: true, minutes: 1 }]
     readonly property var questRecords: [{ key: `quest:${listed}`, kind: "quest", heard: 1,
         id: listed, title: "Agents Place", status: "active" }]
     // What the to-do daemon serves as each run begins: the folder's own
@@ -790,6 +802,57 @@ ShellRoot {
                 Expect.same("the one renamed, asking the same, rang nothing, and the one that"
                     + " took its place asking otherwise is new, and rang",
                     notices, ["Home", "Garden"]);
+                return held();
+            }
+        },
+        // One he never answered whose steps change as its row stands
+        // rings once for that, and its row is told what changed; its
+        // deadline alone moving rings nothing.
+        changed: {
+            "the node and the daemon to be heard": () => {
+                if (WaitingOnYou.afarHeard === null || notices.length < 1)
+                    return false;
+                root.waiting = "the folder's own given steps to ring";
+                tell(nodeWatches.waiting, [homeSteps]);
+                return true;
+            },
+            "the folder's own given steps to ring": () => {
+                if (notices.length < 2)
+                    return false;
+                Expect.same("one never answered whose steps change rings once more, and its row"
+                    + " is told what changed",
+                    [notices, WaitingOnYou.changedOf(item("home"))?.names],
+                    [["Home", "Home"], ["steps"]]);
+                root.waiting = "its deadline set to be drawn";
+                tell(nodeWatches.waiting, [homeDue]);
+                return true;
+            },
+            "its deadline set to be drawn": () => {
+                if (item("home")?.deadline !== homeDue.deadline)
+                    return false;
+                root.waiting = "the next to-do to ring";
+                tell(toDoWatch, [review]);
+                return true;
+            },
+            "the next to-do to ring": () => {
+                if (!notices.includes("Do review"))
+                    return false;
+                Expect.same("its deadline alone moving rang nothing: the next bell is the next"
+                    + " to-do's", notices, ["Home", "Home", "Do review"]);
+                return held();
+            }
+        },
+        // What it asked is kept across a start of the shell: retitled
+        // while none ran, it rings as the next begins, and its row says
+        // all that changed since it first asked.
+        restarted: {
+            "the node and the daemon to be heard": () => {
+                if (WaitingOnYou.afarHeard === null || notices.length < 1)
+                    return false;
+                Expect.same("one that changed while no shell ran rings as the next begins, and"
+                    + " what changed adds up for its row",
+                    [notices, WaitingOnYou.changedOf(item("home"))?.names],
+                    [["Home by the gate"], ["steps", "title"]]);
                 return held();
             }
         }
