@@ -21,7 +21,7 @@ use tokio::sync::mpsc;
 use super::spares::Ground;
 use crate::facts::RunsBeside;
 use crate::placement::Need;
-use crate::wire::{Ran, Run};
+use crate::wire::{Cores, Ran, Run};
 
 /// How many runs one machine beside is run at once.
 const AT_ONCE: usize = 4;
@@ -136,7 +136,8 @@ pub(super) fn life(asked: u64) -> u64 {
 /// that names no folder and a quest, that the person didn't ask, that
 /// needs nothing of a machine but that it is this one, which its end
 /// pins it to, and declares no fence): the first of them, or nothing
-/// where it says none. The mark is all that lets such a run go, so
+/// where it says none. What it tolerates is its own to say, as any
+/// run's. The mark is all that lets such a run go, so
 /// one that says more than the mark covers runs nothing, and none is
 /// mended to fit. Who it says asks isn't among them: a node that
 /// keeps its maker takes any other machine's run as a strictly fenced
@@ -152,8 +153,8 @@ pub(super) fn misses(run: &Run, here: &str) -> Option<String> {
         "is said asked by the person"
     } else if needs.is_empty() || !needs.iter().all(here_alone) {
         return Some(format!("needs other of a machine than that it is {here}"));
-    } else if !run.work.prefers.is_empty() || !run.work.tolerates.is_empty() {
-        "prefers or tolerates something of a machine"
+    } else if !run.work.prefers.is_empty() {
+        "prefers something of a machine"
     } else if run.work.fence.is_some() {
         "declares a fence"
     } else {
@@ -161,6 +162,21 @@ pub(super) fn misses(run: &Run, here: &str) -> Option<String> {
     };
     Some(missed.to_owned())
 }
+
+/// Which launcher the run `asked` goes through, and what it is told:
+/// where it is one a worker machine beside asked, `beside`, the cores
+/// it says beside its work ([`Run::cores`]), none where it says none,
+/// and nothing at all of a run no such machine asked, which goes
+/// through no such launcher; and whether it is a stranger's.
+pub(super) fn told(beside: bool, asked: &Run) -> (Option<Told>, bool) {
+    let told = beside.then_some(Told(asked.cores));
+    (told, asked.stranger.is_strangers())
+}
+
+/// What the launcher of a worker machine beside's run is told of
+/// it: the cores it said, none where it said none.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Told(pub(super) Option<Cores>);
 
 /// Hands on what a machine beside's run says, from `said`, until it says
 /// how it ended, its reader lets go, it has said more than [`SAYS_AT_MOST`]

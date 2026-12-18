@@ -23,8 +23,10 @@ onLinux {
   # a late line of a day done left out; and it's shown a line a kind, the
   # gravest first, with a kind's things or a thing's signatures on asking;
   # and on systemd's own journalctl, each follower reads two boots and
-  # follows on across the reboot, and a day whose clock was stepped back
-  # is replayed in the order it was written.
+  # follows on across the reboot, a day whose clock was stepped back
+  # is replayed in the order it was written, and followers held asleep
+  # between beats say what was written meanwhile at the next, in the
+  # order written, and the rest as health ends them.
   health-tallies-the-days-warnings = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in health, its tests included.
   health-passes-clippy = passesClippy "health-passes-clippy" (pkgs.callPackage ./package.nix { });

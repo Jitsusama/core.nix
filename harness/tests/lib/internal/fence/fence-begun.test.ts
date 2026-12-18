@@ -1,0 +1,166 @@
+/**
+ * How a session an agent started on the person's own machine was begun:
+ * listed fenced by default or with none and why, settled under its
+ * session once it stands, and what a refusal in it ends on.
+ */
+
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+	begunAs,
+	begunHere,
+	sayBegun,
+	settleBegun,
+	wayBack,
+} from "../../../../lib/internal/fence/fence-begun.ts";
+import { routedSigning } from "../../../../lib/internal/fence/fence-git-route.ts";
+import { liftFence } from "../../../../lib/internal/fence/fence-lifted.ts";
+import { endedOn } from "../../../../lib/internal/fence/fence-route.ts";
+
+const SESSION = "019a0000-0000-7000-8000-000000000001";
+const HYPHA = "QEST-20261218-HARBOR";
+const STARTER = "TERN01";
+
+let folder: string;
+
+beforeEach(() => {
+	folder = mkdtempSync(join(tmpdir(), "fence-begun-"));
+});
+
+describe("how a start was begun", () => {
+	it("keeps a default with who started it, and a none with its why", () => {
+		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
+		sayBegun(
+			SESSION,
+			{ fence: "none", why: " needs\ngcloud ", by: STARTER },
+			folder,
+		);
+		expect(begunAs(HYPHA, folder)).toEqual({ fence: "default", by: STARTER });
+		expect(begunAs(SESSION, folder)).toEqual({
+			fence: "none",
+			why: "needs gcloud",
+			by: STARTER,
+		});
+	});
+
+	it("says nothing of a start nobody listed, or of a listing it can't read", () => {
+		writeFileSync(join(folder, `${SESSION}.json`), "{");
+		writeFileSync(join(folder, `${HYPHA}.json`), '{"fence":"none"}');
+		expect(begunAs(SESSION, folder)).toBeUndefined();
+		expect(begunAs(HYPHA, folder), "a none with no why").toBeUndefined();
+		expect(begunAs("QEST-20261218-ABSENT", folder)).toBeUndefined();
+	});
+
+	it("takes no key that could leave its folder", () => {
+		expect(() =>
+			sayBegun("../elsewhere", { fence: "default" }, folder),
+		).toThrow();
+		expect(begunAs("../elsewhere", folder)).toBeUndefined();
+	});
+
+	it("reads a fresh pi's start under the hypha it loads, and a reopened one's under its session", () => {
+		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
+		sayBegun(SESSION, { fence: "none", why: "the desktop" }, folder);
+		const env = { QUEST_WORKFLOW_AUTOLOAD_ID: HYPHA };
+		expect(begunHere(env, ["node", "pi"], folder)?.fence).toBe("default");
+		expect(
+			begunHere(env, ["node", "pi", "--session", SESSION], folder)?.fence,
+		).toBe("none");
+	});
+
+	it("lists a session under its id once it stands, and takes its hypha's listing off", () => {
+		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
+		const env = { QUEST_WORKFLOW_AUTOLOAD_ID: HYPHA };
+		expect(settleBegun(env, SESSION, folder), "its listing is moved").toBe(
+			true,
+		);
+		expect(begunAs(SESSION, folder)).toEqual({ fence: "default", by: STARTER });
+		expect(readdirSync(folder)).toEqual([`${SESSION}.json`]);
+		expect(settleBegun(env, SESSION, folder), "nothing left to settle").toBe(
+			false,
+		);
+	});
+
+	it("keeps a session's own word over its hypha's next start", () => {
+		sayBegun(SESSION, { fence: "none", why: "the desktop" }, folder);
+		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
+		const env = { QUEST_WORKFLOW_AUTOLOAD_ID: HYPHA };
+		expect(settleBegun(env, SESSION, folder), "nothing is moved over it").toBe(
+			false,
+		);
+		expect(begunAs(SESSION, folder)?.fence).toBe("none");
+	});
+});
+
+// Red for the way back: on 18 December a cell fenced at home had no
+// words for what to do when the fence refused its work, and its starter
+// no word to begin it again by.
+describe("a refusal in a session begun fenced by default", () => {
+	const refused = [
+		{ type: "text", text: "error: gpg failed to sign the data" },
+	] as const;
+
+	it("ends on its starter's address and how that cell begins it again with none", () => {
+		sayBegun(SESSION, { fence: "default", by: STARTER }, folder);
+		const back = wayBack(begunAs(SESSION, folder));
+		const routed = routedSigning(refused, () => {}) ?? [];
+		const ended = endedOn(routed, back ?? "");
+		const last = ended.at(-1)?.text ?? "";
+		expect(back).toBeDefined();
+		expect(last).toMatch(/^error: gpg failed to sign the data/);
+		expect(last).toContain("work record");
+		expect(last.trimEnd().split("\n").at(-1)).toBe(back);
+		expect(back).toContain(`its starter, ${STARTER}, by address`);
+		expect(back).toContain("begin it again with none");
+		expect(back).toContain("fence none and the reason");
+		expect(back).toContain("keeps this session and its log");
+	});
+
+	it("names the cell that started it where no address was kept", () => {
+		expect(wayBack({ fence: "default" })).toContain(
+			"the cell that started it, by address",
+		);
+	});
+
+	it("has no way back where its fence was no default: a none, or a start nobody listed", () => {
+		expect(wayBack({ fence: "none", why: "the desktop" })).toBeUndefined();
+		expect(wayBack(undefined)).toBeUndefined();
+	});
+
+	it("is begun again with none by listing its session: its pi lifts the fence it was declared", () => {
+		const started = () => ({ PI_SANDBOX: "fence", PI_FENCE_DECLARED: "1" });
+		const argv = ["node", "pi", "--session", SESSION];
+		const none = (env: NodeJS.ProcessEnv) =>
+			begunHere(env, argv, folder)?.fence === "none";
+		const fenced = started();
+		expect(
+			liftFence(fenced, "linux", () => "outside", none),
+			"a default is not lifted",
+		).toBe(false);
+		expect(fenced.PI_SANDBOX, "a default keeps its fence").toBe("fence");
+		sayBegun(SESSION, { fence: "none", why: "gcloud", by: STARTER }, folder);
+		const again: NodeJS.ProcessEnv = started();
+		expect(
+			liftFence(again, "linux", () => "outside", none),
+			"one listed none is lifted",
+		).toBe(true);
+		expect(again).toEqual({});
+	});
+
+	it("never lifts strict, whatever its starter listed", () => {
+		sayBegun(SESSION, { fence: "none", why: "gcloud" }, folder);
+		const env = { PI_SANDBOX: "strict" };
+		expect(
+			liftFence(
+				env,
+				"linux",
+				() => "outside",
+				() => true,
+			),
+			"strict is not lifted",
+		).toBe(false);
+		expect(env.PI_SANDBOX).toBe("strict");
+	});
+});

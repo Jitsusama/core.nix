@@ -7,12 +7,12 @@
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::io::{self, BufRead as _, BufReader, Write as _};
-use std::mem;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, ExitStatus, Output, Stdio};
+use std::sync::OnceLock;
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use jiff::Zoned;
 
@@ -21,6 +21,14 @@ use crate::journal::{self, Entry};
 use crate::replay;
 use crate::reports;
 use crate::unified;
+
+// The journal's followers heard a beat at a time, asleep between beats.
+mod beat;
+// The followers' processes, held, let run and ended.
+mod children;
+
+use beat::Beat;
+use children::Children;
 
 /// What the day's lines are read from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,9 +167,9 @@ impl Source {
 /// Every history ends at the journal's last line as the replay begins,
 /// where journald numbered it (`replayed_by`), or reads to its own end
 /// where that can't be read (`last_of`). Lines written since are heard
-/// once their followers follow on, each at its own pace, as every line
-/// after the replay is: a switch writes its reload before the restarts
-/// it asks for.
+/// once their followers follow on, a beat at a time and each beat's in
+/// the order written (`beat.rs`), as every line after the replay is: a
+/// switch writes its reload before the restarts it asks for.
 fn replayed(now: &Zoned, lines: &Sender<Option<String>>, children: &Children) -> io::Result<()> {
     let since = day_of(now)?;
     replayed_by(
@@ -372,10 +380,13 @@ fn replay<A>(
     if !heard {
         return Ok(());
     }
-    for (asked, end) in asked.iter().zip(&ends) {
+    // The followers are heard a beat at a time from here on (`beat.rs`).
+    let beat = Beat::start(lines.clone(), children)
+        .map_err(|error| io::Error::new(error.kind(), format!("their beat: {error}")))?;
+    for (follower, (asked, end)) in asked.iter().zip(&ends).enumerate() {
         let command = follow_on(asked, end.as_deref());
         let name = named(&command);
-        spawn(command, lines.clone(), children)
+        spawn(command, beat.voice(follower), children)
             .map_err(|error| io::Error::new(error.kind(), format!("{name}: {error}")))?;
     }
     Ok(())
@@ -521,7 +532,9 @@ impl Drop for History {
 }
 
 /// The followers health started, ended as `follow` returns: each still
-/// running is killed and waited on, up to `WRITES_WITHIN` lest one stuck
+/// running is killed, or where a beat holds it asleep asked to end and
+/// killed only if it hasn't (`Children::end`), and waited on, up to
+/// `WRITES_WITHIN` lest one stuck
 /// past its kill hold health, once this is dropped, and none starts after
 /// (`ended_within`, `signals.rs`). Once one follower has ended, health ends,
 /// and the others, following a journal no line comes to, would otherwise
@@ -540,6 +553,14 @@ impl Followers {
     pub fn ender(&self) -> impl FnOnce() + Send + 'static {
         let children = self.children.clone();
         move || children.end()
+    }
+
+    /// Wait, `LAST_WORDS_WITHIN` at most, until every line the followers
+    /// said as a stop ended them has been sent on to health's run, which
+    /// those the beat held asleep say only then (`beat.rs`): whether any
+    /// were so held, as a Mac's never are.
+    pub fn heard_out(&self) -> bool {
+        self.children.heard_out(LAST_WORDS_WITHIN)
     }
 
     /// A follower started on `command`, which says its end through `say`,
@@ -563,57 +584,20 @@ impl Drop for Followers {
     }
 }
 
-/// The children of `Followers`, shared with each follower's thread.
-#[derive(Clone, Default)]
-struct Children(Arc<Mutex<Running>>);
+/// How long a stopped run waits for the followers' last lines: they end
+/// within `children::END_WITHIN`, and their lines are sent on as they do.
+pub(crate) const LAST_WORDS_WITHIN: Duration = Duration::from_secs(1);
 
-/// What `Children` holds: each follower still running, by its process's
-/// id, and whether they've been ended.
-#[derive(Default)]
-struct Running {
-    children: BTreeMap<u32, Child>,
-    ended: bool,
+/// What hears a follower's lines and its end: health's run, or the beat
+/// that sends them on to it.
+pub(crate) trait Hears: Send + 'static {
+    /// Take a line, or the follower's end: whether anything still hears.
+    fn hear(&self, said: Option<String>) -> bool;
 }
 
-impl Children {
-    fn running(&self) -> MutexGuard<'_, Running> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Start `command`, its output piped, kept until its thread takes it
-    /// back: its process's id and output, or none once they've been
-    /// ended, when it isn't started. It starts under the lock, so health's
-    /// end can't come between its start and its keeping, where health's
-    /// exit would leave it unkept and running.
-    fn start(&self, command: &mut Command) -> io::Result<Option<(u32, ChildStdout)>> {
-        let mut running = self.running();
-        if running.ended {
-            return Ok(None);
-        }
-        let mut child = command.stdout(Stdio::piped()).spawn()?;
-        let out = child.stdout.take();
-        let id = child.id();
-        // Kept even without its output, so health's end still ends it.
-        running.children.insert(id, child);
-        out.map(|out| Some((id, out)))
-            .ok_or_else(|| io::Error::other("no output"))
-    }
-
-    /// The child whose process is `id`, for its thread to wait on once
-    /// its output ends, or none once they've been ended.
-    fn take(&self, id: u32) -> Option<Child> {
-        self.running().children.remove(&id)
-    }
-
-    /// Kill every child still running within the lock, so an end beside
-    /// this can't return before every kill is sent; then wait on each.
-    fn end(&self) {
-        let mut running = self.running();
-        running.ended = true;
-        let mut children = mem::take(&mut running.children);
-        children.values_mut().map(Child::kill).for_each(drop);
-        drop(running);
-        children.values_mut().map(Child::wait).for_each(drop);
+impl Hears for Sender<Option<String>> {
+    fn hear(&self, said: Option<String>) -> bool {
+        self.send(said).is_ok()
     }
 }
 
@@ -623,7 +607,7 @@ impl Children {
 ///
 /// Health says so when one ends, unless it ends whole by design and did
 /// (`follower_ended`).
-fn spawn(command: Command, lines: Sender<Option<String>>, children: &Children) -> io::Result<()> {
+fn spawn(command: Command, lines: impl Hears, children: &Children) -> io::Result<()> {
     let following = follows(&command);
     spawn_saying(command, lines, following, warn, children).map(drop)
 }
@@ -636,7 +620,7 @@ fn spawn(command: Command, lines: Sender<Option<String>>, children: &Children) -
 /// started, if one is.
 fn spawn_saying(
     mut command: Command,
-    lines: Sender<Option<String>>,
+    lines: impl Hears,
     follows: bool,
     say: impl Fn(&str) + Send + 'static,
     children: &Children,
@@ -652,10 +636,7 @@ fn spawn_saying(
         // A line that isn't UTF-8 is read as far as it goes; journalctl
         // writes such a message as bytes, so it's rare.
         while out.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
-            if lines
-                .send(Some(String::from_utf8_lossy(&line).into_owned()))
-                .is_err()
-            {
+            if !lines.hear(Some(String::from_utf8_lossy(&line).into_owned())) {
                 break;
             }
             line.clear();
@@ -665,8 +646,11 @@ fn spawn_saying(
         };
         let waited = child.wait();
         // One the stop that ends health ended too says nothing either,
-        // given the moment health may take to catch it.
-        thread::sleep(crate::signals::CAUGHT_WITHIN);
+        // given the moment health may take to catch it; once it has, this
+        // ends at once, so its lines' last hearer isn't kept waiting.
+        if !crate::signals::stopping() {
+            thread::sleep(crate::signals::CAUGHT_WITHIN);
+        }
         if crate::signals::stopping() {
             return;
         }
@@ -675,7 +659,7 @@ fn spawn_saying(
             say(&said);
         }
         if follows || !whole {
-            let _ = lines.send(None);
+            let _ = lines.hear(None);
         }
     });
     Ok(Some(id))

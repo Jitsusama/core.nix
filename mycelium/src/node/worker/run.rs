@@ -54,7 +54,17 @@
 //! machine asked runs only through the words it declares for one.
 //! It is handed on only to a machine this node keeps as saying those
 //! words, and an act said one is refused.
+//!
+//! A run may say too the cores it needs and the taints it tolerates
+//! ([`Counted`]). Its cores go beside its work ([`Run::cores`]) for
+//! the launcher it goes through on the machine it names, whose door
+//! counts it by them: this node weighs none, since it holds no
+//! fresh word of another machine's queue. Its taints go in its
+//! work, as a run's at the node's own socket do. An act, or an ask
+//! of a run laid before, that says either is refused, since neither
+//! is a run to count.
 
+use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -79,9 +89,10 @@ const COMMAND_MOST: usize = 8192;
 
 /// A run as the worker socket takes it: the worker beside this one it runs
 /// on and its command, the commit it runs that command at where it names
-/// one, or the act it names in a command's place, nothing else. Any other
-/// field refuses the ask, so nothing a session adds can name a folder, a
-/// quest, a fence or what else a machine must be.
+/// one, or the act it names in a command's place, the cores it needs and
+/// the taints it tolerates, nothing else. Any other field refuses the ask,
+/// so nothing a session adds can name a folder, a quest, a fence or what
+/// else a machine must be.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Running {
@@ -110,7 +121,24 @@ pub(super) struct Running {
     /// ([`OfLaid`]): one whose name says the machine it names.
     #[serde(default)]
     ran: Option<OfLaid>,
+    /// The cores it needs, where it says some: a run's alone.
+    #[serde(default)]
+    cores: Option<NonZeroU32>,
+    /// Each taint it tolerates, by its key: a run's alone.
+    #[serde(default)]
+    tolerates: Vec<String>,
 }
+
+/// What a run says of how it is counted: the cores it needs, where
+/// it says some, and each taint it tolerates.
+type Counted = (Option<NonZeroU32>, Vec<String>);
+
+/// Why an act, or an ask of a run laid before, that says cores or a
+/// taint is asked nothing: neither is dropped, as no word of an
+/// ask is.
+const ONLY_A_RUNS: &str = "only a run says the cores it needs or what it tolerates, and this \
+                           ask names an act or a run laid before, so nothing is asked: ask it \
+                           without them";
 
 /// Answers a connection whose first ask is the run `asked`, for the
 /// process `client`: why it isn't asked, in one line ([`asking`]); or
@@ -183,7 +211,7 @@ fn asking<S: Store>(
     client: (i32, Option<u64>),
     mut asked: Running,
 ) -> Result<Asking<S>, String> {
-    let command = named_as_one_may(&mut asked)?;
+    let (command, counted) = named_as_one_may(&mut asked)?;
     let Running {
         on: named,
         act,
@@ -282,7 +310,7 @@ fn asking<S: Store>(
             quest: Some(quest),
             by: said_by,
             stranger: stranger.into(),
-            ..a_run(a_machine(named), commit, command, (laid, ran))
+            ..a_run((named, counted), commit, command, (laid, ran))
         }
     };
     // Asked as the node, vouched for as the session the kernel named,
@@ -299,16 +327,24 @@ fn asking<S: Store>(
     Ok((node, run, through))
 }
 
-/// The command `asked` is held to a run's bounds by, taken out of
-/// it, where it names what it asks as one may: what it runs
+/// The command `asked` is held to a run's bounds by and what it
+/// says of how it is counted, each taken out of it, where it names
+/// what it asks as one may: what it runs
 /// ([`names_what_is_laid`], [`names_what_runs`]), no act as a
-/// stranger's run, and where it runs ([`names_where_it_runs`]).
+/// stranger's run, cores and taints only with a run, and where it
+/// runs ([`names_where_it_runs`]).
 ///
 /// # Errors
 ///
 /// In one line, as each of those says.
-fn named_as_one_may(asked: &mut Running) -> Result<Vec<String>, String> {
+fn named_as_one_may(asked: &mut Running) -> Result<(Vec<String>, Counted), String> {
     let acts = asked.act.is_some();
+    let counted = (asked.cores.take(), std::mem::take(&mut asked.tolerates));
+    // What counts a run is never dropped: said of what is none,
+    // nothing is asked.
+    if (acts || asked.ran.is_some()) && (counted.0.is_some() || !counted.1.is_empty()) {
+        return Err(ONLY_A_RUNS.to_owned());
+    }
     let said = (std::mem::take(&mut asked.command), acts);
     let lays = (asked.laid.as_ref(), asked.ran.as_ref());
     let command = names_what_is_laid(said, lays, &asked.on)?;
@@ -319,7 +355,7 @@ fn named_as_one_may(asked: &mut Running) -> Result<Vec<String>, String> {
         return Err(crate::run::stranger::no_act(&asked.on));
     }
     names_where_it_runs(asked.commit.as_ref(), acts, &asked.on)?;
-    Ok(command)
+    Ok((command, counted))
 }
 
 /// What the log says is asked: the `act` by its name, a run at a
@@ -386,19 +422,22 @@ fn what_is_asked(otherwise: String, laid: Option<&Laid>, ran: Option<&OfLaid>) -
     }
 }
 
-/// The run of `command` for `work`, as the node's own socket takes
+/// The run of `command` on the machine `named` and nowhere else,
+/// saying beside its work the `cores` its asker said and tolerating
+/// what that one said it `tolerates`, as the node's own socket takes
 /// each: at `commit` where the ask names one, and with no command of
 /// its own where it lays one, which a laying names inside itself, or
 /// asks of a run laid before. One that says a commit and a laying
 /// both is the node's to refuse, as it refuses one asked at its own
 /// socket.
 fn a_run(
-    work: Work,
+    (named, (cores, tolerates)): (String, Counted),
     commit: Option<At>,
     command: Vec<String>,
     (laid, ran): (Option<Laid>, Option<OfLaid>),
 ) -> Run {
     let command = if laid.is_some() { Vec::new() } else { command };
+    let work = a_machine(named, tolerates);
     let run = match commit {
         Some(at) => at.run(work, command),
         None => crate::run::asked(work, None, command),
@@ -406,6 +445,7 @@ fn a_run(
     Run {
         laid: laid.map(Box::new),
         ran: ran.map(Box::new),
+        cores: cores.map(Into::into),
         ..run
     }
 }
@@ -463,12 +503,13 @@ fn an_act(name: String, named: String, asker: String, by: Option<By>) -> Run {
     }
 }
 
-/// Work that needs the machine `named` and nothing else of one.
-fn a_machine(named: String) -> Work {
+/// Work that needs the machine `named` and nothing else of one, and
+/// tolerates what its run said it `tolerates`.
+fn a_machine(named: String, tolerates: Vec<String>) -> Work {
     Work {
         needs: vec![Need::Machine(named)],
         prefers: Vec::new(),
-        tolerates: Vec::new(),
+        tolerates,
         may_wait: false,
         lasts: None,
         fence: None,

@@ -36,7 +36,9 @@
  * and on his laptop on 16 December 61 of the 192 stated were so. The
  * cell is asked to say it again in plain words, since stating one cold
  * waits on no word (../verbs/mission.ts) and nothing else told a cell
- * that its own was not.
+ * that its own was not. A cell named by an address of letters alone
+ * is told from a word by the cells the mesh knows (window-place.ts),
+ * as the count tells it.
  *
  * A session on no quest hears nothing, and so does one whose quest is
  * over or whose README can't be read. One already told keeps what it
@@ -59,9 +61,11 @@ import {
 import {
 	coinedByHalf,
 	coinedSaid,
+	SAID_PLAINLY,
 } from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { FROM_PERSON } from "../../../lib/mesh/address.ts";
 import type { StandingContextWording } from "../../../lib/prompt/index.ts";
+import { cellsKnown } from "../window-place.ts";
 
 const LABEL = "[Hypha mission]";
 
@@ -91,8 +95,12 @@ interface Told {
 /**
  * What a session on `loaded()`'s quest is told of its mission, asked
  * on every turn and read again only when the quest's README changes.
+ * `known` are the cells known by address as it is read.
  */
-export function missionTold(loaded: () => LoadedQuest): () => string | null {
+export function missionTold(
+	loaded: () => LoadedQuest,
+	known: () => ReadonlySet<string> = cellsKnown,
+): () => string | null {
 	let last: Told | undefined;
 	return () => {
 		const { questId, questDir, questStatus } = loaded();
@@ -101,7 +109,7 @@ export function missionTold(loaded: () => LoadedQuest): () => string | null {
 		const stood = `${readme} ${stampAt(readme)}`;
 		const held = last?.quest === questId ? last : undefined;
 		if (held?.stood === stood) return held.told;
-		const told = toldOf(questId, readme);
+		const told = toldOf(questId, readme, known);
 		// One that can't be read says nothing new: what was told stands,
 		// and the next turn reads it again, whatever its stamp.
 		last =
@@ -127,7 +135,7 @@ const OVER: ReadonlySet<string> = new Set(["concluded", "retired"]);
 const ONE_SENTENCE = `one sentence of at most ${MISSION_MOST_BYTES} bytes`;
 
 /** How one is stated, and by whom, said where the quest states none. */
-const HOW = `Where this hypha's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.`;
+const HOW = `Where this hypha's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end; ${SAID_PLAINLY}. A session only helping on the hypha states none. Nothing is refused without one.`;
 
 /**
  * How one that stands is stated anew, with the bound said and which
@@ -166,10 +174,11 @@ const TAKEN = {
  * nothing of one that does. It names the kinds held and the half that
  * holds them, with what to give to say that half again: a cell told
  * only that its words are unreadable reworded its purpose, left a
- * name in what ends it, and was refused for want of a word.
+ * name in what ends it, and was refused for want of a word. `known`
+ * is asked only for a mission, since most sessions state none.
  */
-function coldAsked(stated: Stated): string {
-	const held = coinedByHalf(stated);
+function coldAsked(stated: Stated, known: () => ReadonlySet<string>): string {
+	const held = coinedByHalf(stated, known());
 	const purpose =
 		held.purpose.length === 0
 			? undefined
@@ -193,7 +202,11 @@ function coldAsked(stated: Stated): string {
  * What the README at `readme` has a session on `quest` told, or
  * nothing where it can't be read or reads as no quest's.
  */
-function toldOf(quest: string, readme: string): string | undefined {
+function toldOf(
+	quest: string,
+	readme: string,
+	known: () => ReadonlySet<string>,
+): string | undefined {
 	let extra: Record<string, unknown>;
 	try {
 		const parsed = parseQuestFrontMatter(readFileSync(readme, "utf8"));
@@ -206,5 +219,5 @@ function toldOf(quest: string, readme: string): string | undefined {
 	if (stated === undefined) {
 		return `${quest} states no mission: what this cell is for and what ends it. ${HOW}`;
 	}
-	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](askerSaidIn(extra))}${coldAsked(stated)}`;
+	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](askerSaidIn(extra))}${coldAsked(stated, known)}`;
 }

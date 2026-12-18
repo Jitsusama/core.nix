@@ -138,8 +138,10 @@ shipped and tested.
   hold. Nothing is refused on a word not found, since one
   really said can lie where the look doesn't reach. A session
   the hypha's record doesn't name states it freely, and a cell
-  takes one so stated as its own once. One that holds a name
-  its cell coined (an id, an address, a path, code) is said
+  takes one so stated as its own once. A statement that holds
+  a name its cell coined (an id, an address, a path, code) is
+  refused, the first included, and told to say what each thing
+  is; one a hand or an older harness left so is said
   again in words that read cold on no word, once, since what
   it is said into reads cold. A `germinate` that
   puts its session on the new hypha answers with how to state
@@ -731,6 +733,25 @@ shipped and tested.
   sandbox. `fence` is right only
   when the work needs none of the desktop's own credentials and
   reads no stranger's text.
+- **The fence by default on the person's own machine**: a fresh
+  pi a spawn starts on a machine that is no room, which nobody
+  declared a fence for, declares the fence itself, so each new
+  session an agent starts there runs its commands fenced (on 18
+  December all 17 live agent sessions there ran as the person's
+  account). Its starter says `fence: "none"` with the why in
+  `reason` where the work needs what the fence refuses there,
+  which the `fence` argument's words list; none is refused from
+  inside a sandbox and over a fence the hypha declares. The why
+  is listed beside the session (`lib/internal/fence/fence-begun.ts`)
+  and `pi-fence census` says it. Said with the id of a hypha
+  whose session was begun fenced by default, it begins that
+  session again with none, on its own conversation and log, from
+  its next start. A reopen, a start on another machine, a room,
+  a machine whose declaration says pi fences itself
+  (`lib/internal/fence/fence-machine-says.ts`)
+  and a command that isn't pi are as they were. One the launcher
+  starts is listed for the fence by its id, since the launcher
+  hands on no environment.
 - **A pi on a cloud room**: a room starts every session at
   its own fence level and none strict: handed strict, it ends
   the session as it begins, after its start answered as

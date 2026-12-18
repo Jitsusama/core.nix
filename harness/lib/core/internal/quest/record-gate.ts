@@ -57,6 +57,17 @@ export interface RecordRefusal {
 	readonly instead?: string;
 }
 
+/**
+ * What a refusal of raw data says after where the file goes. A session
+ * reaches for attachments/ to keep a run's log as evidence, and the
+ * scratch folder it is sent to is removed with the hypha, so the
+ * refusal says what does outlive it.
+ */
+const KEEPING_WHAT_RAW_DATA_SHOWS =
+	". The scratch folder goes when the hypha is autolysed or regressed, so " +
+	"quote what a later reader needs of it in a Journey entry (`hypha journal`) " +
+	"or write it as a note in attachments/ that a document cites.";
+
 /** Characters that make a path's name a pattern rather than a name. */
 const GLOB = /[*?[]/;
 
@@ -163,7 +174,8 @@ function judgeWrite(
 			rule: "attachment",
 			reason:
 				`${rel} is ${problem.detail}, and attachments hold only text and ` +
-				`images a document cites. Put it in the hypha's scratch folder instead: ${instead}`,
+				`images a document cites. Put it in the hypha's scratch folder instead: ${instead}` +
+				(problem.reason === "raw-data" ? KEEPING_WHAT_RAW_DATA_SHOWS : ""),
 			instead,
 		};
 	}

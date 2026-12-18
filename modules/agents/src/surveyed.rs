@@ -137,8 +137,8 @@ fn asked_and_spec(realm: &Realm) -> Counted {
 
 /// Reads the realm once as the places take it and hands it to `read`,
 /// with no closed orchestrator: of the places, only Networks lists
-/// those.
-fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
+/// those. The top reads its parts of one such reading (mycelium.rs).
+pub fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
     surveying_with(realm, &[], read)
 }
 
@@ -169,9 +169,11 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let held = realm.cells().iter();
     let held = held.filter_map(|cell| Some((cell.session.id().to_owned(), realm.hold(cell)?)));
     let holds: HashMap<String, Hold> = held.collect();
-    let mut slices: HashMap<String, Hold> = measured.told_slices.clone();
+    // A machine's node says its slice in its record; this machine's own
+    // reader, fresher while a place shows it, says it over that.
+    let mut slices = measured.slices();
     let own = here.zip(measured.slice());
-    slices.extend(own.map(|(here, slice)| (here.to_owned(), slice)));
+    slices.extend(own.map(|(here, slice)| (here.to_owned(), slice.into())));
     let spend = inputs.spend.as_ref().filter(|_| !inputs.sharing);
     // What a spend-watch that has stopped left: no figure of it is one
     // of now, but the rent it held is rent unread, never no rent.
@@ -414,12 +416,11 @@ fn part(realm: &Realm, word: &str, glance: Glance) -> Part {
     }
 }
 
-/// Networks, on the top.
+/// Networks, on the top, of the realm as `survey` read it, as each of
+/// the top's parts here is.
 #[must_use]
-pub fn networks_part(realm: &Realm) -> Part {
-    surveying(realm, |survey| {
-        part(realm, "networks", networks_place::glance(survey))
-    })
+pub fn networks_part(realm: &Realm, survey: &Survey) -> Part {
+    part(realm, "networks", networks_place::glance(survey))
 }
 
 /// Machines, on the top. Where spend-watch says rent, its row and so
@@ -431,46 +432,40 @@ pub fn networks_part(realm: &Realm) -> Part {
 /// it, which say why while spend-watch still runs (B3QV1X's ruling,
 /// 2026-12-14: an ill known is said where he looks for it).
 #[must_use]
-pub fn machines_part(realm: &Realm) -> Part {
-    surveying(realm, |survey| {
-        let mut part = part(realm, "machines", machines_place::glance(survey));
-        let spoken = survey.spoken;
-        let name = |thing: &str| spoken.name(&format!("agents:spend:{thing}"));
-        let left_out = if let Some(rent) = survey.rent {
-            let fact = |thing: &str, figure: &str| {
-                Some(json!({"name": name(thing), "said": rent.said(figure)?}))
-            };
-            let more = [fact("rent-today", "today"), fact("rent-month", "month")];
-            part.drawn = more.into_iter().flatten().collect();
-            rent.notes()
-        } else if let Some(notes) = &survey.rent_lapsed {
-            let unread = json!({"name": name("rent"), "said": spoken.unread()});
-            part.facts.push(unread);
-            notes.clone()
-        } else {
-            return part;
+pub fn machines_part(realm: &Realm, survey: &Survey) -> Part {
+    let mut part = part(realm, "machines", machines_place::glance(survey));
+    let spoken = survey.spoken;
+    let name = |thing: &str| spoken.name(&format!("agents:spend:{thing}"));
+    let left_out = if let Some(rent) = survey.rent {
+        let fact = |thing: &str, figure: &str| {
+            Some(json!({"name": name(thing), "said": rent.said(figure)?}))
         };
-        let note = name("rent-note");
-        let folded = |said: String| json!({"name": note, "said": said, "words": true});
-        part.nerd = left_out.into_iter().map(folded).collect();
-        part
-    })
+        let more = [fact("rent-today", "today"), fact("rent-month", "month")];
+        part.drawn = more.into_iter().flatten().collect();
+        rent.notes()
+    } else if let Some(notes) = &survey.rent_lapsed {
+        let unread = json!({"name": name("rent"), "said": spoken.unread()});
+        part.facts.push(unread);
+        notes.clone()
+    } else {
+        return part;
+    };
+    let note = name("rent-note");
+    let folded = |said: String| json!({"name": note, "said": said, "words": true});
+    part.nerd = left_out.into_iter().map(folded).collect();
+    part
 }
 
 /// Footprint, on the top.
 #[must_use]
-pub fn footprint_part(realm: &Realm) -> Part {
-    surveying(realm, |survey| {
-        part(realm, "footprint", footprint::glance(survey))
-    })
+pub fn footprint_part(realm: &Realm, survey: &Survey) -> Part {
+    part(realm, "footprint", footprint::glance(survey))
 }
 
 /// Health, on the top.
 #[must_use]
-pub fn health_part(realm: &Realm) -> Part {
-    surveying(realm, |survey| {
-        part(realm, "health", health::glance(survey))
-    })
+pub fn health_part(realm: &Realm, survey: &Survey) -> Part {
+    part(realm, "health", health::glance(survey))
 }
 
 #[cfg(test)]

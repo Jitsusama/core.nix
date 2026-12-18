@@ -58,6 +58,60 @@ describe("a fenced session's child followed up", () => {
 	});
 });
 
+// A child started as a session that loads only what its command line
+// names reads the same settings when it is reopened, so each follow-up
+// keeps them out too.
+describe("a child told to load only the extensions named", () => {
+	it("is started with --no-extensions alone of isolation's flags", async () => {
+		const { runPi, calls } = scriptedRun([
+			{ exitCode: 0, finalAssistantText: "done" },
+		]);
+		await review(runPi, { namedExtensionsOnly: true });
+		const args = at(calls, 0).args;
+		expect(args).toContain("--no-extensions");
+		expect(args).not.toContain("--no-skills");
+		expect(args).not.toContain("--no-context-files");
+		expect(args).not.toContain("--no-approve");
+	});
+
+	it("is told so once when it is isolated too", async () => {
+		const { runPi, calls } = scriptedRun([
+			{ exitCode: 0, finalAssistantText: "done" },
+		]);
+		await review(runPi, { isolated: true, namedExtensionsOnly: true });
+		expect(
+			at(calls, 0).args.filter((arg) => arg === "--no-extensions"),
+		).toHaveLength(1);
+	});
+
+	it("keeps to them when it is resumed", async () => {
+		const { runPi, calls } = scriptedRun([
+			{
+				exitCode: 0,
+				finalAssistantText: "",
+				error: TRANSIENT,
+				artifacts: SESSION_ARTIFACTS,
+			},
+			{ exitCode: 0, finalAssistantText: "done" },
+		]);
+		await review(runPi, { namedExtensionsOnly: true });
+		expect(calls).toHaveLength(2);
+		expect(at(calls, 1).args).toContain("--session");
+		expect(at(calls, 1).args).toContain("--no-extensions");
+	});
+
+	it("keeps to them when it is asked to wrap up", () => {
+		const asked = wrapUpAsked(
+			{ reviewer: REVIEWER, namedExtensionsOnly: true },
+			"/r/rev/session/s.jsonl",
+			[],
+			[],
+		);
+		expect(asked.args).toContain("--session");
+		expect(asked.args).toContain("--no-extensions");
+	});
+});
+
 describe("runReviewer: auto-resume", () => {
 	it("resumes once from the session after a transient error and returns the verified outcome", async () => {
 		const { runPi, calls } = scriptedRun([

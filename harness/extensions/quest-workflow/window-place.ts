@@ -22,6 +22,7 @@ import {
 } from "../../lib/mesh/presence.ts";
 import type { WindowPlace } from "../../lib/terminal/index.ts";
 import { questSessionName } from "./render.ts";
+import { presencesHere } from "./sessions/presences-here.ts";
 
 /** The window titles presence last gave, newest first. */
 function titlesOf(presences: readonly Presence[]): string[] {
@@ -69,4 +70,21 @@ export function presenceHere(session: string): Presence | undefined {
 	);
 }
 
-export { presencesHere } from "./sessions/presences-here.ts";
+export { presencesHere };
+
+/**
+ * Every address a presence on this machine lists, in capitals, for
+ * telling a cell's address from a word. One of capitals alone
+ * (`KESTRL`) reads as a word, so a mission is held to name a cell by
+ * one only where a cell goes by it. The daily count read the mesh for
+ * that and what a cell is told of its mission did not, so on 18
+ * December two of the six missions one machine counted as unreadable
+ * were never asked for again in plain words.
+ */
+export function cellsKnown(): ReadonlySet<string> {
+	return new Set(
+		presencesHere().flatMap((one) =>
+			one.addresses.map((address) => address.toUpperCase()),
+		),
+	);
+}

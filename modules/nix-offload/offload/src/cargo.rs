@@ -20,7 +20,9 @@
 //! them as words. A heavy one waits its turn in night-shift's, saying why,
 //! as does a suite with no lent builder standing, with changes not
 //! committed, or that no builder took. `NIX_OFFLOAD_CARGO=here` runs it
-//! here at once, as it was asked.
+//! here at once, as it was asked, saying so. On a machine that sends its
+//! builds away none of that holds: what compiles goes or is refused
+//! (`cargo/handed.rs`).
 
 use std::env;
 use std::os::unix::process::CommandExt;
@@ -234,9 +236,17 @@ pub fn cargo(arguments: &[String], lenders: [&Path; 2]) -> Result<(), Failure> {
     let Some((real, words)) = asked(arguments) else {
         return Err(ended::usage("cargo takes --cargo PATH -- WORDS..."));
     };
-    let here = env::var_os("NIX_OFFLOAD_CARGO").is_some_and(|value| value == "here");
-    let way = if here { Way::As } else { way(words) };
-    let way = match way {
+    let what = subcommand(words).map_or("", |(_, subcommand)| subcommand);
+    if env::var_os("NIX_OFFLOAD_CARGO").is_some_and(|value| value == "here") {
+        if let Some(said) = said_here(words) {
+            eprintln!("nix-offload: {said}");
+        }
+        return Err(as_asked(real, words));
+    }
+    if let Some(away) = crate::sends_away() {
+        return handed::cargo(real, words, &away, lenders);
+    }
+    let way = match way(words) {
         // A builder that stands counts though root doesn't vouch for it
         // yet, since `there --run` waits for root as it does for any run,
         // where running the whole tree here would take the machine.
@@ -251,28 +261,15 @@ pub fn cargo(arguments: &[String], lenders: [&Path; 2]) -> Result<(), Failure> {
         }
         other => other,
     };
-    let what = subcommand(words).map_or("", |(_, subcommand)| subcommand);
     match way {
-        Way::As => Err(exited(&Command::new(real).args(words).exec())),
+        Way::As => Err(as_asked(real, words)),
         Way::Turn(why) => Err(turn(real, words, what, why)),
         Way::There => {
             eprintln!(
                 "nix-offload: cargo {what} of the whole tree goes to a lent builder, as \
                  there --run sends it; NIX_OFFLOAD_CARGO=here runs it here"
             );
-            let offline_here = env::var("CARGO_NET_OFFLINE").ok();
-            let (sent, offline) = for_a_lender(words, offline_here.as_deref());
-            if offline {
-                eprintln!(
-                    "nix-offload: asked offline, it goes online there, held to the lockfile, \
-                     since a lent builder has no crates until it fetches them"
-                );
-            }
-            let status = crate::again()
-                .args(["there", "--run", "--"])
-                .args(sent_there(&key_here(), &sent))
-                .status();
-            match status.ok().and_then(|status| status.code()) {
+            match sent(words) {
                 Some(code) if code == i32::from(NOT_TAKEN) => {
                     Err(turn(real, words, what, "no lent builder took it"))
                 }
@@ -287,6 +284,43 @@ pub fn cargo(arguments: &[String], lenders: [&Path; 2]) -> Result<(), Failure> {
             }
         }
     }
+}
+
+/// What cargo given `words` says before it runs here because
+/// `NIX_OFFLOAD_CARGO=here` asked: nothing where it compiles nothing, so
+/// a typed build here is never unsaid and a `cargo fmt` says no more
+/// than cargo does.
+pub fn said_here(words: &[String]) -> Option<String> {
+    let (_, subcommand) = subcommand(words)?;
+    (handed::kind(words) != handed::Kind::Light).then(|| {
+        format!("cargo {subcommand} runs on this machine, as NIX_OFFLOAD_CARGO=here asked")
+    })
+}
+
+/// cargo at `real` given `words`, in this process's place, as it was
+/// asked. It returns only when cargo couldn't start.
+fn as_asked(real: &str, words: &[String]) -> Failure {
+    exited(&Command::new(real).args(words).exec())
+}
+
+/// cargo's `words` sent to a lent builder as `there --run` sends a suite,
+/// in its repository's warm target: the run's code there, or none when a
+/// signal ended the run here or it couldn't start.
+fn sent(words: &[String]) -> Option<i32> {
+    let offline_here = env::var("CARGO_NET_OFFLINE").ok();
+    let (sent, offline) = for_a_lender(words, offline_here.as_deref());
+    if offline {
+        eprintln!(
+            "nix-offload: asked offline, it goes online there, held to the lockfile, \
+             since a lent builder has no crates until it fetches them"
+        );
+    }
+    crate::again()
+        .args(["there", "--run", "--"])
+        .args(sent_there(&key_here(), &sent))
+        .status()
+        .ok()
+        .and_then(|status| status.code())
 }
 
 /// The shell a suite there starts in, as `sh -c WARM nix-offload-warm KEY
@@ -501,6 +535,8 @@ fn committed(folder: &Path, scratch: &Path) -> bool {
     Files::new(Path::new(&top), scratch)
         .is_ok_and(|files| files.unchanged(&head) == Ok(true) && files.all_tracked() == Ok(true))
 }
+
+mod handed;
 
 #[cfg(test)]
 mod tests;

@@ -18,6 +18,10 @@ use crate::run::stranger;
 /// What a run says of its fence and of what its launcher was told.
 const SAYS: &str = "echo ${FENCED:-unfenced} ${STRANGER:-untold}";
 
+/// What a run says of the folder it began in and of the temporary
+/// folder it was told, leaving a file where it began.
+const LEAVES: &str = "pwd -P; echo \"$TMPDIR\"; echo left > planted";
+
 /// `run` as the wire says a stranger's.
 fn strangers(run: &Run) -> Run {
     let mut said = serde_json::to_value(run).expect("a run writes");
@@ -87,6 +91,97 @@ async fn a_strangers_run_goes_through_the_words_declared_for_one_whoever_asks() 
         "unfenced untold\n",
         "the person's own run goes as it did"
     );
+}
+
+// A stranger's run began where every run asked from its machine
+// begins, and wrote there, so a later run of the person's own code
+// from that machine began beside what it left. It begins in a
+// scratch made for it alone, gone before its asker reads its end.
+#[tokio::test]
+async fn a_strangers_run_begins_in_a_scratch_of_its_own_which_goes_as_it_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    declares_strangers(&link, &told(&link));
+    let mut began = Vec::new();
+    let gulls = asked_from("gull", LEAVES);
+    for asked in [persons("skiff", LEAVES), gulls.clone(), gulls] {
+        let (_, said) = (link.run(strangers(&asked)).await).expect("it is taken");
+        let (out, _, ended) = heard_both(said).await;
+        assert_eq!(ended, Ran::Exited(0), "it ran and left its file: {out}");
+        let mut said = out.lines().map(PathBuf::from);
+        let real = said.next().expect("it says where it began");
+        let told = said.next().expect("it says the folder it was told");
+        let own = told.parent().expect("a scratch holds it").to_path_buf();
+        let name = own.file_name().and_then(|name| name.to_str());
+        let name = name.unwrap_or_default().to_owned();
+        assert!(
+            own.parent() == Some(&dir.path().join("scratch")) && name.starts_with("stranger."),
+            "it is told the temporary folder of a scratch made for it: {out}"
+        );
+        assert!(
+            real.ends_with(Path::new(&name).join("tmp")),
+            "and begins there: {out}"
+        );
+        assert!(!own.exists(), "which is gone as it ends: {out}");
+        began.push(name);
+    }
+    began.dedup();
+    assert_eq!(began.len(), 3, "each in a scratch of its own: {began:?}");
+    let (_, said) = (link.run(asked_from("gull", "pwd -P; ls")).await).expect("it is taken");
+    let (_, real) = scratch_for(dir.path(), "gull");
+    assert_eq!(
+        heard_both(said).await.0,
+        format!("{}\n", real.display()),
+        "the person's own code from gull begins where it did, beside nothing left"
+    );
+}
+
+// What a node that stopped while one ran left of it is read by no
+// run after, so it goes as the next begins, whatever its age, and
+// nothing else the scratch holds goes with it.
+#[tokio::test]
+async fn a_strangers_scratch_a_stopped_node_left_goes_as_the_next_begins() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    declares_strangers(&link, &told(&link));
+    let scratch = dir.path().join("scratch");
+    let (left, others) = (scratch.join("stranger.7"), scratch.join("QEST-OTHERS"));
+    for folder in [&left, &others] {
+        fs::create_dir_all(folder.join("tmp")).expect("a scratch is made");
+        fs::write(folder.join("tmp").join("planted"), "left").expect("a file is left");
+    }
+    let (_, said) = (link.run(strangers(&asked_from("gull", "true"))).await).expect("it is taken");
+    assert_eq!(heard_both(said).await.2, Ran::Exited(0), "it ran");
+    assert!(!left.exists(), "what the stopped node left is gone");
+    assert!(
+        others.join("tmp").join("planted").exists(),
+        "and a hypha's scratch is as it was"
+    );
+}
+
+// A machine that keeps no scratch has nowhere of its own to begin
+// one, so it refuses it and runs nothing, where it began it in the
+// home of its account.
+#[tokio::test]
+async fn a_machine_keeping_no_scratch_refuses_a_strangers_run_and_runs_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut link = a_machine_that_dialled(dir.path());
+    declares_strangers(&link, &told(&link));
+    link.scratch = None;
+    for asked in [persons("skiff", "true"), asked_from("gull", "true")] {
+        let why = match link.run(strangers(&asked)).await {
+            Ok(_) => "it ran".to_owned(),
+            Err(why) => why,
+        };
+        assert!(
+            why.starts_with("skiff keeps no scratch to begin a stranger's run in")
+                && why.ends_with("and say the lack here as a finding")
+                && why.chars().count() < 240,
+            "its machine first, and a way last: {why}"
+        );
+    }
+    let kept = fs::read_to_string(&link.runs.journal).unwrap_or_default();
+    assert!(kept.is_empty(), "and nothing ran for either: {kept}");
 }
 
 // A machine that declares no words for one refuses it, and never

@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use daemon_serve::serve::Peered;
 use serde_json::{Value, json};
 use terminal_kit::{Context, Environment, Exit, Failure};
+use who_asked::Asker;
 
 use super::{POWER, told};
 use crate::homekit::heard::Reading;
@@ -37,9 +38,9 @@ use crate::{companion, homekit};
 /// What a row's act asks by, the daemon's own ask.
 pub const ASK: &str = "home";
 
-/// The controls a row may set: a thermostat's, as it declares them, and a
-/// TV's power.
-const CONTROLS: [&str; 4] = ["mode", "heat", "cool", "power"];
+/// The controls a row may set: a thermostat's, as it declares them, a
+/// TV's power and a lock's bolt.
+const CONTROLS: [&str; 5] = ["mode", "heat", "cool", "power", "bolt"];
 
 /// The keys a TV's rows press; the rest of its remote waits for a surface
 /// of the launcher's own, since a row moves the launcher's cursor, not the
@@ -81,13 +82,26 @@ pub fn peered(served: Weak<Served>) -> Peered {
             // Read before the act, which can take seconds, so the asker
             // is read while it still waits on its answer.
             let asker = who_asked::asker(stream);
-            let answer = match served.upgrade() {
-                Some(served) => answered(&served, &acting, asked),
-                None => refused(("stopping", "net is stopping".to_owned())),
+            let answer = match (unasked_unlock(asked, &asker), served.upgrade()) {
+                (Some(refusal), _) => refused(refusal),
+                (None, Some(served)) => answered(&served, &acting, asked),
+                (None, None) => refused(("stopping", "net is stopping".to_owned())),
             };
             eprintln!("{}", told::asked(asked, &asker, &answer));
             answer
         })
+    })
+}
+
+/// Why an unlock asked on the socket isn't made: the door opens only for
+/// the person's own programs, the launcher whose row asked them to be
+/// sure, by the reading the ostioles hold a show to. A line of manners, as
+/// that reading says, which keeps a session's command from the door.
+fn unasked_unlock(asked: &Value, by: &Asker) -> Option<Refusal> {
+    let unlocks = asked["do"] == "set" && asked["control"] == "bolt" && asked["to"] == "unlocked";
+    (unlocks && by.refused.is_some()).then(|| {
+        let said = "unlocking opens the door, so only the person asks it, not a session's command";
+        (who_asked::NOT_THE_PERSONS, said.to_owned())
     })
 }
 
@@ -192,10 +206,9 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
     let (Asked::Set { device, .. } | Asked::Press { device, .. } | Asked::App { device, .. }) = act;
     // Only a device of the house takes a turn, so the locks are the
     // house's, not every id an asker sends.
-    let known = held_house(served)?
-        .devices
-        .iter()
-        .any(|listed| listed.id == device);
+    let house = held_house(served)?;
+    let known = house.devices.iter().any(|listed| listed.id == device)
+        || house.locks.iter().any(|listed| listed.id == device);
     let lock = known.then(|| acting.of(device));
     // A lock a panicking act left is still the device's turn to give.
     let _turn = lock
@@ -225,6 +238,17 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             }
             Ok(())
         }
+        // A lock's bolt is its line's, as typed; an unlock comes only
+        // from the person's own program, held to it before the act.
+        Asked::Set {
+            device,
+            control: "bolt",
+            to,
+        } => match to {
+            "locked" => ran(device, &["devices", device, "lock"]),
+            "unlocked" => ran(device, &["devices", device, "unlock", "--yes"]),
+            _ => Err(("bad-ask", format!("a bolt is locked or unlocked, not {to}"))),
+        },
         Asked::Set {
             device,
             control,
@@ -547,3 +571,7 @@ fn why(failure: &Failure) -> Refusal {
 #[cfg(test)]
 #[path = "act_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "act_bolt_tests.rs"]
+mod bolt_tests;

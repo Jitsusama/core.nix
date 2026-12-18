@@ -104,6 +104,24 @@ describe("the hypha tool", () => {
 		expect(skill.replace(/\s+/g, " ").replaceAll("`", "")).toContain(said);
 	});
 
+	// The rule said to move what is worth keeping into attachments/, and
+	// a session with a run's log to keep did just that and was refused:
+	// the rule a session reads first now says a log is raw data and how
+	// what it shows is kept.
+	it("says a log is raw data and how what it shows is kept", () => {
+		const rules = registered().promptGuidelines?.join("\n") ?? "";
+
+		expect(rules).toContain(
+			"raw data (a log, a trace, a .jsonl or an archive, however small)",
+		);
+		expect(rules).toContain(
+			"of raw data, quote what is worth keeping in a Journey entry or a note there, never a copy of it.",
+		);
+		expect(rules).not.toContain(
+			"move what is worth keeping into attachments/ first",
+		);
+	});
+
 	it("declares no word the mycelium's replaced", () => {
 		// The long id is how every record made before is still named.
 		const said = declared().replaceAll("QEST-", "");

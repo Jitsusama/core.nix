@@ -15,7 +15,9 @@
   about its own file, and refused or shut if shut or withdrawn before it's filled in;
   and chords said all through a handover are each presented within 2 s, software-rendered,
   with niri never holding both shells' surfaces, the new shell told to systemd as the unit's
-  main process and the old one ended; while niri is yet to say its casts, a chord into On and
+  main process and the old one ended, and a shell handed over to, the old launcher held open,
+  says it serves the chords and that it watches the starts kept only once the old one has
+  gone, and then once; while niri is yet to say its casts, a chord into On and
   home each open afresh, the journal saying why, and a share begun as home, On or the
   clipboard is drawn from what was kept fills it in at once, the kept copy's text gone from
   the card; and with a clipboard showing a copy left on the way forward, as the last place

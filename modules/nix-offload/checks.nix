@@ -67,6 +67,45 @@ onLinux {
         && (file { buildsItself = "the second gate's machine"; }).text == "the second gate's machine\n"
       );
 
+  # A machine declared to send its builds away has the file nix-offload
+  # reads for it, naming the program a run is handed to and what a refused
+  # one is told, by the names offload/src/away.rs reads, and one that
+  # declares nothing has none: with a name moved on either side, the
+  # machine would build here again and say nothing.
+  nix-offload-sends-away-is-declared =
+    let
+      file =
+        settings:
+        (account (bareNixos [
+          {
+            home-manager.users.someone = {
+              imports = [ self.homeModules.nix-offload ];
+              jitsusama.nix-offload = settings;
+            };
+          }
+        ])).xdg.configFile."nix-offload/sends-away" or null;
+      said = settings: builtins.fromJSON (file { sendsAway = settings; }).text;
+      named = {
+        through = "/run/a/hand-over";
+        says = "start the work elsewhere";
+      };
+    in
+    holds "nix-offload-sends-away-is-declared"
+      (
+        "a machine declared to send its builds away has no file saying so, or the file doesn't "
+        + "name its program and its words as `through` and `says`, or a machine that declares "
+        + "nothing has the file."
+      )
+      (
+        file { } == null
+        &&
+          said { } == {
+            through = null;
+            says = "";
+          }
+        && said named == named
+      );
+
   # With `lines` set, root's Nix reads its builders only from the folder
   # their own account writes, the service runs as that account with its
   # settings, and the lender's account needn't be trusted; unset, root

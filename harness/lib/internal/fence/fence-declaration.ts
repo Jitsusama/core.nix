@@ -13,6 +13,13 @@
  * keeps; the fence where the fence's first stage takes it; otherwise
  * none. Taking every spawn's credentials is the staged rollout's, not
  * this.
+ *
+ * One start is declared for: a fresh pi an agent's spawn starts on the
+ * person's own machine, which nobody declared a fence for, declares the
+ * fence (`defaultedAtHome`), unless its starter says none and why
+ * (`noneAsked`), which fence-begun.ts lists. A room's sessions are
+ * fenced by its launcher and a reopen keeps what it began with, so
+ * neither is touched.
  */
 
 /** The fences a spawn may declare. */
@@ -62,6 +69,88 @@ export function undeclaredRuns(start: UndeclaredStart): FenceKind {
  */
 export const FENCE_TESTS =
 	"Declare fence only when both hold: (1) it needs none of the credentials of the person's own machine: its TPM keys, the agents' proxy, or Joel's gcloud or World push; (2) its work reads no stranger's text: other people's PRs and issues, Slack, email, or web pages beyond docs. Strict when unsure.";
+
+/** The word a starter says for no fence, on the person's own machine. */
+export const NONE = "none";
+
+/** How a spawn nobody declared a fence for starts, for the default. */
+export interface HomeStart {
+	/** Whether this machine is a room, whose launcher fences its sessions. */
+	readonly room: boolean;
+	/**
+	 * Whether this machine says pi fences itself: its node refuses a pi
+	 * started in the fence by name, so the default would start nothing.
+	 */
+	readonly fencesItself: boolean;
+	/** Whether it starts on this machine. */
+	readonly here: boolean;
+	/** Whether it starts a fresh pi: no reopen, and pi alone. */
+	readonly fresh: boolean;
+}
+
+/**
+ * `declaration` for a start an agent's spawn makes: where nobody
+ * declared a fence and it would run none, a fresh pi on the person's
+ * own machine declares the fence, as its spawn's own word. A room, a
+ * machine that says pi fences itself, a start on another machine, a
+ * reopen and a command that isn't pi stay as they were, and so does
+ * anything declared or strict.
+ */
+export function defaultedAtHome(
+	declaration: FenceDeclaration,
+	start: HomeStart,
+): FenceDeclaration {
+	if (declaration.from !== "default" || declaration.kind !== "none") {
+		return declaration;
+	}
+	const fencedAlready = start.room || start.fencesItself;
+	return fencedAlready || !start.here || !start.fresh
+		? declaration
+		: { kind: "fence", from: "spawn" };
+}
+
+/** What a spawn's word for no fence comes to. */
+export type NoneRead =
+	| { readonly ok: true; readonly why: string }
+	| { readonly ok: false; readonly refusal: string };
+
+/**
+ * Whether a spawn whose call says `none` may start with no fence, and
+ * why it says so; nothing where the call says another word or none at
+ * all. None is its starter's to say with a reason, never from `inside`
+ * a sandbox, which starts nothing outside one, and never over a fence
+ * its hypha declares, which only tightens.
+ */
+export function noneAsked(
+	fenceWord: string | undefined,
+	asked: {
+		readonly why: string | undefined;
+		readonly quest: unknown;
+		readonly inside: DeclaredFence | undefined;
+	},
+): NoneRead | undefined {
+	if (fenceWord?.trim() !== NONE) return undefined;
+	if (asked.inside !== undefined) {
+		return {
+			ok: false,
+			refusal: `Nothing was started: this session's commands run in the ${asked.inside} sandbox, and a session in a sandbox starts nothing outside one. Ask the cell that started this one, by address, to start it.`,
+		};
+	}
+	if (asked.quest !== undefined) {
+		return {
+			ok: false,
+			refusal: `Nothing was started: its hypha's README says fence: ${JSON.stringify(asked.quest)}, which a spawn's word never loosens. Take it off with need-remove and fence first, where its work truly needs none.`,
+		};
+	}
+	const why = asked.why?.trim();
+	return why
+		? { ok: true, why }
+		: {
+				ok: false,
+				refusal:
+					"Nothing was started: fence none needs its why, in reason: what the session needs that the agent fence refuses. It is kept beside the session, and `pi-fence census` says it.",
+			};
+}
 
 /** Whether `word` names a fence a spawn may declare. */
 export function isDeclaredFence(word: unknown): word is DeclaredFence {

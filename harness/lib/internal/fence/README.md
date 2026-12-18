@@ -186,7 +186,17 @@ would miss what another binds over it.
   clipboard door outside rather than a display.
 - **`fence-lifted.ts`**: the fence lifted from every session but a
   fleet's subagents until it relands, since the default from 13
-  November stayed in each running pi's own environment.
+  November stayed in each running pi's own environment. A declared
+  fence is lifted too from a session its starter listed as begun
+  with none.
+- **`fence-begun.ts`**: how a session an agent started on the
+  person's own machine was begun, listed under pi's state by its
+  hypha until it stands and by its session after: in the fence by
+  default, with who started it, or with none and its starter's why.
+  It holds what a fenced session there is refused, as each tool that
+  starts one says it, and what a refusal ends on in a session begun
+  fenced by default: its starter's address and how that cell begins
+  it again with none.
 - **`installed-only.ts`**: whether a fenced session's children and
   reviewers may start, which they do only while this package runs
   from pi's installed packages, since each loads its files outside
@@ -396,7 +406,15 @@ would miss what another binds over it.
   keeps, the fence where the first stage takes it, and none otherwise.
   A fresh session starts with `PI_SANDBOX` set to a declared fence,
   or to strict under a strict parent; any other sets none, so the
-  stage decides as before.
+  stage decides as before. One start is declared for: a fresh pi a
+  spawn starts on the person's own machine declares the fence,
+  unless its starter says none and why, which is refused from inside
+  a sandbox and over a fence its hypha declares. A machine that says
+  pi fences itself is left as it was.
+- **`fence-machine-says.ts`**: what this machine says of itself that
+  the default reads, from the declaration laid under the account's
+  config folder: whether pi fences itself there, where a node refuses
+  a pi started in the fence by name.
 - **`fence-log.ts`**: the line each sandbox refusal in pi's own
   process leaves in the system's log under `pi-fence`, naming the
   tool, sandbox and session but never what was asked for.

@@ -132,6 +132,15 @@ export function stagingOf(into: string): string {
 }
 
 /**
+ * The staging folder beside the hypha's scratch `scratch`, made as a
+ * carry into one of its handovers makes it: where a landing keeps a
+ * file it reads out of the reach of that hypha's fenced commands.
+ */
+export function stagingBeside(scratch: string): string {
+	return stagingMade(join(dirname(scratch), STAGING_ROOT, basename(scratch)));
+}
+
+/**
  * What `work` answers, given a staging folder beside the handover
  * `into` for `owner`'s carry. Where `work` throws, the files it placed
  * are taken out of `into` and what they replaced put back; either way
@@ -143,7 +152,7 @@ export async function staged<T>(
 	owner: string,
 	work: (stage: Stage) => Promise<T>,
 ): Promise<T> {
-	const tmp = stagingMade(into);
+	const tmp = stagingMade(stagingOf(into));
 	unlinked(into);
 	sweep(tmp, into);
 	const folder = mkdtempSync(join(tmp, STAGING));
@@ -293,14 +302,13 @@ function movedThrough(into: string, from: string, to: string): void {
 }
 
 /**
- * Makes the staging folder for carries into `into`, and the folder of
+ * Makes the staging folder `tmp`, and the folder of
  * staging folders above it, one at a time, answering its path; throws
  * where either is a link. Where the scratches' folder was made only
  * now, a fenced command could have made the folder of staging folders
  * first, as a link to one it may write.
  */
-function stagingMade(into: string): string {
-	const tmp = stagingOf(into);
+function stagingMade(tmp: string): string {
 	const root = dirname(tmp);
 	mkdirSync(dirname(root), { recursive: true });
 	for (const path of [root, tmp]) {

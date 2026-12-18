@@ -1535,14 +1535,19 @@ node reads it.
 
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each
-field is one the source has, holding what its kind may. A line with
-one thing outside them is refused whole, nothing of it kept, and the
-rest are still taken. The refusal names the source and the field and
-never says a value back. A saying is answered how many of its lines
-were refused and each reason once, the first eight of them, and the
-node's log says nothing of a line: a reader that says a thousand lines
-wrongly is told a count and a reason, never a line each. A field left
-out stands as it was, a unit its reader couldn't read is said as
+field the source has holds what its kind may. A field the source has
+none of is left out, its value neither kept nor told, and the rest of
+the line is kept, so a reader may say a field before every machine's
+table names it. A line with any other thing outside them, or left with
+no field once those are left out, is refused whole, nothing of it
+kept, and the rest are still taken. The reason names the source and
+the field and never says a value back. A saying is answered how many
+of its lines were refused and each reason once, the first eight of
+them. A field left out is said among those reasons, though its line
+was kept and isn't counted as refused. The node's log says nothing of
+a line: a reader that says a thousand lines wrongly is told a count
+and a reason, never a line each. A field a line doesn't say stands as
+it was, a unit its reader couldn't read is said as
 `refused`, as a change is, and a unit of a said source never ends.
 
 The units kept of every source a table says are at most 2,048
@@ -1604,7 +1609,8 @@ socket in its place, each unit so told marked as that account's word
 its table says are all a node keeps anything of.
 
 A line of a unit no sense here is of is dropped. One that is none of
-its source's is refused whole and the rest are still taken. The
+its source's is refused whole and the rest are still taken; a field
+its source has none of is left out of a line that is kept. The
 command prints how many units moved, held what they held, weren't
 wanted or were refused, and says each reason once. It ends 1 where any
 line was refused or the node didn't answer, and 64 for a word that
@@ -1665,15 +1671,23 @@ JSON line a sense:
            "fields": {"checks": "failing", "failing": "2"}}]}
 ```
 
-`state` is `taken`, `refused`, with `why`, or `ended`. Each unit told
-carries the count it was told at, and `fields` what the sense is shown
-of what the unit holds now, a count as its digits and the names as a
-list. `--after N` leaves out the records that haven't moved since the
-count N, a `seq` read before. A count past the node's own is one read
-before its node began the count again, so the cell is then answered
-every record, and one that reads a `seq` below the one it holds reads
-on from that. One that is to miss no move reads on by no count, as
-is said with the counts below.
+`state` is `taken`, `refused`, with `why`, or `ended`. A refusal that
+says `"shut": true` is of a sense that is sound and that its source
+could answer, whose unit is shut to its cell as things stand: by the
+table, by a fence that can't be told or by the machine that made this
+one. The node judges it again at each gathering and takes it once the
+unit is open, in a record at a new count, so its cell leaves it said
+and is told by that record. A refusal that says no `shut` is of the
+sense itself: one malformed, one past the 64 or one its source can
+never answer. It stands for as long as the sense is said so. Each unit
+told carries the count it was told at, and `fields` what the sense is
+shown of what the unit holds now, a count as its digits and the names
+as a list. `--after N` leaves out the records that haven't moved since
+the count N, a `seq` read before. A count past the node's own is one
+read before its node began the count again, so the cell is then
+answered every record, and one that reads a `seq` below the one it
+holds reads on from that. One that is to miss no move reads on by no
+count, as is said with the counts below.
 What a record holds of a unit is its source's words, and in the names
 a stranger's, never the node's own: a cell takes it as outside data.
 On a node whose worker socket was ever said what a reader found, each

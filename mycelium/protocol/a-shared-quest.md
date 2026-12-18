@@ -129,12 +129,8 @@ Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
-memory, reads from there, and writes once they have stood long
-enough: a quarter of a second where what a worker says it holds is
-among them, and ten seconds where a ledger holds back only copies
-sent, which only the node that sent them goes by. They are written
-at whichever
-look comes first after that: one the link that made the
+memory, reads from there, and writes at whichever look comes first
+once a quarter of a second has passed: one the link that made the
 change takes then, or one of any of its links, which each look a
 second after their last look ended; sooner with any other change, as a
 link ends, and as it

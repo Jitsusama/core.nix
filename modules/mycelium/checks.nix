@@ -1340,8 +1340,8 @@ onLinux {
   # that node won't start on, as one saying a level it reads none of,
   # fails here and not on a machine, where it shuts every unit. And no
   # line of a branch deeper than the table says, of what is above every
-  # branch, of a ref the machine didn't name, or holding anything but a
-  # head is taken, the node still taking a sound line after
+  # branch, of a ref the machine didn't name, or holding no head is
+  # taken, the node still taking a sound line after
   # (../slack/tests/locked-node-takes-senses.sh says how it is run, and
   # what the build's sandbox must allow).
   mycelium-says-the-refs-as-the-locked-node-takes-them =
@@ -1381,10 +1381,7 @@ onLinux {
         (at "judged/next")
         (at "heads/one/two/three/four/five")
         (said "heads/a-branch" { head = "planted words"; })
-        (said "heads/a-branch" {
-          inherit head;
-          branch = "a-branch";
-        })
+        (said "heads/a-branch" { branch = "a-branch"; })
         (builtins.toJSON {
           unit = "refs/archive/heads/a-branch";
           fields = { inherit head; };
@@ -1401,7 +1398,7 @@ onLinux {
   # machine, where it shuts every unit. And no line of the word alone,
   # of a unit deeper than a name, of another road's word, of a state
   # the table doesn't list, of words where the code or the time
-  # belongs or of a field beside the three is taken, the node still
+  # belongs or holding none of the three is taken, the node still
   # taking a sound line after.
   mycelium-says-the-runs-as-the-locked-node-takes-them =
     let
@@ -1462,7 +1459,7 @@ onLinux {
         (one (passed // { state = "planted words"; }))
         (one (passed // { code = "planted words"; }))
         (one (passed // { ended = "planted words"; }))
-        (one (passed // { out = "planted-words"; }))
+        (one { out = "planted-words"; })
       ];
     };
 
@@ -2755,6 +2752,61 @@ onLinux {
         ]
       );
 
+  # An account that names hyphae by their ids is written the list of
+  # them (harness/hyphae-named.nix) for each realm it is in, on Linux and on a
+  # Mac: a line an id, a tab and where the source names it, which is
+  # what a rename reads before it gives a hypha its newer id. One that
+  # names none is written no list. A name that is no hypha's id is
+  # refused as the switch asserts, and a place holding a tab or the end
+  # of a line, or none, as the option is read. It proves what is
+  # written, not what a rename makes of it.
+  mycelium-lists-the-hyphae-its-configuration-names =
+    holds "mycelium-lists-the-hyphae-its-configuration-names"
+      "An account that names hyphae by their ids isn't written the list of them for each realm it is in, a line an id, a tab and where it is named; or one that names none is written a list; or a name that is no hypha's id, or a place holding a tab or a line's end, is taken."
+      (
+        let
+          place = "the session the desk starts";
+          named = {
+            "QEST-20261112-HARBOR" = place;
+            "HYPH-20261112-HARBOR" = place;
+          };
+          list = "HYPH-20261112-HARBOR\t${place}\nQEST-20261112-HARBOR\t${place}\n";
+          listed = home: realm: home.xdg.configFile."mycelium/hyphae-named-${realm}".text or null;
+          naming = linux (both // { hyphaeNamed = named; });
+          refusedOf =
+            home:
+            lib.filter (check: !check.assertion && lib.hasInfix "hyphaeNamed" check.message) home.assertions;
+          # Whether a machine naming `id` is refused as it switches.
+          unshaped = id: refusedOf (linux (both // { hyphaeNamed.${id} = place; })) != [ ];
+          # Whether a machine saying an id is named at `said` is refused
+          # as its list is read.
+          untaken =
+            said:
+            let
+              home = linux (both // { hyphaeNamed."QEST-20261112-HARBOR" = said; });
+            in
+            !(builtins.tryEval (builtins.deepSeq (listed home "home") true)).success;
+        in
+        listed naming "home" == list
+        && listed naming "other" == list
+        && listed (mac (links // { hyphaeNamed = named; })) "personal" == list
+        && listed bothOn "home" == null
+        && listed (mac links) "personal" == null
+        && refusedOf naming == [ ]
+        && lib.all unshaped [
+          "QEST-1"
+          "quest-20261112-HARBOR"
+          "QEST-20261112-harbor"
+          "PLAN-20261112-HARBOR"
+          "QEST-20261112-HARBOR-2"
+        ]
+        && lib.all untaken [
+          "a\tplace"
+          "a\nplace"
+          ""
+        ]
+      );
+
   # A machine whose account declares the desktop's shell tells each of
   # its nodes to begin no session again after a boot (home.nix's
   # `bootBeginsNone`), since that shell brings its person's sessions back
@@ -2849,7 +2901,7 @@ onLinux {
       );
 
   # A machine that says where its sessions' harness keeps its work
-  # (harness-state.nix's `harnessState`) tells each of its nodes so, the home
+  # (harness/state.nix's `harnessState`) tells each of its nodes so, the home
   # realm's and each further realm's, as MYCELIUM_HARNESS_STATE in its
   # environment with the folder as it was written, once, on Linux and
   # on a Mac. One that says none names the variable nowhere, so its
@@ -6951,14 +7003,17 @@ onLinux {
   # A machine this one made says in its own table what this one's says,
   # so its cells are open to the same, and a repository that builds such
   # a machine writes its table from one read of this machine's rather
-  # than a copy kept by hand. What stays here is cut by the rule the node
-  # answers by: a row beneath a word that stays, at any depth, and that
-  # word in each shape that opens with it, a shape or a source left with
-  # no word going whole. A shape that opens with a kind holds no word to
-  # stay, and a word that only looks like one that stays is kept.
+  # than a copy kept by hand. A unit that stays here is one this
+  # machine's node tells a made machine only what it judges that machine
+  # may be told, and a strictly fenced cell there nothing, so a row at
+  # or beneath a word that stays, at any depth and whichever list holds
+  # it here, is said under `fenced` and no other, once though two lists
+  # hold it, after the rows this machine says there. Every source is
+  # said whole, the word that stays in its shapes too, and a word that
+  # only looks like one that stays moves no row.
   mycelium-says-what-a-made-machine-may-sense =
     holds "mycelium-says-what-a-made-machine-may-sense"
-      "jitsusama.mycelium.madeSenses isn't the machine's three lists and sources as it says them where no word stays, says `sources` where the machine says none or every one is cut, keeps a row beneath a word that stays or that word in a shape, drops a row, a shape or a source no word that stays opens, or says `stays`."
+      "jitsusama.mycelium.madeSenses isn't the machine's three lists and sources as it says them where no word stays, says `sources` where the machine says none, leaves a row at or beneath a word that stays under `open` or `unfenced` or drops it, says it twice, moves a row no word that stays opens, cuts a source or a shape, or says `stays`."
       (
         let
           threads = {
@@ -7037,34 +7092,35 @@ onLinux {
               lines = [ "kestrel" ];
             };
           } == {
-            inherit (senses) open;
-            fenced = [ "threads/harbour-near" ];
+            inherit (senses) open sources;
+            fenced = [
+              "threads/harbour-near"
+              "threads/harbour/mentions"
+              "threads/harbour"
+              "threads/harbour/channels/C1"
+              "lines/kestrel"
+            ];
             unfenced = [ "changes/forge.example" ];
-            sources = {
-              threads = threads // {
-                units = [
-                  [
-                    [ "quay" ]
-                    [ "channels" ]
-                    "id"
-                  ]
-                  [ [ "harbour-near" ] ]
-                ];
-              };
-              inherit heads;
-            };
           }
         &&
           made {
             senses = {
               open = [ "lines/kestrel" ];
+              unfenced = [
+                "lines/kestrel"
+                "lines/kestrel/7"
+              ];
               sources = { inherit lines; };
             };
             stays.lines = [ "kestrel" ];
           } == {
             open = [ ];
-            fenced = [ ];
+            fenced = [
+              "lines/kestrel"
+              "lines/kestrel/7"
+            ];
             unfenced = [ ];
+            sources = { inherit lines; };
           }
       );
 
@@ -7781,6 +7837,14 @@ onLinux {
         opening: roads:
         lib.any (check: !check.assertion && lib.hasPrefix opening check.message)
           (named { readers.runs.roads = roads; }).assertions;
+      opensUnnamed =
+        settings:
+        lib.any (
+          check:
+          !check.assertion
+          && lib.hasInfix "and jitsusama.mycelium.readers.runs.roads names no road by that word" check.message
+        ) (named settings).assertions;
+      unread = home: lib.any (lib.hasInfix "which this machine doesn't run") home.warnings;
       refusesWord =
         word:
         refuses "jitsusama.mycelium.readers.runs.roads names a word no table takes" {
@@ -7848,6 +7912,23 @@ onLinux {
         "a reader of a source no folder's moving starts has a path unit" =
           !((refsReading.systemd.user.paths or { }) ? sense-reader-refs)
           && !((typedReading.systemd.user.paths or { }) ? sense-reader-typed);
+        "the rounds a folder's moving starts are held to systemd's count of starts, which stops the path unit at the sixth in ten seconds, or a reader's that no folder starts aren't" =
+          (round.Unit.StartLimitIntervalSec or null) == 0
+          && !(refsReading.systemd.user.services.sense-reader-refs.Unit ? StartLimitIntervalSec)
+          && !(typedReading.systemd.user.services.sense-reader-typed.Unit ? StartLimitIntervalSec);
+        "one that opens a run to a fenced cell alone, or to one in no fence alone, has no reader" =
+          hasReader (named (road // { senses.fenced = [ "runs/hand" ]; }))
+          && hasReader (named (road // { senses.unfenced = [ "runs/hand/a-run" ]; }));
+        "a row of a word no road is named by isn't refused, or one of a source the machine says itself is" =
+          opensUnnamed (road // { senses.open = [ "runs/laid" ]; })
+          && opensUnnamed { senses.unfenced = [ "runs/hand" ]; }
+          && !opensUnnamed (road // { senses.open = [ "runs/hand" ]; })
+          && !opensUnnamed {
+            senses.open = [ "runs/hand" ];
+            senses.sources.runs = said [ "hand" ];
+          };
+        "a Mac that opens a run isn't warned that nothing reads it, or a machine with a reader is" =
+          unread onMac && !unread runsReading && !unread (mac (both // road));
         "a sound machine is refused or warned" =
           lib.all (check: check.assertion) runsReading.assertions
           && lib.all (check: check.assertion) two.assertions
@@ -7884,6 +7965,233 @@ onLinux {
     in
     holds "mycelium-runs-reader-reads-the-roads-named"
       "Of what a machine says of sensing how its runs ended: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
+
+  # A module outside this one says a source to the node and names what
+  # reads it, and gets the changes reader's rounds of that source with
+  # no file of this module: while the machine opens a unit of it, on
+  # Linux, for the nodes of the realms the source names or of every
+  # realm. A source nothing opens has no reader, so naming one changes
+  # no machine's units until a cell may sense it. What would leave a
+  # cell's sense taken and told nothing is said at the switch: a first
+  # part opened that no program reads is warned of, and a source no
+  # table says, one a reader of core's own reads, a first part no unit
+  # can hold and a realm the machine has no node in are refused. Such a
+  # module is also told whether the machine's nodes read a level said
+  # as `name`, so it says a shape holding one only where they do.
+  mycelium-reads-a-source-a-module-says =
+    let
+      grammar.senses.sources.builds = {
+        units = [
+          [
+            [
+              "harbour"
+              "quay"
+            ]
+            "name"
+            "id"
+          ]
+        ];
+        fields = {
+          number = "count";
+          state = [
+            "running"
+            "passed"
+          ];
+        };
+      };
+      reader = {
+        reads = "the builds a build service ran";
+        readsShort = "the builds";
+        hosts.harbour = {
+          programs = [ "/bin/harbour-builds" ];
+          credential = "harbour-token";
+        };
+      };
+      # A machine saying the source and naming the reader, with what
+      # else it says of mycelium, opening the units given.
+      machine =
+        others: settings: opened:
+        linux (
+          both
+          // others
+          // {
+            readers.sources.builds = reader // settings;
+            senses = grammar.senses // {
+              unfenced = opened;
+            };
+          }
+        );
+      named = machine { };
+      # The sound machine whole, for its own pkgs, and its account.
+      sound = bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama.mycelium = both // {
+            readers.sources.builds = reader;
+            senses = grammar.senses // {
+              unfenced = [ "builds/harbour" ];
+            };
+          };
+        }
+      ];
+      reading = account sound;
+      narrowed = named {
+        realms = [ "other" ];
+        every = 300;
+      } [ "builds/harbour/ship" ];
+      unopened = named { } [ ];
+      strayed = named { } [
+        "builds/harbour"
+        "builds/quay/ship"
+      ];
+      onMac = mac (
+        both
+        // {
+          readers.sources.builds = reader;
+          senses = grammar.senses // {
+            unfenced = [ "builds/harbour" ];
+          };
+        }
+      );
+      hasReader =
+        home:
+        home.systemd.user.services ? sense-reader-builds
+        || home.systemd.user.services ? sense-reader-builds-stands
+        || (home.systemd.user.timers or { }) ? sense-reader-builds;
+      warned = home: lib.filter (lib.hasInfix "which no program reads") home.warnings;
+      # The messages of what a machine naming the reader so is refused
+      # for.
+      refused =
+        settings: said:
+        map (check: check.message) (
+          lib.filter (check: !check.assertion)
+            (linux (
+              both
+              // said
+              // {
+                readers.sources = settings;
+              }
+            )).assertions
+        );
+      refusedFor =
+        words: settings: said:
+        map (lib.hasInfix words) (refused settings said) == [ true ];
+      typeRefuses =
+        settings:
+        let
+          read = (named settings [ ]).jitsusama.mycelium.readers.sources;
+        in
+        !(builtins.tryEval (builtins.deepSeq read read)).success;
+      round = home: home.systemd.user.services.sense-reader-builds;
+      started = home: lib.splitString " " (toString (round home).Service.ExecStart);
+      after =
+        home: flag:
+        lib.elemAt (started home) (lib.lists.findFirstIndex (word: word == flag) null (started home) + 1);
+      realmsOf =
+        home:
+        map (at: lib.elemAt (started home) (at + 1)) (
+          lib.filter (at: lib.elemAt (started home) at == "--realm") (
+            lib.range 0 (lib.length (started home) - 2)
+          )
+        );
+      # The file the sound machine's reader is to be told, made as the
+      # module makes its own and held to it by its path: reading the
+      # file would build it inside the evaluation.
+      told = sound.pkgs.writeText "sense-reader-builds.json" (
+        builtins.toJSON {
+          hosts.harbour = {
+            programs = [ "/bin/harbour-builds" ];
+            credential = "harbour-token";
+            every = 60;
+          };
+        }
+      );
+      held = {
+        "a machine opening a unit of a source a module reads has no reader of it with a state folder of its own" =
+          lib.hasInfix "/bin/sense-reader builds --hosts /nix/store/" (
+            toString (round reading).Service.ExecStart
+          )
+          && (round reading).Service.StateDirectory == "sense-reader/builds"
+          && reading.systemd.user.services ? sense-reader-builds-stands
+          && lib.elem "timers.target" reading.systemd.user.timers.sense-reader-builds.Install.WantedBy;
+        "its reader isn't told the programs, credential and pace the module names for each first part" =
+          after reading "--hosts" == "${told}"
+          && lib.any (lib.hasPrefix "harbour-token") (
+            lib.toList ((round reading).Service.LoadCredential or [ ])
+          );
+        "its reader doesn't ask the node of every realm the machine has, a round a minute after the last" =
+          lib.sort lib.lessThan (realmsOf reading) == [
+            "home"
+            "other"
+          ]
+          && after reading "--every" == "60"
+          && reading.systemd.user.timers.sense-reader-builds.Timer.OnUnitInactiveSec == "60s";
+        "one naming a realm and a pace isn't read for that realm's node alone, at that pace" =
+          realmsOf narrowed == [ "other" ]
+          && after narrowed "--every" == "300"
+          && narrowed.systemd.user.timers.sense-reader-builds.Timer.OnUnitInactiveSec == "300s";
+        "a sound machine is refused or warned" =
+          lib.all (check: check.assertion) reading.assertions && warned reading == [ ];
+        "one opening no unit of the source, or a Mac, has a reader" =
+          !hasReader unopened
+          && !hasReader bothOn
+          && !(onMac.launchd.agents ? sense-reader-builds)
+          && warned unopened == [ ];
+        "one opening a first part no program reads isn't warned of exactly that part" =
+          hasReader strayed
+          && map (lib.hasInfix "opens builds of quay to this machine's cells") (warned strayed) == [ true ];
+        "a source no table says isn't refused" = refusedFor "names a source no table says: builds." {
+          builds = reader;
+        } { };
+        "a source a reader of core's own reads isn't refused" =
+          refusedFor "names a source a reader of core's own reads: changes."
+            {
+              changes = reader;
+            }
+            { };
+        "a first part no unit can hold isn't refused" =
+          refusedFor "names a first part no unit can hold: builds/Harbour."
+            {
+              builds = {
+                inherit (reader) reads;
+                hosts.Harbour = { };
+              };
+            }
+            grammar;
+        "a realm the machine has no node in isn't refused" =
+          refusedFor "names a realm this machine has no node in: elsewhere."
+            {
+              builds = reader // {
+                realms = [
+                  "home"
+                  "elsewhere"
+                ];
+              };
+            }
+            grammar;
+        "a pace under a minute, or a program by no absolute path, isn't refused" =
+          typeRefuses { every = 59; }
+          && !typeRefuses { every = 60; }
+          && typeRefuses { hosts.harbour.programs = [ "bin/harbour-builds" ]; };
+        "a machine doesn't say whether its nodes read a level said as a name" =
+          reading.jitsusama.mycelium.readers.readsNames
+          &&
+            lib.all
+              (name: !(machine { nodeFrom = standIn name; } { } [ ]).jitsusama.mycelium.readers.readsNames)
+              [
+                "without"
+                "reads-no-name"
+              ];
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-reads-a-source-a-module-says"
+      "Of a source a module says and names a reader for: ${lib.concatStringsSep "; " wrong}. A sound machine is refused for: ${
+        builtins.toJSON (
+          map (check: check.message) (lib.filter (check: !check.assertion) reading.assertions)
+        )
+      }; warned: ${builtins.toJSON (warned reading)}."
       (wrong == [ ]);
 
   # The owners a machine names for it are read through gh's own sign-in,
