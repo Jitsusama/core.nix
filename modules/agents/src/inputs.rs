@@ -1457,8 +1457,8 @@ impl Inputs {
         let put_off = |one: Session| self.off(one, now_ms);
         // Read of the machines when a row first says one, since most
         // rows are of this machine and say none.
-        let names = OnceCell::new();
-        let called = |name: &str| (names.get_or_init(|| self.called()).said(name)).to_owned();
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let known = Known {
             joel_can: &joel_can,
             jobs: &jobs,

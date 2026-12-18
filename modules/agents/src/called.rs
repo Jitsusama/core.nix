@@ -96,7 +96,7 @@ mod tests {
 
     use super::*;
 
-    fn machine(name: &str, called: Value) -> Value {
+    fn machine(name: &str, called: &Value) -> Value {
         json!({"name": name, "declared": {"called": called}})
     }
 
@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn a_machine_is_said_as_its_node_calls_it_and_by_its_whole_name_where_it_says_none() {
         let machines = [
-            machine("provider-k4t2-1700000001", json!("gull")),
+            machine("provider-k4t2-1700000001", &json!("gull")),
             json!({"name": "harbour"}),
             json!({"name": "skiff", "declared": {"reach": ["internet"]}}),
         ];
@@ -136,11 +136,11 @@ mod tests {
     #[test]
     fn two_machines_called_alike_each_say_their_whole_name() {
         let machines = [
-            machine("provider-a-1", json!("gull")),
-            machine("provider-b-2", json!("Gull")),
-            machine("provider-c-3", json!("heron")),
+            machine("provider-a-1", &json!("gull")),
+            machine("provider-b-2", &json!("Gull")),
+            machine("provider-c-3", &json!("heron")),
             json!({"name": "heron"}),
-            machine("provider-d-4", json!("tern")),
+            machine("provider-d-4", &json!("tern")),
         ];
         let says = ["provider-a-1", "provider-b-2", "provider-c-3", "heron"];
         assert_eq!(
@@ -153,7 +153,7 @@ mod tests {
             "tern",
             "and one called as no other is keeps its short name beside them"
         );
-        let own = [machine("tern", json!("tern"))];
+        let own = [machine("tern", &json!("tern"))];
         assert_eq!(
             said(&own, "tern"),
             "tern",
@@ -172,10 +172,10 @@ mod tests {
             json!(7),
             Value::Null,
         ] {
-            let machines = [machine("provider-a-1", unsaid.clone())];
+            let machines = [machine("provider-a-1", &unsaid)];
             assert_eq!(said(&machines, "provider-a-1"), "provider-a-1", "{unsaid}");
         }
-        let kept = [machine("provider-a-1", json!(" gull "))];
+        let kept = [machine("provider-a-1", &json!(" gull "))];
         assert_eq!(
             said(&kept, "provider-a-1"),
             "gull",
