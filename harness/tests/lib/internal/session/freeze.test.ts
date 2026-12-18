@@ -148,8 +148,8 @@ describe("an extension across a freeze", () => {
 		bus.emit(SESSION_THAWED, { session: SESSION, ctx, after: [] });
 
 		expect(ran).toBe(0);
-		expect(isFreezing(freezing())).toBe(true);
-		expect(isThawed(thawed())).toBe(true);
-		expect(isThawed(freezing())).toBe(false);
+		expect(isFreezing(freezing()), "a whole freezing reads as one").toBe(true);
+		expect(isThawed(thawed()), "a whole thaw reads as one").toBe(true);
+		expect(isThawed(freezing()), "a freezing is no thaw").toBe(false);
 	});
 });
