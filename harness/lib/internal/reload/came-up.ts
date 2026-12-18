@@ -24,6 +24,16 @@ import { OWN_START_WITHIN_MS, RESTARTING } from "./started-again.ts";
 /** The entry a pi writes as it comes up on a log that asked for its start. */
 export const CAME_UP = "reload-came-up";
 
+/**
+ * From how long after its session went a pi that comes up keeps the
+ * time between in its mark, for the session to be told it was down.
+ * Of 197 starts in one worker machine's logs on 18 December 2026,
+ * 193 came up within eight seconds and the other four took from 145
+ * seconds to ten minutes, so two minutes is past every start that
+ * went well and short of every one that didn't.
+ */
+export const LONG_DOWN_MS = 2 * 60_000;
+
 /** What that entry says. */
 export interface CameUp {
 	/** The harness the session asked to be started again on. */
@@ -34,6 +44,11 @@ export interface CameUp {
 	readonly asked: string;
 	/** When this pi found itself up. */
 	readonly at: string;
+	/**
+	 * The milliseconds between the two, kept only where the session was
+	 * long down: `LONG_DOWN_MS` or more.
+	 */
+	readonly downMs?: number;
 }
 
 /** A custom entry's data, where `entry` is one written under `name`. */
@@ -50,7 +65,8 @@ function dataOf(entry: unknown, name: string): Record<string, unknown> | null {
  * There is none where the log asked for no start, where the newest
  * ask says the session stayed or is answered already, and where this
  * pi began before the ask was made, since it is then the pi that
- * asked, reloaded or still running, and no start at all.
+ * asked, reloaded or still running, and no start at all. A mark made
+ * `LONG_DOWN_MS` or more after the ask keeps the time between.
  */
 export function cameUpOn(
 	branch: readonly unknown[],
@@ -66,12 +82,15 @@ export function cameUpOn(
 		if (asked.stayed === true || typeof asked.laid !== "string") {
 			return undefined;
 		}
-		if (!(began >= Date.parse(String(asked.at)))) return undefined;
+		const went = Date.parse(String(asked.at));
+		if (!(began >= went)) return undefined;
+		const down = now - went;
 		return {
 			laid: asked.laid,
 			runs,
 			asked: String(asked.at),
 			at: new Date(now).toISOString(),
+			...(down >= LONG_DOWN_MS ? { downMs: down } : {}),
 		};
 	}
 	return undefined;
