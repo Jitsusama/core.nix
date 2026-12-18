@@ -1288,7 +1288,7 @@ The lines are:
    answered, it is passed over, its id and its names both. The
    end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
-   work. A held session not yet said on a link is left out of a
+   work. A held session never said on a link is left out of a
    pass of every session while its node's first answer of it is
    out, and said by the pass that answer makes, so its first
    presence names its starter and the other end keeps it once;
@@ -1299,7 +1299,7 @@ The lines are:
    minute's keep, and a node that can't say is told of once on the
    end's standard error, and told again once it answers. A node
    that takes the ask and never answers holds such a session back
-   the 5 seconds an ask waits and no longer; it is then said with
+   the 5 seconds an ask waits and no more; it is then said with
    no starter until the node can say. An end from before this says
    each at once, with none, and again as its node answers. An end
    older than `started_by` says none.
@@ -1465,7 +1465,7 @@ The lines are:
    `ownWindow`, only where it is `true`: that the session is the
    person's own window, by which whoever puts a question to it is
    told to send it to the person; any other value under the name
-   goes with no stub, and a sending node of an older build cuts
+   goes with no stub, and a sending node from before this cuts
    it away, so its asker is told nothing. Of
    `mission`, a stub says what its session said where that is a
    mission of the one shape a node keeps
