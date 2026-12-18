@@ -286,6 +286,9 @@ would miss what another binds over it.
 - **`fence-preflight-git.ts`**: the checks of git in a fenced
   worktree: its everyday work still goes, and git outside never sees a
   name planted in the shared git folder.
+- **`fence-preflight-kept.ts`**: the checks that what makes git run
+  code stays read-only: a main checkout's hooks and settings, and the
+  hooks of each store the machine's file keeps.
 - **`fence-hidden-broad.ts`**: a machine's rows held against what the
   fence lays under the home folder itself, so a row that would empty
   one of those places is refused in words as the rows are read. A row
@@ -377,6 +380,17 @@ would miss what another binds over it.
   door the fence lays or keeps out, and a folder under `/run` that is
   root's alone, in no runtime folder or home; one wrong entry refuses
   the file, and a folder that isn't there is skipped unsaid.
+- **`fence-machine-keeps.ts`**: what a machine keeps read-only to
+  every fenced command though it lies where commands write, read from
+  `/etc/pi-sandbox/fence-keeps.json` under the same check: git folders
+  whose settings, hooks and `info` are kept while their objects, refs
+  and logs stay as they were, and single files; an entry the fence
+  can't keep is left out and said while the rest stand, a store's
+  missing code is made empty before a command could make it, and a
+  place that hands no keeps is read the machine's.
+- **`fence-git-code.ts`**: a git folder's entries by what they are to
+  the fence: those that make git run code, kept read-only, and those a
+  commit writes, bound back writable in a repository kept whole.
 - **`fence-gcloud-ssh.ts`**: the session's copies of what gcloud's ssh
   writes in `~/.ssh`: its known hosts, bound writable and brought up to
   date before each command, and a stand-in for its private key, so

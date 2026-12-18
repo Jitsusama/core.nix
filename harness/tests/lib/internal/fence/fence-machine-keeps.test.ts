@@ -1,0 +1,308 @@
+/**
+ * What a machine's root-only file keeps read-only to every fenced
+ * command: which git folders and files are taken from it, that an entry
+ * the fence can't keep is left out and said while the rest stand, and
+ * that a store's missing code is made before any command could make it.
+ */
+
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	keptPaths,
+	keptPathsFor,
+	MACHINE_KEEPS,
+	machineKeeps,
+	madeFirst,
+	NO_KEEPS,
+} from "../../../../lib/internal/fence/fence-machine-keeps.ts";
+import type {
+	GrantDisk,
+	GrantStat,
+} from "../../../../lib/internal/sandbox/machine-grants.ts";
+
+const ROOTS_FILE: GrantStat = { uid: 0, mode: 0o100644, kind: "file" };
+const ROOTS_FOLDER: GrantStat = { uid: 0, mode: 0o40755, kind: "folder" };
+const A_FOLDER: GrantStat = { uid: 1001, mode: 0o40755, kind: "folder" };
+const A_FILE: GrantStat = { uid: 1001, mode: 0o100644, kind: "file" };
+const A_LINK: GrantStat = { uid: 1001, mode: 0o120777, kind: "link" };
+
+/** The session the keeps are read for. */
+const PLACE = { home: "/home/worker", runtimeDir: "/run/user/1001" };
+
+/** A shared store in these cases, and a settings file beside the trees. */
+const STORE = "/srv/store.git";
+const SETTINGS = "/srv/trees/.settings/gitconfig";
+
+/**
+ * A disk whose keeps file says `keeps`, with the file's own folder
+ * root's, `STORE` and the folders to `SETTINGS` an account's, and
+ * `others` as given.
+ */
+function disk(
+	keeps: unknown,
+	others: Readonly<Record<string, GrantStat | undefined>> = {},
+): GrantDisk & { said: string[] } {
+	const said: string[] = [];
+	const stood: Readonly<Record<string, GrantStat>> = {
+		"/etc/pi-sandbox": ROOTS_FOLDER,
+		[MACHINE_KEEPS]: ROOTS_FILE,
+		"/srv": ROOTS_FOLDER,
+		[STORE]: A_FOLDER,
+		[`${STORE}/config`]: A_FILE,
+		[`${STORE}/hooks`]: A_FOLDER,
+		"/srv/trees": A_FOLDER,
+		"/srv/trees/.settings": A_FOLDER,
+		[SETTINGS]: A_FILE,
+	};
+	return {
+		said,
+		lstat: (path) => (path in others ? others[path] : stood[path]),
+		read: (path) =>
+			path === MACHINE_KEEPS ? JSON.stringify(keeps) : undefined,
+		say: (why) => said.push(why),
+		rootSeenAs: () => 0,
+		searchable: () => true,
+	};
+}
+
+/** The keeps read from a file saying `keeps`, and what was said of it. */
+function read(
+	keeps: unknown,
+	others?: Readonly<Record<string, GrantStat | undefined>>,
+) {
+	const on = disk(keeps, others);
+	return { keeps: machineKeeps(PLACE, MACHINE_KEEPS, on), said: on.said };
+}
+
+describe("what a machine's file keeps", () => {
+	it("is /etc/pi-sandbox/fence-keeps.json", () => {
+		expect(MACHINE_KEEPS).toBe("/etc/pi-sandbox/fence-keeps.json");
+	});
+
+	it("takes the git folders and the files it names", () => {
+		const { keeps, said } = read({ gitFolders: [STORE], files: [SETTINGS] });
+		expect(keeps).toEqual({ gitFolders: [STORE], files: [SETTINGS] });
+		expect(said).toEqual([]);
+	});
+
+	it("takes a file that names only one of the two", () => {
+		expect(read({ files: [SETTINGS] }).keeps).toEqual({
+			gitFolders: [],
+			files: [SETTINGS],
+		});
+		expect(read({ gitFolders: [STORE] }).keeps).toEqual({
+			gitFolders: [STORE],
+			files: [],
+		});
+	});
+
+	it("keeps nothing, without a word, on a machine with no file", () => {
+		const on = disk({});
+		expect(machineKeeps(PLACE, "/etc/pi-sandbox/absent.json", on)).toEqual(
+			NO_KEEPS,
+		);
+		expect(on.said).toEqual([]);
+	});
+
+	it("reads nothing from a file another account could have written", () => {
+		const { keeps, said } = read(
+			{ gitFolders: [STORE] },
+			{ [MACHINE_KEEPS]: { uid: 1001, mode: 0o100644, kind: "file" } },
+		);
+		expect(keeps).toEqual(NO_KEEPS);
+		expect(said.join()).toContain("isn't root's");
+	});
+
+	it("reads nothing from a file in a folder a group may write", () => {
+		const { keeps, said } = read(
+			{ gitFolders: [STORE] },
+			{ "/etc/pi-sandbox": { uid: 0, mode: 0o40775, kind: "folder" } },
+		);
+		expect(keeps).toEqual(NO_KEEPS);
+		expect(said.join()).toContain("writable by more than root");
+	});
+
+	it.each([
+		["a list", []],
+		["a key it doesn't know", { gitFolders: [], doors: {} }],
+		["git folders that are no list", { gitFolders: STORE }],
+		["a file that is no text", { files: [7] }],
+	])("takes nothing from a file that is %s", (_what, given) => {
+		const { keeps, said } = read(given);
+		expect(keeps).toEqual(NO_KEEPS);
+		expect(said).toHaveLength(1);
+		expect(said.join()).toContain(MACHINE_KEEPS);
+	});
+
+	it("skips what isn't on this machine's disk without a word", () => {
+		const { keeps, said } = read({
+			gitFolders: [STORE, "/srv/later.git"],
+			files: ["/srv/trees/.settings/later"],
+		});
+		expect(keeps.gitFolders).toEqual([STORE, "/srv/later.git"]);
+		expect(said).toEqual([]);
+	});
+});
+
+describe("an entry the fence can't keep", () => {
+	it.each([
+		["relative", "srv/store.git"],
+		["not in its plainest form", "/srv/trees/../store.git"],
+		["ended with a slash", "/srv/store.git/"],
+		["the disk's top", "/"],
+		["in a home", "/home/worker/store.git"],
+		["in another account's home", "/home/other/store.git"],
+		["in a runtime folder", "/run/user/1001/store.git"],
+		["in another account's runtime folder", "/run/user/1000/store.git"],
+		["among the devices", "/dev/store.git"],
+		["in /proc", "/proc/1/cwd"],
+		["in the shared temporary folder", "/tmp/store.git"],
+		["a folder the system needs whole", "/etc"],
+	])("is left out when it is %s, and the rest are kept", (_what, entry) => {
+		const { keeps, said } = read({
+			gitFolders: [entry, STORE],
+			files: [entry, SETTINGS],
+		});
+		expect(keeps).toEqual({ gitFolders: [STORE], files: [SETTINGS] });
+		expect(said).toHaveLength(2);
+		expect(said.join()).toContain(JSON.stringify(entry));
+	});
+
+	it("is left out where a link lies on its way", () => {
+		const { keeps, said } = read(
+			{ gitFolders: [STORE], files: [SETTINGS] },
+			{ "/srv/trees/.settings": A_LINK },
+		);
+		expect(keeps).toEqual({ gitFolders: [STORE], files: [] });
+		expect(said.join()).toContain("link");
+	});
+
+	it("is left out where it is a file named a link", () => {
+		const { keeps } = read({ files: [SETTINGS] }, { [SETTINGS]: A_LINK });
+		expect(keeps.files).toEqual([]);
+	});
+
+	it("is left out where a git folder's hooks are a link, which no fence binds over", () => {
+		const { keeps, said } = read(
+			{ gitFolders: [STORE] },
+			{ [`${STORE}/hooks`]: A_LINK },
+		);
+		expect(keeps.gitFolders).toEqual([]);
+		expect(said.join()).toContain("hooks");
+	});
+
+	it("is left out where a git folder is a file, or a file a folder", () => {
+		const { keeps, said } = read(
+			{ gitFolders: [SETTINGS], files: [STORE] },
+			{},
+		);
+		expect(keeps).toEqual(NO_KEEPS);
+		expect(said).toHaveLength(2);
+	});
+
+	it("is said with the machine first and a way to take last", () => {
+		const { said } = read({ files: ["/home/worker/.gitconfig"] });
+		expect(said).toEqual([
+			`this machine's ${MACHINE_KEEPS} names "/home/worker/.gitconfig" under files, which is, holds or lies in a home (/home/*), so no fence keeps it from a command. Only root writes that file, so tell the person.`,
+		]);
+	});
+});
+
+describe("the paths a machine's keeps close", () => {
+	it("are what makes git run code in each git folder, and each file", () => {
+		expect(keptPaths({ gitFolders: [STORE], files: [SETTINGS] })).toEqual([
+			`${STORE}/config`,
+			`${STORE}/config.worktree`,
+			`${STORE}/hooks`,
+			`${STORE}/info`,
+			SETTINGS,
+		]);
+	});
+
+	it("are never a git folder's objects, refs or logs", () => {
+		const kept = keptPaths({ gitFolders: [STORE], files: [] });
+		for (const name of ["objects", "refs", "logs", "worktrees", "HEAD"]) {
+			expect(kept).not.toContain(`${STORE}/${name}`);
+		}
+	});
+
+	it("are a place's own where it hands them, and no file is read", () => {
+		const keeps = { gitFolders: [], files: [SETTINGS] };
+		const read = () => {
+			throw new Error("the machine's file was read");
+		};
+		expect(keptPathsFor({ ...PLACE, keeps }, read)).toEqual([SETTINGS]);
+	});
+
+	it("are the machine's where a place hands none", () => {
+		const read = () => ({ gitFolders: [], files: [SETTINGS] });
+		expect(keptPathsFor(PLACE, read)).toEqual([SETTINGS]);
+	});
+});
+
+// bubblewrap binds only what is there, so a store with no hooks folder
+// would leave a command free to make one, and git outside to run it.
+describe("a kept git folder's missing code", () => {
+	let base: string;
+	let store: string;
+	beforeEach(() => {
+		base = realpathSync(mkdtempSync(join(tmpdir(), "keeps-")));
+		store = join(base, "store.git");
+		mkdirSync(store);
+		writeFileSync(join(store, "config"), "[core]\n\tbare = true\n");
+	});
+	afterEach(() => rmSync(base, { recursive: true, force: true }));
+
+	it("is made empty before the fence, so no command makes it", () => {
+		madeFirst({ gitFolders: [store], files: [] });
+		const folders = ["hooks", "info"].filter((name) =>
+			statSync(join(store, name)).isDirectory(),
+		);
+		expect(folders).toEqual(["hooks", "info"]);
+		expect(readFileSync(join(store, "config.worktree"), "utf8")).toBe("");
+	});
+
+	it("leaves what is there as it was", () => {
+		mkdirSync(join(store, "hooks"));
+		writeFileSync(join(store, "hooks", "pre-push"), "#!/bin/sh\n");
+		writeFileSync(join(store, "config.worktree"), "[core]\n");
+		madeFirst({ gitFolders: [store], files: [] });
+		expect(readFileSync(join(store, "hooks", "pre-push"), "utf8")).toBe(
+			"#!/bin/sh\n",
+		);
+		expect(readFileSync(join(store, "config.worktree"), "utf8")).toBe(
+			"[core]\n",
+		);
+		expect(readFileSync(join(store, "config"), "utf8")).toContain("bare");
+	});
+
+	it("makes nothing in a folder that holds no git settings yet", () => {
+		const later = join(base, "later.git");
+		mkdirSync(later);
+		madeFirst({ gitFolders: [later, join(base, "absent.git")], files: [] });
+		expect(readdirSync(later), "what the folder holds").toEqual([]);
+		expect(readdirSync(base).sort(), "what lies beside it").toEqual([
+			"later.git",
+			"store.git",
+		]);
+	});
+
+	it("never makes a named file", () => {
+		const file = join(base, "settings");
+		madeFirst({ gitFolders: [], files: [file] });
+		expect(readdirSync(base), "what lies beside the store").toEqual([
+			"store.git",
+		]);
+	});
+});
