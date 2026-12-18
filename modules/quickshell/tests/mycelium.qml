@@ -1,7 +1,7 @@
 // Where a step of Agents goes, by the place its row names, run in Qt's
 // own JavaScript engine, the one the shell runs it in. The
 // `a-step-of-agents-goes-where-its-place-says` check copies
-// modules/quickshell/launcher/Mycelium.js, tests/lib/Expect.js and the
+// modules/quickshell/launcher/Mycelium.js and WatchedAhead.js, tests/lib/Expect.js and the
 // seam's own rows (modules/agents/contract/places.json) beside this file
 // and runs it offscreen. Every step the fixture serves is taken one of
 // the three ways the seam names, so a place the daemon gains that the
@@ -9,6 +9,7 @@
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/Mycelium.js" as Mycelium
+import "launcher/WatchedAhead.js" as WatchedAhead
 
 QtObject {
     Component.onCompleted: Expect.run(cases)
@@ -260,7 +261,7 @@ QtObject {
             + " of one kept from before, and keeps the one it began though its rows came",
             [["machines", "", false], ["machines", "", true], ["machines", "machines", true],
                 ["health", "machines", true], ["health", "machines", false],
-                ["", "machines", false]].map(one => Mycelium.aheadOf(one[0], one[1], one[2])),
+                ["", "machines", false]].map(one => WatchedAhead.aheadOf(one[0], one[1], one[2])),
             ["machines", "", "machines", "", "health", ""]);
         Expect.same("a step says where its rows stood as it was taken",
             [[true, true], [true, false], [false, false], [false, true]]
@@ -305,24 +306,24 @@ QtObject {
         const lately = ["networks", "machines", "cell/TIDE01", "health"];
         Expect.same("the longest since held goes first; never one watched now; none where"
             + " all are; and none while a place is watched ahead, among them or not",
-            [Mycelium.letGo(lately, [], ""),
-                Mycelium.letGo(lately, ["networks"], ""),
-                Mycelium.letGo(lately, ["networks", "machines"], ""),
-                Mycelium.letGo(lately, lately, ""),
-                Mycelium.letGo(lately, ["cell/TIDE01"], "cell/TIDE01"),
-                Mycelium.letGo(lately, ["cell/REEF02"], "cell/REEF02")],
+            [WatchedAhead.letGo(lately, [], ""),
+                WatchedAhead.letGo(lately, ["networks"], ""),
+                WatchedAhead.letGo(lately, ["networks", "machines"], ""),
+                WatchedAhead.letGo(lately, lately, ""),
+                WatchedAhead.letGo(lately, ["cell/TIDE01"], "cell/TIDE01"),
+                WatchedAhead.letGo(lately, ["cell/REEF02"], "cell/REEF02")],
             ["networks", "machines", "cell/TIDE01", "", "", ""]);
         // Which place watched ahead is let go with all it holds as the watch moves off it.
         const heldNow = ["mycelium", "networks"];
         Expect.same("a place the watch ahead leaves is let go with what it holds: for another"
             + " place or for none; not while it stays the one watched, where a step holds it"
             + " now or held it before, nor where none was watched",
-            [Mycelium.passedBy("cell/TIDE01", "cell/REEF02", heldNow, false),
-                Mycelium.passedBy("cell/TIDE01", "", heldNow, false),
-                Mycelium.passedBy("cell/TIDE01", "cell/TIDE01", heldNow, false),
-                Mycelium.passedBy("networks", "", heldNow, false),
-                Mycelium.passedBy("machines", "", heldNow, true),
-                Mycelium.passedBy("", "machines", heldNow, false)],
+            [WatchedAhead.passedBy("cell/TIDE01", "cell/REEF02", heldNow, false),
+                WatchedAhead.passedBy("cell/TIDE01", "", heldNow, false),
+                WatchedAhead.passedBy("cell/TIDE01", "cell/TIDE01", heldNow, false),
+                WatchedAhead.passedBy("networks", "", heldNow, false),
+                WatchedAhead.passedBy("machines", "", heldNow, true),
+                WatchedAhead.passedBy("", "machines", heldNow, false)],
             [true, true, false, false, false, false]);
         // What the launcher shows, as the daemon is told it (the seam's `shown`).
         const out = "drawer:cell:TIDE01";

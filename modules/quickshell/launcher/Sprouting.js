@@ -263,14 +263,12 @@ function refused(text, folder, said) {
     return String(said[why] ?? "");
 }
 
-// How it ended, from the daemon's `answer` (modules/agents/src/sprout.rs):
-// `{ started: true, machine, held }` once the node started it, `held` the
-// id its holder keeps it by ("" where the node gave none), with what the
-// daemon says the machine is `called` where it says so, else
-// `{ started: false, why }` in the node's or the daemon's words, or
-// `said`'s where no daemon answered (null) or its answer can't be read.
-// A node the daemon heard fall silent (code `unanswered`) is unanswered,
-// in the daemon's words, since it may yet start.
+// How it ended, from the daemon's `answer` (modules/agents/src/sprout.rs): `{ started: true,
+// machine, held }` once the node started it, `held` the id its holder keeps it by ("" where the
+// node gave none), with what the daemon says the machine is `called` where it says so, else
+// `{ started: false, why }` in the node's or the daemon's words, or `said`'s where no daemon
+// answered (null) or its answer can't be read. A node the daemon heard fall silent (code
+// `unanswered`) is unanswered, in the daemon's words, since it may yet start.
 function ended(answer, said) {
     if (answer === null || answer === undefined) {
         return { started: false, unanswered: true, why: String(said.unanswered ?? "") };
@@ -439,10 +437,9 @@ function toldWhere(how, said) {
     return `${known?.cut ? words.replace(known.cut, "") : words}; ${where}`;
 }
 
-// What the act that ran says of how it ended, in `said`'s words: one
-// refused ends with what gets past it (acted), and one the node started
-// with no holder's id can't be found to open, so it promises none. Its
-// machine is said as the daemon calls it (Openings.machineSaid).
+// What the act that ran says of how it ended, in `said`'s words: one refused ends with what gets
+// past it (acted), and one the node started with no holder's id can't be found to open, so it
+// promises none. Its machine is said as the daemon calls it (Openings.machineSaid).
 function told(how, said) {
     if (!how.started) {
         return how.unanswered === true ? how.why : acted(how.why, said);

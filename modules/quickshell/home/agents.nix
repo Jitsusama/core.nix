@@ -92,6 +92,8 @@
   "launcher/Pressed.js"
   # Where a step of Agents goes, by the place its row names.
   "launcher/Mycelium.js"
+  # Which place is watched ahead of a step, and which is let go.
+  "launcher/WatchedAhead.js"
   # The places the agents daemon serves, each watched while it's held.
   "launcher/MyceliumPlaces.qml"
   # Which served row a door into Agents from another place is made of.

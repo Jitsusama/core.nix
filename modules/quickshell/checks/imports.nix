@@ -405,6 +405,7 @@
     "launcher/Pressed.js"
     "launcher/ReadyRows.js"
     "launcher/StartsStopped.js"
+    "launcher/WatchedAhead.js"
   ];
   "launcher/NameOrWords.js" = [ "Fuzzy.js" ];
   "launcher/Nearby.js" = [ "launcher/Order.js" ];
