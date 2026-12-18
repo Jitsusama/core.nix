@@ -268,3 +268,132 @@ fn an_asker_the_kernel_tells_no_job_of_is_not_seen_as_the_persons() {
         "wanted a command it asks to run judged an agent's, strictly fenced"
     );
 }
+
+// What this node starts and still stands above runs in its job on a
+// line of forebears that reaches it, and is read by those forebears
+// as it was: an agent's below a pi, and the person's where none
+// stands between, as the holder of a run the person laid is.
+#[test]
+fn a_process_on_a_line_below_this_node_on_a_mac_is_read_by_its_forebears() {
+    let (_root, mac) = mac(&[
+        (
+            60,
+            node(),
+            "/nix/store/built/bin/mycelium",
+            false,
+            NODES_JOB,
+        ),
+        (61, 60, "/bin/zsh", false, NODES_JOB),
+        (62, 60, "/nix/store/built/bin/pi", false, NODES_JOB),
+        (63, 62, "/bin/sh", false, NODES_JOB),
+    ]);
+    assert_eq!(
+        may_say(Some(61), &mac, &as_the_person()),
+        Ok(true),
+        "wanted a shell below a holder this node stands above seen as the person's"
+    );
+    assert_eq!(
+        may_say(Some(63), &mac, &as_the_person()),
+        Err(an_agents("pi's process 62")),
+        "wanted a command below a held pi refused as that pi's"
+    );
+}
+
+// A terminal program launchd started that still runs began a job
+// that is the person's: a shell in it speaks as them. So does what
+// a pi they ran there left behind, which stays in the terminal's
+// job as on Linux it stays in the terminal's unit.
+#[test]
+fn a_shell_in_a_terminal_that_still_runs_on_a_mac_is_the_persons() {
+    let (_root, mac) = mac(&[
+        (90, 1, "/Applications/Terminal.app/terminal", true, 3000),
+        (91, 90, "/bin/zsh", false, 3000),
+        (92, 1, "/bin/sh", false, 3000),
+    ]);
+    for asker in [91, 92] {
+        assert_eq!(
+            may_say(Some(asker), &mac, &as_the_person()),
+            Ok(true),
+            "wanted process {asker} in a running terminal's job seen as the person's"
+        );
+        assert_eq!(
+            judge(Some(asker), &mac, &[]),
+            By::Person,
+            "wanted a command process {asker} asks to run judged the person's"
+        );
+    }
+}
+
+// A kernel that tells no job of the node's own process, as a Mac's
+// might once an update moves what it writes, would have every asker
+// told as outliving its job. So the node judges by forebears alone
+// there, as it did before it read a job.
+#[test]
+fn a_mac_whose_kernel_tells_no_job_of_its_node_judges_by_forebears_alone() {
+    let (_root, mac) = mac_but(
+        &[
+            (40, 1, "/nix/store/built/bin/pi-host", true, 631),
+            (70, 1, "/bin/sh", false, 631),
+            (74, 40, "/bin/sh", false, 631),
+        ],
+        &[node()],
+    );
+    assert_eq!(
+        may_say(Some(70), &mac, &as_the_person()),
+        Ok(true),
+        "wanted what its forebears tell as the person's taken so"
+    );
+    assert_eq!(
+        may_say(Some(74), &mac, &as_the_person()),
+        Err(an_agents("pi's host 40")),
+        "wanted a command below a pi host refused as before"
+    );
+}
+
+// On a Mac itself the kernel is asked, of this very process: it
+// tells the job it runs in, the same job of the process that
+// started it and of one it starts, since a job is kept through each
+// start but launchd's own. So what that job is read from is held
+// at every build there. Elsewhere no kernel tells it and the case
+// asks nothing, which it says past what a run holds back of a case
+// that passes.
+#[test]
+fn on_a_mac_itself_a_process_is_told_in_the_job_of_the_one_that_started_it() {
+    #[cfg(not(target_os = "macos"))]
+    {
+        use std::io::Write as _;
+        let case = "on_a_mac_itself_a_process_is_told_in_the_job_of_the_one_that_started_it";
+        let why = "it asks a Mac's own kernel, and this is no Mac";
+        let said = format!("{case} judged nothing: {why}\n");
+        std::io::stderr()
+            .write_all(said.as_bytes())
+            .expect("said aloud");
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let root = Path::new("/");
+        let mine = unit::job::job(root, node());
+        assert!(
+            mine.is_some(),
+            "wanted the job the kernel tells this process runs in"
+        );
+        let starter = i32::try_from(std::os::unix::process::parent_id()).expect("its number");
+        assert_eq!(
+            unit::job::job(root, starter),
+            mine,
+            "wanted the process that started this one told in the same job"
+        );
+        let mut child = Command::new("/bin/sleep")
+            .arg("60")
+            .spawn()
+            .expect("a process this one starts");
+        let its = i32::try_from(child.id()).expect("its number");
+        let childs = unit::job::job(root, its);
+        child.kill().expect("it is ended");
+        child.wait().expect("it is waited for");
+        assert_eq!(
+            childs, mine,
+            "wanted a process this one started told in its job"
+        );
+    }
+}
