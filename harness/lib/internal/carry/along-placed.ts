@@ -19,11 +19,12 @@
  * tool's trees, which every arrival takes, as the checkout a session
  * was started in is (start-placed.ts). Only the names change: what
  * is bundled and patched is the tree where it stands, and nothing is
- * made at that place on the machine it leaves. Its done file marks
- * it `own`, as it marks that checkout: the tree it left stands on
- * its branch, so where it arrives beside a checkout that has that
- * branch checked out, as on a carry back, it is made apart from
- * that checkout and not refused for the branch. The place is named
+ * made at that place on the machine it leaves, whose settle lets the
+ * tree go where it stands, by its done file's word of where that is
+ * (stood-at.ts). Its done file marks it `own`, as it marks that
+ * checkout: where it arrives beside a checkout that has its branch
+ * checked out, it is made apart from that checkout and not refused
+ * for the branch. The place is named
  * for the hypha and the folder the tree stands in, so each session
  * of the hypha names it alike. A tree goes there once: one a done
  * file before this carry names at that place, or the leaving
@@ -68,10 +69,11 @@
  * from, where the other machine has one; the hypha's README still
  * lists it where it stood, on the machine it left, and nothing lists
  * the place it arrived at, so the session is told
- * ({@link saidOfPlaced}); and a carry back lands beside the tree it
- * left, the two differing until somebody joins them. A carry of a
- * hypha's rest (rest.ts) names no tree so, and such a tree it takes
- * is still refused where it arrives.
+ * ({@link saidOfPlaced}); and a carry back, while the tree it left
+ * still stands on its branch there, is refused for that branch,
+ * since the machine it comes from marks the tree `own` no more. A
+ * carry of a hypha's rest (rest.ts) names no tree so, and such a
+ * tree it takes is still refused where it arrives.
  */
 
 import { basename, dirname, join } from "node:path";
