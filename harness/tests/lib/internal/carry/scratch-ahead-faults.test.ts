@@ -224,7 +224,7 @@ describe("a pass that holds nothing a later one builds on", () => {
 
 		expect(passLanded(at.passing, 1)).toBe("held");
 		letGo?.();
-		expect(passLanded(at.passing, 1)).toBe(true);
+		expect(passLanded(at.passing, 1), "kept, once let go").toBe(true);
 	});
 });
 
