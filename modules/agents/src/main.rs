@@ -112,6 +112,7 @@ const DOMAIN: Domain = Domain {
         "kept-places",
         "want",
         wants::kept::ungiven::KIND,
+        wants::kept::held::KIND,
         "talks",
         cells::KIND,
         starts::KIND,

@@ -19,12 +19,87 @@
 //! `since` its presence asks by, so an ask raised anew shows at once,
 //! and one the daemon never kept an answer for is never left out.
 //!
+//! What the daemon draws of a session itself, its row in Agents, its
+//! cell on the bar and in the places, and each count of those that
+//! need him, reads the presence too, so the same ask is weighed there
+//! (`Kept::holds_answer_for`): a session whose ask is said held stands
+//! as one whose ask he put off does, as it would wanting nothing, its
+//! row keeping what it asked as its note.
+//!
 //! One is said from his answer being kept until that answer is the
 //! ask's no more: its session read it and asks no longer, or it was
 //! let go, at which the ask stands again saying so (`let_go.rs`).
 //! None is said of an ask of which a thing stands unanswered, which
 //! is served moved up in its place and is his to answer, nor of what
 //! is kept of a thing beside a first.
+//!
+//! What it doesn't do, each known:
+//! - A session moved or started again says its ask under a since of
+//!   its own, and the record names the older one until the making
+//!   that hears it, so that ask may show for as long as one making.
+//! - An answer of his steered at once to a session that is heard is
+//!   kept nowhere here (left.rs's `Steered`), so none is said of it:
+//!   the launcher keeps that ask's row, saying he answered, itself.
+//! - A shell older than the kind watches none of them.
+
+use serde_json::{Value, json};
+
+use super::{Kept, Stood, capitals, id};
+use crate::served::PLACE;
+use crate::session::Session;
+
+/// The record kind each such ask is said as: never a want, and with
+/// no row of its own.
+pub const KIND: &str = "answer-held";
+
+impl Kept {
+    /// A record for each ask kept of which he answered every thing,
+    /// its first and each beside it, an answer of his kept for each,
+    /// owed or taken (`unanswered`): keyed by its session's address
+    /// and the ask's id, so two asks of one session are two records.
+    pub(super) fn held(&self) -> Vec<Value> {
+        self.asks
+            .iter()
+            .filter(|one| self.answered_whole(one))
+            .map(|one| {
+                let said = |part: &str| one.record[part].clone();
+                json!({
+                    "key": format!("{KIND}:{PLACE}:{}:{}", one.address, id(&one.record)),
+                    "kind": KIND,
+                    "address": one.address,
+                    "wants": said("wants"),
+                    "since": said("since"),
+                    "sum": said("sum"),
+                })
+            })
+            .collect()
+    }
+
+    /// Whether `one` is an ask he answered every thing of.
+    fn answered_whole(&self, one: &Stood) -> bool {
+        !one.beside() && self.unanswered(one).is_none()
+    }
+
+    /// Whether what `session` asks now is an ask said held: one kept
+    /// under its address that its presence names by kind and since,
+    /// as the shell reads a record of it. A session asking nothing, or
+    /// an ask raised since the one he answered, is none.
+    #[must_use]
+    pub fn holds_answer_for(&self, session: Session) -> bool {
+        let wants = session.presence().map(|presence| &presence["wants"]);
+        let Some(asked) = wants.filter(|wants| wants.is_object()) else {
+            return false;
+        };
+        let said = |part: &str| asked[part].as_str().unwrap_or("");
+        let named = format!("{}@{}", said("kind"), said("since"));
+        let address = capitals(session.address());
+        let asks = |one: &&Stood| one.address == address && id(&one.record) == named;
+        self.asks
+            .iter()
+            .filter(asks)
+            .any(|one| self.answered_whole(one))
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -32,6 +107,7 @@ mod tests {
 
     use super::super::tests::{AT, NOON, answered_unheard, asks, served, two_of_three_answered};
     use super::super::{Gave, Heard, Kept};
+    use crate::session::Session;
 
     /// What `kept` serves of `made` by kind: how many wants, and each
     /// ask said held as (its key, its address, the kind it asks by,
@@ -128,6 +204,40 @@ mod tests {
             "as (wants served, asks said held) of: an unheard ask he has not answered, \
              one whose third thing he has not, and one whose answer was let go for being \
              said otherwise; then that last want's word of why"
+        );
+    }
+
+    /// A session's own standing reads the same word the shell is
+    /// served: its ask is one he answered only where the ask kept
+    /// whole-answered under its address is the one its presence asks
+    /// now, by kind and since, whatever capitals its address is in.
+    #[test]
+    fn a_session_asks_what_he_answered_only_by_the_kind_and_since_kept_under_its_address() {
+        let asking = |address: &str, wants: Value| json!({"presence": {"addresses": [address], "session": "s-1", "wants": wants}});
+        let question = |since: &str| json!({"kind": "question", "since": since});
+        let whole = answered_unheard("aa");
+        let (partly, ..) = two_of_three_answered();
+        let held = |kept: &Kept, record: Value| kept.holds_answer_for(Session(&record));
+        assert_eq!(
+            [
+                held(&whole, asking("skiff", question(AT))),
+                held(&partly, asking("SKIFF", question(AT))),
+                held(
+                    &whole,
+                    asking("SKIFF", question("2026-12-15T12:00:09.000Z"))
+                ),
+                held(
+                    &whole,
+                    asking("SKIFF", json!({"kind": "approval", "since": AT}))
+                ),
+                held(&whole, asking("YAWL", question(AT))),
+                held(&whole, asking("SKIFF", Value::Null)),
+            ],
+            [true, false, false, false, false, false],
+            "as whether a session asks what he answered: SKIFF asking the ask he \
+             answered whole, that ask with a thing beside it unanswered, one raised \
+             since, one of another kind, YAWL asking by SKIFF's since, SKIFF asking \
+             nothing"
         );
     }
 
