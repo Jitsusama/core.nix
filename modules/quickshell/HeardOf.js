@@ -25,6 +25,13 @@
 //   reads far is said as the node said it (DM2UB0's ruling, 2026-12-18).
 // - Words kept for such a session are never aged out, and leave by his own Return
 //   once it can be typed to, or by his own key on its page (`forgot`).
+// - A session's row goes, as it ends or its machine does, and the words kept for it
+//   hung on that row. They stand then on a row of their own after Agents' parts,
+//   named as each piece is, which holds a row for each such session (`standsFor`,
+//   `stoodName`, `stoodSide`), and that row what its page held: each piece, read and
+//   copied, and the one act that lets them go. The journal says once that they came
+//   to stand so (`stoodGone`). It is no row of his list: it counts nowhere, rings
+//   nothing and asks nothing of him (DM2UB0's ruling, 2026-12-18).
 //
 // And what such a session asks next is heard of here only once its first ask has
 // left, bearing the time its session raised it, which may be before the shell began
@@ -188,6 +195,74 @@ function forgot(address, on, pieces, shown) {
     return `launcher: words of the person's kept for a session on another machine, `
         + `${Viewers.idSaid(String(address), shown)} on ${JSON.stringify(String(on))}, `
         + `were deleted at the person's own key (${Number(pieces)} pieces)`;
+}
+
+// The journal's line of words kept for such a session that came to stand with no
+// row, `pieces` of them: for whom and where it lived, never a word typed, nor its
+// title, which is its session's word.
+function stoodGone(address, on, pieces, shown) {
+    return `launcher: words of the person's kept for a session on another machine, `
+        + `${Viewers.idSaid(String(address), shown)} on ${JSON.stringify(String(on))}, `
+        + `stand though its row is gone (${Number(pieces)} pieces)`;
+}
+
+// What the row of the words that stand with no row says at its right, `said` being
+// the vocabulary's sentences (agents:kept's `said`): for how many sessions they
+// stand, one or many.
+function standsFor(said, count) {
+    return String((count === 1 ? said?.one : said?.many) ?? "")
+        .replace(/\{count\}/gu, () => String(count));
+}
+
+// The name of a session's row among them, `stood` as launcher/Drafts.js's standing
+// gives it: the title its row last gave, and its address where none was kept.
+function stoodName(stood) {
+    return String(stood?.title ?? "") || String(stood?.address ?? "");
+}
+
+// The key of the row of the words that stand with no row, and of the row in it of
+// the session at `address`.
+const STOOD = "agents:kept";
+function stoodKey(address) {
+    return `${STOOD}:${address}`;
+}
+
+// The sessions that row holds a row for, or null where it isn't listed: each that
+// words stand for (`stood`, launcher/Drafts.js's standing), and after them each he
+// holds a step into (`steps`, the launcher's from the top, each its row's `key`
+// and `name`) whose words went under him, forgotten or its row come back, named as
+// its row was and holding nothing. A step whose row is offered no more is kept as
+// it was, its rows as live as before (launcher/Held.js's remade), so such a one is
+// offered until he leaves it: its rows show gone where they left, as a page's do.
+// Listed while any words stand, or while he holds a step into it.
+function stoodListed(stood, steps) {
+    const under = steps.filter(step => step.key === STOOD || step.key.startsWith(`${STOOD}:`));
+    if (stood.length === 0 && under.length === 0) {
+        return null;
+    }
+    const left = under.filter(step => step.key !== STOOD)
+        .map(step => ({ address: step.key.slice(STOOD.length + 1), machine: "",
+            title: step.name, pieces: [] }))
+        .filter(one => !stood.some(each => each.address === one.address));
+    return stood.concat(left);
+}
+
+// That row's side as its items: the `machine` it was on, left out where no name of
+// it was kept, then how many `pieces` are kept, which gives way last as the row
+// narrows, since a machine's name tells him least; nothing for one that holds
+// none. A name is another machine's word, put as it is.
+function stoodSide(said, machine, pieces) {
+    if (pieces === 0) {
+        return [];
+    }
+    const on = String(machine ?? "");
+    const kept = String((pieces === 1 ? said?.keptOne : said?.keptMany) ?? "")
+        .replace(/\{count\}/gu, () => String(pieces));
+    return [
+        { said: on === "" ? "" : String(said?.wasOn ?? "").replace(/\{machine\}/gu, () => on),
+            keep: 1 },
+        { said: kept, keep: 2 }
+    ].filter(item => item.said !== "");
 }
 
 // Whether the node's `answer` to a steer refuses it in words, as it does a talk for a

@@ -945,7 +945,11 @@ it now said its viewer draws, in the order the one joined longest said
 them, and `[]` where one of them said none or none is joined. A holder
 that reads such names writes the key from its start, `[]` included, and
 one from before writes none, which is how one joining tells the two
-apart. A
+apart. It says `honours` beside them, the marks its holder goes by,
+which is `["claimed"]` from its start, and `claimed`, the name of a
+run, only while its holder answers that run's claim on the hold (a
+claim is said below, after `<id>.stood`); a holder that goes by no
+mark writes neither key. A
 terminal is counted once it says its size, the first thing each one
 joining says but for what its viewer draws, so what only asks whether
 the holder answers is never
@@ -1547,6 +1551,138 @@ and fails where it is refused, answered neither or not answered in
 time; told no worker socket it writes the file beside the one
 `MYCELIUM_PARKED` names, over nothing, and prints `{"Ok": "Stood"}`;
 in no hold at all it marks nothing and says so.
+
+A node that is to pack a parked session where it lies, with no
+program started, claims its hold first. A parked hold's starts are
+its holder's own, at a key or a focus in a joined window, at its
+wake file, at a steer or, its pi host gone, at a pause of its own, so
+a node that only writes no wake stops none of them. The claim is a
+mark, `<id>.claimed`, beside the hold's record:
+`{"carry", "run", "pid", "pid_started"}`, the id of the carry the
+hold is claimed for, the name of the run that claims it, and the
+process that claims, with when that process started as the system
+counts it (on Linux in clock ticks since boot, on macOS in seconds
+since the epoch). The node writes it whole as `.<id>.claimed.tmp` and
+renames it in, so a holder reads all of it or none, and it alone
+takes the mark away while the hold stands: no clock does.
+
+A node claims only a hold whose record says `"honours":
+["claimed"]`, since a holder that says no such thing starts its
+program under any mark. A holder that says it looks for the mark
+only while its program is parked: as its wait for a wake begins,
+each second of it, and, where the system gives a watch of the folder
+of holds, as the mark is laid, laid again or taken away. A mark it
+finds there, whose claimer it reads as running (a process of that
+`pid` that started at `pid_started`), it answers: its record says
+`"claimed": <run>`. A node packs only once the record says `parked`
+and the run it laid, a run it has not laid on that hold before, and
+it bounds its own wait for that: a hold that says `parked` and no
+`claimed` may answer at its holder's next look or never, as one whose
+program is starting, which says `parked` until the program runs and
+looks for no mark; a record that says its program is not parked, or
+that can't be read, answers no claim.
+
+Under a claim it has answered, a holder starts nothing. What comes to
+wake the program is kept: a key or a focus goes nowhere and the
+program stays parked for the next one, the wake file is left where
+it is, a steer stays in its inbox, and a pause that ends is noted and
+not waited again. Every joined window is told once for a mark, as the
+first wake is kept under it:
+`Being moved to another machine, so nothing starts it here. What
+woke it is kept, and starts it here if the move is given up.`, and
+the holder's log says the run it is kept under. As the mark goes,
+the holder takes `claimed` out of its record and acts once on what
+came, as it would have: a key if any key came, whatever else did,
+else a word, which waits its turn, else the start it tries by itself.
+Where nothing came the program stays parked, as it was. A holder
+told to end under a claim ends as told.
+
+A mark whose claimer the holder reads as not running is no claim:
+the holder answers nothing, holds nothing back, says so once on its
+log, naming the run and the `pid`, and leaves the mark for its node.
+It reads whether the claimer runs as it first finds a mark or
+finds another laid over it, and once more at each wake that reaches
+it under a claim it answered, never between: a claimer that ended
+since its answer is found out at the next wake, which starts the
+program as any wake does. A mark that stands and can't be read (no
+plain file, one longer than 4096 bytes, or one that names no claim)
+holds every start back and is answered by nothing, since it names no
+run. The holder takes a mark away only with its own record: one that
+stands as it writes its first record, which claimed an earlier hold
+as that id, and the one that stands as it ends. A hold ended by its
+id whose holder was killed has the mark taken away with the rest of
+what that holder left.
+
+A carry of a parked session that went through leaves, on the
+machine the session left, the claimed hold, the presence its node
+kept for it and whatever was said to the session meanwhile, unread
+in its inbox there. Once the machine the session went to lists it,
+the node that claimed ends each. It acts only where the mark of that
+very carry stands on the hold, which it reads off the line it keeps
+of the carry and off nothing a session's account writes: a carry
+that failed has had its mark lifted, and nothing is let go, sent or
+named for it. In order:
+
+1. It lets go the presence it kept for the parked hold, so the list
+   has the session on one machine. Where the session is present
+   there in another way, that presence stands and no steer is sent
+   on.
+2. It sends each steer that waits in the session's inbox on to the
+   machine the session went to, oldest first, as `Steer` (A Link),
+   to the address the inbox is named by and under the steer's own
+   `id`, and takes the file out of the inbox only once that machine
+   answers `Steered`. One it doesn't say it was told stays, and
+   where no link reaches that machine, or it lets one go unanswered,
+   the rest wait with it. A node started again between the answer
+   and the taking out sends the same steer, which that machine
+   writes a second time: it knows no steer by its id.
+3. It gives the hold the program that settles the carry,
+   `["pi-carry", "settle", <quest>, "--retire", <session>]`, as
+   `<id>.next`, with a wake beside it, and lifts the mark after
+   both. So the holder's one start as the mark goes is that
+   program, whatever came to wake the hold under the claim. It
+   takes away the marker of the session's park and exits, which
+   ends the hold. Where the carry hands when the session was
+   parked, `"--parked-at"` and that time follow, as handed, so the
+   program reads which park it settles from no file a session's
+   account writes; what reads as no RFC 3339 time is left out,
+   which the log says. Its command names its session by neither
+   `--session` nor `--session-id`, so a holder that can't start it
+   falls back to no command of that session and starts no pi, and
+   the node reads the hold's end as no session lost.
+4. It reads how the hold went as the folder of holds changes, by no
+   clock, and once the hold has ended it sweeps the inbox again, as
+   in 2, for what reached it while that program ran.
+
+What is sent on claims no more than the file could, lying in that
+session's inbox on the machine it went to: the inbox is a folder the
+session's own account writes as the node's does. A steer goes with
+the words a delivered steer keeps, so with neither `typed` nor what
+its file says of who asked. One whose `from` claims the person
+(none, `joel` or `person`) goes as checked, bearing the surface of
+the node's own mark of that file (The Socket, The Person's Marks),
+only where the node holds the mark of that address, that name and
+the sum of the very bytes it read and sends; the mark is dropped as
+the machine answers `Steered` and stands where it doesn't. When
+the mark was laid doesn't cross: a `Steer` says the surface alone.
+With no
+such mark, as after the node started again, the file stays: it is
+sent neither checked nor as another's. A file that stays is said
+once in the log, by its address and its name and with none of its
+words.
+
+Where the hold doesn't end by that program, the node ends it
+whatever it runs and says why in its log: where the holder kept
+that it couldn't start it (`<id>.unstarted` that says `next`, other
+than what stood before it was given), where the hold couldn't be
+given it, where its record says a program ran in it under the
+claim, and where its record lies there and its holder doesn't run.
+One that exited 1 or 64 has left the park's marker, which the log
+says. Known wrong: one that parks its hold is waited on with no
+end; a node started again between lifting the mark and the
+hold's end reads neither that end nor the inbox again; a steer that
+reaches the inbox after the second sweep lies there unread; and a
+line the person typed lands as theirs and not as typed.
 
 A start of a command that resumes a session, which nobody is sure
 to watch, is told `PI_STARTS_UNATTENDED=1`; every other start is

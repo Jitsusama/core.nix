@@ -261,6 +261,30 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"owner",
 		"lead",
 	],
+	"strains-sensed": [
+		// Its columns: a day's strains first read as standing, those that
+		// stand since an earlier day, those that became a need or a turn,
+		// how many of them within five minutes, the slowest in seconds,
+		// the tries that put none, the needs held back, the cells started
+		// and the strains that eased.
+		"kind",
+		"day",
+		"sensed",
+		"stood",
+		"needed",
+		"within",
+		"slowest",
+		"unneeded",
+		"held",
+		"started",
+		"eased",
+		// What a row is: a kind of strain, or one this code knows none of.
+		"overloaded",
+		"still",
+		"refused",
+		"failed",
+		"another",
+	],
 	"waits-on-one": [
 		// Its columns.
 		"kind",

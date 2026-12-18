@@ -531,7 +531,7 @@ fn its_drawer_says_its_author_his_words_and_how_taking_it_back_went() {
         let (mut records, _) = landed(std::iter::empty(), &sessions, &Reading::default(), SOON);
         drawn(
             &mut records,
-            words,
+            (words, &str::to_owned),
             &HashMap::<&str, &str>::new(),
             &Carried::default(),
         );
@@ -582,7 +582,7 @@ fn its_drawer_says_its_author_his_words_and_how_taking_it_back_went() {
     let sessions = [Session(&session)];
     let (mut records, _) = landed(std::iter::empty(), &sessions, &Reading::default(), SOON);
     let (ids, carried) = (HashMap::<&str, &str>::new(), Carried::default());
-    drawn(&mut records, &words, &ids, &carried);
+    drawn(&mut records, (&words, &str::to_owned), &ids, &carried);
     let asks = records.iter().find(|one| one["kind"] == "landed-drawer");
     let asks = asks.map(|one| one["drawer"].clone()).unwrap_or_default();
     assert_eq!(

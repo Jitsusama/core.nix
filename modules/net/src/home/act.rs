@@ -20,6 +20,7 @@
 
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use daemon_serve::serve::Peered;
@@ -102,7 +103,8 @@ pub fn peered(served: Weak<Served>) -> Peered {
             // Read before the act, which can take seconds, so the asker
             // is read while it still waits on its answer.
             let asker = who_asked::asker(stream);
-            let answer = match (unasked_unlock(asked, &asker), served.upgrade()) {
+            let processes = Path::new(who_asked::PROCESSES);
+            let answer = match (unasked_unlock(asked, &asker, processes), served.upgrade()) {
                 (Some(refusal), _) => refused(refusal),
                 (None, Some(served)) => answered(&served, &acting, asked),
                 (None, None) => refused(("stopping", "net is stopping".to_owned())),
@@ -115,11 +117,17 @@ pub fn peered(served: Weak<Served>) -> Peered {
 
 /// Why an unlock asked on the socket isn't made: the door opens only for
 /// the person's own programs, the launcher whose row asked them to be
-/// sure, by the reading the ostioles hold a show to. A line of manners, as
-/// that reading says, which keeps a session's command from the door.
-fn unasked_unlock(asked: &Value, by: &Asker) -> Option<Refusal> {
+/// sure, by the reading the ostioles hold a show to. That reading is a
+/// line of manners, so the asker must also stand beside the daemon, read
+/// in `processes`, which a fenced command can't (fence.rs).
+fn unasked_unlock(asked: &Value, by: &Asker, processes: &Path) -> Option<Refusal> {
     let unlocks = asked["do"] == "set" && asked["control"] == "bolt" && asked["to"] == "unlocked";
-    (unlocks && by.refused.is_some()).then(|| {
+    let fenced = || {
+        by.caller
+            .as_ref()
+            .is_none_or(|caller| !super::fence::beside(processes, caller.process))
+    };
+    (unlocks && (by.refused.is_some() || fenced())).then(|| {
         let said = "unlocking opens the door, so only the person asks it, not a session's command";
         (who_asked::NOT_THE_PERSONS, said.to_owned())
     })

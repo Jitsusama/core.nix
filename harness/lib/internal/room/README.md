@@ -96,12 +96,14 @@ reached are a place's, told in its machines' config.
   back, and never before the latest day a keep beside it goes by;
   none while a folder of its name lies aside; named by a mark in
   the keep, in the pass's line and in its hypha's Journey, and
-  taken only by a pass a day or more after, once passes have
-  counted twenty-four hours of this machine's running with it
-  named, which says its path, its bytes and its repositories'
-  heads; a keep whose note doesn't read stays, as does one whose
-  hypha's record can't be told to be kept here or not, and nothing
-  is removed but a keep's own folder.
+  taken only by a pass a day or more after, once twenty-four
+  passes an hour or more apart have found it named, which says
+  its path, its bytes and its repositories' heads; of two keeps of
+  one name the one by whose day both go is taken last; a keep
+  whose note doesn't read stays, as does one whose hypha's record
+  can't be told to be kept here or not, or is kept here no more
+  since its Journey named the keep, and nothing is removed but a
+  keep's own folder.
 - **`lane-asked-back.ts`**: the file of who asked for which folder
   back: read, a row added for a session that asks, and a row
   dropped once its folder lies neither in the trees nor where a

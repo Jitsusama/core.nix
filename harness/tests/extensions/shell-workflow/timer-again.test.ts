@@ -419,7 +419,10 @@ describe("a timer taken up where its session lands", () => {
 		await until("its end is said", () => outcomes.length > 0);
 
 		expect(outcomes).toEqual([
-			{ summary: "`sleep 1200; echo due` exited 0 after 16 minutes 40s.\ndue" },
+			{
+				summary: "`sleep 1200; echo due` exited 0 after 16 minutes 40s.\ndue",
+				said: { how: "exited 0 after 16 minutes 40s", output: "due" },
+			},
 		]);
 	});
 
@@ -527,6 +530,7 @@ describe("a timer taken up where its session lands", () => {
 		expect(outcomes).toEqual([
 			{
 				summary: "`sleep 600` stopped after 1 minute 40s.\nCommand aborted",
+				said: { how: "stopped after 1 minute 40s", output: "Command aborted" },
 				failed: true,
 			},
 		]);

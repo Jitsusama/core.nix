@@ -145,7 +145,7 @@ function lacks(to, from, her) {
             const ahead = her.sits > 0 ? her.out * Math.max(0, 1 - frames / her.sits) : 0;
             if (Math.abs(on.y) < 0.5 && frames < her.sits
                 && on.x - ahead < Mail.OVER + Follows.CLEAR) {
-                return 4;
+                return Follows.NEAR;
             }
         }
     }
@@ -405,13 +405,23 @@ function chased(to, chase) {
 }
 
 // How many frames it watches her go before its legs, so it's never by her before
-// she sits (lacks()): the fewest that does, or over `most` where none so few does.
+// she sits (lacks()): the fewest that does, or over `most` where none so few does. Its
+// script counts how often its legs were `asked` for, which its case holds few.
 function bides(to, told, most) {
-    let wait = 0;
-    for (let more = 1; more > 0 && wait <= most; wait += more) {
+    const lack = after => {
+        to.asked = (to.asked ?? 0) + 1;
         const trial = Object.assign({}, to, { steps: [], now: Mail.copied(to.now) });
-        plays(trial, told, wait);
-        more = lacks(trial, 0, told.her);
+        plays(trial, told, after);
+        return lacks(trial, 0, told.her);
+    };
+    // Too near her yet, how many times Follows.NEAR frames more it waits is found by
+    // halving, as its run's wait is (Follows.paces): each asking plays its legs whole.
+    const { NEAR } = Follows;
+    let wait = 0;
+    for (let more = lack(0); more > 0 && wait <= most; more = wait <= most ? lack(wait) : 0) {
+        const waited = wait;
+        wait += more === NEAR ? NEAR * Rests.fewest(n => waited + NEAR * n > most
+            || lack(waited + NEAR * n) !== NEAR, Math.floor((most - waited) / NEAR) + 1) : more;
     }
     return wait;
 }

@@ -39,6 +39,12 @@
  * inside the one named would go with its folder, so it is judged too
  * and keeps the named one where it holds more.
  *
+ * A hypha's tree its carry named at a place of its own stands where
+ * its hypha cut it, not at that place, and its done file says where
+ * (stood-at.ts): it is judged, said and let go there while nothing
+ * stands at the place, asked for by either name, and stays while
+ * another session of its hypha may run here.
+ *
  * A settle judges what a tree holds and who stands in it here. That
  * the session landed where it was carried to is its caller's to
  * know, for one tree as for the whole carry: the node asks only once
@@ -65,6 +71,7 @@ import { passedOver, patchChanges } from "./changes.ts";
 import {
 	doneFileOf,
 	type HandedTree,
+	type Handover,
 	readHandover,
 	underHome,
 } from "./handover.ts";
@@ -86,12 +93,13 @@ import {
 	type TempLine,
 	type TempShed,
 } from "./settle-temp.ts";
+import { asLeft, namesOf, sharedStill } from "./stood-at.ts";
 
 /** One line settling says, as `pi-carry settle` prints it. */
 export type SettleLine =
 	| {
 			readonly kind: "tree";
-			/** Within home, as the done file names it. */
+			/** Within home, as the done file names it: where it stood, for one judged there. */
 			readonly path: string;
 			readonly did: "let go" | "gone" | "stays" | "kept";
 			readonly why?: string;
@@ -186,19 +194,20 @@ const OWN_CHECKOUT =
 /**
  * Those of `trees` that lie at `asked`, a whole path on this machine
  * or one within `home` as a done file names it, letter for letter but
- * for a closing slash. Nothing is folded, so a path that climbs with
+ * for a closing slash: the path it names a tree at, or where it says
+ * the tree stood. Nothing is folded, so a path that climbs with
  * `..`, or doubles a slash, names no tree; no link is followed and no
  * folder is looked at. What a carry left is what its done file names,
  * wherever a link leads now.
  */
-export function leftAt<Tree extends { readonly path: string }>(
-	trees: readonly Tree[],
-	home: string,
-	asked: string,
-): Tree[] {
+export function leftAt<
+	Tree extends { readonly path: string; readonly pathLeft?: unknown },
+>(trees: readonly Tree[], home: string, asked: string): Tree[] {
 	const at = wholeAt(asked, home);
 	if (!isAbsolute(at)) return [];
-	return trees.filter((tree) => wholeAt(tree.path, home) === at);
+	return trees.filter((tree) =>
+		namesOf(tree).some((name) => wholeAt(name, home) === at),
+	);
 }
 
 /** Why nothing is let go for `asked`, which `session`'s carry left no tree at. */
@@ -268,7 +277,7 @@ export type SettleEnd = "settled" | "kept" | "unnamed";
  * none of this.
  */
 async function keptWithin(
-	settling: Settling,
+	settling: Judging,
 	named: HandedTree,
 	trees: readonly HandedTree[],
 	carried: Carried,
@@ -285,7 +294,7 @@ async function keptWithin(
 
 /** One named tree's judgement, as a session that asked for it alone reads it. */
 async function judgedAlone(
-	settling: Settling,
+	settling: Judging,
 	tree: HandedTree,
 	trees: readonly HandedTree[],
 	carried: Carried,
@@ -299,38 +308,82 @@ async function judgedAlone(
 	return inner === undefined ? one : { kind: "kept", why: inner };
 }
 
+/** What a settle judges by, of what it is handed. */
+type Judging = Pick<
+	Settling,
+	"exec" | "from" | "session" | "home" | "holderOf" | "seated" | "room"
+>;
+
+/**
+ * The trees a settle is to judge, each where it stands here, one
+ * named at a place of its own where it stood, beside every tree its
+ * carry left and what the carry was of; or why none is judged, and
+ * how the settle then ends.
+ */
+function leftBy(
+	settling: Judging & Pick<Settling, "runsHere" | "tree">,
+):
+	| { trees: HandedTree[]; all: HandedTree[]; carried: Carried; done: Handover }
+	| { why: string; end: SettleEnd } {
+	const { from, session, home, tree: asked } = settling;
+	const done = readHandover(doneFileOf(from, session));
+	if (done === undefined) {
+		const why = `No done file in ${from} names session ${session}, so nothing here was carried to let go.`;
+		return { why, end: "kept" };
+	}
+	if (settling.runsHere) {
+		const why = `Session ${session} runs on this machine again, so its place here is still in use.`;
+		return { why, end: "kept" };
+	}
+	const left = (tree: HandedTree) => asLeft(tree, home);
+	const all = done.trees.map(left);
+	const trees =
+		asked === undefined ? all : leftAt(done.trees, home, asked).map(left);
+	if (asked !== undefined && trees.length === 0) {
+		return { why: noTreeAt(session, asked, all), end: "unnamed" };
+	}
+	const carried: Carried = { hypha: hyphaOf(from), named: done.quest };
+	return { trees, all, carried, done };
+}
+
+/**
+ * Whether a settle of the one tree `settling.tree` names would let
+ * it go now as a worktree, and why not where it wouldn't and a
+ * reason can be said. It judges as {@link settleTo} does and lets
+ * nothing go, so what asks before it settles reads the one judgement
+ * (left-placed.ts).
+ */
+export async function wouldGo(
+	settling: Judging & Pick<Settling, "runsHere"> & { readonly tree: string },
+): Promise<{ readonly goes: boolean; readonly why?: string }> {
+	const left = leftBy(settling);
+	if ("why" in left) return { goes: false, why: left.why };
+	for (const tree of left.trees) {
+		const one = await judgedAlone(settling, tree, left.all, left.carried);
+		if (one.kind === "whole" && one.top === undefined) continue;
+		return "why" in one && one.why !== undefined
+			? { goes: false, why: one.why }
+			: { goes: false };
+	}
+	return { goes: true };
+}
+
 /** Settles as {@link settle} does, and answers how it ended. */
 export async function settleTo(settling: Settling): Promise<SettleEnd> {
 	const { exec, from, session, say } = settling;
-	const done = readHandover(doneFileOf(from, session));
-	if (done === undefined) {
-		say({
-			kind: "failed",
-			why: `No done file in ${from} names session ${session}, so nothing here was carried to let go.`,
-		});
-		return "kept";
+	const left = leftBy(settling);
+	if ("why" in left) {
+		say({ kind: "failed", why: left.why });
+		return left.end;
 	}
-	if (settling.runsHere) {
-		say({
-			kind: "failed",
-			why: `Session ${session} runs on this machine again, so its place here is still in use.`,
-		});
-		return "kept";
-	}
-	const carried: Carried = { hypha: hyphaOf(from), named: done.quest };
+	const { trees, all, carried, done } = left;
 	const { tree: asked } = settling;
-	const trees =
-		asked === undefined ? done.trees : leftAt(done.trees, settling.home, asked);
-	if (asked !== undefined && trees.length === 0) {
-		say({ kind: "failed", why: noTreeAt(session, asked, done.trees) });
-		return "unnamed";
-	}
 	const judged: [HandedTree, Judged][] = [];
 	for (const tree of trees) {
 		const one =
 			asked === undefined
 				? await judge(settling, tree, carried)
-				: await judgedAlone(settling, tree, done.trees, carried);
+				: await judgedAlone(settling, tree, all, carried);
 		judged.push([tree, one]);
 	}
 	const shed = async (kept?: string): Promise<void> => {
@@ -495,7 +548,7 @@ interface Carried {
 
 /** Whether a carried tree holds only what went, and so may go. */
 async function judge(
-	settling: Settling,
+	settling: Judging,
 	tree: HandedTree,
 	carried: Carried,
 ): Promise<Judged> {
@@ -530,6 +583,10 @@ async function judge(
 			(await worktreesBeside(ask));
 		if (why !== undefined) return { kind: "stays", why };
 	}
+	const shared = sharedStill(tree, folder, home, () =>
+		settling.seated(carried.hypha, settling.session),
+	);
+	if (shared !== undefined) return { kind: "stays", why: shared };
 	// Before any git reads its files: its changes are taken anew below,
 	// by an add that reads whichever folder its settings name.
 	const top = await ask("rev-parse", "--show-toplevel");

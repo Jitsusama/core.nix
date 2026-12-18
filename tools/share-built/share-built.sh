@@ -23,21 +23,23 @@
 # lacks, as a keeper does for the newest main, whose builds make what
 # lies beneath them. It then runs PUSH with, as its last words, each of
 # their outputs this store built itself and hasn't handed on before, a
-# few at once. Three kinds are left out: a download, which a derivation
+# few at once. Four kinds are left out: a download, which a derivation
 # naming the hash of what it makes is, since it lies where it was fetched
 # from and one fetched with a credential stays with the machine that
 # holds the credential; an output of more than 256 MiB of its own,
 # which a disk image or a folder of dependencies is and a package isn't;
-# and an output whose closure holds such a one, which a PUSH that packs
-# what an output refers to would pack with it.
+# an output that bears no signature, which one built while the store
+# held no key is, until the store signs it; and an output whose closure
+# holds one of those two, which a PUSH that packs what an output refers
+# to would pack with it.
 #
 # It ends 0 whatever PUSH or the store does, and says one line of what
 # was handed on or why nothing was, how many it left out for their
-# size or their closure's where any, and the seconds it took to ask the
-# store of their closures: no gate waits on it and none fails
-# by it. A path PUSH carried is kept in a file under the state folder
-# and never handed on twice; one it didn't carry goes again at a later
-# run. A run that holds what was handed on and finds what lies beneath
+# size, for a signature or for what their closure holds where any, and
+# the seconds it took to ask the store of their closures: no gate waits
+# on it and none fails by it. A path PUSH carried is kept in a file
+# under the state folder and never handed on twice; one it didn't carry
+# goes again at a later run. A run that holds what was handed on and finds what lies beneath
 # its main keeps there as well, with the time, all of that and every
 # output of it, which is what its main names, when it first and last ran
 # for that main and, the first to do so, since when: a run that bounds
@@ -602,8 +604,7 @@ made=$(
 )
 
 # Their outputs the store holds, and of those the ones it built itself:
-# what it fetched lies where it was fetched from already. Nix says each
-# path, its bytes, and then how it is signed.
+# what it fetched lies where it was fetched from already.
 outputs=$(asked nix-store --query --outputs <<< "$made" | sort -u)
 lacked=$(asked nix-store --check-validity --print-invalid -- <<< "$outputs")
 held=$(grep -vxFf <(printf '%s\n' "$lacked") <<< "$outputs" || true)
@@ -616,24 +617,56 @@ if [ -n "$derives" ]; then
   held=$(asked nix path-info --recursive <<< "$held" | sort -u)
   keeps <<< "$held"
 fi
+# Nix says each path, its bytes, and then how it is signed: the mark of
+# one this store built, each signature as a key's name, a colon and the
+# signature, and the mark of one named by its content, which opens
+# «ca:» and is no key's.
 sized=$(asked nix path-info --size --sigs <<< "$held" |
-  awk '{ for (word = 3; word <= NF; word++) if ($word == "ultimate") print $2, $1 }')
+  awk '{
+    built = 0
+    bears = "bare"
+    for (word = 3; word <= NF; word++) {
+      if ($word == "ultimate") built = 1
+      else if (index($word, "ca:") != 1) bears = "signed"
+    }
+    if (built) print $2, $1, bears
+  }')
+
+# Says in $left_out the kinds left out, each counted, as one clause of
+# the line: «, leaving out A», «A and B» or «A, B and C».
+leaving() {
+  left_out=''
+  if [ "$#" = 0 ]; then return; fi
+  if [ "$#" -gt 1 ]; then
+    printf -v left_out '%s, ' "${@:1:$#-1}"
+    left_out="${left_out%, } and "
+  fi
+  left_out=", leaving out $left_out${*: -1}"
+}
+
 # One past the largest size, by its own bytes, is left out and counted:
 # the checks build on disk images and whole folders of dependencies,
 # which no gate fetches and which would fill the place other machines
-# fetch from.
+# fetch from. One within it that bears no signature is left out and
+# counted as well, and goes at the first run after the store signs it: a
+# PUSH that carries only what a key it trusts signed refuses every
+# output handed to it with such a one, so a store that built some
+# before its key lay handed on nothing at all.
 most=$((largest * 1024 * 1024))
-built=$(awk -v most="$most" '$1 <= most { print $2 }' <<< "$sized")
+built=$(awk -v most="$most" '$1 <= most && $3 == "signed" { print $2 }' <<< "$sized")
 over=$(awk -v most="$most" '$1 > most' <<< "$sized" | wc -l)
-left_out=''
-if [ "$over" -gt 0 ]; then left_out=", leaving out $over past $largest MiB"; fi
+bare=$(awk -v most="$most" '$1 <= most && $3 == "bare" { print $2 }' <<< "$sized")
+kinds=()
+if [ "$over" -gt 0 ]; then kinds+=("$over past $largest MiB"); fi
+if [ -n "$bare" ]; then kinds+=("$(wc -l <<< "$bare") with no signature"); fi
+leaving "${kinds[@]}"
 unsent=$(grep -vxFf "$handed" <<< "$built" | grep . || true)
 [ -n "$unsent" ] ||
   said "handed on nothing: this store built nothing of $whose that it hasn't" \
     "handed on$left_out"
 
-# One whose closure holds an output past the largest size is left out
-# and counted as well. A PUSH that packs what an output refers to packs
+# One whose closure holds an output past the largest size, or one with
+# no signature, is left out and counted as well. A PUSH that packs what an output refers to packs
 # the large one with it: on 16 December two outputs of 356 and 1,472
 # bytes, each referring to a disk image of 22 GiB, had the pair of images
 # packed for about every main, 403,000 MiB in eleven hours that nothing
@@ -642,28 +675,41 @@ unsent=$(grep -vxFf "$handed" <<< "$built" | grep . || true)
 # missing reference, so the machine builds both, as it does with the
 # output left out. Two asks of the store for them all, since this runs
 # after every main: each path their closures hold with its bytes, and
-# all that refers to those past the size, themselves among it. Where
-# the store answers neither, none is handed on: one handed on unasked is
-# how the images were packed. Neither list holds an empty line, so each
-# ask is made with asked's own words, whose failing is read here.
+# all that refers to those past the size, themselves among it; and a
+# third where an output bears no signature, for all that refers to
+# those. Where the store doesn't answer one of them, none is handed on:
+# one handed on unasked is how the images were packed. No list holds an
+# empty line, so each ask is made with asked's own words, whose failing
+# is read here. An output that both a large one and an unsigned one
+# keep back is counted with the large one's.
 asking=$SECONDS
 unasked=''
 reaching=''
+leaning=''
 closures=$("${ask[@]}" nix path-info --recursive --size <<< "$unsent") || unasked=yes
 giants=$(awk -v most="$most" '$2 > most { print $1 }' <<< "$closures")
 if [ -z "$unasked" ] && [ -n "$giants" ]; then
   reaching=$("${ask[@]}" nix-store --query --referrers-closure <<< "$giants") || unasked=yes
 fi
+if [ -z "$unasked" ] && [ -n "$bare" ]; then
+  leaning=$("${ask[@]}" nix-store --query --referrers-closure <<< "$bare") || unasked=yes
+fi
 count=$(wc -l <<< "$unsent")
 [ -z "$unasked" ] ||
   said "handed on nothing: the store didn't say what the closures of $whose $count outputs" \
     "hold, so none is handed on$left_out"
-fit=$(grep -vxFf <(printf '%s\n' "$reaching") <<< "$unsent" || true)
-held_back=$((count - $(grep -c . <<< "$fit" || true)))
+small=$(grep -vxFf <(printf '%s\n' "$reaching") <<< "$unsent" || true)
+fit=$(grep -vxFf <(printf '%s\n' "$leaning") <<< "$small" || true)
+small=$(grep -c . <<< "$small" || true)
+held_back=$((count - small))
+leaned=$((small - $(grep -c . <<< "$fit" || true)))
 if [ "$held_back" -gt 0 ]; then
-  left_out="${left_out:-, leaving out}${left_out:+ and} $held_back whose closure holds an"
-  left_out+=" output past $largest MiB"
+  kinds+=("$held_back whose closure holds an output past $largest MiB")
 fi
+if [ "$leaned" -gt 0 ]; then
+  kinds+=("$leaned whose closure holds an output with no signature")
+fi
+leaving "${kinds[@]}"
 left_out+="; closures asked in $((SECONDS - asking)) s"
 [ -n "$fit" ] ||
   said "handed on nothing: this store built nothing of $whose that it hasn't" \

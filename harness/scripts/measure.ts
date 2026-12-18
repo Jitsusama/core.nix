@@ -29,7 +29,9 @@
  * that day's recalls here named a record another machine keeps, with
  * how long this machine's node took over each (recalls-elsewhere.ts),
  * and what that day's sessions were told of their own record, judged
- * against the bars that telling is held to (readings-day.ts).
+ * against the bars that telling is held to (readings-day.ts), then
+ * the strains of the mycelium's own this machine's sessions sensed
+ * that day and what came of each (strains-of-realm.ts).
  * It then writes the counts a run asked from another machine may
  * read, a file a section, into the `counts` folder of the package's
  * state, and says which it wrote and which it left out
@@ -139,6 +141,7 @@ import { recallsSection } from "./recalls-elsewhere.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
+import { strainsOfDay, strainsRealmSection } from "./strains-of-realm.ts";
 import { talkOfDay } from "./talk-sorted.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 import { realmSection } from "./waits-of-realm.ts";
@@ -336,7 +339,7 @@ export async function measure(opts: {
  * cells were sent, the hyphae that stand with no end, the lines that
  * asked a cell where it stands, the runs across machines, what each node's judge let leave the machine, the cells
  * started, the overlaps between cells, the recalls that named a record another machine keeps,
- * what sessions were told of their own record,
+ * what sessions were told of their own record, the strains sensed here,
  * and the counts written where a run from another machine may read
  * them, each section offered there by the count it is of: `above`
  * are the waits on one named cell or machine and the asks that
@@ -356,6 +359,7 @@ async function daysEnd(
 	const told = toldOfDay(day);
 	const standing = await standingOfDay(day, { now });
 	const asked = askedOfDay(day);
+	const strains = strainsOfDay(day);
 	return [
 		(await loadSection(now)).trimEnd(),
 		"",
@@ -377,6 +381,8 @@ async function daysEnd(
 		"",
 		told.section.trimEnd(),
 		"",
+		strains.section.trimEnd(),
+		"",
 		shareCounts(
 			day,
 			[
@@ -386,6 +392,7 @@ async function daysEnd(
 				standing.counted,
 				asked.counted,
 				told.counted,
+				strains.counted,
 				...above,
 			],
 			runs.machines,
@@ -545,12 +552,14 @@ export function strayArguments(args: readonly string[]): string[] {
 /**
  * The realm's `day`, each count read from every machine: the waits
  * on one named cell or machine, the asks that reached the person,
- * then his lines that asked a cell where it stands.
+ * his lines that asked a cell where it stands, then the strains each
+ * machine's sessions sensed.
  */
 async function realmOfDay(day: string): Promise<string> {
 	const waits = await realmSection(day);
 	const asks = await asksRealmSection(day);
-	return `${waits.trimEnd()}\n\n${asks.trimEnd()}\n\n${await askedRealmSection(day)}`;
+	const asked = await askedRealmSection(day);
+	return `${waits.trimEnd()}\n\n${asks.trimEnd()}\n\n${asked.trimEnd()}\n\n${await strainsRealmSection(day)}`;
 }
 
 async function main(): Promise<void> {
