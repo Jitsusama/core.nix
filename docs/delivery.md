@@ -277,6 +277,10 @@ filled them was runs that told nobody anything new.
   75, told the machine, its load and, last, what `says`. A build begun
   is never ended for the load, `--here-when-idle` reads the machine's
   pressure as before, and a build sent to a builder is asked nothing.
+  The load is no fence either: `NIX_OFFLOAD_LOADAVG` and
+  `NIX_OFFLOAD_PROCESSORS_ONLINE` name the two files it is read from
+  in the kernel's place, for the tests, and a caller that sets them is
+  refused nothing.
   Six things there are not as elsewhere:
   `merge-net needs` can't compare, so until a pass for the head is laid
   there it names every VM test the change's areas name, where `merge-net
