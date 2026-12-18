@@ -1,0 +1,312 @@
+{
+"fable-high.hard": [],
+"fable-high.hard-either": [
+59,
+63,
+69,
+73,
+90,
+126
+],
+"fable-high.unseen": [
+32,
+88,
+91,
+93,
+189,
+195,
+294,
+298
+],
+"fable-high.held": [
+59,
+63,
+69,
+73,
+84,
+90,
+119,
+126,
+178,
+236
+],
+"sonnet-medium.hard": [
+68,
+69,
+98,
+130,
+298
+],
+"sonnet-medium.hard-either": [
+61,
+68,
+69,
+73,
+98,
+108,
+130,
+162,
+187,
+223,
+243,
+261,
+294,
+298
+],
+"sonnet-medium.unseen": [
+91,
+116,
+126,
+195,
+236
+],
+"sonnet-medium.held": [
+59,
+61,
+63,
+68,
+69,
+73,
+84,
+98,
+108,
+119,
+130,
+162,
+187,
+223,
+236,
+243,
+261,
+294,
+298
+],
+"sonnet-medium-watch.hard": [
+47,
+126,
+294,
+298
+],
+"sonnet-medium-watch.hard-either": [
+47,
+59,
+63,
+69,
+108,
+119,
+126,
+130,
+162,
+223,
+294,
+298
+],
+"sonnet-medium-watch.unseen": [
+64,
+72,
+91,
+108,
+116,
+149,
+195,
+236
+],
+"sonnet-medium-watch.held": [
+47,
+59,
+63,
+69,
+84,
+108,
+119,
+126,
+130,
+162,
+223,
+236,
+243,
+260,
+276,
+278,
+294,
+298
+],
+"sonnet-high.hard": [
+69,
+108,
+294,
+298
+],
+"sonnet-high.hard-either": [
+59,
+63,
+69,
+73,
+108,
+130,
+294,
+298
+],
+"sonnet-high.unseen": [
+35,
+47,
+91,
+116,
+126,
+162,
+180,
+195,
+232,
+236
+],
+"sonnet-high.held": [
+59,
+63,
+69,
+73,
+84,
+108,
+130,
+236,
+276,
+294,
+298
+],
+"opus-medium.hard": [
+8,
+223
+],
+"opus-medium.hard-either": [
+8,
+73,
+90,
+108,
+119,
+126,
+223,
+276,
+294
+],
+"opus-medium.unseen": [
+47,
+91,
+195,
+236
+],
+"opus-medium.held": [
+8,
+59,
+61,
+63,
+69,
+73,
+84,
+90,
+108,
+119,
+126,
+162,
+223,
+236,
+276,
+294
+],
+"opus-high.hard": [
+98,
+294
+],
+"opus-high.hard-either": [
+69,
+98,
+108,
+119,
+294
+],
+"opus-high.unseen": [
+47,
+126,
+189,
+195,
+236
+],
+"opus-high.held": [
+59,
+61,
+63,
+69,
+84,
+98,
+108,
+119,
+223,
+236,
+260,
+294
+],
+"fable-high.needless": [],
+"fable-high.needless-either": [
+109,
+252
+],
+"fable-high.fable-missed": [
+91,
+175
+],
+"sonnet-medium.needless": [],
+"sonnet-medium.needless-either": [
+243,
+278
+],
+"sonnet-medium.fable-missed": [
+261
+],
+"sonnet-medium-watch.needless": [
+145
+],
+"sonnet-medium-watch.needless-either": [
+135,
+145,
+232,
+243
+],
+"sonnet-medium-watch.fable-missed": [
+278,
+292
+],
+"sonnet-high.needless": [
+41
+],
+"sonnet-high.needless-either": [
+41,
+49,
+278
+],
+"sonnet-high.fable-missed": [
+72,
+243,
+292
+],
+"opus-medium.needless": [
+136
+],
+"opus-medium.needless-either": [
+136,
+228,
+260
+],
+"opus-medium.fable-missed": [
+252
+],
+"opus-high.needless": [
+136
+],
+"opus-high.needless-either": [
+91,
+135,
+136,
+205
+],
+"opus-high.fable-missed": [
+162
+]
+}

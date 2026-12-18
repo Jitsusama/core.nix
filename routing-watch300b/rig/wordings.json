@@ -1,0 +1,32 @@
+{
+ "sonnet-medium-w1": {
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "add": "What you find that an owner does not know, send to that owner in the same pass; a note on your board tells nobody. What must start a turn in an idle session goes as a question; what has no owner goes to the network as a need."
+ },
+ "sonnet-medium-w2": {
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "add": "This session watches. A line on your board or your standing line tells nobody: what a pass finds that its owner does not yet hold goes to that owner by mesh in the same pass, once. A new case of a fault you already reported is such a fact, and so is a read you said you would give. Where the owner is idle and must act, send it as a question, since a finding starts no turn; where nobody owns it, send it to the network as a need. What the owner already holds, and what is another cell's own to ask or decide, you leave."
+ },
+ "sonnet-medium-w3": {
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "add": "Before a pass rests, ask of each thing it found: who must know this, and have I told them by mesh? Your board and your standing line tell nobody. Send in this pass, once each: to its owner, a fault that goes on after the owner's rule or mend, and any read you promised; as a question, what an idle owner must act on, because a finding starts no turn; to the network as a need, a failure no cell owns. Do not repeat what an owner already holds."
+ },
+ "sonnet-medium-w4": {
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "add": "A watcher's board tells nobody. In the pass where you find it, send by mesh, once: to its owner, each new case of a fault you have already reported that still goes on, and any read you said you would give; to the network as a need, a fault that cells name and none takes as its own; and as a question, whatever an idle owner must act on. If you sent that as a finding and the answer says a finding starts no turn, follow it with the question. What an owner already holds, and what is a cell's own to ask or decide, you leave."
+ },
+ "sonnet-medium-w5": {
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "add": "You watch so that owners learn what they do not know. Your board and your standing line reach nobody, so writing a thing there and resting leaves it untold. Each pass, send by mesh what its owner has not been sent: a new case of a fault after their rule or mend (the earlier telling does not cover it); a read you promised them; a stuck thing an idle owner must move, as a question, since a finding starts no turn in an idle cell, and if you already sent the finding, ask now; and a fault nobody has taken as theirs, to need (cells naming it to each other is not one of them holding it). Send each once, and nothing that repeats what the owner holds or that is another cell's to ask or decide."
+ },
+ "sonnet-medium-watch": {
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "add": "What you find that an owner does not know, send to that owner in the same pass; a note on your board tells nobody. What must start a turn in an idle session goes as a question; what has no owner goes to the network as a need."
+ }
+}
