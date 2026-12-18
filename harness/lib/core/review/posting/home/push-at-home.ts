@@ -69,7 +69,7 @@ const BRANCH_PAGE =
 const NO_BRANCH = /\.\.|\/\/|\/$|\.lock$|\/\./;
 
 /** An owner or a repository that is a step in a path, not a name. */
-const NO_NAME = /^\.\.?$/;
+export const NO_NAME = /^\.\.?$/;
 
 /** The most a line is, before the bundle. */
 const LINE_MOST = 1024;
@@ -81,7 +81,7 @@ const OPENING_MOST = 65_536;
 const LEANS_MOST = 64;
 
 /** Git signs in to the host as `gh` does, and by nothing else. */
-const AS_GH = [
+export const AS_GH = [
 	"-c",
 	"credential.helper=",
 	"-c",
@@ -103,26 +103,61 @@ type Asked =
 	  }
 	| { readonly ok: false; readonly why: string };
 
+/** The hosts and the repositories a row names. */
+export interface Row {
+	readonly hosts: readonly string[];
+	readonly repos: readonly string[];
+}
+
 /**
- * The words read, held to the hosts the row lists and, where it names
- * any, to its repositories: with none named, every repository on a
- * listed host.
+ * A row's words read, `--host NAME` and `--repo OWNER/NAME` in any
+ * order, or nothing where they are in no shape or name no host.
  */
-export function pushAsked(words: readonly string[]): Asked {
+export function rowOf(rows: readonly string[]): Row | undefined {
 	const hosts: string[] = [];
 	const repos: string[] = [];
-	const rows = words.slice(0, -1);
 	for (let at = 0; at < rows.length; at += 2) {
 		const value = rows[at + 1]?.toLowerCase();
 		if (rows[at] === "--host" && value) hosts.push(value);
 		else if (rows[at] === "--repo" && value && ROW_REPO.test(value)) {
 			repos.push(value);
-		} else return { ok: false, why: SHAPE };
+		} else return undefined;
 	}
+	return hosts.length === 0 ? undefined : { hosts, repos };
+}
+
+/**
+ * Why `row` lets nothing through for `owner/repo` on `host`, `does`
+ * ending the sentence, or nothing where it does: the host is listed,
+ * and so is the repository where the row names any. With none named,
+ * every repository on a listed host goes.
+ */
+export function unlistedBy(
+	row: Row,
+	host: string,
+	owner: string,
+	repo: string,
+	does: string,
+): string | undefined {
+	if (!row.hosts.includes(host)) {
+		return `${host} is not on this machine's list of hosts ${does}`;
+	}
+	const named = [`${owner}/${repo}`, `${owner}/*`].map((name) =>
+		name.toLowerCase(),
+	);
+	return row.repos.length === 0 ||
+		row.repos.some((listed) => named.includes(listed))
+		? undefined
+		: `${owner}/${repo} is not on this machine's list of repositories ${does}`;
+}
+
+/** The words read, held to the hosts and repositories the row lists. */
+export function pushAsked(words: readonly string[]): Asked {
+	const row = rowOf(words.slice(0, -1));
 	const page = words.at(-1) ?? "";
 	const [, host, owner, repo, branch] = BRANCH_PAGE.exec(page) ?? [];
 	if (
-		hosts.length === 0 ||
+		row === undefined ||
 		host === undefined ||
 		owner === undefined ||
 		repo === undefined ||
@@ -133,21 +168,16 @@ export function pushAsked(words: readonly string[]): Asked {
 	) {
 		return { ok: false, why: SHAPE };
 	}
-	if (!hosts.includes(host)) {
-		return {
-			ok: false,
-			why: `${host} is not on this machine's list of hosts a branch is pushed to for another machine`,
-		};
-	}
-	const named = [`${owner}/${repo}`, `${owner}/*`].map((name) =>
-		name.toLowerCase(),
+	const why = unlistedBy(
+		row,
+		host,
+		owner,
+		repo,
+		"a branch is pushed to for another machine",
 	);
-	return repos.length === 0 || repos.some((listed) => named.includes(listed))
+	return why === undefined
 		? { ok: true, page, host, owner, repo, branch }
-		: {
-				ok: false,
-				why: `${owner}/${repo} is not on this machine's list of repositories a branch is pushed to for another machine`,
-			};
+		: { ok: false, why };
 }
 
 /** What a bundle says it carries: the one branch, and what it leans on. */
@@ -301,7 +331,7 @@ async function mergingOf(
 }
 
 /** What git said, both streams, on one line. */
-function said(ran: { stdout: string; stderr: string }): string {
+export function said(ran: { stdout: string; stderr: string }): string {
 	return `${ran.stderr} ${ran.stdout}`.replace(/\s+/g, " ").trim();
 }
 
