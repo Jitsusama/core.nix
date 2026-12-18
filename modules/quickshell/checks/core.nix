@@ -871,7 +871,9 @@ in
 
   # The shell hears the system daemon's parts, by name, as the daemon tells
   # them, and holds none once the daemon is gone, so no old judgement reads as
-  # current (modules/quickshell/tests/system-parts.qml), over a stand-in for the
+  # current, and paces its watch while the launcher's card is down, so the
+  # daemon asks its owners each pace only while the card is up
+  # (modules/quickshell/tests/system-parts.qml), over a stand-in for the
   # daemon.
   the-shell-hears-the-systems-parts =
     # Kept in Nix because each line copies a file Nix gives it beside the
@@ -882,6 +884,7 @@ in
       cp ${../../../tests/lib/Watch.js} Watch.js
       ${copied [
         "Daemon.qml"
+        "Launched.qml"
         "SystemParts.qml"
       ]}
       cp ${singleton "Report.qml" ''
