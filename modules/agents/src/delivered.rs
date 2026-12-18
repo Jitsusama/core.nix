@@ -12,14 +12,19 @@
 //! version is read, the first that says a change as he would (`ref`) and
 //! every moment in milliseconds. A quest's row says its counts only
 //! where the measure read all of it (`whole`): short of that the row
-//! says the unread mark and its drawer what is unknown, since none live
-//! is said only of a quest known whole. The row stands on every cell's
+//! says those known live as a floor ("2+ live"), or the unread mark
+//! where none is, and its drawer what is unknown, since none live is
+//! said only of a quest known whole. The row stands on every cell's
 //! page, as a page keeps its rows whatever its cell has to say. The
 //! unread mark is only for a figure that exists and can't be said: a
 //! quest not read whole, and no file of today's or yesterday's read.
 //! Where no figure exists, of a cell on no quest of its own or a quest
 //! the file leaves out, the row says so in words, since the mark would
 //! promise a count that never comes. Either way its drawer says why.
+//!
+//! Right under it a second row, Under It, says the same of the hyphae
+//! under the quest, and Delivered's drawer what a landing cost over the
+//! two together (`under.rs`).
 //!
 //! The file is read as a cell's page is made and no sooner, and again
 //! only once it has changed, so nothing is watched for it while no page
@@ -46,11 +51,12 @@ const FOLDER: &str = "missions";
 /// text and no change as he would say it.
 const VERSION: u64 = 2;
 
-/// The largest file read. The measure's holds a row a quest, some
-/// hundreds of kilobytes at six hundred quests; one far past that is no
-/// file of the measure's, and it is parsed on the thread that makes a
-/// place, so no more than this is ever taken off the disk.
-const LARGEST: u64 = 4 * 1024 * 1024;
+/// The largest file read. The measure's holds a row a quest: 1.1 MB at
+/// 1,467 quests on 18 December 2026, having near doubled in a day. One
+/// far past that is no file of the measure's, and it is parsed on the
+/// thread that makes a place, once for each time it is written, so no
+/// more than this is ever taken off the disk.
+const LARGEST: u64 = 32 * 1024 * 1024;
 
 /// How many changes a drawer names, the newest first.
 const NAMED: usize = 12;
@@ -73,6 +79,9 @@ const UNNAMED: &str = "agents:delivered/unnamed";
 
 /// What a row says where no count of its cell exists.
 const UNCOUNTED: &str = "agents:delivered/notCounted";
+
+/// What a drawer says of a quest the measure didn't read all of.
+const IN_PART: &str = "agents:delivered/inPart";
 
 /// The states a change is listed under, in the order a tie is said,
 /// each with the thing that names it.
@@ -302,56 +311,138 @@ fn named(spoken: &Spoken, change: &Value) -> String {
     }
 }
 
+/// A drawer's fact.
+fn fact(name: String, said: String) -> Value {
+    json!({"name": Value::from(name), "said": Value::from(said)})
+}
+
+/// How many of something, in Delivered's words for it.
+fn counted(spoken: &Spoken, word: &str, count: usize) -> String {
+    let count = spoken.whole(count);
+    spoken.say(&format!("agents:delivered/{word}"), &[("count", &count)])
+}
+
+/// What a row says at its right of counts read whole: how many are
+/// live, or that none is, then those merged and not live and those
+/// open, where there are any.
+fn sided(spoken: &Spoken, live: usize, merged: usize, open: usize) -> Vec<String> {
+    let mut side = vec![if live == 0 {
+        spoken.word("agents:delivered/noneLive")
+    } else {
+        counted(spoken, "live", live)
+    }];
+    let rest = [("merged", merged), ("open", open)];
+    let rest = rest.into_iter().filter(|(_, count)| *count > 0);
+    side.extend(rest.map(|(word, count)| counted(spoken, word, count)));
+    side
+}
+
+/// `row` saying the counts of `side`, the first kept longest, with all
+/// of them to copy.
+fn saying(row: Row, side: Vec<String>) -> Row {
+    let copy = Spoken::dotted(&side);
+    let keeps = (1..=3).rev();
+    let side = side
+        .into_iter()
+        .zip(keeps)
+        .map(|(said, keep)| kept(said, keep));
+    row.side(side.collect()).acts(vec![
+        json!({"key": "verb:copy", "copy": copy}),
+        page::peek(),
+    ])
+}
+
+/// `row` saying what is in hand of counts not read whole: where one or
+/// more is known live, that many as a floor, since a figure in hand is
+/// never hidden behind the mark, and the unread mark where none is.
+/// Those merged and open are left to its drawer, where one not known
+/// may be either. A floor is no count to copy.
+fn floored(spoken: &Spoken, row: Row, live: usize) -> Row {
+    let says = if live == 0 {
+        spoken.unread()
+    } else {
+        counted(spoken, "liveAtLeast", live)
+    };
+    row.side(vec![said(says)]).acts(vec![page::peek()])
+}
+
+/// Why a row says no count of its cell's quest: what it says in a
+/// count's place, and the word for why.
+struct Unsaid {
+    says: String,
+    why: &'static str,
+}
+
+impl Unsaid {
+    /// `row` saying so, its drawer why.
+    fn row(&self, spoken: &Spoken, row: Row, title: &str) -> Value {
+        Self::worded(row, title, self.says.clone(), spoken.word(self.why))
+    }
+
+    /// `row` saying `says` alone, which is no count to copy, and its
+    /// drawer `why`.
+    fn worded(row: Row, title: &str, says: String, why: String) -> Value {
+        let facts = json!([fact(title.to_owned(), why)]);
+        row.side(vec![said(says)])
+            .acts(vec![page::peek()])
+            .with("drawer", json!({"title": title, "facts": facts}))
+            .made()
+    }
+}
+
 /// What a quest's row in the measure's file says, counted.
 struct Quest<'a> {
+    /// The file the row is of.
+    file: &'a Value,
     row: &'a Value,
     /// The day the file was written, as the measure names it.
     day: String,
 }
 
-impl Quest<'_> {
-    /// Whether the measure read all of the quest: its row says so, says
-    /// every list and count, and lists nothing as unknown or unread. A
-    /// row that says whole and falls short of that is read as not
-    /// whole, since none live is said only of a quest known whole.
-    fn whole(&self) -> bool {
+impl<'a> Quest<'a> {
+    /// The row of `quest` in `file`, where it names the quest and says
+    /// when it was written.
+    fn of(file: &'a Value, quest: &str) -> Option<Self> {
+        let rows = file["rows"].as_array()?;
+        let row = rows.iter().find(|row| row["quest"] == quest)?;
+        let day = file["at"].as_i64().and_then(said_day)?;
+        Some(Self { file, row, day })
+    }
+
+    /// The days its counts are of.
+    fn span(&self, spoken: &Spoken) -> String {
+        spoken.say("agents:delivered/asOf", &[("day", &self.day)])
+    }
+
+    /// Whether the measure says it read all the quest proposed: its
+    /// row says so, and says every list and count.
+    fn read(&self) -> bool {
         let listed = STATES.iter().all(|state| self.row[*state].is_array());
         let counted = ["open", "unread"].iter().all(|key| self.row[*key].is_u64());
+        self.row["whole"] == true && listed && counted
+    }
+
+    /// Whether the quest is known whole: the measure read all of it,
+    /// and lists nothing as unknown or unread. A row that says whole
+    /// and falls short of that is read as not whole, since none live
+    /// is said only of a quest known whole.
+    fn whole(&self) -> bool {
         let known = changes(self.row, "unknown").is_empty() && count(self.row, "unread") == 0;
-        self.row["whole"] == true && listed && counted && known
+        self.read() && known
     }
 
-    /// How many of something, in the words for it.
-    fn counted(spoken: &Spoken, word: &str, count: usize) -> String {
-        let count = spoken.whole(count);
-        spoken.say(&format!("agents:delivered/{word}"), &[("count", &count)])
-    }
-
-    /// What the row says at its right where the quest was read whole:
-    /// how many are live, or that none is, then those merged and not
-    /// live and those open, where there are any.
+    /// What the row says at its right where the quest was read whole.
     fn side(&self, spoken: &Spoken) -> Vec<String> {
-        let live = changes(self.row, "live").len();
-        let mut side = vec![if live == 0 {
-            spoken.word("agents:delivered/noneLive")
-        } else {
-            Self::counted(spoken, "live", live)
-        }];
-        let rest = [
-            ("merged", changes(self.row, "merged").len()),
-            ("open", count(self.row, "open")),
-        ];
-        let rest = rest.into_iter().filter(|(_, count)| *count > 0);
-        side.extend(rest.map(|(word, count)| Self::counted(spoken, word, count)));
-        side
+        let (live, merged) = (changes(self.row, "live"), changes(self.row, "merged"));
+        sided(spoken, live.len(), merged.len(), count(self.row, "open"))
     }
 
     /// Each change by name, the newest first and twelve at most, then
-    /// how many more, those open, what is unknown and what the counts
-    /// are of.
-    fn drawer(&self, spoken: &Spoken, title: &str) -> Value {
+    /// how many more, those open, what is unknown, what a landing
+    /// `costs` where that is said, and what the counts are of.
+    fn drawer(&self, spoken: &Spoken, title: &str, costs: Option<String>) -> Value {
         let thing = |id: &str| spoken.name(&format!("agents:delivered:{id}"));
-        let fact = |id: &str, said: String| json!({"name": thing(id), "said": said});
+        let fact = |id: &str, said: String| fact(thing(id), said);
         let mut all: Vec<(i64, &str, &Value)> = Vec::new();
         for state in STATES {
             let listed = changes(self.row, state).iter();
@@ -374,68 +465,88 @@ impl Quest<'_> {
             ("unread", "unread", count(self.row, "unread")),
         ];
         let more = more.into_iter().filter(|(.., count)| *count > 0);
-        facts.extend(more.map(|(id, word, count)| fact(id, Self::counted(spoken, word, count))));
-        let span = spoken.say("agents:delivered/asOf", &[("day", &self.day)]);
-        facts.push(fact("span", span));
+        facts.extend(more.map(|(id, word, count)| fact(id, counted(spoken, word, count))));
+        if !self.read() {
+            facts.push(fact("part", spoken.word(IN_PART)));
+        }
+        facts.extend(costs.map(|costs| fact("landing", costs)));
+        facts.push(fact("span", self.span(spoken)));
         json!({"title": title, "facts": facts})
     }
 }
 
-/// The row of what a cell's own quest delivered, in `place` under the
-/// row keyed `parent`, as the measure's file in `kept_files` says it at
-/// `now_ms`. `quest` is the cell's own, or none where it is on
-/// another's or on no quest. Where no count can be said the row says
-/// the unread mark, or that it isn't counted, and its drawer why.
+/// Whose counts a page asks for and how they may be said: the cell's
+/// own quest, or none where it is on another's or on no quest, the
+/// moment, and whether the screen is shared, when no amount is said.
+pub struct Asked<'a> {
+    pub quest: Option<&'a str>,
+    pub now_ms: i64,
+    pub sharing: bool,
+}
+
+/// The row of what a cell's own quest delivered and, after it, the row
+/// of what the hyphae under that quest did, in `place` under the row
+/// keyed `parent`, as the measure's file in `kept_files` says them.
+/// Where no count can be said each says the unread mark, or that it
+/// isn't counted, and its drawer why.
 #[must_use]
-pub fn row(
+pub fn rows(
     spoken: &Spoken,
     kept_files: &Kept,
-    quest: Option<&str>,
-    now_ms: i64,
+    asked: &Asked,
     (place, parent): (&str, &str),
-) -> Value {
-    let title = spoken.name("agents:delivered");
-    let row = Row::new(place, "spend:delivered", "figure", &title).under(parent);
-    let nothing = |says: String, why: &str| {
-        let facts = json!([{"name": title, "said": spoken.word(why)}]);
-        row.clone()
-            .side(vec![said(says)])
-            .acts(vec![page::peek()])
-            .with("drawer", json!({"title": title, "facts": facts}))
-            .made()
+) -> Vec<Value> {
+    let file = asked.quest.and_then(|_| kept_files.file(asked.now_ms));
+    let unsaid = |says: String, why| Unsaid { says, why };
+    let uncounted = |why| unsaid(spoken.word(UNCOUNTED), why);
+    let found = match (asked.quest, file.as_deref()) {
+        (None, _) => Err(uncounted(NOT_OWN)),
+        (Some(_), None) => Err(unsaid(spoken.unread(), NO_MEASURE)),
+        (Some(quest), Some(file)) => Quest::of(file, quest).ok_or_else(|| uncounted(UNNAMED)),
     };
-    let uncounted = |why: &str| nothing(spoken.word(UNCOUNTED), why);
-    let Some(quest) = quest else {
-        return uncounted(NOT_OWN);
+    let figure = |id: &str, thing: &str| {
+        let title = spoken.name(thing);
+        (Row::new(place, id, "figure", &title).under(parent), title)
     };
-    let Some(file) = kept_files.file(now_ms) else {
-        return nothing(spoken.unread(), NO_MEASURE);
-    };
-    let rows = file["rows"].as_array();
-    let found = rows.and_then(|rows| rows.iter().find(|row| row["quest"] == quest));
-    let day = file["at"].as_i64().and_then(said_day);
-    let (Some(found), Some(day)) = (found, day) else {
-        return uncounted(UNNAMED);
-    };
-    let quest = Quest { row: found, day };
-    let row = if quest.whole() {
-        let side = quest.side(spoken);
-        let copy = Spoken::dotted(&side);
-        let keeps = (1..=3).rev();
-        let side = side
-            .into_iter()
-            .zip(keeps)
-            .map(|(said, keep)| kept(said, keep));
-        row.side(side.collect()).acts(vec![
-            json!({"key": "verb:copy", "copy": copy}),
-            page::peek(),
-        ])
-    } else {
-        row.side(vec![said(spoken.unread())])
-            .acts(vec![page::peek()])
-    };
-    row.with("drawer", quest.drawer(spoken, &title)).made()
+    vec![
+        own(
+            spoken,
+            &found,
+            asked.sharing,
+            figure("spend:delivered", "agents:delivered"),
+        ),
+        under::row(
+            spoken,
+            &found,
+            asked.sharing,
+            figure("spend:under-it", under::THING),
+        ),
+    ]
 }
+
+/// The row of what a cell's own quest delivered, as `found` says the
+/// measure's file names the quest or why it doesn't.
+fn own(
+    spoken: &Spoken,
+    found: &Result<Quest, Unsaid>,
+    sharing: bool,
+    (row, title): (Row, String),
+) -> Value {
+    let quest = match found {
+        Ok(quest) => quest,
+        Err(unsaid) => return unsaid.row(spoken, row, &title),
+    };
+    let row = if quest.whole() {
+        saying(row, quest.side(spoken))
+    } else {
+        floored(spoken, row, changes(quest.row, "live").len())
+    };
+    let costs = under::landing(quest, sharing);
+    row.with("drawer", quest.drawer(spoken, &title, costs))
+        .made()
+}
+
+mod under;
 
 #[cfg(test)]
 #[path = "delivered_tests.rs"]
