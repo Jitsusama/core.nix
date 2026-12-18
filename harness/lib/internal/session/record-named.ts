@@ -40,11 +40,18 @@
  * A start made again for a laid harness and a park each take a naming
  * back where they then stay, and that takes this one with it: both
  * say so on the bus ({@link NAMING_TAKEN_BACK}), and it is named again.
+ *
+ * Whether a wake would come back as itself may be put to the launcher's
+ * program, a second's run for a record a carry brought. A pi's start
+ * waits for none of it: the program runs off the thread
+ * (begins-asked.ts's `judgedAskingOff`), its node is asked only once
+ * that is answered, and an answer for a session the pi has since left
+ * names and refuses nothing.
  */
 
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isRecord } from "../record.ts";
-import { askBegins } from "../reload/begins-asked.ts";
+import { judgedAskingOff } from "../reload/begins-asked.ts";
 import {
 	type AgainAnswer,
 	againCommand,
@@ -178,12 +185,17 @@ export function unnamedLine({ session, why, first }: Unnamed): string {
  * drops nothing its starter named and begins where it was made
  * (worker-clock.ts), as the idle clock's park of one is held to.
  * What its launcher says is read now, from the file at `saysAt` or,
- * where none is laid, from what it runs with.
+ * where none is laid, from what it runs with. Where its launcher's
+ * program has to say where its start begins, `asks` is asked.
  */
-function wouldStray(its: HeldPi, saysAt: string): string | undefined {
+function wouldStray(
+	its: HeldPi,
+	saysAt: string,
+	asks: (session: string) => string | undefined,
+): string | undefined {
 	const reads = roomStartReads();
 	const begins = launcherSays(BEGINS_CARRIED, its.env, saysAt)
-		? { session: its.session, asks: askBegins }
+		? { session: its.session, asks }
 		: undefined;
 	return (
 		startMisses(its.sessionFile, reads, begins) ??
@@ -206,7 +218,9 @@ export interface NamerOptions {
 	/** Says why a pi was named none. */
 	readonly say: (unnamed: Unnamed) => void;
 	/** Why a start made again would not come back as this pi, or nothing. */
-	readonly astray?: (pi: HeldPi) => string | undefined;
+	readonly astray?: (
+		pi: HeldPi,
+	) => string | undefined | Promise<string | undefined>;
 	/** The file its launcher's words are read from; the machine's own unless given. */
 	readonly saysAt?: string;
 	readonly held?: (socket: string) => Promise<HeldAnswer>;
@@ -237,6 +251,18 @@ interface Refused {
 	readonly first?: boolean;
 	/** Its node was asked and may answer otherwise later. */
 	readonly passing?: boolean;
+}
+
+/**
+ * What is said of a pi that went on to another session while it was
+ * asked whether a wake of the one it left would stray: nothing of that
+ * one is named or refused, and the session it runs now is asked of.
+ */
+const MOVED_ON: Refused = { why: "it runs another session by now" };
+
+/** What a pi's naming stands by: its session and that session's record. */
+function keyOf(its: HeldPi): string {
+	return `${its.session}\n${its.sessionFile ?? ""}`;
 }
 
 /**
@@ -274,10 +300,10 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		if (its.env[SANDBOX_VARIABLE]?.trim() === "strict") {
 			return { why: STRICT_NAMED_NONE };
 		}
-		const astray =
-			options.astray === undefined
-				? wouldStray(its, saysAt)
-				: options.astray(its);
+		const astray = await (options.astray === undefined
+			? judgedAskingOff((asks) => wouldStray(its, saysAt, asks))
+			: options.astray(its));
+		if (pi === undefined || keyOf(pi) !== keyOf(its)) return MOVED_ON;
 		if (astray !== undefined) return { why: astray };
 		const held = await (options.held ?? askHeld)(socket);
 		if (!held.ok) {
@@ -313,7 +339,7 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 	const once = async (): Promise<void> => {
 		const its = pi;
 		if (its === undefined) return;
-		const key = `${its.session}\n${its.sessionFile ?? ""}`;
+		const key = keyOf(its);
 		if (named === key || refused === key) return;
 		const files = holderFiles(its.env, its.pid);
 		const socket = files === undefined ? workerSocket(its.env) : undefined;
@@ -333,6 +359,7 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		} else if (socket !== undefined) {
 			why = await bySocket(socket, its);
 		}
+		if (why === MOVED_ON) return;
 		if (why === undefined) {
 			named = key;
 			return;
