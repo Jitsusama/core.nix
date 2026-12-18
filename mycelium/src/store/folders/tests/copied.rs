@@ -29,11 +29,31 @@ use notify::{Event, EventKind};
 use serde_json::json;
 
 use super::super::{Folders, lists};
-use super::{PATIENCE, message_told};
-use crate::store::{Changes, Store};
+use crate::store::{Change, Changes, Store};
 
 /// A week, in milliseconds: how long the mesh keeps a message.
 const WEEK: i64 = 7 * 24 * 60 * 60 * 1000;
+
+/// How long a case here waits for the watch to tell of a change.
+/// Each wait ends as the watch tells, so only a watch that never
+/// tells pays it: long enough that a machine building on every
+/// core, which keeps a watch's word back, turns no case red.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// Whether the watch behind `changes` tells of the message `id`
+/// before `PATIENCE` is spent or the changes end.
+async fn message_told(changes: &mut Changes, id: &str) -> bool {
+    let wanted = Change::Message(id.to_owned());
+    let told = async {
+        while let Some(change) = changes.changes.recv().await {
+            if change == wanted {
+                return true;
+            }
+        }
+        false
+    };
+    matches!(tokio::time::timeout(PATIENCE, told).await, Ok(true))
+}
 
 /// A worker machine's mesh that no store has opened: its messages'
 /// folder is one its group may write in, the rest the account's
