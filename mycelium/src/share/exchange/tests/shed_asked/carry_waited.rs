@@ -83,11 +83,11 @@ fn ended_with_a_carry_waited() -> (Machine, Machine, Exchange, Exchange, String,
     (skiff, kestrel, near, far, carry, done)
 }
 
-// Seen on three machines of the person's, 68 worktrees in all: a
-// session carried on from a machine, its hypha ended within the day,
-// left its trees there for good, since the hypha's scratch went the
-// minute it ended at both ends and the done file a settling reads went
-// with it. The sweep now waits for the settling's answer.
+// A session carried on from a machine, its hypha ended within the
+// day, would leave its trees there for good were the hypha's scratch
+// to go the minute it ended at both ends: the done file a settling
+// reads would go with it. So the sweep waits for the settling's
+// answer.
 #[test]
 fn an_ended_quests_scratch_stays_until_the_settling_of_a_carry_from_here_is_answered() {
     let (skiff, kestrel, mut near, mut far, carry, done) = ended_with_a_carry_waited();

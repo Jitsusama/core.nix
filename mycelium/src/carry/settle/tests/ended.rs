@@ -287,6 +287,22 @@ fn a_mark_missing_empty_or_unread_hurries_nothing() {
     fs::create_dir(&mark).expect("a folder at the mark's name");
     assert!(!hurried(&node), "a folder at its name hurries nothing");
     fs::remove_dir(&mark).expect("the folder goes");
+    // A pipe would hold whatever opened it, so the look is made on a
+    // thread of its own and waited on only so long.
+    let piped = std::process::Command::new("mkfifo").arg(&mark).status();
+    assert!(
+        piped.is_ok_and(|made| made.success()),
+        "a pipe is made at the mark's name"
+    );
+    let (says, hears) = mpsc::channel();
+    let (looks, looked_at) = (Arc::clone(&node), carry.clone());
+    std::thread::spawn(move || says.send(looks.due(&looked_at, &State::Arrived, "skiff", now)));
+    assert_eq!(
+        hears.recv_timeout(PATIENCE).ok(),
+        Some(false),
+        "a pipe at its name holds no look and hurries nothing"
+    );
+    fs::remove_file(&mark).expect("the pipe goes");
 
     fs::write(&mark, json!({"at": now.to_string()}).to_string()).expect("the mark is written");
     assert!(
