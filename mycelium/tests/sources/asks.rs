@@ -88,6 +88,30 @@ fn an_ask_is_named_by_the_whole_of_its_name_and_by_no_comment() {
 }
 
 #[test]
+fn an_ask_named_in_what_an_arm_does_is_given_no_arm_by_it() {
+    let code = "of @ (Request::Start(_) | Request::Stop) => told(of, Request::Sense),\n\
+                Request::End => {\n    other(Request::Sense)\n}\n\
+                Request::Sent { at, .. } => at,";
+    let read: Vec<String> = named(code).into_iter().collect();
+    assert_eq!(
+        read,
+        ["End", "Sent", "Start", "Stop"],
+        "a name is read in an arm's pattern alone, so the one after `=>` is not read"
+    );
+}
+
+#[test]
+fn an_ask_given_two_arms_is_read_twice() {
+    let code = "Request::Start(_) => a(),\nof @ (Request::End\n| Request::Start(_)) => b(of),";
+    let read: Vec<String> = named(code).into_iter().collect();
+    assert_eq!(
+        read,
+        ["End", "Start", "Start"],
+        "a name is read once for each arm whose pattern holds it"
+    );
+}
+
+#[test]
 fn every_ask_is_named_where_the_nodes_plain_answers_are_written() {
     let mut looked = vec![format!("`fn answer` of src/{ANSWERS}")];
     let mut held = named(&answer());
