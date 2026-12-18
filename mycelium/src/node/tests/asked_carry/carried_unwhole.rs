@@ -6,8 +6,7 @@
 
 use super::super::makers::MAKER;
 use super::settle_asked::{
-    HARBOUR, asked_to_settle, carried, of_harbour, seen_on, skiff_left_by_harbour, skiff_settling,
-    stands_in,
+    asked_to_settle, carried, of_harbour, skiff_left_by_harbour, skiff_settling, stands_in,
 };
 use super::*;
 
