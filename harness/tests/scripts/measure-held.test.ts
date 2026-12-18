@@ -266,6 +266,10 @@ describe("a measure beside a pass holding the ledger", () => {
 			expect(report).toContain("- judge-answers: ");
 			expect(report).toContain("\n## What the Busiest Cells Were Sent, ");
 			expect(report).toContain("- talk-sorted: written, 1 rows");
+			expect(report).toContain(
+				`\n## What Sessions Were Told of Their Own Record, ${day}\n`,
+			);
+			expect(report).toContain("- readings-day: written, 1 rows");
 			expect(readFileSync(week, "utf8")).not.toContain(
 				"Counts a Run From Another Machine May Read",
 			);
