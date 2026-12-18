@@ -33,7 +33,11 @@
  * session's, and where the session doesn't rest here: a pi runs it,
  * a host keeps it, or it is none of this hypha's. A park that can't
  * be copied now (parked-along.ts's `ParkStays`) is refused the same.
- * Its node then wakes it and it carries itself, as before.
+ * So is one whose hypha's scratch holds more than one archive
+ * carries: this pack is handed nothing of its node's order, so it
+ * can't send a scratch in parts, and what is past an archive's
+ * bounds would stay behind. Its node then wakes it and it carries
+ * itself, as before, by an order that says how its scratch goes.
  *
  * Where the session's own carry then doesn't go, what was copied of
  * its park is taken back, so the handover is as it was. The pack
@@ -57,6 +61,7 @@ import {
 import type { QuestHere } from "./quest-here.ts";
 import { type CarryingRest, carryRest } from "./rest.ts";
 import { handoverMade, stagingWithin } from "./stage.ts";
+import { scratchIn } from "./stays-scratch.ts";
 
 /** What packing a parked session needs: a rest's carry, and the park. */
 export interface PackingParked extends Omit<CarryingRest, "alongOf"> {
@@ -74,6 +79,28 @@ export interface PackingParked extends Omit<CarryingRest, "alongOf"> {
 
 /** The hypha's scratch a handover lies in: `SCRATCH/handover/MACHINE`. */
 const scratchOf = (into: string): string => dirname(dirname(into));
+
+/**
+ * Why the scratch at `folder` can't go in the one archive this pack
+ * sends, or nothing where it can: what of it would stay for its size,
+ * or that it couldn't be listed, which may hide the same.
+ */
+async function tooHeavy(
+	folder: string,
+	here: QuestHere,
+	session: string,
+): Promise<string | undefined> {
+	const trees = here.held
+		.filter((tree) => tree.sessions.includes(session))
+		.map((tree) => tree.path);
+	const there = await scratchIn(folder, here.quest, trees);
+	if (there === undefined) return undefined;
+	if ("unread" in there) return `couldn't be listed (${there.unread})`;
+	const { sized } = there;
+	if (sized === undefined) return undefined;
+	const more = sized.more > 0 ? ` and ${sized.more} more` : "";
+	return `holds more than one archive carries (${sized.names.join(", ")}${more})`;
+}
 
 /** `here` as the one session's alone: it, and the trees it holds. */
 function ofSessionAlone(here: QuestHere, session: string): QuestHere {
@@ -112,6 +139,14 @@ export async function packParked(packing: PackingParked): Promise<boolean> {
 	const written = () => readHandover(done)?.session === session;
 	// An ask that came again finds the first's done file and packs nothing.
 	const before = written();
+	const heavy = before
+		? undefined
+		: await tooHeavy(scratchOf(into), packing.here, session);
+	if (heavy !== undefined) {
+		return refused(
+			`${session}'s hypha's scratch ${heavy}, and this pack sends a scratch in one archive alone, so it isn't packed where it lies; its node wakes it to carry itself, by an order that says how its scratch goes`,
+		);
+	}
 	let along: ReturnType<typeof parkedAlong> | undefined;
 	if (!before) {
 		try {
