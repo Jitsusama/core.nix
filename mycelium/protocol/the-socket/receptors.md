@@ -933,10 +933,11 @@ A value may be a range, `LEAST..MOST` with either end left out, its
 ends included: `70..` is 70 or more, `..70` is 70 or fewer and
 `50..70` is 50 to 70. Only a field that holds a count or a time is
 held to a range, each end written as that field holds a value, a time
-as `2026-12-04T19:00:00Z..`; a range of any other field is refused,
-`the field FIELD holds KIND, and only a count or a time is held to a
-range`. A range may stand beside other values of its term, so
-`failing=0,5..` holds by none failing or by five and more. A value
+as `2026-12-04T19:00:00Z..`; a term of any other field that says a
+range, and no value the field could hold, is refused, `the field
+FIELD holds KIND, and only a count or a time is held to a range`. A
+range may stand beside other values of its term, so `failing=0,5..`
+holds by none failing or by five and more. A value
 whose ends are neither two counts nor two times, or whose least is
 past its most, is no range but the value it spells, and in a field
 that holds names, as `failed` does, every value is the name it
@@ -948,9 +949,9 @@ them came into what its term names: before it the field held nothing,
 or held what its term doesn't name. So
 `disks/tern/root into=used used=70..` is told once as the disk reaches
 70, and not again while it moves at or above it, where
-`on=used used=70..` is told at each such move. One that names a field
-with no term of its own is refused, `the term into names fields that
-each have a term of their own`.
+`on=used used=70..` is told at each such move. A sense whose `into`
+names a field with no term of its own is refused, `the term into
+names fields that each have a term of their own`.
 
 A cell says each sense as a standing want in its presence's `wanting`
 list, beside any secret ask: `{"id": "sense@SINCE", "kind": "sense",
@@ -1400,10 +1401,10 @@ same state said twice is never read as a change: a time to the second,
 and the names once each in the order they sort.
 
 Each value is kept as a term's value is written, so a sense's terms
-compare with it letter for letter, a range apart, which holds a count
-by its number and a time by its second: a count as its digits, a list
-as its values. A check's name is a stranger's words. It is cut to its
-first 100 letters, and each letter outside a term's value, a space
+compare with it letter for letter, a count as its digits and a list
+as its values; a range apart, which holds a count by its number and a
+time by its second. A check's name is a stranger's words. It is cut
+to its first 100 letters, and each letter outside a term's value, a space
 among them, is kept as `_`, as is a `-` it would open with, so
 `build (linux)` is kept as `build_(linux)`. The names are told only to
 a sense that names `failed` in a term: all of them to one that asks
@@ -1645,8 +1646,8 @@ can't be a source.
 The node keeps what each wanted change holds. Where a line moves it,
 each sense that takes what moved is told: one of that unit or above
 it, whose `on` names a field that moved where it names any, whose
-other terms each name a value the change now holds or a range it is
-within, and whose `into`, where it says one, names a field that held
+other terms each name a value the change now holds, or a range that
+holds one, and whose `into`, where it says one, names a field that held
 nothing before the line, or what its term doesn't name. What a field
 held before is what the node kept of the unit, so nothing more is
 kept for a sense that says `into`. What a sense is told changed is
