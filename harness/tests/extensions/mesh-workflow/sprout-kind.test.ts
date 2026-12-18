@@ -17,15 +17,16 @@ import {
 	sproutTool,
 } from "../../../extensions/mesh-workflow/tools/sprout.ts";
 import { registerTools } from "../../../extensions/mesh-workflow/tools.ts";
+import type { Ran } from "../../../lib/mesh/sprout.ts";
 import { KIND_SAYS, WORK_KINDS } from "../../../lib/roles/index.ts";
 import {
 	AT_ITS_NODE,
-	answering,
 	inTurn,
 	SPROUTED,
 	STARTED,
 	said,
 	seat,
+	TAKES_NO_NAME,
 } from "./support/sprout.ts";
 
 /** The words of a run of mycelium that say a kind. */
@@ -41,6 +42,45 @@ const WENT =
 
 const UNSAID =
 	"Its kind, find, went unsaid: this machine's mycelium or its node takes no kind of work yet, so it was asked saying none and runs on what its machine starts a session on.";
+
+/** A worker's start that began. */
+const BEGAN: Ran = { code: 0, stdout: SPROUTED, stderr: "" };
+
+/** A start nothing answered in time, which may have begun. */
+const UNANSWERED: Ran = { code: null, stdout: "", stderr: "", timedOut: true };
+
+/** How a node from before a sprout said a kind refuses the field. */
+const NODE_REFUSES: Ran = {
+	code: 1,
+	stdout:
+		'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
+	stderr: "",
+};
+
+/** What a call says beside its words. */
+type Beside = Omit<Parameters<typeof sproutFrom>[0], "words">;
+
+/**
+ * Start tea as `beside` says, from `from`, with mycelium answering
+ * each of `rans` in turn: what the session is answered, and what
+ * mycelium was asked each time.
+ */
+async function tea(
+	rans: readonly Ran[],
+	beside: Beside = { kind: "find" },
+	from: Parameters<typeof sproutFrom>[5] = seat(),
+) {
+	const { run, args } = inTurn(rans);
+	const answer = await sproutFrom(
+		{ words: "tea", ...beside },
+		"/work",
+		"42P0R4",
+		run,
+		undefined,
+		from,
+	);
+	return { answer, args };
+}
 
 describe("the kind mesh_sprout hands on", () => {
 	it.each([
@@ -61,14 +101,9 @@ describe("the kind mesh_sprout hands on", () => {
 	])(
 		"goes as the word the call said from %s, naming no model",
 		async (_from, where, from, stdout) => {
-			const { run, args } = answering({ code: 0, stdout, stderr: "" });
-
-			const answer = await sproutFrom(
-				{ words: "tea", kind: "find", ...where },
-				"/work",
-				"42P0R4",
-				run,
-				undefined,
+			const { answer, args } = await tea(
+				[{ code: 0, stdout, stderr: "" }],
+				{ kind: "find", ...where },
 				from,
 			);
 
@@ -80,31 +115,13 @@ describe("the kind mesh_sprout hands on", () => {
 	);
 
 	it("goes as the kind said and not the role it folds to", async () => {
-		const { run, args } = answering({ code: 0, stdout: SPROUTED, stderr: "" });
-
-		await sproutFrom(
-			{ words: "tea", kind: "study" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			seat(),
-		);
+		const { args } = await tea([BEGAN], { kind: "study" });
 
 		expect(kinds(args[0]), "the kind said").toEqual(["--kind=study"]);
 	});
 
 	it("says no kind and nothing of one where a start made in code names none", async () => {
-		const { run, args } = answering({ code: 0, stdout: SPROUTED, stderr: "" });
-
-		const answer = await sproutFrom(
-			{ words: "tea" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			seat(),
-		);
+		const { answer, args } = await tea([BEGAN], {});
 
 		expect(kinds(args[0]), "the kind said").toEqual([]);
 		expect(said(answer), "no word of a kind").not.toContain("kind");
@@ -122,19 +139,7 @@ describe("the kind mesh_sprout hands on", () => {
 	])(
 		"asks once more saying no kind where this machine's mycelium refuses the flag %s",
 		async (_how, code, stderr) => {
-			const { run, args } = inTurn([
-				{ code, stdout: "", stderr },
-				{ code: 0, stdout: SPROUTED, stderr: "" },
-			]);
-
-			const answer = await sproutFrom(
-				{ words: "tea", kind: "find" },
-				"/work",
-				"42P0R4",
-				run,
-				undefined,
-				seat(),
-			);
+			const { answer, args } = await tea([{ code, stdout: "", stderr }, BEGAN]);
 
 			expect(args.map(kinds), "the kind each ask said").toEqual([
 				["--kind=find"],
@@ -151,24 +156,7 @@ describe("the kind mesh_sprout hands on", () => {
 	// A node reads no ask it knows no field of, so nothing began there
 	// either.
 	it("asks once more saying no kind where its node refuses the field", async () => {
-		const { run, args } = inTurn([
-			{
-				code: 1,
-				stdout:
-					'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
-				stderr: "",
-			},
-			{ code: 0, stdout: SPROUTED, stderr: "" },
-		]);
-
-		const answer = await sproutFrom(
-			{ words: "tea", kind: "find" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			seat(),
-		);
+		const { answer, args } = await tea([NODE_REFUSES, BEGAN]);
 
 		expect(args.map(kinds), "the kind each ask said").toEqual([
 			["--kind=find"],
@@ -182,28 +170,13 @@ describe("the kind mesh_sprout hands on", () => {
 	// takes no name at its node's own socket, then a node that takes no
 	// kind, still starts the work.
 	it("starts the work where its name is refused first and its kind after", async () => {
-		const { run, args } = inTurn([
-			{
-				code: 64,
-				stdout: "",
-				stderr:
-					"mycelium sprout: --once names a sprout a worker's session asks, which the node's own socket takes no name for\n",
-			},
-			{
-				code: 1,
-				stdout:
-					'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
-				stderr: "",
-			},
-			{ code: 0, stdout: STARTED, stderr: "" },
-		]);
-
-		const answer = await sproutFrom(
-			{ words: "tea", kind: "find" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
+		const { answer, args } = await tea(
+			[
+				{ code: 64, stdout: "", stderr: TAKES_NO_NAME },
+				NODE_REFUSES,
+				{ code: 0, stdout: STARTED, stderr: "" },
+			],
+			{ kind: "find" },
 			AT_ITS_NODE,
 		);
 
@@ -223,15 +196,7 @@ describe("the kind mesh_sprout hands on", () => {
 	// Asked again saying none, its kind never left, whatever became of
 	// the start: a session must not think it may have gone with it.
 	it.each([
-		[
-			"its node refused the field",
-			{
-				code: 1,
-				stdout:
-					'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
-				stderr: "",
-			},
-		],
+		["its node refused the field", NODE_REFUSES],
 		[
 			"this machine's mycelium refused the flag",
 			{
@@ -244,19 +209,7 @@ describe("the kind mesh_sprout hands on", () => {
 	])(
 		"says a kind went unsaid where %s and the start then only may have begun",
 		async (_who, refusal) => {
-			const { run } = inTurn([
-				refusal,
-				{ code: null, stdout: "", stderr: "", timedOut: true },
-			]);
-
-			const mayHave = await sproutFrom(
-				{ words: "tea", kind: "find" },
-				"/work",
-				"42P0R4",
-				run,
-				undefined,
-				seat(),
-			);
+			const { answer: mayHave } = await tea([refusal, UNANSWERED]);
 
 			expect(said(mayHave), "what became of its kind").toContain(UNSAID);
 			expect(said(mayHave), "no word that it went").not.toContain(
@@ -266,40 +219,23 @@ describe("the kind mesh_sprout hands on", () => {
 	);
 
 	it("says a kind went unsaid where mycelium asked its node once more without it", async () => {
-		const { run, args } = answering({
-			code: 0,
-			stdout: SPROUTED,
-			stderr:
-				"mycelium sprout: the node here is from before a sprout said its kind of work, so it is asked once more without it\n",
-		});
-
-		const answer = await sproutFrom(
-			{ words: "tea", kind: "find" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			seat(),
-		);
+		const { answer, args } = await tea([
+			{
+				...BEGAN,
+				stderr:
+					"mycelium sprout: the node here is from before a sprout said its kind of work, so it is asked once more without it\n",
+			},
+		]);
 
 		expect(args, "how often it was asked").toHaveLength(1);
 		expect(said(answer), "what became of its kind").toContain(UNSAID);
 	});
 
 	it("asks no second time where the start is refused for another reason, and says nothing of its kind", async () => {
-		const { run, args } = inTurn([
+		const { answer: refused, args } = await tea([
 			{ code: 1, stdout: "", stderr: "no room for it\n" },
-			{ code: 0, stdout: SPROUTED, stderr: "" },
+			BEGAN,
 		]);
-
-		const refused = await sproutFrom(
-			{ words: "tea", kind: "find" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			seat(),
-		);
 
 		expect(args, "how often it was asked").toHaveLength(1);
 		expect(said(refused), "one that began nothing").toMatch(
@@ -309,14 +245,7 @@ describe("the kind mesh_sprout hands on", () => {
 	});
 
 	it("says nothing of the kind of a start that only may have begun", async () => {
-		const mayHave = await sproutFrom(
-			{ words: "tea", kind: "find" },
-			"/work",
-			"42P0R4",
-			answering({ code: null, stdout: "", stderr: "", timedOut: true }).run,
-			undefined,
-			seat(),
-		);
+		const { answer: mayHave } = await tea([UNANSWERED]);
 
 		expect(said(mayHave), "no word of a kind").not.toContain("Its kind");
 	});

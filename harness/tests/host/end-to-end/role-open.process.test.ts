@@ -18,7 +18,7 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { roleStartedUnder } from "../../../lib/ledger/index.ts";
 import { ROLE_ENTRY, ROLE_PROVIDER } from "../../../lib/roles/index.ts";
 import {
@@ -38,27 +38,11 @@ import { harnessUnder } from "./support/quests.ts";
 import { SCRIPTED, SCRIPTED_TOO, WHOAMI } from "./support/scripted-model.ts";
 import { type Seal, seal } from "./support/seal.ts";
 
-let sealed: Seal;
-let host: HostProcess | undefined;
-beforeEach(async () => {
-	sealed = await seal();
-	host = undefined;
-});
-afterEach(async () => {
-	await host?.kill();
-	await sealed.dispose();
-});
-
-/** What the host wrote, for a failure. */
-function said(): string {
-	return `The host wrote:\n${host?.errors()}`;
-}
-
 /** The model the table names for finding out, as a row writes it. */
 const NAMED = `${SCRIPTED_TOO.provider}/${SCRIPTED_TOO.id}`;
 
-/** Lay a roles table under the seal whose row for finding out names {@link NAMED}. */
-async function tableNamesFind(): Promise<void> {
+/** Lay a roles table under `sealed` whose row for finding out names {@link NAMED}. */
+async function tableNamesFind(sealed: Seal): Promise<void> {
 	const config = harnessUnder(sealed, "XDG_CONFIG_HOME");
 	await mkdir(config, { recursive: true });
 	await writeFile(
@@ -89,9 +73,17 @@ const ROADS: readonly Road[] = [
 it.for(ROADS)(
 	"a conversation %s answers on the model its table names",
 	{ timeout: ROUND_TRIP_MS },
-	async ([_how, opening, logged], { skip }) => {
+	async ([_how, opening, logged], { skip, onTestFinished }) => {
+		const sealed = await seal();
+		let host: HostProcess | undefined;
+		onTestFinished(async () => {
+			await host?.kill();
+			await sealed.dispose();
+		});
+		/** What the host wrote, for a failure. */
+		const said = () => `The host wrote:\n${host?.errors()}`;
 		await onHostPi(skip, said, async (pi) => {
-			await tableNamesFind();
+			await tableNamesFind(sealed);
 			host = await startHost({
 				seal: sealed,
 				engine: PI_ENGINE,

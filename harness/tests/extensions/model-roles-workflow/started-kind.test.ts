@@ -12,6 +12,23 @@ import { ASTRA, answer, FABLE, FIND, OPUS, session } from "./role-session.ts";
 /** The log's word that a session was started on a role, as a branch keeps it. */
 const logged = { type: "custom", customType: ROLE_ENTRY, data: {} };
 
+/**
+ * The entry of a session handed `kind`, which folds to `role`, that
+ * nothing moved off the model it was started on, with why where the
+ * log says one.
+ */
+const stayed = (kind: string, role: string, warning?: string) => ({
+	customType: ROLE_ENTRY,
+	data: {
+		role,
+		model: "anthropic/fable:xhigh",
+		rank: -1,
+		passed: [],
+		kind,
+		...(warning === undefined ? {} : { warning }),
+	},
+});
+
 describe("a session whose start handed it a kind of work", () => {
 	it("is moved from what its machine started it on onto the kind's role, at the table's effort, and its log says the kind", async () => {
 		const { pi, moved, levels, notices, hand } = session([ASTRA, OPUS, FABLE], {
@@ -82,18 +99,7 @@ describe("a session whose start handed it a kind of work", () => {
 		expect(levels).toEqual([]);
 		expect(trusts, "reads of the machine's settings").toEqual([]);
 		expect(notices, "nothing was to move it").toEqual([]);
-		expect(pi.recorded.entries).toEqual([
-			{
-				customType: ROLE_ENTRY,
-				data: {
-					role: "build",
-					model: "anthropic/fable:xhigh",
-					rank: -1,
-					passed: [],
-					kind: "study",
-				},
-			},
-		]);
+		expect(pi.recorded.entries).toEqual([stayed("study", "build")]);
 	});
 
 	// The session answers on what it was started on, so its log must say
@@ -160,17 +166,11 @@ describe("a session whose start handed it a kind of work", () => {
 	});
 
 	/** What the log of a start that went on without its move keeps. */
-	const wentOn = {
-		customType: ROLE_ENTRY,
-		data: {
-			role: "find",
-			model: "anthropic/fable:xhigh",
-			rank: -1,
-			passed: [],
-			kind: "find",
-			warning: "its start went on before it was moved",
-		},
-	};
+	const wentOn = stayed(
+		"find",
+		"find",
+		"its start went on before it was moved",
+	);
 
 	// A move made then would land under the session's first answer, and
 	// an entry written then would come after it, where spend by role
@@ -216,17 +216,7 @@ describe("a session whose start handed it a kind of work", () => {
 		// Written as the start went on, before the table said anything:
 		// the role and the kind are what spend reads, and they are there.
 		expect(pi.recorded.entries).toEqual([
-			{
-				customType: ROLE_ENTRY,
-				data: {
-					role: "build",
-					model: "anthropic/fable:xhigh",
-					rank: -1,
-					passed: [],
-					kind: "study",
-					warning: "its start went on before it was moved",
-				},
-			},
+			stayed("study", "build", "its start went on before it was moved"),
 		]);
 		expect(notices).toEqual([
 			"role/build runs as the package ships it, since this machine's own rows are not read: config.json: bad JSON",

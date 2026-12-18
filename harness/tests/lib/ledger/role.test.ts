@@ -31,6 +31,30 @@ const kept = (data: unknown) => ({
 const lines = (...entries: unknown[]) =>
 	entries.map((entry) => JSON.stringify(entry));
 
+/**
+ * The lines of the log a roll writes of a session that opened with
+ * `opening`, answered twice and compacted past its first answer: the
+ * roll's own choice of what a fresh log keeps, which leaves that
+ * answer behind.
+ */
+function rolled(...opening: { type: string; id: string }[]): string[] {
+	const branch = [
+		...opening,
+		{ type: "message", id: "a1", message: { role: "assistant" } },
+		{ type: "message", id: "a2", message: { role: "assistant" } },
+		{ type: "compaction", id: "c1", firstKeptEntryId: "a2" },
+	].map((entry, at, all) => ({
+		...entry,
+		parentId: all[at - 1]?.id ?? null,
+	}));
+	const entries = keptView(branch, new Set())?.entries ?? [];
+	expect(
+		entries.map((entry) => entry.id),
+		"the answer before the compaction goes",
+	).not.toContain("a1");
+	return lines(header({ parentSession: "/logs/first.jsonl" }), ...entries);
+}
+
 describe("the role a log says its session was started under", () => {
 	it("is the role its first model change names", () => {
 		const log = lines(
@@ -155,50 +179,24 @@ describe("the role a log says its session was started under", () => {
 	it("is the role its history was started under, in the log a roll writes of it", () => {
 		// The roll's own choice of what a fresh log keeps: the answers
 		// before the compaction go, the model changes stay in their order.
-		const branch = [
+		const log = rolled(
 			changed("role", "find"),
 			changed("anthropic", "claude-opus-5-5"),
-			{ type: "message", id: "a1", message: { role: "assistant" } },
-			{ type: "message", id: "a2", message: { role: "assistant" } },
-			{ type: "compaction", id: "c1", firstKeptEntryId: "a2" },
-		].map((entry, at, all) => ({
-			...entry,
-			parentId: all[at - 1]?.id ?? null,
-		}));
+		);
 
-		const rolled = keptView(branch, new Set())?.entries ?? [];
-
-		expect(rolled.map((entry) => entry.id)).not.toContain("a1");
-		expect(
-			roleStartedUnder(
-				lines(header({ parentSession: "/logs/first.jsonl" }), ...rolled),
-			),
-		).toBe("find");
+		expect(roleStartedUnder(log)).toBe("find");
 	});
 
 	it("is the role the entry of its start names, in the log a roll writes of it", () => {
 		// A roll keeps every entry a load wrote that no load says to leave
 		// behind, so the entry of the start goes with the model changes.
-		const branch = [
+		const log = rolled(
 			changed("anthropic", "claude-opus-5-5"),
 			changed("osprey", "kestrel-large"),
 			kept({ role: "find", kind: "find", rank: 0 }),
-			{ type: "message", id: "a1", message: { role: "assistant" } },
-			{ type: "message", id: "a2", message: { role: "assistant" } },
-			{ type: "compaction", id: "c1", firstKeptEntryId: "a2" },
-		].map((entry, at, all) => ({
-			...entry,
-			parentId: all[at - 1]?.id ?? null,
-		}));
+		);
 
-		const rolled = keptView(branch, new Set())?.entries ?? [];
-
-		expect(rolled.map((entry) => entry.id)).not.toContain("a1");
-		expect(
-			roleStartedUnder(
-				lines(header({ parentSession: "/logs/first.jsonl" }), ...rolled),
-			),
-		).toBe("find");
+		expect(roleStartedUnder(log)).toBe("find");
 	});
 
 	it("is a role this harness does not know, where the word is shaped as a name", () => {

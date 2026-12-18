@@ -28,20 +28,11 @@ describe("the kinds a session hands work over as", () => {
 	});
 
 	it("folds each kind to its role, research to building and a chore to config", () => {
-		const folded = Object.fromEntries(
-			WORK_KINDS.map((kind) => [kind, roleOfKind(kind)]),
-		);
+		const folded = WORK_KINDS.map((kind) => `${kind} to ${roleOfKind(kind)}`);
 
-		expect(folded, "each kind's role").toEqual({
-			build: "build",
-			study: "build",
-			find: "find",
-			lead: "lead",
-			chore: "config",
-			report: "report",
-			list: "list",
-			watch: "watch",
-		});
+		expect(folded.join(", "), "each kind's role").toBe(
+			"build to build, study to build, find to find, lead to lead, chore to config, report to report, list to list, watch to watch",
+		);
 		for (const kind of WORK_KINDS) {
 			expect(isWorkRole(roleOfKind(kind)), `${kind} folds to a role`).toBe(
 				true,
