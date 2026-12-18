@@ -10,9 +10,6 @@
  * launcher's own question to the launcher's own program before it
  * quits for such a start (lib/internal/reload/begins-asked.ts), so it
  * goes only where that start would follow.
- *
- * `pi-carry begins` is answered here whole ({@link beginsAsked}), so
- * the program that reads every verb holds none of this one's lines.
  */
 
 import {
@@ -23,15 +20,9 @@ import {
 	realpathSync,
 	statSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { sessionsDir } from "../paths.ts";
 import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { isRecord } from "../record.ts";
-import { ASKED_WRONGLY, NO_BEGINNING } from "./help.ts";
-
-/** A session's id as a done file's name may hold it. */
-export const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 
 /** How much of a record is read for its first line. */
 const FIRST_LINE_BYTES = 64 * 1024;
@@ -126,50 +117,6 @@ export function beginsOf(sessions: string, session: string): Begins {
 		: {
 				why: "its record lies in another folder than the one pi keeps for the folder it names",
 			};
-}
-
-/** Says `why` on a line of its own and exits with `code`. */
-function failed(why: string, code: number): never {
-	process.stdout.write(`${JSON.stringify({ kind: "failed", why })}\n`);
-	process.exit(code);
-}
-
-/**
- * Answers `begins` and exits, where `positionals` ask it; else
- * nothing. It prints the folder a start made again begins in, or
- * nothing where a plain start reads what there is (exit 0 each); a
- * line of why where no start is led to the session (exit
- * {@link NO_BEGINNING}); and how to ask where it was asked wrongly
- * (exit {@link ASKED_WRONGLY}).
- */
-export function beginsAsked(
-	positionals: readonly string[],
-	values: Readonly<Record<string, string | undefined>>,
-): void {
-	if (positionals[0] !== "begins") return;
-	const { session, to, from, by, why } = values;
-	const more = [to, from, by, why].some((word) => word !== undefined);
-	if (
-		positionals.length > 1 ||
-		more ||
-		session === undefined ||
-		!SESSION_ID.test(session)
-	) {
-		failed(
-			"Say which session's start made again it is, alone: pi-carry begins --session <id>.",
-			ASKED_WRONGLY,
-		);
-	}
-	const begins = beginsOf(sessionsDir(homedir()), session);
-	if (begins === undefined) process.exit(0);
-	if ("why" in begins) {
-		failed(
-			`No start made again is led to ${session}: ${begins.why}.`,
-			NO_BEGINNING,
-		);
-	}
-	process.stdout.write(`${begins.folder}\n`);
-	process.exit(0);
 }
 
 /** Whether `cwd` is a folder that is there, by its own whole path. */

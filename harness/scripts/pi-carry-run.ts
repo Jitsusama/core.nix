@@ -146,7 +146,6 @@ import {
 	triedAgainBy,
 	untoldOf,
 } from "../lib/internal/carry/arrival-record.ts";
-import { takesAsked } from "../lib/internal/carry/arrival-takes.ts";
 import { arrive, lackingOf } from "../lib/internal/carry/arrive.ts";
 import {
 	arrivedSays,
@@ -155,8 +154,10 @@ import {
 	saysAsked,
 } from "../lib/internal/carry/arrived-says.ts";
 import { arrivingHere } from "../lib/internal/carry/arriving-here.ts";
-import { askedToRead } from "../lib/internal/carry/asked-to-read.ts";
-import { beginsAsked, SESSION_ID } from "../lib/internal/carry/begins.ts";
+import {
+	askedToRead,
+	SESSION_ID,
+} from "../lib/internal/carry/asked-to-read.ts";
 import { gitInEnglish } from "../lib/internal/carry/git-english.ts";
 import { handoverOf } from "../lib/internal/carry/handover.ts";
 import {
@@ -269,7 +270,6 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
 await aheadAsked(positionals, values, { whole: wholePass, dropped });
-takesAsked(positionals, values);
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
@@ -280,7 +280,6 @@ if (positionals[0] === "lays") {
 }
 await shedAsked(positionals, values);
 await treesAheadAsked(positionals, values);
-beginsAsked(positionals, values);
 
 const landing = positionals[0] === "lands";
 const settling = positionals[0] === "settle" || landing;
