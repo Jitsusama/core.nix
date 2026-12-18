@@ -25,7 +25,9 @@ For `sprout` one more:
   and the parked peer and the message to it the parked-peer tests share.
 - `fixtures/`: a program a test runs as a process of its own: the
   stand-in node the `nodes-program` process test asks which build it
-  runs, which a node in the test's own process could not answer.
+  runs, which a node in the test's own process could not answer, and
+  the asker the `own-freeze` process test stops and continues with
+  the kernel's own signals, which a test can't do to itself.
 
 Many entries because they mirror `lib/mesh` file for file, so a split
 here would have to split the library first.

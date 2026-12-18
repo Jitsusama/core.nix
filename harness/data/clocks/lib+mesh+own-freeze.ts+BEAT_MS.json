@@ -1,0 +1,7 @@
+{
+	"name": "BEAT_MS",
+	"where": "lib/mesh/own-freeze.ts",
+	"number": 100,
+	"unit": "ms",
+	"why": "How often a program waiting to be frozen notes that it runs, so a gap between two notes says how long it stood stopped. A tenth of a second is fine enough to tell a freeze of seconds from a slow answer and costs a waiting program nothing it would notice."
+}

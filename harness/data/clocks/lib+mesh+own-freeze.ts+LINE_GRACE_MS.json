@@ -1,0 +1,7 @@
+{
+	"name": "LINE_GRACE_MS",
+	"where": "lib/mesh/own-freeze.ts",
+	"number": 250,
+	"unit": "ms",
+	"why": "How long the bound's timer, once it fires, leaves a line already in the socket to be read. At a thaw the timer that came due while the program stood stopped and the node's answer are both ready at once, and the timer runs first; a quarter second lets the answer be read, so a thaw is not taken for no answer."
+}

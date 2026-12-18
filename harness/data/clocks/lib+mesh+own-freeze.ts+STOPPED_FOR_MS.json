@@ -1,0 +1,7 @@
+{
+	"name": "STOPPED_FOR_MS",
+	"where": "lib/mesh/own-freeze.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How late a beat is before the program is read as having stood stopped, where its node's answer never reached it. Twice the bound on the answer, so a machine under load, which the bound gives up on first, is never read as a freeze, and a program frozen for less than this and thawed with no answer quits to park as one unanswered does."
+}

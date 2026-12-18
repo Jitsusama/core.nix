@@ -1,0 +1,7 @@
+{
+	"name": "FREEZE_WITHIN_MS",
+	"where": "lib/mesh/own-freeze.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "The longest a node may take to answer an ask to freeze a parked program while the program runs, before the park quits as it did before the ask. A holder waits two seconds at most for the kernel to stop a hold's programs and a refusal comes at once, so five leaves the answer room on a loaded machine and holds a park up no longer than its own writes may."
+}
