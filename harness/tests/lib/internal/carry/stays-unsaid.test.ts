@@ -673,30 +673,6 @@ describe("what a session is told its carry leaves here", () => {
 		);
 	});
 
-	// A command names its own temporary files, so a name there is as
-	// little to be trusted with the note as an ignored path's.
-	it("lets no entry of a temporary folder start a line of its own, or reach a terminal", () => {
-		const said = saidOfWhatStays({
-			to: "skiff",
-			here: "kestrel",
-			ignored: [],
-			scratch: {
-				quest: QUEST,
-				folder: `/cache/${QUEST}`,
-				names: [],
-				more: 0,
-				tmp: 2,
-				tmpNamed: ["x\n- y", 'z", and 3 more'],
-				apart: { folder: "/temps/one", held: 1, named: ["\u001b[2Jq"] },
-			},
-		});
-
-		expect(said?.split("\n")[1]).toBe(
-			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 2 entries in its tmp/, the TMPDIR of its commands, which no carry takes: "x\\x0a- y", "z', and 3 more"; and 1 entry in /temps/one, the TMPDIR of its commands, which no carry takes: "\\x1b[2Jq"`,
-		);
-		expect(said?.split("\n")).toHaveLength(3);
-	});
-
 	it("lets no quest, folder or entry of the scratch start a line of its own", () => {
 		const said = saidOfWhatStays({
 			to: "skiff",

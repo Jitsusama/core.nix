@@ -1,8 +1,8 @@
 /**
  * What of a quest's scratch folder stays when a carry packs the rest
  * (lib/internal/carry/stays-scratch.ts), listed from real folders, and
- * what a leaving session is told of a temporary folder that lies apart
- * from it (stays-unsaid.ts).
+ * what a leaving session is told of a temporary folder, in the scratch
+ * or apart from it (stays-unsaid.ts).
  */
 
 import {
@@ -485,6 +485,30 @@ describe("what a leaving session is told of a temporary folder apart", () => {
 		expect(said({ folder: temp })).toContain(
 			`; and what is in ${temp}, the TMPDIR of its commands, which couldn't be listed\n`,
 		);
+	});
+
+	// A command names its own temporary files, so a name there is as
+	// little to be trusted with the note as an ignored path's.
+	it("lets no entry of a temporary folder start a line of its own, or reach a terminal", () => {
+		const said = saidOfWhatStays({
+			to: "skiff",
+			here: "kestrel",
+			ignored: [],
+			scratch: {
+				quest: QUEST,
+				folder: `/cache/${QUEST}`,
+				names: [],
+				more: 0,
+				tmp: 2,
+				tmpNamed: ["x\n- y", 'z", and 3 more'],
+				apart: { folder: "/temps/one", held: 1, named: ["\u001b[2Jq"] },
+			},
+		});
+
+		expect(said?.split("\n")[1]).toBe(
+			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 2 entries in its tmp/, the TMPDIR of its commands, which no carry takes: "x\\x0a- y", "z', and 3 more"; and 1 entry in /temps/one, the TMPDIR of its commands, which no carry takes: "\\x1b[2Jq"`,
+		);
+		expect(said?.split("\n")).toHaveLength(3);
 	});
 });
 

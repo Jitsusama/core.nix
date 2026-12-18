@@ -12,10 +12,12 @@
  * conversation (stays-unsaid.ts), walked by the word the packing
  * goes by of what the machine it goes to lays (arrival-takes.ts), so
  * the note names nothing its archive takes. What `tmp` holds is
- * counted: named, its entries would bury the rest. Where the quest's temporary folder
- * lies apart from its scratch, as on a machine that names a store for
- * the scratches (workspace-root.ts), a carry takes none of that
- * either, so what it holds is counted where it lies.
+ * counted and its first entries named: a session that kept a result
+ * there has to read what it left, and all of them named would bury
+ * the rest. Where the quest's temporary folder lies apart from its
+ * scratch, as on a machine that names a store for the scratches
+ * (workspace-root.ts), a carry takes none of that either, so what it
+ * holds is counted and named where it lies.
  *
  * The walk is made on one archive's bounds, before the carry knows
  * whether its scratch goes in parts (scratch-parts-packed.ts): what
@@ -88,12 +90,19 @@ export interface ScratchThere {
 	};
 	/** How many entries its `tmp` holds, past what the harness keeps there. */
 	readonly tmp: number;
+	/** The first of them by name, a folder's ending `/`. */
+	readonly tmpNamed?: readonly string[];
 	/**
 	 * The quest's temporary folder where it lies apart from the scratch
-	 * and holds anything, and how many entries, past what the harness
-	 * keeps there; no count where it couldn't be listed.
+	 * and holds anything, how many entries, past what the harness
+	 * keeps there, and the first of them by name; no count where it
+	 * couldn't be listed.
 	 */
-	readonly apart?: { readonly folder: string; readonly held?: number };
+	readonly apart?: {
+		readonly folder: string;
+		readonly held?: number;
+		readonly named?: readonly string[];
+	};
 }
 
 /** A scratch folder that couldn't be listed, and why. */
@@ -175,13 +184,14 @@ export async function scratchIn(
 		const names = named.filter((one) => !forSize(one)).map((one) => one.path);
 		const apart = temp === undefined ? undefined : apartAt(temp);
 		const none = names.length === 0 && sized.length === 0;
-		if (none && (tmp ?? 0) === 0 && apart === undefined) return undefined;
+		if (none && !tmp?.held && apart === undefined) return undefined;
 		return {
 			quest,
 			folder,
 			...firstOf(names),
 			...(sized.length > 0 ? { sized: firstOf(sized) } : {}),
-			tmp: tmp ?? 0,
+			tmp: tmp?.held ?? 0,
+			...(tmp?.held ? { tmpNamed: tmp.named } : {}),
 			...(apart ? { apart } : {}),
 		};
 	} catch (error) {
@@ -198,18 +208,30 @@ export async function scratchIn(
 function apartAt(folder: string): ScratchThere["apart"] {
 	const held = heldIn(folder);
 	if (held === undefined) return { folder };
-	return held > 0 ? { folder, held } : undefined;
+	return held.held > 0 ? { folder, ...held } : undefined;
+}
+
+/** A temporary folder's entries: how many, and the first by name. */
+interface Held {
+	readonly held: number;
+	readonly named: readonly string[];
 }
 
 /**
  * How many entries the temporary folder at `tmp` holds, less the
- * cache jiti compiles into; none where no folder is there, and
- * undefined where it can't be listed.
+ * cache jiti compiles into, and the first {@link NAMED} by name, a
+ * folder's ending `/`; none where no folder is there, and undefined
+ * where it can't be listed.
  */
-function heldIn(tmp: string): number | undefined {
+function heldIn(tmp: string): Held | undefined {
 	try {
-		if (!lstatSync(tmp, { throwIfNoEntry: false })?.isDirectory()) return 0;
-		return readdirSync(tmp).filter((name) => name !== JITI).length;
+		if (!lstatSync(tmp, { throwIfNoEntry: false })?.isDirectory()) {
+			return { held: 0, named: [] };
+		}
+		const entries = readdirSync(tmp, { withFileTypes: true })
+			.filter((entry) => entry.name !== JITI)
+			.map((entry) => (entry.isDirectory() ? `${entry.name}/` : entry.name));
+		return { held: entries.length, named: firstOf(entries).names };
 	} catch {
 		// Unlisted, it may hold a session's files, so it is named as staying.
 		return undefined;

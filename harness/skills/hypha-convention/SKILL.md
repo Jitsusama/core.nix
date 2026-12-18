@@ -250,7 +250,10 @@ While a session extends a hypha, commands run with
 cloud room at a folder of its own that no group can write,
 and with Go's caches in the scratch folder too. Use
 `$TMPDIR` or `mktemp`, never a path you name in `/tmp`,
-which is refused with that remedy. `autolyse` and `regress` remove
+which is refused with that remedy. A move to another
+machine takes the scratch folder and leaves `$TMPDIR`
+behind, so put what a later step reads in the scratch
+folder. `autolyse` and `regress` remove
 the whole scratch folder, so move what's worth keeping
 into `attachments/` first. A write to any hypha's scratch
 folder flows, so a note left in another's flows too. While
