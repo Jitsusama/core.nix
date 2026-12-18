@@ -34,10 +34,11 @@
 // ready itself, and is asked before any other, since glib stops asking
 // once a source ahead of the rest is ready. A loop run inside a handler
 // ends the turn it's run in where it begins, so that turn's rest is kept
-// as the last turn of the loop inside.
+// as the last turn of the loop inside. A turn that held the thread long
+// is said as well as kept, from the loop's next turn (heldLong).
 //
-// keytimes_test.cpp holds it to each but the last two: no case there
-// sleeps a loop or runs one inside a handler.
+// keytimes_test.cpp holds it to each but the two before that: no case
+// there sleeps a loop or runs one inside a handler.
 
 #include "keytimes.h"
 
@@ -105,6 +106,13 @@ void KeyTimes::turnEnded(double at) {
     if (turning > 0 && at - turning >= HELD_LEAST_MS) {
         turns[turnsKept % TURNS_KEPT] = {turning, at};
         ++turnsKept;
+        // Said from the loop's next turn: the source tells an end as the
+        // loop goes to look again, where nothing of QML's should run.
+        if (at - turning >= HELD_LONG_MS) {
+            const double began = turning;
+            QMetaObject::invokeMethod(
+                this, [this, began, at] { emit heldLong(began, at); }, Qt::QueuedConnection);
+        }
     }
     turning = 0;
 }

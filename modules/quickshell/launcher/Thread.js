@@ -135,7 +135,7 @@ function turned(loop, from, to, ranIn) {
 // whose walk's every drawing ran long, would else fill the journal. The
 // rest are counted, and said with the next hold that is.
 const HOLDS_SAID = 6;
-const HOLDS_MINUTE = 60000;
+const HOLDS_MINUTE = 60_000;
 
 // What is kept from one long hold of the thread to the next
 // (heldCounted): when the minute being counted began, how many holds
@@ -154,7 +154,21 @@ function heldNone() {
 // `{ ago, collected, made }` or null for the first, with how many held
 // it unsaid meanwhile and the longest of them.
 function heldCounted(kept, turn, heap) {
-    return { kept, says: false, since: null, unsaid: 0, longest: 0 };
+    const [began, ended] = turn;
+    const within = kept.said > 0 && ended - kept.from < HOLDS_MINUTE;
+    const told = within ? kept.said : 0;
+    if (told >= HOLDS_SAID) {
+        const longest = Math.max(kept.longest, ended - began);
+        return { kept: { from: kept.from, said: told, unsaid: kept.unsaid + 1, longest,
+            last: kept.last }, says: false, since: null, unsaid: 0, longest: 0 };
+    }
+    // From the end of the hold said before it to this one's own end, so
+    // of two holds back to back it is what the second's time went to.
+    const since = kept.last === null ? null : { ago: began - kept.last.ended,
+        collected: heap.collected - kept.last.collected, made: heap.made - kept.last.made };
+    const last = { ended, collected: heap.collected, made: heap.made };
+    return { kept: { from: within ? kept.from : ended, said: told + 1, unsaid: 0, longest: 0,
+        last }, says: true, since, unsaid: kept.unsaid, longest: kept.longest };
 }
 
 // The line of a long hold that is said: how long the thread was held
@@ -165,7 +179,17 @@ function heldCounted(kept, turn, heap) {
 // held 9 s and then 32 s after he switched windows on 18 Dec 2026, four
 // fifths of it the collector's, and its journal held no line of either.
 function heldSaid(hold) {
-    return "";
+    const [began, ended] = hold.turn;
+    const since = hold.since === null ? ""
+        : `; since the hold said before it, ${Math.round(hold.since.ago / 1000)} s earlier,`
+            + ` the collector ran ${Math.round(hold.since.collected)} ms and`
+            + ` ${Math.round(hold.since.made)} MB were made`;
+    const more = hold.unsaid > 0
+        ? `; ${hold.unsaid} more held it unsaid meanwhile, the longest`
+            + ` ${Math.round(hold.longest)} ms` : "";
+    return `launcher: the shell's thread was held ${Math.round(ended - began)} ms until`
+        + ` ${hold.clock}, the launcher ${hold.shown ? "open" : "shut"}, running`
+        + ` ${hold.into === "" ? "nothing named" : hold.into}${since}${more}`;
 }
 
 // A span's major page faults as its line ends: none said as none, so it

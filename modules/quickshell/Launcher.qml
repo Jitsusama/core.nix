@@ -14689,6 +14689,40 @@ Scope {
                 + ` ${Qt.formatDateTime(new Date(at), "hh:mm:ss.zzz")}${meanwhile}`);
     }
 
+    // A turn of the shell's loop that held its thread a tenth of a second
+    // or more is said as the loop next turns (KeyTimes.heldLong), whether
+    // the launcher is open or shut and whether or not anything waited on
+    // it: an opening's stall and a chord heard late each say what held
+    // them, but a hold no key met said nothing. Joel's shut shell stood
+    // held 9 s and then 32 s after he switched windows on 18 Dec 2026,
+    // four fifths of it the collector's, with no line of either, and was
+    // found by a perf record once he said his keys had stopped. Its line
+    // says what ran in it by name, from what is kept of late, and what
+    // the collector ran and the heap made since the hold said before it;
+    // six are said a minute and the rest counted (Thread.heldCounted).
+    // What's kept between them is held in a plain object, so keeping it
+    // tells no binding.
+    readonly property var heldKept: ({ tally: Thread.heldNone() })
+    Connections {
+        target: KeyTimes
+
+        function onHeldLong(began, ended) {
+            root.heldLong(began, ended);
+        }
+    }
+    function heldLong(began, ended) {
+        const told = Thread.heldCounted(heldKept.tally, [began, ended],
+            { collected: Heap.collected(), made: Heap.standing().madeInAll });
+        heldKept.tally = told.kept;
+        if (!told.says)
+            return;
+        const at = new Date(Date.now() - (KeyTimes.now() - ended));
+        console.info(Thread.heldSaid({ turn: [began, ended],
+            clock: Qt.formatDateTime(at, "hh:mm:ss.zzz"), shown: open || opening,
+            into: Pacing.stallSpent(Hearing.latelyRan(), began, ended), since: told.since,
+            unsaid: told.unsaid, longest: told.longest }));
+    }
+
     // The chord's toggle: shut while shown, and opened while shut, from
     // what's kept where it can be (opening), or else made whole first, as
     // the first opening since the shell started is, with nothing kept.

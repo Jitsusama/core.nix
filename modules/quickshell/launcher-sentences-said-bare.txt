@@ -275,6 +275,10 @@ launcher/TalkReceipts.js key 2 one.talk
 launcher/TalkReceipts.js words 2 node
 launcher/TalkSentOn.js address 5 to
 launcher/TalkSentOn.js quoted 1 why
+launcher/Thread.js clock 1 hold.clock
+launcher/Thread.js words 1 hold.into
+launcher/Thread.js words 1 more
+launcher/Thread.js words 1 since
 launcher/Wireless.qml key 1 ask.act
 launcher/Wireless.qml words 1 ActsSaid.codeShown(answer)
 pieces/AwayMark.js words 1 by
