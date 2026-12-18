@@ -185,9 +185,11 @@ let
       "ask_every=1\n"
     ] text;
   # The provider's script with the seconds a make gives a clone cut to
-  # two, and an ask a second after the last, so the case of a clone
-  # the cloud never ends sees the make give it up in seconds. Refused
-  # when either is no longer written as it is here.
+  # six, and an ask a second after the last, so the case of a clone
+  # the cloud never ends sees the make give it up in seconds, and the
+  # case of a zone come back to sees it wait those seconds out, which
+  # fewer wouldn't tell from the make's own. Refused when either is no
+  # longer written as it is here.
   hastyClone =
     script:
     let
@@ -201,7 +203,7 @@ let
       wait: writtenIn wait text
     ) written) "provider.sh no longer holds each wait the check hurries: clone_within and ask_every";
     lib.replaceStrings written [
-      "clone_within=2\n"
+      "clone_within=6\n"
       "ask_every=1\n"
     ] text;
   # The check's commands for the provider's let-read, read and unread,

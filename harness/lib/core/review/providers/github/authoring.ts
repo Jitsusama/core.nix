@@ -15,6 +15,9 @@
  * backticks in it, and putting that on a command line is a quoting bug
  * waiting for the first person who writes a shell snippet in a
  * description.
+ *
+ * Each write runs through the exec its machine gives for the
+ * repository written to (`host-writes.ts`).
  */
 
 import { unlink, writeFile } from "node:fs/promises";
@@ -32,9 +35,15 @@ import type {
 	MergeRequest,
 	SetEdit,
 } from "../../provider.ts";
+import {
+	type HostWrites,
+	mutationRefused,
+	writesAnywhere,
+} from "../host-writes.ts";
 import { askedAgain, type Wait, waited } from "./again.ts";
 import { githubChange, ownerRepoFromKey } from "./claims.ts";
 import { labelsAndAssignees } from "./fields.ts";
+import { joinMergeQueue } from "./queue.ts";
 import {
 	type Listed,
 	listedByRequest,
@@ -54,20 +63,36 @@ function slugOf(repo: RepoLocator): string {
 
 /**
  * Build the authoring facet. `wait` is the wait left before a write
- * the host failed on is asked again, a test's to shorten.
+ * the host failed on is asked again, a test's to shorten, and `writes`
+ * how its machine's writes to the host go: as `exec` does, left out.
  */
+/** Why a move between draft and ready is refused where mutations are. */
+function draftRefused(ref: ChangeRef, draft: boolean): string {
+	return draft
+		? mutationRefused(
+				"GitHub returns a pull request to draft",
+				`${ref.label} was not returned to draft`,
+			)
+		: mutationRefused(
+				"GitHub marks a pull request ready",
+				`${ref.label} was not marked ready`,
+			);
+}
+
 export function githubAuthoring(
 	exec: Exec,
 	wait: Wait = waited,
+	writes: HostWrites = writesAnywhere(exec),
 ): AuthoringFacet {
 	/**
-	 * One API call carrying a JSON body.
+	 * One API call carrying a JSON body, to a route of `repo`'s.
 	 *
 	 * The temp file is cleaned up in a finally, and a failure to clean
 	 * it up is swallowed: a leftover file is harmless, and letting it
 	 * fail would turn a successful write into a reported error.
 	 */
 	async function send(
+		repo: RepoLocator,
 		method: "POST" | "PATCH" | "PUT" | "DELETE",
 		route: string,
 		payload: Record<string, unknown>,
@@ -80,7 +105,7 @@ export function githubAuthoring(
 		try {
 			await writeFile(file, JSON.stringify(payload), "utf8");
 			return await run(
-				exec,
+				await writes.execFor(repo),
 				"gh",
 				["api", "--method", method, route, "--input", file],
 				what,
@@ -184,67 +209,30 @@ export function githubAuthoring(
 			: trailer;
 	}
 
-	/**
-	 * Put a pull request in GitHub's merge queue, guarded on the head the
-	 * caller expected, the same guard the merge endpoint takes.
-	 */
-	async function enqueue(
-		ref: ChangeRef,
-		expectedHead: string | undefined,
-	): Promise<MergeOutcome> {
-		const pull = JSON.parse(
-			await run(
-				exec,
-				"gh",
-				["api", `repos/${slugOf(ref.repo)}/pulls/${ref.id}`],
-				`reading pull request ${ref.id}`,
-			),
-		) as { node_id?: unknown };
-		if (typeof pull.node_id !== "string") {
-			throw new Error(
-				`pull request ${ref.id} must go through the merge queue, and GitHub did not say its id`,
-			);
-		}
-		const guarded = expectedHead !== undefined;
-		await run(
-			exec,
-			"gh",
-			[
-				"api",
-				"graphql",
-				"-f",
-				`query=mutation($id: ID!${guarded ? ", $head: GitObjectID" : ""}) { enqueuePullRequest(input: { pullRequestId: $id${guarded ? ", expectedHeadOid: $head" : ""} }) { mergeQueueEntry { id } } }`,
-				// Raw strings, since -F would read an all-digit prefix as a number.
-				"-f",
-				`id=${pull.node_id}`,
-				...(guarded ? ["-f", `head=${expectedHead}`] : []),
-			],
-			`adding pull request ${ref.id} to the merge queue`,
-		);
-		return { kind: "enqueued", detail: "added to the merge queue" };
-	}
-
 	/** A GraphQL mutation, for the two things REST will not do. */
 	async function mutate(
+		repo: RepoLocator,
 		query: string,
 		id: string,
 		what: string,
 	): Promise<void> {
 		await run(
-			exec,
+			await writes.execFor(repo),
 			"gh",
 			["api", "graphql", "-f", `query=${query}`, "-F", `id=${id}`],
 			what,
 		);
 	}
 
-	/** One API call with no body, for the routes that take none. */
+	/** One write to a route of `repo`'s that takes no body. */
 	async function call(
-		method: "DELETE" | "GET",
+		repo: RepoLocator,
+		method: "DELETE",
 		route: string,
 		what: string,
 	): Promise<void> {
-		await run(exec, "gh", ["api", "--method", method, route], what);
+		const gh = await writes.execFor(repo);
+		await run(gh, "gh", ["api", "--method", method, route], what);
 	}
 
 	/**
@@ -270,37 +258,32 @@ export function githubAuthoring(
 		const issue = `repos/${slugOf(ref.repo)}/issues/${ref.id}`;
 		const what = `changing the ${field} of pull request ${ref.id}`;
 
+		const { repo } = ref;
 		if (edit.action === "clear") {
-			await send("PATCH", issue, { [field]: [] }, what);
+			await send(repo, "PATCH", issue, { [field]: [] }, what);
 			return;
 		}
 		if (edit.action === "set") {
-			await send("PATCH", issue, { [field]: edit.value }, what);
+			await send(repo, "PATCH", issue, { [field]: edit.value }, what);
 			return;
 		}
 		if (edit.value.length === 0) return;
 		if (edit.action === "add") {
-			await send("POST", `${issue}/${field}`, { [field]: edit.value }, what);
+			const added = { [field]: edit.value };
+			await send(repo, "POST", `${issue}/${field}`, added, what);
 			return;
 		}
 		// Removing differs between the two, which is GitHub's asymmetry
 		// rather than a choice here: a label is named in the path, one call
 		// each, and assignees come off together in a body.
 		if (field === "assignees") {
-			await send(
-				"DELETE",
-				`${issue}/assignees`,
-				{ assignees: edit.value },
-				what,
-			);
+			const gone = { assignees: edit.value };
+			await send(repo, "DELETE", `${issue}/assignees`, gone, what);
 			return;
 		}
 		for (const label of edit.value) {
-			await call(
-				"DELETE",
-				`${issue}/labels/${encodeURIComponent(label)}`,
-				what,
-			);
+			const route = `${issue}/labels/${encodeURIComponent(label)}`;
+			await call(repo, "DELETE", route, what);
 		}
 	}
 
@@ -337,6 +320,7 @@ export function githubAuthoring(
 		async propose(draft: ChangeDraft): Promise<Change> {
 			const create = () =>
 				send(
+					draft.repo,
 					"POST",
 					`repos/${slugOf(draft.repo)}/pulls`,
 					{
@@ -421,12 +405,19 @@ export function githubAuthoring(
 							`reading pull request ${ref.id} back`,
 						)
 					: await send(
+							ref.repo,
 							"PATCH",
 							route,
 							payload,
 							`editing pull request ${ref.id}`,
 						);
 			return proposalFrom(ref.repo, raw);
+		},
+
+		async setDraftRefused(ref: ChangeRef, draft: boolean) {
+			return (await writes.refusesMutations())
+				? draftRefused(ref, draft)
+				: undefined;
 		},
 
 		async setDraft(ref: ChangeRef, draft: boolean): Promise<void> {
@@ -436,9 +427,13 @@ export function githubAuthoring(
 			// A host that breaks on one is asked again, once the pull
 			// request reads as not moved: on 17 December GitHub's GraphQL
 			// died on this five times in two minutes for one pull request.
+			if (await writes.refusesMutations()) {
+				throw new Error(draftRefused(ref, draft));
+			}
 			await askedAgain(
 				async () => {
 					await mutate(
+						ref.repo,
 						draft ? CONVERT_TO_DRAFT : MARK_READY,
 						await nodeId(ref),
 						`${draft ? "returning" : "readying"} pull request ${ref.id}`,
@@ -455,6 +450,7 @@ export function githubAuthoring(
 			// silently shut change nobody can account for.
 			if (comment !== undefined && comment.trim() !== "") {
 				await send(
+					ref.repo,
 					"POST",
 					`repos/${slugOf(ref.repo)}/issues/${ref.id}/comments`,
 					{ body: comment },
@@ -462,6 +458,7 @@ export function githubAuthoring(
 				);
 			}
 			await send(
+				ref.repo,
 				"PATCH",
 				`repos/${slugOf(ref.repo)}/pulls/${ref.id}`,
 				{ state: "closed" },
@@ -471,6 +468,7 @@ export function githubAuthoring(
 
 		async reopen(ref: ChangeRef): Promise<void> {
 			await send(
+				ref.repo,
 				"PATCH",
 				`repos/${slugOf(ref.repo)}/pulls/${ref.id}`,
 				{ state: "open" },
@@ -490,6 +488,7 @@ export function githubAuthoring(
 			let answered: string;
 			try {
 				answered = await send(
+					ref.repo,
 					"PUT",
 					`repos/${slugOf(ref.repo)}/pulls/${ref.id}/merge`,
 					{
@@ -510,7 +509,8 @@ export function githubAuthoring(
 					return { kind: "enqueued", detail: "already in the merge queue" };
 				}
 				if (/through the merge queue/i.test(said)) {
-					return enqueue(ref, request.expectedHead);
+					const gh = { exec, writes, slug: slugOf(ref.repo) };
+					return joinMergeQueue(gh, ref, request.expectedHead);
 				}
 				throw error;
 			}
@@ -601,6 +601,7 @@ export function githubAuthoring(
 
 			for (const { id } of runs) {
 				await send(
+					ref.repo,
 					"POST",
 					`repos/${slugOf(ref.repo)}/actions/runs/${id}/rerun`,
 					{},
@@ -641,6 +642,7 @@ export function githubAuthoring(
 		ref: ChangeRef,
 	): Promise<Listed> {
 		const answer = await send(
+			ref.repo,
 			"POST",
 			route,
 			{

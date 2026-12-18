@@ -39,10 +39,12 @@ use crate::wire::{Reply, Response, Stands, UsesOn};
 pub(in crate::node) const ANSWERED_BY: &str =
     "what sessions use on another machine is answered by `uses_on`";
 
-/// Whether the two times of `uses` are shaped as a node says them;
-/// its counts are whole numbers or none by how they are read.
+/// Whether the two times of `uses`, and the one of its trees where
+/// it says them, are shaped as a node says them; its counts are
+/// whole numbers or none by how they are read.
 fn shaped(uses: &Uses) -> bool {
-    worded(&uses.at) && worded(&uses.since)
+    let trees = uses.trees.as_ref();
+    worded(&uses.at) && worded(&uses.since) && trees.is_none_or(|trees| worded(&trees.at))
 }
 
 impl<S: Store> Shared<S> {

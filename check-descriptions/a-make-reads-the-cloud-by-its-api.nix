@@ -17,10 +17,16 @@
   the clone asked once, and once the VM is made the zone it landed in is asked, unwaited, to keep
   one filled; a clone no create took is deleted, in a zone out of stock and after a failed make's
   VM too; a zone whose clone's delete the cloud answers and isn't known gone is asked for no
-  create until the others are tried, then its delete asked again and the zone filled in, the
-  delete asked once more at the make's end where a VM is made elsewhere; a clone whose ask and
-  delete both got no answer is filled over in its zone; a make asks for a clone in one zone, the
-  zones after one not had filling; each such ask is given the seconds it has; once the VM is made
+  create until the others are tried, then its delete asked again, a clone's seconds after the
+  first, and the zone filled in, the delete asked once more at the make's end where a VM is made
+  elsewhere; a clone whose ask and delete both got no answer is filled over in its zone, and
+  where that fill is refused for the clone's name the next zone is tried; a make asks for a
+  clone in one zone, the zones after one not had filling; each such ask is given the seconds it
+  has; makes asked inside the forty seconds a make leaves between two clones of one disk each
+  take another zone, the first keeping a disk to clone that none took, else the first none
+  took, where the make fills, and with every zone taken the make fills in the first and asks
+  for no clone; a turn forty seconds old or of a second yet to come is none, and turns that
+  can't be read keep no make from its clone; once the VM is made
   a filled disk no make here clones is deleted in whichever zone it was read, each of them by a
   provider not told to clone, but for one the cloud is making or deleting still or of no filled
   disk's name; a delete or a fill the cloud refuses is said in `stops`; how a place got its data

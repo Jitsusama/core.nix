@@ -889,6 +889,49 @@ the host's to say, and a checkout on a machine the host refuses
 can't fetch it: a push from that checkout afterwards names a head
 the host no longer holds, and is refused as moved.
 
+## Where a Write to a Host Runs
+
+A machine may keep the program that reaches a code host, and judge
+a write by the folder it runs in. Every write of these tools ran in
+whatever folder pi did, so on 18 December a proposal was refused on
+a machine whose program takes a write only from a checkout of the
+repository written to, in that program's own words.
+
+Each write GitHub's provider makes, and the ask that brings a
+pull's branch up from its base, now runs in a checkout of the
+repository it writes to (`host-writes.ts`,
+`lib/core/review/providers/host-writes.ts`). The first of these whose origin,
+as git says it there, is that repository:
+
+- the checkout the call named with `repo`, or sits in;
+- the one `review.repos` says the repository is checked out at;
+- a tree the session asked the work tool for;
+- the checkout the machine keeps in the folders its settings name
+  as homes of repositories.
+
+Where none of them holds one, the write runs as it always did,
+since most machines ask nothing of where one runs. Where it then
+fails in words that show neither the host answering (a status, or
+a body) nor the host unreached, the failure ends on how to give a
+checkout: name one with `repo`, or cut a tree of the repository
+with `work tree`. A checkout once found is used for the
+repository's later writes while git still says it is one, so a
+run of writes walks these places once.
+
+A reply in a thread goes by REST, under the comment the thread
+opens with, and a thread is resolved by the plain mutation with
+the thread's id as its one variable, no name and no comment line:
+the forms such a program may still take. Four acts have no form
+but a mutation: marking a pull ready, returning it to draft,
+reopening a resolved thread and joining a merge queue. Where the
+machine says its program refuses mutations (under Configuration)
+each is refused here before the host is asked, and a move between
+draft and ready before its why is said on the change or its
+approval asked. The refusal says to ask the network for a session
+on a machine that says no such thing, with `mesh_send` to `need`.
+A thread whose opening comment GitHub gave no number takes no
+reply; the refusal says to comment on the change instead.
+
 ## A Round While It Runs
 
 A council, judge, critique or audit docks a board above the
@@ -1428,6 +1471,21 @@ the wait then says so. Proposing there still waits unless it
 is a draft, since only a change already put up is read against
 paths.
 
+### A Host Program That Refuses Mutations
+
+A machine whose program for reaching a code host refuses GraphQL
+mutations says so, and the acts only a mutation does are refused
+before they are tried (Where a Write to a Host Runs):
+
+```json
+{ "review": { "hostMutations": "refused" } }
+```
+
+`refused` is the one word it takes; left out, the program takes
+mutations. Any other value is reported and read as left out. It
+is read at each act, so a session started before it was written
+hears it.
+
 ### Councils Mirrored From Another Machine
 
 Proposing or merging waits for a council of ours. A round run on
@@ -1837,6 +1895,19 @@ out at dispatch, so a reviewer never silently falls back to pi's
 `defaultModel`. One with no `thinkingLevel` thinks at `high`. A
 round that would ask more than `maxReviewers` reviewers, eight by
 default, is refused with the count and how to raise it.
+
+A council or a background round asks every reviewer its roster has
+unless the call's `only` names the ones to ask, by id. The rest are
+left out of that round alone: its record keeps them as `notAsked`
+beside the participants it asked, and its answer and the listing of
+rounds name both. The cap counts those asked. `only` is refused, with
+nobody asked, when it names nobody or an id the roster's reviewers
+lack, and on every action but `council` and `start`; a judge is asked
+as the roster has it. `who` changes how a participant is asked and
+leaves nobody out, so an entry of it that sets nothing is refused,
+naming `only`, as is one for somebody `only` left out. Until `only`
+came, twice a call meant a round of two by naming two reviewers in
+`who` with nothing to change, and paid for the four its roster had.
 
 A machine that should run no rounds of its own says so in
 `notHere` under `ask`, as words naming where rounds run. A council,

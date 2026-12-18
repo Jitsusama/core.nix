@@ -594,10 +594,15 @@ input pipeline or screen. No unit or running host is installed yet.
   writes SLOT.warm holding the version it runs and waits for its slot
   to name what it starts as. A take renames SLOT.warm to SLOT.taken
   and a leave unlinks it, so only one lands. It leaves, exiting 0,
-  when its install's host code moves, past 200 MB once collected,
-  when a take names nothing within 60 s, or once it has waited an
-  hour untaken, so one whose host is gone for good holds nothing past
-  then.
+  when its install's host code moves, once it has grown more than
+  100 MB past what it held once warm and collected, when a take names
+  nothing within 60 s, or once it has waited an hour untaken, so one
+  whose host is gone for good holds nothing past then. What it holds
+  once warm never sends it away: a fresh spare is the smallest any
+  will be, and on 18 December spares warmed at 204 to 218 MB and each
+  left at once past a 200 MB cap, so no window found one warm. As it
+  leaves it writes SLOT.left, saying why, whether it had warmed and
+  whether it grew, for its supervisor.
 - stale-child.ts: a child rolling onto new code. A child never
   restarts itself, so it keeps the host code it started with; on 22
   November 15 children ran host code 34 hours old. Every five
@@ -690,7 +695,9 @@ input pipeline or screen. No unit or running host is installed yet.
   through the gate behind every start already waiting, holding its
   turn until warm (said as "a spare was seen warm", or at 120 s as "a
   spare held its turn"), or until its unit ends cold ("a spare ended
-  before it warmed"), which a
+  before it warmed", or with the why its SLOT.left gives, said as "a
+  warm spare left untaken" for one that warmed and left before its
+  mark, as one whose install moved meanwhile), which a
   start given its turn takes in place of starting a unit, said as "took a
   warm spare" in the journal; a spare still warming is passed over,
   and one whose version its install has moved on from is passed over
@@ -706,7 +713,8 @@ input pipeline or screen. No unit or running host is installed yet.
   is stopped, said as "stopped a spare that never warmed"; one seen
   warm once never is, though its mark goes as it leaves. Once three
   in a row leave within 300 s of starting the host keeps none until it
-  restarts. A host stopping stops its untaken spare, since it runs no
+  restarts; one whose SLOT.left says it grew is not counted, since it
+  warmed and waited. A host stopping stops its untaken spare, since it runs no
   conversation, and a host taking up its last one's slots stops every
   spare still left untaken, since it may run old code. To halt the children's
   conversations too, stop their units:

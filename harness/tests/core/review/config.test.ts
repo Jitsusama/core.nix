@@ -20,6 +20,27 @@ function read(repos: unknown) {
 	return parseReviewSection({ repos });
 }
 
+describe("what a machine says its host program does with a mutation", () => {
+	it("is refused where the section says so, and nothing where it says nothing", () => {
+		expect(parseReviewSection({ hostMutations: "refused" })).toEqual({
+			config: { hostMutations: "refused" },
+			problems: [],
+		});
+		expect(parseReviewSection({}).config.hostMutations).toBeUndefined();
+	});
+
+	it("reads any other word as nothing, and says so", () => {
+		// An act refused for a word misspelt is work the host would have
+		// taken, so only the one word refuses.
+		const { config, problems } = parseReviewSection({ hostMutations: true });
+
+		expect(config.hostMutations).toBeUndefined();
+		expect(problems).toEqual([
+			'review.hostMutations should be "refused", or left out where the host program takes mutations.',
+		]);
+	});
+});
+
 describe("reading a repo mapping", () => {
 	it("keeps a mapping that only says where the repo lives", () => {
 		// A mapping with no providers used to be an entry that did

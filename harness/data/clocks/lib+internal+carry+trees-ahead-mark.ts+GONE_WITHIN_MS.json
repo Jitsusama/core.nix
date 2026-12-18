@@ -1,0 +1,7 @@
+{
+	"name": "GONE_WITHIN_MS",
+	"where": "lib/internal/carry/trees-ahead-mark.ts",
+	"number": 5000,
+	"unit": "ms",
+	"why": "How long an arrival waits for a tree cut ahead that a pass is taking away to be gone before it takes the tree out itself: git removes a tree of 24,000 files in under a second, so one still going after five was left by a taking away that was stopped part way."
+}

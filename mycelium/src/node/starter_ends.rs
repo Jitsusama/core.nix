@@ -5,8 +5,10 @@
 //! hold its start landed as, and its machine's node asks that id's
 //! end of the machine holding the lane ([`Shared::end_start`]). This
 //! node takes the ask only for a hold its own book kept as a start
-//! relayed from the asking machine, and reads nothing further of an
-//! ask that fails there.
+//! relayed from the asking machine, or as the arrival of a lane a
+//! carry brought here whose starter stands on that machine
+//! ([`Shared::arrived_started_by`]), and reads nothing further of
+//! an ask that fails there.
 //!
 //! The hold a lane began in doesn't last as long as the lane may.
 //! Once this node begins the lane's session again, as a regrow asks
@@ -51,6 +53,8 @@ use crate::hold;
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
+// A starter's end of a lane a carry brought here.
+mod arrived;
 // A starter's end asks the lane's session for its own words first.
 mod words_first;
 
@@ -71,7 +75,10 @@ impl<S: Store> Shared<S> {
     /// ahead as relayed from `from` and landed here: an agent's, or the
     /// person's over a link its key proved, as [`Self::relayed_start`]
     /// books it, so no machine ends a start asked here, another
-    /// machine's, or one relayed over a link no key proved. Where
+    /// machine's, or one relayed over a link no key proved. A hold
+    /// a carry's arrival began is ended too, for the cell its line
+    /// says the lane left started by, asked from the machine that
+    /// cell stands on ([`Self::arrived_started_by`]). Where
     /// nothing is held as `held`, the hold its session stands in
     /// since is ended in its place, as [`Self::stands_since`] finds
     /// it, and the answer still names `held`. It ends that one hold,
@@ -101,11 +108,13 @@ impl<S: Store> Shared<S> {
             ));
         }
         let relayed = self.starts.relayed_from(held, &self.machine);
-        if relayed.as_deref() != Some(from) {
+        let arrived = relayed.as_deref() != Some(from);
+        if arrived && !self.arrived_started_by(held, from, cell) {
             said!("{from:?} asked to end {held:?} for {cell:?}, refused: not its start");
             return Err(format!(
                 "{} ends {held} for its starter only where it took it as a start \
-                 relayed from {from}, and its book says no such start landed as it",
+                 relayed from {from} or as an arrival that starter began, and its book \
+                 says neither landed as it",
                 self.machine
             ));
         }
@@ -127,7 +136,11 @@ impl<S: Store> Shared<S> {
         let stood = since.as_ref().map_or_else(String::new, |since| {
             format!(", which {:?} stands in since {held:?}", since.address)
         });
-        let whose = format!("whose start {from:?} relayed");
+        let whose = if arrived {
+            format!("which started it before it arrived here, asked from {from:?}")
+        } else {
+            format!("whose start {from:?} relayed")
+        };
         said!("ended {ends:?}, held here{stood}, for {cell:?}, {whose}");
         Ok(Response::Ended {
             machine: self.machine.clone(),

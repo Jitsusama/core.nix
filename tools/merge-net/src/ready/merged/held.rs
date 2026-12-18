@@ -295,15 +295,20 @@ pub(super) fn answered(
     top: &str,
     main: &str,
 ) -> Result<(), String> {
+    at_main(top, main, |main| answered_by(built, main))
+}
+
+/// What `read` makes of origin's `main`, a commit of the checkout at
+/// `top`, as nix and git give it there.
+fn at_main<T>(top: &str, main: &str, read: impl FnOnce(&Main) -> T) -> T {
     let held = |name: &str| {
         let figures = crate::ready::text_at(Path::new(top), main, FIGURES).ok()?;
         figure_in(&figures, name)
     };
-    let main = Main {
+    read(&Main {
         logged: &|| logged(top, main),
         held: &held,
-    };
-    answered_by(built, &main)
+    })
 }
 
 /// Whether `said`, what nix said where it was asked what the check
@@ -368,6 +373,8 @@ fn logged(top: &str, main: &str) -> Option<String> {
     })
 }
 
+pub(in crate::ready) mod recount;
+
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -376,7 +383,7 @@ mod tests {
 
     /// What nix said on 16 December of the held counts, with `repeated`
     /// lines against 38115 and `vm` test lines, said as `vm_said`.
-    fn nix_said(repeated: u32, vm: u32, vm_said: &str) -> String {
+    pub(super) fn nix_said(repeated: u32, vm: u32, vm_said: &str) -> String {
         format!(
             "error: Cannot build '/nix/store/a-no-change-raises-a-held-count.drv'.\n       \
              Reason: builder failed with exit code 77.\n       Last 4 log lines:\n       > \
@@ -386,7 +393,7 @@ mod tests {
         )
     }
 
-    const UNDER_ITS: &str = "under its held";
+    pub(super) const UNDER_ITS: &str = "under its held";
 
     // As on 16 December: main was eight repeated lines over, and a head
     // that added none but four VM test lines was refused.
@@ -455,7 +462,7 @@ mod tests {
     }
 
     /// [`mains_said`] at a main with 50645 VM test lines.
-    fn mains_log(repeated: u32, echoed: bool) -> String {
+    pub(super) fn mains_log(repeated: u32, echoed: bool) -> String {
         mains_said(repeated, 50645, echoed)
     }
 
@@ -469,7 +476,7 @@ mod tests {
     }
 
     /// Origin's main as a refusal reads it, its check's log by `logged`.
-    fn main_by(logged: &dyn Fn() -> Option<String>) -> Main<'_> {
+    pub(super) fn main_by(logged: &dyn Fn() -> Option<String>) -> Main<'_> {
         Main {
             logged,
             held: &held_at,

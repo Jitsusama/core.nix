@@ -10,15 +10,9 @@
 rustPlatform.buildRustPackage rec {
   pname = "firmware-settings";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
-    ];
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [ ../terminal-kit/Cargo.toml ];
   };
   sourceRoot = "${src.name}/firmware-settings";
   cargoLock.lockFile = ./Cargo.lock;

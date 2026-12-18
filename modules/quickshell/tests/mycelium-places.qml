@@ -84,9 +84,7 @@ ShellRoot {
     }
     // Its drawer, served apart as every cell's is, and only once it's asked for by its key.
     readonly property var wreckDrawer: ({ key: "drawer:cell:WRCK01", kind: "drawer",
-        drawer: { title: "Reef Wreck", eyebrow: "WRCK01 \u00b7 harbour", reads: "talk-1" } })
-    // The cells whose answers a stay on their drawers read, as Agents is told them.
-    readonly property var reads: []
+        drawer: { title: "Reef Wreck", eyebrow: "WRCK01 \u00b7 harbour" } })
     // What each network asked for by name was said to be, in the order answered.
     readonly property var networksNamed: []
 
@@ -633,7 +631,6 @@ ShellRoot {
             ? { key: root.reopensAll, ask: { ask: "reopen" } }
             : row.held?.standing !== "ended" ? null : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
         worded: row => root.worded(row)
-        read: address => root.reads.push(address)
         stepSaid: line => root.steps.push(line)
     }
     // What the shell's report was told of steps, in order: each as it first showed a
@@ -706,8 +703,8 @@ ShellRoot {
             search();
         else if (waiting === "the found cell's drawer")
             foundDrawer();
-        else if (waiting === "the answer read")
-            answerRead();
+        else if (waiting === "the cell found apart")
+            foundApart();
         else if (waiting === "the ended's rows")
             ended();
         else if (waiting === "Health's rows")
@@ -1225,16 +1222,12 @@ ShellRoot {
         Expect.same("its drawer is the one served for it, naming its row's acts",
             [drawer.title, drawer.acts, wreck.drawerUnread()],
             ["Reef Wreck", [{ name: Words.name("verb:agent:wake"), key: "" }], false]);
-        Expect.same("a drawer just come has read him nothing", root.reads, []);
-        root.waiting = "the answer read";
+        root.waiting = "the cell found apart";
     }
 
-    // Its drawer leads with an answer he hasn't read, so kept under the cursor two seconds
-    // it is read, which Agents is told by the cell's address.
-    function answerRead() {
-        if (root.reads.length === 0)
-            return;
-        Expect.same("a stay on its drawer reads what it answered, once", root.reads, ["WRCK01"]);
+    // Its drawer kept under the selection reads nothing, so the place has nothing to tell
+    // Agents of it, and the cell found is held as it stands.
+    function foundApart() {
         // A cell found apart from the watch is held by its place though no watch serves
         // it, and named by its key it is let go as a row of the watch is, so it's made
         // again as it's next found: made of its answer alone, one found before its
