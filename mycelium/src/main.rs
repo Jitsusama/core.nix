@@ -210,6 +210,8 @@ use attaching::Attaching;
 mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/opened_for.rs"]
+mod opened_for;
 #[path = "main/piped.rs"]
 mod piped;
 #[path = "main/reader.rs"]
