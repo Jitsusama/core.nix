@@ -37,7 +37,8 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::rc::Rc;
 
 use crate::tiers::{self, Order};
 
@@ -69,7 +70,7 @@ pub fn wanted(marked: bool, above_last: usize) -> i32 {
 pub struct Raised {
     /// Each process left where it goes, with the cgroup that listed it
     /// then.
-    left: HashMap<u32, PathBuf>,
+    left: HashMap<u32, Rc<Path>>,
     /// How many looks there have been since every process was read.
     looks: u32,
 }
@@ -87,7 +88,7 @@ impl Raised {
     pub fn raise(
         &mut self,
         proc: &Path,
-        work: &[(u32, PathBuf)],
+        work: &[(u32, Rc<Path>)],
         order: &Order,
         bases: &[String],
         warned: &mut bool,
@@ -100,7 +101,7 @@ impl Raised {
         let mut left = HashMap::with_capacity(work.len());
         for (pid, cgroup) in work {
             if self.left.get(pid) == Some(cgroup) || put(proc, *pid, cgroup, order, bases, warned) {
-                left.insert(*pid, cgroup.clone());
+                left.insert(*pid, Rc::clone(cgroup));
             }
         }
         self.left = left;
@@ -157,6 +158,7 @@ fn put(
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    use std::path::PathBuf;
 
     /// A stand-in for the kernel's process files, named for the case, with
     /// each of `pids` at the account's adjustment and nothing marked.
@@ -173,9 +175,9 @@ mod tests {
     }
 
     /// Each of `pids` as a walk lists it, in the one cgroup `scope`.
-    fn listed(pids: &[u32], scope: &str) -> Vec<(u32, PathBuf)> {
+    fn listed(pids: &[u32], scope: &str) -> Vec<(u32, Rc<Path>)> {
         pids.iter()
-            .map(|pid| (*pid, Path::new("/c/jobs.slice").join(scope)))
+            .map(|pid| (*pid, Rc::from(Path::new("/c/jobs.slice").join(scope))))
             .collect()
     }
 
@@ -188,7 +190,7 @@ mod tests {
     }
 
     /// One look over `work` with no tiers.
-    fn look(raised: &mut Raised, proc: &Path, work: &[(u32, PathBuf)]) -> bool {
+    fn look(raised: &mut Raised, proc: &Path, work: &[(u32, Rc<Path>)]) -> bool {
         let mut warned = false;
         raised.raise(proc, work, &Order::default(), &[], &mut warned);
         warned
@@ -245,7 +247,7 @@ mod tests {
         let proc = processes("tiers", &[40, 41, 42, 43]);
         fs::write(proc.join("43").join("environ"), "WORK_RUNS_ELSEWHERE=1\0").unwrap();
         let work = "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/jobs.slice/jobs-work.slice";
-        let listed: Vec<(u32, PathBuf)> = [
+        let listed: Vec<(u32, Rc<Path>)> = [
             (40, "builds"),
             (41, "fleet"),
             (42, "unranked"),
@@ -254,7 +256,7 @@ mod tests {
         .into_iter()
         .map(|(pid, tier)| {
             let scope = format!("{work}/jobs-work-{tier}.slice/work-{pid}-1.scope");
-            (pid, PathBuf::from(scope))
+            (pid, Rc::from(PathBuf::from(scope)))
         })
         .collect();
         let order = Order::new("builds,reviews,fleet").unwrap();
@@ -298,7 +300,7 @@ mod tests {
         let at = |tier: &str| {
             let scope =
                 format!("/c/jobs.slice/jobs-work.slice/jobs-work-{tier}.slice/work-60-1.scope");
-            vec![(60, PathBuf::from(scope))]
+            vec![(60, Rc::from(PathBuf::from(scope)))]
         };
         let mut raised = Raised::default();
         let mut warned = false;

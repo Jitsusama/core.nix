@@ -348,7 +348,7 @@ pub struct Coming<'a> {
     pub start: u64,
     pub words: Vec<&'a str>,
     /// The cgroup it's in, a folder under /sys/fs/cgroup.
-    pub scope: PathBuf,
+    pub scope: &'a Path,
     /// What its cgroup holds, in bytes.
     pub memory: u64,
     /// Whether it lands a switch, its environment carrying [`FIRST`].
@@ -478,10 +478,7 @@ impl Door {
         uptime: u64,
         mut act: impl FnMut(&Path, Act) -> bool,
     ) -> Vec<Done> {
-        let memory: HashMap<&Path, u64> = coming
-            .iter()
-            .map(|it| (it.scope.as_path(), it.memory))
-            .collect();
+        let memory: HashMap<&Path, u64> = coming.iter().map(|it| (it.scope, it.memory)).collect();
         self.forget_gone(coming, &memory);
         self.lifted
             .retain(|_, (at, _)| now.saturating_duration_since(*at) < RAMP);
@@ -537,11 +534,11 @@ impl Door {
             // Work runs a second where it was written before the sorter
             // splits it into a scope of its own, so a young heavy start is
             // looked at again until it's there.
-            if weighed && !own_scope(&it.scope) {
+            if weighed && !own_scope(it.scope) {
                 continue;
             }
             self.seen.insert((it.pid, it.start));
-            let known = self.admitted.contains_key(&it.scope)
+            let known = self.admitted.contains_key(it.scope)
                 || self.held.iter().any(|held| held.scope == it.scope);
             if !weighed || known {
                 continue;
@@ -550,7 +547,7 @@ impl Door {
             // later step, and freezing the scope would freeze the whole run,
             // its own clocks counting on.
             let midway = oldest
-                .get(it.scope.as_path())
+                .get(it.scope)
                 .is_some_and(|began| began.saturating_add(YOUNG) < it.start);
             // A later step comes with its run, so neither ends a quiet
             // stretch nor begins a pace.
@@ -569,21 +566,21 @@ impl Door {
             // Held while paced with room for it, it waits only its turn.
             let would = self.pacing(now) && (fits(room, it.first) || ranks(room));
             if midway || (fits(room, it.first) && !ahead && turn) {
-                self.admitted.insert(it.scope.clone(), now);
+                self.admitted.insert(it.scope.to_path_buf(), now);
                 room = room.saturating_sub(grows);
                 self.took_turn(now, !midway && !it.first);
             } else if !ahead && ranks(room) && turn {
                 let high = room - machine.floor();
-                if act(&it.scope, Act::Rank { high }) {
+                if act(it.scope, Act::Rank { high }) {
                     done.push(Done::Ranked(it.pid, high));
                 }
-                self.admitted.insert(it.scope.clone(), now);
+                self.admitted.insert(it.scope.to_path_buf(), now);
                 room = room.saturating_sub(grows);
                 self.took_turn(now, !it.first);
-            } else if act(&it.scope, Act::Freeze) {
+            } else if act(it.scope, Act::Freeze) {
                 let held = Held {
                     pid: it.pid,
-                    scope: it.scope.clone(),
+                    scope: it.scope.to_path_buf(),
                     since: now,
                     first: it.first,
                 };
@@ -861,7 +858,7 @@ impl Door {
         let blocking: HashSet<&Path> = coming
             .iter()
             .filter(|it| it.blocking)
-            .map(|it| it.scope.as_path())
+            .map(|it| it.scope)
             .collect();
         let mut let_in = Vec::new();
         let mut kept = Vec::new();
@@ -886,8 +883,8 @@ impl Door {
         for it in coming {
             let left = it.frozen
                 && heavy(&it.words, &self.evaluators)
-                && own_scope(&it.scope)
-                && !self.admitted.contains_key(&it.scope)
+                && own_scope(it.scope)
+                && !self.admitted.contains_key(it.scope)
                 && !self.held.iter().any(|held| held.scope == it.scope);
             if left {
                 let waited = Duration::from_millis(
@@ -896,7 +893,7 @@ impl Door {
                 self.seen.insert((it.pid, it.start));
                 self.held.push(Held {
                     pid: it.pid,
-                    scope: it.scope.clone(),
+                    scope: it.scope.to_path_buf(),
                     since: now.checked_sub(waited).unwrap_or(now),
                     first: it.first,
                 });
@@ -911,7 +908,7 @@ impl Door {
 fn oldest<'a>(coming: &'a [Coming]) -> HashMap<&'a Path, u64> {
     let mut oldest: HashMap<&Path, u64> = HashMap::new();
     for it in coming {
-        let start = oldest.entry(it.scope.as_path()).or_insert(it.start);
+        let start = oldest.entry(it.scope).or_insert(it.start);
         *start = (*start).min(it.start);
     }
     oldest
@@ -1286,12 +1283,12 @@ mod tests {
     const GROWS: u64 = 4 << 30;
     const FLOOR: u64 = 4 << 30;
 
-    fn coming(pid: u32, start: u64, words: &'static str, scope: &str) -> Coming<'static> {
+    fn coming(pid: u32, start: u64, words: &'static str, scope: &'static str) -> Coming<'static> {
         Coming {
             pid,
             start,
             words: words.split(' ').collect(),
-            scope: PathBuf::from(scope),
+            scope: Path::new(scope),
             memory: 0,
             first: false,
             frozen: false,
@@ -1300,7 +1297,7 @@ mod tests {
     }
 
     /// A start already frozen when the door first sees it.
-    fn frozen(pid: u32, start: u64, words: &'static str, scope: &str) -> Coming<'static> {
+    fn frozen(pid: u32, start: u64, words: &'static str, scope: &'static str) -> Coming<'static> {
         Coming {
             frozen: true,
             ..coming(pid, start, words, scope)
@@ -1350,7 +1347,7 @@ mod tests {
     }
 
     /// A start that lands a switch, as its environment says.
-    fn first(pid: u32, start: u64, words: &'static str, scope: &str) -> Coming<'static> {
+    fn first(pid: u32, start: u64, words: &'static str, scope: &'static str) -> Coming<'static> {
         Coming {
             first: true,
             ..coming(pid, start, words, scope)
@@ -2237,10 +2234,7 @@ mod tests {
         door.look(&lifting, free(ROOM + GROWS), ramped, 1003, |_, _| true);
         assert_eq!(door.lifted.len(), 1, "no cap was lifted");
         let grown = holding(&work, GROWS + GROWS / 2);
-        let memory: HashMap<&Path, u64> = grown
-            .iter()
-            .map(|it| (it.scope.as_path(), it.memory))
-            .collect();
+        let memory: HashMap<&Path, u64> = grown.iter().map(|it| (it.scope, it.memory)).collect();
         let later = ramped + Duration::from_secs(1);
         assert_eq!(
             door.growing(&memory, GROWS, later),

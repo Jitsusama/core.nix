@@ -37,6 +37,7 @@
 use std::fs::{self, File};
 use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// How many walks of a cgroup go by before every directory under it is
 /// listed again whatever its link count: a minute of the door's, which
@@ -46,8 +47,10 @@ pub const RELIST: u32 = 60;
 /// How much of a list of processes one read asks for.
 const CHUNK: usize = 4096;
 
-/// A process and the cgroup that lists it.
-pub type Found = (u32, PathBuf);
+/// A process and the cgroup that lists it, whose path every process in it
+/// shares: a walk a second over a thousand processes copied each one's
+/// three times.
+pub type Found = (u32, Rc<Path>);
 
 /// What says a directory's link count from the one its filesystem gave,
 /// or none for one that can't be read.
@@ -56,7 +59,7 @@ type Links = Box<dyn Fn(&Path, Option<u64>) -> Option<u64>>;
 /// One cgroup: its files kept open, and the cgroups right under it as
 /// last listed.
 struct Node {
-    path: PathBuf,
+    path: Rc<Path>,
     /// Its directory, which says its link count, or none when it couldn't
     /// be opened.
     dir: Option<File>,
@@ -75,7 +78,7 @@ impl Node {
             dir: File::open(&path).ok(),
             // One that can't be opened is read by its path at each walk.
             procs: File::open(path.join("cgroup.procs")).ok(),
-            path,
+            path: Rc::from(path),
             listed: None,
             below: Vec::new(),
         }
@@ -142,15 +145,16 @@ impl Node {
         found.extend(
             text.split(|byte| *byte == b'\n')
                 .filter_map(|pid| std::str::from_utf8(pid).ok()?.parse().ok())
-                .map(|pid| (pid, self.path.clone())),
+                .map(|pid| (pid, Rc::clone(&self.path))),
         );
         let count = links(&self.path, real).filter(|count| *count >= 2);
         let remembered = count.is_some() && self.listed == count;
         if !remembered {
             let listed = sub_cgroups(&self.path);
-            self.below.retain(|child| listed.contains(&child.path));
+            self.below
+                .retain(|child| listed.iter().any(|path| **path == *child.path));
             for path in listed {
-                if self.below.iter().all(|child| child.path != path) {
+                if self.below.iter().all(|child| *child.path != *path) {
                     self.below.push(Node::open(path));
                 }
             }
@@ -164,7 +168,7 @@ impl Node {
             // place with the count as it was, even under its name.
             whole = true;
             for path in sub_cgroups(&self.path) {
-                if self.below.iter().any(|child| child.path == path) {
+                if self.below.iter().any(|child| *child.path == *path) {
                     continue;
                 }
                 let mut child = Node::open(path);
@@ -231,7 +235,7 @@ impl Census {
         let place = self
             .roots
             .iter()
-            .position(|(root, _)| root.path == dir)
+            .position(|(root, _)| &*root.path == dir)
             .unwrap_or_else(|| {
                 self.roots.push((Node::open(dir.to_path_buf()), 0));
                 self.roots.len() - 1
@@ -289,7 +293,28 @@ mod tests {
         fs::write(dir.join("cgroup.procs"), pids).unwrap();
     }
 
-    fn sorted(mut found: Vec<Found>) -> Vec<Found> {
+    /// A tree named for the case whose one scope holds a process, with
+    /// where a second scope would go: the tree, the scope, the second.
+    fn scoped(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let root = tree(name);
+        let first = root.join("work-1.scope");
+        cgroup(&root, "");
+        cgroup(&first, "8\n");
+        let second = root.join("work-2.scope");
+        (root, first, second)
+    }
+
+    /// What was found, each cgroup's path its own, so it's said beside
+    /// the paths a case made.
+    fn plain(found: Vec<Found>) -> Vec<(u32, PathBuf)> {
+        found
+            .into_iter()
+            .map(|(pid, cgroup)| (pid, cgroup.to_path_buf()))
+            .collect()
+    }
+
+    fn sorted(found: Vec<Found>) -> Vec<(u32, PathBuf)> {
+        let mut found = plain(found);
         found.sort();
         found
     }
@@ -355,9 +380,9 @@ mod tests {
         census.begin();
         let anew = census.under(&work);
         fs::remove_dir_all(&root).unwrap();
-        assert_eq!(shared, vec![(8, work.clone())]);
-        assert_eq!(other, vec![(9, timed)]);
-        assert_eq!(anew, vec![(80, work)]);
+        assert_eq!(plain(shared), vec![(8, work.clone())]);
+        assert_eq!(plain(other), vec![(9, timed)]);
+        assert_eq!(plain(anew), vec![(80, work)]);
     }
 
     #[test]
@@ -372,16 +397,12 @@ mod tests {
         census.under(&root);
         let found = census.under(&work);
         fs::remove_dir_all(&root).unwrap();
-        assert_eq!(found, vec![(8, work)]);
+        assert_eq!(plain(found), vec![(8, work)]);
     }
 
     #[test]
     fn a_directory_is_listed_again_only_when_its_link_count_moves() {
-        let root = tree("links");
-        let first = root.join("work-1.scope");
-        let second = root.join("work-2.scope");
-        cgroup(&root, "");
-        cgroup(&first, "8\n");
+        let (root, first, second) = scoped("links");
         let count = Rc::new(RefCell::new(3));
         let mut census = counted(&count);
         census.under(&root);
@@ -442,7 +463,7 @@ mod tests {
         let found = census.under(&root);
         fs::remove_dir_all(&root).unwrap();
         assert_eq!(
-            found,
+            plain(found),
             vec![(10, scope)],
             "what the old one held below it isn't walked"
         );
@@ -450,11 +471,7 @@ mod tests {
 
     #[test]
     fn a_directory_that_counts_nothing_is_listed_every_time() {
-        let root = tree("uncounted");
-        let first = root.join("work-1.scope");
-        let second = root.join("work-2.scope");
-        cgroup(&root, "");
-        cgroup(&first, "8\n");
+        let (root, first, second) = scoped("uncounted");
         let mut census = Census::counting(|_, _| Some(1));
         census.under(&root);
         cgroup(&second, "9\n");
@@ -466,11 +483,7 @@ mod tests {
 
     #[test]
     fn the_whole_tree_is_listed_again_within_a_minute_of_walks() {
-        let root = tree("relist");
-        let first = root.join("work-1.scope");
-        let second = root.join("work-2.scope");
-        cgroup(&root, "");
-        cgroup(&first, "8\n");
+        let (root, first, second) = scoped("relist");
         let count = Rc::new(RefCell::new(3));
         let mut census = counted(&count);
         census.under(&root);
@@ -529,7 +542,7 @@ mod tests {
         census.begin();
         let found = census.under(&late);
         fs::remove_dir_all(&root).unwrap();
-        assert_eq!(found, vec![(7, late)]);
+        assert_eq!(plain(found), vec![(7, late)]);
     }
 
     #[test]

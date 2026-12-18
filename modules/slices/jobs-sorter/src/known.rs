@@ -31,7 +31,7 @@
 //! went.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::Path;
 use std::rc::Rc;
 
 use crate::door::{self, Evaluator, heavy};
@@ -45,7 +45,7 @@ pub struct Seen {
     /// Its command line's words joined by spaces, as last read.
     pub words: Rc<str>,
     /// The cgroup the walk found it in.
-    pub scope: PathBuf,
+    pub scope: Rc<Path>,
     /// Whether those words are heavy work, as weighed when they were read.
     pub heavy: bool,
 }
@@ -66,7 +66,7 @@ impl Known {
     /// forgotten.
     pub fn look(
         &mut self,
-        found: Vec<(u32, PathBuf)>,
+        found: Vec<(u32, Rc<Path>)>,
         uptime: u64,
         evaluators: &[Evaluator],
         mut start: impl FnMut(u32) -> Option<u64>,
@@ -120,14 +120,13 @@ fn weighs_heavy(said: &str, evaluators: &[Evaluator]) -> bool {
 mod tests {
     use super::*;
     use std::cell::RefCell;
-    use std::path::Path;
 
-    fn scope(name: &str) -> PathBuf {
-        Path::new("/c").join(name)
+    fn scope(name: &str) -> Rc<Path> {
+        Rc::from(Path::new("/c").join(name))
     }
 
     /// A light process as a look gives it.
-    fn light(pid: u32, start: u64, words: &str, scope: PathBuf) -> Seen {
+    fn light(pid: u32, start: u64, words: &str, scope: Rc<Path>) -> Seen {
         Seen {
             pid,
             start,

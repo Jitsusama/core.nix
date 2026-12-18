@@ -4414,12 +4414,12 @@ fn rank_for_memory(
         .collect();
     let listing = found
         .iter()
-        .flat_map(|(_, found)| found.iter().map(|(_, cgroup)| cgroup.as_path()));
+        .flat_map(|(_, found)| found.iter().map(|(_, cgroup)| &**cgroup));
     let ran = ranks.ran.since(listing, real_time::used);
     for (dir, found) in &found {
         let pids: Vec<u32> = found
             .iter()
-            .filter(|(_, cgroup)| ran.contains(cgroup.as_path()))
+            .filter(|(_, cgroup)| ran.contains(&**cgroup))
             .map(|(pid, _)| *pid)
             .collect();
         real_time::take(&pids, dir, warned);
@@ -5107,8 +5107,14 @@ fn watch_door(
             door::Coming {
                 pid: *pid,
                 start: *start,
-                words: words.split_whitespace().collect(),
-                scope: scope.clone(),
+                // Only heavy work's words are weighed again, and none
+                // read as no work at all.
+                words: if heavy {
+                    words.split_whitespace().collect()
+                } else {
+                    Vec::new()
+                },
+                scope,
                 // Only heavy work is weighed by what its scope holds, and
                 // asked whether it lands a switch.
                 memory: if heavy { door::memory(scope) } else { 0 },
@@ -5272,6 +5278,27 @@ mod tests {
         );
     }
 
+    /// The windows `under` these slices by their scopes' and their pis'
+    /// `prefixes`, on a machine whose hosts run conversations with their
+    /// `slots`, the marks in `dir` and no focus followed.
+    fn hosted<'a>(
+        under: &'a [PathBuf],
+        prefixes: (&'a [String], &'a [String]),
+        dir: &'a Path,
+        slots: &'a Path,
+    ) -> Windows<'a> {
+        Windows {
+            under,
+            prefixes: prefixes.0,
+            dir,
+            weight: 100,
+            focus: None,
+            hosts: Some("pi-host-"),
+            conversations: Some(("pi-conversation-", slots)),
+            pis: prefixes.1,
+        }
+    }
+
     #[test]
     fn viewers_join_in_the_order_their_windows_are_held_and_only_a_session_no_slot_holds_is_found()
     {
@@ -5322,16 +5349,7 @@ mod tests {
         let under = [slice.clone()];
         let prefixes = ["kitty-", "mycelium-pi-"].map(str::to_owned);
         let pis = ["mycelium-pi-".to_owned()];
-        let windows = Windows {
-            under: &under,
-            prefixes: &prefixes,
-            dir: &root,
-            weight: 100,
-            focus: None,
-            hosts: Some("pi-host-"),
-            conversations: Some(("pi-conversation-", &slots)),
-            pis: &pis,
-        };
+        let windows = hosted(&under, (&prefixes, &pis), &root, &slots);
         // Neither the scopes' names nor the order they were made in, so only `held` gives it.
         let held = [
             "kitty-1-2.scope",
@@ -5388,16 +5406,7 @@ mod tests {
         let under = [slice.clone()];
         let prefixes = ["kitty-".to_owned()];
         let pis = ["mycelium-pi-".to_owned()];
-        let windows = Windows {
-            under: &under,
-            prefixes: &prefixes,
-            dir: &root,
-            weight: 100,
-            focus: None,
-            hosts: Some("pi-host-"),
-            conversations: Some(("pi-conversation-", &root)),
-            pis: &pis,
-        };
+        let windows = hosted(&under, (&prefixes, &pis), &root, &root);
         let before = running_in(&windows);
         assert_eq!(before, running_in(&windows), "the same while nothing moves");
         fs::write(slice.join("work-9-9.scope/cgroup.procs"), "7\n8\n").unwrap();
