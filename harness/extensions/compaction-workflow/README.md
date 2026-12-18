@@ -733,10 +733,51 @@ of the log carries the model the session was moved to.
 
 The wording is the one measured: asked at 210 compaction moments
 rebuilt from one week's real sessions as the summariser saw them,
-Opus 5.5 named the move right at 185. A summary pi's own summariser
-writes, as when this provider declines, is asked no such line: that
-compaction names no kind and moves nothing, and nothing else is asked
-in its place.
+Opus 5.5 named the move right at 185.
+
+This provider asks only a model on the Anthropic messages API, so a
+session on any other has every summary written by the `pi` provider,
+and one of those that may be moved up is asked the same of pi's
+summariser (`pi-summary.ts`, by `lib/compaction/pi-kind.ts`). pi's
+summariser takes no instruction but a focus, so the ask is the last
+paragraph of the focus it is handed, worded of the messages it is
+shown and setting aside the summary before, which pi shows it too.
+Where the messages pi keeps open in the middle of a turn it writes
+two parts, one of the history before that turn and one of the turn's
+opening, each with the same focus and so each ending on a line, and
+merges them around a mark. The line of every part is taken off, and
+the kind is read from the part that summarised more of the stretch's
+messages, the history's where the two summarised as many and the
+opening's where pi summarised no history. That part is read because
+it saw most of the stretch, and each line names the work of its own
+part alone: the text's last line, which is the opening's, missed 68
+of the 178 building stretches. A summary whose part was its line
+alone is refused as empty, and pi writes the compaction as it would
+with no extension. The kind is kept and said as above, by the `pi`
+provider's own `session_compact` handler.
+
+Asked at the same 210 moments, GPT-6.3 Astra at high, writing as
+pi's summariser does, named the move right at 181 by that line: it
+missed 17 of the 178 building stretches and called 12 of the 32
+others building, where Opus missed 14 and called 11. The bar set
+before the measure was a tenth missed and four in ten wrongly
+called, and Astra is inside it by one moment, a little behind Opus
+on each count; reading the history's line always, which differs at
+one moment, missed 18. Over all 279 stretches of that week that were
+not building and that Astra could be asked, it said building at 161
+(58%), most of them in sessions started for building or already
+moved, which are never asked; at the 91 where Opus was asked too,
+Astra said it at 26 and Opus at 23. Replayed over the week, the rule
+moved the same seven finding-out sessions at the same compaction
+with either model naming. Over every session started on a row other
+than building Astra moved 13 and Opus 12, and the stretch after the
+move was not building at 7 of Astra's 13 and 5 of Opus's 12.
+
+A summary the `pi` provider writes for a session this provider could
+have asked, as when its cache has expired, is asked no such line, as
+is one pi writes with no extension: that compaction names no kind and
+moves nothing, nothing else is asked in its place, and the next
+compaction asks again.
 
 ## Contributions
 
@@ -904,7 +945,9 @@ and keeps sessions its own way:
   cut in `lib/compaction/folder-breakpoint.ts`.
 - `head.ts`: the session's first head, put back ahead of each request,
   with what changed in `lib/internal/session/first-head.ts`.
-- `pi-summary.ts`: the `pi` provider, pi's own summariser.
+- `pi-summary.ts`: the `pi` provider, pi's own summariser, and the
+  kind it is asked to name for a session the `conversation` provider
+  can't ask.
 
 The decision is pure and tested in `lib/compaction/trigger.ts`, the
 prices it reads from the session in `lib/compaction/history.ts`, where
@@ -912,8 +955,9 @@ a summary written ahead keeps from in `lib/compaction/prepared.ts`, the
 outcome event in `lib/compaction/outcome.ts`, the
 provider contract in `lib/compaction/provider.ts` and the chain's order
 in `lib/compaction/chain.ts`, the
-back-off in `lib/compaction/failure.ts`, and the summary's instruction,
-splice and reading in `lib/compaction/summary.ts`; cache prices under
+back-off in `lib/compaction/failure.ts`, the summary's instruction,
+splice and reading in `lib/compaction/summary.ts`, and the kind line
+asked of pi's summariser in `lib/compaction/pi-kind.ts`; cache prices under
 the retention in force come from `lib/internal/cache/cache-prices.ts`, and
 warming's rules (when, what may be replayed, the safety stop) from
 `lib/internal/cache/cache-warming.ts`.

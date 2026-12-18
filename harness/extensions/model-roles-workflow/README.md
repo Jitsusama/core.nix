@@ -93,24 +93,25 @@ passes at the bar's edge, and no cheaper setting measured passed it,
 so nothing follows it in the row. The change that filled the
 row, #15044, says where the measure's records are.
 
-The shipped row for `find` names Opus 5.5 at high first and GPT-6.3
-Astra at high second. Finding out turns to building: of the eight
+The shipped row for `find` names GPT-6.3 Astra at high first and
+Opus 5.5 at high second. Astra was marked higher at finding itself,
+1.78 of 2 against Opus's 1.39 on the cause of a production fault over
+nine incidents and 2.00 against 1.84 on ten questions about code, and
+lower on a change read as a maintainer would, 6.7 of ten against 7.5
+over six changes. Finding out turns to building: of the eight
 sessions of one week whose starting words asked to find something
 out, $108 of their $181 went on work the `build` row is for, and the
 kind's own words take in a cause "even where its fix follows". The
 move up at a compaction, below, is what puts such a session on the
-`build` row's model, and it reaches only a session on the Anthropic
-messages API, since the harness's own summariser, which names the
-kind, writes for no other: a session started on Astra is never
-moved. Astra was marked higher at finding itself, 1.78 of 2 against
-Opus's 1.39 on the cause of a production fault over nine incidents
-and 2.00 against 1.84 on ten questions about code, and lower on a
-change read as a maintainer would, 6.7 of ten against 7.5 over six
-changes. So Opus is first, and Astra stays for a machine that can't
-ask Opus. A machine that has turned the move up off, or would have
-Astra's finding over the move, gives `find` a row of its own. The
-change that put Opus first, #15286, says where each measure's
-records are.
+`build` row's model, and it reaches a session started on Astra as it
+does one started on Opus: the summariser that writes for each names
+the kind. So Astra is first, and Opus stays for a machine that can't
+ask Astra. A machine that has turned the move up off, and would not
+have building done on Astra, gives `find` a row of its own. The row
+named Opus first, by #15286, for as long as only a session on the
+Anthropic messages API was moved; that change says where the marks'
+records are, and the one that put Astra back says where the
+measure of its naming is.
 
 A candidate names an effort after a colon, and the session is set to
 it; on the machine's default model, which the table names no effort
@@ -247,14 +248,15 @@ compaction moments, whatever each session was started for.
 
 So a session started on a role other than `build` is moved, once,
 onto what `build` runs on here, at a compaction whose summary names
-its work as building (`drift.ts`). The harness's own summariser names
-the kind as it writes the summary (`compaction-workflow`, The Kind of
-Work It Names), and the compaction's end says it on the session's
-bus. Where the kind is `build` or `study`, and the `build` row names
-a model this machine can ask that is not the one the session runs
-on, the session is put on it at the row's effort (the start's own,
-where its command line named one), once the summary is applied and
-before its next request. A compaction is when that costs least: the
+its work as building (`drift.ts`). Whichever summariser writes for
+the session's model names the kind as it writes the summary, the
+harness's own for a model on the Anthropic messages API and pi's for
+any other (`compaction-workflow`, The Kind of Work It Names), and the
+compaction's end says it on the session's bus. Where the kind is
+`build` or `study`, and the `build` row names a model this machine
+can ask that is not the one the session runs on, the session is put
+on it at the row's effort (the start's own, where its command line
+named one), once the summary is applied and before its next request. A compaction is when that costs least: the
 context is at its smallest and the new model writes it to its cache
 once, about $0.94 at the median of that week. A session with a
 window is told, in one line, where it was moved from and to.
@@ -287,7 +289,8 @@ The rule is narrow by measure:
   compacts is never moved, and no second, cheaper model is asked for
   the kind between compactions.
 - **No line, no move.** A summary with no such line or one naming no
-  kind, a summary pi's own summariser wrote, a `build` row that names
+  kind, a summary pi's own summariser wrote for a session the
+  harness's own could have asked, a `build` row that names
   nothing this machine can ask or names the session's own model, and
   a move pi refuses all leave the session where it is with nothing
   written, and the next compaction asks again.
