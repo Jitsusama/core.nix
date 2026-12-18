@@ -29,6 +29,10 @@ What `../asker.rs` keeps apart from itself:
   says it by one word: kept only of an asker proved to be the
   program its machine declares as proving its surfaces, in the unit
   declared for it, and dropped of any other, its log saying why;
+  what a machine's kernel tells that such a program is proved by,
+  and whether a process runs the file a declared program leads to,
+  by which the portal's word of the person's keys is proved too
+  (`../marks/keyed.rs`);
   and the one word `command` of a sprout, kept of any asker that
   is the person's own and still the process that connected, but
   one in a service a command started; whether a sprout's

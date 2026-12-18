@@ -43,8 +43,10 @@ apart from itself:
   the machine declares as `proves_keys`, run by the person's own
   login and still the process that connected, never on a machine no
   person works on, and kept by the address and the machine the node
-  lists the cell under. The proof holds against habit and mistake
-  alone. Its cases are in `../tests/acted/keyed.rs`.
+  lists the cell under. Which program its asker runs is read as a
+  surface's is (`../asker/surface.rs`), on Linux and on a Mac. The
+  proof holds against habit and mistake alone. Its cases are in
+  `../tests/acted/keyed.rs` and the folder beside it.
 
 The marks at a worker socket are in `../worker/own/marks.rs`. The
 store has no cases beside it: what its two bounds let go, that a
