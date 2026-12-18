@@ -1,7 +1,9 @@
-//! A copy the machine that made a worker sends or names that the
+//! A copy the machine that made a worker sends or names, or one
+//! the worker waits its turn to ask that machine for, that the
 //! worker holds already, a worker beside it having brought the text
 //! first: what the worker says of it, so that machine reads the
-//! file as held there, and what it says to no other end.
+//! file as held there and sends no body of it, and what it says to
+//! no other end.
 
 use super::beside_record::{
     NOTES, attached, lacked_by_tern, link_home, made_two, notes_held, talk_beside, told_by,
@@ -330,5 +332,145 @@ fn a_link_that_begins_with_every_file_held_alike_names_each_once_from_each_end()
     assert!(
         by_osprey.iter().chain(&by_tern).all(named),
         "and nothing is asked or sent"
+    );
+}
+
+/// The keys of the files `says` send, whole or a piece.
+fn sent_in(says: &[Say]) -> Vec<String> {
+    let sent = |say: &Say| match say {
+        Say::File { file, body, .. } => body.as_ref().map(|_| file.clone()),
+        Say::Piece { file, .. } => Some(file.clone()),
+        _ => None,
+    };
+    says.iter().filter_map(sent).collect()
+}
+
+/// How many of `says` ask for a file.
+fn asks_in(says: &[Say]) -> usize {
+    let asks = |say: &&Say| matches!(say, Say::Want { .. });
+    says.iter().filter(asks).count()
+}
+
+/// The ends of osprey's link to tern, and what tern asks osprey for
+/// as osprey names the texts skiff wrote, none of which tern holds:
+/// a round of them, the rest waiting their turn. Osprey names with
+/// them each of `own`, which it wrote itself since and skiff never
+/// held.
+fn named_to_tern(
+    (osprey, skiff, tern): (&Machine, &Machine, &Machine),
+    own: &[&str],
+) -> ((Exchange, Exchange), Vec<Say>) {
+    let (mut near, mut far) = link_home(osprey, tern);
+    talk(&mut near, &mut far);
+    for name in texts() {
+        skiff.write(&name, "written on skiff\n");
+    }
+    told_by(osprey, skiff);
+    for name in own {
+        osprey.write(name, "written on osprey\n");
+    }
+    let asked = asked_at_a_look(&mut near, &mut far);
+    let queued = far.to_want.get(QUEST).map_or(0, BTreeSet::len);
+    assert_eq!(
+        (asks_in(&asked), queued),
+        (ASKED_AT_ONCE, TEXTS + own.len() - ASKED_AT_ONCE),
+        "the control: tern asks osprey for a round of the texts, and the rest wait their turn"
+    );
+    ((near, far), asked)
+}
+
+/// The keys the texts are kept under.
+fn text_keys() -> Vec<String> {
+    let names = texts();
+    names.iter().map(|name| format!("record/{name}")).collect()
+}
+
+// Seen as a hypha was given to a machine that held none of it,
+// with a worker beside that machine holding it whole: the worker
+// brought each file in a moment, and the maker's link, the slow
+// one, still sent a body of every file as its turn came, each
+// changing nothing. A wait on the maker for the hypha to reach
+// that machine ran as long as that link took to send them all.
+#[test]
+fn a_text_the_worker_beside_brings_before_its_turn_to_be_asked_is_said_held_and_not_asked() {
+    let (osprey, skiff, tern) = made_two(true);
+    let ((mut near, mut far), asked) = named_to_tern((&osprey, &skiff, &tern), &[]);
+    talk_beside(&mut beside(&skiff, &tern));
+    let keys = text_keys();
+    assert_eq!(
+        named_by(&tern, &keys),
+        named_by(&osprey, &keys),
+        "the control: skiff brought every text first, at the version osprey made"
+    );
+
+    let sent = heard_each(asked, &mut near);
+    assert_eq!(
+        sent_in(&sent).len(),
+        ASKED_AT_ONCE,
+        "the control: osprey sends the round of texts asked of it before skiff brought them"
+    );
+    let said = heard_each(sent, &mut far);
+    assert_eq!(
+        (asks_in(&said), said_held(&said)),
+        (0, TEXTS),
+        "tern asks for no text whose turn comes, and says it holds each"
+    );
+    let back = heard_each(said, &mut near);
+    assert_eq!(
+        sent_in(&back),
+        [""; 0],
+        "so osprey sends no body of a text that waited its turn"
+    );
+    talk(&mut near, &mut far);
+    assert_eq!(
+        lacked_by_tern(&osprey),
+        Vec::<String>::new(),
+        "and a wait on osprey reads tern as holding every text"
+    );
+}
+
+// A file held by its turn takes none: the turn goes on to the next
+// file this end still lacks, however many held ones wait before it.
+#[test]
+fn the_turn_of_a_text_held_by_then_goes_to_the_next_text_this_end_still_lacks() {
+    let (osprey, skiff, tern) = made_two(true);
+    let last = "attachments/text-99.md";
+    let ((mut near, mut far), asked) = named_to_tern((&osprey, &skiff, &tern), &[last]);
+    talk_beside(&mut beside(&skiff, &tern));
+    let keys = text_keys();
+    assert_eq!(
+        (named_by(&tern, &keys), tern.read(last)),
+        (named_by(&osprey, &keys), None),
+        "the control: skiff brought each text it wrote, and none of osprey's own"
+    );
+
+    let mut sent = heard_each(asked, &mut near).into_iter();
+    let first: Vec<Say> = sent.by_ref().take(1).collect();
+    assert_eq!(
+        sent_in(&first).len(),
+        1,
+        "the control: osprey answers tern's first ask with that text"
+    );
+    let mut said = heard_each(first, &mut far);
+    let key = format!("record/{last}");
+    assert!(
+        asks_for(&said, &key),
+        "the turn the first body frees goes past each text tern holds by then, to \
+         the one it still lacks"
+    );
+    said.extend(heard_each(sent.collect(), &mut far));
+    let back = heard_each(said, &mut near);
+    assert_eq!(
+        sent_in(&back),
+        [key],
+        "and osprey sends that text alone of those that waited their turn"
+    );
+    let taken = heard_each(back, &mut far);
+    heard_each(taken, &mut near);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        lacked_by_tern(&osprey),
+        Vec::<String>::new(),
+        "so a wait on osprey reads tern as holding every text"
     );
 }
