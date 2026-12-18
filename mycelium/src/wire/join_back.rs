@@ -29,6 +29,7 @@ pub struct JoinBack {
     /// The machine the window waits on, which the ask comes from,
     /// said only by the end of a link this node dialled to it; a
     /// window says none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
 }
 
@@ -39,7 +40,11 @@ impl JoinBack {
     /// so none is taken that could read there as anything else.
     #[must_use]
     pub fn shaped(&self) -> bool {
-        false
+        let from = self.from.as_deref();
+        crate::ssh::shaped_as_a_machine(&self.machine)
+            && from.is_none_or(crate::ssh::shaped_as_a_machine)
+            && crate::hold::is_an_id(&self.held)
+            && crate::hold::back::is_a_token(&self.token)
     }
 }
 
@@ -70,6 +75,12 @@ pub const AN_OLDER_END_CANNOT: &str = "join a window back";
 /// went by before there was this ask.
 #[must_use]
 pub fn from_before(machine: &str, why: &str) -> bool {
-    let _ = (machine, why);
-    false
+    let says = |too_old_to: &str, what: &str| {
+        let rest = why.strip_prefix(machine);
+        rest.and_then(|rest| rest.strip_prefix(too_old_to)) == Some(what)
+    };
+    says(
+        "'s link here is too old to carry ",
+        AN_OLDER_LINK_CARRIES_NO,
+    ) || says("'s mycelium is too old to ", AN_OLDER_END_CANNOT)
 }
