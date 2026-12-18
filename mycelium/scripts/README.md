@@ -43,10 +43,15 @@ Programs run beside the repository rather than built into the command:
   and line, so a line moved or reworded is none added and a head
   says a new one in the present, or puts the day in its commit. A
   day that is a value the code reads, as a case's clock, is written
-  between backticks, which the rule reads as code. Either refusal
-  ends on the way out that call says under it, so the gate holds
-  neither's words and a head that raises a list is told of the list
-  first. It refuses as well one
+  between backticks, which the rule reads as code. The same call
+  counts, of a head that adds no such comment, the time words and the
+  lines of prose past 72 characters on the pages a person reads, by
+  main's own `nix/pages.sh`, which says what each is: the gate
+  refuses a head whose pages hold more of either than main's, saying
+  both sums and each one main's pages don't hold, by its file and
+  line. Each refusal ends on the way out that call says under it, so
+  the gate holds none of their words and a head that raises a list
+  is told of the list first. It refuses as well one
   that lengthens a code file past 800 lines, or brings one, whether
   or not the file says why it is long or waits in a list: it writes
   main's tree out beside the head's, asks main's
@@ -468,8 +473,9 @@ Programs run beside the repository rather than built into the command:
   fall, asked by a head's writer before a push. It holds the checkout,
   uncommitted work with it, to the commit it shares with main as last
   fetched, by the checkout's own `nix/counts.sh`: `--name-grown` for
-  the long files, and `--against` for the lists and the comments that
-  name a day. It ends 0 where the checkout adds nothing, 1 where it
+  the long files, and `--against` for the lists, the comments that
+  name a day and the pages' time words and long lines, which the
+  base's own `nix/pages.sh` reads. It ends 0 where the checkout adds nothing, 1 where it
   adds a counted line, 2 given a word and 4 where it found no commit
   the two share. It is no gate, and nothing reads how it ends: its
   yes says so
@@ -883,8 +889,9 @@ Programs run beside the repository rather than built into the command:
   is judged by, its own gate's where that gate can say them, run
   beside them
 - `merge-gate-grows-test.sh`: the gate's cases for the files it lets
-  no head lengthen, a code file past 800 lines, and for the comments
-  naming a day it lets no head add, run beside them
+  no head lengthen, a code file past 800 lines, for the comments
+  naming a day it lets no head add, and for the time words and long
+  lines it lets no head add to a page, run beside them
 - `gate-test-kit.sh`: what the suites share, sourced by each: their
   folder, git's settings, the checks kept as passed and `expect`; it
   sets aside what a shell holds of a repository, as `red-first-test.sh`
@@ -934,9 +941,9 @@ the crate's dev shell in that flake. `nix/checks.nix`
 runs every suite twice, at the top and under a folder, whatever
 the words here say.
 
-The suites are built as `merge-gate-holds` from this folder and
-`nix/counts.sh` alone, the paths `gateReads` names there, so a
-head that changes neither asks for the build the head before it
+The suites are built as `merge-gate-holds` from this folder,
+`nix/counts.sh` and `nix/pages.sh` alone, the paths `gateReads` names
+there, so a head that changes none of them asks for the build the head before it
 did and nix keeps its pass: the suites are the longest thing a
 merge waits for. A suite that comes to read a file outside those
 fails in that build until its path is named there. What the gate's
@@ -1002,8 +1009,9 @@ a head reads as adding each line main dropped since it was cut, in
 files it never touched, and is replayed onto main for a refusal no
 gate would make. The script says a line for each long file that
 grew, its lines at that commit before and in the checkout after. It
-refuses a row raised in a list that only shrinks and a comment that
-names a day, in the rule's words, and says a count's rise it leaves
+refuses a row raised in a list that only shrinks, a comment that
+names a day and a page's time word or line of prose past 72
+characters, in the rule's words, and says a count's rise it leaves
 to the gate, where the head brings a reader of its own. Its yes is
 none of the gate's: a file main and the head both moved is judged
 only where `merge-net ready` asks the gate of the commit the head
