@@ -26,7 +26,9 @@
 //! machine for minutes, and a lender restarting is waited for too. Each
 //! wait says how long it may last. With no lender running, none being
 //! made, or none reached, it builds nothing and says so, unless `--here`
-//! asks it to build here.
+//! asks it to build here. On a machine that holds sessions `--here`
+//! builds only while its load is under half its processors, and
+//! otherwise nothing, saying where the build goes (`changed/sessions.rs`).
 //!
 //! `--apply` builds a Nix function applied to the one attribute, and
 //! `--out` copies its output back into a folder, as a VM test's pictures.
@@ -1479,8 +1481,7 @@ pub fn foreign(
 /// `--here`, and otherwise refused with the ways it could go.
 fn stays(asked: &Asked, nix: &str, why: &str) -> Ran {
     if asked.here.unsent {
-        eprintln!("nix-offload: {why}, so this builds here");
-        return here(asked, nix);
+        return here_beside(asked, nix, why);
     }
     eprintln!(
         "nix-offload: {why}, so no builder can build it; evaluate it here and give its \
@@ -2839,8 +2840,7 @@ pub const UNSENT: i32 = 75;
 /// loop that did asked 40 times in 12 minutes on 3 November.
 fn unsent(asked: &Asked, nix: &str, why: &str) -> Ran {
     if asked.here.unsent {
-        eprintln!("nix-offload: {why}, so this builds here");
-        return here(asked, nix);
+        return here_beside(asked, nix, why);
     }
     eprintln!(
         "nix-offload: {why}, so nothing was built; asking again at once finds none either, \
@@ -2926,6 +2926,30 @@ pub fn here_when_idle(
         );
     }
     ran
+}
+
+/// What `--here` asked for, built here for `why`, as [`here`] builds it,
+/// unless this machine holds sessions and is too busy to build beside
+/// them (`changed/sessions.rs`): then nothing is built, the build is
+/// told the machine, its load and where it goes, and it ends as one no
+/// builder took, to be asked again. The load is read here, as the
+/// build would start, and not when the run began: a run may wait an
+/// hour for a builder first.
+fn here_beside(asked: &Asked, nix: &str, why: &str) -> Ran {
+    match crate::changed::sessions::beside() {
+        None => eprintln!("nix-offload: {why}, so this builds here"),
+        Some(Ok(room)) => eprintln!("nix-offload: {why}, and {room}"),
+        Some(Err(full)) => {
+            eprintln!("nix-offload: {full}");
+            return Ran {
+                on: None,
+                status: UNSENT,
+                sent: None,
+                reached: false,
+            };
+        }
+    }
+    here(asked, nix)
 }
 
 fn here(asked: &Asked, nix: &str) -> Ran {

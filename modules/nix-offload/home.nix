@@ -686,10 +686,11 @@ in
               default = "";
               example = "push its commit and ask the machines kept for runs";
               description = ''
-                What a run turned away is told to do instead, which the machine
-                names since no code knows where else its runs go: a clause that
-                stands alone, said last. Empty tells it to push its commit and run
-                it on a machine that holds none.
+                What a run turned away is told to do instead, and a build not
+                made for the machine's load, which the machine names since no
+                code knows where else its runs go: a clause that stands alone,
+                said last. Empty tells it to push its commit and run it on a
+                machine that holds none.
               '';
             };
           };
@@ -707,7 +708,11 @@ in
         `changed-checks --here` evaluates nothing there either. A pass kept
         for the commit is still said again. A machine that sends its runs
         away sends them as ever: there `--here` is refused all the same, and
-        a run no builder took is told what `says`. Null leaves the machine
+        a run no builder took is told what `says`. A build that would run
+        on the machine, asked `--here` or given it by `buildsItself`, runs
+        only while the load over the last minute is under half the
+        processors online, and otherwise builds nothing, ends 75 and is
+        told the load and what `says`. Null leaves the machine
         one whose changed-checks runs evaluate beside whatever it holds, four
         at once: on 18 December 2026 two of them took a machine holding 74
         sessions to a load of 99.5, at 15.8 and 19.9 processors.

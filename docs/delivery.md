@@ -269,8 +269,15 @@ filled them was runs that told nobody anything new.
   while the machine holds them, whether or not it builds for itself. The
   file binds a session that goes by it, and is no fence against one that
   doesn't: the config folder is the account's own to name. What it asks
-  of `there --run`, and of `nix-offload there` to build, still runs on
-  it, and six things there are not as elsewhere:
+  of `there --run` still runs on it. A build that would run on it,
+  asked `--here` or given it by a machine that builds for itself, runs
+  only while the machine's load over the last minute is under half the
+  processors it has online, read as the build would start: at or over
+  half, or where the load can't be read, nothing is built and it ends
+  75, told the machine, its load and, last, what `says`. A build begun
+  is never ended for the load, `--here-when-idle` reads the machine's
+  pressure as before, and a build sent to a builder is asked nothing.
+  Six things there are not as elsewhere:
   `merge-net needs` can't compare, so until a pass for the head is laid
   there it names every VM test the change's areas name, where `merge-net
   needs --touched` evaluates nothing; the run `merge-net ready` starts
