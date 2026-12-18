@@ -92,6 +92,7 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use crate::link::Frame;
+use crate::link::sending::let_go::LetGo;
 use crate::link::share_pace::{self, Pace};
 
 /// How many files asked of an end it keeps still to read. An end keeps a
@@ -130,7 +131,7 @@ const MOST_ASKED_BYTES: usize = 16 * 1024 * 1024;
 /// ([`share_pace`]). An ask let go inside it goes unsaid and is
 /// counted, and the next line says how many did; where no ask is let
 /// go once it has passed, those are never said.
-const LET_GO_SAID_APART: Duration = Duration::from_secs(15 * 60);
+pub(in crate::link) const LET_GO_SAID_APART: Duration = Duration::from_secs(15 * 60);
 
 /// How long the pace is waited on to say how long a file's bytes wait:
 /// a second past what an ask after the person may be out
@@ -214,41 +215,6 @@ pub(super) struct Outbox {
     /// as the frame was made, so what it waited here is taken off
     /// as it goes ([`Self::as_it_goes`]).
     waited_since: HashMap<u64, Instant>,
-}
-
-/// A line for asks let go while the asks kept are full: said as one is
-/// let go, no sooner than [`LET_GO_SAID_APART`] after it was last said,
-/// whether or not the asks kept were read in between. An end that asks
-/// as fast as this one reads never has them all read, and its asks are
-/// let go for as long as it does.
-#[derive(Default)]
-struct LetGo {
-    /// When it was last said.
-    said: Option<Instant>,
-    /// How many asks were let go unsaid since.
-    unsaid: u64,
-}
-
-impl LetGo {
-    /// What an ask let go now has said of those let go unsaid since the
-    /// line before, where it is said, which this takes it to be; none
-    /// where it goes unsaid, which this counts.
-    fn says(&mut self) -> Option<String> {
-        let now = Instant::now();
-        if self
-            .said
-            .is_some_and(|said| now.saturating_duration_since(said) < LET_GO_SAID_APART)
-        {
-            self.unsaid = self.unsaid.saturating_add(1);
-            return None;
-        }
-        self.said = Some(now);
-        Some(match std::mem::take(&mut self.unsaid) {
-            0 => String::new(),
-            1 => "; 1 ask was let go unsaid since this was last said".to_owned(),
-            unsaid => format!("; {unsaid} asks were let go unsaid since this was last said"),
-        })
-    }
 }
 
 /// An ask of the pace how long a file's bytes wait, made away from the
