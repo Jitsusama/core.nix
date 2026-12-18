@@ -9,6 +9,8 @@
 //! would vouch for the same bytes put back under the same name.
 
 use std::path::Path;
+use std::time::Duration;
+use std::{fs, io};
 
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -56,6 +58,48 @@ fn begun_again(shared: &Shared<Memory>) -> Shared<Memory> {
 fn kept_under(mut shared: Shared<Memory>, dir: &Path) -> Shared<Memory> {
     shared.carries = dir.join("carries.jsonl");
     begun_again(&shared)
+}
+
+/// Has no write of the marks' file under `dir` end well from here
+/// on: a folder stands where each write makes the file anew.
+async fn unwritable(dir: &Path) {
+    let laying = dir.join("marks-work.laying");
+    loop {
+        match fs::create_dir(&laying) {
+            Ok(()) => return,
+            // A write of the node's own is making the file there now.
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            Err(error) => panic!("a folder stands in the way of the next write: {error}"),
+        }
+    }
+}
+
+// A steer sent on has crossed, whatever the node can write after. So
+// its mark is spent in the node's memory though the spending can't
+// be kept: one left standing would vouch for the same bytes put back
+// under that name, again and again, for as long as no write ended
+// well.
+#[tokio::test]
+async fn a_steer_sent_on_is_marked_no_more_though_its_spending_cant_be_written() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = kept_under(parked_and_claimed(dir.path()).await, dir.path());
+    let landing = lands_on_tern(&shared, dir.path()).await;
+    let sent = lies_marked(&shared, "carry on");
+    unwritable(dir.path()).await;
+
+    shared.claim_ended(&carried(), None).await;
+
+    assert_eq!(
+        steers_in(&landing),
+        [json!({"text": "carry on", "from": "person"})],
+        "tern's end wrote the person's words"
+    );
+    assert!(
+        !marked(&shared, &sent),
+        "wanted the mark gone from the node that sent the steer on, whatever it could write"
+    );
 }
 
 // A node begins again several times a day, and reads then the marks
