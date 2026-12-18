@@ -38,6 +38,9 @@
  * would pack to the bytes the share already sent, and its archive
  * would never cross. The price is that such a scratch crosses whole
  * each time, and is laid again against files that already stand.
+ * Its done file says the stamp, so the machine it lands on takes a
+ * file under the archive's name for this packing's only where its
+ * first header carries it (archive-stands.ts).
  * An archive that holds no entry has no header to carry one, and is
  * the same two blocks of nothing each time: a scratch of which
  * nothing goes and something stays still waits, where it lands a
@@ -133,6 +136,14 @@ export interface ScratchPacked extends StayedSaid, StayedWeighed {
 	/** How many files it holds, and their bytes. */
 	readonly files: number;
 	readonly bytes: number;
+	/**
+	 * What this packing wrote into the archive's first header that no
+	 * other packing does; left out where the archive holds no entry.
+	 * It is no time and not in the shape of the done file's own
+	 * `stamp`: a reader holds it against the archive's first header
+	 * and reads nothing else from it.
+	 */
+	readonly stamp?: string;
 }
 
 /** What packing a scratch needs, and what the machine it goes to lays. */
@@ -642,20 +653,22 @@ const AS_A_DONE_FILE = 0o666;
  * Writes `going` as the archive at `file`, which must not stand yet,
  * naming in `stayed` each file that can't be read, outgrew a bound or
  * lies elsewhere since it was walked; answers the files written and
- * their bytes.
+ * their bytes, and the stamp its first header carries where it
+ * wrote one.
  */
 async function written(
 	file: string,
 	going: readonly Going[],
 	stayed: Stayed[],
 	held: Holding,
-): Promise<{ readonly files: number; readonly bytes: number }> {
+): Promise<Pick<ScratchPacked, "files" | "bytes" | "stamp">> {
 	const { bounds } = held;
 	const archive = await open(file, "wx", AS_A_DONE_FILE);
 	let files = 0;
 	let bytes = 0;
 	let size = 2 * BLOCK;
-	let stamp = stampOfPacking();
+	const stamp = stampOfPacking();
+	let stamped = false;
 	try {
 		for (const one of going) {
 			const read = one.folder
@@ -666,15 +679,17 @@ async function written(
 				continue;
 			}
 			const takes = BLOCK + read.length + paddingAfter(read.length);
-			const header = headerOf({ ...one, size: read.length }, stamp);
+			const header = headerOf(
+				{ ...one, size: read.length },
+				stamped ? "" : stamp,
+			);
 			if (header === undefined || size + takes > bounds.archiveBytes) {
 				const why = WHY.pastBytes(bounds);
 				stayed.push({ path: saidAt(one), why, ...sizeOf(one) });
 				continue;
 			}
 			await archive.write(header);
-			stamp = "";
-			stamp = "";
+			stamped = true;
 			if (one.folder) {
 				size += takes;
 				continue;
@@ -689,7 +704,7 @@ async function written(
 	} finally {
 		await archive.close();
 	}
-	return { files, bytes };
+	return { files, bytes, ...(stamped && { stamp }) };
 }
 
 /**

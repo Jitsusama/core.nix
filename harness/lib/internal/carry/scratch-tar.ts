@@ -20,7 +20,9 @@
  * its scratch, as one without: the files of a scratch that didn't
  * change pack to the same blocks, and the stamp is all that makes
  * one carry's archive other bytes than the last one's. A person who
- * lists the archive reads it as the owner of its first entry.
+ * lists the archive reads it as the owner of its first entry. What
+ * asks whether a file is the archive its done file names reads it
+ * back ({@link stampIn}, archive-stands.ts).
  */
 
 /** The bytes of one block: a header is one, and a file is padded to them. */
@@ -94,6 +96,21 @@ export function headerOf(entry: TarEntry, stamp = ""): Buffer | undefined {
 	block.write(stamp, OWNER_NAME.at, OWNER_NAME.bytes - 1, "latin1");
 	block.write(sumText(sumOf(block)), SUM.at, "latin1");
 	return block;
+}
+
+/**
+ * The stamp the header `block` carries, as {@link headerOf} wrote
+ * one: none where it carries none, as every header but an archive's
+ * first does and each an older harness wrote. Nothing where `block`
+ * is no header in this form, so nothing is known of a stamp.
+ */
+export function stampIn(block: Buffer): string | undefined {
+	if (block.length < BLOCK) return undefined;
+	const magic = block.toString("latin1", MAGIC.at, MAGIC.at + 5);
+	if (magic !== MAGIC.text.slice(0, 5)) return undefined;
+	const field = block.subarray(OWNER_NAME.at, OWNER_NAME.at + OWNER_NAME.bytes);
+	const end = field.indexOf(0);
+	return field.toString("latin1", 0, end === -1 ? field.length : end);
 }
 
 /** Whether `path` fits a header, as {@link headerOf} would write it. */

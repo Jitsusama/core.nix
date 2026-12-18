@@ -91,11 +91,10 @@
  */
 
 import { execFile } from "node:child_process";
-import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { count as counted } from "../../ui/count.ts";
 import { isRecord } from "../record.ts";
-import { awaitedSaid } from "./archive-stands.ts";
+import { archiveLanded, awaitedSaid } from "./archive-stands.ts";
 import { type Arrived, newestArrival } from "./arrival-from.ts";
 import { carryOf } from "./arrival-holds.ts";
 import { CLOCKS_DIFFER_MS, sayArrivalHome } from "./arrival-home.ts";
@@ -282,21 +281,13 @@ const landingOf = (awaited: Awaited) => ({
  * Whether the archive `awaited` names has landed, as far as can be
  * told, or every part it names that is still to lay: an archive by
  * a file of the very size its done file gives it, where it gives
- * one, since a file of fewer bytes is part of it and one of more is
- * an earlier carry's, kept under its name (archive-stands.ts).
+ * one, that no other packing wrote (archive-stands.ts).
  */
 export function landed(awaited: Awaited): boolean {
 	if (awaited.parts !== undefined) {
 		return partsStand(awaited.parts, landingOf(awaited));
 	}
-	if (awaited.placed) return true;
-	try {
-		const stood = lstatSync(awaited.archive);
-		return awaited.bytes === undefined || stood.size === awaited.bytes;
-	} catch {
-		// Not there yet, or not to be looked at: either way not landed.
-		return false;
-	}
+	return awaited.placed || archiveLanded(awaited.archive, awaited.handover);
 }
 
 /** What a late reading writes of itself in an arrival's record. */
@@ -440,7 +431,7 @@ export function laysLate(at: {
 	if (awaited === undefined) return undefined;
 	const late = layLanded(awaited, session, at);
 	if (late) return { did: "read", late };
-	const stands = awaitedSaid(awaited.archive, awaited.bytes);
+	const stands = awaitedSaid(awaited.archive, awaited.handover);
 	return { did: "awaits", ...(stands === undefined ? {} : { stands }) };
 }
 
