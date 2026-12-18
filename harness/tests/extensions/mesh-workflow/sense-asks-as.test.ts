@@ -113,7 +113,6 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 		"changes/HOST/OWNER/NAME",
 		"changes/HOST/OWNER/NAME/12 on=checks,state checks=passing,failing",
 		"changes/HOST/OWNER/NAME/12 on=state,queue",
-		"changes/delta/shop/world/NUMBER",
 		"slack/WORKSPACE/channels/CHANNEL/THREAD",
 		"slack/WORKSPACE/channels/CHANNEL",
 		"slack/WORKSPACE/mentions/USER",
@@ -135,6 +134,9 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 		"calls/WORD/calls/STAMP",
 	]);
 	expect(lines.map(senseRefusal)).toEqual(lines.map(() => undefined));
+	expect(words, "how a World change fills the unit").toContain(
+		"`delta` for World, where OWNER is `shop` and NAME is `world`.",
+	);
 	expect(words).toMatch(
 		/Slack's fields: latest \(.*\), replies \(.*\), where \(/,
 	);

@@ -77,7 +77,7 @@ describe("saying and dropping what a cell wants word of", () => {
 		expect(said).toMatch(/^⊘ Not taken: the node refused /);
 		expect(said).toContain(why);
 		expect(said, "how a change's unit is spelt").toContain(
-			"changes/delta/shop/world/NUMBER",
+			"a World one with HOST delta, OWNER shop and NAME world",
 		);
 		expect(peer.senses, "lowered again").toEqual([]);
 		expect(waited()).toEqual([["wait", 45, 0]]);
