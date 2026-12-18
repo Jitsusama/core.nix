@@ -61,11 +61,6 @@
  * session, and the seal counts in its Journey line the items among
  * them neither ticked nor still open ({@link rewordedAtSeal}).
  *
- * A plan that is sporulated or aborted leaves no item open, and a
- * conclude refused for a live plan's items names the first to its
- * session, with the plan and the ways on
- * (lib/internal/quest/documents/plan-open-named.ts).
- *
  * What can't be read is not known, and not known is open: a README,
  * a primary plan, a folder of quests, a record of what it proposed
  * or a record of what waits on them that is there and can't be read
@@ -159,8 +154,8 @@ import {
 } from "../../../lib/guardian/wanted.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { planOpenNamed } from "../../../lib/internal/quest/documents/plan-at-close.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
-import { planOpenNamed } from "../../../lib/internal/quest/documents/plan-open-named.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { type Wants, wantsShown } from "../../../lib/internal/session/wants.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
@@ -179,7 +174,11 @@ import {
 	unreadSaid,
 	unsaidSaid,
 } from "../../../lib/mesh/looks/undelivered.ts";
-import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
+import {
+	openOnQuest,
+	questsListed,
+	reachedThem,
+} from "../../../lib/mesh/open-on-quest.ts";
 import { flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { toldTheirs } from "../../../lib/mesh/remains.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
@@ -329,6 +328,7 @@ function openOn(
 	quest: string,
 	whom: string,
 	askedAt: number | undefined,
+	undelivered: Undelivered | undefined,
 ): string[] {
 	const proposed = ownChangesBeside(stateDir("looks"));
 	const { planUnchecked, planUnread, liveChildren, waiting } = openOnQuest(
@@ -339,6 +339,7 @@ function openOn(
 			waiting: waitingFolder(),
 		},
 		quest,
+		undelivered,
 	);
 	const left = openLeftSince(proposed, quest, askedAt);
 	const open: string[] = [];
@@ -635,7 +636,10 @@ export function sealHeld(
 	const told = here ? toldTheirs(flowFolder(), here, quest) : undefined;
 	const beside = (whom: string) =>
 		action === "conclude"
-			? [...openOn(state, quest, whom, askedAt), ...sayOpen(told, whom)]
+			? [
+					...openOn(state, quest, whom, askedAt, undelivered),
+					...sayOpen(told, whom),
+				]
 			: [];
 	const open = (whom: string) => [...beside(whom), ...notOnSaid(notOn)];
 	// Read once: whether anything is open beside what it merged that is
@@ -740,9 +744,10 @@ export function sealHeld(
 		);
 	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
-	// Said to the session alone, never on their row: which item of
-	// which plan is unchecked, and the ways on.
-	const item = action === "conclude" ? planOpenNamed(state.questDir) : "";
+	// Said to the session alone, never on their row: the item and the ways on.
+	const landed = reachedThem(undelivered);
+	const item =
+		action === "conclude" ? planOpenNamed(state.questDir, landed) : "";
 	const itemSaid = item === "" ? "" : ` ${item}`;
 	// Only a call that says why asks for their word: with no reason no
 	// row is raised, and the act is held only where a window stands for

@@ -1,8 +1,8 @@
 /**
  * How much of a quest's primary plan is unchecked, read from its
  * folder: the plan and its tallies where items remain, else nothing.
- * A plan that is ended, sporulated or aborted, leaves nothing: its
- * boxes are no work of its hypha's any more.
+ * A sporulated plan leaves nothing, and an aborted one nothing once
+ * something its hypha delivered has reached the person.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -118,17 +118,35 @@ describe("whether what a quest's primary plan leaves unchecked is known", () => 
 // On 18 December a hypha the person asked to close was held for the
 // one box of a plan already aborted: the placeholder it was made with.
 describe("what an ended primary plan leaves unchecked", () => {
-	it("is known as nothing where the plan is aborted or sporulated, whatever boxes it holds", () => {
+	it("is known as nothing where the plan is sporulated, or aborted and something of its hypha's reached the person", () => {
 		expect([
-			primaryPlanLeftIn(questWithPlanAt("retired", PLACEHOLDER)),
 			primaryPlanLeftIn(questWithPlanAt("concluded", "- [ ] one\n- [x] two\n")),
+			primaryPlanLeftIn(questWithPlanAt("retired", PLACEHOLDER), true),
 		]).toEqual(new Array(2).fill({ known: true, drift: undefined }));
 	});
 
-	it("holds no item, unchecked or ticked, for a seal to weigh", () => {
+	it("is counted, as an aborted plan's, where the plan is aborted and nothing is known to have reached the person", () => {
+		const dir = questWithPlanAt("retired", PLACEHOLDER);
+
+		expect([primaryPlanLeftIn(dir), primaryPlanOpenIn(dir)]).toEqual([
+			{
+				known: true,
+				drift: { planId: PLAN, done: 0, total: 1, aborted: true },
+			},
+			{
+				planId: PLAN,
+				number: "1",
+				words: "_first checklist item_",
+				more: 0,
+				aborted: true,
+			},
+		]);
+	});
+
+	it("holds no item, unchecked or ticked, for a seal to weigh as reworded", () => {
 		const dir = questWithPlanAt("retired", "- [ ] one\n- [x] two\n");
 
-		expect([primaryPlanItemsIn(dir), primaryPlanOpenIn(dir)]).toEqual([
+		expect([primaryPlanItemsIn(dir), primaryPlanOpenIn(dir, true)]).toEqual([
 			{ open: [], ticked: [] },
 			undefined,
 		]);
