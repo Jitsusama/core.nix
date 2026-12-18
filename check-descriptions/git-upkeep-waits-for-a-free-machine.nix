@@ -10,5 +10,6 @@
   ends 1 at two asks a wait apart, with none as well, asks again after its wait where one
   doesn't, and runs nothing and exits 75 where one bars every try, can't tell or doesn't
   answer, or where a try, the first among them, comes before it was due or over a wait late by
-  the clock, refusing a wrong call and a bar that isn't a program, on a Mac as on Linux
+  the clock, refusing a wrong call and a bar that isn't a program, on a Mac as on Linux; that it
+  opens the night before it refuses either is held by git-upkeep-says-unkept-nights
 ''

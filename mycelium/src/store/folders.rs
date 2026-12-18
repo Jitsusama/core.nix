@@ -60,6 +60,7 @@ pub(crate) mod plain;
 pub(crate) mod rows;
 pub(crate) mod together;
 
+use moved::{hears, moves};
 use plain::{plain_at, read_plain};
 
 /// A machine's claim, held as a lock on its file and let go when dropped.
@@ -1222,12 +1223,18 @@ impl Folders {
     /// from then on.
     fn turns(&self, closed: bool) {
         let mut patience = self.patience();
-        if patience.closed.replace(closed) == Some(closed) {
+        let was = patience.closed.replace(closed);
+        if was == Some(closed) {
             return;
         }
         patience.unread.clear();
         drop(patience);
         *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
+        // What was kept of the other kind is let go, so the next look
+        // lists the folder: one made by name would hold that file alone.
+        if was.is_some() {
+            self.reading.missed();
+        }
         self.said().clear();
         if closed {
             let alone = self.alone();
@@ -1461,16 +1468,6 @@ impl Folders {
             .min()
             .unwrap_or_else(Instant::now)
             + JUDGED_FOR
-    }
-
-    /// Says the node itself wrote the presence `file`, once the write has
-    /// landed, whether or not it took: no clone reads presence as it stood
-    /// before from here, and a watch that sees the write after finds it
-    /// seen.
-    fn wrote(&self, file: &str) {
-        let stamp = stamp_at(&self.presence().join(file)).ok().flatten();
-        self.reading.saw(file, stamp);
-        self.reading.moved();
     }
 
     /// Whether `owner`'s process lives, judged again only once an end may
@@ -3093,7 +3090,7 @@ impl Folders {
     fn watch(&self) -> io::Result<Box<dyn Send>> {
         let readers = Arc::clone(&self.told);
         let messages = self.messages();
-        let presence = self.presence();
+        let (presence, copies) = (self.presence(), self.copies());
         let leases = self.leases();
         let claims = Arc::clone(&self.claims);
         let listing = Arc::clone(&self.listing);
@@ -3112,7 +3109,7 @@ impl Folders {
         let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
             // Before any change is told, so no link told reads presence,
             // or the leases held, as they stood before it.
-            moves(&reading, &presence, &event);
+            hears(&reading, &presence, &copies, &event);
             moves(&crossing.moved, &leases, &event);
             lists(&listing, &messages, &event);
             let written: Vec<String> = event.as_ref().map_or_else(
@@ -3196,56 +3193,27 @@ impl Folders {
             self.leases(),
             PathBuf::clone(&self.claims),
         ];
-        let new = folders
-            .iter()
+        // With the copies' folder, last, where presence opens closed.
+        let heard = self.copies_to_hear();
+        let new = (folders.iter().chain(&heard))
             .map(|folder| (folder.clone(), RecursiveMode::NonRecursive))
             .collect::<Vec<_>>();
         let answers = crate::watching::watch_all(&mut watcher, &[], &new);
-        if let Some(at) = answers.iter().position(|took| !took) {
+        let heard = answers.get(folders.len()) == Some(&true);
+        if let Some(at) = answers.iter().take(folders.len()).position(|took| !took) {
             return Err(io::Error::other(format!(
                 "{} can't be watched",
                 folders[at].display()
             )));
         }
         // Only now does a reading stand to be kept: this watch tells it
-        // of every change to presence the node doesn't make itself.
-        let watch = (self.reading.watch(), self.leased.watch());
+        // of every change to presence the node doesn't make itself,
+        // and of each to its copies where their folder took the watch.
+        let copies = heard.then(|| self.reading.watch_copies());
+        let watch = (self.reading.watch(), copies, self.leased.watch());
         // In this order, as a tuple drops: the watch stops standing
         // before its watcher goes, so nothing it would see is missed.
         Ok(Box::new((watch, watcher, ends)))
-    }
-}
-
-/// Moves `reading`'s generation where `event` may have changed a record
-/// in `presence`, the folder it reads, presence or the leases: once
-/// however many watches see it, as each record's stamp is new to only
-/// the first. A store's readers share one watch, so two see a change
-/// only while one is let go as the next is made. A failed or overflowing
-/// watch, or one that tells of the folder itself or names nothing, may
-/// have missed one, so moves it outright and has the folder read whole
-/// ([`Shared::missed`]). A stamp given new permissions moves it too, as
-/// a record the store can't read reads as none.
-fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
-    match event {
-        Err(_) => reading.missed(),
-        Ok(event) if event.need_rescan() => reading.missed(),
-        Ok(event) if matches!(event.kind, EventKind::Access(_)) => {}
-        // One that names nothing may be of any file.
-        Ok(event) if event.paths.is_empty() => reading.missed(),
-        Ok(event) => {
-            for path in &event.paths {
-                // Of the folder itself, it may be of any file in it.
-                if path == presence {
-                    reading.missed();
-                }
-                if path.parent() != Some(presence) || !is_record(path) {
-                    continue;
-                }
-                if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
-                    reading.saw(name, stamp_at(path).ok().flatten());
-                }
-            }
-        }
     }
 }
 
@@ -10122,8 +10090,8 @@ mod tests {
         );
     }
 
-    // A session may take away the record a link put, but the room gate asks
-    // the link's mark, which stays.
+    // A session may take away the record a link put, but the worker gate
+    // asks the link's mark, which stays.
     #[test]
     fn a_worker_stays_one_though_its_record_is_removed() {
         // Followup 544(4): a worker by its link's put stays one with its record gone.

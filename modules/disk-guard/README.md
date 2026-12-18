@@ -3982,7 +3982,39 @@ name.
   desktop didn't take, as when the notification server is still starting,
   is told again each step until it is or a newer change takes its
   place, a writer still frozen told before that change, since a
-  freeze is told only at the step that makes it. What stands to be told now, once
+  freeze is told only at the step that makes it. A notice its person
+  put away isn't shown again until the guard has something else to
+  tell: until what it is about changes, or its urgency does. What a
+  notice is about is its summary and what its words ask of them (to
+  delete something, to read the journal, or nothing yet), read off
+  those words, or which freeze it tells, since each freeze is told
+  whatever was put away. On a disk left critically full it came back
+  at each finished pass, with nothing changed but the pass's figures.
+  Everything put away stays so until a notice is withdrawn, through
+  other notices shown since, so a disk that goes between two states
+  brings neither back once each was put away. The guard listens for
+  the notification server's word that a notice closed
+  (`NotificationClosed`, from the server's name alone) and takes it
+  in at each step and all the while a telling waits for its answer,
+  since a connection left with more of them unread than it queues
+  reads no answer either. A close read before the answer to a
+  replacing is of the notice replaced; a notice that lapsed, or that
+  the server closed for another cause, is shown anew at the next
+  telling, and one withdrawn is over, so the same is shown at the
+  next cause. A bus that won't have the guard listen still shows its
+  notices, as before. Known and left: what was put away is kept by
+  the running guard and its connection alone, so a guard started
+  again, or a session bus dialled afresh, shows what stands once
+  more; a critical ask put away stays away however the figures
+  worsen, until what it asks or the band changes; every pass that
+  failed asks one thing, to read the journal, so another failure
+  after one put away isn't shown; a notice left to lapse on a
+  desktop that closes none is replaced in place as before; and a
+  Mac's guard can't hear one put away, so it tells as before. The
+  journal says once, by its summary, that a notice was put away and
+  isn't shown again until there is something else to tell, since a
+  notice that stops coming otherwise reads as a guard that stopped
+  telling. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
   the machine. A notice is plain text on one line: a writer's name
   and a tool's last words are another process's to choose, and a

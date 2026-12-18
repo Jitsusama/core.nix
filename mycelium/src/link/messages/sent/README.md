@@ -11,11 +11,12 @@ back from it, a file for each part of it.
 - `far_has.rs`: the ids a link judges and sends no more, those the
   other end holds and those never this link's to send, and the
   forgetting of those sent over a week before and of those that say
-  no time, which no catch-up reads again. What is kept from the forgetting: an id set aside
-  past its hour, and one heard in the last ten minutes. The week is
-  counted on the link's own clock, what the wall clock read as the
-  link began and how long it has stood, so a wall clock that jumps
-  or is set back while the link stands moves nothing of it.
+  no time, which no catch-up reads again. What is kept from the
+  forgetting: an id set aside past its hour, and one heard in the last
+  ten minutes. The week is counted on the link's own clock, what the
+  wall clock read as the link began and how long it has stood, so a wall
+  clock that jumps or is set back while the link stands moves nothing of
+  it.
 - `got.rs`: a worker's word of the lines it got by other links, and
   the copies the machine that made it holds back for that word. How
   many lines a word names, which end says one and which is heard,

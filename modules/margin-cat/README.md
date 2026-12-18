@@ -175,10 +175,12 @@ wide top the trot ran to 9.2, and there it drops in now.
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.
 
-The bag is a canvas pack, laid wider and taller than a letter (Joel,
-2026-12-16: "the mailbag is smaller than the letters"). Worn, it hangs
-across the puppy's trunk under its back's line, its head, back, tail
-and legs its own (19:24Z: "the bag on his back doesn't look great");
+The bag is one canvas pack, 20 pixels by 12, the same pixels laid and
+worn, wider and taller than a letter (Joel, 2026-12-16: "the mailbag is
+smaller than the letters"; 2026-12-17: "Even his bag changes sizes when
+it is on or off him"). Worn, it rides across the puppy's back, eight
+rows over its back's line and four lapping (2026-12-16 19:24Z: "the bag
+on his back doesn't look great");
 it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
 pile, so no layer changes as it goes by. A letter in its jaws is drawn
@@ -313,7 +315,7 @@ with its bag on; in that turn the ledge is drawn at her seat to be and
 the puppy counted from there with no step of its own, drawn past her
 top's end to the screen's edge (`Follows.heads`), and it sets off after
 her (`Follows.runs`): turned to her first where it faced away, then
-along the tops to the bag's place by her seat, 46 pixels out, where it
+along the tops to the bag's place by her seat, 44 pixels out, where it
 halts with one wag, its hail, and lays the pile out again as ever. It
 jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's

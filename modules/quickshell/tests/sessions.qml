@@ -568,6 +568,7 @@ ShellRoot {
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
         outOfReachAskStands(bells);
+        anAnswerThatReachedNobodyRingsNothing(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -3326,6 +3327,48 @@ ShellRoot {
                 [0, [true], 0, "OUTSHW"], [0, [true], 0, "OUTSHW"],
                 [0, [], 0, "OUTRCH OUTSHW"], [0, [true], 0, "OUTSHW"],
                 [1, [], 1, "OUTSHW"], [false]]), JSON.stringify(stood));
+    }
+
+    // An answer of his that reached nobody is no want: the agents daemon serves it
+    // under a kind of its own (`answer-ungiven`, ruled 2026-12-17) that this watch
+    // never names, and told one all the same, as a daemon that served it to every
+    // watch would, the shell reads nothing of it: no want of its address, nothing
+    // standing, nothing unheard, and no bell, though the want it carries under
+    // `ask` said it rang. Nor of one made wrongly with that want's fields laid
+    // beside its own, which only its kind then tells from a want. So a shell that
+    // knows nothing of the record draws and rings nothing for it.
+    function anAnswerThatReachedNobodyRingsNothing(bells) {
+        const since = "2026-12-15T12:00:00.000Z";
+        const ask = { key: "want:agents:UNGIV1", kind: "want", address: "UNGIV1",
+            title: "Ended", asked: "Which way?", wants: "question", said: "Which way?",
+            whole: "", withheld: false, since: since, known: "UNGIV1 question-1", sum: "aa",
+            rings: true, putOff: false, unheard: true, also: [],
+            answers: { want: `question@${since}`, own: true, choices: [] } };
+        const ruled = { kind: "answer-ungiven",
+            key: `answer-ungiven:agents:UNGIV1:question@${since}:1`, address: "UNGIV1",
+            ask: ask, answeredAt: 1, answerRefused: "its session ended", letGoAt: 2,
+            answerLabel: "North" };
+        const laidBeside = Object.assign({}, ask, ruled,
+            { key: `answer-ungiven:agents:UNGIV2:question@${since}:1`, address: "UNGIV2" });
+        const reads = () => [Object.keys(Sessions.wantRecords).sort().join(" "),
+            Object.keys(Sessions.rings).sort().join(" "),
+            Object.keys(Sessions.asksStanding).sort().join(" "),
+            Sessions.unheardAsks.map(one => one.address).join(" "),
+            Object.keys(Sessions.putOff).sort().join(" "),
+            Object.keys(Sessions.wants).sort().join(" "),
+            Object.keys(Sessions.hushed).sort().join(" "), Sessions.wanting.length, bells()];
+        const before = reads();
+        Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [ruled, laidBeside] }));
+        expect("an answer that reached nobody, told to the bell's watch, is held by it",
+            Sessions.wantsKind.held[ruled.key]?.kind === "answer-ungiven"
+                && Sessions.wantsKind.held[laidBeside.key]?.rings === true,
+            JSON.stringify(Object.keys(Sessions.wantsKind.held)));
+        expect("and is no want to the shell: none of its address, nothing standing or"
+            + " unheard, and no bell",
+            JSON.stringify(reads()) === JSON.stringify(before),
+            JSON.stringify([before, reads()]));
+        Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [],
+            gone: [ruled.key, laidBeside.key] }));
     }
 
     // The daemon's next words have the ask it didn't hear asked again.

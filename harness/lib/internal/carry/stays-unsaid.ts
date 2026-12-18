@@ -168,7 +168,8 @@ export interface Leaving {
 	readonly loose: (folder: string) => Promise<number>;
 	/**
 	 * Its quest and that quest's scratch folder here, where it has one,
-	 * with its temporary folder where that lies apart.
+	 * with its temporary folder where that lies apart, and what the
+	 * machine it goes to lays of a scratch.
 	 */
 	readonly scratch?: ScratchOf | undefined;
 }
@@ -322,6 +323,7 @@ export async function whatStaysUnsaid(
 						leaving.scratch.quest,
 						leaving.trees,
 						leaving.scratch.temp,
+						leaving.scratch,
 					),
 	});
 }

@@ -208,6 +208,42 @@ describe("posting in the person's name on a change", () => {
 	});
 });
 
+describe("an entry that holds only when the person is asked to review", () => {
+	const listed = [{ author: "robin", whenAsked: true as const }];
+
+	it("lets a post go where the change's host says they are asked", async () => {
+		const asked = change("robin", [], { asked: async () => true });
+
+		expect(await postingOn(asked, listed)).toEqual({ may: true });
+	});
+
+	it("holds one where the host says they are not, and says the list is not what to mend", async () => {
+		const unasked = change("robin", [], { asked: async () => false });
+
+		expect(await postingOn(unasked, listed)).toEqual({
+			may: false,
+			why: "robin wrote this change, and their entry in the list of authors whose changes are posted on (review.posting.authors) holds only where the change's host says the person is asked to review it, which it doesn't say of this one, so nothing is posted here: no verdict, finding, reply or reaction. Read it, and write for the person alone: review_draft's render shows a draft as a document.",
+		});
+	});
+
+	it("lets one go by another entry of the same author that holds always", async () => {
+		const unasked = change("robin", ["docs/guide.md"], {
+			asked: async () => false,
+		});
+
+		expect(
+			await postingOn(unasked, [
+				...listed,
+				{ author: "robin", paths: ["docs"] },
+			]),
+		).toEqual({ may: true });
+	});
+
+	it("holds as it did before the key where a caller reads no request of the host", async () => {
+		expect(await postingOn(change("robin"), listed)).toEqual({ may: true });
+	});
+});
+
 describe("a change one of the person's own accounts wrote", () => {
 	const OWN = ["River-Bot", "runtime@agents.example"];
 

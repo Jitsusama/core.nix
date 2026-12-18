@@ -242,7 +242,7 @@ impl AtRest {
     /// isn't dropped under what it carries. A rest was asked on what
     /// a look read, and an ask put to the link after that reading, or
     /// one unanswered longer than a link is watched before it rests,
-    /// as a room's update may be, shows in no reading.
+    /// as an agents' machine's update may be, shows in no reading.
     #[must_use]
     pub fn asked_of(&self, machine: &str) -> Busy {
         *self.of().asking.entry(machine.to_owned()).or_default() += 1;

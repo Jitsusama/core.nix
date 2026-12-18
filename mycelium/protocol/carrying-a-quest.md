@@ -634,8 +634,8 @@ itself gives it (A Carry an Orchestrator Orders, below): where the
 machine held nothing of the quest its mark in `given` is the carry's
 own, as that ask writes it, a gift to read becomes a session marked
 as the person's, and a machine that writes the quest already is left
-as it is. So what the session writes of the quest's record where it landed
-is taken home. A machine's word gives no more than that machine
+as it is. So what the session writes of the quest's record where it
+landed is taken home. A machine's word gives no more than that machine
 holds. The quest is one this node's own marks say the teller was
 given to write, whole or as a session. The teller is one this node's
 own link let in as a worker, and the machine the session went to is
@@ -1944,8 +1944,8 @@ where the order was told is told `ordered-carry-withdrawn` and keeps
 the order no more, and the last line names those told, `{"step":
 "withdrawn", "sessions": [ADDRESS, ...]}`. A session that already
 left goes on, and so does one that took the order up before it read
-the steer: its node carries it on. `--stands` is refused with `--itself` or
-`--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
+the steer: its node carries it on. `--stands` is refused with `--itself`
+or `--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
 `--itself` or `--though-unshown`.
 
 A machine may declare one unit its sessions leave by (`leaves_by`,
@@ -2978,9 +2978,13 @@ carry's hypha it spoke of, the one in its scratch folder and one
 that lies apart from it alike, as `{"path", "did", "bytes",
 "why"}`, `did` being `let go`, `listed` or `stays`, and is left
 out where it spoke of none. `let` is how many trees it let go.
-Each `why` is said with no control character as itself and cut to
-240 characters, and a line of a tree or a folder in words this
-build doesn't read is left out, the log saying how many. Where
+A `did` this build doesn't know, as a `pi-carry` of a later build
+may say, is answered as it was said where it is a word of 64 bytes
+at the most that holds no control character: the tree or folder is
+settled by the time the word is read. Each `why` is said with no
+control character as itself and cut to 240 characters, and a line
+of a tree or a folder this build can't read, or whose `did` is no
+such word, is left out, the log saying how many. Where
 `pi-carry` settled nothing the answer is a refusal that opens with
 the machine and says which: it didn't run, a signal ended it, it
 refused the ask as put, exiting 2 or 64 as one from before `--tree`
@@ -2991,15 +2995,21 @@ way on, where the refusal says one, stands whole before it.
 
 The session's node hands on an answer only where it is a `Settled`
 of 1024 trees and 1024 folders at the most, each path within 4096
-bytes and each `why` within 1024: one that says more is `MACHINE
-answered more than a settling says, past 1024 trees or folders or a
-why past 1024 bytes, so HERE hands none of it on; look at what
-trees stand there before asking again`, and any other answer
-`MACHINE answered what is no settling's answer, so HERE can't say
-what it let go; look at what trees stand there before asking
-again`. A refusal is handed on in the words of the machine or the
-link that refused, with no control character as itself and cut to
-480 characters. A node from before this word answers `Settle` and
+bytes, each `why` within 1024 and each `did` it doesn't know a word
+of 64 bytes at the most, as above. Such a `did` it hands on as it
+was said, so a session whose node is the older reads what a machine
+of a later build did, and no ask that was carried out is refused.
+An answer that says more is `MACHINE answered more than a settling
+says, past 1024 trees or folders or a why past 1024 bytes, so HERE
+hands none of it on; look at what trees stand there before asking
+again`, and any other answer `MACHINE answered what is no
+settling's answer, so HERE can't say what it let go; look at what
+trees stand there before asking again`. KNOWN WRONG: that first
+refusal names neither a path past 4096 bytes nor a `did` that is no
+such word, though it is said of an answer that holds either. A
+refusal is handed on in the words of the machine or the link that
+refused, with no control character as itself and cut to 480
+characters. A node from before this word answers `Settle` and
 `SettleAsked` as it answers any line it can't read.
 
 ### A Machine Easing Itself
@@ -3011,8 +3021,8 @@ realm's balance as `mycelium balance --follow` does and holds what
 is seen in most of the last ten readings. A machine kept lively is
 over there once past its ceiling, as placement judges it, so it
 carries to one with room though its queue names no limit it is past;
-past its ceiling alone, it puts none to sleep. Once its readings have said
-for ten minutes that its machine is over its limits, whether or not
+past its ceiling alone, it puts none to sleep. Once its readings have
+said for ten minutes that its machine is over its limits, whether or not
 another has room, it would put its sessions that wait to sleep where
 they are while it is past its memory limit in eight of the last ten
 readings and in the latest, since a sleep frees memory and needs no

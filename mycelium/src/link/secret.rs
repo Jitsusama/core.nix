@@ -4,11 +4,10 @@
 //!
 //! On the person's own machine a session never reaches a secret: it
 //! asks, he says yes, and the one command he was shown runs with the
-//! value. A room's session asked the same way had its command run at
-//! home, where none of the room's work is. So the value crosses,
-//! once, from the machine that made the room to the room's node,
-//! which runs that command where no session reads the value
-//! ([`super::Frame::Secret`]).
+//! value. An agents' machine's session asked the same way had its command
+//! run at home, where none of that machine's work is. So the value crosses,
+//! once, from the machine that made it to its node, which runs that command
+//! where no session reads the value ([`super::Frame::Secret`]).
 //!
 //! What an end holds it to. No end of this build sends one; an end
 //! says in its hello that it takes one (`secrets`), for the build

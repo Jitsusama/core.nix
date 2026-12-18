@@ -607,36 +607,16 @@ describe("a carry about to go, told of what it names nowhere", () => {
 		expect(await whatStaysUnnamed(walkOf(seat, [taken]))).toBeUndefined();
 	});
 
-	it("tells the session and whoever ordered the carry the same lines, marked as no person's words", async () => {
+	it("tells the session the lines, marked as no person's words", async () => {
 		const seat = folder(made, "seat");
 		const repo = await handMade(join(seat, "notes"));
 		const noted: string[] = [];
-		const ordered: string[] = [];
 
-		await tellOfUnnamed(
-			walkOf(seat),
-			(text) => void noted.push(text),
-			(text) => void ordered.push(text),
-		);
+		await tellOfUnnamed(walkOf(seat), (text) => void noted.push(text));
 
 		expect(noted).toHaveLength(1);
 		expect(noted[0]).toContain(`\n- ${repo}: on work, 1 commit no remote`);
 		expect(isAutomatedText(noted[0] ?? ""), "marked as automated").toBe(true);
-		expect(ordered).toEqual(noted);
-	});
-
-	it("tells whoever ordered it even where the session has no note", async () => {
-		const seat = folder(made, "seat");
-		await handMade(join(seat, "notes"));
-		const ordered: string[] = [];
-
-		await tellOfUnnamed(
-			walkOf(seat),
-			undefined,
-			(text) => void ordered.push(text),
-		);
-
-		expect(ordered).toHaveLength(1);
 	});
 
 	it("walks nothing where it is given no way to say it", async () => {
@@ -670,20 +650,14 @@ describe("a carry about to go, told of what it names nowhere", () => {
 		expect(noted).toEqual([]);
 	});
 
-	it("lets the carry go on where a note throws, and still tells the other", async () => {
+	it("lets the carry go on where a note throws", async () => {
 		const seat = folder(made, "seat");
 		await handMade(join(seat, "notes"));
-		const ordered: string[] = [];
 
 		await expect(
-			tellOfUnnamed(
-				walkOf(seat),
-				() => {
-					throw new Error("the conversation is closed");
-				},
-				(text) => void ordered.push(text),
-			),
+			tellOfUnnamed(walkOf(seat), () => {
+				throw new Error("the conversation is closed");
+			}),
 		).resolves.toBeUndefined();
-		expect(ordered).toHaveLength(1);
 	});
 });

@@ -95,6 +95,10 @@ let
   mayStart = pkgs.callPackage ./package.nix { program = "may-start"; };
   aBuildIsOn = pkgs.callPackage ./package.nix { program = "a-build-is-on"; };
   onceFree = pkgs.callPackage ./package.nix { program = "once-free"; };
+  unkept = pkgs.callPackage ./package.nix { program = "unkept"; };
+  # What says a Mac's unkept nights into its own log, under the job's
+  # name, where health follows a Mac's day.
+  saysUnkept = pkgs.callPackage ./says-unkept.nix { };
   aCallIsOn = pkgs.callPackage ../calls/package.nix { };
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
   named = settings.keep ++ settings.name != [ ];
@@ -242,6 +246,41 @@ in
             StandardOutPath = log;
             StandardErrorPath = log;
           };
+      };
+
+      # Nothing else reads that log, so a job that failed or was barred
+      # night after night would go unsaid: each morning, once the night
+      # is over (its last try starts at 05:49 and runs an hour at most),
+      # the log is read, and the last three nights the job ran with
+      # none finished are said as an error in the Mac's own log, where
+      # health keeps the day. unkept.sh says what counts as a night and why one a sleep
+      # passed by counts for nothing.
+      launchd.agents.git-upkeep-unkept = {
+        enable = true;
+        config = {
+          # Five minutes at most, for a read of seconds: a reader that
+          # hung, as on a pipe laid where the log lies, would keep
+          # launchd from starting the next morning's.
+          ProgramArguments = [
+            "${pkgs.coreutils}/bin/timeout"
+            "--kill-after=30s"
+            "5m"
+            (lib.getExe unkept)
+            "${config.home.homeDirectory}/Library/Logs/git-upkeep.log"
+            "${saysUnkept}/libexec/git-upkeep"
+          ];
+          StartCalendarInterval = [
+            {
+              Hour = 7;
+              Minute = 39;
+            }
+          ];
+          ProcessType = "Background";
+          LowPriorityIO = true;
+          Nice = 19;
+          StandardOutPath = "${config.home.homeDirectory}/Library/Logs/git-upkeep-unkept.log";
+          StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/git-upkeep-unkept.log";
+        };
       };
     })
     (lib.mkIf (isLinux && named) {

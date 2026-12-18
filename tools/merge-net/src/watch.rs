@@ -41,6 +41,7 @@ pub mod built;
 mod folded;
 pub mod over;
 mod settling;
+mod tip;
 mod trailing;
 mod unwatched;
 use settling::Job;
@@ -261,8 +262,9 @@ fn counted(said: Option<&std::ffi::OsStr>) -> (usize, Option<String>) {
 /// until its slowest ends, so searches that start one after another take
 /// `count` or `SEARCHED` where that is less, then half of it, then a
 /// third, each at least `SPLITS`; each
-/// also asks main's newest head beside its first step, as one search
-/// waiting for room does (`ASKS`). A flaky test's listing runs `FAILURES`
+/// also asks main's newest head, before its steps and between them and
+/// counted here as beside one, as one search waiting for room does
+/// (`ASKS`). A flaky test's listing runs `FAILURES`
 /// more, a held test's run and a Mac's comparison one each, and the
 /// tests that run behind their rounds `trailing::AT_ONCE`, which a
 /// round of more tests than `count` has beside it from its start. On
@@ -1213,8 +1215,9 @@ fn blames_none(
 /// merge a search found broke it, none before the search. A round and its
 /// search take hours while merges keep landing: on 5 November both tests
 /// the round at b74ab91b searched for were fixed forward, and the search
-/// held the net nine hours behind main. So it is asked beside a search,
-/// which it then stops, and again before its merge is held and told,
+/// held the net nine hours behind main. So it is asked before a search
+/// and before each of its steps (`tip.rs`), and again here before its
+/// merge is held and told,
 /// which a fix since makes needless. A newest head that builds the test's very
 /// derivation fails it as `head` does, so it isn't run there: on 7 November
 /// two such runs took 28 minutes of a search.
@@ -2545,6 +2548,17 @@ fn search(
     if state.found("fixed-forward", test, head) {
         return Ok(None);
     }
+    // Whether a main after the head mends it is asked before anything
+    // is searched, and again before each step after the first: a search
+    // is worth its builds only while the test is red on the main that
+    // sessions merge onto (`tip.rs`). The ask once went beside the first
+    // step, since on 7 November asking first took 16 minutes, two VM
+    // runs one after the other; the two now go at once, and a first
+    // step run for a test already mended is the dearer of the two.
+    let tip = tip::Tip::new(world, state, (base, head), test);
+    if tip.mended()? {
+        return Ok(None);
+    }
     // A base over a held figure alone, under a head that fails for
     // more, didn't fail as the head does (`over.rs`).
     let crossed = over::crossed_since(state, (base, head), test);
@@ -2558,61 +2572,27 @@ fn search(
     let narrowed = narrowed_at(world, state, head, test);
     let listed = listed_subtests_of(world, test);
     let aimed = crossed.unwrap_or_else(|| aimed_at(state, head, test, &narrowed, &listed));
-    // Whether main's newest head fixed it is asked beside the search's first
-    // step, and the search waits for the answer before its second. On
-    // 7 November asking first took 16 minutes, two VM runs one after the
-    // other, before the search began; a fix forward now costs at most one
-    // step's runs.
-    let (told, answered) = std::sync::mpsc::channel();
-    let answer: Mutex<Option<Result<bool, String>>> = Mutex::new(None);
-    let fixed = || {
-        answer
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get_or_insert_with(|| {
-                answered.recv().unwrap_or_else(|_| {
-                    Err(format!("asking whether {test} was fixed forward failed"))
-                })
-            })
-            .clone()
+    let go_on = || tip.mended() == Ok(false);
+    let bad = if merges.len() == 1 {
+        merges.first().cloned()
+    } else {
+        bisect(world, state, &merges, &narrowed, &aimed, &go_on, splits)
     };
-    let bad = std::thread::scope(|scope| {
-        scope.spawn(|| told.send(fixed_forward(world, state, head, test, None)));
-        if merges.len() == 1 {
-            merges.first().cloned()
-        } else {
-            bisect(
-                world,
-                state,
-                &merges,
-                &narrowed,
-                &aimed,
-                &|| fixed() == Ok(false),
-                splits,
-            )
-        }
-    });
-    if fixed()? {
-        return Ok(None);
-    }
     // The bisect counts the last merge to change the test as failing, run
     // or not, and that is often not the head: on 14 November #4426 was
     // blamed for vm-desktop-launcher-waits-on-joel so, its subtest having
     // passed alone at every merge run and at the head itself, where the
     // merge before it, #4429, had broken the test.
     let (bad, narrowed) = if narrowed != test && bad.is_some() && bad.as_ref() == merges.last() {
-        alone_at_head(
-            world,
-            state,
-            &merges,
-            test,
-            narrowed,
-            &|| fixed() == Ok(false),
-            splits,
-        )
+        alone_at_head(world, state, &merges, test, narrowed, &go_on, splits)
     } else {
         (bad, narrowed)
     };
+    // A step's ask that found it mended ended the search with no merge,
+    // which is no search that couldn't tell.
+    if tip.last()? {
+        return Ok(None);
+    }
     let bad = bad.filter(|commit| !never_built(state, commit, &narrowed));
     let failing = bad.clone().unwrap_or_else(|| head.to_owned());
     let log = state.log(&failing, &narrowed, 2);
@@ -2973,6 +2953,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     mod count_over;
+    mod tip;
 
     /// The exit the stand-in gives for a run stopped before it ended.
     const STALL: i32 = -1;
@@ -3017,10 +2998,6 @@ mod tests {
         /// What every fetch of main fails with, as before the network is
         /// up, so only its head as last fetched is known.
         fetch_fails: Option<String>,
-        /// Whether a run at main's newest head ends only once the search
-        /// has run one at an older merge, or after a while without, when
-        /// it's put in `waited_out`.
-        newest_waits_for_search: bool,
         /// Commits whose each run waits for a second run there to start,
         /// or after a while without, when it's put in `waited_out`.
         pairs: Vec<String>,
@@ -3390,14 +3367,6 @@ mod tests {
                 if self.dropped(commit, check) {
                     return None;
                 }
-            }
-            if self.newest_waits_for_search && commit == self.head {
-                let searched = |built: &mut Vec<(String, String)>| {
-                    !built
-                        .iter()
-                        .any(|(at, _)| self.merges[..self.merges.len() - 1].contains(at))
-                };
-                self.wait_while(searched, check);
             }
             if commit == self.head && self.together_at_newest.iter().any(|one| one == check) {
                 let apart = |built: &mut Vec<(String, String)>| {
@@ -5575,15 +5544,14 @@ mod tests {
     }
 
     #[test]
-    fn whether_main_s_newest_head_fixed_it_is_asked_beside_the_search() {
-        let state = state("forward-beside-search");
+    fn whether_main_s_newest_head_fixed_it_is_asked_before_the_search_builds() {
+        let state = state("forward-before-search");
         state.set_heads("s", "s").unwrap();
         state.begin("h").unwrap();
         let world = Stand {
             head: "n".into(),
             merges: names("m1 m2 h"),
             changed: changed("vm-a"),
-            newest_waits_for_search: true,
             ..Stand::default()
         }
         .exits("h", "vm-a", &[1, 1])
@@ -5594,9 +5562,16 @@ mod tests {
             Round::Failed("h".into())
         );
         assert_eq!(blamed(&state), names("m2"));
+        let built = world.built();
+        let first = |at: &[&str]| {
+            built
+                .iter()
+                .position(|(commit, _)| at.contains(&commit.as_str()))
+        };
         assert!(
-            world.waited_out.lock().unwrap().is_empty(),
-            "the search began while main's newest head was still being tried"
+            first(&["n"]).is_some() && first(&["n"]) < first(&["m1", "m2"]),
+            "the search built at an older merge before main's newest head had answered: \
+             {built:?}"
         );
     }
 
@@ -5739,29 +5714,10 @@ mod tests {
         built.sort();
         assert_eq!(
             built,
-            [
-                ("a", "vm-a"),
-                ("a", "vm-a"),
-                ("b", "vm-a"),
-                ("b", "vm-a"),
-                ("c", "vm-a"),
-                ("c", "vm-a"),
-                ("d", "vm-a"),
-                ("d", "vm-a"),
-                ("e", "vm-a"),
-                ("e", "vm-a"),
-                ("f", "vm-a"),
-                ("f", "vm-a"),
-                ("g", "vm-a"),
-                ("g", "vm-a"),
-                ("h", "vm-a"),
-                ("h", "vm-a"),
-                ("n", "vm-a"),
-                ("n", "vm-a"),
-            ]
-            .map(|(commit, check)| (commit.to_owned(), check.to_owned())),
-            "the search stops after its first step once main's head passes, each of its \
-             commits and main's head run twice at once"
+            [("h", "vm-a"), ("h", "vm-a"), ("n", "vm-a"), ("n", "vm-a")]
+                .map(|(commit, check)| (commit.to_owned(), check.to_owned())),
+            "the search builds at no merge once main's head passes, the head it failed at \
+             and main's head each run twice"
         );
         assert_eq!(
             state.heads(),

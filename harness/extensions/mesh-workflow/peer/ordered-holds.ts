@@ -69,8 +69,7 @@ export interface HoldsAt {
  * The node can't tell by itself, since a hosted conversation's windows
  * join through its host, and what a presence says of its screen can be
  * a minute old. It holds only a carry a node chose: one the session
- * asked of itself, or an orchestrator ordered, is somebody's own asking
- * and goes as it did. Where the host can't say, nothing is held.
+ * asked of itself is its own asking and goes as it did. Where the host can't say, nothing is held.
  */
 const VIEWED =
 	"a window is open on it, and a carry its node chose leaves a conversation the person has open where it is";

@@ -70,6 +70,8 @@ export interface OrderWithdrawn {
 export interface OrderStands {
 	readonly to: string;
 	readonly by: string;
+	/** The session asked it of itself, as its inbox marked it. */
+	readonly itself?: true;
 	readonly until: Date;
 }
 
@@ -268,8 +270,9 @@ export function createOrderStanding(host: OrderedCarryHost): OrderStanding {
 			const one = kept;
 			if (one === undefined || host.session() !== one.session) return undefined;
 			if (!(now() < one.until)) return undefined;
-			const { to, by } = one.ordered;
-			return { to, by, until: new Date(one.until) };
+			const { to, by, itself } = one.ordered;
+			const whose = itself ? { by, itself } : { by };
+			return { to, ...whose, until: new Date(one.until) };
 		},
 		look,
 		withdrawn(off) {

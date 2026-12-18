@@ -515,14 +515,25 @@ leads or says of itself, and a presence that names a hold or an
 orchestrator proves nothing: such a session is refused as `<machine>
 ends <held> for the session that runs in it or the cell that started
 it, and <address> is neither: tell that session to end its own, or
-end the hypha, whose end ends its holds; the person ends it too`. But
+end the hypha, whose end ends its holds; the person ends it too`. A
+hypha's end ends its holds by its sessions' own doing and no node's.
+A session whose hypha has ended ends itself once it is quiet, and one
+parked is woken to do the same, each ending its own hold. So a
+session that is never quiet, one that extends another hypha or none,
+and one whose harness is from before this are ended by no hypha's
+end. But
 for the starts below that
 bring a carried session in or back, or are shaped as one that
 does, the book names as the starter of an agent's start the cell
 it booked as starting it, where it booked one, and names none of
 the person's start; none is taken of a hold here that two sessions
 claim, so no
-cell ends those so. A carry moves a session and starts none. As a
+cell ends those so: the cell the book names is refused as
+`<machine>'s node's book can't say which of the sessions that claim
+<held> <address> started: tell the one that runs in it to end its
+own, or end the hypha, whose end ends its holds; the person ends it
+too`, and the log says who asked and which sessions claim it, the
+first four by id. A carry moves a session and starts none. As a
 node keeps a carry of a session from its machine, the person's or
 one ordered, it keeps on the carry's line, as `starter`, the cell its
 book names as starting the hold of its own that session runs in
@@ -698,9 +709,12 @@ hold's starter, is refused there, and nothing is asked of that
 machine: `<held> is
 held on <machine>, and this node's book doesn't name <address> its
 starter: tell its session to end its own, or end the hypha, whose
-end ends its holds; its starter or the person ends it too`. Where
+end ends its holds; the person ends it too`. They send it to no
+starter: the cell is never told which that is, and one that has
+ended, or whose hold two sessions claim, ends nothing. The log says
+who asked, of which hold and machine. Where
 the book names no starter of it the words say `names no starter of
-it` and end `the person ends it too`; where no presence shows the
+it`; where no presence shows the
 hold they open `This node's book says <held> was started on
 <machine>, and`. An `End` may say `tree`, `handed_back`,
 `pushed`, `clean` or `drop`, as `mycelium holds <id> end --tree`
@@ -712,7 +726,8 @@ as an ask of its own, never as that starter's end, and refused as
 ended, so <held> isn't ended for <ender>: tell its session to end
 its own, or end the hypha, whose end ends its holds; the person
 ends it too`, nothing read of the hold and each of the two it names
-said in eight letters at most. No link carries such an end: one a
+said by its first eight letters at most, then escaped. No link
+carries such an end: one a
 node from before this sends as `{"Orphaned": ...}` is refused by
 the link it reaches, which asks its node nothing
 (`End` of [A Link](a-link.md#a-link)).
@@ -1017,7 +1032,10 @@ see The Worker Socket).
 A program a node started
 runs through the login shell at every start, not only its first, since
 its holder has only the node's environment, where a bare `pi` isn't
-found; the record says the program, not the shell. One that can't
+found; the record says the program, not the shell. Where its node
+began one within a launcher the machine declares, each start runs
+within the launcher declared by then, read as that start begins (The
+Socket). One that can't
 start again stays parked and says why on its terminal, and the next
 wake tries again, with any command named since. A parked program is no
 work: it keeps no machine awake and holds up no handover.

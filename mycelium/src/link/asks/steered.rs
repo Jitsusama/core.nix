@@ -155,11 +155,12 @@ impl<S: Store> End<S> {
             steer,
             checked,
             surface,
+            on,
         } = frame
         else {
             return Ok(());
         };
-        let reply = self.steered(&address, &steer, checked, surface).await;
+        let reply = self.steered(&address, &steer, checked, surface, on).await;
         send(writing, &Frame::Started { ask, reply }).await
     }
 
@@ -183,12 +184,17 @@ impl<S: Store> End<S> {
     /// which no mark was laid is refused and nothing of it written,
     /// since unmarked its session would read a page's words as the
     /// person's own line.
+    ///
+    /// A steer whose frame names the machine its session lives `on`
+    /// is none for this machine: nothing of it is written here and
+    /// it is refused in words (`passed_on.rs`).
     async fn steered(
         &mut self,
         address: &str,
         said: &Value,
         checked: bool,
         surface: Option<String>,
+        on: Option<Value>,
     ) -> Result<Response, String> {
         let here = self.here.clone();
         let makers = self.homed.made && self.proven;
@@ -196,6 +202,9 @@ impl<S: Store> End<S> {
             return Err(format!("{here} carries no steers over this link"));
         }
         let (steer, named) = taken(address, said, Crossed { checked, makers })?;
+        if let Some(on) = on {
+            return Err(self.passes_none_on(&steer, &on));
+        }
         let persons = steer::claims_the_person(said);
         let surface = surface.filter(|word| persons && Sprout::is_a_surface(word));
         let marked = checked && makers && self.marked(&steer, &named, surface.clone()).await;

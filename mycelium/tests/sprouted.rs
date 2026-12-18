@@ -718,8 +718,8 @@ fn a_sessions_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted
     );
     let (ran, _, said) = end(&["3e3e3e3e", "end", "--tree", "clean"]);
     assert!(
-        !ran && said.contains("with no --tree"),
-        "what a tree holds is refused here: {said}"
+        !ran && said.contains("--tree is a word of a node's own socket alone"),
+        "what a tree holds is refused here, and no ended starter is named: {said}"
     );
     let asks: Vec<serde_json::Value> = asked
         .lock()

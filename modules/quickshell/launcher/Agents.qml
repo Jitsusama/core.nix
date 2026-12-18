@@ -47,6 +47,7 @@ import "../SessionTalks.js" as Said
 import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
 import "AnswerIds.js" as AnswerIds
+import "AnswersUngiven.js" as AnswersUngiven
 import "CarryBack.js" as CarryBack
 import "Cloud.js" as Cloud
 import "ForYouAsks.js" as ForYouAsks
@@ -813,6 +814,43 @@ Provider {
             onHeard: () => provider.landedDayMoves += 1
         }
     }
+    // His answers that reached nobody, watched alone. A daemon refuses whole a watch
+    // naming a kind it doesn't know, its rows with it, so named among the rows' kinds
+    // this one emptied Agents before a daemon from before the record (24 of the
+    // desktop's cases, 2026-12-17), as it would after a revert of the daemon's half:
+    // apart, such a daemon refuses this watch and nothing else. Paced as the rows'
+    // watch is while the launcher is shut, since nothing shows a row then, and open
+    // by this source's own following of the launcher (`launcherOpen`), where the
+    // rows' watch still asks `opened`, which reads the launcher's own open and waits
+    // to be moved off it.
+    readonly property var ungivenKind: ungivenLink.item
+    LazyLoader {
+        id: ungivenLink
+        active: !!Quickshell.env("XDG_RUNTIME_DIR")
+
+        Daemon {
+            socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+            kind: [AnswersUngiven.KIND]
+            watching: provider.launcherOpen ? ({ place: "agents" })
+                : ({ place: "agents", every: provider.shutPace })
+            paced: provider.launcher
+            answersWhole: true
+            onHeard: () => provider.ungivenMoves += 1
+            onTold: answer => provider.ungivenTold(answer)
+        }
+    }
+    // That watch refused is said once a hello of its connection, never at each
+    // opening that sends it again (AnswersUngiven.js's refusedOnce): until this a
+    // refused watch said no line at all.
+    property bool ungivenRefusalSaid: false
+    function ungivenTold(answer) {
+        const refused = AnswersUngiven.refusedOnce(answer, ungivenRefusalSaid);
+        ungivenRefusalSaid = refused.said;
+        if (refused.why !== null)
+            console.info("launcher: the agents daemon refused the watch of answers that reached"
+                + " nobody, so none is shown until a daemon that serves them starts: "
+                + Presented.quoted(refused.why));
+    }
 
     function tellSharing() {
         if (rowsKind?.state === "answering")
@@ -880,6 +918,30 @@ Provider {
             }
         }
         placings += 1;
+    }
+
+    // His answers that were let go with no ask left to bear them, as the daemon
+    // serves each beside the wants (kind `answer-ungiven`, a record with no `row`,
+    // so no row of Agents is made of one): what he was asked, by whom, what he
+    // answered and why it reached nobody, the longest let go first
+    // (AnswersUngiven.js). For You lists each to read (Now.qml's ungivenRow); it
+    // asks nothing of him, so the watch that holds it is its own (ungivenKind),
+    // and never the bell's (Sessions.qml).
+    property int ungivenMoves: 0
+    readonly property var answersUngiven: {
+        void ungivenMoves;
+        return AnswersUngiven.listed(ungivenKind?.held ?? {});
+    }
+    // Asks the daemon to clear those of `keys`, each a record's key whole, as he has
+    // read them: `then` hears its answer, how many it read or why not, or null where
+    // no daemon was there to ask. A key it cleared is served no more, so its row
+    // goes as the watch tells it.
+    function clearUngiven(keys, then) {
+        if (!ungivenKind) {
+            then(null);
+            return;
+        }
+        ungivenKind.ask({ ask: "answer-ungiven-read", keys: keys }, then);
     }
 
     // The session a row is of, by its address, running or parked.
@@ -2573,6 +2635,8 @@ Provider {
     // it came of a line said there; left out, it is the launcher's own. `under` is
     // the id the void's program minted for the hypha of a cell that line starts
     // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
+    // Gives what it did, for a caller that must say so itself (startAgain): "asked",
+    // or which of its refusals it came to.
     function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
         const words = Words.of("agents:start-new-work").said ?? {};
@@ -2585,7 +2649,7 @@ Provider {
             // The walk is told, and it isn't Joel's, so only the journal
             // says it: a notice would let any program put one on his screen.
             console.info(`launcher: new work wasn't started: ${words.outside}`);
-            return;
+            return "outside";
         }
         const pressed = Date.now();
         // The same row's Return again while its own start is under way,
@@ -2600,7 +2664,7 @@ Provider {
         if (same !== null) {
             sproutHeardAgain(same);
             console.info("launcher: new work's Return was heard again while it starts");
-            return;
+            return "heard";
         }
         if (sprouting !== "") {
             // The start still asked says on as it comes up, over the busy words its
@@ -2611,7 +2675,7 @@ Provider {
             sproutSays(key, words.busy, "pending");
             sproutReaches({ started: false, why: words.busy });
             sproutEnded(pressed, { why: words.busy });
-            return;
+            return "busy";
         }
         // A walk's Return, refused above, stamps nothing, so no walk from
         // outside quiets a start still coming up. A link offer, which any
@@ -2627,7 +2691,7 @@ Provider {
                 again.answered ? "done" : "pending");
             console.info("launcher: new work wasn't started again: the same words were "
                 + `asked at ${StartSaid.clock(again)}`);
-            return;
+            return "again";
         }
         // A Return to the cloud with none offered asks again first
         // (Cloud.asksNow), in case what held them passed, and is then
@@ -2650,7 +2714,7 @@ Provider {
             sproutSays(key, why);
             sproutReaches({ started: false, why: why });
             sproutEnded(pressed, { why: why });
-            return;
+            return "refused";
         }
         sprouting = key;
         sproutSince = Date.now();
@@ -2676,6 +2740,9 @@ Provider {
         const token = Sprouting.token(Date.now(), Math.random());
         sproutTokens[token] = "asking";
         sproutToken = token;
+        // Kept until it's seen through (StartsLeft.js); the talk line says its own.
+        if (door !== "line")
+            startsLeft.asked({ asked: pressed, token, key, words: said, folder, on: elsewhere });
         const heard = answer => {
             // Dropped with the daemon as it asked: the daemon kept the start before it
             // asked the node, so the record it serves again is the answer (sproutsKept),
@@ -2711,6 +2778,7 @@ Provider {
                 heard);
         else
             sprouted(Sprouting.ended(null, sproutWords()));
+        return "asked";
     }
     // No answer at all is none (Sprouting.PATIENCE_MS).
     Timer {
@@ -2805,8 +2873,16 @@ Provider {
         });
         still.forEach(one => {
             const how = Sprouting.ended(one.ended, sproutWords());
+            // One this shell's file holds, asked by the shell before it, ends as its own
+            // does: by its act and his Return, so its end is journalled and For You holds it.
+            const mine = startsLeft.startBy(one.token);
             sproutReaches(how);
-            watchFor(how, { key: `start:${one.token}` });
+            if (mine !== null) {
+                sproutEnded(mine.asked, Openings.endOf(how, false));
+                startsLeft.answered(mine.asked, how, Sprouting.told(how, sproutWords()));
+            }
+            watchFor(how, mine === null ? { key: `start:${one.token}` }
+                : { key: mine.key, asked: mine.asked });
         });
         if (still.length > 0)
             openSprouted();
@@ -2833,6 +2909,7 @@ Provider {
         sproutEnded(act.asked, Openings.endOf(how, false));
         if (how.unanswered === true)
             return;
+        startsLeft.answered(act.asked, how, Sprouting.told(how, sproutWords()));
         if (Openings.saysOnAct(sproutPressed, act.key, act.asked))
             sproutSays(act.key, Sprouting.told(Openings.promised(how, { keys: -1 }),
                 sproutWords()), how.started ? "done" : "failed");
@@ -2893,6 +2970,7 @@ Provider {
         sproutSays(key, text, how.started ? how.held !== "" ? "running" : "done" : "failed");
         // Told Joel before the daemon is told it's told, so it's kept until he is.
         sproutReaches(how, where ? text : null);
+        startsLeft.answered(sproutGiven.at, how, where ? "" : text);
         sproutEnded(sproutGiven.at, Openings.endOf(how, where || mayYet));
         sproutsKept(rowsKind?.held ?? {});
         Report.say(how.started ? `sprouted new work on ${how.machine}`
@@ -3162,8 +3240,10 @@ Provider {
             sproutsMade = StartSaid.forgot(sproutsMade, one);
         });
         const told = late.concat(stood.gone.map(one => ({ one, text: said(one, "lost") })));
-        told.slice(late.length).forEach(lost => sproutStood(lost.one.key,
-            { started: false, why: lost.text, held: lost.one.held }));
+        told.slice(late.length).forEach(lost => {
+            sproutStood(lost.one.key, { started: false, why: lost.text, held: lost.one.held });
+            startsLeft.answered(lost.one.asked, { lost: true }, lost.text);
+        });
         stood.up.forEach(one => openOne(one));
         const where = Openings.toldWhere(told,
             one => Sprouting.waitsOn(launcher, one.key, one.keys, one.letters));
@@ -3205,6 +3285,7 @@ Provider {
         // Its window, or its up word, answers the foot's "still coming up"
         // of it, so neither says it beside them nor notices it at the shut.
         takeBack(one);
+        startsLeft.ended(one.asked);
         // Its session's address only with reports on, as main said it.
         Report.say(`new work held ${one.held} is session ${one.session.address}`);
         sproutStood(one.key, { started: true, up: true, address: one.session.address,
@@ -3216,7 +3297,7 @@ Provider {
             console.info(`launcher: new work held ${heldSaid(one)} is up${late}; left for Go To`);
             upNoticed(one.session.address, said(one, Openings.upWord(one)));
             startsLeft.left({ address: one.session.address, title: footName(one.session),
-                machine: one.machine, at: Date.now() }, sessionsHere());
+                machine: one.machine, at: Date.now(), far: one.session.here === false });
             ended(Openings.SAID);
             return;
         }
@@ -3249,53 +3330,38 @@ Provider {
             console.info(`launcher: new work ${address} wasn't gone to: `
                 + Presented.quoted(String(went.said)));
     }
-    // The cells he started and left before they stood (openOne), each a thing For
-    // You holds until he's been to it, among what's To Look At: where no card is
-    // drawn its notice is only counted, then kept in History with no Go To, so it
-    // opened from Agents alone (StartsLeft.js). It asks nothing of him, so it rings
-    // nothing and Needs You never counts it (Y2YBTS and A1OT7J, 2026-12-16).
+    // The starts he gave, each kept until it's seen through, and the rows For You
+    // holds of them: a cell he left before it stood (openOne) and a start that
+    // failed (StartsLeft.qml). One still coming up as the shell before this one
+    // stopped is watched on, so it's told as it stands or is lost.
     StartsLeft {
         id: startsLeft
+
+        agents: provider
     }
-    // The addresses of the sessions here, as a start left is judged still to stand.
-    function sessionsHere() {
-        return Sessions.running.concat(Sessions.parked).map(session => session.address);
-    }
-    // One of them as For You lists it: by its address and what it's for, as its
-    // notice said it, where it runs at its side, and Return goes to its cell as its
-    // own row's Go To does (goToFor), which is his visit, so it leaves as he goes.
-    // What it was named as it came up is kept: read live, every session's move
-    // would make For You's rows again while one stood.
-    function leftRow(one) {
-        const goes = thing({
-            key: "verb:agent:switch",
-            verb: Words.verb("verb:agent:switch"),
-            name: Words.name("verb:agent:switch"),
-            glyph: Words.glyph("verb:agent:switch"),
-            hue: "action",
-            later: true,
-            run: () => provider.goToLeft(one.address)
-        });
-        return member({
-            thing: true,
-            key: `on:waiting:started:${one.address}`,
-            name: Openings.cellSaid(one.address, one.title),
-            glyph: Theme.glyph.agent,
-            hue: "action",
-            side: one.machine,
-            forYou: { kind: "look", source: "sessions" },
-            returns: goes,
-            verbs: () => [goes]
-        });
-    }
-    // Goes to the cell at `address`. One that has ended since is said gone, as a Go
-    // To that finds nobody is (Launcher.qml's toldGone), and held no more: a press
-    // must never do nothing, nor the same nothing twice.
-    function goToLeft(address) {
-        if (provider.goToFor(address) !== null)
-            return;
-        provider.launcher?.toldGone?.();
-        startsLeft.visited(address);
+    // Starts `one` again, a start that failed, from its row in For You (StartsLeft.qml's
+    // failedRow): forgotten as made unless it may have started (StartsLeft.forgets), so
+    // his Return there starts it rather than says when it was asked, and its keys spent,
+    // since he waits on no act of it and its cell may open no window under him. Asked,
+    // the row leaves and the foot says so. Not asked, it's made again as it was, so the
+    // same words on the act still say when they were asked; a refusal is told as any
+    // start's is and the row stays, and what only its act would say, the foot says
+    // (StartsLeft.again).
+    function startAgain(one) {
+        const made = sproutsMade;
+        if (StartsLeft.forgets(one))
+            sproutsMade = StartSaid.forgot(sproutsMade, one);
+        const did = sprout(one.key, one.words, one.folder, one.on);
+        const does = StartsLeft.again(did);
+        if (did === "asked")
+            sproutGiven = Openings.spent(sproutGiven);
+        else if (StartsLeft.forgets(one))
+            sproutsMade = made;
+        if (does.leaves)
+            startsLeft.ended(one.asked);
+        if (does.says)
+            provider.launcher?.tellOnOpen([[Words.name("agents:start-new-work"),
+                sproutSaid[one.key] ?? ""]], true);
     }
     Component {
         id: upNotice
@@ -3312,7 +3378,7 @@ Provider {
                 Words.name("agents:start-new-work"), Sprouting.noticeBody([body])]
             stdout: SplitParser {
                 onRead: line => {
-                    if (line.trim() === "default")
+                    if (Openings.noticeTaken(line))
                         provider.goToStarted(upTelling.address);
                 }
             }
@@ -3507,11 +3573,9 @@ Provider {
                 provider.startPlacesAsked = false;
                 provider.askOffers();
                 provider.reopenTimed();
-                // A cell he left that has ended since is For You's no more, judged
-                // as he opens the launcher, where he'd meet it, and only once the
-                // sessions are heard: before, none is here, and each would go.
-                if (Sessions.heard)
-                    startsLeft.standingAmong(provider.sessionsHere());
+                // A cell he left that has ended since is For You's no more, and one
+                // out of reach says so (StartsLeft.qml's judged).
+                startsLeft.judged();
             }
             // Shut, no drawer shows, so none is watched.
             if (!provider.launcher.open) {
@@ -4369,11 +4433,8 @@ Provider {
             row: kept(tried.one, { key: `on:waiting:tried:${tried.one.key}`, hue: "muted" }),
             done: { how: String(said.read ?? ""), at: tried.read }
         })));
-        const left = startsLeft.held.map(one => ({
-            row: provider.keptOr(forYouKeeping, `on:waiting:started:${one.address}`,
-                JSON.stringify(one), () => provider.leftRow(one)),
-            thing: { kind: "look", since: one.at }
-        }));
+        const left = startsLeft.rows((key, of, made) => provider.keptOr(forYouKeeping, key,
+            of, made));
         provider.keptOnly(forYouKeeping);
         return given.concat(left);
     }

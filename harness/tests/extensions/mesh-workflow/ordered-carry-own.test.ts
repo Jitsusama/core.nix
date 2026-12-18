@@ -1,10 +1,14 @@
 /**
  * A carry a session asked of itself is said as its own on the machine
  * it leaves. The node stamps such a carry with the session's own
- * address, where an orchestrator's carries the orchestrator's, and what
- * the leaving session says goes on its screen, into its close and into
- * the conversation it carries: read as an order, it told the session
- * that its own address ordered it.
+ * address, and what the leaving session says goes on its screen, into
+ * its close and into the conversation it carries: read as an order, it
+ * told the session that its own address ordered it.
+ *
+ * A session carries only itself. A carry stamped with another
+ * session's address is turned down as it is taken, on screen alone,
+ * as its node turns it down (mycelium's core#14403): nothing is held,
+ * no run is ended, and nothing is written where a node reads.
  */
 
 import { describe, expect, it } from "vitest";
@@ -16,7 +20,7 @@ import {
 const SESSION = "01a1e0b5-43d1-7577-8e53-a727363da9a8";
 /** The session's own address: the last eight of its id. */
 const OWN = "363DA9A8";
-/** Another session's own address, as an orchestrator on no quest signs. */
+/** Another session's own address. */
 const ANOTHER = "A727363D";
 
 const order = (by: string) => ({
@@ -143,19 +147,77 @@ describe("a carry a session on a quest asked of itself, on the machine it leaves
 });
 
 describe("a carry another address ordered, on the machine it leaves", () => {
+	/** A session that keeps what such a carry held, wrote and carried. */
+	const watched = (over: Parameters<typeof session>[0] = {}) => {
+		const touched: string[] = [];
+		const one = session({
+			hold: (to) => {
+				touched.push(`hold ${to}`);
+				return { release: () => undefined, carried: () => undefined };
+			},
+			holds: async () => {
+				touched.push("holds");
+				return undefined;
+			},
+			carry: async () => {
+				touched.push("carry");
+			},
+			refuse: async (why) => {
+				touched.push(`refusal written: ${why}`);
+			},
+			abort: () => {
+				touched.push("abort");
+			},
+			...over,
+		});
+		return { ...one, touched };
+	};
+
 	it.each([
 		["another session's own address", ANOTHER, () => SESSION],
 		["this session's, where it has no session yet", OWN, () => undefined],
-	])("closes as that address's order: %s", async (_whose, by, whose) => {
-		const one = session({ session: whose });
+	])(
+		"is turned down as it is taken, a session carrying only itself: %s",
+		async (_whose, by, whose) => {
+			const one = watched({ session: whose });
 
-		await one.ordering.order(order(by));
+			await one.ordering.order(order(by));
+
+			expect(one.said).toEqual([
+				`This session refused a carry to skiff said to come from ${by}: a session carries only itself, so no other session orders its carry. It stays here, working.`,
+			]);
+			expect(one.did).toEqual([]);
+			expect(one.touched).toEqual([]);
+		},
+	);
+
+	it("ends no run under way for it", async () => {
+		const one = watched({ busy: true });
+
+		await one.ordering.order(order(ANOTHER));
+
+		expect(one.at.idle, "its run is still under way").toBe(false);
+		expect(one.touched).toEqual([]);
+	});
+
+	it("leaves a carry under way as it was", async () => {
+		let went: (() => void) | undefined;
+		const one = watched({
+			carry: () =>
+				new Promise<void>((done) => {
+					went = done;
+				}),
+		});
+		const own = one.ordering.order(order(OWN));
+		await new Promise((done) => setImmediate(done));
+
+		await one.ordering.order(order(ANOTHER));
+		went?.();
+		await own;
 
 		expect(one.said).toEqual([
-			`Carried to skiff, as ${by} ordered for its build needs more cores; closing.`,
-		]);
-		expect(one.did).toEqual([
-			`close: an ordered carry to skiff by ${by}, for its build needs more cores`,
+			`This session refused a carry to skiff said to come from ${ANOTHER}: a session carries only itself, so no other session orders its carry. It stays here, working.`,
+			"Carried to skiff, as it asked itself for its build needs more cores; closing.",
 		]);
 	});
 });

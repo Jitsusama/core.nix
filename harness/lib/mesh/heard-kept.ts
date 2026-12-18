@@ -72,7 +72,7 @@ import { isMachineName } from "../internal/machine/machine.ts";
 import { isRecord } from "../internal/record.ts";
 import { count, noun, verb } from "../ui/count.ts";
 import { isAddressShaped } from "./address.ts";
-import { groupNamed, isJoinable } from "./group.ts";
+import { groupNamed, isJoinable, saidGroups } from "./group.ts";
 import { MOST_GROUPS } from "./presence.ts";
 import { type Stop, stopsFrom } from "./stop.ts";
 
@@ -435,7 +435,7 @@ export function heardSaid(
 		...(joined.length === 0
 			? []
 			: [
-					`It is again in ${count(joined.length, "group")} it ${there ? "joined there" : "had joined"}, and hears what is sent to ${noun(joined.length, "it", "each")}: ${joined.join(", ")}.`,
+					`It is again in ${count(joined.length, "group")} it ${there ? "joined there" : "had joined"}, and hears what is sent to ${noun(joined.length, "it", "each")}: ${saidGroups(joined)}.`,
 				]),
 		...(taken.refused.length === 0
 			? []

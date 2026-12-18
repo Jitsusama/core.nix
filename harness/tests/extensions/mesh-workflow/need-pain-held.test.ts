@@ -118,14 +118,14 @@ describe("a need carrying a pain's key", () => {
 		});
 	});
 
-	it("says how to read the hypha where no cell is on it", async () => {
+	it("says how to read the hypha where no cell is on it, and the way on where it found another cause", async () => {
 		hypha(GATE, `A need started this session. Its words: a pain (${KEY}).`);
 
 		const { said, started } = await puttingThePain();
 
 		expect(said).toMatch(
 			new RegExp(
-				`holds ${KEY} already, and no live cell is on it\\. hypha show with ${GATE} reads how it stands\\.$`,
+				`holds ${KEY} already, and no live cell is on it\\. hypha show with ${GATE} reads how it stands; where that is not the cause on this machine, put the need again in words of what happened here, leaving ${KEY} out, and it goes its way\\.$`,
 			),
 		);
 		expect(started, "a cell was asked of the node").toBe(false);
@@ -231,7 +231,7 @@ describe("a need carrying a pain's key", () => {
 			sent.filter((one) => one.message.content.includes(word));
 		await until("the word is handed over", () => handed().length === 1);
 		expect(handed()[0]?.message.content).toContain(
-			`5HJZ8Z said it is no work of its own, and no other cell works on a word of it. No cell was started for it: hypha KESTRL «The Gate Refuses a Substitution» (active) holds ${KEY} already, and no live cell is on it. hypha show with ${GATE} reads how it stands.`,
+			`5HJZ8Z said it is no work of its own, and no other cell works on a word of it. No cell was started for it: hypha KESTRL «The Gate Refuses a Substitution» (active) holds ${KEY} already, and no live cell is on it. hypha show with ${GATE} reads how it stands; where that is not the cause on this machine, put the need again in words of what happened here, leaving ${KEY} out, and it goes its way.`,
 		);
 		expect(existsSync(standIn.asked), "a cell was asked of the node").toBe(
 			false,
