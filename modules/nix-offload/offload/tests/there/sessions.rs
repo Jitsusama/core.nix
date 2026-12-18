@@ -1,6 +1,8 @@
-//! A machine that builds for itself and holds sessions
-//! (`src/changed/sessions.rs`): no changed-checks run is evaluated on
-//! it, whatever the run asks, until a mark its file names is there.
+//! A machine that holds sessions (`src/changed/sessions.rs`): no
+//! changed-checks run is evaluated on it, whatever the run asks, until
+//! a mark its file names is there. One that builds for itself turns
+//! the run away; one that sends its runs away says where a run no
+//! builder took goes.
 //!
 //! On 18 December two sessions' runs evaluated at once on a machine
 //! holding 74 sessions, each saying only that the machine builds for
@@ -111,8 +113,9 @@ fn a_run_that_waited_for_a_turn_is_asked_again_before_it_evaluates() {
     let waited = std::thread::scope(|scope| {
         let waiting =
             scope.spawn(|| changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[WAITS_HERE]));
-        // No event says a run waits, only that it hasn't ended in the
-        // seconds one turned away takes.
+        // Nothing read from here says a run waits while it does, only
+        // that it hasn't ended in the seconds one turned away takes;
+        // its own words, read once it ends, say that it did.
         std::thread::sleep(Duration::from_secs(3));
         assert!(
             !waiting.is_finished(),
@@ -127,9 +130,49 @@ fn a_run_that_waited_for_a_turn_is_asked_again_before_it_evaluates() {
         !given.exists(),
         "a run that waited was evaluated beside sessions laid as it waited"
     );
+    let said = String::from_utf8_lossy(&waited.stderr);
     assert!(
-        String::from_utf8_lossy(&waited.stderr).contains(TURNED_AWAY),
+        said.contains(TURNED_AWAY),
         "a run turned away after its wait wasn't told where it goes: {waited:?}"
+    );
+    // On a machine slow to start it, the run would meet the mark gone
+    // as it first asks, and end the same way having waited for nothing.
+    assert!(
+        said.contains("and this one is kept to it, so this waits its turn"),
+        "the run was turned away before it waited, so nothing asked it again: {waited:?}"
+    );
+}
+
+#[test]
+fn a_machine_that_sends_its_runs_away_says_where_one_no_builder_took_goes() {
+    // `changed-checks --here` is refused on a machine that holds
+    // sessions, telling the run that nix-offload says where it goes. One
+    // that builds nothing for itself said only that no builder answered
+    // and that changed-checks runs it here, which it doesn't.
+    let changed = Changed::new();
+    fs::remove_file(changed.offload.join("store")).unwrap();
+    let config = changed.folder.path().join("nix-offload");
+    fs::create_dir_all(&config).unwrap();
+    let file = serde_json::json!({ "says": SAYS });
+    fs::write(config.join("holds-sessions"), file.to_string()).unwrap();
+    let (ran, sent) = changed.run(&GATE_KEPT);
+    assert_eq!(ran.status.code(), Some(75), "{ran:?}");
+    assert_eq!(sent, None, "it was sent to a builder: {ran:?}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let unanswered = "nix-offload: no builder or evaluator answered, and this machine holds \
+                      sessions, so no changed-checks run is evaluated on it: push the head and \
+                      lay it by the run road\n";
+    assert!(
+        said.contains(unanswered),
+        "a run no builder took wasn't told where the machine's runs go: {ran:?}"
+    );
+    assert!(
+        !said.contains("so changed-checks runs here"),
+        "a run was told changed-checks runs it beside the sessions: {ran:?}"
+    );
+    assert!(
+        !changed.bin.join("here-was-given").exists(),
+        "a run no builder took was evaluated beside the sessions"
     );
 }
 

@@ -178,6 +178,16 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_cant_be_asked_after_still_says_so() {
+        // Its folder is a file, so asking after it fails, and not as
+        // for one that isn't there.
+        let config = tempfile::tempdir().expect("a config folder");
+        let folder = Path::new(NAMED).parent().expect("the file's folder");
+        fs::write(config.path().join(folder), "").expect("a file where the folder goes");
+        assert_eq!(holds_sessions(config.path()), Some(Held::default()));
+    }
+
+    #[test]
     fn a_mark_named_by_no_whole_path_frees_nothing() {
         // A name alone would be looked for wherever the run stands, which
         // is a tree a commit can put the mark in.
