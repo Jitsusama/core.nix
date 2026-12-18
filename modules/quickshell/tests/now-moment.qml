@@ -10305,15 +10305,17 @@ ShellRoot {
         // look listed no longer, the looks heard whole, and the moment of
         // a row taken out by its key whose record went otherwise than by u.
         const stream = now.lookStream;
-        const heardWas = stream.answeredThisWatch;
+        const heardWas = [stream.answeredThisWatch, stream.sources];
         stream.answeredThisWatch = true;
+        stream.sources = { looks: "answering" };
         const goneWas = now.givenGone;
         dd("Try the Portal").run();
         now.givenLeaves(goneWas);
         now.clearedNamed("look:gone ~0", true);
         dd("Read A").run();
         theLauncher.open = false;
-        stream.answeredThisWatch = heardWas;
+        stream.answeredThisWatch = heardWas[0];
+        stream.sources = heardWas[1];
         const settled = JSON.parse(now.lookTexts["a.json"]);
         same("the launcher shut, a look he cleared is settled as cleared by him, and History "
             + "still lists it so; a look listed no longer and a row out no longer are named "
