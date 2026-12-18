@@ -34,6 +34,13 @@ import {
 } from "./work.ts";
 
 /**
+ * The role a session is moved up to: building, which the kinds
+ * `build` and `study` fold to. A session started under it has
+ * nowhere to be moved.
+ */
+export const MOVED_UP_TO: WorkRole = "build";
+
+/**
  * The entry a session's log keeps of its move up: written once, as
  * the move lands. A session started again reads it for the model it
  * was last put on, and the spend ledger for the role its work is
@@ -92,7 +99,7 @@ export function movesUpFrom(
 	}
 	if (!isRecord(started) || on === undefined) return undefined;
 	const { role, model } = started;
-	if (typeof role !== "string" || !isWorkRole(role) || role === "build") {
+	if (typeof role !== "string" || !isWorkRole(role) || role === MOVED_UP_TO) {
 		return undefined;
 	}
 	const left = typeof model === "string" ? candidateFrom(model) : undefined;

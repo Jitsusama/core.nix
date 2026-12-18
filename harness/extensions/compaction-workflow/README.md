@@ -724,9 +724,10 @@ of the log carries the model the session was moved to.
 
 The wording is the one measured: asked at 210 compaction moments
 rebuilt from one week's real sessions as the summariser saw them,
-Opus 5.5 named the move right at 185. A summary pi's own summariser writes, as when this provider
-declines, is asked no such line: that compaction names no kind and
-moves nothing, and nothing else is asked in its place.
+Opus 5.5 named the move right at 185. A summary pi's own summariser
+writes, as when this provider declines, is asked no such line: that
+compaction names no kind and moves nothing, and nothing else is asked
+in its place.
 
 ## Contributions
 

@@ -36,15 +36,13 @@ import {
 	ROLE_PROVIDER,
 	type RolesTable,
 	type SettledRoles,
+	MOVED_UP_TO as UP,
 	type WorkRole,
 } from "../../lib/roles/index.ts";
 import {
 	isThinkingLevel,
 	type ThinkingLevel,
 } from "../../lib/thinking/index.ts";
-
-/** The role a session is moved up to. */
-const UP: WorkRole = "build";
 
 /** What the move reads of its surroundings. */
 export interface DriftDeps {

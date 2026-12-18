@@ -24,6 +24,7 @@ export {
 	isKindNamed,
 	KIND_NAMED,
 	type KindNamed,
+	MOVED_UP_TO,
 	type MovedOnDrift,
 	movedTo,
 	movesUpFrom,
