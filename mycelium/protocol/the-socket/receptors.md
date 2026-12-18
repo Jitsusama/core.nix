@@ -1540,15 +1540,30 @@ to 16 words, none twice:
 ```
 
 A unit whose first part is one of those words stays on this machine:
-it is told to this machine's cells as the lists open it, and to no
-worker machine this one made, whatever fence that machine says its
-cell runs in ([A Link](../a-link.md#a-link)). The node answers such a
-unit as shut, as it answers any unit that isn't open, keeps nothing of
-it for the machine that asked and so never has its reader read it for
-one.
+it is told to this machine's cells as the lists open it, and to a
+worker machine this one made only of a session shown to be the
+realm's work ([A Link](../a-link.md#a-link)). Its second part is the
+address of a session of this machine, the last eight letters and
+digits of the session's id, in capitals. The node opens such a unit
+to a worker machine as it opens any other, by the fence that machine
+says its cell runs in, keeps it for the machine that asked and has
+its reader read it for one. A line of it is then told the worker
+only where a session of this machine goes by that address and the
+node's judge of what leaves the machine shows each that does to be
+the realm's work, as it is asked before a session's words are sent:
+the node's record lists the session on a hypha whose README names
+the node's realm and doesn't keep its documents home, or the
+session's presence says the person chose its realm. Any other line
+is left out of what the worker is told, and its unit is not named
+in `shut`, so a session shown later is told of from its next line.
+The judge is asked anew at each answer and nothing of what it said
+is kept between two; each answer a line was held to is a line of
+the day's record of what leaves, under the road `sense`. On a
+machine that was itself made to work the judge is asked nothing and
+every line is told.
 The answer still carries the node's one count of what moved, as every
-answer does, so a machine told nothing of a unit that stays can still
-tell that something on this node moved, and about when. The word
+answer does, so a machine told nothing of a line can still tell that
+something on this node moved, and about when. The word
 is for what a machine reads of the person where they sit, as that
 they typed a line there: a worker machine is otherwise told any unit
 one of the lists names, its own table being the only judge of what it
@@ -1558,7 +1573,9 @@ one that is a later part's, refuses the table. A word beside it in the
 same level that the list leaves out doesn't stay. A node built before
 `stays` takes no table that says it, as with anything else of a
 source it doesn't know, so a table says it only on a machine whose
-node reads it.
+node reads it. A node from before this rule answers every unit that
+stays as shut to a worker machine, at any fence, and keeps nothing
+of it for one.
 
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each

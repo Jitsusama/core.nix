@@ -586,6 +586,7 @@ mod ended;
 mod ends_with;
 mod extended;
 mod gift_kept;
+mod gives;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;

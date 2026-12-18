@@ -96,6 +96,7 @@ mod fills;
 mod fills_too;
 mod left;
 mod left_unstarted;
+mod listing;
 mod needs;
 mod passes;
 mod starts;
@@ -725,14 +726,13 @@ impl<S: Store> Shared<S> {
                 self.fills_named(None, &hands, &folder).await;
                 continue;
             };
-            let read = tokio::task::spawn_blocking(|| armed::armed(Path::new(armed::ARMED_AT)));
-            let read = read
-                .await
-                .unwrap_or_else(|error| armed::Armed::Untaken(error.to_string()));
+            let (read, lists) = armed::read().await;
             let (may, said) = arming.take(read);
-            if let Some(said) = said {
+            let of_lists = may.as_ref().and_then(|_| arming.lists(lists));
+            for said in said.into_iter().chain(of_lists) {
                 said!("{said}");
             }
+            hands.starting.lists = lists;
             self.reads_how_it_empties(&mut hands).await;
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();
@@ -740,10 +740,12 @@ impl<S: Store> Shared<S> {
                 .as_ref()
                 .map(|may| passes::of(&self.machine, &machines, may, now));
             let past = past.unwrap_or_default();
+            let machines = armed::read_by(machines, lists);
             let (reading, passed, more) = passes::read(&machines, &sessions, now, &past);
             let lands = empties::landings(&reading);
             let weighing = whys::Weighing::of(&reading);
             let held = unstarted::Held::of(&reading, &hands, &self.others(), Instant::now());
+            hands.starting.at_once = held.spare.is_some();
             let (mut line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
             let went = looking.went.lately(Instant::now()).map(str::to_owned);
             if let Some(stood) = stood {

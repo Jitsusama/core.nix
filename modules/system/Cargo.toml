@@ -16,3 +16,9 @@ serde_json = "1"
 # The shape every command of ours takes: help, the answer's form, the
 # terminal's colours and the shared exits (../terminal-kit).
 terminal-kit = { path = "../terminal-kit" }
+
+[dev-dependencies]
+# A client asking the daemon over its socket, as the shell and the
+# machine's node do, for the cases of when the owners are asked
+# (../daemon-client).
+daemon-client = { path = "../daemon-client" }

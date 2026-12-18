@@ -1,0 +1,7 @@
+{
+	"name": "BUILT_WAIT_MS",
+	"where": "extensions/standing-widget/whole.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long a read of the whole of a session's hypha waits on the node to say what the person's machines are built from. Past it the read goes on with no build, so how far the landings came is left unsaid until the read after, and what the record holds open is said all the same."
+}

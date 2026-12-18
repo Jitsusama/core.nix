@@ -216,7 +216,9 @@ an ended hypha's scratch taken away where its node couldn't empty it
 owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
-`above.ts`)
-and what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
-`timings.ts`). Split into folders, the leaving and arriving sides
+`above.ts`),
+what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
+`timings.ts`)
+and where pi-carry keeps its own compiled code between its starts
+(`compiled-kept.ts`). Split into folders, the leaving and arriving sides
 would each need the other's folder to read what the done file holds.

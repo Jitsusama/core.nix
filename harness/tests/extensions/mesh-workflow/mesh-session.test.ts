@@ -519,7 +519,7 @@ describe("parking", () => {
 			expect(told.filter((text) => /stays open|^Carrying/.test(text))).toEqual([
 				expect.stringMatching(
 					new RegExp(
-						`so it stays open: it holds \\S+, which ${ROOM} doesn't take\\. A room takes only a tree the work tool cut, or one at ~/world/trees by its name or as its src\\. Move its work into one of those and release that tree; .* Then Carry again\\.$`,
+						`so it stays open: it holds \\S+, which ${ROOM} doesn't take\\. A room takes only a tree the work tool cut, or one at ~/wharf/trees by its name or as its src\\. Move its work into one of those and release that tree; .* Then Carry again\\.$`,
 					),
 				),
 			]);

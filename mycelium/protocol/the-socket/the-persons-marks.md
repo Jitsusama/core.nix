@@ -251,6 +251,27 @@ whole bound the oldest of all goes first, whichever kind. Nothing
 else ends a typed line's mark but the node's own restart, and no
 clock does.
 
+Beside the marks the node keeps when it last saw the person write
+to a session, for an act its row holds to their line
+(`typed_within_s`, The Socket), and nothing asks it of the node.
+It is laid in two ways and no other. For a steer the node took at
+its own socket, saw the person's own login say, laid `typed` on
+and proved the surface of, once that steer was written into an
+inbox here or answered as told by its link, and never at the check
+alone: for each session the steer was routed to, by the address the
+node lists that session under and the machine it stands on, never by
+a word the steer says. And for a `Typed` at its own socket that it
+marked `fenced`, by the address it lists that session under. A
+steer told on a link's end's word, a mark another node keeps and a
+`Typed` at a worker socket lay none. One time is kept an address,
+the newest, as the node's own clocks stood at the laying and never
+an `at` anything bears: the one that never runs back, which stands
+still while the machine sleeps, and the time of day beside it, and
+the line is as old as the longer of the two says, so a sleep only
+refuses sooner and a time of day set back changes nothing; in
+memory alone, carried by no link and gone at the node's restart;
+and of 4096 addresses at most, the oldest going first.
+
 Each refusal is one line that ends on what its asker does next, and
 none opens as an unknown word's does, so a reader tells a node from
 before this page by the words every such node says: `not a request`

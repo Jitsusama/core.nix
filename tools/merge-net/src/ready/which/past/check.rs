@@ -109,11 +109,14 @@ const MACHINES: [&str; 3] = [
 
 /// What an asker's environment could change the compiling by, taken
 /// out of the check's: the tree's own shell says how it compiles.
-const ASKERS: [&str; 6] = [
+const ASKERS: [&str; 7] = [
     // A session's cargo is handed to nix-offload, which has a check
     // wait its turn; the wait would count against the bound, and one
-    // ask at a time checks here as it is.
+    // ask at a time checks here as it is. Either of the two says a
+    // session to the shell's cargo, a hosted session by the second
+    // alone.
     "PI_CODING_AGENT",
+    "PI_SESSION_ID",
     "RUSTC_WRAPPER",
     "CARGO_BUILD_RUSTC_WRAPPER",
     "RUSTFLAGS",
