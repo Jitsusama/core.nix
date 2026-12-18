@@ -497,7 +497,10 @@
     inputs = [ pkgs.imagemagick ];
     shell.cat = {
       dozes = 3600;
-      pace = 1.0e-2;
+      pauses = 3;
+      idles = 8;
+      pace = 15;
+      strolls = false;
     };
     shell.notices.reach = "count";
     given = [
@@ -505,7 +508,7 @@
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
       "PICTURED_SLOWDOWN=4"
-      "PICTURED_ONLY=ground"
+      "PICTURED_ONLY=taken as she plays"
     ];
   };
   # SCRATCH too: his one bound in to a lone half column and out, thirty-two
