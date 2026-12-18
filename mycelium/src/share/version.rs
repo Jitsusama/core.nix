@@ -61,10 +61,13 @@ pub enum Standing {
 }
 
 impl Version {
-    /// The version after `machine` changes the file once more.
+    /// The version after `machine` changes the file once more. A count
+    /// at its top stays there: a version another machine says is
+    /// entered as said, so a count may come as any number, and one
+    /// counted past the top would begin again from nothing.
     #[must_use]
     pub fn changed_on(&self, machine: &str) -> Self {
-        self.counted(machine, |count| count + 1)
+        self.counted(machine, |count| count.saturating_add(1))
     }
 
     /// The version that has seen every change either has, as a file that
@@ -85,7 +88,7 @@ impl Version {
     /// and holds a lower one now: no version is said of two texts.
     #[must_use]
     pub fn changed_past(&self, machine: &str, said: u64) -> Self {
-        self.counted(machine, |count| count.max(said) + 1)
+        self.counted(machine, |count| count.max(said).saturating_add(1))
     }
 
     /// How many times `machine` has changed the file.
