@@ -1342,9 +1342,13 @@ onLinux {
     };
 
   # The account's spend is said in whole dollars from the watch's two
-  # tallies, each asked by one connection given three seconds, and a
+  # tallies, each asked by one connection given three seconds, less
+  # what the budgets the tally names as the person's own paid and
+  # unsaid where it names none, and a
   # hypha's from the collection's `questsOver` by its tag, every id of
-  # that tag summed and a hypha the watch names nothing of said 0, only
+  # that tag summed that the realm's folder of hyphae shows to be the
+  # realm's, a hypha so shown that the watch names nothing of said 0
+  # and one not shown unsaid, only
   # where today's tally, asked first, stands; a tally older than a pass
   # stands or of other days, and a collection on hold or holding no
   # sound number, is unsaid, and nothing of the watch's words is said
@@ -1352,7 +1356,10 @@ onLinux {
   # readers/tests/spend-counts.sh with a stand-in socat. Then the
   # program a machine's reader is told for its word is held to asking a
   # watch that listens under the account's runtime folder with the
-  # socat the machine packages and no program of this check's
+  # socat the machine packages and no program of this check's, and
+  # to being given the folder the machine's watch reads hyphae from and
+  # the realm its node is of, which the script reads with the find and
+  # awk the machine packages
   # (readers/tests/spend-reads-the-watch.sh). And each key, report and
   # bound the script reads by name, and the order of a pass it leans
   # on, is held to a line of the watch's own source, which is built
@@ -1361,15 +1368,18 @@ onLinux {
     pkgs.runCommandLocal "mycelium-spend-reader-hands-on-whole-dollars"
       {
         nativeBuildInputs = [
+          pkgs.findutils
           pkgs.gawk
           pkgs.jq
           pkgs.socat
         ];
         reader = toString spendReading.systemd.user.services.sense-reader-spend.Service.ExecStart;
+        hyphae = toString spendReading.jitsusama.spend-watch.paths.hyphae;
+        inherit (spendReading.jitsusama.mycelium) realm;
       }
       ''
         bash ${./readers/tests/spend-counts.sh} ${./readers/spend-counts.sh}
-        bash ${./readers/tests/spend-reads-the-watch.sh} "$reader" kestrel
+        bash ${./readers/tests/spend-reads-the-watch.sh} "$reader" kestrel "$hyphae" "$realm"
         bash ${./readers/tests/spend-reads-what-the-watch-writes.sh} ${./readers/spend-counts.sh} \
           ${./readers/spend.nix} ${
             lib.fileset.toSource {

@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Holds readers/spend-counts.sh to what the spend reader needs of it: the
 # account said in whole dollars from the watch's two tallies, each asked
-# by one connection given three seconds, and only where the pass that
-# summed it stands and summed the days the period holds now; a hypha
-# said from the collection's `questsOver` by its tag, every id of that
-# tag summed and a hypha the watch names nothing of said 0, and only
-# where today's tally, asked first, stands, from a collection that is
-# on no hold and says how far back it names; and what can't be read
+# by one connection given three seconds, less what the budgets the
+# tally names as the person's own paid, and only where the pass that
+# summed it stands, summed the days the period holds now and says
+# whose its budgets are; a hypha said from the collection's
+# `questsOver` by its tag, every id of that tag summed that the
+# realm's folder of hyphae shows to be the realm's, a hypha so shown
+# that the watch names nothing of said 0 and one not shown unsaid, and
+# only where today's tally, asked first, stands, from a collection that
+# is on no hold and says how far back it names; and what can't be read
 # unsaid, ending 69 where the watch answered nothing, 75 where what it
 # holds can't be said and 1 where some was said.
 #
@@ -21,7 +24,8 @@ counts=$1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 folder=$work/spend-watch
-mkdir -p "$folder" "$work/bin" "$work/answers"
+hyphae=$work/hyphae
+mkdir -p "$folder" "$hyphae" "$work/bin" "$work/answers"
 export PATH="$work/bin:$PATH"
 now=$(date +%s)
 today=$(date -d "@$now" +%F)
@@ -56,13 +60,27 @@ EOF
 chmod +x "$work/bin/socat" "$work/bin/timeout"
 
 # Sets what the watch answers the report $1: a tally of $2 dollars,
-# summed $3 seconds ago over the days $4 to $5.
+# summed $3 seconds ago over the days $4 to $5, with what it says of
+# whose its budgets are as $6 gives it, an object laid over the
+# tally: by default that none of its names is the person's own.
 tally() {
+	local whose=${6:-}
+	[ -n "$whose" ] || whose='{"own":[]}'
 	jq -cn --argjson total "$2" --argjson at "$((now - $3))" \
-		--argjson from "$4" --argjson to "$5" '
-		{id: 1, tally: {at: ($at + 0.25), from: $from, to: $to, total: $total,
-			estimated: false, source: "planted words", names: [["planted", 1.5, false, 0]]}}
+		--argjson from "$4" --argjson to "$5" --argjson whose "$whose" '
+		{id: 1, tally: ({at: ($at + 0.25), from: $from, to: $to, total: $total,
+			estimated: false, source: "planted words",
+			names: [["planted", 1.5, false, 0], ["mine", 12.25, false, 0],
+				["plan", 0, false, 0]]} + $whose)}
 	' >"$work/answers/${1//\//-}"
+}
+
+# Lays a hypha's folder named $1 among the realm's, its README opening
+# with the front matter $2, a line each.
+hypha() {
+	mkdir -p "$hyphae/$1"
+	printf '%s\n' --- "id: $1" "${@:2}" --- '' "# Planted Words" 'realm: planted' \
+		>"$hyphae/$1/README.md"
 }
 
 # Sets both tallies as a pass half a minute old summed them.
@@ -91,7 +109,17 @@ collection() {
 			"HKFY60": spans(7; 7),
 			"QEST-20261218-WORDS1": {today: {dollars: "planted words"}, month: {dollars: 3}},
 			"QEST-20261218-UNDER1": spans(-1; 3),
-			"QEST-20261218-GREAT1": spans(1; 1e9)
+			"QEST-20261218-GREAT1": spans(1; 1e9),
+			"PLAN-20261218-HKFY60": spans(100; 100),
+			"QEST-20261218-OTHER1": spans(5; 5),
+			"QEST-20261218-TWICE1": spans(5; 5),
+			"QEST-20261218-QUOTE1": spans(5; 5),
+			"QEST-20261218-NOTED1": spans(5; 5),
+			"QEST-20261218-UNSAID": spans(5; 5),
+			"QEST-20261218-BELOW1": spans(5; 5),
+			"QEST-20261218-OPEN01": spans(5; 5),
+			"QEST-20261218-BARE01": spans(5; 5),
+			"QEST-20261218-NOFOLD": spans(5; 5)
 		}} + $more
 	' >"$folder/collection.json"
 }
@@ -103,7 +131,8 @@ asked() {
 	rm -f "$work/calls" "$work/bounds"
 	for unit in "$@"; do
 		printf '{"unit":"%s","fields":{}}\n' "$unit"
-	done | bash "$counts" read kestrel "$folder" >"$work/said" 2>"$work/why" || ended=$?
+	done | bash "$counts" read kestrel "$folder" "$hyphae" harbour >"$work/said" 2>"$work/why" ||
+		ended=$?
 	said=$(cat "$work/said")
 	why=$(cat "$work/why")
 	calls=$(cat "$work/calls" 2>/dev/null || true)
@@ -133,6 +162,35 @@ holds 0 "$account" "the account"
 [[ $calls == "$day"$'\n'"$month" ]] || fail "the watch was asked: $calls"
 [[ $bounds == 3 ]] || fail "an ask was given other than three seconds: $bounds"
 [[ $said != *planted* ]] || fail "a word of the watch's was said on: $said"
+
+# What the person's own budgets paid is taken off, a plan among them
+# that paid nothing, and a budget no one declared counts as the
+# realm's; a sum that falls a hair under a whole dollar is that dollar.
+tally today/budget 412.99 30 "$to" "$to" '{"own":["mine","plan"]}'
+tally this-month/budget 3051.5 30 "$first" "$to" '{"own":["mine"]}'
+asked spend/kestrel
+holds 0 '{"unit":"spend/kestrel","fields":{"today":400,"month":3039}}' "the account less its own"
+tally today/budget 3.3 30 "$to" "$to" '{"own":["mine"],"names":[["mine",0.3,false,0]]}'
+tally this-month/budget 10 30 "$first" "$to" '{"own":["mine","planted"]}'
+asked spend/kestrel
+holds 0 '{"unit":"spend/kestrel","fields":{"today":3,"month":0}}' \
+	"a sum a hair under a dollar, and own budgets that paid more than the total"
+
+# A tally that doesn't say whose its budgets are, as a watch from
+# before it tells one, one that says so as other than names, one that
+# names a budget the tally doesn't hold, and one whose own budget holds
+# no sound dollars are each unsaid, and never said as the total.
+for whose in '{}' '{"own":"mine"}' '{"own":[7]}' '{"own":["gone"]}' '{"own":null}' \
+	'{"own":["mine"],"names":[["mine","planted words",false,0]]}' \
+	'{"own":["mine"],"names":[["mine",-1,false,0]]}' '{"own":[],"names":"planted words"}'; do
+	tally today/budget 412.99 30 "$to" "$to" "$whose"
+	tally this-month/budget 3051.5 30 "$first" "$to"
+	asked spend/kestrel
+	holds 75 "" "a tally that says whose its budgets are as $whose"
+	grep -q "doesn't say which budgets are the person's own" <<<"$why" ||
+		fail "a tally with $whose was unsaid as another thing: $why"
+done
+tallies
 
 # An answer in hand is kept though the ask then ended as one stopped.
 echo 124 >"$work/ends"
@@ -199,10 +257,33 @@ collection "$names"
 asked "$ours"
 holds 69 "" "a hypha of a watch that isn't there, whatever it wrote"
 
-# A hypha by its tag: every id of that tag summed, a hypha the watch
-# names nothing of said 0, none of another hypha's, none of an id that
-# only ends as the tag does, and no word; vouched for by today's tally
-# alone, asked once and before the file is read.
+# The realm's hyphae, as its harness keeps them: a folder each, named
+# by the id, whose README's front matter says the realm. Beside them,
+# ones the realm's folder doesn't show to be its own: another realm's,
+# one that says its realm twice, in quotes or with a note, one that
+# says none, one that says it below the front matter alone, one whose
+# front matter never closes, one with no README and one with no folder.
+for id in QEST-20261218-HKFY60 HYPH-20261218-HKFY60 QEST-20261218-FF8F14 QEST-20261218-ZZZZZZ \
+	QEST-20261218-WORDS1 QEST-20261218-UNDER1 QEST-20261218-GREAT1 planted-HKFY60 \
+	QEST-2026121-HKFY60 QEST-20261218-HKFY60-NOT; do
+	hypha "$id" "realm: harbour" "kind: quest"
+done
+hypha PLAN-20261218-HKFY60 "realm: elsewhere"
+hypha QEST-20261218-OTHER1 "kind: quest" "realm: elsewhere"
+hypha QEST-20261218-TWICE1 "realm: harbour" "realm: harbour"
+hypha QEST-20261218-QUOTE1 'realm: "harbour"'
+hypha QEST-20261218-NOTED1 "realm: harbour # planted words"
+hypha QEST-20261218-UNSAID "kind: quest"
+mkdir -p "$hyphae/QEST-20261218-BELOW1" "$hyphae/QEST-20261218-OPEN01" \
+	"$hyphae/QEST-20261218-BARE01"
+printf '%s\n' --- "kind: quest" --- "realm: harbour" >"$hyphae/QEST-20261218-BELOW1/README.md"
+printf '%s\n' --- "realm: harbour" >"$hyphae/QEST-20261218-OPEN01/README.md"
+
+# A hypha by its tag: every id of that tag summed that is shown to be
+# the realm's, a hypha the watch names nothing of said 0, none of
+# another hypha's, none of an id that only ends as the tag does, none
+# of another realm's hypha of the same tag, and no word; vouched for
+# by today's tally alone, asked once and before the file is read.
 tallies
 hypha="{\"unit\":\"$ours\",\"fields\":{\"today\":14,\"month\":43}}"
 asked "$ours" spend/kestrel/hyphae/ZZZZZZ "$ours"
@@ -223,6 +304,37 @@ tally this-month/budget 3051.5 700 "$first" "$to"
 asked "$ours" spend/kestrel
 holds 1 "$hypha" "a hypha while the month's tally is too old"
 tallies
+
+# A hypha the realm's folder doesn't show to be the realm's is unsaid,
+# never said 0, whatever the watch holds of it, and the others said.
+for tag in OTHER1 TWICE1 QUOTE1 NOTED1 UNSAID BELOW1 OPEN01 BARE01 NOFOLD NEVER1; do
+	asked "spend/kestrel/hyphae/$tag" "$ours"
+	holds 1 "$hypha" "a hypha not shown to be the realm's, $tag"
+	asked "spend/kestrel/hyphae/$tag"
+	holds 75 "" "a hypha not shown to be the realm's alone, $tag"
+	grep -q "not shown to be the realm's here" <<<"$why" ||
+		fail "a hypha of no realm shown was unsaid as another thing: $why"
+done
+# Nor is one said where the folder of hyphae isn't there, or is another
+# realm's, which marks its own otherwise.
+ended=0
+printf '{"unit":"%s","fields":{}}\n' "$ours" |
+	bash "$counts" read kestrel "$folder" "$work/no-such-folder" harbour >"$work/said" 2>/dev/null ||
+	ended=$?
+[[ $ended == 75 && ! -s $work/said ]] || fail "with no folder of hyphae it ended $ended"
+ended=0
+printf '{"unit":"%s","fields":{}}\n' "$ours" |
+	bash "$counts" read kestrel "$folder" "$hyphae" nowhere >"$work/said" 2>/dev/null ||
+	ended=$?
+[[ $ended == 75 && ! -s $work/said ]] || fail "asked for a realm that marks none it ended $ended"
+# And another realm's reader is told its own hypha of that tag alone.
+ended=0
+printf '{"unit":"%s","fields":{}}\n' "$ours" |
+	bash "$counts" read kestrel "$folder" "$hyphae" elsewhere >"$work/said" 2>/dev/null ||
+	ended=$?
+said=$(cat "$work/said")
+[[ $ended == 0 && $said == "{\"unit\":\"$ours\",\"fields\":{\"today\":100,\"month\":100}}" ]] ||
+	fail "another realm's reader was told other than its own hypha: ended $ended, $said"
 
 # A span that holds no sound number leaves its hypha unsaid and the
 # others said.
@@ -255,7 +367,9 @@ asked "$ours"
 holds 75 "" "a watch that answers and has written no collection"
 
 # Asked as other than its usage it reads nothing.
-for words in "" "read" "read kestrel" "read Kestrel $folder" "write kestrel $folder"; do
+for words in "" "read" "read kestrel" "read kestrel $folder" "read kestrel $folder $hyphae" \
+	"read Kestrel $folder $hyphae harbour" "write kestrel $folder $hyphae harbour" \
+	"read kestrel $folder $hyphae har/bour" "read kestrel $folder $hyphae harbour more"; do
 	ended=0
 	read -ra parted <<<"$words"
 	bash "$counts" "${parted[@]}" </dev/null >"$work/said" 2>/dev/null || ended=$?
@@ -266,6 +380,7 @@ bash "$counts" --help | grep -q '^USAGE$' || fail "its help names no usage"
 # A fault of its own is said as one, never as a watch that is starting.
 ended=0
 echo 'no line of JSON' |
-	bash "$counts" read kestrel "$folder" >"$work/said" 2>"$work/why" || ended=$?
+	bash "$counts" read kestrel "$folder" "$hyphae" harbour >"$work/said" 2>"$work/why" ||
+	ended=$?
 [[ $ended == 70 && ! -s $work/said ]] || fail "handed no JSON it ended $ended"
 grep -q 'a fault of its own' "$work/why" || fail "a fault of its own was said as nothing"

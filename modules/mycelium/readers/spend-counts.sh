@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Reads what the account's AI use has cost, for the spend reader
-# (spend.nix), from what spend-watch already keeps and nothing else: it
-# starts no pass of the watch, reads no history and writes nothing of
-# the watch's. sense-reader runs it as `spend-counts read` through a
-# wrapper that adds the machine's word and the watch's runtime folder,
+# Reads what the account's AI use has cost the realm, for the spend
+# reader (spend.nix), from what spend-watch already keeps and nothing
+# else: it starts no pass of the watch, reads no history and writes
+# nothing of the watch's. sense-reader runs it as `spend-counts read`
+# through a wrapper that adds the machine's word, the watch's runtime
+# folder, the folder of the realm's hyphae and the realm's name,
 # hands it the wanted units on its input, a JSON line each as
 # `{"unit", "fields"}`, and takes on its output what each holds now, a
 # JSON line each as `{"unit", "fields"}`.
@@ -18,8 +19,15 @@
 #
 # The account is read from the watch's socket, FOLDER/socket, by its
 # `tally` ask, which the watch answers from what its last pass summed:
-# `today/budget` and `this-month/budget`, of which only the total is
-# kept. Each ask is one connection, closed once answered and given
+# `today/budget` and `this-month/budget`. The watch sums every session
+# under the account and knows no realm, so a total holds what the
+# person's own money paid for beside what the realm's did. A tally cut
+# by budget names which of its budgets are the person's own, under
+# `own`, and what is said is the total less those budgets' dollars: a
+# budget no one declared counts as the realm's, and a tally with no
+# `own`, as a watch from before it tells one, is unsaid, since nothing
+# then says whose its dollars are. Each ask is one connection, closed
+# once answered and given
 # three seconds from outside, two of them for the answer, as the
 # watch's own command line asks (../../spend-watch/src/cli/cut.rs),
 # and an answer in hand is kept however the connection then ended. An
@@ -42,6 +50,16 @@
 # TAG, since the ids are what sessions' logs said, and a span that
 # holds no sound number leaves its hypha unsaid.
 #
+# The watch names a hypha of any realm the account's sessions served,
+# so a hypha is said only where it is shown to be REALM's: HYPHAE holds
+# a folder named by its id whose README.md says, in its front matter
+# and on one line alone, `realm: REALM`. A harness keeps each realm's
+# hyphae in a folder of that realm's own and marks each with its
+# realm, so an id with no such folder, or one whose README says no
+# realm, another or more than one, is counted under no tag, and a tag
+# with no id so shown is unsaid: neither that such a hypha is nor what
+# it cost is told a cell of this realm.
+#
 # The file says nothing of when it was written or which day it is of,
 # and the watch writes it again only when its text differs, so its own
 # age says nothing either. What vouches for it is the watch's order in
@@ -60,7 +78,7 @@
 # fault of its own ends 70 with the line it failed at, so it is never
 # read as a watch that is starting.
 #
-# Usage: spend-counts read WORD FOLDER
+# Usage: spend-counts read WORD FOLDER HYPHAE REALM
 #
 # Asked otherwise it ends 64 and reads nothing. Its help takes the shape
 # every command of ours does (docs/commands.md), by hand.
@@ -76,23 +94,25 @@ mycelium-spend-counts  read the spend on AI use, in dollars
   unit, from what spend-watch keeps in FOLDER, and says
   each as a JSON line with today and month in whole
   dollars. spend/WORD is the whole account, read from
-  the watch's socket; spend/WORD/hyphae/TAG is one
-  hypha, read from collection.json as a floor: the
-  watch may not read every session that served it, and
-  a ramus is counted under its own tag. A figure older
-  than eleven minutes is unsaid. The spend reader runs
-  it.
+  the watch's socket, less what the person's own
+  budgets paid; spend/WORD/hyphae/TAG is one hypha,
+  read from collection.json as a floor: the watch may
+  not read every session that served it, and a ramus
+  is counted under its own tag. A hypha is said only
+  where HYPHAE holds its folder and its README says
+  realm: REALM. A figure older than eleven minutes is
+  unsaid. The spend reader runs it.
 
 USAGE
-  mycelium-spend-counts read WORD FOLDER
+  mycelium-spend-counts read WORD FOLDER HYPHAE REALM
 
 EXAMPLES
-  mycelium-spend-counts read kestrel /run/spend-watch
+  mycelium-spend-counts read kestrel /watch /hyphae work
 
 EXIT
   0     every unit was read
   1     some were read
-  64    asked wrongly: not read, a word and a folder
+  64    asked wrongly: see USAGE
   69    none was read: the watch gave no answer
   70    none was read: a fault of its own
   75    none was read: what the watch holds is too old
@@ -102,12 +122,16 @@ EOF
 *) ;;
 esac
 
-if [[ $# -ne 3 || $1 != read || ! $2 =~ ^[a-z][a-z0-9-]{0,31}$ || -z $3 ]]; then
-	echo "spend-counts: asked as other than its usage: mycelium-spend-counts read WORD FOLDER" >&2
+if [[ $# -ne 5 || $1 != read || ! $2 =~ ^[a-z][a-z0-9-]{0,31}$ || -z $3 || -z $4 ||
+	! $5 =~ ^[A-Za-z0-9_-]+$ ]]; then
+	echo "spend-counts: asked as other than its usage:" \
+		"mycelium-spend-counts read WORD FOLDER HYPHAE REALM" >&2
 	exit 64
 fi
 word=$2
 folder=$3
+hyphae_at=$4
+realm=$5
 # How old a pass may be and still be how spend stands, in seconds.
 stands=660
 now=$(date +%s)
@@ -140,10 +164,14 @@ spent=""
 why=69
 
 # The whole dollars the watch's last pass summed for the report $1,
-# whose days are $2 to $3; `away` where the watch gave no answer, and
-# `old` where it told no tally that stands. The first line it answers
-# is kept however socat then ends, so a watch slow to hang up, which
-# the bound then stops, loses no answer already in hand.
+# whose days are $2 to $3, less what its own budgets paid; `away`
+# where the watch gave no answer, `old` where it told no tally that
+# stands, and `whose` where that tally doesn't say which budgets are
+# the person's own or says one it holds no sound dollars for. The
+# first line it answers is kept however socat then ends, so a watch
+# slow to hang up, which the bound then stops, loses no answer already
+# in hand. A sum of dollars may fall a hair under a whole one it
+# equals, so what is cut down is the sum and a billionth.
 tally() {
 	local answer dollars
 	answer=$({
@@ -161,7 +189,17 @@ tally() {
 		| select((.total | type) == "number" and .total >= 0 and .total < 1e9)
 		| select((.at | type) == "number" and .at <= $now + 1 and $now - .at <= $stands)
 		| select(.from == $from and .to == $to)
-		| .total | floor
+		| if (.own | type) == "array" and (.names | type) == "array"
+		    and (.own | all(type == "string")) then
+		    .own as $own
+		    | [.names[] | select(type == "array")
+		        | select(.[0] as $name | any($own[]; . == $name)) | .[1]] as $theirs
+		    | if ($theirs | length) == ($own | length)
+		        and ($theirs | all(type == "number" and . >= 0)) then
+		        .total - ($theirs | add // 0)
+		        | if . < 0 then 0 else . + 1e-9 | floor end
+		      else "whose" end
+		  else "whose" end
 	' <<<"$answer" 2>/dev/null) || dollars=""
 	echo "${dollars:-old}"
 }
@@ -176,7 +214,11 @@ if grep -qx account <<<"$wanted"; then
 		said=$((said + 1))
 	else
 		[[ $spent == away && $month == away ]] || why=75
-		echo "spend-counts: the watch told no tally that stands for today and the month" >&2
+		if [[ $spent == whose || $month == whose ]]; then
+			echo "spend-counts: the watch's tally doesn't say which budgets are the person's own" >&2
+		else
+			echo "spend-counts: the watch told no tally that stands for today and the month" >&2
+		fi
 	fi
 fi
 
@@ -190,7 +232,26 @@ if [ -n "$tags" ]; then
 	lines=""
 	if [[ $spent =~ ^[0-9]+$ ]]; then
 		why=75
-		lines=$(jq -c --arg word "$word" --arg tags "$tags" '
+		# Each id of a wanted tag shown to be the realm's: a folder of
+		# the realm's hyphae named by it, whose README's front matter
+		# says the realm on one line alone, read in its first 8 kB.
+		shown=$(while IFS= read -r tag; do
+			find "$hyphae_at" -mindepth 1 -maxdepth 1 -type d -name "*-$tag" 2>/dev/null || true
+		done <<<"$tags" | sort | while IFS= read -r at; do
+			id=${at##*/}
+			[[ $id =~ ^[A-Z]+-[0-9]{8}-[A-Z0-9]{1,32}$ ]] || continue
+			says=$(head -c 8192 "$at/README.md" 2>/dev/null | tr -d '\0' | awk '
+				NR == 1 { front = ($0 == "---"); next }
+				!front || closed { next }
+				$0 == "---" { closed = 1; next }
+				/^realm:/ { said++; sub(/^realm:[ \t]*/, ""); sub(/[ \t]+$/, ""); realm = $0 }
+				END { if (closed && said == 1) print realm }
+			') || says=""
+			if [[ $says == "$realm" ]]; then
+				printf '%s\n' "$id"
+			fi
+		done) || shown=""
+		lines=$(jq -c --arg word "$word" --arg tags "$tags" --arg shown "$shown" '
 			def sound:
 				type == "object"
 				and (.today | type) == "object" and (.month | type) == "object"
@@ -199,9 +260,11 @@ if [ -n "$tags" ]; then
 			select(.hold != true and .questsOverNames == "month"
 				and (.questsOver | type) == "object")
 			| .questsOver as $over
+			| ($shown | split("\n") | map(select(. != ""))) as $shown
 			| ($tags | split("\n"))[] as $tag
-			| [$over | to_entries[]
-				| select(.key | test("^[A-Z]+-[0-9]{8}-" + $tag + "$")) | .value] as $spans
+			| [$shown[] | select(test("^[A-Z]+-[0-9]{8}-" + $tag + "$"))] as $ids
+			| select($ids != [])
+			| [$ids[] as $id | $over | to_entries[] | select(.key == $id) | .value] as $spans
 			| select($spans | map(sound) | all)
 			| {
 				today: ($spans | map(.today.dollars) | add // 0 | floor),
@@ -220,7 +283,8 @@ if [ -n "$tags" ]; then
 		hyphae=$((hyphae - told))
 	fi
 	[ "$hyphae" -eq 0 ] ||
-		echo "spend-counts: the watch's collection holds no figures that stand for $hyphae hyphae" >&2
+		echo "spend-counts: $hyphae hyphae are unsaid: not shown to be the realm's here, or the" \
+			"watch's collection holds no figures that stand for them" >&2
 fi
 
 if [ "$said" -ge "$asks" ]; then

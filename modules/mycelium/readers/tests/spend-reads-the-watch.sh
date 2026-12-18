@@ -6,19 +6,27 @@
 # runtime folder, which answers each ask by a line and hangs up only
 # once the asker has, as the watch does, is asked the two tallies by a
 # connection each and said as the
-# account's whole dollars; a collection beside the socket is said as a
-# hypha's; a watch that isn't listening is ended 69, as is an account
-# with no runtime folder; and it is told to read half a round short of
-# its minute.
+# account's whole dollars, less its own budgets'; the program names the
+# folder the watch reads the realm's hyphae from and the reader's
+# realm, where a hypha with no folder is unsaid; the script it runs,
+# given a folder of hyphae made here, says a collection beside the
+# socket as a hypha's, finding and reading that folder with the
+# programs the machine packages; a watch that isn't listening is ended
+# 69, as is an account with no runtime folder; and it is told to read
+# half a round short of its minute.
 #
-# Usage: readers/tests/spend-reads-the-watch.sh EXECSTART WORD
+# Usage: readers/tests/spend-reads-the-watch.sh EXECSTART WORD HYPHAE REALM
 #
 # EXECSTART is the reader unit's whole command, whose `--hosts` names
-# the file of hosts it is told, and WORD the machine's word.
+# the file of hosts it is told, WORD the machine's word, HYPHAE the
+# folder the machine's watch reads hyphae from and REALM the realm the
+# reader's node is of.
 set -euo pipefail
 
 reader=$1
 word=$2
+hyphae=$3
+realm=$4
 fail() {
 	echo "spend-reads-the-watch: $*" >&2
 	exit 1
@@ -33,6 +41,12 @@ done
 program=$(jq -r --arg word "$word" '.hosts[$word].programs[0]' "$told")
 every=$(jq -r --arg word "$word" '.hosts[$word].every' "$told")
 [[ $every == 30 ]] || fail "the reader is told to read each $every s, not 30: $told"
+grep -qF -- "\"\$XDG_RUNTIME_DIR/spend-watch\" $hyphae \\" "$program" ||
+	fail "the reader's program isn't given the watch's folder of hyphae, $hyphae: $program"
+grep -qxF -- "  $realm" "$program" ||
+	fail "the reader's program doesn't end on its node's realm, $realm: $program"
+counts=$(grep -o '/nix/store/[^ ]*/bin/mycelium-spend-counts' "$program" | head -n 1)
+[[ -x $counts ]] || fail "the reader's program runs no mycelium-spend-counts: $program"
 
 work=$(mktemp -d)
 watch=""
@@ -58,7 +72,9 @@ this-month/budget) total=3051.5 from=$first ;;
 *) total="" ;;
 esac
 if [ -n "\$total" ]; then
-	echo "{\"id\":1,\"tally\":{\"at\":$((now - 30)).5,\"from\":\$from,\"to\":$to,\"total\":\$total}}"
+	names='[["mine",12.25,false,0],["proxy",1,false,0]]'
+	echo "{\"id\":1,\"tally\":{\"at\":$((now - 30)).5,\"from\":\$from,\"to\":$to,\"total\":\$total," \
+		"\"names\":\$names,\"own\":[\"mine\"]}}"
 else
 	echo '{"id":1,"error":{"code":"no-line","message":"none here"}}'
 fi
@@ -91,20 +107,35 @@ done
 [ -S "$folder/socket" ] || fail "the stand-in watch never listened"
 
 asked "spend/$word"
-want="{\"unit\":\"spend/$word\",\"fields\":{\"today\":412,\"month\":3051}}"
+want="{\"unit\":\"spend/$word\",\"fields\":{\"today\":400,\"month\":3039}}"
 [[ $ended == 0 && $said == "$want" ]] ||
 	fail "of the account it ended $ended and said: $said: $why"
 [[ $asks == *today/budget*$'\n'*this-month/budget* && $asks != *$'\n'*$'\n'* ]] ||
 	fail "the watch was asked other than the two reports, once each: $asks"
 
-# A hypha, from the collection the watch writes beside its socket.
+# A hypha the watch names, from the collection it writes beside its
+# socket, is unsaid by the program, whose folder of hyphae holds none
+# here: the account is said and it ends 1.
 jq -cn '{v: 1, questsOverNames: "month", questsOver: {"QEST-20261218-HKFY60":
 	{today: {dollars: 12.7}, month: {dollars: 40.2}}}}' >"$folder/collection.json"
 asked "spend/$word/hyphae/HKFY60" "spend/$word"
+[[ $ended == 1 && $said == "$want" ]] ||
+	fail "of the account and a hypha no folder shows it ended $ended and said: $said: $why"
+
+# The script the program runs, given a folder that shows the hypha to
+# be the realm's, says it, with the find, head, tr and awk the machine
+# packages for it.
+mkdir -p "$work/hyphae/QEST-20261218-HKFY60"
+printf '%s\n' --- "realm: $realm" --- >"$work/hyphae/QEST-20261218-HKFY60/README.md"
+ended=0
+printf '{"unit":"%s","fields":{}}\n' "spend/$word/hyphae/HKFY60" "spend/$word" |
+	env PATH=/var/empty "$counts" read "$word" "$folder" "$work/hyphae" "$realm" \
+		>"$work/said" 2>"$work/why" || ended=$?
+said=$(cat "$work/said")
 want="$want
 {\"unit\":\"spend/$word/hyphae/HKFY60\",\"fields\":{\"today\":12,\"month\":40}}"
 [[ $ended == 0 && $said == "$want" ]] ||
-	fail "of the account and a hypha it ended $ended and said: $said: $why"
+	fail "of the account and a hypha it ended $ended and said: $said: $(cat "$work/why")"
 
 # An account with no runtime folder has no watch to ask.
 ended=0

@@ -58,8 +58,10 @@ cell asks the source itself. The reader each runs is sense-reader, in
 |               | gives its watch                                            |
 | `spend-counts.sh` | the program spend reads spend-watch by: the account    |
 |               | from what the watch's last pass summed, asked on its       |
-|               | socket, a hypha from its collection as a floor, and        |
-|               | nothing a pass older than eleven minutes summed            |
+|               | socket, less what the person's own budgets paid, a hypha   |
+|               | from its collection as a floor where the realm's folder of |
+|               | hyphae shows it to be the realm's, and nothing a pass      |
+|               | older than eleven minutes summed                           |
 | `tests/`      | what holds the spend reader's program: its cases with a    |
 |               | stand-in socat, the packaged program against a socket that |
 |               | answers as the watch does, and each key it reads held to   |

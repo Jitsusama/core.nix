@@ -3,8 +3,10 @@
 # still writes, since the two are built apart and a key renamed in the
 # watch would leave every count unsaid with no check failing: each key
 # of the collection, of a span and of a tally, the two reports asked
-# for and the ask itself, as a line of the watch's source; the eleven
-# minutes a pass stands; the folder the watch's unit writes in; and the
+# for and the ask itself, as a line of the watch's source, with the
+# names of a tally and which of them are the person's own; the eleven
+# minutes a pass stands; the folder the watch's unit writes in and the
+# one it reads the realm's hyphae from; and the
 # order the script leans on hardest, that a pass writes its collection
 # before it answers with its tallies, by which a tally that stands
 # vouches for the file read after it. Each is a line of the script's
@@ -70,6 +72,27 @@ writes src/report/cuts.rs 'pub at: f64,'
 writes src/report/cuts.rs 'pub from: i64,'
 writes src/report/cuts.rs 'pub to: i64,'
 writes src/report/cuts.rs 'pub total: f64,'
+
+# Whose a tally's budgets are: each name with its dollars second, and
+# the names that are the person's own, left out by a watch from before
+# it and of every cut but a budget's.
+reads '(.own | type) == "array"'
+reads '(.names | type) == "array"'
+reads "any(\$own[]; . == \$name)) | .[1]]"
+writes src/report/cuts.rs 'pub names: Vec<(String, f64, bool, i64)>,'
+writes src/report/cuts.rs 'pub own: Option<Vec<String>>,'
+grep -B1 -xF 'pub own: Option<Vec<String>>,' "$watch/src/report/cuts.rs" |
+	grep -qF '#[serde(default, skip_serializing_if = "Option::is_none")]' ||
+	fail "spend-watch's tally no longer leaves out an own it wasn't given"
+
+# The folder the watch reads the realm's hyphae from, by the option the
+# reader's program is given it from.
+grep -qF 'config.jitsusama.spend-watch.paths.hyphae' "$reader" ||
+	fail "the reader's program is no longer given the watch's folder of hyphae"
+writes home.nix \
+	"hyphae = path \"The harness's hyphae.\" \"\${harness.data}/quest-workflow/quests\";"
+reads "find \"\$hyphae_at\" -mindepth 1 -maxdepth 1 -type d -name \"*-\$tag\""
+reads "\"\$at/README.md\""
 
 # How long a pass stands, and where the watch writes and listens.
 reads 'stands=660'
