@@ -1,6 +1,6 @@
 /**
  * The hand that answers `pi-carry begins`
- * (lib/internal/carry/begins-hand.ts) loads six of the package's
+ * (lib/internal/carry/begins-hand.ts) loads seven of the package's
  * files, and pi-carry asks it before its program loads.
  *
  * A room's launcher asks `begins` before every start of a session by
@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { ROOT, reachedFirst } from "./loaded-first.ts";
 
-it("the hand that answers begins loads its reading, the sessions folder's place and two exit codes", () => {
+it("the hand that answers begins loads its reading, where pi keeps a record and two exit codes", () => {
 	const hand = join(ROOT, "lib", "internal", "carry", "begins-hand.ts");
 
 	expect(reachedFirst(hand)).toEqual([
@@ -27,6 +27,7 @@ it("the hand that answers begins loads its reading, the sessions folder's place 
 		"lib/internal/carry/help.ts",
 		"lib/internal/machine/realm.ts",
 		"lib/internal/paths.ts",
+		"lib/internal/quest/reopening/session-folder.ts",
 		"lib/internal/record.ts",
 	]);
 });

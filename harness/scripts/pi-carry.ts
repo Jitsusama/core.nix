@@ -19,7 +19,7 @@
  * 2026. The other is `begins` asked as a room's launcher asks it,
  * `--session ID` and nothing more, before every start of a session by
  * its id: pi waits on the answer, which is nothing for a session never
- * carried, so a hand that loads six files gives it
+ * carried, so a hand that loads seven files gives it
  * (lib/internal/carry/begins-hand.ts) and exits. A `begins` asked any
  * other way is the program's to answer, as every other form is.
  */

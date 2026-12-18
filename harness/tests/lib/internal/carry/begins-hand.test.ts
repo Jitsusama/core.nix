@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { beginsAskedAlone } from "../../../../lib/internal/carry/begins-hand.ts";
-import { sessionFolderOf } from "../../../../lib/internal/paths.ts";
+import { sessionFolderOf } from "../../../../lib/internal/quest/reopening/session-folder.ts";
 
 const SESSION = "01a28a1d-a31d-703f-aca5-f8021fbc1f9d";
 

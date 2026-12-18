@@ -10,7 +10,7 @@
  * a room of 48 cores at a load of 59, a fifth of a wake (18 December
  * 2026). So pi-carry's first file asks here before it loads the
  * program, and this file loads only the reading itself (begins.ts),
- * the sessions folder's place and the two exit codes:
+ * where pi keeps a session's record and the two exit codes:
  * tests/package/shipping/begins-loads-little.test.ts names each file.
  *
  * Only the launcher's own ask is answered here, word for word. Any

@@ -34,12 +34,12 @@ import {
 import { basename, dirname, join } from "node:path";
 import type { CarriedSession } from "../../../core/work/carry.ts";
 import type { QuestTree } from "../../../quest/types.ts";
-import { sessionFolderOf } from "../../paths.ts";
 import { writeWholeBy } from "../../write-whole.ts";
 import { parseQuestDoc } from "../documents/quest-doc.ts";
 import { noteWriteMadeElsewhere } from "../io.ts";
 import { ancestorTreesOf, resolveSpawnCwd } from "./reopen.ts";
 import { carriedEntry, type RestoreEntry } from "./restore-file.ts";
+import { sessionFolderOf } from "./session-folder.ts";
 
 /** A session another machine carried here, found in a handover folder. */
 export interface CarriedHome {
@@ -96,7 +96,7 @@ export function carriedSessions(
 }
 
 // Named from here still by what places a session, as it was before it
-// moved beside the store's own place.
+// moved to a file of its own.
 export { sessionFolderOf };
 
 /**
