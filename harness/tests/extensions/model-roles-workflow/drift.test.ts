@@ -112,7 +112,33 @@ describe("a session started on a role whose summary names building", () => {
 
 		expect(levels, "the efforts it was set to").toEqual(["medium"]);
 	});
+
+	// What a start puts the session back at is the entry's effort, so it
+	// is the one pi holds the session to and not the one asked of it.
+	it("keeps in its log the effort pi holds it to, where the model has not the one asked", async () => {
+		const { pi, levels, name } = found({ holdsTo: "medium" });
+
+		await name("build", ASTRA);
+
+		expect(levels, "the efforts it was set to").toEqual(["high"]);
+		expect(pi.recorded.entries, "what its log keeps").toEqual([
+			movedUp("build", "medium"),
+		]);
+	});
 });
+
+/** What a session left where it is, with a reason to say, is told. */
+const stays = (why: string) =>
+	`This session's work has turned to building, and it is not moved onto what role/build runs on here: ${why}`;
+
+/** A wait a test ends when it likes. */
+function held() {
+	let end = () => {};
+	const wait = new Promise<void>((resolve) => {
+		end = resolve;
+	});
+	return { wait, end };
+}
 
 describe("a session nothing moves up", () => {
 	/** Name `kind` for a session and answer what became of it. */
@@ -194,18 +220,114 @@ describe("a session nothing moves up", () => {
 		).toEqual(nothing);
 	});
 
-	it("is one pi refuses to move, which stays as it was", async () => {
+	it("is one pi refuses to move, which stays as it was and is told so", async () => {
 		expect(
 			await left("build", ASTRA, { refuses: [FABLE] }),
 			"what became of it",
-		).toEqual(nothing);
+		).toEqual({
+			...nothing,
+			notices: [stays("pi would not move it onto anthropic/fable.")],
+		});
 	});
 
-	it("is one pi's move fails for, which holds up nothing", async () => {
+	it("is one pi's move fails for, which holds up nothing and is told so", async () => {
 		expect(
 			await left("build", ASTRA, { fails: "No API key" }),
 			"what became of it",
-		).toEqual(nothing);
+		).toEqual({
+			...nothing,
+			notices: [stays("pi's move onto anthropic/fable failed (No API key).")],
+		});
+	});
+
+	// The shipped row is not what building runs on here: a move onto it
+	// would be for good, and the next compaction asks once the rows read.
+	it("is one on a machine whose own rows can't be read, which is told why", async () => {
+		expect(
+			await left("build", ASTRA, { warning: "its table is no list" }),
+			"what became of it",
+		).toEqual({
+			...nothing,
+			notices: [
+				stays(
+					"this machine's own rows are not read, so what that is is not known (its table is no list).",
+				),
+			],
+		});
+	});
+
+	it("is one the person put on another model while its machine's table was read", async () => {
+		const table = held();
+		const { pi, moved, notices, ctx, name } = found(
+			{ waits: { table: table.wait } },
+			[ASTRA, OPUS, FABLE, NEON],
+		);
+
+		const naming = name("build", ASTRA);
+		ctx(NEON);
+		table.end();
+		await naming;
+
+		expect(
+			{ moved, notices, entries: pi.recorded.entries },
+			"what became of it",
+		).toEqual({ moved: [], notices: [], entries: [] });
+	});
+
+	it("is one whose compaction went on before pi was asked to move it, which is told so", async () => {
+		const table = held();
+		const { pi, moved, notices, nameAsItsCompaction } = found({
+			waits: { table: table.wait },
+		});
+
+		// The compaction waits a millisecond for a table that is not read
+		// until it has gone on.
+		const { ended } = await nameAsItsCompaction("build", ASTRA, 1);
+		table.end();
+		await ended();
+
+		expect(
+			{ moved, notices, entries: pi.recorded.entries },
+			"what became of it",
+		).toEqual({
+			moved: [],
+			notices: [
+				stays(
+					"its compaction went on before the move could be made, and the next one asks again.",
+				),
+			],
+			entries: [],
+		});
+	});
+
+	it("is one whose move can't be written to its log, which is put back where it was", async () => {
+		expect(
+			await left("build", ASTRA, { writeFails: 1 }),
+			"what became of it",
+		).toEqual({
+			moved: [FABLE, ASTRA],
+			levels: ["high", "xhigh"],
+			notices: [
+				stays(
+					"the move onto anthropic/fable could not be kept in its log (no log to write), so it is back on what it ran on.",
+				),
+			],
+			entries: [],
+		});
+	});
+
+	// pi's bus outlives a reload, and the runtime that comes next
+	// listens for itself: the one that ended must not move it as well.
+	it("is one whose runtime has ended, by the listener that runtime left", async () => {
+		const { pi, moved, name, shutDown } = found();
+		await shutDown();
+
+		await name("build", ASTRA);
+
+		expect(
+			{ moved, entries: pi.recorded.entries },
+			"what became of it",
+		).toEqual({ moved: [], entries: [] });
 	});
 });
 
@@ -254,6 +376,19 @@ describe("a session moved up and started again on its role", () => {
 
 		expect(moved, "the models it was put on").toEqual([NEON]);
 		expect(levels, "the efforts it was set to").toEqual(["medium"]);
+	});
+
+	// It is a session of building from its move on: where the model it
+	// was moved to is gone, the row it was moved to says what is next.
+	it("comes back on building's next model where the one it was moved to can't be asked", async () => {
+		const { pi, moved, start } = found({ argv, branch: log }, [ASTRA, OPUS]);
+
+		await start(FIND);
+
+		expect(moved, "the models it was put on").toEqual([OPUS]);
+		expect(pi.recorded.entries, "what its start says it is on").toMatchObject([
+			{ customType: ROLE_ENTRY, data: { role: "build" } },
+		]);
 	});
 
 	it("is not moved a second time by a later summary", async () => {

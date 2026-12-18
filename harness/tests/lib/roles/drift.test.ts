@@ -26,6 +26,13 @@ const started = (role: string, model?: string) => ({
 	data: { role, ...(model === undefined ? {} : { model }), rank: 0 },
 });
 
+/** The session put on `provider`'s model `modelId`, as a branch keeps it. */
+const changed = (provider: string, modelId: string) => ({
+	type: "model_change",
+	provider,
+	modelId,
+});
+
 /** The entry a move up left. */
 const moved = (
 	data: object = { model: "anthropic/fable", effort: "high" },
@@ -62,6 +69,32 @@ describe("the row a session may be moved up from", () => {
 
 		expect(movesUpFrom(branch, FABLE), "the row").toBeUndefined();
 		expect(movesUpFrom(branch, undefined), "on no model").toBeUndefined();
+	});
+
+	// Away and back is still the person's choice: the log says a model
+	// was chosen since the start, and the one it is on now is theirs.
+	it("is none once the person chose another model since its start, though it is back on the start's", () => {
+		const branch = [
+			started("find", "anthropic/opus:high"),
+			changed("anthropic", "fable"),
+			changed("anthropic", "opus"),
+		];
+
+		expect(movesUpFrom(branch, OPUS), "the row").toBeUndefined();
+	});
+
+	// A session started again is put back on its start's model, through
+	// the role it names, and both changes are the start's own.
+	it("is still its row where its log only says it was put back on the start's model", () => {
+		const branch = [
+			changed("anthropic", "fable"),
+			changed("anthropic", "opus"),
+			started("find", "anthropic/opus:high"),
+			changed("role", "find"),
+			changed("anthropic", "opus"),
+		];
+
+		expect(movesUpFrom(branch, OPUS), "the row").toBe("find");
 	});
 
 	it("is none once the session has been moved, whatever it is on now", () => {
@@ -167,6 +200,25 @@ describe("a kind named as a session compacts", () => {
 		expect(done, "the listener finished first").toBe(true);
 	});
 
+	it("tells a listener not done in time that its wait is over", async () => {
+		let heard: KindNamed | undefined;
+		const hanging = bus((named) => {
+			heard = named;
+			named.moves.push(new Promise(() => {}));
+		});
+		const quick = bus((named) => {
+			heard = named;
+			named.moves.push(Promise.resolve());
+		});
+
+		await sayKindNamed(quick, ctx, "build", "c1");
+		const inTime = heard?.lapsed();
+		await sayKindNamed(hanging, ctx, "build", "c1", 5);
+
+		expect(inTime, "over for a listener done in time").toBe(false);
+		expect(heard?.lapsed(), "over for one that hung").toBe(true);
+	});
+
 	it("goes on past a listener that fails, and past one not done in time", async () => {
 		const failing = bus((named) => {
 			named.moves.push(Promise.reject(new Error("no table")));
@@ -180,13 +232,23 @@ describe("a kind named as a session compacts", () => {
 	});
 
 	it("knows what is said of a kind from anything else on the bus", () => {
-		const said = { kind: "build", role: "build", compaction: "c1", moves: [] };
+		const said = {
+			kind: "build",
+			role: "build",
+			compaction: "c1",
+			moves: [],
+			lapsed: () => false,
+		};
 
 		expect(
-			[said, { ...said, kind: "ponder" }, { ...said, moves: 1 }, null].map(
-				isKindNamed,
-			),
+			[
+				said,
+				{ ...said, kind: "ponder" },
+				{ ...said, moves: 1 },
+				{ ...said, lapsed: false },
+				null,
+			].map(isKindNamed),
 			"which are a named kind",
-		).toEqual([true, false, false, false]);
+		).toEqual([true, false, false, false, false]);
 	});
 });

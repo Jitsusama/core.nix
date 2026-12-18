@@ -50,6 +50,7 @@ import {
 	KIND_HANDED,
 	type KindHanded,
 	levelAsked,
+	MOVED_UP_TO,
 	modelAsked,
 	movedTo,
 	ROLE_ENTRY,
@@ -62,6 +63,7 @@ import {
 	WORK_ROLES,
 	type WorkKind,
 	type WorkRole,
+	wasMovedUp,
 } from "../../lib/roles/index.ts";
 import {
 	isThinkingLevel,
@@ -646,9 +648,15 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 		const startedAt = pi.getThinkingLevel();
 		const last = answeredLast(ctx);
 		if (last !== undefined && (await back(last, startedAt, ctx))) return;
+		// A session moved up is one of building from then on: where the
+		// model it was moved to can't be asked any more, the row it was
+		// moved to says what is next, and not the role it was started on.
+		const role = wasMovedUp(ctx.sessionManager.getBranch())
+			? MOVED_UP_TO
+			: selected.id;
 		const { table, warning } = await deps.settled();
-		const runs = await chosen(selected.id, table, ctx);
+		const runs = await chosen(role, table, ctx);
 		await move(runs, startedAt, warning, ctx);
-		shipped(selected.id, warning, ctx);
+		shipped(role, warning, ctx);
 	});
 }

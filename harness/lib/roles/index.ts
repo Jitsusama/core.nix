@@ -29,6 +29,7 @@ export {
 	movedTo,
 	movesUpFrom,
 	sayKindNamed,
+	wasMovedUp,
 } from "./drift.ts";
 export {
 	handKind,

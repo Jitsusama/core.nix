@@ -244,13 +244,20 @@ put on, and the compaction that named the kind. A session started
 again with its role named is put back on the later of that move and
 its last answer, so one stopped before the model it was moved to has
 answered comes back there, and the spend ledger books its work from
-the move on to `build` (`spend-workflow`).
+the move on to `build` (`spend-workflow`). Where that model can't be
+asked any more, it is started as `build` resolves here and not as
+the role it names, since it is a session of building from its move
+on.
 
 The rule is narrow by measure:
 
-- **Only a session a start put on a role, still on that start's
-  model.** One the person put on a model, at its start or with
-  `/model` since, is never moved, and is not asked for the line.
+- **Only a session a start put on a role, on that start's model ever
+  since.** One the person put on a model, at its start or with
+  `/model` since, is never moved, and is not asked for the line; nor
+  is one they put on another model and then back. The log is what
+  says so, and a change to the start's own model is what a start
+  writes as it puts a session back: a person who picks the very
+  model the start left it on reads as having chosen nothing.
 - **Only up.** Nothing moves a session down: work alternates, and in
   that week a rule that moved both ways changed one session's model
   up to 40 times.
@@ -262,11 +269,22 @@ The rule is narrow by measure:
   nothing this machine can ask or names the session's own model, and
   a move pi refuses all leave the session where it is with nothing
   written, and the next compaction asks again.
+- **In doubt, no move.** A machine whose own rows can't be read is
+  not moved onto the shipped row, which is not what building runs on
+  there. A move the log would not keep is put back, since no start,
+  no later compaction and no ledger would know of it. A session with
+  a window is told, in one line, why it stays, for these, for a move
+  pi refuses or fails, and for a compaction that went on first.
 
 The compaction's end waits for the move for fifteen seconds at most,
-as a start waits for its kind's (`MOVE_WAIT_MS`). A move pi is still
-making after that lands when pi answers, with the session's next
-request perhaps already out on the model it was on.
+as a start waits for its kind's (`MOVE_WAIT_MS`). Who may be moved is
+read again just before pi is asked, the table and the credentials
+having been waited on, and a move not yet asked of pi by the time the
+compaction has gone on is not made. Only a move pi is already making
+then lands when pi answers, with the session's next request perhaps
+already out on the model it was on. The listener is taken off the bus
+as its runtime ends, so a reload leaves no second one to move the
+session.
 
 ## Files
 

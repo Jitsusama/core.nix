@@ -11,7 +11,9 @@ import {
 import {
 	handKind,
 	KIND_HANDED,
+	KIND_NAMED,
 	type KindHanded,
+	type KindNamed,
 	parseRolesTable,
 	roleOfKind,
 	type SettledRoles,
@@ -261,11 +263,43 @@ export function session(has: readonly Model[], given: Given = {}) {
 		},
 		/**
 		 * Say the `kind` the summary of the session's compaction named,
-		 * the session on `on`, as the compaction's end does, which waits
-		 * for what is done of it.
+		 * the session on `on`. What a listener does of it is awaited
+		 * bare, so one that throws fails its case where the compaction's
+		 * end itself would go on.
 		 */
-		name: (kind: WorkKind, on: Model | undefined, compaction = "c1") =>
-			sayKindNamed(pi.events, ctx(on) as never, kind, compaction),
+		name: async (kind: WorkKind, on: Model | undefined, compaction = "c1") => {
+			const named: KindNamed = {
+				kind,
+				role: roleOfKind(kind),
+				compaction,
+				ctx: ctx(on) as never,
+				moves: [],
+				lapsed: () => false,
+			};
+			pi.events.emit(KIND_NAMED, named);
+			await Promise.all(named.moves);
+		},
+		/**
+		 * Say it as the compaction's end itself does, which waits `waitMs`
+		 * for the move and goes on. It answers once the compaction has
+		 * gone on, with a wait for what its listeners were still doing.
+		 */
+		nameAsItsCompaction: async (
+			kind: WorkKind,
+			model: Model | undefined,
+			waitMs: number,
+		) => {
+			await sayKindNamed(pi.events, ctx(model) as never, kind, "c1", waitMs);
+			const [, said] = pi.recorded.emitted.at(-1) ?? [];
+			const { moves } = said as KindNamed;
+			if (moves.length === 0) throw new Error("no listener heard the kind");
+			return { ended: () => Promise.all(moves) };
+		},
+		/** End the session's runtime, as a reload or a roll of its log does. */
+		shutDown: async () => {
+			const handlers = pi.recorded.handlers.get("session_shutdown") ?? [];
+			for (const handler of handlers) await handler({}, context);
+		},
 		/** What the role `id` routes a request to, made as `request` says. */
 		route: (id: string, request: object = {}) => {
 			const model = virtual.find((one) => one.id === id);

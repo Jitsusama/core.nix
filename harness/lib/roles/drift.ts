@@ -30,6 +30,7 @@ import {
 	candidateFrom,
 	isWorkRole,
 	ROLE_ENTRY,
+	ROLE_PROVIDER,
 	type WorkRole,
 } from "./work.ts";
 
@@ -79,23 +80,51 @@ function kept(entry: unknown, customType: string): unknown {
 	return entry.data ?? {};
 }
 
+/** The model a branch's entry says its session was put on; nothing where it is no such entry. */
+function changedTo(entry: unknown): Named | undefined {
+	if (!isRecord(entry) || entry.type !== "model_change") return undefined;
+	const { provider, modelId } = entry;
+	if (typeof provider !== "string" || typeof modelId !== "string") {
+		return undefined;
+	}
+	return { provider, id: modelId };
+}
+
+/** Whether `one` and `other` are the same model. */
+function same(one: Named, other: Named): boolean {
+	return one.provider === other.provider && one.id === other.id;
+}
+
 /**
  * The row a session may be moved up from: the role its start put it
- * on, where that is not building, its log holds no move, and it is
- * still `on` the model its start left it on. A session moved to
- * another model since, as by `/model`, is on the person's choice and
- * not its row's, so it has no row to move up from. The last entry of
- * its start is the one read, since a start that could not put the
- * session back writes a second saying where it stayed.
+ * on, where that is not building, its log holds no move, and it has
+ * been on the model its start left it on ever since, as it is `on`
+ * now. A session put on another model since, as by `/model`, is on
+ * the person's choice and not its row's, so it has no row to move up
+ * from, and coming back to the start's model is as much their choice.
+ * A change to the start's own model, or to a role, is what a start
+ * writes as it puts a session back, and is nobody's choice; so a
+ * person who picks the very model the start left it on reads as
+ * having chosen nothing. The last entry of its start is the one
+ * read, since a start that could not put the session back writes a
+ * second saying where it stayed.
  */
 export function movesUpFrom(
 	branch: readonly unknown[],
 	on: Named | undefined,
 ): WorkRole | undefined {
 	let started: unknown;
+	let since: Named[] = [];
 	for (const entry of branch) {
 		if (kept(entry, DRIFT_ENTRY) !== undefined) return undefined;
-		started = kept(entry, ROLE_ENTRY) ?? started;
+		const start = kept(entry, ROLE_ENTRY);
+		if (start !== undefined) {
+			started = start;
+			since = [];
+			continue;
+		}
+		const to = changedTo(entry);
+		if (to !== undefined && to.provider !== ROLE_PROVIDER) since.push(to);
 	}
 	if (!isRecord(started) || on === undefined) return undefined;
 	const { role, model } = started;
@@ -103,7 +132,13 @@ export function movesUpFrom(
 		return undefined;
 	}
 	const left = typeof model === "string" ? candidateFrom(model) : undefined;
-	return left?.provider === on.provider && left.id === on.id ? role : undefined;
+	if (left === undefined || !same(left, on)) return undefined;
+	return since.every((to) => same(to, left)) ? role : undefined;
+}
+
+/** Whether the log of `branch` says its session was moved up. */
+export function wasMovedUp(branch: readonly unknown[]): boolean {
+	return branch.some((entry) => kept(entry, DRIFT_ENTRY) !== undefined);
 }
 
 /**
@@ -145,6 +180,13 @@ export interface KindNamed {
 	 * and before anything else acts on the compaction having landed.
 	 */
 	readonly moves: Promise<unknown>[];
+	/**
+	 * Whether the compaction's end has stopped waiting for `moves` and
+	 * gone on. A listener that has not moved the session by then moves
+	 * nothing: its next request may be out, and the person may have put
+	 * it on a model since.
+	 */
+	readonly lapsed: () => boolean;
 }
 
 /** Whether `said` on {@link KIND_NAMED} is a compaction's named kind. */
@@ -153,7 +195,8 @@ export function isKindNamed(said: unknown): said is KindNamed {
 		isRecord(said) &&
 		isWorkKind(said.kind) &&
 		typeof said.compaction === "string" &&
-		Array.isArray(said.moves)
+		Array.isArray(said.moves) &&
+		typeof said.lapsed === "function"
 	);
 }
 
@@ -161,9 +204,10 @@ export function isKindNamed(said: unknown): said is KindNamed {
  * Say on `events` the `kind` the summary of the compaction `compaction`
  * named for the session of `ctx`, and wait out what its listeners do
  * of it, for `waitMs` at most. A listener that fails moves nothing,
- * and one not done in that time is left to finish by itself: pi holds
- * a session in its compaction until this returns, and a provider's
- * credentials that can't be reached must not hold it there.
+ * and one not done in that time is told the wait is over, which it
+ * reads before it moves anything: pi holds a session in its
+ * compaction until this returns, and a provider's credentials that
+ * can't be reached must not hold it there.
  */
 export async function sayKindNamed(
 	events: { emit(channel: string, data: unknown): void },
@@ -172,18 +216,23 @@ export async function sayKindNamed(
 	compaction: string,
 	waitMs: number = MOVE_WAIT_MS,
 ): Promise<void> {
+	let over = false;
 	const named: KindNamed = {
 		kind,
 		role: roleOfKind(kind),
 		compaction,
 		ctx,
 		moves: [],
+		lapsed: () => over,
 	};
 	events.emit(KIND_NAMED, named);
 	if (named.moves.length === 0) return;
 	let bound: ReturnType<typeof setTimeout> | undefined;
 	const waited = new Promise<void>((done) => {
-		bound = setTimeout(done, waitMs);
+		bound = setTimeout(() => {
+			over = true;
+			done();
+		}, waitMs);
 	});
 	await Promise.race([Promise.allSettled(named.moves), waited]);
 	clearTimeout(bound);
