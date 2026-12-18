@@ -24777,13 +24777,8 @@ mod tests {
     pub(super) fn stand_in_holder(dir: &Path) -> (PathBuf, PathBuf) {
         let given = dir.join("given");
         let holder = dir.join("holder");
-        crate::stand_in::program(
-            &holder,
-            &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\n{HOLDS}",
-                given.display()
-            ),
-        );
+        let keeps = crate::stand_in::keeps(&given);
+        crate::stand_in::program(&holder, &format!("#!/bin/sh\n{keeps}{HOLDS}"));
         (holder, given)
     }
 
@@ -60931,12 +60926,12 @@ exec sleep 30 >/dev/null 2>&1
         crate::stand_in::program(
             &dir.join("holder"),
             &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{0}.part\" && mv \"{0}.part\" \"{0}\"\n\
+                "#!/bin/sh\n{}\
                  while [ \"$#\" -gt 0 ] && [ \"$1\" != --id ]; do shift; done\n\
-                 looked=0\nuntil [ -e \"{1}/$2.sock\" ]; do\n\
+                 looked=0\nuntil [ -e \"{}/$2.sock\" ]; do\n\
                  looked=$((looked + 1)); [ \"$looked\" -gt 1000 ] && exit 1; sleep 0.01\n\
                  done\n{HOLDS}",
-                dir.join("given").display(),
+                crate::stand_in::keeps(&dir.join("given")),
                 dir.join("held").display()
             ),
         );

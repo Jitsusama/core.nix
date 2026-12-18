@@ -35,12 +35,13 @@ fn command(words: &[&str]) -> Vec<String> {
 /// `command` as an argument list shows it, and each variable it
 /// hands its session with its value, in the order it says them.
 fn apart(command: &[String]) -> (Vec<String>, Vec<(String, String)>) {
-    todo!()
+    let hands = crate::hold::hands::apart(command);
+    (hands.shown, hands.handed)
 }
 
 /// The whole command a holder shown `shown` reads from `input`.
 fn whole(shown: &[String], input: &[u8]) -> io::Result<Vec<String>> {
-    todo!()
+    crate::hold::hands::whole(shown, input)
 }
 
 /// What opens a holder's refusal of what it was handed, before why.

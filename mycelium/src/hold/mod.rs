@@ -31,6 +31,7 @@
 //!   starter or the person asks
 //! - [`start`]: starting a holder in a process of its own
 //! - [`fence`]: the fence its node says it started a hold in
+//! - [`hands`]: what a command hands its session, in no argument
 //! - [`kept_path`]: which folders of a plain run's path it keeps
 //! - [`kit`]: the realm's kit as a node carries it
 //! - [`listed`]: what `mycelium holds` lists, and says of a folder of
@@ -66,6 +67,7 @@ pub mod counted;
 pub mod end;
 pub mod environment;
 pub mod fence;
+pub mod hands;
 pub mod holder;
 pub mod in_hand;
 pub mod joins;

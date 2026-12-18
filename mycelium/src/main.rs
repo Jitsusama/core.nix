@@ -193,7 +193,7 @@ mod held_own;
 use held_own::own_held;
 #[path = "main/held_within.rs"]
 mod held_within;
-use held_within::{Within, follows, held_through, within};
+use held_within::{Within, enter_exactly, follows, held_through, held_whole, within};
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -1376,6 +1376,13 @@ enum Action {
         /// its first start finds the echo off, as each after does.
         #[arg(long)]
         no_echo: bool,
+        /// Says the command it holds is handed to it whole on its
+        /// standard input, each word ended by a NUL byte; the words
+        /// after `--` show it without the words by which `env` sets
+        /// its session's first words (`QUEST_WORKFLOW_FIRST_TEXT`)
+        /// or seed (`QUEST_WORKFLOW_SPROUT`).
+        #[arg(long)]
+        handed: bool,
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
@@ -4103,8 +4110,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             within_follows,
             never_joined,
             no_echo,
+            handed,
             command,
         } => {
+            let command = held_whole(handed, command)?;
             if exactly {
                 enter_exactly(&folder)?;
             }
@@ -8831,24 +8840,6 @@ fn hold(
     } else {
         attach(&place::held(realm), &id, Joining::Here)
     }
-}
-
-/// Stands this holder in `folder`, so its program begins in the folder
-/// it enters now rather than finding it again by name, once the kernel
-/// says it is the folder as named: a folder judged whole, with no link in
-/// it, that a link took the place of since leads elsewhere, and is
-/// refused.
-fn enter_exactly(folder: &Path) -> io::Result<()> {
-    std::env::set_current_dir(folder)?;
-    let entered = std::env::current_dir()?;
-    if entered != folder {
-        return Err(io::Error::other(format!(
-            "{} isn't where it was judged to be, as it leads to {} now, so nothing starts there",
-            folder.display(),
-            entered.display()
-        )));
-    }
-    Ok(())
 }
 
 /// Holds `command` here as the session `id`, in `folder`, each start of
