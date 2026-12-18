@@ -230,8 +230,8 @@ function wantBellRung(address, kind, shown) {
         + `(${wantSaid(kind, shown)})`;
 }
 
-// Whether Joel's desktop marks him away from it, by the realm's machines
-// as the node holds them: only the word "away" on this machine's own
+// Whether Joel has said he's away from this desktop, its mark standing,
+// by the realm's machines as the node holds them: only the word "away" on this machine's own
 // record (`here_mark`, which the node reads from the file the harness
 // writes as he leaves and is back) says so. A record with no mark, as a
 // node told of no file or one too old to say keeps it, a word it doesn't
@@ -327,6 +327,11 @@ function shellSays(locked, still) {
 // WantRaisings.js's wantBellInCall), as its line ends: the mark's words
 // first, as before the shell's own away held one too, so a count of
 // either reads the journal apart; held notices' own; the lock's; a call's.
+// The mark's say what the machine holds of him, that he said he was
+// away: the harness writes the mark as he tells a session he is leaving
+// and takes it off as he says he's back (markedAway). They read "since
+// his desktop marks him away" until 2026-12-18, which named the mark
+// and not what set it, and a count kept by those words reads these.
 function heldSince(bell) {
     if (bell === "called") {
         return "since a call is on";
@@ -338,7 +343,7 @@ function heldSince(bell) {
         return "since his screen is locked";
     }
     return bell === "stilled" ? "since his desktop's keys have been still"
-        : "since his desktop marks him away";
+        : "since he said he was away";
 }
 
 // The want bell held for a session, said as one rung is, so the journal

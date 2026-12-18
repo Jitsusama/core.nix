@@ -1,4 +1,4 @@
-// Whether this desktop marks Joel away from it (Sessions.qml's markedAway),
+// Whether Joel has said he's away from this desktop (Sessions.qml's markedAway),
 // and since when. While the mark stands the want bell and the knock make
 // no sound, his safe word's knock apart where the machine sets a knock's
 // sound at all and sets the word's sender no level under a card
