@@ -12,7 +12,9 @@
 //! counts the lines he said so and the ones the node refused.
 //!
 //! And what the node made of his asking, from the window, for a
-//! session with no screen of pi's to take one (node/moved.rs).
+//! session with no screen of pi's to take one (node/moved.rs), and
+//! how that move ended where the session said: it took pi's
+//! screen, or called the move off.
 
 use super::{Journal, Weight, kept};
 
@@ -60,6 +62,29 @@ impl Journal {
                 "refused",
                 format!("{asked}, and the node refused: {why}"),
             ),
+        };
+        let fields = [("PORTAL_SCREEN", went.to_owned()), ("PORTAL_NAME", by)];
+        self.send(weight, &message, &fields);
+    }
+
+    /// Says how the move he asked for from the window ended for
+    /// the session of the cell called `by`, as that session said:
+    /// it took pi's screen, or called the move `off` and why.
+    pub fn screen_came(&self, by: &str, off: Option<&str>) {
+        let by = kept(by);
+        let (weight, went, message) = match off.map(kept) {
+            None => {
+                let given = format!("{by}'s session took the screen of pi's he asked for here");
+                (Weight::Said, "given", given)
+            }
+            Some(why) => {
+                let asked = format!("{by}'s session called off the move to pi's screen");
+                (
+                    Weight::Odd,
+                    "off",
+                    format!("{asked} he asked for here: {why}"),
+                )
+            }
         };
         let fields = [("PORTAL_SCREEN", went.to_owned()), ("PORTAL_NAME", by)];
         self.send(weight, &message, &fields);
