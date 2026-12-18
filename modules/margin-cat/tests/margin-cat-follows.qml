@@ -86,16 +86,16 @@ QtObject {
             Math.abs((at === 0 ? steps[0].x : steps[at - 1].x) - on.x)));
         const took = steps => Math.round(Trots.lasts(steps) / Trots.TICK);
         const both = { out: 0, back: 0 };
-        expect("hurrying, 300 pixels take him two and a half seconds and 700 four",
+        expect("hurrying, 300 pixels take him under three seconds and 700 under four and a half",
             [took(way(300, both)), took(way(700, both)), took(way(300)), took(way(700))],
-            [147, 237, 210, 360]);
+            [161, 257, 210, 360]);
         expect("told to trot all the way he never gallops, and trots her walk's pace",
             [[60, 300, 700].map(span => most(way(span, { out: span, back: 0 }))),
                 most(way(700, { out: 400, back: 0 })), most(way(700, both))],
-            [[2, 2, 2], 4, 8]);
+            [[2, 2, 2], 4, 5]);
         const near = way(700, both).filter(on => on.x < 46 + 64);
         expect("he's down to his trot 64 pixels short of his stop, and steps in to it briskly",
-            [most(near) <= 2, near.slice(-4).map(frames)], [true, [2, 2, 2, 3]]);
+            [most(near) <= 2, near.slice(-4).map(frames)], [true, [3, 3, 3, 4]]);
         // Her walk is 120 pixels a second: two of his a frame where a pixel of his is
         // one of the screen's, three where it's two thirds of one.
         const trails = pace => way(700, { out: 700, back: 0, pace });
@@ -117,7 +117,7 @@ QtObject {
             [most(way(1600, both)), most(desk(1600)), took(way(1000, both)), took(desk(1500)),
                 desk(1500).every(on => Number.isInteger(on.x)), most(desk(300)),
                 drawn(desk(1500))],
-            [10, 15, 267, 232, true, 6, 48]);
+            [6, 9, 307, 285, true, 6, 60]);
     }
 
     // Whether he can run after her, and where he's counted from once the
@@ -164,7 +164,7 @@ QtObject {
             + "run: each drawing of the turn a pixel on, and his trot whole from the first",
             Ledge.drawn(ran(packed(-1, false), 544, 4533)).slice(0, 5)
                 .map(on => [on.stands.puppy.x - 640, frames(on)]),
-            [[1, 4], [1, 5], [1, 4], [0, 3], [-2, 2]]);
+            [[1, 4], [1, 5], [1, 4], [0, 4], [-2, 3]]);
         expect("while she walks he trots, no faster than she does; she sat, he gallops",
             [Math.max(...way.filter(on => on.ends <= sits && on.y === 0).map(on => on.came)),
                 Math.max(...way.filter(on => on.ends > sits).map(on => on.came)),
@@ -174,7 +174,7 @@ QtObject {
         expect("he's never within 62 pixels of her as she walks, and halts after she sits",
             [way.every(on => on.ends >= sits || on.x - her(on.ends) >= Mail.OVER + 16),
                 way[way.length - 1].ends >= sits + 15, way[way.length - 1].ends - sits],
-            [true, true, 102]);
+            [true, true, 114]);
         // She's 400 pixels out as he's packed, 361 ahead of him, and sits in 3.3 s.
         const far = ran(packed(1, false), 400, 3333);
         const gone = went(far);
@@ -189,12 +189,12 @@ QtObject {
                     .every(on => on.came / on.held <= 2),
                 gone.some(on => on.ends > closed && on.ends < sat),
                 gone[gone.length - 1].ends - sat],
-            [true, true, true, true, true, 122]);
+            [true, true, true, true, true, 127]);
         // Her mind changes as he trots, and as he gallops: cut where he is.
         const drawn = Ledge.drawn(run).map(on => on.stands);
         const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
         const bolts = Ledge.drawn(ran(packed(1, false), 0, 0)).map(on => on.stands)
-            .find(on => on.puppy.pose === Mail.DRAWN.gallops[1]);
+            .find(on => on.puppy.pose === Mail.DRAWN.canters[1]);
         const cut = [trots, bolts].map(on => Follows.stops(on, paced(packed(1, false).lies, {})));
         expect("her mind changed, his run is cut short where he is: stood, no wag, in sight",
             [cut.map(Ledge.beats), cut.map(all => all.steps.map(frames)),

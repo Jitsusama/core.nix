@@ -185,8 +185,12 @@ function far(from, to, how) {
     // share of ground is carried from one pace into the next, so none is held longer
     // where two paces meet, and the one cut short is the furthest off. Past FAR it
     // gallops: each drawing begun there is one of its gallop's, counted from the first
-    // (`gallop`), and one of its trot's begun short of FAR is shown out.
+    // (`gallop`), and one of its trot's begun short of FAR is shown out. Short of its
+    // bolt that's its `canter`, the same count in the drawings the theme has for the
+    // easier run (E6N55C, 2026-12-18: "the canter at 3 to 5, the gallop at 6"): a
+    // drawing with no frame of its at the bolt.
     const ground = [];
+    const bolted = [];
     let drawings = 0;
     let share = 0;
     let gone = close;
@@ -202,6 +206,7 @@ function far(from, to, how) {
             }
             const gallop = gallops !== null && drawings >= gallops ? drawings - gallops : null;
             ground.push({ size, drawings, gallop });
+            bolted[drawings] = bolted[drawings] || pace.frame >= bolt;
             gone += size;
             share += size / pace.drawing;
             if (share > 1 - 1e-9) {
@@ -219,6 +224,7 @@ function far(from, to, how) {
         for (const frame of ground.reverse()) {
             x += along * frame.size;
             steps.push({ x, stride: wrapped(joins - frame.drawings), frames: 1,
+                canter: !bolted[frame.drawings],
                 gallop: frame.gallop === null ? null : galloped(-1 - frame.gallop) });
         }
         return steps.concat(beside);
@@ -230,6 +236,7 @@ function far(from, to, how) {
     for (const frame of ground) {
         x += along * frame.size;
         steps.push({ x, stride: wrapped(joins + frame.drawings), frames: 1,
+            canter: !bolted[frame.drawings],
             gallop: frame.gallop === null ? null : galloped(frame.gallop) });
     }
     return beside.concat(steps);
@@ -350,7 +357,8 @@ function way(from, to, at) {
     const held = (frames, pose, x) => ({ ms: frames * TICK * (at.slowdown ?? 1), pose, x, y: 0,
         facing });
     const strides = steps.map(step => held(step.frames,
-        at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
+        at.gallops && (step.gallop ?? null) !== null
+            ? ((step.canter && at.canters) || at.gallops)[step.gallop]
             : at.gait[step.stride], step.x));
     const long = Math.abs(to - from) > 2 * NEAR;
     const sets = long && Boolean(at.sets) && !at.turned;

@@ -138,7 +138,7 @@ QtObject {
             going(1), [["turns", "goes"], 1, 140, packed]);
         expect("she left by her other side: he trots after her, out past the end on that side",
             going(-1), [["goes"], -1, -332, packed]);
-        expect("not knowing which, or with that end over five seconds off, by the pile's end",
+        expect("not knowing which, or with that end over six seconds off, by the pile's end",
             [going(0)[0], Ledge.beats(Posts.shows(leaves.done, away({ leaves: -1 }),
                 { slowdown: 1, ends: 140, back: 2000 }))], [["turns", "goes"], ["turns", "goes"]]);
         const arriving = by => {
@@ -203,34 +203,44 @@ QtObject {
         const ways = [1, -1].map(by => [100, 240, 400, 640].map(ends => Posts.shows(packed,
             Ledge.want(1, false, { enters: by }),
             { slowdown: 1, ends, back: 1280 - ends }).steps[0].ms));
-        expect("no way in is over five seconds there, by the pile's end or the one she came by",
-            [ways.map(by => by.every(ms => ms <= 5000)), ways[1][0] > ways[0][0]],
+        expect("no way in is over six seconds there, by the pile's end or the one she came by",
+            [ways.map(by => by.every(ms => ms <= 6000)), ways[1][0] > ways[0][0]],
             [[true, true], true]);
         // His monitor's widest top, 3,840 of her finer pixels: its nearer end
-        // 1,920 off at the most.
-        const far = Trots.way(1920, 46, { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops,
-            stops: true, slowdown: 1 });
+        // 1,920 off at the most, on glass where a pixel of his is two thirds of one.
+        const desk = Object.assign(Rounds.gaited(false, { glass: 1.5 }),
+            { stops: true, slowdown: 1 });
+        const far = Trots.way(1920, 46, desk);
         const sizes = far.map((step, at) => (at === 0 ? 1920 : far[at - 1].x) - step.x);
         const within = off => Math.max(...sizes.filter((size, at) => far[at].x - 46 < off));
         expect("far off he goes at her chase's pace, further off he bolts: no way there over six",
             [Math.max(...sizes), within(480), within(240), Trots.lasts(far) <= 6000,
                 far.filter(step => step.x - 46 < 240)
-                    .every(step => Mail.DRAWN.posts.includes(step.pose))], [10, 4, 2, true, true]);
+                    .every(step => Mail.DRAWN.posts.includes(step.pose))], [9, 6, 2, true, true]);
         // The run the theme drew for his far way, his bag on (Joel, 2026-12-15:
         // "i want more attention on the dog"), where his trot's drawings
         // skated: each of its four shown three frames, in turn.
-        const leaps = far.map(step => Mail.DRAWN.gallops.indexOf(step.pose));
+        const leaps = far.map(step => Math.max(Mail.DRAWN.gallops.indexOf(step.pose),
+            Mail.DRAWN.canters.indexOf(step.pose)));
         const leapt = leaps.filter((leap, at) => leap >= 0 && leap !== leaps[at - 1]);
-        const off = Trots.way(46, 1920, { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops,
-            stops: false, slowdown: 1 }).map(step => Mail.DRAWN.gallops.indexOf(step.pose));
-        expect("past 240 pixels he gallops, his four drawings in turn, to his trot from the last",
+        const off = Trots.way(46, 1920, Object.assign({}, desk, { stops: false }))
+            .map(step => Mail.DRAWN.gallops.indexOf(step.pose));
+        // Short of his bolt, 360 pixels a second to the eye, he canters (E6N55C,
+        // 2026-12-18: "the canter at 3 to 5, the gallop at 6"): the same four in
+        // turn but the stretched one, upright in its place.
+        const outs = pose => far.filter(step => step.pose === pose).map(step => step.x - 46);
+        const upright = outs(Mail.DRAWN.canters[1]);
+        const flat = outs(Mail.DRAWN.gallops[1]);
+        expect("past 240 pixels he gallops, his four drawings in turn, to his trot from the "
+            + "last; short of his bolt it's his canter, upright where flat out he's stretched",
             [far.filter(step => step.x - 46 >= 264).every(step =>
-                Mail.DRAWN.gallops.includes(step.pose)),
+                Mail.DRAWN.gallops.concat(Mail.DRAWN.canters).includes(step.pose)),
                 leapt.every((leap, at) => at === 0 || leap === (leapt[at - 1] + 1) % 4),
                 leapt[leapt.length - 1], off.find(leap => leap >= 0),
                 far[0].x - far[1].x, Trots.way(1920, 46, { gait: Mail.DRAWN.bears, stops: true,
-                    slowdown: 1 }).every(step => Mail.DRAWN.bears.includes(step.pose))],
-            [true, true, 3, 0, 10, true]);
+                    slowdown: 1 }).every(step => Mail.DRAWN.bears.includes(step.pose)),
+                [Math.min(...upright), Math.max(...upright), Math.min(...flat)]],
+            [true, true, 3, 0, 9, true, [288, 444, 512]]);
         // A drawing's frames, counted as the paces change under it.
         const each = far.reduce((runs, step, at) => {
             const frames = Math.round(step.ms / Trots.TICK);
@@ -238,12 +248,8 @@ QtObject {
                 ? runs.slice(0, -1).concat([runs[runs.length - 1] + frames])
                 : runs.concat([frames]);
         }, []).slice(1);
-        expect("TMP", [each.join(""), Trots.lasts(far), ways, Trots.lasts(Trots.way(1920, 46,
-            { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, stops: true, slowdown: 1,
-                glass: 1.5 }))], []);
-        expect("his trot keeps its beat where two paces meet: three frames a drawing, then four",
-            [Math.min(...each), Math.max(...each), each.indexOf(4) === each.lastIndexOf(3) + 1],
-            [3, 4, true]);
+        expect("his run keeps its beat where two paces meet: no drawing under three frames, "
+            + "none over four", [Math.min(...each), Math.max(...each)], [3, 4]);
         // She leaves as he's still about a letter: he stops at his next
         // rest, never mid-gesture.
         const coming = Ledge.plan(Mail.bare(), 4, false);
@@ -497,12 +503,10 @@ QtObject {
         const wide = Array.from({ length: 34 }, (_, at) => 60 + 20 * at);
         const longest = gap => Math.max(...wide.map(ends => whole(screened(gap, 32, { ends }))));
         const dropped = at => way(came(at)).way[0].y > 8;
-        expect("TMP2", [[140, 300, 688].map(ends => whole(Object.assign({}, Ledge.pace,
-            { ends }))), [0, 32, 384].map(longest)], []);
         expect("no coming's news is over 8.5 s wherever she sits: a long way along her top is run, "
             + "in at his gallop and out at it, and never a drop where her top reaches the edge",
             [[0, 32, 384].map(gap => longest(gap) <= 8500),
-                whole(Object.assign({}, Ledge.pace, { ends: 688 })) <= 5700,
+                whole(Object.assign({}, Ledge.pace, { ends: 688 })) <= 6200,
                 [0, 32].map(gap => [dropped(screened(gap, 32)),
                     dropped(screened(gap, 32, { ends: 688 }))]),
                 dropped(screened(384, 32, { ends: 688 })),
@@ -537,18 +541,18 @@ QtObject {
             [Ledge.beats(one), Math.round(one.ends), one.steps.some(step => step.rest),
                 rose.way.every(on => on.x === Mail.OVER && on.facing === -1),
                 rose.way[rose.way.length - 1].y, one.done],
-            [["packs", "sweeps", "loads", "goes"], 2150, false, true, 32,
+            [["packs", "sweeps", "loads", "goes"], 2450, false, true, 32,
                 Object.assign(Mail.bare(), { seen: 1 })]);
-        expect("he hurries to his bag at his trot, a pixel a frame, and nothing jumps",
+        expect("he hurries to his bag at his trot, no drawing under 50 ms, and nothing jumps",
             [trots.map(frames).join(""), trots.every((on, step) => step === 0
                 || Math.abs(on.stands.puppy.x - trots[step - 1].stands.puppy.x) <= Trots.STEP),
                 trots[trots.length - 1].stands.puppy.x],
-            ["322222222222222223", true, Mail.OVER]);
+            ["433333333333333334", true, Mail.OVER]);
         const kept = packs(3, true);
         expect("the letter somebody waits on goes with him in his jaws, the rest raked in",
             [Ledge.beats(kept), Ledge.drawn(kept).every(on => on.stands.held !== null),
                 Math.round(kept.ends), kept.done],
-            [["packs", "sweeps", "loads", "goes"], true, 1950,
+            [["packs", "sweeps", "loads", "goes"], true, 2250,
                 Object.assign(Mail.bare(), { seen: 3 })]);
         const back = comes(1, false);
         const fell = back.steps[0].way;
@@ -581,9 +585,9 @@ QtObject {
                 shoves(sat(1, false))],
             [[[1, 1, true, 1], [2, 1, true, 4]], 3]);
         const held = comes(3, true);
-        expect("the letter somebody waits on is held out again inside 2.4 seconds of her sitting",
+        expect("the letter somebody waits on is held out again inside 2.6 seconds of her sitting",
             [Ledge.beats(held), Ledge.drawn(held).every(on => on.stands.held !== null),
-                by(held, "sits") < 2400, by(comes(1, true), "sits") < 2100, held.done.offers,
+                by(held, "sits") < 2600, by(comes(1, true), "sits") < 2300, held.done.offers,
                 held.done.lie],
             [["comes", "hails", "unloads", "sweeps", "sits", "offers"], true, true, true, true,
                 [14, 19]]);

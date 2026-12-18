@@ -248,8 +248,10 @@ function fastest(run, tick) {
 function jumps(to, steps, gaps, bears) {
     const drawn = bears ? JUMPS.both : JUMPS.bag;
     const landed = bears ? Rounds.ALOFT.both : Rounds.ALOFT.bag;
-    const [pushes, flies, lights, gathers] = bears ? Mail.DRAWN.rushes : Mail.DRAWN.gallops;
-    const calmed = pose => (pose === flies ? pushes : pose === lights ? gathers : pose);
+    const paced = Rounds.gaited(bears);
+    const [pushes, flies, lights, gathers] = paced.gallops;
+    const calmed = pose => (pose === flies || pose === paced.canters[1] ? pushes
+        : pose === lights ? gathers : pose);
     const tick = Trots.TICK * to.slow;
     let run = steps;
     for (const gap of gaps.slice().sort((one, other) => other.from - one.from)) {
@@ -472,8 +474,8 @@ function paces(from, her, hurried) {
 function stops(stands, at) {
     const to = Mail.script(stands, at);
     const { x, faces, pose } = to.now.puppy;
-    const gallops = Rounds.gaited(to.now.held !== null).gallops;
-    if (gallops.indexOf(pose) >= 0) {
+    const { gallops, canters } = Rounds.gaited(to.now.held !== null);
+    if (gallops.concat(canters).indexOf(pose) >= 0) {
         const gathers = gallops[gallops.length - 1];
         Mail.show(to, Trots.GALLOPS, "hails", {
             puppy: Mail.posed(gathers, x, "laden", faces),
