@@ -52,7 +52,7 @@ TREE = "~/asked"
 # Docker's settings with a registry's made-up login, which the fence's list empties for the
 # command, and the settings saying nothing bound over them.
 DOCKER = "~/.docker/config.json"
-DOCKER_LOGIN = '{"auths": {"registry.example": {"auth": "ZG9ja2VyLW1hZGUtdXA="}}}'
+DOCKER_LOGIN = '{"auths": {"registry.example": {"auth": "bWFkZQ=="}}}'
 EMPTIED = "{}"
 # Past the key language's wait (300 ms) and the daemon's least time a line is shown (500 ms), so
 # a second Return is neither taken for the first doubled nor refused as unread.

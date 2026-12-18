@@ -87,7 +87,9 @@ in
     "modules/quest-backup/tests/python-chain.bundle"
     "modules/quest-backup/tests/python-dump.sql"
     "*.pem"
-    "tests/vm/admin/update-to-main-signer"
+    # A stand-in key kept as its base64 alone, which its reader makes whole
+    # (tests/stand-ins/armoured.nix says why).
+    "*.base64"
     # A command's stand-in state, whose times commands-agree writes in as
     # it renders the view, so it's JSON only once they're there.
     "*.json.in"
