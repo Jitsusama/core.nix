@@ -30,7 +30,9 @@ barrel, never from a file behind it.
   may be. The rules belong to the runner, but a roster read from a
   config file needs them first, so one definition serves both.
 - **[`command/`](command/)**: a lossless, range-indexed model of a
-  command line, a flag-spec layer and splice-by-range editing.
+  command line, a flag-spec layer and splice-by-range editing; the
+  folder a command of it runs in, a `cd` to a variable the line set
+  to plain words before it followed (`variables.ts`).
 - **[`compaction/`](compaction/)**: when compacting pays, the
   contract a summary provider registers over the bus, and how a
   summary is asked for, sized and spliced in.
