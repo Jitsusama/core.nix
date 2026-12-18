@@ -1529,6 +1529,28 @@ asking the node; and a store at its gibibyte, or on a disk at its
 mark, keeps nothing further until something of it is let go, which
 only a quest coming to keep its documents home does.
 
+A session on a machine beside reads what a node kept too. The end of
+a link that asks the node, at its own socket, for a quest its index
+holds none of is answered what the node kept of it: asked whole,
+for a record or a document, once the link judged by the kept README
+that the asking session is read the quest
+([A Link](../a-link.md#a-link), `Hypha`). The record so answered says
+one word more, `keptOf`, the machine the node kept it of. The node
+whose session asked says such an answer as a copy is said, above:
+`from` the machine that answered, `asked` the machine this node
+hangs from, and `asOf` as that record says it; it counts the read
+under that machine's name, and keeps none of it. So a quest one
+worker machine read is read from each worker machine a link reaches
+it by, while the machine they hang from gives no answer. Known
+wrong: the first machine beside to answer is the one taken, which
+may hold an older copy than another does; a node from before this
+says such an answer as that machine's own record, with no word of a
+copy; a piece of a kept document is answered to no link's end, so
+one past what a link writes in a line is not read so; a view is not
+read so; what the machine hung from answers with `keptOf` is said
+as its own word, and not kept; and the machine that answered counts
+nothing for it.
+
 Where that machine can't be asked, a worker machine's node asks the
 machines beside it too: those a link here reaches which its own record
 says were given the quest (`siblings/<machine>/<quest>/given` of
@@ -1869,7 +1891,11 @@ which units they read: a node that asks the machine that made it of
 what its cells sense goes on asking of each unit of the source that
 no line said on this machine told, or told beneath, within three of
 the reader's rounds before its last say, so a unit the reader refuses
-stays that machine's to read.
+stays that machine's to read. A unit whose last move the worker's
+account alone said, and that a parked cell senses, is asked of that
+machine all the same: such a move wakes no parked cell until the
+node's own word or that machine's says the same, and that machine's
+word of it wakes the cell.
 
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
@@ -3842,7 +3868,16 @@ said, counted, begun in a scratch it keeps for the quest or for this
 machine, and on no machine that doesn't say it runs Linux ([A
 Link](../a-link.md#a-link)); one of a build from before it took a
 worker's run refuses it as `MACHINE runs nothing for a worker`, a
-`Failed` after this node said it runs. One that names a machine
+`Failed` after this node said it runs. One that names a worker
+machine beside this one which no link here reaches is that
+machine's alone: it waits for that link, looking each second for 25
+seconds at the most, where the link was let rest and is dialled
+again, dropped within 120 seconds, or stood before this node
+began, within 120 seconds; it is asked of that machine as its link
+comes, and is refused as naming a machine no link here reaches
+where it doesn't, or where none is on its way. No other machine is
+asked it. Only a hold that may ask a run waits. One that names a
+machine
 which is no worker machine beside this one, and which no link here
 reaches, is asked through the machine this node reads for itself as
 having made it, where a link here reaches that one: a run needing
@@ -4012,7 +4047,10 @@ says `ADDRESS in HOLD asks a stranger's run on MACHINE`, then as a
 run's.
 
 The same ask may lay a run in its command's place, `{"Run": {"on",
-"laid"}}`, or ask of one laid before, `{"Run": {"on", "ran"}}`
+"laid"}}`, lay a stranger's, `{"Run": {"on", "laid_stranger"}}`,
+which the node asks as a stranger's run above and which says no
+`"stranger"` of its own, or ask of one laid before,
+`{"Run": {"on", "ran"}}`
 ([A Laid Run](a-laid-run.md#a-laid-run)): `mycelium run --lay` and
 `mycelium ran NAME` ask them where the node's own socket isn't there
 and `MYCELIUM_WORKER_SOCKET` is told for the realm asked. Each is
@@ -4025,7 +4063,15 @@ names none: this names a command of its own, an act, or both, so
 nothing was asked`, and a `ran` whose name opens with another
 machine than `on` as `"NAME" names no run laid on "MACHINE": a laid
 run's name opens with its machine, and it is asked of that machine`.
-The log line says `ADDRESS in HOLD asks a run to lay on MACHINE`, or
+One that says `"laid"` and `"laid_stranger"` both is refused as
+``a run lays one command, under `laid` or under `laid_stranger`,
+and this ask says both, so nothing is asked: ask again with one of
+them alone``, one that says `"laid_stranger"` as anything that is
+no laying, `null` among them, is refused as an ask that doesn't
+read, and a node from before `"laid_stranger"` refuses the whole
+ask as one it doesn't read. The log line says
+`ADDRESS in HOLD asks a run to lay
+on MACHINE`, `asks a stranger's run to lay on MACHINE`, or
 `asks of the laid run NAME on MACHINE`, then as a run's.
 
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a

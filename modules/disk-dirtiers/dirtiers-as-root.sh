@@ -4,10 +4,11 @@
 # cgroup and command name, most first (dirtiers.py lays it). The tracer
 # (dirtied.bt) reads the kernel's word that a page was dirtied and nothing
 # of the page, so no file's name, argument or content is in what is left.
-# Beside it a second tracer (index.bt) counts who makes Btrfs rewrite its
+# Beside it a second trace (index.bt) counts who makes Btrfs rewrite its
 # index, which no page's dirtying says, and the file holds that too where
-# that tracer ran its span: a kernel it can't trace costs the file only that,
-# and one lacking a single probe of it only that probe's counts.
+# that trace ran its span: a kernel it can't trace costs the file only that,
+# and one lacking a single probe of it only that probe's counts. One tracer
+# runs both, and where it can't, one runs the pages' alone.
 # disk-dirtiers.service runs it as root, on its timer or when an
 # administrator starts it, and it ends by itself.
 # Its help and failures take the shape every command of ours does
@@ -57,33 +58,49 @@ trap 'rm -rf "$work"' EXIT
 # Named before the count, so a cgroup that ends during it still has a name.
 "$lay" names /sys/fs/cgroup > "$work/before"
 
+# One tracer runs both traces. Each tracer started holds its own compiler
+# and its own maps, and two side by side peaked at 349 MiB in a test
+# machine where one that runs both, its maps sized as index.bt says, peaks
+# at 256. It prints the pages' counts first as it ends, and
+# after them a line made here that no process can know, so the two kinds
+# are told apart by where they stand and never by how a line reads: a
+# command may name itself to read as a count of the other kind.
+mark=$(cat /proc/sys/kernel/random/uuid)
+{
+  cat "$index" "$trace"
+  printf 'END { print(@dirtied); clear(@dirtied); printf("%s\\n"); }\n' "$mark"
+} > "$work/both.bt"
+
 # timeout interrupts the tracer once the span is up, and the tracer prints
 # its counts as it ends; 124 is timeout's word that it did so. A tracer that
 # ended by itself traced no span, and one still there a minute on is killed.
-# The index's tracer runs the same span beside it, and is waited for after.
-timeout --signal=INT --kill-after=60 "$span" \
-  bpftrace -q -o "$work/index" "$index" &
-indexing=$!
 status=0
 timeout --signal=INT --kill-after=60 "$span" \
-  bpftrace -q -o "$work/counts" "$trace" || status=$?
-indexed=0
-wait "$indexing" || indexed=$?
-if [ "$status" -ne 124 ]; then
-  printf '%s\n' "x no count was left" \
-    "  the tracer ended with $status before its $span seconds were up" >&2
-  exit 1
-fi
+  bpftrace -q -o "$work/both" "$work/both.bt" || status=$?
 
-# The index's counts are laid only where its tracer ran the span: one that
-# couldn't start, as on a kernel with no Btrfs to trace, leaves the file as
-# it was before there was an index to count, and its reason in the journal.
-set -- "$work/before" "$work/counts" "$span"
-if [ "$indexed" -eq 124 ] && [ -f "$work/index" ]; then
-  set -- "$@" "$work/index"
+# What stands before the line is the pages' counts, and what stands after
+# it the index's; csplit fails where the line isn't there.
+if [ "$status" -eq 124 ] \
+  && csplit -s -f "$work/part" "$work/both" "/^$mark\$/" 2> /dev/null; then
+  mv "$work/part00" "$work/counts"
+  tail -n +2 "$work/part01" > "$work/index"
+  set -- "$work/before" "$work/counts" "$span" "$work/index"
 else
+  # The index's trace can't run everywhere, as on a kernel with no Btrfs to
+  # trace, and then the tracer of both runs nothing. The pages are counted
+  # alone there, for a span of their own, which leaves the file as it was
+  # before there was an index to count, and the reason in the journal.
   printf '%s\n' "! the index's makers weren't counted" \
-    "  its tracer ended with $indexed before its $span seconds were up" >&2
+    "  the tracer of both didn't count its $span seconds whole: it ended with $status" >&2
+  status=0
+  timeout --signal=INT --kill-after=60 "$span" \
+    bpftrace -q -o "$work/counts" "$trace" || status=$?
+  if [ "$status" -ne 124 ]; then
+    printf '%s\n' "x no count was left" \
+      "  the tracer ended with $status before its $span seconds were up" >&2
+    exit 1
+  fi
+  set -- "$work/before" "$work/counts" "$span"
 fi
 
 # Laid beside the file and moved over it, so a reader finds a whole one.

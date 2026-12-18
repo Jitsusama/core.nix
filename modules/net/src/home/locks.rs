@@ -56,7 +56,7 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Lock)> {
 
 /// The lock `word` names: by its name in any case, its Bluetooth address
 /// or its id.
-fn named<'a>(network: &'a Network, word: &str) -> Option<&'a Lock> {
+pub(crate) fn named<'a>(network: &'a Network, word: &str) -> Option<&'a Lock> {
     let address = word.strip_prefix("mac:").unwrap_or(word);
     network.locks.iter().find(|lock| {
         lock.name.eq_ignore_ascii_case(word)

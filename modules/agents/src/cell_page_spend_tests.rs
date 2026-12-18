@@ -19,6 +19,35 @@ const FIGURES: [&str; 5] = [
     "spend:runs",
 ];
 
+// The watch's words were weighed where they were a bare amount, and
+// no case said what words that are none do.
+#[test]
+fn the_watchs_words_are_weighed_only_where_they_say_an_amount() {
+    assert_eq!(
+        [
+            "about $1,590",
+            "$7.88",
+            "$1,250.00",
+            "none",
+            "\u{2026}",
+            "$",
+            "about"
+        ]
+        .map(super::amount_of),
+        [
+            Some(1590.0),
+            Some(7.88),
+            Some(1250.0),
+            None,
+            None,
+            None,
+            None
+        ],
+        "an amount is read past its about and its commas, and words that say none \
+         are no amount, so a floor its harness counts stands against them"
+    );
+}
+
 /// The rows of `cell`'s page by the id of each.
 pub(super) fn page(inputs: &Inputs, cell: &str) -> impl Fn(&str) -> Value {
     let place = format!("cell/{cell}");
@@ -122,8 +151,8 @@ fn a_cells_spend_says_its_amounts_of_a_day_read_and_none_only_of_a_span_under_a_
     let days = [
         "$7.88 today",
         "$7.88",
-        "\u{2026}",
-        "\u{2026}",
+        "$7.88+",
+        "$7.88+",
         "\u{2026}",
         "\u{2026}",
     ];
@@ -131,8 +160,9 @@ fn a_cells_spend_says_its_amounts_of_a_day_read_and_none_only_of_a_span_under_a_
         both(&older),
         (days.map(|said| json!([said])).to_vec(), every(&unread)),
         "a session only the day's book names says its day, read in its spans' stead, \
-         and nothing of a week or a month, nor of its own and its runs under a watch \
-         older than those figures that keeps no book of runs in words either"
+         and that day as a floor of the week and the month that hold it, which is more \
+         than the $6.42 its harness counts; nothing of its own and its runs under a \
+         watch older than those figures that keeps no book of runs in words either"
     );
 }
 
@@ -214,14 +244,14 @@ fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
         "and its machine's month is short of it, a floor, though every other cell there \
          is read"
     );
-    let day = [json!(["$3.00 today"]), json!(["$3.00"])];
+    let day = [json!(["$3.00 today"]), json!(["$3.00"]), json!(["$3.00+"])];
     assert_eq!(
         spend(&today, "SKIF01"),
-        [&day[0], &day[1], &dots, &dots, &dots, &dots].map(Clone::clone),
-        "a cell only the day's book names says its day, and its week and month are \
-         unread: a book of spans that leaves out one that spent today is trusted of \
-         nothing about it, and its own and its runs are unread beside a book of today \
-         that doesn't name it"
+        [&day[0], &day[1], &day[2], &day[2], &dots, &dots].map(Clone::clone),
+        "a cell only the day's book names says its day, and its week and month that \
+         day as a floor and never none: a book of spans that leaves out one that spent \
+         today is trusted of nothing about it, and its own and its runs are unread \
+         beside a book of today that doesn't name it"
     );
     let mut held = contract::inputs_but(|realm| {
         realm["spend"]["sessionsOverNames"] = json!("month");
@@ -285,15 +315,16 @@ fn a_cells_spend_is_unsaid_while_shared_and_unread_of_a_day_nothing_read() {
         ("no book", &bookless),
     ] {
         // TIDE01's harness says what its own calls cost today, and
-        // counts nothing over the other spans.
+        // counts nothing over the other spans: the week and the month
+        // hold today, so each says its floor.
         let own = [json!(["about $6.42+ today"]), json!(["about $6.42+"])];
-        let floor = [&own[0], &own[1], &unread, &unread, &own[1], &unread].map(Clone::clone);
+        let floor = [&own[0], &own[1], &own[1], &own[1], &own[1], &unread].map(Clone::clone);
         assert_eq!(
             both(inputs),
             (floor.to_vec(), every(&unread)),
             "a collection {state} read no day of these cells: unread, their runs too, \
-             never none, but for what a cell's own harness says as a floor, of its Today \
-             and of its own, which that floor is"
+             never none, but for what a cell's own harness says as a floor, of its Today, \
+             of the week and the month that hold it, and of its own, which that floor is"
         );
     }
 }

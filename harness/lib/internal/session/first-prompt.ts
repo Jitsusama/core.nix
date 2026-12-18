@@ -23,7 +23,11 @@
 
 import { parseArgs } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../core/session/index.ts";
-import { firstPromptSlot as slot } from "./first-prompt-slot.ts";
+import {
+	awaitFirstPromptOver,
+	firstPromptOver,
+	firstPromptSlot as slot,
+} from "./first-prompt-slot.ts";
 
 export { firstPromptHandedOn, noteFirstPrompt } from "./first-prompt-slot.ts";
 
@@ -143,5 +147,46 @@ export function firstPromptPending(
 
 /** A run started: whatever prompt was first has had its turn. */
 export function runStarted(): void {
-	slot().ran = true;
+	firstPromptOver(slot());
+}
+
+/**
+ * Calls `over` once the conversation's first prompt is on its way no
+ * longer, so that a turn asked from then on is asked beside none: before
+ * this returns where none is pending, which is every start that was
+ * handed no words, a wake from a park and a reload among them; else as
+ * a run starts or its host hands the words to pi; and on a plain pi
+ * also as the wait for words that never became a run lapses
+ * ({@link FIRST_PROMPT_MS}), which nothing else would say. It waits on
+ * what ends the wait and never on a time of its own: on 18 December
+ * 2026 six parked sessions each took the order that woke them three
+ * seconds after their pi was up, for a fixed wait that stood in for
+ * this. Answers what stops it waiting, for a start that is overtaken.
+ */
+export function afterFirstPrompt(
+	over: () => void,
+	args: readonly string[] = process.argv.slice(2),
+	upMs: number = process.uptime() * 1000,
+): () => void {
+	if (!firstPromptPending(args, upMs)) {
+		over();
+		return () => {};
+	}
+	let lapse: ReturnType<typeof setTimeout> | undefined;
+	const unheard = awaitFirstPromptOver(slot(), () => {
+		clearTimeout(lapse);
+		over();
+	});
+	const stop = () => {
+		clearTimeout(lapse);
+		unheard();
+	};
+	if (!hosted()) {
+		lapse = setTimeout(() => {
+			stop();
+			over();
+		}, FIRST_PROMPT_MS - upMs);
+		lapse.unref?.();
+	}
+	return stop;
 }

@@ -483,6 +483,8 @@ pub enum Frame {
     ///
     /// [`LayAhead`]: crate::link::asks::lay_ahead::LayAhead
     LayAhead(crate::link::asks::lay_ahead::LayAhead),
+    /// Ask the other end's node to take the scratch a carry left; [`Frame::Started`] answers.
+    SettleLanded(crate::link::settle::landed::Landed),
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by

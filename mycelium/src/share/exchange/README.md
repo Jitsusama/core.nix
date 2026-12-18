@@ -147,6 +147,13 @@ in its own `tests`, under `tests/`, and:
   maker's `known` while the mark does. Its tests are under
   `on_its_word/tests/`, and those of a pass let go in
   `tests/bound_ahead.rs`.
+- `own_count_above.rs`: a file another node holds under a count of
+  this machine's own above the one this machine holds, so this
+  machine lost count of it: a journey, a harness log or a day's
+  journal is joined with the other's by its entries and held as
+  newer than both, and the log says so; any other file, one that
+  can't be joined with nothing lost and one the other's holds
+  every entry of are taken whole as the other holds them.
 - `own_word_record.rs`: a quest's record crossing with a session
   that a worker carries to a worker beside it on its own word,
   their maker having said nothing of the two: when the machine left
@@ -188,7 +195,9 @@ in its own `tests`, under `tests/`, and:
   account keeps the machine's scratches, by that account, asked
   by the process that swept, and one that stayed while a session
   of its hypha was held here asked of afresh once that session
-  goes.
+  goes. One holding the done file of a carry from this machine
+  not settled yet is let be until it is, as carry says
+  (`src/carry/settle/ended.rs`).
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.

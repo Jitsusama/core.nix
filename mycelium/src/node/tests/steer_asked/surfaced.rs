@@ -7,6 +7,7 @@
 //! proves it as it does at its own socket, and the answer names the
 //! surface the node laid.
 
+use super::super::sprout_said::surface::the_portals::{PROVED, a_shell_asks, portal_asks};
 use super::*;
 
 /// What `skiff` answers `ask` in the daemon interface, an ask said
@@ -151,4 +152,82 @@ async fn a_steer_that_says_its_surface_as_no_word_is_no_ask_and_is_told_to_nobod
         Vec::<Value>::new(),
         "wanted nothing told of a steer that is no ask"
     );
+}
+
+// A portal's pick is a steer it asks of the node itself, in the
+// interface, from a terminal the person opened: it runs in no unit
+// a machine declares. The node takes its word that the portal asks
+// of the program the machine declares as saying where the person's
+// keys go, lays who asked on the line and names the surface in its
+// answer. Another program in that terminal says the word for
+// nothing: its steer is told and answered as one that named none.
+#[tokio::test]
+async fn a_steer_the_portal_asks_in_the_interface_is_answered_the_surface_portal() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    portal_asks(&dir);
+    let ask = steer_by(ADDRESS, &persons_words(), &json!("portal"));
+    let answer = answered_in_the_interface(&skiff, &ask).await;
+    assert_eq!(
+        answer["steered"],
+        json!({"machine": "skiff", "surface": "portal"}),
+        "wanted the answer to name the portal as the surface proved: {answer}"
+    );
+    assert_eq!(
+        line_told(&dir).pointer("/asked/surface"),
+        Some(&json!("portal")),
+        "wanted who asked laid on the steer's line"
+    );
+    assert_eq!(
+        crate::lines::said_holding("a steer is asked by the surface"),
+        [format!("a steer {PROVED}")],
+        "wanted the log to say the proof in one line"
+    );
+    a_shell_asks(&dir);
+    let answer = answered_in_the_interface(&skiff, &ask).await;
+    assert_eq!(
+        answer["steered"],
+        json!({"machine": "skiff"}),
+        "wanted another program's steer answered no surface: {answer}"
+    );
+}
+
+// A portal's steer for a session on another machine crosses as the
+// launcher's does: this node, which proved the portal, hands it to
+// its link bearing the surface under the key no steer's own words
+// lay, and the far node marks it by that word and proves nothing
+// anew. Another program's is handed on bearing none.
+#[tokio::test]
+async fn a_steer_the_portal_asks_is_handed_to_a_link_bearing_the_surface_this_node_proved() {
+    const AFAR: &str = "AFAR01";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let afar = listening("s-afar", &[AFAR]);
+    (skiff.store)
+        .put_presence("s-afar", "tern", &afar)
+        .expect("it stands on tern");
+    skiff.read_sessions();
+    let handed = skiff.asks.steering_as("tern");
+    portal_asks(&dir);
+    for (surface, what) in [
+        (Some("portal"), "the portal's steer"),
+        (None, "another program's steer"),
+    ] {
+        assert_eq!(
+            answered_telling(&skiff, AFAR, Some("portal"), persons_words()).await,
+            json!({"Ok": {"Steered": {"machine": "tern"}}}),
+            "wanted {what} answered as tern's end did"
+        );
+        let steer = handed.lock().expect("the steers handed on").pop();
+        let steer = steer.unwrap_or_else(|| panic!("wanted {what} handed to tern's link"));
+        assert_eq!(
+            (steer.asked_as().0.as_deref(), steer.checked),
+            (surface, true),
+            "wanted {what} handed on as checked, bearing that surface and no other: {:?}",
+            steer.body
+        );
+        a_shell_asks(&dir);
+    }
 }

@@ -350,10 +350,12 @@ shipped and tested.
   on any machine for seven days, and asks the same release, with
   no force, of those it listed a day or more before
   (`sessions/ended-trees-swept.ts`). It takes nothing where this
-  machine's node doesn't answer, a cell present that says it
-  extends the hypha keeps its trees, and a tree its provider
-  refuses, or couldn't be told its work has ended, stays, said
-  with why. `tree-adopt`'s
+  machine's node gives no word of how sessions stand, or a
+  presence file reads as none while no node says its session
+  ended; a cell present that says it extends the hypha keeps its
+  trees, and a tree its provider refuses, or couldn't be told its
+  work has ended, stays, said with why. The Journey's line of a
+  take carries what the provider said it kept and where. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
@@ -1046,7 +1048,11 @@ while it waits its turn leaves without running.
   stands there. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
-  disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
+  disk guard, or a carry from this machine is still owed a settle
+  (`harness/lib/internal/carry/left-unsettled.ts`), whose done file
+  lies in it, or a record of one there can't be read: the seal then leaves it, and the answer says
+  whose trees stand and who asks their settle. Only the seal's hand is held: the machine's node and
+  its disk guard still take an ended hypha's scratch by their own rules; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
   would, so `~` is the home directory and a `cd` counts.
 - A retired hypha's drafts: a retire closes each draft the
   hypha's own record names that the account signed in to its host
@@ -1484,7 +1490,20 @@ while it waits its turn leaves without running.
   changes it merged that no machine they work at yet holds
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
-  the act is held for their word. A conclude that gives no
+  the act is held for their word. No item of a sporulated plan
+  is counted, nor of an aborted one once a change of the hypha's
+  is known to be on a machine of theirs, since on 18 December a
+  conclude was held for the one box an aborted plan was made
+  with; the close then says in its Journey line and its answer
+  that the plan was aborted, why, and what was delivered in its
+  place. With nothing delivered an aborted plan does not make
+  its hypha landed: its items hold the conclude, and the session
+  is pointed at regress, which asks them once. A conclude
+  refused for a plan's items tells its session, and never their
+  row, the plan by its id, the first unchecked item by its
+  number and first words, how many more follow and the ways on
+  (`lib/internal/quest/documents/plan-at-close.ts`). A
+  conclude that gives no
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was

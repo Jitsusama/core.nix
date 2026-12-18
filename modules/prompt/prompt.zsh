@@ -159,7 +159,7 @@ _prompt_varint() {
 }
 
 # What HEAD names in a repository that keeps its refs in reftable, as
-# World does: HEAD's file then says only refs/heads/.invalid. HEAD sorts
+# a heavy checkout may: HEAD's file then says only refs/heads/.invalid. HEAD sorts
 # before every refs/ name, so each table's first block holds it if the
 # table does, and the newest table holding it says what it is.
 _prompt_reftable() {

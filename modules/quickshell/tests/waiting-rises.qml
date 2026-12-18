@@ -3,7 +3,8 @@
 // at no other time, by one rule for a to-do the folder holds and one a
 // session on another machine says (DM2UB0, 2026-12-18). The
 // `needs-you-is-true` check copies WaitingRises.js beside this file with
-// the Waiting.js, WaitingAfar.js and WaitingWord.js it weighs by, and
+// the Waiting.js, WaitingAfar.js, WaitingAsked.js and WaitingWord.js it
+// weighs by, and
 // tests/lib/Expect.js, and runs `qml -platform offscreen
 // waiting-rises.qml`. Each to-do is as mesh_wait writes one, or as
 // far-record.js beside this file gives one a session on another machine
@@ -39,14 +40,15 @@ QtObject {
     // What is weighed: he can do `now` now, with `more` laid over a
     // hearing where every one drawn is told, both sources whole, at the
     // withdrawing moment's end, no bell owed, his words on the far ones
-    // read and the sessions' wants heard.
+    // read and the sessions' wants heard; `more.as` is what each row is
+    // remembered to have asked him to do, nothing where it isn't given.
     function heard(now, noticed, more) {
         const told = { home: {}, afar: {} };
         for (const item of now.concat(more?.later ?? []))
             told[item.far === undefined ? "home" : "afar"][key(item)] = true;
         return Object.assign({ lists: { now, later: more?.later ?? [] }, noticed, told,
-            whole: { home: true, afar: true }, forget: true, owed: {}, first: false,
-            farRead: true, wants: true, hushed: {}, at }, more?.over ?? {});
+            noticedAs: more?.as ?? {}, whole: { home: true, afar: true }, forget: true,
+            owed: {}, first: false, farRead: true, wants: true, hushed: {}, at }, more?.over ?? {});
     }
     // The keys whose notice the end of the withdrawing moment a weighing
     // was lets stand, in order.
@@ -378,5 +380,99 @@ QtObject {
         expect("a far one isn't weighed before his words on them are read",
             read(Rises.weighed(null, heard([sign], {}, { over: { farRead: false } }))),
             [[], [], []]);
+        changed();
+    }
+
+    // One never answered that stands and asks him to do otherwise than
+    // as its last notice was given rings once for each change, and what
+    // changed is kept for its row to say (DM2UB0, 2026-12-18). Its time
+    // or deadline alone is no such change.
+    function changed() {
+        const expect = Expect.same;
+        const cable = folder({});
+        const id = key(cable);
+        const name = "a to-do QEST-20261101-AAAAAA:cable of this machine's folder";
+        const line = what => `a notice was given for ${name} that stands unanswered, since`
+            + ` what it asks the person to do changed: ${what}`;
+        // The weighing after `was`, of what he can do `now`, carrying on
+        // what `was` remembered.
+        const then = (was, now, more) => Rises.weighed(was.stood, heard(now, was.noticed,
+            Object.assign({ as: was.noticedAs }, more)));
+        const rose = Rises.weighed(null, heard([cable], {}));
+        expect("what a row asks him to do is remembered as its notice is given",
+            rose.noticedAs, { [id]: { doing: Word.doingOf(cable) } });
+
+        const steps = folder({ steps: ["Unplug it", "Plug the longer one in"] });
+        const rang = then(rose, [steps], { over: { at: at + 90 * second } });
+        expect("one never answered whose steps change as its row stands is given a notice,"
+            + " the journal is told what changed, and that is kept for its row",
+            [read(rang), rang.noticedAs[id], rang.noticed[id]],
+            [[["cable"], [id], [line("its steps")]],
+                { doing: Word.doingOf(steps), changed: ["steps"], at: at + 90 * second },
+                at + 90 * second]);
+        const still = then(rang, [steps]);
+        expect("told again as it is, it rings nothing more, and what is kept is as it was",
+            [read(still), still.noticedAs === rang.noticedAs], [[[], [id], []], true]);
+        const both = folder({ title: "Swap the long cable", steps: steps.steps,
+            doneWhen: { check: "true" } });
+        const more = then(still, [both], { over: { at: at + 120 * second } });
+        expect("a change after it rings again, the journal is told that change, and what"
+            + " changed adds up for its row",
+            [read(more), more.noticedAs[id].changed, more.noticedAs[id].at],
+            [[["cable"], [id], [line("its title, how it is known done")]],
+                ["steps", "title", "done"], at + 120 * second]);
+        const timed = then(rose, [folder({ at: "2026-12-19T09:00:00.000Z",
+            deadline: "2026-12-20T09:00:00.000Z" })]);
+        expect("its time or its deadline alone moving rings nothing, and nothing kept moves",
+            [read(timed), timed.noticedAs === rose.noticedAs], [[[], [id], []], true]);
+        const resaid = folder({ steps: steps.steps, raisedAt: "2026-12-18T11:00:00.000Z" });
+        expect("said again with other steps, it has that one notice, and no line says none"
+            + " was given", read(then(rose, [resaid])),
+            [["cable"], [id], [line("its steps")]]);
+
+        // What a row asked is kept across a start of the shell, and one
+        // remembered from before it was kept takes it as it stands.
+        expect("one that changed while the shell wasn't running rings as the run begins",
+            read(Rises.weighed(null, heard([steps], rose.noticed, { as: rose.noticedAs }))),
+            [["cable"], [id], [line("its steps")]]);
+        const old = Rises.weighed(rose.stood, heard([steps], rose.noticed));
+        expect("one remembered with nothing kept of what it asked takes that as it stands,"
+            + " silently, and rings at its next change",
+            [read(old), old.noticedAs, read(then(old, [both]))[0]],
+            [[[], [id], []], { [id]: { doing: Word.doingOf(steps) } }, ["cable"]]);
+
+        // One he can't do yet, one back under his word, one renamed and
+        // one forgotten.
+        const later = then(rose, [], { later: [steps] });
+        expect("one that changes while he can't do it says nothing until he can, and rings"
+            + " then", [read(later), later.noticedAs === rose.noticedAs,
+                read(then(later, [steps]))],
+            [[[], [id], []], true, [["cable"], [id], [line("its steps")]]]);
+        const back = more => folder(Object.assign({ steps: steps.steps,
+            back: { how: "notNow", at, anew: false, changed: ["steps"] } }, more));
+        const retitled = back({ title: "Swap it" });
+        const answered = then(rang, [back({})]);
+        expect("one back under his word is that return's to ring: what had changed is let"
+            + " go, and what is kept follows it silently",
+            [read(answered), answered.noticedAs, read(then(rose, [retitled])),
+                then(rose, [retitled]).noticedAs],
+            [[[], [id], []], { [id]: { doing: Word.doingOf(steps) } },
+                [[], [id], []], { [id]: { doing: Word.doingOf(retitled) } }]);
+        const wire = folder({ id: "wire", steps: steps.steps });
+        expect("one row renamed takes what is kept with it",
+            then(rang, [wire]).noticedAs, { [key(wire)]: rang.noticedAs[id] });
+        expect("and what is kept is forgotten as its row is",
+            then(then(rang, []), []).noticedAs, {});
+
+        // One said on another machine, by the same rule, and one that
+        // stood the first time the daemon's were ever heard.
+        const sign = far("sign");
+        const signed = far("sign", { steps: ["Open it", "Sign it"], said: 4 });
+        const heardFirst = { over: { first: true } };
+        expect("a far one's steps changing rings alike, and so does one that stood at the"
+            + " first hearing ever, which had rung nothing",
+            [Rises.weighed(null, heard([sign], {})),
+                Rises.weighed(null, heard([sign], {}, heardFirst))]
+                .map(one => read(then(one, [signed]))[0]), [["sign"], ["sign"]]);
     }
 }

@@ -10,12 +10,16 @@
 //! as fenced away from its pi (`own.rs`): unfenced, a command could
 //! have been the pi. And where the node told a session a steer it
 //! took at its own socket, saw the person's own login say, proved
-//! the launcher asked and laid `typed` on, once that steer was
-//! written into an inbox here or answered as told by the link that
-//! took it ([`Shared::steer_told`]). Only a surface of [`TAKES_KEYS`]
+//! the launcher or the portal asked and laid `typed` on, once that
+//! steer was written into an inbox here or answered as told by the
+//! link that took it ([`Shared::steer_told`]). Only a surface of [`TAKES_KEYS`]
 //! counts, a closed list: a page writes words in the person's name
 //! and proves no key they pressed, and a surface this build doesn't
-//! know lays nothing. And where the program this machine declares
+//! know lays nothing. The portal is on it since a line typed in it
+//! is the person's as surely as the launcher's, and only as the
+//! node itself proved it the program declared for their keys
+//! (`../asker/surface/portal.rs`), whose word of those keys lays a
+//! time already. And where the program this machine declares
 //! as handing the person's keys on said that keys went to a cell
 //! this node lists (`keyed.rs`). A steer the node tells on the word of a
 //! link's end is a carry, which never bears `typed`, so no time is
@@ -60,10 +64,11 @@ use super::super::{Shared, sessions_going_by};
 use super::{MOST, Marks};
 use crate::steer::Steer;
 use crate::store::Store;
+use crate::wire::Sprout;
 
 /// The surfaces whose typed line is a key the person pressed. A
 /// surface joins it only by a change that names it here.
-const TAKES_KEYS: [&str; 1] = ["launcher"];
+const TAKES_KEYS: [&str; 2] = ["launcher", Sprout::PORTAL];
 
 /// One session the person wrote to, as this node saw it.
 #[derive(Debug)]
@@ -157,18 +162,22 @@ impl Marks {
 
     /// How long ago this node saw the person write to the session
     /// listed as `address`, in any case, on one of `machines`, a
-    /// sleep of this machine's counted: none where it holds no such
-    /// line, as after it started again.
+    /// sleep of this machine's counted, and the time of day it saw
+    /// that line at, both of one line by one look: none where it
+    /// holds no such line, as after it started again. The time is
+    /// the one kept as the line was laid and not this moment less
+    /// the age, so it names the line whatever a sleep or a clock
+    /// set back made of its age.
     pub(in crate::node) fn wrote_to_ago(
         &self,
         address: &str,
         machines: &[&str],
-    ) -> Option<Duration> {
+    ) -> Option<(Duration, Timestamp)> {
         let kept = self.1.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let line = kept.iter().find(|one| {
             one.address.eq_ignore_ascii_case(address) && machines.contains(&one.machine.as_str())
         })?;
-        Some(line.ago(Timestamp::now()))
+        Some((line.ago(Timestamp::now()), line.at))
     }
 
     /// Since when this node has kept the lines it saw: its start.
@@ -306,7 +315,7 @@ mod tests {
         marks.wrote_to("4UHC5Q", "skiff");
         moved(&marks, SignedDuration::from_hours(-1));
 
-        let ago = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
+        let (ago, _) = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
 
         assert!(
             ago >= Duration::from_secs(3600),
@@ -323,7 +332,7 @@ mod tests {
         marks.wrote_to("4UHC5Q", "skiff");
         moved(&marks, SignedDuration::from_hours(1));
 
-        let ago = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
+        let (ago, _) = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
 
         assert!(
             ago < Duration::from_secs(60),

@@ -136,6 +136,22 @@ fn bytes_under(folder: &Path, deep: usize) -> u64 {
         .sum()
 }
 
+/// The folders under `state`, a node's own folder, that hold what
+/// the node kept of the quest `id`: one for each machine it hung
+/// from that it kept the quest of, each laid as a store of quests
+/// is. None of an id that is no quest's, and none where nothing of
+/// it was kept. For a link, which judges by the README kept there
+/// a quest its machine holds no folder of before its node is asked.
+pub(crate) fn stores_keeping(state: &Path, id: &str) -> Vec<PathBuf> {
+    let lenders = fs::read_dir(state.join(FOLDER)).ok();
+    let named = |lender: &fs::DirEntry| lender.file_name().to_str().is_some_and(plain);
+    (lenders.into_iter().flatten().flatten())
+        .filter(|lender| forage::is_quest_id(id) && named(lender))
+        .map(|lender| lender.path())
+        .filter(|store| store.join(id).is_dir())
+        .collect()
+}
+
 /// What a node keeps of the quests it read from the machine it
 /// hangs from.
 pub(in crate::node) struct Keep {

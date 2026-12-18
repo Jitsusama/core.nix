@@ -22,6 +22,10 @@
 //! for later too, which is put off with no hour: until he brings it back
 //! or it asks something new (`NotNow`).
 //!
+//! What a rehearsal asks is none of his (joels/rehearsed.rs): the same
+//! making makes it a record of a kind of its own, held apart from his
+//! and answered by a hand (rehearsed.rs).
+//!
 //! Long because a want's record, its putting off, its ring and the
 //! answer steered to it are each read from the same session's presence,
 //! and their cases share its stand-in sessions.
@@ -39,6 +43,7 @@ use crate::acts;
 use crate::address::{asked_by, capitals};
 use crate::by_page;
 use crate::clock;
+use crate::joels::rehearsed::row_says;
 use crate::joels::{self, JoelCan};
 use crate::receipts;
 use crate::session::{Lives, Session};
@@ -49,6 +54,8 @@ mod gave_way;
 pub mod kept;
 mod own_words;
 pub(crate) mod parts;
+pub mod pressed;
+pub mod rehearsed;
 pub mod relayed;
 mod summed;
 pub mod unanswered;
@@ -91,6 +98,36 @@ impl Wants {
         lines
     }
 
+    /// As [`Self::hold`], of what rehearsals ask among `records`
+    /// (rehearsed.rs), held apart from what he is asked: its lines
+    /// say each that came, changed what it would serve or left, one
+    /// that left said with whether its `known` is among `answered`.
+    #[must_use = "its lines are the journal's"]
+    pub fn hold_rehearsed<'a>(
+        &self,
+        records: impl Iterator<Item = &'a Value>,
+        answered: &[String],
+        now_ms: i64,
+    ) -> Vec<String> {
+        let held: Vec<Value> = records
+            .filter(|record| record["kind"] == rehearsed::KIND)
+            .cloned()
+            .collect();
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Held { records, said } = &mut *kept;
+        let lines = rehearsed::moved(said, (records, &held), answered, now_ms);
+        *records = held;
+        lines
+    }
+
+    /// Whether a record held asks under `address`, in capitals.
+    #[must_use]
+    pub fn asks_under(&self, address: &str) -> bool {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let under = |one: &Value| one["address"].as_str().map(capitals).as_deref() == Some(address);
+        held.records.iter().any(under)
+    }
+
     /// Answers a want, steered through the node at `node`, refused where
     /// there's none; None for any ask but an answer.
     pub fn answer(&self, said: &Value, node: Option<&Path>, now_ms: u128) -> Option<Value> {
@@ -115,7 +152,7 @@ impl Wants {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let steer = answer_of(said, &held.records, now_ms)?;
         if let Some(line) = gave_way::line(said, &held.records, &steer) {
-            eprintln!("{line}");
+            crate::rehearsal::say(&line);
         }
         let bid = steer.as_ref().ok().and_then(|steer| {
             let address = steer["address"].as_str().unwrap_or("");
@@ -126,7 +163,9 @@ impl Wants {
             Err(why) => return Some(gave_way::refused(said, &held.records, &why)),
         };
         drop(held);
-        if let Some(unkept) = bid::unkept(bid, node, surface) {
+        if let Some(unkept) =
+            rehearsed::unbid(bid.as_ref()).or_else(|| bid::unkept(bid, node, surface))
+        {
             return Some(unkept);
         }
         // A pick for a session this machine only hears of goes by the
@@ -183,7 +222,8 @@ impl Wants {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let bid = bid_of(&held.records, &address, said, &answer["value"]);
         drop(held);
-        Some(match bid::unkept(bid, node, surface) {
+        let unkept = rehearsed::unbid(bid.as_ref()).or_else(|| bid::unkept(bid, node, surface));
+        Some(match unkept {
             Some(unkept) => Err(unkept),
             None => Ok((address, by_page::kept_as(answer, surface))),
         })
@@ -274,7 +314,7 @@ impl Wants {
         // here, sent nowhere yet, and say how they went as they are handed.
         let told = gave_way::line(said, std::slice::from_ref(record), &steer);
         if let Some(line) = told.filter(|_| steer.is_err()) {
-            eprintln!("{line}");
+            crate::rehearsal::say(&line);
         }
         // What the thing it names offers, the first or one beside it.
         let chose = |ask: &Value| {
@@ -1336,15 +1376,23 @@ impl PutOff {
 /// put off saying so at `now_ms`. Each is the want its presence leads
 /// with, the longest standing of his, and says beside it what else the
 /// session asks him (`also`).
-pub fn records(
+pub fn records(sessions: &[Session], joel_can: &JoelCan, put_off: (&PutOff, u128)) -> Vec<Value> {
+    let his = |one: &Session| joels::asks_joel(one.presence(), row_says(one.0), joel_can);
+    made(sessions, his, put_off)
+}
+
+/// The making behind [`records`], of each session `asking` says asks:
+/// his own, and by the same making what rehearsals ask, which are
+/// none of his (rehearsed.rs).
+fn made(
     sessions: &[Session],
-    joel_can: &JoelCan,
+    asking: impl Fn(&Session) -> bool,
     (put_off, now_ms): (&PutOff, u128),
 ) -> Vec<Value> {
     let mut wanting: Vec<(String, Value)> = sessions
         .iter()
         .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
-        .filter(|one| joels::asks_joel(one.presence(), joel_can))
+        .filter(|one| asking(one))
         .filter_map(|one| {
             let wants = one.presence()?.get("wants")?;
             if wants["kind"] == "action" {

@@ -42,8 +42,9 @@ pub(super) enum Sayer<'a> {
     Own,
     /// The lanes' account's, on an agents' machine ([`super::lanes`]): any
     /// lane's word, so a move it makes wakes no parked cell, since a wake
-    /// is a turn the cell pays for, until the node's own word says the same
-    /// ([`rouse_for`]).
+    /// is a turn the cell pays for, until the node's own word or its
+    /// maker's says the same ([`rouse_for`]), which the maker is asked
+    /// for where a parked cell senses the unit ([`Tray::lanes_alone_for`]).
     Lanes,
     /// The machine's that made this one, read there and asked of it
     /// over the link ([`super::here`]): the node's own word as

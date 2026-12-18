@@ -191,7 +191,7 @@ pub fn lay(
     let mut logs = log::Logs::of(logged);
     let mut tally = None;
     for session in sessions {
-        if session.machine != machine || session.host.is_some() {
+        if !lays_on(session, machine) {
             continue;
         }
         let holding = (session.held.as_deref()).and_then(|id| held.iter().find(|one| one.id == id));
@@ -229,6 +229,14 @@ pub fn lay(
         };
         kept.insert(holding.id.clone(), reading);
     }
+}
+
+/// Whether a laying on `machine` may say what `session`'s hold uses
+/// ([`lay`]): one that runs there, and in no pi host. A list of the
+/// sessions copies only such a one to lay on.
+#[must_use]
+pub fn lays_on(session: &Session, machine: &str) -> bool {
+    session.machine == machine && session.host.is_none()
 }
 
 /// What the scope of `held` uses now, counted under `root`, where

@@ -386,31 +386,18 @@ impl<S: Store> Shared<S> {
         ran: crate::declared::Kind,
         folder: Option<PathBuf>,
     ) -> Start {
+        let work = Work {
+            needs: vec![Need::Machine(self.machine.clone())],
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: declaring_at_least(None, Some(ran)),
+        };
+        let command = vec!["pi".to_owned(), "--session".to_owned(), id.to_owned()];
         Start {
-            title: None,
-            owner: None,
-            work: Work {
-                needs: vec![Need::Machine(self.machine.clone())],
-                prefers: Vec::new(),
-                tolerates: Vec::new(),
-                may_wait: false,
-                lasts: None,
-                fence: declaring_at_least(None, Some(ran)),
-            },
             folder: folder.and_then(names_a_folder),
-            strict: false,
-            command: vec!["pi".to_owned(), "--session".to_owned(), id.to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
-            arrival_kept: false.into(),
-            unattended: crate::wire::Unattended::Unsaid,
-            behind: false.into(),
+            ..Start::bare(work, command)
         }
     }
 

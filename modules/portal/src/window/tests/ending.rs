@@ -240,15 +240,22 @@ fn a_window_that_took_another_s_place_says_so_and_is_without_the_focus() {
     assert!(!opened.window.types_to_the_cell(), "it gave the keys");
     assert_eq!(journal::tests::next(&heard), None, "keys not given, said");
     // One that took the place of a window left typing has the
-    // keys the cell's as that one had, and says the same.
+    // keys the cell's as that one had, and says so as a thing
+    // kept: no key of his made it so, and no word says he typed.
     opened.window.began_again(began, None, true, false);
     assert!(opened.window.types_to_the_cell(), "the keys weren't given");
     let unnamed = opened.window.modes.note.as_ref().map(Vec::len);
     assert_eq!(unnamed, Some(2), "a build made up, or nothing said");
     assert!(!opened.window.focus.has, "it took the focus with the keys");
     let said = journal::tests::next(&heard).unwrap_or_default();
-    let whose = " he types to the cell, by the portal before it\n";
+    let whose = " the keys stay the cell's, as the portal before it left them\n";
     assert!(said.contains(whose), "the journal heard {said:?}");
+    let fields = "\nPORTAL_TYPES_TO=the cell\nPORTAL_BY=the portal before it\nPORTAL_HIS=no\n";
+    assert!(said.ends_with(fields), "its fields were {said:?}");
+    assert!(
+        !said.contains("he types"),
+        "its own start read as his: {said:?}"
+    );
     journal::tests::gone(&folder);
     // His next key is the cell's: nothing is taken as a command.
     opened.type_in(":q");

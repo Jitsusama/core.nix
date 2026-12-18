@@ -7,6 +7,21 @@ What `../stops_starts.rs` keeps in files of their own:
   how it is read, what is taken, what a line says of a machine the
   node's book of makes doesn't hold, and what the log is told as
   the arming changes.
+- `listed_by.rs`: the file of root's that names the placers
+  whose lists an armed node believes, a machine a line with how
+  many machines its list keeps at the most: how it is read, what
+  is taken, that no file names none, and that an armed node
+  whose file isn't taken acts on nothing.
+- `believes.rs`: what an armed node believes of what the
+  machines say, and how far: a list only of a placer root's file
+  names, held to the machines the node holds and to what the
+  placer's line lets; how many machines a list lacks only of a
+  placer; a boot only of a machine the node itself read stopped;
+  and what its log is told of the placers.
+- `borne.rs`: which lines of its own links file a node follows:
+  a way only to a place root's arming file names a machine at,
+  or to a machine that file doesn't name while it names a mark,
+  read with that file each time discovery reads the links file.
 - `acts.rs`: what an armed node does by its look: which line has
   it ask to stop a machine, how seldom it asks, and the asking
   itself, which stops only a make of the node's own book, or a
@@ -89,7 +104,11 @@ What `../stops_starts.rs` keeps in files of their own:
   the mark and how seldom, which of them are asked started and
   in what order, how many may stand started by the mark, counted
   from the provider's answer alone, and that a machine so
-  started is dialled and filled while the node keeps its way.
+  started is dialled and filled while the node keeps its way;
+  that a look which keeps such a way on no answer asks for one,
+  that an ask ends as it is let go, by a panic too, what the log
+  is told of the machines the provider passed over, and what
+  stops a machine the mark started.
 - `listing.rs`: which machines the realm's placers list, as a
   start at need reads them where a reading asks at once for
   what the lists lack: that a started machine is out until a
@@ -133,6 +152,8 @@ What `../stops_starts.rs` keeps in files of their own:
   which look has it judge, what keeps the machine up, that one
   machine goes at a time, and the asking itself, a line of the
   day's file and then one request for root to read.
+- `stood_back.rs`: the looks a node stood back at that its log
+  hasn't been told of, and how seldom it is told.
 - `tests/`: the cases of those files.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens

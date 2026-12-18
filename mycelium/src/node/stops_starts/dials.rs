@@ -18,7 +18,11 @@
 //! the machine and the second its start ended, which a links file
 //! passes over. Its discovery follows the two files as one: a line
 //! both name is dialled once, and its link goes on for as long as
-//! either names it. The file is followed only where the folder is
+//! either names it. Of this file it follows a way only where
+//! root's arming file bears it out, or names a mark and not the
+//! way's machine ([`super::borne`]), since the folder is one a
+//! session of the node's user can write. The file is followed
+//! only where the folder is
 //! there as the node begins; until its first line is laid the file
 //! is not, which the log says once as of any links file.
 //!
@@ -41,6 +45,11 @@
 //! ([`Marking::to_fill`]). One its provider's last answer named
 //! among the places that bear the mark no longer goes too, unless
 //! it says itself still: a machine released is dialled by nothing.
+//! A node that begins again holds no such answer, and one is asked
+//! only at need, so the look that finds such a line while the node
+//! holds none asks its provider for one
+//! ([`Shared::asks_of_the_kept`]): the line stays on the word of
+//! an answer, never on none.
 
 use std::fs;
 use std::io::{self, Read as _};
@@ -53,7 +62,7 @@ use rustix::fs::{Mode, OFlags};
 use super::super::Shared;
 use super::super::demand::names_a_machine;
 use super::acts::said_now;
-use super::armed::May;
+use super::armed::{Mark, May};
 use super::marked::Marking;
 use super::starts::{lay_in, stopped};
 use crate::facts::{self, Readiness};
@@ -209,9 +218,9 @@ fn stay(
 /// The machines the node stopped, and those its book holds.
 type Aside<'a> = (&'a [String], &'a [String]);
 
-/// The machines the node may act on, and whether root's file names
-/// a mark.
-pub(super) type Armed<'a> = (&'a May, bool);
+/// The machines the node may act on, and the mark root's file
+/// names, where it names one.
+pub(super) type Armed<'a> = (&'a May, Option<&'a Mark>);
 
 /// The machines the node may act on and, where root's file names a
 /// mark, those the node started by it that its provider's last
@@ -253,10 +262,13 @@ impl<S: Store> Shared<S> {
     /// took it, `armed`. Its log is told which went, and once why
     /// the file couldn't be read or laid. The machines whose lines
     /// stay that root's file doesn't name are laid in `marking`, as
-    /// those a mark started that the node dials still.
+    /// those a mark started that the node dials still; where any
+    /// stays and the node holds no answer of its provider, the
+    /// provider is asked which places bear the mark
+    /// ([`Self::asks_of_the_kept`]).
     pub(super) async fn dials_none_stopped(
         &self,
-        (may, marked): Armed<'_>,
+        (may, mark): Armed<'_>,
         marking: &Marking,
         folder: &Path,
     ) {
@@ -266,7 +278,7 @@ impl<S: Store> Shared<S> {
             let standing = book.standing()?;
             Ok((standing.made.into_iter().map(|made| made.machine)).collect())
         };
-        let absent = marked.then(|| marking.absent());
+        let absent = mark.map(|_| marking.absent());
         let forgets = move || forget(&within, (&may, absent.as_deref()), &others, booked);
         let gone = tokio::task::spawn_blocking(forgets)
             .await
@@ -276,6 +288,9 @@ impl<S: Store> Shared<S> {
         match gone {
             Ok((gone, unnamed)) => {
                 marking.dials(unnamed);
+                if let Some(mark) = mark {
+                    self.asks_of_the_kept(mark, marking);
+                }
                 *unread = None;
                 if !gone.is_empty() {
                     said!(
