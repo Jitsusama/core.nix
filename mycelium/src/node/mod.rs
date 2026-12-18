@@ -6357,6 +6357,8 @@ struct Shared<S> {
     /// and has no answer to yet, each as it is told
     /// ([`Self::tell_asking`]).
     carries_asking: Arc<Mutex<Vec<serde_json::Value>>>,
+    /// What it asked taken of the scratch each arrival held here left.
+    landings: Arc<carried::asks_landed::Landings>,
     /// The turn of each pair of agents' machines a program here asked a
     /// carry between ([`asks_carry`]).
     turns: Arc<asks_carry::Turns>,
@@ -9609,6 +9611,7 @@ impl<S: Store> Shared<S> {
             held_before: Arc::default(),
             stuck: Arc::default(),
             carries_asking: Arc::default(),
+            landings: Arc::default(),
             turns: Arc::default(),
             carries_handed: Arc::default(),
             beside_left: Arc::default(),
@@ -11544,18 +11547,6 @@ impl<S: Store> Shared<S> {
     /// The name this node says its own findings under.
     fn speaker(&self) -> String {
         format!("mycelium@{}", self.machine.replace('-', "_"))
-    }
-
-    /// What a minute's look does of carries and of the sessions a
-    /// boot ended: it settles each carry that is due
-    /// ([`Self::settle_due`]), and begins again a few of the sessions
-    /// the boot before this one ended ([`Self::begin_kept_again`]).
-    /// Only this look begins any, never the settling a moved session
-    /// brings ([`Self::settle_moved`]), so the number begun a look is
-    /// a number a minute.
-    fn settle_carries(&self) {
-        self.settle_due();
-        self.begin_kept_again();
     }
 
     /// Settles as `settle_due` does, but only once a session of a
