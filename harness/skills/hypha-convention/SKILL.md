@@ -564,7 +564,10 @@ this machine's node, and never written here. A document of
 it is read in one call by naming its hypha before it
 (`id: F0BKO3/PLAN-20261128-IIMUVI`), what it attaches is
 listed with `id: F0BKO3/attachments`, and one attachment
-is read by the name that list gives.
+is read by the name that list gives. Which cell extends
+it is answered by `sessions` with its id: the cells the
+mesh shows on it, each by the address `mesh_send` writes
+to, with its state and its machine.
 
 Ending a hypha cascades so it leaves nothing live behind:
 its growth drops to `latent` and every document still

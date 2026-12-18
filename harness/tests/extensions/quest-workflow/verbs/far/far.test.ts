@@ -19,6 +19,7 @@ import { createQuestState } from "../../../../../extensions/quest-workflow/state
 import { handle } from "../../../../../extensions/quest-workflow/transitions.ts";
 import {
 	type FarAsk,
+	type FarPresent,
 	loadFar,
 	showFar,
 } from "../../../../../extensions/quest-workflow/verbs/far/far.ts";
@@ -447,12 +448,14 @@ describe("showing a hypha kept on another machine by its tag", () => {
 
 	/** A mesh whose cells extend `hyphae`. */
 	const mesh =
-		(...hyphae: string[]) =>
+		(...hyphae: string[]): FarPresent =>
 		() =>
-			Promise.resolve(hyphae);
+			Promise.resolve(
+				hyphae.map((quest) => ({ quest, addresses: [], at: "" })),
+			);
 
 	/** `show` of `id`, which no folder of the room's ends in. */
-	const show = (id: string, ask: FarAsk, present: () => Promise<string[]>) =>
+	const show = (id: string, ask: FarAsk, present: FarPresent) =>
 		showFar(
 			here(),
 			{ action: "show", id },
