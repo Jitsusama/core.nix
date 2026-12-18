@@ -11,6 +11,9 @@
 let
   # pi as a windowed session runs it, every windowed patch applied exactly.
   windowedPi = import ./. { inherit pkgs; };
+  # pi 1.10.0 with the two windowed patches as on-1-10 keeps them, for a
+  # repository built on core whose pi is ahead of core's own.
+  windowedPiOn110 = import ./on-1-10 { inherit pkgs; };
   # The two tests of how a windowed pi starts and the helper beside them
   # that makes their starts, which each imports.
   starts = lib.fileset.toSource {
@@ -82,6 +85,24 @@ in
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
           ${./pi-windowed-reads-left-out-entries-light.mjs} \
           ${windowedPi}/lib/node_modules/pi-monorepo
+        touch $out
+      '';
+
+  # The two windowed patches as on-1-10 keeps them apply to pi 1.10.0
+  # exactly, and do there what they do on core's own pi: the three tests
+  # of them above, the same files, run on that build. A repository built
+  # on core whose pi is 1.10 takes the patches from that folder by name,
+  # and no check of core's own pi would say they had stopped applying or
+  # that a change to a patch here was never made to its form there.
+  pi-windowed-patches-hold-on-pi-1-10 =
+    pkgs.runCommandLocal "pi-windowed-patches-hold-on-pi-1-10" { }
+      ''
+        for test in ${starts}/pi-windowed-forks-nothing-unattended.mjs \
+          ${starts}/pi-windowed-begins-only-where-named.mjs \
+          ${./pi-windowed-reads-left-out-entries-light.mjs}; do
+          HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+            $test ${windowedPiOn110}/lib/node_modules/pi-monorepo
+        done
         touch $out
       '';
 
