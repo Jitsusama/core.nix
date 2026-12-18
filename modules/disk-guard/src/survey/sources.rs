@@ -447,7 +447,8 @@ pub(super) fn offer_workspaces(
     let places = activity::Workplaces::new(world.processes, world.me);
     let worked_in = |path: &Path| places.work_in(path);
     let ended = |workspace: &workspaces::Workspace| {
-        workspaces::over(workspace) && !crate::carried::leaves_trees(&workspace.path, here)
+        let held = || crate::carried::leaves_trees(&workspace.path, here, world.now);
+        workspaces::over(workspace) && !held()
     };
     let (over, working): (Vec<_>, Vec<_>) =
         workspaces::find(path, quests).into_iter().partition(ended);

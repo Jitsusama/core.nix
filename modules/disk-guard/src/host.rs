@@ -632,9 +632,7 @@ impl Reclaimer for Reclaim<'_> {
             return Outcome::Kept("its ledgers share it now or can't be read".to_owned());
         }
         // A pass can come hours after its survey, and a carry meanwhile.
-        if action.carried_now(&candidate.path) {
-            let why =
-                "a carry took a session of its hypha elsewhere, or its handover can't be read";
+        if let Some(why) = action.carried_now(&candidate.path) {
             return Outcome::Kept(why.to_owned());
         }
         let root_path = action.root();

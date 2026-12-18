@@ -13,19 +13,26 @@ use std::collections::HashSet;
 use std::path::Path;
 
 impl Action {
-    /// Whether a carry holds the quest of `path`, which it offered,
-    /// now: by its mark, for what a survey offered beside a quest's
-    /// `tmp/`, and by the trees it left here that still stand, for the
-    /// workspace of one that's over; each by the names of this machine
-    /// that survey read or those it goes by now, and never for any
-    /// other.
+    /// Why a carry holds the quest of `path`, which it offered, now,
+    /// where one does: by its mark, for what a survey offered beside a
+    /// quest's `tmp/`, and by the trees it left here that still stand,
+    /// for the workspace of one that's over; each by the names of this
+    /// machine that survey read or those it goes by now, and never for
+    /// any other.
     #[must_use]
-    pub fn carried_now(&self, path: &Path) -> bool {
-        match self {
-            Action::Scratch { root, here, .. } => crate::carried::holds_now(root, here),
-            Action::Workspace { here, .. } => crate::carried::leaves_trees_now(path, here),
-            _ => false,
-        }
+    pub fn carried_now(&self, path: &Path) -> Option<&'static str> {
+        let (held, why) = match self {
+            Action::Scratch { root, here, .. } => (
+                crate::carried::holds_now(root, here),
+                "a carry took a session of its hypha elsewhere, or its handover can't be read",
+            ),
+            Action::Workspace { here, .. } => (
+                crate::carried::leaves_trees_now(path, here),
+                "a tree its carry's done file names still stands, or its handover can't be read",
+            ),
+            _ => return None,
+        };
+        held.then_some(why)
     }
 
     /// Whether `path`, which it offered, is shared through mycelium now,
