@@ -844,13 +844,12 @@ On a cell's page as the daemon makes it today:
   and steps in to it; it has no note, which is drawn on the chosen row
   alone. What the machine says beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
-  and month, and Its Runs says its helpers as spend-watch words them
-  ("councils $1.86"), "none" where it has none. Spend-watch says them in
-  words alone, so Its Own says "…" until it serves the figure. Its
+  and month, and its book of today for Its Own, Its Runs and A Turn
+  (Three Figures of the Day, below). Its
   amounts stand as a network's and a machine's do: while the screen is
   shared nothing is said, the row and each amount under it (Today, This
-  Hour, This Week, This Month, Its Runs) keeping its place with an empty
-  side; of a day spend-watch didn't read, or one a watch on hold wrote,
+  Hour, This Week, This Month, Its Own, Its Runs) keeping its place with
+  an empty side; of a day spend-watch didn't read, or one a watch on hold wrote,
   each says "…"; and of a day it read, a span it says in no words,
   under a cent, is "none". A cell it says nothing of at all stays "…":
   its spans name only sessions that spent, this month or in the last
@@ -858,8 +857,58 @@ On a cell's page as the daemon makes it today:
   tell a cell that spent none from one it never read. Where a machine's
   or a network's Month counts such a cell as nothing all the same (a
   network's page, below), each of its spans says "none" as that sum
-  does, and Its Runs with them. The row says what its Today does, and Its Runs
-  says "none" only beside a Today that was read.
+  does, and Its Own and Its Runs with them. The row says what its Today
+  does.
+- Three Figures of the Day. Spend-watch's book of today
+  (`sessionsToday`) keeps three figures of a session by pi's id for it,
+  each in its own words (`said`), read by `day_figures.rs`: `own`, what
+  its own calls cost, in every session's day; `runs`, what the runs it
+  started cost, with each kind that spent under `kinds`, left out of a
+  session of another machine; and `turn`, what its last answer cost at
+  list price and when (`at`), left out where the watch's ledger holds
+  none. One rule holds the three: "…" only of a figure that exists and
+  can't be said, with its cause in its drawer; never "none" of one
+  unknown; a floor where a part is known; and no figure in hand hidden
+  behind the mark.
+  - Its Own says the watch's words, "$6.02", and "none" under a cent.
+    Where the watch forgot the session's log and hasn't read it again
+    to its end (`floor`) it is a floor, "$4.00+", whose drawer says
+    so.
+  - Its Runs says what its runs cost together, "$9.50", and "none"
+    where it started none that spent a cent. Its drawer (Peek after
+    Copy) says each kind as the watch names it, costliest first
+    ("fleets $7.00 · councils $2.50"), and then the known wrong: a run
+    still going is in neither its runs nor its Today until its agents
+    end. The cell's drawer says those kinds beside Spent Today too, in
+    place of the watch's book of runs in words, which names the own
+    turns of a session that is itself an agent as a run it started. A
+    day that holds its own and no runs is a far cell's, whose
+    runs are recorded on its own machine alone. The watch's book of
+    runs in words (`helpers`, which the cell's drawer says beside
+    Spent Today) still names those its brought logs do, and Its Runs
+    says them as a floor, each marked ("councils $1.86+"), its drawer
+    saying that these are the ones its brought logs name; where that
+    book says none of the cell it says "…", and why.
+  - A Turn says the watch's words, "$0.16", with a drawer that says it
+    is its last answer at list price as the watch's ledger holds it,
+    and when it answered (`"… · {time}"`, `at`, `as` `moment`). Where
+    the watch says none, the cell's own harness may (A Turn, below).
+  - A day that holds none of the three was written by a watch older
+    than them: Its Own and A Turn say "…", the spend watch being older
+    than the figure, and Its Runs says that watch's book of runs in
+    words as it stands ("councils $1.86"), "none" where it names none
+    of the cell, and "…" with the same cause where the watch keeps no
+    such book.
+  - A session the book of today doesn't name, and a day nothing read,
+    say what the cell's Today does. Its Own says "none" beside a Today
+    that does, the floor its own harness counts where its Today is
+    that floor, which is its own calls alone, the cause its Today
+    waits on, and else that the watch's reading says no such figure
+    of the cell. Its Runs says what the book of runs in words does
+    where that names the cell, "none" only of a cell a month's sum
+    counts as nothing, which is on the watch's own machine, and else
+    "…" with why the watch says none: a far cell's runs are in no
+    figure of the watch's, and its harness counts no run.
 - A cell is its address, and a session's id is not. Beside its book by
   session the watch keeps one by quest (`questsOver`: a quest's own
   spend over the four spans, whatever sessions spent it, by the quest's
@@ -881,7 +930,7 @@ On a cell's page as the daemon makes it today:
   where the watch keeps a book by quest and the cell is on its own,
   that book says `"questsOverNames": "month"` and leaves the quest
   out; a quest it names spent under some session, so the cell is
-  unread. Its Runs, Context Rebuilt and the
+  unread. Its Own, Its Runs, A Turn, Context Rebuilt and the
   day's graph are the watch's by session id alone. The contract's
   realm holds no `questsOver`, as a watch from before it; cases lay
   one.
@@ -893,10 +942,12 @@ On a cell's page as the daemon makes it today:
   Copy) whose one fact says that what a cell spent before its session
   began isn't counted; its row in a list, its drawer's Spent Today and
   its figure among a machine's or a network's costliest say the same
-  floor. Its Runs, read by the id always, is a floor of an id that
-  began today after an earlier one, each of its parts ("councils
-  $4.00+"), in its drawer as on its page, and "…" with the same
-  drawer where the watch says none. A span that
+  floor. Its Own and Its Runs, read by the id always, are floors of an
+  id that began today after an earlier one ("$9.50+"), each kind in
+  Its Runs' drawer a floor too ("councils $2.50+"), and "…" where the
+  watch says none of them, the drawer saying the same cause; what the
+  cell's drawer says went on its councils and fleets beside Spent
+  Today is a floor with them ("councils $4.00+"). A span that
   began after the id did says the amount. An earlier id is known only
   so: the cell is on a quest whose id ends in its address, pi's id
   opens with the instant it was made (a UUID of version 7), and the
@@ -939,14 +990,18 @@ On a cell's page as the daemon makes it today:
   began, when it went out of reach, else when it last went from a turn
   to none or back. It is "not said" where its record holds no such
   time, and "…" where it writes one that can't be read.
-- A Turn says what the cell's last answer cost as its own harness
-  counts it (`presence.usage`'s `pi.cost.usd.last`), "about $0.16",
-  with a drawer that says it is at list price and counts no side
-  call; nothing on a shared screen. It says "…" where its harness
-  counts cost and has said no answer's yet, where the usage counts no
-  cost at all, its harness being older than the figure, and where the
-  cell says no usage, since the spend watch says what a turn costs of
-  no single cell yet; its drawer says which.
+- A Turn says what the cell's last answer cost: the watch's figure
+  where its ledger holds one (Three Figures of the Day, above), which
+  then alone speaks, and else what its own harness counts
+  (`presence.usage`'s `pi.cost.usd.last`), "about $0.16", with a
+  drawer that says why the watch says none and then that it is at list
+  price and counts no side call; nothing on a shared screen. It says
+  "…" where neither says one, its drawer saying the watch's cause (its
+  ledger holds no turn of the cell, it is older than the figure, its
+  reading says no such figure of the cell, or it has no reading now)
+  and then its harness's: it counts cost and has said no answer's yet,
+  or counts no cost at all, being older than the figure. A cell that
+  says no usage says the watch's cause alone.
 - A span the watch says no figure of the cell over says what the
   cell's own harness counts (`own_cost.rs`): its own calls at list
   price by its machine's clock, no run or side call among them, so a

@@ -200,7 +200,18 @@
           "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
           "warn": false
         },
-        "rebuilt": "$1.20"
+        "rebuilt": "$1.20",
+        "own": {
+          "dollars": 6.02,
+          "estimated": false,
+          "floor": false,
+          "said": "$6.02"
+        },
+        "turn": {
+          "at": "2026-12-14T11:45:00Z",
+          "list": 0.1637,
+          "said": "$0.16"
+        }
       }
     },
     "helpers": {

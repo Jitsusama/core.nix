@@ -3990,20 +3990,11 @@
     "row": {
       "acts": [
         {
-          "key": "verb:details",
-          "step": "drawer"
+          "copy": "$6.02",
+          "key": "verb:copy"
         }
       ],
       "depth": 1,
-      "drawer": {
-        "facts": [
-          {
-            "name": "Its Own",
-            "said": "the spend watch says its runs in words alone, so what is left as its own is no figure it gives yet"
-          }
-        ],
-        "title": "Its Own"
-      },
       "key": "row:cell/TIDE01:spend:own",
       "kind": "figure",
       "name": "Its Own",
@@ -4012,7 +4003,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "$6.02"
         }
       ]
     }
@@ -4023,11 +4014,24 @@
     "row": {
       "acts": [
         {
-          "copy": "councils $1.86",
+          "copy": "councils $1.86+",
           "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
         }
       ],
       "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Its Runs",
+            "said": "its runs are recorded on its own machine alone: these are the ones its brought logs name"
+          }
+        ],
+        "title": "Its Runs"
+      },
       "key": "row:cell/TIDE01:spend:runs",
       "kind": "figure",
       "name": "Its Runs",
@@ -4036,7 +4040,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "councils $1.86"
+          "said": "councils $1.86+"
         }
       ]
     }
@@ -4095,7 +4099,7 @@
     "row": {
       "acts": [
         {
-          "copy": "about $0.16",
+          "copy": "$0.16",
           "key": "verb:copy"
         },
         {
@@ -4107,8 +4111,10 @@
       "drawer": {
         "facts": [
           {
+            "as": "moment",
+            "at": 1797248700000,
             "name": "A Turn",
-            "said": "its last answer at list price, as its harness counts it: no side call is in it"
+            "said": "its last answer at list price, as the spend watch's ledger holds it · {time}"
           }
         ],
         "title": "A Turn"
@@ -4121,7 +4127,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "about $0.16"
+          "said": "$0.16"
         }
       ]
     }

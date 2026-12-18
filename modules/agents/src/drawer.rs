@@ -1073,8 +1073,14 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
 /// What of session `id`'s spend today went on its councils and fleets,
 /// each named by what it went on as spend-watch says it ("councils
 /// $4.00"), dotted, each a floor where `short`: the id began today
-/// after an earlier one held its address (`cell_spend.rs`).
+/// after an earlier one held its address (`cell_spend.rs`). Where the
+/// watch serves its runs as figures these are their kinds, as its
+/// page's Its Runs says them (`day_figures.rs`), so the two never say
+/// different things of one reading.
 pub(crate) fn helpers(collection: Option<&Value>, id: &str, short: bool) -> String {
+    if let Some(kinds) = crate::day_figures::kinds(collection, id, short) {
+        return kinds.join(DOT);
+    }
     let said: Vec<String> = collection
         .and_then(|collection| collection.get("helpers"))
         .and_then(|helpers| helpers.get(id))

@@ -32,6 +32,7 @@ use serde_json::{Value, json};
 
 use crate::address::capitals;
 use crate::cell_spend::{self, Span};
+use crate::day_figures::{self, Amount, Figure};
 use crate::own_cost::{self, Own};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
@@ -292,21 +293,57 @@ impl<'a> Page<'_, 'a> {
         }
     }
 
-    /// What the cell's last answer cost, as its own harness says it,
-    /// which is the one source that says a turn of a single cell: no
-    /// amount on a shared screen, and the mark where its harness has
-    /// counted no answer yet, is older than the figure, or the cell
-    /// says no usage at all.
-    fn turn(&self) -> Says {
-        let word = |key: &str| self.words().spend.word(key).to_owned();
-        let usage = &self.presence()["usage"];
-        match own_cost::last(usage) {
-            Some(_) if self.realm.inputs.sharing => Says::Unsaid,
-            Some(cost) => Says::Noted(Self::about(cost, false), word("turnOwn")),
-            None if own_cost::counts(usage) => Says::Waits(word("turnNone")),
-            None if usage.is_object() => Says::Waits(word("harnessOlder")),
-            None => Says::Waits(word("turnUnsaid")),
+    /// An amount the watch's book of today serves (`day_figures.rs`):
+    /// its words, a floor where it is one, and none where it is whole
+    /// and under a cent. Its drawer says what it is made of, then what
+    /// it is short of or leaves out; a floor of nothing is the mark,
+    /// with the same causes. Nothing is said while the screen is
+    /// shared.
+    fn served(&self, amount: Amount) -> Says {
+        if self.realm.inputs.sharing {
+            return Says::Unsaid;
         }
+        let spend = &self.words().spend;
+        let notes = amount.notes.iter().map(|note| spend.word(note).to_owned());
+        let causes: Vec<String> = amount.parts.into_iter().chain(notes).collect();
+        let why = Spoken::dotted(&causes);
+        if amount.floor && amount.said.is_empty() {
+            Says::Waits(why)
+        } else if causes.is_empty() {
+            Says::words(amount.said)
+        } else {
+            Says::Noted(amount.said, why)
+        }
+    }
+
+    /// What the cell's last answer cost, and when the watch says it
+    /// answered: the watch's figure where its ledger holds one, which
+    /// then alone speaks, else what its own harness says of it
+    /// (`own_cost.rs`), after why the watch says none. No amount on a
+    /// shared screen, and the mark where neither says one, with the
+    /// watch's cause and then its harness's: it has counted no answer
+    /// yet, or is older than the figure.
+    fn turn(&self) -> (Says, Option<i64>) {
+        let inputs = self.realm.inputs;
+        let word = |key: &str| self.words().spend.word(key).to_owned();
+        let cause = match day_figures::turn(inputs.spend.as_ref(), self.session().id()) {
+            Figure::Said(amount) => {
+                let at = amount.at.filter(|_| !inputs.sharing);
+                return (self.served(amount), at);
+            }
+            Figure::Waits(cause) => word(cause),
+            Figure::Unnamed => self.unspent(),
+        };
+        let with = |key: &str| Spoken::dotted(&[cause.clone(), word(key)]);
+        let usage = &self.presence()["usage"];
+        let says = match own_cost::last(usage) {
+            Some(_) if inputs.sharing => Says::Unsaid,
+            Some(cost) => Says::Noted(Self::about(cost, false), with("turnOwn")),
+            None if own_cost::counts(usage) => Says::Waits(with("turnNone")),
+            None if usage.is_object() => Says::Waits(with("harnessOlder")),
+            None => Says::Waits(cause),
+        };
+        (says, None)
     }
 
     /// An amount at list price, which is about, as a floor where
@@ -855,32 +892,41 @@ impl<'a> Page<'_, 'a> {
             Says::Unsaid => page::unspent(&words.places, SpendSeen::Hidden),
             _ => page::unspent(&words.places, SpendSeen::Unread),
         };
-        // Spend-watch says what went on its councils and fleets in words
-        // alone ("councils $4.00"), so its runs are said as it says
-        // them, and what is left as its own is no figure it gives:
-        // not read until it says one, never worked out of words. That
-        // it has none is said only beside a Today that was read, of a
-        // watch that keeps such a book.
-        let runs = match (&today, watch) {
-            // The watch says its runs by its id alone, so where that id
-            // began today after an earlier one they are floors, and none
-            // said of them is unread, never none.
-            (Says::Words(_) | Says::Floor(_), Some(watch)) if watch["helpers"].is_object() => {
-                let short = cell_spend::began_inside(session, now, "today");
-                let runs = drawer::helpers(Some(watch), id, short);
-                if short {
-                    Says::Floor(runs)
-                } else {
-                    Says::words(runs)
-                }
-            }
-            // A Today the watch says nothing of leaves its runs waiting
-            // on the watch, whatever the cell's own harness says, which
-            // counts no run; one read by a watch with no such book
-            // waits on that.
-            (Says::Waits(_) | Says::Noted(..), _) => unseen(self.unspent()),
-            _ => unseen(words.spend.word("runsUnkept").to_owned()),
+        // Its own and its runs are figures of the watch's book of
+        // today, by its id alone, so where that id began today after an
+        // earlier one they are floors. One the book leaves out says
+        // why, and a cell it doesn't name says what its Today does.
+        let began = cell_spend::began_inside(session, now, "today");
+        let own = match day_figures::own(inputs.spend.as_ref(), id, began) {
+            Figure::Said(amount) => self.served(amount),
+            Figure::Waits(cause) => unseen(words.spend.word(cause).to_owned()),
+            // What is known of its Today is known of its own: none of
+            // a day under a cent, its harness's floor, which counts
+            // its own calls alone, or the cause its Today waits on.
+            Figure::Unnamed => match &today {
+                Says::Noted(said, cause) => Says::Noted(said.clone(), cause.clone()),
+                Says::Waits(cause) => Says::Waits(cause.clone()),
+                Says::Words(said) if said.is_empty() => Says::words(""),
+                _ => unseen(self.unspent()),
+            },
         };
+        let runs = match day_figures::runs(inputs.spend.as_ref(), id, began) {
+            Figure::Said(amount) => self.served(amount),
+            Figure::Waits(cause) => unseen(words.spend.word(cause).to_owned()),
+            // None only of a cell a month's sum counts as nothing,
+            // which is on the watch's own machine: a far cell's runs
+            // are in no figure of the watch's, a Today under a cent
+            // among them, and its harness counts no run.
+            Figure::Unnamed
+                if watch.is_some_and(|watch| cell_spend::nothing(watch, who, quiet)) =>
+            {
+                Says::words("")
+            }
+            Figure::Unnamed => unseen(self.unspent()),
+        };
+        // When the watch says its last answer came is said after what
+        // the figure is, in its drawer.
+        let (turn, answered) = self.turn();
         let budget = inputs.budgets.as_ref().and_then(|budgets| {
             let name = budgets["sessions"][id].as_str()?;
             let all = budgets["budgets"].as_array()?;
@@ -917,11 +963,11 @@ impl<'a> Page<'_, 'a> {
             figure("spend:hour", "spend:hour", hour),
             figure("spend:week", "spend:week", over("week")),
             figure("spend:month", "spend:month", over("month")),
-            figure("spend:own", "own", why("ownUnsaid")),
+            figure("spend:own", "own", own),
             figure("spend:runs", "spend:runs", runs),
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
-            figure("spend:turn", "spend:turn", self.turn()),
+            page::timed(figure("spend:turn", "spend:turn", turn), answered),
             match budget {
                 Some((name, label)) => {
                     let place = ready::named(&["budget", name]);
@@ -1286,6 +1332,10 @@ mod spend_tests;
 #[cfg(test)]
 #[path = "cell_page_own_tests.rs"]
 mod own_tests;
+
+#[cfg(test)]
+#[path = "cell_page_day_tests.rs"]
+mod day_tests;
 
 #[cfg(test)]
 #[path = "cell_page_quest_tests.rs"]
