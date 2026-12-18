@@ -9655,8 +9655,9 @@ Itself says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
 it answers, with a choice's `value` or, for a want, the person's words
-as `other`, and which showing of it as `raised`, `at`, `from` and a
-talk's `id`), into the
+as `other`, and which showing of it as `raised`, `at`, `from`, a
+talk's `id`, and of words with no act `now` or `no_turn`, each only
+as `true`), into the
 steer inbox of the session going by `address` on the machine it runs on:
 `~/.local/state/pi/agentic-harness.pi/steer/<ADDRESS>/`, or the folder
 `--steer` names, under a temporary name renamed to end in `.json`. An
@@ -9696,6 +9697,27 @@ parked session for one and counts it as no steer that waits; but it
 tells the session what it doesn't hold, so it is written to the inbox
 of a session that rests parked, which reads it as it next wakes. A
 node from before the act refuses it as an act that is none.
+Words with no `act` say when their session reads them. With
+`"now": true` they go into its turn under way; with neither word
+they wait for that turn to end and take the next. With
+`"no_turn": true` they ask no turn: the session reads them with its
+next turn, whatever brings it, and takes none for them. Each is said
+only as `true` and only of words, and the two never together:
+otherwise the steer is refused whole, saying
+``only words ask no turn, as `"no_turn": true` ``,
+``words are said now or ask no turn, never both`` or the standing
+words of `now`. Words that ask no turn are written to the inbox
+saying so, by the node first asked and by each link's far end they
+cross. A node wakes no parked session for them and counts them as no
+steer that waits, as it does a `laid`, and writes them to the inbox
+of a session that rests parked, which reads them as it next wakes. A
+parked session's holder wakes it for none of them either, whatever
+its `<id>.steers` says of words (A Held Session). A node from before
+this word drops it and says nothing, at a link's far end as where
+the steer was first asked: the words are written without it, wake a
+parked session and take a turn, as any words do, and nothing is
+refused, so whoever says them can't tell. A holder from before it
+wakes its session for words that say it.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
