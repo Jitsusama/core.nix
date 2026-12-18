@@ -11,11 +11,10 @@
  */
 
 import {
-	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
+	unlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -240,7 +239,7 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 	it("goes, the files gone from it kept as work nobody committed, where a removal stopped part way left it so", async () => {
 		const path = await carriedTree();
 		const [name = ""] = (await git(path, "ls-files")).split("\n");
-		rmSync(join(path, name));
+		unlinkSync(join(path, name));
 
 		const { listing } = await listedThenADayOn(afterNow());
 
@@ -340,6 +339,7 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 		const first = afterNow();
 		await pass(first);
 		const ranAt = join(root, "hook-ran");
+		let laid = false;
 		const hooks = join(checkout, ".git", "hooks");
 		const exec = spawnExec({ timeoutMs: 60_000 });
 		// Written as the keep's first staging is asked for, past every
@@ -347,14 +347,14 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 		// index, unless told to take no hook from the repository.
 		const hookedLate: GiveBackGit = {
 			exec: async (command, args) => {
-				if (args.includes("add") && !existsSync(`${ranAt}.laid`)) {
+				if (args.includes("add") && !laid) {
 					mkdirSync(hooks, { recursive: true });
 					writeFileSync(
 						join(hooks, "post-index-change"),
 						`#!/bin/sh\n: > '${ranAt}'\n`,
 						{ mode: 0o755 },
 					);
-					writeFileSync(`${ranAt}.laid`, "");
+					laid = true;
 				}
 				return exec(command, args);
 			},
