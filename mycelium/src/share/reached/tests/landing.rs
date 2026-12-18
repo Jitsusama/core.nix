@@ -38,7 +38,14 @@ fn stepping<F: FnMut(Duration)>(step: u64, between: F) -> Clock<F> {
 
 /// A wait for the quest to reach skiff that is told no time.
 fn untold(places: &Places, watching: &mut impl Watching) -> Reached {
-    reach(places, QUEST, ("kestrel", "skiff"), WITHIN, watching).expect("waited")
+    reach(
+        places,
+        QUEST,
+        ("kestrel", "skiff"),
+        Bound::of(None),
+        watching,
+    )
+    .expect("waited")
 }
 
 /// How long whoever waits on a share told no time gives it, counted
@@ -46,9 +53,13 @@ fn untold(places: &Places, watching: &mut impl Watching) -> Reached {
 /// has made `looks`: how many seconds into the wait each was, and how
 /// many files it found lacked.
 fn given(spent: u64, looks: &[(u64, usize)]) -> Duration {
-    // The share is given its bound whole, whatever its wait finds.
-    let _ = (spent, looks);
-    WITHIN
+    let share = Bound::of(None);
+    let mut wait = share.left_after(Duration::from_secs(spent));
+    for (at, lacked) in looks {
+        wait.looked(*lacked, Duration::from_secs(*at));
+    }
+    let none = Duration::ZERO;
+    share.left(none, none).unwrap_or_default()
 }
 
 // A hypha of 8,514 files crossing 58 a second was said behind at 120

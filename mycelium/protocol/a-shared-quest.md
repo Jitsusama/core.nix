@@ -2964,15 +2964,23 @@ its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a
 deletion aren't waited on. It looks four times a second, as long as
-`--within` says (120 seconds unless told), and prints one JSON line, as
-the harness's spawn reads it. The seconds count from before the quest is
+`--within` says, and prints one JSON line, as the harness's spawn
+reads it. Told no `--within`, it is given 120 seconds, and 120 more
+past each look that finds fewer files lacked than any look before
+it: it goes on while files land, and ends `behind` 120 seconds
+after the last look that found fewer. It is judged by the fewest
+lacked of the files it counted as it began, so a file written here
+meanwhile, held there or not, buys it nothing. One told a time
+keeps it whole whatever lands, 120 typed as any other. The seconds
+count from before the quest is
 offered, since offering waits for whoever on this machine holds the
 quest's ledger, as the node's link does while it reads a handover's
 bundles. The wait is given what the offer left of them, and is judged by
 that, so one told past 120 seconds and left 120 or fewer is waited as
 one told so; where the offer left none it looks once and says what
 stands then. A share still held
-up 10 seconds past its bound says `refused`, and whether it
+up 10 seconds past its bound, as that stands then for one told no
+time, says `refused`, and whether it
 still waited on this machine to be shared whole or for the wait to
 end, so one run under a time of its caller's own, longer than the
 bound by more than those 10 seconds, is answered before that time
@@ -3027,7 +3035,9 @@ the quest was offered:
   link standing now has reached it for 30 seconds, a link that drops
   and comes back starting them again, or else at the bound, a link
   having reached it in its last 5 seconds, and `behind` when it says
-  it shares the quest but still lacks a file at the bound. Three are
+  it shares the quest but still lacks a file at the bound, which for
+  a wait told no time is 120 seconds after the last look that found
+  fewer files lacked than any before it. Three are
   said of this machine rather than the other: `no-node` when this
   machine's own node hasn't answered a look for 30 seconds, or is
   silent at a shorter bound with no link ever shown, so whether a

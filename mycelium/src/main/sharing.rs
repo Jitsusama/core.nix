@@ -1,8 +1,6 @@
 //! What `mycelium share` and `mycelium unshare` take, and how a share
 //! gives its quest to the machine it names.
 
-use mycelium::share::reached;
-
 use super::Here;
 
 /// A hypha to stop sending, and the one machine to stop sending it to,
@@ -40,11 +38,13 @@ pub(super) struct Sharing {
     /// at this machine's versions, failing past `--within`.
     #[arg(long, requires = "to")]
     pub(super) wait: bool,
-    /// How many seconds to wait at most. Past 120, a linked
+    /// How many seconds to wait at most. Told none, the wait
+    /// goes on while files land, and fails once 120 seconds
+    /// pass in which `--to` holds none more. Past 120, a linked
     /// node slow to say it holds the hypha is given them all;
-    /// at 120 or under it is given 30.
-    #[arg(long, requires = "wait", default_value_t = reached::WITHIN.as_secs())]
-    pub(super) within: u64,
+    /// at 120 or under, and told none, it is given 30.
+    #[arg(long, requires = "wait")]
+    pub(super) within: Option<u64>,
     /// Gives `--to`, a worker, the hypha for a session there: what a
     /// session there writes of its record comes home, as with
     /// `--write`, and it is sent what a worker left the hypha only to
