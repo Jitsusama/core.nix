@@ -6,7 +6,7 @@
 //!
 //! Today's own row is served as it was, key, drawer and cuts behind it,
 //! under the name «Model Calls», its side saying «today» since its name
-//! no longer does. Straight after what's behind it come «Machines»,
+//! no longer does, and found by that word still (`keywords`). Straight after what's behind it come «Machines»,
 //! rent's today and month in the watch's own words, each a floor where
 //! rent says its span short, and «All Told», the two days summed, a
 //! floor where rent's is one. Machines says no idle figure: idle is the
@@ -32,6 +32,8 @@ pub const ALL_TOLD: &str = "row:spend:all-told";
 
 /// What today's row is named where the split stands.
 const CALLED: &str = "Model Calls";
+/// The word today's row is still found by, which its name said.
+const FOUND_BY: &str = "today";
 /// The launcher's place Machines opens: the agents daemon's, which
 /// alone says what idles.
 const DOOR: &str = "agents:machines";
@@ -59,6 +61,7 @@ pub fn split(rows: &mut Vec<Value>, whole: &Value) {
     if let Some(today) = whole["today"].as_str().filter(|said| !said.is_empty()) {
         rows[at]["side"] = json!([{"said": today}]);
     }
+    rows[at]["keywords"] = json!([FOUND_BY]);
     renamed(&mut rows[at]);
     let behind = rows[at + 1..].iter().take_while(|row| under(row)).count();
     let after = at + 1 + behind;
