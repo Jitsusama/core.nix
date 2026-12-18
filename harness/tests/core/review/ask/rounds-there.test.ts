@@ -61,10 +61,9 @@ describe("what the act's program is asked", () => {
 	it("takes before its word the repositories it answers for", () => {
 		const of = ["github:example/", "delta:shop/world"];
 
-		expect(programAsked(["--of", of[0], "--of", of[1], PAGE])).toEqual({
-			page: PAGE,
-			of,
-		});
+		const words = of.flatMap((one) => ["--of", one]);
+
+		expect(programAsked([...words, PAGE])).toEqual({ page: PAGE, of });
 		expect(
 			programAsked(["--over", "x", PAGE]),
 			"an unknown word",

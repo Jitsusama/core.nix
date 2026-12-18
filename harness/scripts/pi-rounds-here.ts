@@ -14,14 +14,17 @@
  * the asker knows it:
  *
  *     node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
- *         <install>/scripts/pi-rounds-here.ts [--under PREFIX]... \
+ *         <install>/scripts/pi-rounds-here.ts [--of REPOSITORY]... \
  *         PAGE[/commits/COMMIT]
  *
  * One ledger folder may serve more than one realm of a machine, and a
  * node takes a word by its host alone. So the act's own words may name
- * what it answers for: with `--under PREFIX`, once or more, only a
- * page that opens with one of them is answered, and any other is
- * refused as a word in no shape. With none, any page is answered.
+ * the repositories it answers for: with `--of REPOSITORY`, once or
+ * more, only a ledger of one of them is handed back, whatever the
+ * word names. Each is a repository's key as a ledger spells it
+ * (`github:example/tools`), whole and in its exact case, or a start of
+ * one where it ends in `/` or `:` (`github:example/`). With none, any
+ * ledger that answers the word is handed back.
  *
  * It reads the ledger folder of the account it runs as and nothing
  * else, writes no file and reaches no network, so its act is one that
@@ -37,7 +40,7 @@ import { join } from "node:path";
 import {
 	answered,
 	heldHere,
-	pageAsked,
+	programAsked,
 } from "../lib/core/review/ask/rounds-there.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 
@@ -53,11 +56,11 @@ function ends(code: number, why: string): never {
 	process.exit(code);
 }
 
-const page = pageAsked(process.argv.slice(2));
-if (page === undefined) {
+const asked = programAsked(process.argv.slice(2));
+if (asked === undefined) {
 	ends(
 		ENDS_MISASKED,
-		"its one word is a change's page, an https address under what this act answers for",
+		"its one word is a change's page, an https address, after any --of REPOSITORY words",
 	);
 }
 
@@ -65,7 +68,11 @@ try {
 	// The ledger folder as the review tools name it (`runDir` in the
 	// review extension's engine.ts), said again here so the program
 	// loads none of the extension.
-	const held = await heldHere(join(stateDir("review"), "runs"), page);
+	const held = await heldHere(
+		join(stateDir("review"), "runs"),
+		asked.page,
+		asked.of,
+	);
 	process.stdout.write(answered(held), () => process.exit(0));
 } catch (error) {
 	ends(ENDS_FAILED, error instanceof Error ? error.message : String(error));

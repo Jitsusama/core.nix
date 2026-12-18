@@ -1426,9 +1426,12 @@ page, its head commit under it. A machine answers only where its
 configuration declares that act, running `scripts/pi-rounds-here.ts`
 as the account that holds the ledger, taking one https address on the
 hosts changes live on. Where one ledger folder serves more than one
-realm, the act's own words hold it to what it may answer for:
-`pi-rounds-here.ts --under https://github.com/example/ PAGE` answers
-only a page that opens with a prefix given, and with none, any. It hands back the ledger of the change the page
+realm, the act's own words hold it to the repositories it answers
+for: `pi-rounds-here.ts --of github:example/ PAGE` hands back only a
+ledger of a repository named, whatever the page asked, and with none
+named, any. A repository is named by its key as a ledger spells it,
+whole and in its exact case, or by a start of one that ends in `/` or
+`:`. It hands back the ledger of the change the page
 names and each ledger with a round that read the commit, which is how
 a council held on a range before it was put up crosses too. An answer
 is laid only where it is a ledger of the change asked of, or of a

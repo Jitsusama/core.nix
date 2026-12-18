@@ -75,27 +75,55 @@ export function wordFor(page: string, head?: string): string {
 		: `${page.replace(/\/+$/, "")}/commits/${head}`;
 }
 
+/** What the act's program is asked: a change's page, and what it answers for. */
+export interface ProgramAsked {
+	readonly page: string;
+	/** The repositories it may answer for ({@link answersFor}); none is any. */
+	readonly of: readonly string[];
+}
+
 /**
- * The page the words given to the act's program ask of: its last word,
- * where that is an https address and, where `--under PREFIX` words
- * stand before it, opens with one of them. Nothing for any other
- * words, which the program refuses.
+ * What the words given to the act's program ask: its last word, an
+ * https address, and before it any `--of REPOSITORY` words. Nothing
+ * for any other words, which the program refuses.
  */
-export function pageAsked(words: readonly string[]): string | undefined {
+export function programAsked(
+	words: readonly string[],
+): ProgramAsked | undefined {
 	const page = words.at(-1);
 	const before = words.slice(0, -1);
-	const under = before.filter((_, at) => at % 2 === 1);
+	const shaped = before.every((word, at) =>
+		at % 2 === 0 ? word === "--of" : word !== "",
+	);
 	if (
 		page === undefined ||
 		before.length % 2 === 1 ||
-		before.some((word, at) => at % 2 === 0 && word !== "--under") ||
+		!shaped ||
 		askedBy(page) === undefined
 	) {
 		return undefined;
 	}
-	return under.length === 0 || under.some((prefix) => page.startsWith(prefix))
-		? page
-		: undefined;
+	return { page, of: before.filter((_, at) => at % 2 === 1) };
+}
+
+/**
+ * Whether a ledger of the repository `key` may be handed back by a
+ * program held to `of`. Each is a repository's key as a ledger spells
+ * it (`github:example/tools`), whole and in its exact case, or, where
+ * it ends in `/` or `:`, a start of one (`github:example/`), so a
+ * word never names more than it reads as naming. Held to none, it
+ * answers for any.
+ *
+ * It is the ledger that is judged and never the word asked: a word's
+ * path names a repository without its host, and a commit names none,
+ * so a word under an address a machine answers for can name a ledger
+ * of a repository it doesn't.
+ */
+function answersFor(of: readonly string[], key: string): boolean {
+	return (
+		of.length === 0 ||
+		of.some((one) => (/[/:]$/.test(one) ? key.startsWith(one) : key === one))
+	);
 }
 
 /** What `word` asks, or nothing where it is no https address. */
@@ -169,10 +197,19 @@ function readAt(ledger: unknown, head: string): boolean {
 	);
 }
 
-/** The ledger `value` is where it answers `asked`: the page's change, or a round at its head. */
-function held(value: unknown, asked: Asked): HeldLedger | undefined {
+/**
+ * The ledger `value` is where it answers `asked`: the page's change,
+ * or a round at its head, of a repository `of` lets it answer for.
+ */
+function held(
+	value: unknown,
+	asked: Asked,
+	of: readonly string[] = [],
+): HeldLedger | undefined {
 	const change = changeOf(value);
-	if (change === undefined) return undefined;
+	if (change === undefined || !answersFor(of, change.repo.key)) {
+		return undefined;
+	}
 	const answers =
 		names(asked.page, change.label) ||
 		(asked.head !== undefined && readAt(value, asked.head));
@@ -242,7 +279,8 @@ export function answered(ledgers: readonly HeldLedger[]): string {
 /**
  * The ledgers the folder `runs` holds that answer `word`: that of the
  * change its page names and, where it names a commit, each with a
- * round that read it, at most {@link LEDGERS_MOST} and
+ * round that read it, each of a repository `of` lets it answer for
+ * ({@link answersFor}), at most {@link LEDGERS_MOST} and
  * {@link ANSWER_MOST_BYTES} together. A ledger's file is named for its
  * change, a hosted one's ending in its number and a range's in its
  * two ends, so only files whose names end in the page's number or
@@ -254,6 +292,7 @@ export function answered(ledgers: readonly HeldLedger[]): string {
 export async function heldHere(
 	runs: string,
 	word: string,
+	of: readonly string[] = [],
 ): Promise<HeldLedger[]> {
 	const asked = askedBy(word);
 	if (asked === undefined) return [];
@@ -278,7 +317,7 @@ export async function heldHere(
 		try {
 			const size = (await stat(path)).size;
 			if (bytes + size > ANSWER_MOST_BYTES) continue;
-			const read = held(JSON.parse(await readFile(path, "utf8")), asked);
+			const read = held(JSON.parse(await readFile(path, "utf8")), asked, of);
 			if (read === undefined) continue;
 			found.push(read);
 			bytes += size;
