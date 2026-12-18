@@ -1243,6 +1243,13 @@ fn talked(id: &Value, stage: &str, why: &str) -> Value {
         "lines": [{"stage": stage, "why": why, "at": "2026-12-17T20:00:00.000Z"}]}]}})
 }
 
+/// Whether the record of QEST-F's to-do `turned` says his done on it
+/// awaits its session's word.
+fn awaits(held: &BTreeMap<String, Value>) -> bool {
+    let record = &held["to-do:QEST-F:turned"];
+    record["state"] == "done" && record["awaiting"]["since"].is_string()
+}
+
 // His done handed to a session is not taken until that session says
 // so: one it turns back waits on him again, its record saying why and
 // how often, the journal told how long the why is and none of its
@@ -1339,9 +1346,12 @@ fn his_done_its_session_turns_back_waits_on_him_again_saying_why_until_it_is_tak
         "and the journal is told how often"
     );
     let third = handed(&mut client, &mut held);
-    told(&mut client, &mut held, |held| state(held) == "done");
+    // Handed, its record says it awaits its session's word, until that
+    // session takes it.
+    told(&mut client, &mut held, awaits);
     says.send(talked(&third, "delivered", ""))
         .expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| !awaits(held));
     assert_eq!(
         (last("was taken").as_str(), state(&held)),
         (

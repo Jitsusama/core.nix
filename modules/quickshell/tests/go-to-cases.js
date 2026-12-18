@@ -93,12 +93,11 @@ function undecided(sessions) {
         asked.press);
 }
 
-// What stands at the one address's name, read afresh through `view`, a
-// file view on it that blocks to load: the words of a plain file laid
-// there, and none while it is a socket or nothing is there.
-function nameRead(view) {
-    view.reload();
-    return view.text().trim();
+// What stands at the one address's name, `path`, as `sessions` reads a
+// file at the ask: the words of a plain file laid there, and none while it
+// is a socket or nothing is there.
+function nameRead(sessions, path) {
+    return sessions.readNow(path).trim();
 }
 
 

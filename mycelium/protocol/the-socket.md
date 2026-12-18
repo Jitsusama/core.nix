@@ -76,7 +76,7 @@ keyed, and costs its ask that word alone.
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "give", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model", "kind"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
-| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
+| `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in", "relays"}}`, the folders the node was started with, the names it is told the machine that keeps copies says, and whether it relays |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
 | `{"TakenUp": {}}` | `{"TakenUp": {"made", "quests": {ID: {"began_on", "taken_up", "last_write", "named_by"}}}}`, the hyphae the node took up from the workers that began them, an empty `"quests"` where it shares none |
 | `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine, or that session where no `held` is said, reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
@@ -150,7 +150,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
+| `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, or the clearing, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
@@ -1568,7 +1568,15 @@ own holder holds, as that look reads whether it is on the person's
 screen (A Machine Easing Itself). A held session says
 `attach` too, the words that join it from a terminal on this machine, to
 be run as given: `mycelium` here, or the dial's words for a machine a
-link of this node's reaches, and none while no link does. None
+link of this node's reaches, and none while no link does. A machine
+reached only by a link another process carries to this node, as the
+end of a link that machine dialled does, is dialled by nothing here,
+so the words of a hold there say `--joined-back` ahead of their `--`:
+the join asks this node first to have its window joined back
+(`JoinBack`, The Daemon Interface) and goes on by the words where
+no window is joined back. A machine this node keeps a link to in its
+own process is given no such word, nor is a session within a pi host.
+No words are said
 either where the session is held as what is no id a holder gives, 1
 to 64 ASCII letters and digits and never `self`: the hold another
 machine names is one word of the command run here, so one that
@@ -1660,7 +1668,8 @@ tried again. The same answer says the words that join each session
 from here (`attach`), which the node builds as it answers, by the way
 it reaches the session's machine then. Where those of a session
 joined by its hold are `attach --on MACHINE ID -- WORDS` for that
-machine and that hold, with words after the `--`, the try that
+machine and that hold, with words after the `--` and with
+`--joined-back` ahead of it or not, the try that
 follows runs those `WORDS`, kept alive and bound in connecting as
 above, and so does each try after it; where they are other than the
 words it ran last it says `Joining by the node's words of now.` as
@@ -2986,25 +2995,33 @@ name reads as absent and costs a record only the word.
 Its `carried_unwhole` is a count: how many sessions it carried off
 that no settling says whole elsewhere, said by its own node alone.
 The node counts the newest carry of each session that it ordered
-from this machine in the last seven days, where that session left:
-it is seen running on the machine the carry named, or it wrote its
-done file here since the carry was ordered and is seen neither
-here nor refusing. Such a carry is unwhole where the newest line
-the node kept of it (`carried-whole.jsonl`, Carrying a Quest) says
-other than `"whole": true`, and where the node keeps neither such
-a line nor an answer of its settling. A carry ordered more than
-seven days ago is not counted, unwhole or not, so a count of 0
-says nothing of a session that left before that. A carry answered
-before the oldest such line the node holds was kept, with no line
-of its own, was settled by a node from before this word and isn't
-counted. The count is made from those files, never from what a run
-of the node remembers, once in 10 s at the most, so a session that
-left inside the last 10 s may not be in it. It changes as a
-session leaves, as a carry settles and as a carry passes its seven
-days. It is absent from a machine only measured, from a node from before
-the key, from one that settles no carries and from one that can't
-read its carries or those lines: absent is no count of none, and
-no node writes 0 for it. A word that is no count from 0 to
+from this machine, where that session left: it is seen running on
+the machine the carry named, or it wrote its done file here since
+the carry was ordered and is seen neither here nor refusing. Such
+a carry is unwhole where the newest line the node kept of it
+(`carried-whole.jsonl`, Carrying a Quest) says other than
+`"whole": true`, and where the node keeps neither such a line nor
+an answer of its settling. A carry answered before the oldest such
+line the node holds was kept, with no line of its own, was settled
+by a node from before this word and isn't counted. A carry counted
+is written down (`left-unwhole.jsonl`, Carrying a Quest) and stays
+counted, however old, until a settling of it says whole or a newer
+carry of its session is kept; it is left out of the count while
+its session is seen running on this machine again. The settle its
+session's machine asks reaches a carry of any age. The node writes
+down 256 carries at the most: one past them is counted
+only for the seven days it reads its carries for, so the count is
+the least there are. A carry ordered more than seven days ago that
+no count wrote down, as one a node from before that file carried,
+is not counted, so a count of 0 says nothing of it. The count is
+made anew whenever what it is made from moves: a carry ordered, a
+settling kept, a session seen to leave or come back. `whole` is
+`pi-carry`'s word, made from files a session's own command can
+write, so a session can make its own carry read whole and no
+other's. It is absent from a machine only measured, from a node
+from before the key, from one that settles no carries and from one
+that can't read its carries or those lines: absent is no count of
+none, and no node writes 0 for it. A word that is no count from 0 to
 4294967295 reads as absent and costs a record only the word.
 Nothing acts on it: it stops and holds no machine.
 
@@ -3301,10 +3318,11 @@ last start ran with, or the one its node began it with before any;
 nothing is parked or ended for it, each start asks again, and the
 log says so once until one is read, ending `` its `trees.cut` names
 no program by a whole path ``. Such a start is the launcher's to
-take: one that takes the words only where they name the program it
-declares itself runs them as a plain command. The log says an unread
-program once more where why it isn't read becomes another, the
-launcher unread or the program alone.
+take: a launcher that takes the words for a session's start only
+where they name the program it declares itself runs these as a plain
+command. The log says an unread program again where the reason it
+isn't read changes, from the launcher unread to the program alone or
+back.
 
 The holder puts a program only in the place of a word that, as the
 hold was begun, stands after the launcher's words and is a whole
@@ -5335,7 +5353,11 @@ no folder, or names home itself, as `` tern would begin this start
 at home, which its strict fence won't let it write, so the start
 must name the folder of the work it's for: `mycelium start --folder
 DIR -- COMMAND` ``; one where pi fences itself begins in its home as
-ever. The node that asked reads that refusal by how it opens, up to
+ever. Where the start is a sprout's, the node the sprout was asked
+of, at either socket, says that refusal to its asker ending on the
+sprout that names a folder, `` `mycelium sprout --in DIR -- WORDS`
+``, since its asker made no start; how it opens is the same word for
+word. The node that asked reads that refusal by how it opens, up to
 the colon, as nothing begun there, so it reads one that ends before
 the colon the same, as a node of an older kit says it. Known wrong:
 a node of an older kit reads only those shorter words so, and takes
@@ -9239,7 +9261,7 @@ the same, judged as on a machine that declares nothing, and the
 node's log says so by its id once it has started.
 `mycelium sprout` judges the sprout on its own disk first, so it
 refuses what the node would without asking it, printing the same
-`"Refused"` with `-o json`.
+`"Refused"` first with `-o json`.
 
 A `"Sprout"` is answered `"Started"` once a session of its start is
 present, busy or idle and in the hold that start began, as the
@@ -9400,6 +9422,15 @@ as for one on a worker machine beside it, where one session alone says
 its hold ([The Worker
 Socket](the-socket/the-worker-socket.md#the-worker-socket)).
 
+`mycelium sprout` ends as a failure wherever it is refused, however
+its answer is printed: by the command itself, by a node's own socket
+or by a worker socket, it ends 1, or 64 where its words asked
+wrongly, and the refusal is the last line of its error stream. With
+`-o json` the answer is printed first, as the socket said it or as
+one answers what the command refuses, `{"Err": WORDS}` or
+`"Refused"`, and the command ends the same, so a program that reads
+only how it ended takes no lane refused for one begun.
+
 `"Places"` lists where work can begin on this machine, judged on the
 disk as the asker sees it, as a sprout is, and refused for an agent
 whose view can't be read: each repository checked out at `~/src/<repo>`
@@ -9446,7 +9477,13 @@ said so, which an asker reads alike; and `copies_in`, the name
 it is told that machine says where the machine dials this node
 (A Link), by which a link that comes in lets that name in by a key
 whose line says so and keeps no record of it, left out as `copies`
-is. A folder the node was told
+is; and `relays`, true where the node is nobody's worker, so each
+link of its machine relays: it tells the far end of the sessions
+its other links reach, a stub of each (A Link). A link that comes
+in, a process of its own, tells stubs only where its node says so;
+it is left out by a node that is another's worker and by a node
+from before the key, which an asker reads alike, as relaying
+nothing. A folder the node was told
 from where it stands is said from
 the root, as the node reads it, with no link followed, since its
 asker stands elsewhere; one that can't be, or whose name isn't UTF-8,
@@ -10025,9 +10062,11 @@ that is a count; it says `cleared` only as `true`, and no `value` or
 `cleared` beside any other act, or none, is refused as a `want`
 there is. The node writes a cleared answer and wakes a parked
 session for it as it does any answer, bearing who asked as any does.
-It grants nothing. It is no pick of a shown choice, so a node asked
-to pass one on for another machine's session turns it back (The
-Person's Marks, `SteerPassed`). It is no line the person typed,
+It grants nothing. It is no pick of a shown choice, and a node asked
+to pass one on for another machine's session passes it on as it
+does a pick, on terms of a clearing's own (The Person's Marks,
+`SteerPassed`); a node from before this turns it back as no pick.
+It is no line the person typed,
 since `typed` is said only of words. And the command a node runs for
 a secret ask (A Worker's Secret Ask) is neither answered nor ended
 by it. A node from before this word refuses it, at a link's far end

@@ -169,6 +169,43 @@ async fn a_start_that_fails_again_is_told_once_five_minutes_are_over() {
     );
 }
 
+// Two questions reached one parked hold more than an hour apart.
+// The first mark stays, but names only that try. Each asker hears
+// once, about the start its own question woke the hold for.
+#[tokio::test(start_paused = true)]
+async fn a_second_asker_is_told_when_the_same_parked_hold_fails_to_start_again() {
+    use super::rouse::{hold_of, lands, line, parked_worker_machine, woken_for};
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = parked_worker_machine(dir.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    let mut expected = Vec::new();
+    for (n, asker) in [(1, "FIRST1"), (2, "OTHER2")] {
+        if n == 2 {
+            later(74).await;
+            marked_ago(&shared, 74);
+        }
+        let mut question = line(n, "@3WRKR5", "question");
+        question["from"] = serde_json::json!(asker);
+        question["id"] =
+            serde_json::json!(format!("{}-{asker}-4242-ab12cd", super::super::NOW + n));
+        let id = lands(&shared, &question).await;
+        assert_eq!(woken_for(&wake), Some(id), "each question wakes the hold");
+        fs::remove_file(&wake).expect("the wake is spent");
+        let failed = Unstarted {
+            at: jiff::Timestamp::now().to_string(),
+            ..tried()
+        };
+        keeps(&shared, &failed);
+        holdings.let_go_ended(&shared);
+        holdings.let_go_ended(&shared);
+        assert_eq!(marked(&shared), Some(failed.at));
+        expected.push(format!("peer.{}", asker.to_ascii_lowercase()));
+        let to: Vec<_> = heard(&shared).into_iter().map(|(to, _)| to).collect();
+        assert_eq!(to, expected, "wanted: each asker told once at its own try");
+    }
+}
+
 // A session let go as its hold parked was told as one whose holder
 // parked it for a cause the node couldn't tell from another, though
 // the holder had kept the cause beside the hold: a start that

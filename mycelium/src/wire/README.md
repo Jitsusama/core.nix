@@ -74,8 +74,8 @@ What `../wire.rs` keeps apart from itself for its length:
   asked it at its own socket by a window and by the end of a link
   it dialled, with the words a window reads a refusal by.
 - `joined.rs`: what a join says of itself to its machine's node.
-- `keeps.rs`: the folders a node was started with, as it answers
-  an ask for them.
+- `keeps.rs`: what a link that comes in reads of its node, the
+  folders it was started with and whether it relays among them.
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
   stands in.
@@ -117,7 +117,8 @@ What `../wire.rs` keeps apart from itself for its length:
   shape reads as none, which the words of who asked a start share.
 - `orchestrates.rs`: what a session says it orchestrates, which a
   node answers and keeps nothing of.
-- `passed.rs`: a pick passed on: what the end of a node's link
+- `passed.rs`: a pick passed on, or a clearing of an ask, which
+  goes in a pick's frame: what the end of a node's link
   with the machine a pick was made on hands that node, for a
   session living on another machine again, read whatever its shape
   with the words it is refused in and each word's bound; and the

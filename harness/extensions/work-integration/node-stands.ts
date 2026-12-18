@@ -8,7 +8,11 @@
  * node serves in the folder a machine lays for them, as a room and a
  * desk on NixOS have, and where it serves none, as on a Mac, at the
  * node's own socket. Which realms those are is read as the mesh reads
- * them, the session's own among them, and the folder is fixed. What
+ * them, the session's own among them, and the folder is fixed; every
+ * worker socket laid there is asked besides, and the reader is told
+ * its socket's realm where the environment names none, so a sweep
+ * the machine's timer runs, given no realm and no runtime folder,
+ * reads its node as a session's does (`lib/mesh/nodes-asked.ts`). What
  * comes back as how sessions stand only ever keeps a tree, so a
  * reader that is missing, too old to know the ask, refuses, runs long
  * or answers what isn't read here changes nothing: the trees are
@@ -23,9 +27,7 @@
  * is put aside by: the switch guards only the tree taken outright.
  */
 
-import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
 import {
 	EXIT_TIMED_OUT,
 	type Exec,
@@ -63,6 +65,11 @@ import {
 	nodeSocket,
 	nodeSockets,
 } from "../../lib/mesh/node.ts";
+import {
+	realmAt,
+	realmSaid,
+	socketsToAsk,
+} from "../../lib/mesh/nodes-asked.ts";
 import { nodesMycelium } from "../../lib/mesh/nodes-program.ts";
 import {
 	freesNothingFor,
@@ -116,6 +123,8 @@ export interface NodeReading {
 	switchedOn?: () => Promise<boolean>;
 	/** The folder the machine lays worker sockets in, one a realm. */
 	workerFolder?: string;
+	/** The environment the realms are read from, and the reader's own. */
+	env?: NodeJS.ProcessEnv;
 }
 
 /** The sockets of this session's realm's node and of home's, where named. */
@@ -132,22 +141,6 @@ interface OneAnswer {
 	claims?: ClaimSaid[];
 }
 
-/**
- * The socket to ask each node at, given each realm's own socket: its
- * worker socket in `folder` where one stands there, else its own where
- * that stands, and none for a realm with neither.
- */
-export function socketsToAsk(
-	own: readonly string[],
-	folder: string = WORKER_SOCKET_FOLDER,
-): string[] {
-	return own.flatMap((socket) => {
-		const worker = join(folder, `${basename(socket, ".sock")}-worker.sock`);
-		if (existsSync(worker)) return [worker];
-		return existsSync(socket) ? [socket] : [];
-	});
-}
-
 /** The first line of what a reader said as it failed, cut to a line's length. */
 function firstLine(text: string): string {
 	return (text.trim().split("\n")[0] ?? "").slice(0, 160);
@@ -156,12 +149,16 @@ function firstLine(text: string): string {
 /** Why a word frees nothing where a node's answer is read only to keep by. */
 const RECORDS_UNREAD = "a node's answer isn't read record by record here";
 
-/** One node's answer, or why it isn't read. */
+/**
+ * One node's answer, or why it isn't read; `realm` is the words that
+ * tell the reader the socket's realm.
+ */
 async function readOne(
 	exec: Exec,
 	reader: string,
 	records: string,
 	socket: string,
+	realm: readonly string[],
 ): Promise<OneAnswer | string> {
 	let ran: ExecResult;
 	try {
@@ -170,6 +167,7 @@ async function readOne(
 			records,
 			"--socket",
 			socket,
+			...realm,
 			"-o",
 			"json",
 		]);
@@ -203,6 +201,7 @@ type Asking = Required<
 		| "freesNothing"
 		| "switchedOn"
 		| "workerFolder"
+		| "env"
 	>
 >;
 
@@ -212,21 +211,19 @@ function readEach(
 	reader: string,
 	records: string,
 	sockets: readonly string[],
+	asking: Pick<Asking, "env" | "workerFolder">,
 ): Promise<(OneAnswer | string)[]> {
 	return Promise.all(
-		sockets.map((socket) => readOne(exec, reader, records, socket)),
+		sockets.map((socket) =>
+			readOne(
+				exec,
+				reader,
+				records,
+				socket,
+				realmSaid(asking.env, socket, asking.workerFolder),
+			),
+		),
 	);
-}
-
-/**
- * The realm of the node asked at `socket`, as the socket is named: a
- * worker socket in `folder`, the one the machine lays them in, is its
- * realm's name and `-worker`, and a node's own is its realm's name
- * whole, which may itself end so.
- */
-function realmAt(socket: string, folder: string): string {
-	const name = basename(socket, ".sock");
-	return dirname(socket) === folder ? name.replace(/-worker$/, "") : name;
 }
 
 /**
@@ -291,12 +288,12 @@ async function readAll(
 	let answers =
 		sealed === undefined
 			? undefined
-			: await readEach(exec, sealed, records, sockets);
+			: await readEach(exec, sealed, records, sockets, asking);
 	const short = answers?.find((one) => typeof one === "string");
 	const bySealed = answers;
 	if (answers === undefined || short !== undefined) {
 		reader = undefined;
-		answers = await readEach(exec, nodesMycelium(), records, sockets);
+		answers = await readEach(exec, nodesMycelium(), records, sockets, asking);
 	}
 	// What the system's own reader did read is said beside the node it
 	// couldn't, and frees nothing: the node not read may hold a session
@@ -431,13 +428,18 @@ export function nodeSigns(
 			// Stamped before the readers start: what a record written
 			// since says is later than anything they heard.
 			const askedAt = now();
+			const env = reading.env ?? process.env;
+			const workerFolder = reading.workerFolder ?? WORKER_SOCKET_FOLDER;
 			const said = await readAll(exec, reading.records ?? treeRecordDir(), {
-				sockets: reading.sockets ?? (() => socketsToAsk(nodeSockets())),
+				sockets:
+					reading.sockets ??
+					(() => socketsToAsk(nodeSockets(env), workerFolder)),
 				reader: reading.reader ?? nodesReader,
 				own: reading.own ?? ownSockets,
 				freesNothing: reading.freesNothing ?? freesNothingFor,
 				switchedOn: reading.switchedOn ?? nodeWordFreesOn,
-				workerFolder: reading.workerFolder ?? WORKER_SOCKET_FOLDER,
+				workerFolder,
+				env,
 			});
 			return { ...said, askedAt };
 		}),

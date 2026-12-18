@@ -49,7 +49,13 @@ nothing new. Its session refuses calls that need a yes until the
 person is seen there, so a launcher lists the session as wanting
 them and rings nothing for the mark. It comes up under the `id`
 and `since` the panel's ask was said under and says no count,
-and it ends once the person is seen. An older harness, and a
+and it ends once the person is seen. A session started again in
+another process says it again under that `id` and `since`, read
+from the session's file of kept rows, so a harness laid afresh
+takes no mark off their list. It ends too as a run of its session
+ends that leaves no ask of the person standing, and is said again
+under that `id` and `since` at the next call the session refuses
+for nobody being there. An older harness, and a
 session reloaded onto this code and not yet restarted, says such
 a mark with no `unanswered`, as any approval; a reader that names
 an ask by its want and its count together then takes it under
@@ -108,7 +114,9 @@ held while away,
 a run ended blocked, or a reply marked `Needs you:`. A
 want is never read back from a presence file, only heard from
 the process that raised it, so a session restarted waits on
-nothing. The mesh listens from the moment it loads and holds
+nothing but what its own file keeps and its start says again: a
+row held for the person's word, and the mark of a panel left
+unanswered. The mesh listens from the moment it loads and holds
 what it heard until its peer is made, since a reload with a
 panel still open says its wants again as the session starts.
 

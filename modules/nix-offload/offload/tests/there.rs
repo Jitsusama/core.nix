@@ -4845,6 +4845,10 @@ use turn_back::{WAITS_HERE, four_held_here};
 #[path = "there/sessions.rs"]
 mod sessions;
 
+// A build that would run beside them, held to the machine's load.
+#[path = "there/beside.rs"]
+mod beside;
+
 #[test]
 fn a_changed_run_that_asks_to_wait_here_has_the_turn_one_of_the_four_lets_go() {
     // The merge train's run and its run again have no session to take

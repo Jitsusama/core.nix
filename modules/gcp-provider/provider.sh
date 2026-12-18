@@ -2312,9 +2312,22 @@ reach() {
   # as ssh does: a dial alone after it opened a second tunnel to the
   # same silent machine, failing as the first did in as long again
   # (20JEF4 47096f1e).
-  local mastering=0
+  # A link or a bulk stream, which `carried` times, says its stages
+  # here, the master's last: ridden it takes a word's round trip, and
+  # dialled it holds the tunnel's gcloud, its WebSocket and ssh's
+  # greeting, key exchange and sign-in. What follows, from ssh's begin
+  # to the far end's first line, the node's journal times itself.
+  local mastering=0 had='to find no master, so its ssh dials alone'
   if ((${#sharing[@]} > 0)); then
     mastered "${persist}" "${fresh}" "${tag}" "${user}@${name}" "${pinned[@]}" || mastering=$?
+    ((mastering != 0)) || had='to have its master; its ssh begins now'
+    ((mastering != 4)) || had='for a master the machine never answered'
+  fi
+  if [[ -n "${staged:-}" ]]; then
+    lapsed
+    echo "gcp-provider: ${staged}, ${lap} s ${had}" >&2
+  fi
+  if ((${#sharing[@]} > 0)); then
     if ((mastering == 4)); then
       echo "gcp-provider: ${name} didn't answer the dial of its master, so it isn't dialled again alone" >&2
       exit 255
@@ -2809,7 +2822,7 @@ bulk() {
 # Carries the stream mycelium asks as $1, `link` or `bulk`, to the far
 # end of the same name on the place the rest of the words name.
 carried() {
-  local word=$1 asked name dir
+  local word=$1 asked name dir lapped=${EPOCHREALTIME//[!0-9]/} lap staged
   shift
   [[ "${1:-}" = --realm ]] || fail "${word} takes --realm REALM PLACE"
   asked=${2:-}
@@ -2828,8 +2841,23 @@ carried() {
   # the fifteen seconds in which a master knows a dead path, and a dial
   # in them fails at its word through the master (mastered); the next
   # finds none and asks.
-  link_rides "${name}" || said_of_vm "${name}" "${dir}"
+  #
+  # Each stage before the far end is dialled is timed and said in one
+  # line, which a node writes in its journal beside the link: a healthy
+  # dial of a machine just started took 21 to 28 s from its begin to
+  # the far end's first line, and nothing said which stage held it
+  # (20JEF4 20428e6c; K205V7 d8380c84). reach says it, as it dials.
+  if link_rides "${name}"; then
+    lapsed
+    staged="the ${word} to ${name} took ${lap} s to read that its VM runs (a master answered)"
+  else
+    said_of_vm "${name}" "${dir}"
+    lapsed
+    staged="the ${word} to ${name} took ${lap} s to read that its VM runs (the cloud was asked)"
+  fi
   host_key "${name}" "${dir}"
+  lapsed
+  staged+=", ${lap} s to read its key"
   # The far end's key is pinned to `mycelium --realm REALM ssh --from
   # FROM`, which runs nothing but its end of the link. What it says on
   # its error output goes through far_said, so the word that a VM is
@@ -2841,6 +2869,15 @@ carried() {
   # being passed on after ssh ended.
   reach "${name}" "${dir}" mycelium "${dir}/key" -T yes mycelium "${word}" --realm "${realm}" \
     2> >(far_said || true)
+}
+
+# Sets `lap` to the seconds, to the thousandth, since the microsecond
+# of the epoch `lapped` holds, and lays `lapped` at now, so each call
+# times the stage since the last. Both are the caller's.
+lapsed() {
+  local now=${EPOCHREALTIME//[!0-9]/}
+  printf -v lap '%d.%03d' $(((now - lapped) / 1000000)) $(((now - lapped) / 1000 % 1000))
+  lapped=${now}
 }
 
 # Whether a master answers for the link's account at the place $1,

@@ -17,36 +17,39 @@
 //! the bodies sent on it and the asks it waited to make. A link
 //! that begins waits on no ask and is sent no body of a file it
 //! holds, so it says none.
+//!
+//! A file held by its turn is passed over on every link, under the
+//! hash the other end of that link named: several ends may name one
+//! quest to a machine that lacks it, and a file one of them brought
+//! is asked of no other. Only the word that it is held is that
+//! machine's alone: no other end keeps this one as holding a file
+//! by its word.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::sync::Arc;
 
-use super::{Exchange, Ledger, Made, Pieces, Places, Say, State, holds_of, next_asked};
+use super::asked_apart::{Waits, place_of, said_in_order};
+use super::{Exchange, Ledger, Made, Pieces, Places, Say, State, holds_of};
 
-/// What a link keeps of the files it hasn't asked for yet, each by
-/// its name ([`Pieces::name_of`]).
+/// What a link keeps of the files it hasn't asked for yet.
 #[derive(Debug, Default)]
 pub(super) struct Left {
-    /// The hash an earlier link left each staged under. One the
-    /// other end still says under that hash is asked on from where
-    /// it stopped ([`Exchange::ask_more`]).
+    /// The hash an earlier link left each staged under, by its name
+    /// ([`Pieces::name_of`]). One the other end still says under
+    /// that hash is asked on from where it stopped
+    /// ([`Exchange::ask_more`]).
     staged: BTreeMap<String, String>,
-    /// The hash the machine that made this one named each under as
-    /// it was queued ([`Exchange::named_as`]), until its turn comes
-    /// ([`Turns::next_of`]). This machine's ledger keeps that machine's
-    /// word of no file this end lacks, so nothing else says, once a
-    /// worker beside this one has brought the file, whether it is
-    /// the text that machine holds. At most one is kept for each
-    /// file that machine named on this link that this end lacked
-    /// then, and none on a link to any other end.
-    named: BTreeMap<String, String>,
+    /// What is kept of each quest's files that wait their turn, by
+    /// the quest's id, from the first the other end names until the
+    /// link asks nothing more of the quest ([`Self::forget`]).
+    waits: BTreeMap<String, Waits>,
 }
 
 impl From<BTreeMap<String, String>> for Left {
     fn from(staged: BTreeMap<String, String>) -> Self {
-        let named = BTreeMap::new();
-        Self { staged, named }
+        let waits = BTreeMap::new();
+        Self { staged, waits }
     }
 }
 
@@ -65,34 +68,55 @@ impl Left {
 
     /// The turns of quest `id`'s files as one call of
     /// [`Exchange::ask_more`] gives them out, read off these and
-    /// the quest's ledger among `places`.
-    pub(super) fn turns<'a>(&'a mut self, places: &'a Places, id: &'a str) -> Turns<'a> {
+    /// the quest's ledger among `places`, on a link to a machine
+    /// that made this one or didn't, as `maker` says.
+    pub(super) fn turns<'a>(
+        &'a mut self,
+        places: &'a Places,
+        id: &'a str,
+        maker: bool,
+    ) -> Turns<'a> {
         Turns {
-            left: self,
+            staged: &mut self.staged,
+            waits: self.waits.entry(id.to_owned()).or_default(),
             places,
             id,
+            maker,
             ledger: None,
             held: BTreeMap::new(),
         }
     }
+
+    /// Forgets what is kept of quest `id`'s files that waited their
+    /// turn, as the link asks nothing more of it
+    /// ([`Exchange::asks_none`]).
+    pub(super) fn forget(&mut self, id: &str) {
+        self.waits.remove(id);
+    }
 }
 
 /// The turns of one quest's queued files to be asked of the other
-/// end: each in its order ([`next_asked`]), less those this end
-/// holds by then under the hash the machine that made it named
-/// them under. Such a file takes no turn and is never asked, so no
-/// body of it is sent; it is said held with the asks instead
+/// end: each in this link's order ([`Waits::take`]), less those
+/// this end holds by then under the hash the other end named them
+/// under, as ones another link brought first are. Such a file takes
+/// no turn and is never asked, so no body of it is sent. To the
+/// machine that made this one it is said held with the asks instead
 /// ([`Self::said_after`]), as one whose body came is
-/// ([`Exchange::says_held`]).
+/// ([`Exchange::says_held`]); to any other end nothing is said of
+/// it.
 pub(super) struct Turns<'a> {
-    left: &'a mut Left,
+    staged: &'a mut BTreeMap<String, String>,
+    waits: &'a mut Waits,
     places: &'a Places,
     id: &'a str,
+    /// Whether the other end's machine made this one.
+    maker: bool,
     /// The quest's ledger, looked at once, as the first file whose
     /// hash was kept comes to its turn: none is looked at for a
     /// queue no such file waits in.
     ledger: Option<io::Result<Arc<Ledger>>>,
-    /// What this end holds of each file passed over.
+    /// What this end holds of each file passed over that it says
+    /// held.
     held: BTreeMap<String, State>,
 }
 
@@ -100,25 +124,27 @@ impl Turns<'_> {
     /// Takes the next of `queued` to ask for, the handover's first
     /// where `handover` says so, with the hash an earlier link left
     /// it staged under. Each before it that this end holds under
-    /// the hash it was named under is taken from `queued` too and
-    /// kept to be said held. One held under another hash is asked
-    /// for: it is the text this end would else never get. So is
-    /// one no hash was kept of, as a lapsed ask queued again, and
-    /// every one where the ledger can't be looked at.
+    /// the hash it was named under is taken from `queued` too, and
+    /// kept to be said held where the other end made this machine.
+    /// One held under another hash is asked for: it is the text
+    /// this end would else never get. So is one no hash was kept
+    /// of, as a lapsed ask queued again, and every one where the
+    /// ledger can't be looked at. Once none of `queued` is left,
+    /// nothing is kept of the quest's files that waited.
     pub(super) fn next_of(
         &mut self,
         queued: &mut BTreeSet<String>,
         handover: bool,
     ) -> Option<(String, Option<String>)> {
         loop {
-            let key = next_asked(queued, handover)?;
-            let name = Pieces::name_of(self.id, &key);
-            let staged = self.left.staged.remove(&name);
-            let named = self.left.named.remove(&name);
+            let (key, named) = self.waits.take(queued, handover)?;
+            let staged = self.staged.remove(&Pieces::name_of(self.id, &key));
             let Some(state) = named.and_then(|named| self.held_under(&key, &named)) else {
                 return Some((key, staged));
             };
-            self.held.insert(key, state);
+            if self.maker {
+                self.held.insert(key, state);
+            }
         }
     }
 
@@ -131,10 +157,12 @@ impl Turns<'_> {
         (state.hash.as_deref() == Some(named)).then_some(state)
     }
 
-    /// `wants`, the asks these turns gave out, and after them this
-    /// end's word that it holds each file passed over, in as many
-    /// `Holds` as a look would say them in.
+    /// `wants`, the asks these turns gave out, in the order asks are
+    /// said in ([`said_in_order`]), and after them this end's word
+    /// to the machine that made it that it holds each file passed
+    /// over, in as many `Holds` as a look would say them in.
     pub(super) fn said_after(self, mut wants: Vec<Say>) -> Vec<Say> {
+        said_in_order(&mut wants);
         if !self.held.is_empty() {
             wants.extend(holds_of(self.id, self.held));
         }
@@ -143,15 +171,14 @@ impl Turns<'_> {
 }
 
 impl Exchange {
-    /// Keeps the hash `theirs` names a file under as it is queued,
-    /// by the file's name `name`, where the other end made this
-    /// machine: read at the file's turn ([`Turns::next_of`]).
-    pub(super) fn named_as(&mut self, name: String, theirs: &State) {
-        if self.made == Made::ByTheOther
-            && let Some(hash) = &theirs.hash
-        {
-            self.left.named.insert(name, hash.clone());
-        }
+    /// Keeps, as file `key` of quest `id` is queued, the hash
+    /// `theirs` names it under and its place in the order this link
+    /// asks the quest's files in ([`place_of`]): both read at the
+    /// file's turn ([`Turns::next_of`]).
+    pub(super) fn named_as(&mut self, id: &str, key: &str, theirs: &State) {
+        let place = place_of(&self.other, id, key);
+        let waits = self.left.waits.entry(id.to_owned()).or_default();
+        waits.put((place, key), theirs.hash.as_ref(), self.to_want.get(id));
     }
 
     /// What this end says it holds of file `key` of quest `id` once

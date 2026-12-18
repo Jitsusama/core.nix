@@ -38,23 +38,84 @@
 //! The session's mark bears no surface: the surface that made the
 //! pick is another machine's, and a mark has no word for whose. The
 //! log says it, in the one line of each pick vouched.
+//!
+//! A clearing is passed on as a pick is and no wider: an answer
+//! that says `cleared` in place of a choice, which ends its ask
+//! with no yes and no no ([`Steer::clears`]). It is held to every
+//! term above but the last two, and in their place to these:
+//!
+//! - its session's want shows, now, the raising it names, and its
+//!   ask says `clears`: its open panel takes a clearing. One for a
+//!   want that says none, as a gate kept to its window, a row held
+//!   for the person's word, or any ask of a harness from before the
+//!   word, is turned back;
+//! - an approval whose ask says `clears` is cleared from here too.
+//!   A clearing refuses the call its guard stopped and grants
+//!   nothing, so it is the one answer to an approval that is safe
+//!   to pass.
+//!
+//! Its session takes a clearing only on a mark that bears a
+//! surface, so the steer sent on bears the surface the node of the
+//! machine it was made on proved, unchanged: another node's proof,
+//! carried here by the link this node dialled by name, and never
+//! made or mended here. Each refusal and each line of the log says
+//! a clearing by its own word, the log's opening `relayed clearing`,
+//! so what was passed and what was turned back can be counted.
 
 use serde_json::{Map, Value};
 
 use super::super::{Shared, sessions_going_by};
 use super::named;
 use crate::record::{Session, State};
-use crate::steer::{self, Steer};
+use crate::steer::{self, Passed, Steer};
 use crate::store::Store;
 use crate::wire::Reply;
 use crate::wire::passed::{PASSED_NOWHERE, SteerPassed, passed_nowhere};
 
 /// Every word a pick says: its act, the ask or the look it answers,
 /// the choice it gives, which showing of that it names, who it is
-/// from and when, and the talk it goes with. One that says any
+/// from and when, and the talk it goes with; and `cleared`, which a
+/// clearing says in place of its choice. One that says any
 /// other is passed on by nobody, whatever a steer makes of the
 /// word.
-const PICK_SAYS: [&str; 8] = ["act", "want", "look", "value", "raised", "from", "at", "id"];
+const PICK_SAYS: [&str; 9] = [
+    "act", "want", "look", "value", "cleared", "raised", "from", "at", "id",
+];
+
+/// Why `clearing` clears nothing `session` shows its person now, as
+/// the node of the machine `here` refuses it for a session going by
+/// `address` on the machine `on`, or nothing where its want shows
+/// the raising the clearing names and its ask says it takes one.
+/// Whether it does is read from the presence as its session said
+/// it, `clears` under its want's `ask`, and only as `true`.
+fn uncleared(
+    session: &Session,
+    clearing: &Map<String, Value>,
+    (here, address, on): (&str, &str, &str),
+) -> Option<String> {
+    let named = clearing.get("want").and_then(Value::as_str);
+    let raised = clearing.get("raised").and_then(Value::as_u64);
+    let wants = session.wants.as_ref();
+    let shown = wants.filter(|want| want.id.as_deref() == named);
+    let ask = shown.and_then(|want| want.ask.as_deref());
+    if shown.is_none() || ask.is_some_and(|ask| ask.raised != raised) {
+        return Some(format!(
+            "this changed since you saw it, and {address} no longer asks what this clearing \
+             clears: look at what it shows now"
+        ));
+    }
+    let said = session
+        .presence
+        .get("wants")
+        .and_then(|want| want.get("ask"));
+    let clears = said.and_then(|ask| ask.get("clears")) == Some(&Value::Bool(true));
+    (ask.is_none() || !clears).then(|| {
+        format!(
+            "{address}'s ask takes no clearing from another machine, so {here} passes none \
+             on: answer it on its row, or on {on}"
+        )
+    })
+}
 
 /// Why `pick` answers nothing `session` shows its person now, as
 /// the node of the machine `here` refuses it for a session going
@@ -131,19 +192,24 @@ impl<S: Store> Shared<S> {
         }
         let from = named(&asked.from);
         let address = asked.address.clone();
-        let passed = self.vouched(&asked).await;
+        // What is neither is said as a pick, as it was before a
+        // clearing could be passed on.
+        let what = Steer::new(&address, &Value::Object(asked.steer.clone()));
+        let what = what.ok().and_then(|steer| steer.passes());
+        let passed = self.vouched(&asked, what).await;
+        let kind = what.unwrap_or(Passed::Pick).named();
         match &passed {
             Ok(_) => {
                 // None is vouched that bears no surface.
                 let by = asked.surface.as_deref().unwrap_or_default();
-                said!("relayed pick vouched: made on {from} by its {by}, for {address} on {on}");
+                said!("relayed {kind} vouched: made on {from} by its {by}, for {address} on {on}");
             }
             Err(why) => {
-                let what = match passed_nowhere(why) {
+                let ended = match passed_nowhere(why) {
                     Some(_) => "passed nowhere",
                     None => "turned back",
                 };
-                said!("relayed pick {what}: made on {from}, for {address} on {on}: {why}");
+                said!("relayed {kind} {ended}: made on {from}, for {address} on {on}: {why}");
             }
         }
         passed
@@ -164,38 +230,50 @@ impl<S: Store> Shared<S> {
             .is_ok_and(|ends| ends.is_some())
     }
 
-    /// Sends `asked`, a pick a proved end handed on, to the machine
-    /// it names where it is vouched, and answers as that machine
-    /// does, or why it wasn't.
-    async fn vouched(&self, asked: &SteerPassed) -> Reply {
+    /// Sends `asked`, a pick or a clearing a proved end handed on,
+    /// as `what` says which, to the machine it names where it is
+    /// vouched, and answers as that machine does, or why it
+    /// wasn't. What is neither is refused, in a pick's words until
+    /// it is read as none. A clearing sent on bears the surface
+    /// `asked` says, as this file's head says why, and a pick none.
+    async fn vouched(&self, asked: &SteerPassed, what: Option<Passed>) -> Reply {
         let (here, on) = (named(&self.machine), named(&asked.on));
         let (from, address) = (named(&asked.from), asked.address.as_str());
+        let kind = what.unwrap_or(Passed::Pick);
+        let (noun, made_by) = (kind.named(), kind.made_by());
         if !asked.dialled {
             return Err(format!(
-                "{here} takes no pick from {from}, which it didn't dial itself by a line of \
+                "{here} takes no {noun} from {from}, which it didn't dial itself by a line of \
                  its SSH file: answer on {on}"
             ));
         }
         let said = Value::Object(asked.steer.clone());
         if !(asked.checked && steer::claims_the_person(&said)) {
             return Err(format!(
-                "{from}'s node didn't say it saw the person's own login make this pick, so \
+                "{from}'s node didn't say it saw the person's own login make this {noun}, so \
                  {here} passes it on to nobody: answer on {on}"
             ));
         }
         if asked.surface.is_none() {
+            // A clearing's line is a letter longer, and drops the
+            // comma to stay under what a refusal runs to.
+            let or = match kind {
+                Passed::Pick => ", or",
+                Passed::Clearing => " or",
+            };
             return Err(format!(
-                "{from}'s node didn't say which surface of the person's made this pick, so \
-                 {here} passes it on to nobody: pick it on the desk's row, or answer on {on}"
+                "{from}'s node didn't say which surface of the person's made this {noun}, so \
+                 {here} passes it on to nobody: {made_by} it on the desk's row{or} answer on \
+                 {on}"
             ));
         }
         let bare = (asked.steer.keys()).all(|word| PICK_SAYS.contains(&word.as_str()));
-        if !(bare && Steer::new(address, &said).is_ok_and(|steer| steer.picks())) {
+        let Some(what) = what.filter(|_| bare) else {
             return Err(format!(
                 "only the shown choices can be picked from here, and this is no pick of one: \
                  say it on {on}"
             ));
-        }
+        };
         let all = self.lock().state.sessions();
         let mut there = sessions_going_by(&all, address).into_iter();
         let lives = |one: &&Session| one.machine == asked.on && one.machine != self.machine;
@@ -210,11 +288,18 @@ impl<S: Store> Shared<S> {
                 "{PASSED_NOWHERE}{on} is out of reach, so {address} can't be told now"
             ));
         }
-        if let Some(why) = unshown(session, &asked.steer, (&here, address, &on)) {
+        let (stands, borne) = match what {
+            Passed::Pick => (unshown(session, &asked.steer, (&here, address, &on)), None),
+            Passed::Clearing => (
+                uncleared(session, &asked.steer, (&here, address, &on)),
+                asked.surface.clone(),
+            ),
+        };
+        if let Some(why) = stands {
             return Err(why);
         }
         let only = Some(asked.on.as_str());
-        let told = self.steer_seen(address, &said, only, true, None).await;
+        let told = self.steer_seen(address, &said, only, true, borne).await;
         told.map_err(|untold| {
             let nowhere = if untold.went_nowhere() {
                 PASSED_NOWHERE

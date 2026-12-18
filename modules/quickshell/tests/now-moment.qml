@@ -7965,6 +7965,46 @@ ShellRoot {
         WaitingOnYou.settled = {};
         Facts.all = [];
         agents.forYou = [];
+        farDone(toDo);
+    }
+
+    // A to-do a session on another machine says leaves For You the moment
+    // he says done, and stays away however long that session takes: so
+    // History's done row is where he reads whether his done reached it,
+    // as the to-do daemon's record says it stands, that first at its
+    // side, and counted among the to-dos done (DM2UB0, 2026-12-18).
+    function farDone(toDo) {
+        const at = Date.now();
+        const far = (title, stands, ago) => Object.assign(toDo(title), {
+            far: { done: true, answered: { at: at - ago * 60000, stands: stands } } });
+        WaitingOnYou.afarDone = [far("Ended", "resting", 4), far("Adrift", "owed", 3),
+            far("Handed", "handed", 2), far("Taken", "", 1)];
+        const rows = now.historyRows().filter(row => row.key.startsWith("on:waiting:done:"));
+        const plain = rows.find(row => row.name === "Taken")?.side ?? "";
+        // Each side ends on when he said it, as the clock says that.
+        const said = "done by you";
+        const led = side => side.slice(0, side.indexOf(said) + said.length);
+        same("History holds each far to-do he said done, the newest first, saying where his"
+            + " done stands before that he said it and when",
+            rows.map(row => [row.name, led(row.side)]),
+            [["Taken", said],
+                ["Handed", `handed to its session, which has said nothing of it \u00b7 ${said}`],
+                ["Adrift", `kept, its session is out of reach \u00b7 ${said}`],
+                ["Ended", `kept for its hypha's next session \u00b7 ${said}`]]);
+        expect("and counts them among the to-dos done, each saying when",
+            now.resolvedCount === 4 && plain.startsWith(`${said} `) && plain.length > said.length + 1,
+            JSON.stringify([now.resolvedCount, plain]));
+        // One the folder holds too, as a session carried to another
+        // machine leaves it, is the folder's: one row for one to-do.
+        WaitingOnYou.asked = [toDo("Taken")];
+        WaitingOnYou.settled = { done: { "Taken": at - 4 * 60000 } };
+        const both = now.historyRows().filter(row => row.key === "on:waiting:done:Taken");
+        expect("a far to-do the folder holds too has the folder's done row alone",
+            both.length === 1 && now.resolvedCount === 4,
+            JSON.stringify([both.length, now.resolvedCount]));
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
+        WaitingOnYou.afarDone = [];
     }
 
     // History's drawer says what its row's count is made of, a fact for
@@ -9087,16 +9127,29 @@ ShellRoot {
             { row: { key: "on:waitingOnYou" } }]);
         expect("each kind's row held as many left as came lists those that came, none said changed",
             underNow === came, underNow);
-        const leading = swappedUnder([{ row: { from: now, key: "on:waitingOnYou" } }]);
+        // Found by its name from home, For You's row is the first step the
+        // launcher holds, and it says no source for it (Launcher.qml's
+        // fromTop), so no step held is Now's own: laid as a step of Now's
+        // own keyed as For You, a shape the launcher never makes, this
+        // passed while on niri nothing Now heard there was listed again
+        // (SJG6VB's run, 2026-12-18).
+        const leading = swappedUnder([{ row: { key: "on:waitingOnYou" } }]);
         expect("so too with For You the first step held, as found by name from home",
             leading === came, leading);
         // A kind left holding nothing: the row held lists nothing, never
-        // what it held last.
+        // what it held last. For You's rows read otherwise by it, a look
+        // fewer, so Now says it changed, found by name as under its own
+        // rows, which is what has the launcher take them: once, by the
+        // asking, For You's own row reading a look fewer here too, where
+        // Now's rows are made whether or not the launcher wants them.
         const emptied = top("on:waitingOnYou:kind:look");
+        root.nowChanged = 0;
         now.lookTexts = {};
         now.forYouMoved();
         expect("a kind's row held as its last look left lists nothing",
             emptied.targets().length === 0, JSON.stringify(names(emptied.targets())));
+        same("and in a For You found by name Now says once that it changed",
+            root.nowChanged, 1);
         Sessions.wanting = [];
         theLauncher.open = stood[0];
         theLauncher.held = stood[1];
@@ -10419,7 +10472,9 @@ ShellRoot {
         };
         const underNow = { row: { from: now, key: "on" } };
         const inside = { row: { key: key, forYou: { source: "desktop" } } };
-        const forYou = { row: { from: now, key: "on:waitingOnYou" } };
+        // For You as the launcher holds it found by its name from home: the
+        // first step, its row saying no source for it.
+        const forYou = { row: { key: "on:waitingOnYou" } };
         const undone = [stood(wasHeld), stood([underNow]), stood([forYou, inside])];
         expect("u puts Desktop back in For You though its notice was read since d, but not "
             + "from under him while he stands under Now's rows, nor while inside it",
@@ -10850,11 +10905,12 @@ ShellRoot {
             !keysOf(inForYou()).includes("on:waiting:desktop")
                 && keysOf(now.everything()).includes("on:waiting:desktop"),
             JSON.stringify([keysOf(inForYou()), keysOf(now.everything())]));
-        // Found by name from home, For You is the one step held, and it's
-        // Now's own row, so Desktop comes in there and stays once it has.
+        // Found by name from home, For You is the one step held, its row
+        // saying no source for it, so he stands under none of Now's own
+        // rows: Desktop comes in there and stays once it has.
         now.openedAt = Number.POSITIVE_INFINITY;
         now.openedAt = Date.now() - 1000;
-        theLauncher.held = [{ row: { from: now, key: "on:waitingOnYou" } }];
+        theLauncher.held = [{ row: { key: "on:waitingOnYou" } }];
         Notices.live = { "1": {} };
         Notices.history = [{ id: 1, at: Date.now(), app: "power", summary: "Battery at 5%",
             urgency: "critical", read: false }].concat(told);
@@ -11028,6 +11084,11 @@ ShellRoot {
         };
         outright("For You held, the notices moving aren't said outright",
             into(now.waiting.verbs()), 0);
+        // Nor in a For You found by its name from home, the first step
+        // held, its row saying no source for it: said outright there, as
+        // with nothing held, each was drawn as the key's act beside it.
+        outright("nor with For You the first step held, as found by name from home",
+            [{ row: { key: "on:waitingOnYou" }, rows: now.waiting.verbs() }], 0);
         // So too as Now hears them, by the notices' rows and history, not
         // only through noticesMoved: a handler that went round it would
         // say them outright again with For You held.
@@ -11117,6 +11178,24 @@ ShellRoot {
         expect("saying it was the rows For You holds",
             root.nowMoved === "the rows it holds as it stepped", root.nowMoved);
         expect("and nothing once said", now.changedWhy === "", now.changedWhy);
+        // Found by its name from home, For You is the first step held and
+        // no step is Now's own, so it's asked what it holds there as it is
+        // under Now's own rows: compared with what the launcher shows as
+        // it stepped in, saying nothing where that reads the same.
+        const byName = rows => [{ row: { key: "on:waitingOnYou" }, rows: rows }];
+        const steppedByName = rows => {
+            theLauncher.held = [];
+            now.changedTo(now.everything());
+            root.nowChanged = 0;
+            root.nowMoved = "";
+            theLauncher.held = byName(rows);
+            now.changedTo(now.everything());
+            return [root.nowChanged, root.nowMoved];
+        };
+        same("so too stepped into For You by its name from home: nothing said where its "
+            + "rows read as shown, and where they differ, that the rows it holds moved",
+            [steppedByName(now.waiting.verbs()), steppedByName([])],
+            [[0, ""], [1, "the rows it holds as it stepped"]]);
         theLauncher.held = [];
         now.changedTo(now.everything());
         root.nowMoved = "";
@@ -11138,6 +11217,21 @@ ShellRoot {
             JSON.stringify([root.nowChanged, root.nowUnseen]));
         const forYouAs = made => now.everything().map(row => row.key === "on:waitingOnYou"
             ? Object.assign({}, row, made) : row);
+        // For You the first step held, found by its name: what it holds
+        // moving, its own line the same, is said as the rows it holds,
+        // and another of Now's rows moving as shown nowhere, as under
+        // Now's own rows below.
+        theLauncher.held = byName(now.waiting.verbs());
+        now.changedTo(now.everything());
+        root.nowChanged = 0;
+        root.nowMoved = "";
+        now.changedTo(forYouAs({ verbs: () => [] }));
+        same("found by its name, what For You holds moving, its own line the same, is said "
+            + "as the rows it holds, and shown",
+            [root.nowChanged, root.nowMoved, root.nowUnseen], [1, "the rows it holds", false]);
+        now.changedTo(now.everything());
+        now.changedTo(now.everything().concat([another]));
+        said("and another of Now's rows moving there says none of it is shown", 3, true);
         theLauncher.held = into(now.waiting.verbs());
         now.changedTo(now.everything());
         root.nowChanged = 0;

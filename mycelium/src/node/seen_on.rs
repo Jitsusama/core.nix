@@ -6,7 +6,7 @@
 //! carry it kept.
 
 use std::borrow::Borrow;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::carried::order_stands;
 use super::{SessionState, Shared, stands};
@@ -230,5 +230,28 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.shared_sessions();
         let now = jiff::Timestamp::now().as_millisecond();
         sightings_named(sessions, || self.store.gone(), now, &named)
+    }
+
+    /// Where each of `sessions` seen running, or parked, runs, by its
+    /// id: of those sessions alone, and with no session let go read,
+    /// since one that runs nowhere is in it as none.
+    pub(super) fn where_run<'a>(
+        &self,
+        sessions: impl IntoIterator<Item = &'a str>,
+    ) -> HashMap<String, String> {
+        let named = Named {
+            sessions: sessions.into_iter().collect(),
+            quests: HashSet::new(),
+        };
+        if named.sessions.is_empty() {
+            return HashMap::new();
+        }
+        let sessions = self.lock().state.shared_sessions();
+        held(
+            sessions,
+            jiff::Timestamp::now().as_millisecond(),
+            Some(&named),
+        )
+        .runs_on
     }
 }

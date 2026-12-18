@@ -6,10 +6,13 @@
 // first, twelve and then one more fold for the rest; and, last, two closed
 // rows the map itself never draws: the realm's balance and what the cells
 // spent today. While one network is held (network.ts) its cells lead each
-// of those lists, and every other cell stands back. A row opens in place, a cell to what it opens to on the map
-// (opened.ts). Decided from the reading alone, apart from the drawing that
-// writes it; where the reader is and what they have open is the kit's walk
-// (outlining.ts).
+// of those lists, and every other cell stands back. A row opens in place,
+// a cell to what it opens to on the map (opened.ts). Of an earlier moment
+// of the day (past.ts) it lists the cells that were there, folded as they
+// stood then, and none of what the node keeps of now alone: who needs him,
+// a machine in trouble, the balance and what was spent. Decided from the
+// reading alone, apart from the drawing that writes it; where the reader is
+// and what they have open is the kit's walk (outlining.ts).
 
 import { troublesOf } from "./foot.ts";
 import { type MachineFacts, machineFacts, machineHealth, machineTrouble } from "./health.ts";
@@ -435,7 +438,11 @@ function asking(standing: Standing): boolean {
   return standing === "asks" || standing === "stuck";
 }
 
-/** The outline of `now` as `shown`: every row at the top, each holding its own once open. */
+/**
+ * The outline of `now` as `shown`: every row at the top, each holding its own once open.
+ * A reading of an earlier moment says how no machine stood then, nor the balance, nor
+ * what was spent by then, so its outline is its cells alone.
+ */
 function outlineOf(now: Now, web: Web, shown: Shown): Line[] {
   const marks = cellMarks(web);
   if (shown.query.trim() !== "") {
@@ -450,6 +457,9 @@ function outlineOf(now: Now, web: Web, shown: Shown): Line[] {
     .filter((mark) => !mark.cell.receptor && asking(mark.cell.standing))
     .sort(led(shown, worstFirst))
     .map((mark) => cellLine(mark, web.at, shown));
+  if (web.past === true) {
+    return [...needing, ...folds(web, shown)];
+  }
   return [
     ...needing,
     ...machineLines(now, web, shown),

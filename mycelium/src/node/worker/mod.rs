@@ -696,6 +696,7 @@ mod watch;
 use crate::record::Message;
 use watch::Watch;
 
+mod carried_from;
 pub(super) mod carry;
 mod cells;
 mod entries;

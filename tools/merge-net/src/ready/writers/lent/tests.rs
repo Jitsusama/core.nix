@@ -229,6 +229,59 @@ fn a_gate_is_lent_across_a_script_of_the_pages_that_main_moved_between_the_two_b
     }
 }
 
+/// The notes of the gate's two folders, and one of a folder under
+/// one: pages, which no gate runs or is ruled by.
+const NOTES_OF_THE_FOLDERS: [&str; 3] = [
+    "mycelium/nix/README.md",
+    "mycelium/nix/checks/README.md",
+    "mycelium/scripts/README.md",
+];
+
+#[test]
+fn a_gate_is_lent_across_a_note_of_its_folders_that_main_moved_between_the_two_bases() {
+    let made = recut_over(
+        "lent-past-note",
+        "mycelium/RETRIES.md",
+        &[],
+        NOTES_OF_THE_FOLDERS[2],
+    );
+    let folder = folder("lent-past-note");
+    log_at(&folder, &made.earlier, "rc=0", "none");
+    let told = made.lent_in(&folder, &made.again);
+    assert!(
+        matches!(&told, Ok(Some(told)) if told.contains("is lent that one")),
+        "a head made again once main moved the note of the gate's scripts, which the gate \
+         isn't made of, wasn't lent the earlier head's gate: {told:?}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+    let _ = fs::remove_dir_all(&made.repo);
+
+    // Every note of the folders, and then a script beside them: only
+    // the script holds a gate back, and a page of another name does.
+    let repo = scratch("lent-past-notes");
+    let base = laid_as(&repo, &[(RUST, "fn a() {}\n")]);
+    let pages = NOTES_OF_THE_FOLDERS.map(|note| (note, ""));
+    let since = laid_as(&repo, &pages);
+    assert_eq!(
+        regated(&repo, &base, &since),
+        Ok(()),
+        "a gate was held back by a note of its folders, which it neither runs nor reads"
+    );
+    for gate in ["mycelium/scripts/writers-gate.sh", "mycelium/nix/notes.md"] {
+        let branched = laid_as(&repo, &[(gate, "")]);
+        assert_eq!(
+            regated(&repo, &base, &branched),
+            Err(format!(
+                "main moved {gate}, which the gate is made of, between that head's base and \
+                 this one's"
+            )),
+            "a gate whose folders main moved {gate} in wasn't held back by it, though it \
+             moved their notes too"
+        );
+    }
+    let _ = fs::remove_dir_all(&repo);
+}
+
 #[test]
 fn a_gate_main_moved_a_script_of_lends_nothing_though_it_moved_one_of_the_pages_too() {
     let repo = scratch("lent-past-both");

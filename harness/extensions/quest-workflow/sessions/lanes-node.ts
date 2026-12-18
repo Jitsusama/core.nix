@@ -11,7 +11,9 @@
  *   on the search path isn't run for it: a folder on that path may be
  *   a session's to write, and the sweeper runs outside every fence.
  * - It is asked at sockets a node alone serves, every worker socket
- *   the machine laid among them. The runner hands that check in as
+ *   the machine laid among them, found though the environment names
+ *   no realm, as a sweep the machine's timer runs has none
+ *   (`lib/mesh/nodes-asked.ts`). The runner hands that check in as
  *   `frees`, since extensions don't import each other; with none
  *   handed in no word lets a folder go.
  * - An end counts only by the rules its node noted it by: all of
@@ -26,8 +28,6 @@
  * for the list, and leaves every folder not known.
  */
 
-import { existsSync } from "node:fs";
-import { basename, join } from "node:path";
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import {
 	type Standing,
@@ -36,6 +36,7 @@ import {
 import { WORKER_SOCKET_FOLDER } from "../../../lib/internal/fence/fence-worker-socket.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { nodeSockets } from "../../../lib/mesh/node.ts";
+import { realmSaid, socketsToAsk } from "../../../lib/mesh/nodes-asked.ts";
 import {
 	nodesMycelium,
 	systemsMycelium,
@@ -95,13 +96,16 @@ export interface NodeSight {
 const firstLine = (text: string): string =>
 	(text.trim().split("\n")[0] ?? "").slice(0, 160);
 
-/** The socket to ask each realm's node this machine runs at: its worker socket, else its own. */
+/**
+ * The socket to ask each realm's node this machine runs at: its worker
+ * socket, else its own, and each worker socket the machine laid
+ * besides.
+ */
 function socketsHere(sight: NodeSight): string[] {
-	const folder = sight.workers ?? WORKER_SOCKET_FOLDER;
-	return nodeSockets(sight.env).flatMap((own) => {
-		const worker = join(folder, `${basename(own, ".sock")}-worker.sock`);
-		return [worker, own].filter((socket) => existsSync(socket)).slice(0, 1);
-	});
+	return socketsToAsk(
+		nodeSockets(sight.env),
+		sight.workers ?? WORKER_SOCKET_FOLDER,
+	);
 }
 
 /** Whether `by` holds every rule of one of the two ways a node watches a session leave. */
@@ -124,11 +128,15 @@ export function standingSaid(entry: unknown): Standing | undefined {
 	return isRecord(entry) && endedByRules(entry.by) ? "ended" : "unknown";
 }
 
-/** How one node says each of `ids` stands, or why its answer isn't read. */
+/**
+ * How one node says each of `ids` stands, or why its answer isn't
+ * read; `realm` is the words that tell the reader the socket's realm.
+ */
 async function standsAt(
 	exec: Exec,
 	reader: string,
 	socket: string,
+	realm: readonly string[],
 	ids: readonly string[],
 ): Promise<Map<string, Standing> | string> {
 	const stands = new Map<string, Standing>();
@@ -138,6 +146,7 @@ async function standsAt(
 			"stands",
 			"--socket",
 			socket,
+			...realm,
 			"-o",
 			"json",
 			"--",
@@ -196,8 +205,10 @@ export async function nodeSays(
 	}
 	const exec = sight.exec ?? spawnExec({ timeoutMs: NODE_PATIENCE_MS });
 	const answers: Map<string, Standing>[] = [];
+	const workers = sight.workers ?? WORKER_SOCKET_FOLDER;
 	for (const socket of sockets) {
-		const said = await standsAt(exec, reader, socket, ids);
+		const realm = realmSaid(sight.env, socket, workers);
+		const said = await standsAt(exec, reader, socket, realm, ids);
 		if (typeof said === "string") return said;
 		answers.push(said);
 	}
@@ -223,6 +234,7 @@ export async function sayTo(
 		"send",
 		"--socket",
 		socket,
+		...realmSaid(sight.env, socket, sight.workers ?? WORKER_SOCKET_FOLDER),
 		"--program",
 		PROGRAM,
 		"--intent",

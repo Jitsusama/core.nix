@@ -229,7 +229,7 @@ impl SessionStood<'_> {
     fn ended(&self, what: &str) -> String {
         let hung = self.closed.at.strftime("%Y-%m-%dT%H:%M:%SZ");
         let what = format!("the program that said it hung up at {hung}, and {what}");
-        self.told(&what, |held, machine| {
+        self.told(&what, false, |held, machine| {
             format!(" `mycelium attach {held}` on {machine} shows what its hold holds.")
         })
     }
@@ -237,8 +237,8 @@ impl SessionStood<'_> {
     /// What a cell is told of it as its hold's holder couldn't start
     /// a command and the session is not let go for it, `what` saying
     /// which start and what its hold does ([`super::unstarted`]).
-    pub(super) fn unstarted(&self, what: &str) -> String {
-        self.told(what, |held, machine| {
+    pub(super) fn unstarted(&self, what: &str, asked: bool) -> String {
+        self.told(what, asked, |held, machine| {
             format!(" `mycelium holds {held}` on {machine} says what it tried.")
         })
     }
@@ -248,7 +248,7 @@ impl SessionStood<'_> {
     /// words the notice repeats, and the `way` to more of its hold
     /// there, given its id and its machine. Each way is a call
     /// written out whole, so the table of calls reads which it is.
-    fn told(&self, what: &str, way: impl FnOnce(&str, &str) -> String) -> String {
+    fn told(&self, what: &str, asked: bool, way: impl FnOnce(&str, &str) -> String) -> String {
         let machine = forage::one_line(self.machine);
         let held = stood::repeated(self.held);
         let address = self.last.map(|last| last.address.as_str());
@@ -268,7 +268,15 @@ impl SessionStood<'_> {
             ".\nThis node woke no program, started none and ended none by it, and says this \
              once.",
         );
-        self.whose(&mut text);
+        if asked {
+            text.push_str(
+                " This node tells whoever asked a question it woke the hold for, the starter \
+                 and owner its book of starts names and, where it knows one, the session's \
+                 orchestrator. The address, title and orchestrator are the session's own words.",
+            );
+        } else {
+            self.whose(&mut text);
+        }
         if let Some(held) = held {
             text.push_str(&way(held, &machine));
         }

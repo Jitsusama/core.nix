@@ -18,7 +18,7 @@
  *
  * A call the machine's queue still holds hasn't begun its run, and its
  * limit measures the run (clock.ts). Carried with a deadline fixed as it
- * parked, its wait spent that limit: on 1 December two World pushes,
+ * parked, its wait spent that limit: on 1 December two heavy pushes,
  * 11th and 16th in line, were stopped at their 1600 s having never run.
  * So such a call carries its turn's mark and the time it has left, and
  * its limit counts only once the mark is written.
