@@ -5090,11 +5090,11 @@ mod tests {
         put.map_err(|error| (error.kind(), error.to_string()))
     }
 
-    // Two rooms link each other, and their home tells each of the other's
-    // sessions. Whichever came first stood: where it was home's stub, the
-    // room's own word of its session was refused as not that room's to
-    // say, and the room was reached only through home for as long as
-    // home's link stood.
+    // Two machines link each other, and their home tells each of the
+    // other's sessions. Whichever came first stood: where it was home's
+    // stub, the machine's own word of its session was refused as not that
+    // machine's to say, and the machine was reached only through home for
+    // as long as home's link stood.
     #[test]
     fn a_machines_own_word_takes_the_place_of_a_stub_of_its_session() {
         let (_dir, folders) = store();
@@ -5164,10 +5164,10 @@ mod tests {
         );
     }
 
-    // The same two links the other way round: the room's own word came
-    // first, so home's stub of its session was refused at each link open
-    // in the words a session taken by a stranger is, and the log said so
-    // each time, 2,628 lines on one room of nothing wrong.
+    // The same two links the other way round: the machine's own word came
+    // first, so home's stub of its session was refused at each link open in
+    // the words a session taken by a stranger is, and the log said so each
+    // time, 2,628 lines on one machine of nothing wrong.
     #[test]
     fn a_stub_waits_behind_the_word_of_the_machine_it_names() {
         let (_dir, folders) = store();
@@ -7552,10 +7552,10 @@ mod tests {
         told
     }
 
-    // A room's claims are its node's account's alone, so a session
-    // there could read of no session elsewhere that it had ended, and
-    // took one never told for one gone (the link cell's first row:
-    // the harness's reading of sessions gone, on rooms).
+    // An agents' machine's claims are its node's account's alone, so a
+    // session there could read of no session elsewhere that it had ended,
+    // and took one never told for one gone (the link cell's first row: the
+    // harness's reading of sessions gone, on machines).
     #[test]
     fn a_session_let_go_is_written_as_gone_to_the_folder_the_claims_name_too() {
         use std::os::unix::fs::PermissionsExt as _;
@@ -10662,9 +10662,9 @@ mod tests {
         assert_eq!(read_of_store(&store), [""; 0], "so nothing reads");
     }
 
-    // An end from before the copies keeps none, and stays on rooms
-    // until each is built again, so a file with no copy still reads
-    // where it is the node's account's and says what a presence does:
+    // An end from before the copies keeps none, and stays on agents'
+    // machines until each is built again, so a file with no copy still
+    // reads where it is the node's account's and says what a presence does:
     // its session is its name's, and it says no list of leases, as a
     // holding does. What a harness says of its background runs under
     // that word is an object, and a presence's own. Another account's
