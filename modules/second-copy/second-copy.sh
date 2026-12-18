@@ -159,13 +159,17 @@ trap 'exit 1' TERM
 
 # Every line of the list of what is kept is in the shape an ask writes,
 # before a word of it is answered with or compared: whatever else can
-# write the state folder could otherwise have this say its words.
-if jq -e --arg copy "^${copy}\\z" 'select((.name | test($copy) | not)
+# write the state folder could otherwise have this say its words. jq
+# ends 4 only where it read every line and found none out of shape: a
+# line it can't read at all, as one whose name is no string, ends it
+# otherwise, as a line it names does.
+unwritten=0
+jq -e --arg copy "^${copy}\\z" 'select((.name | test($copy) | not)
     or (.kind != "full" and .kind != "differential")
     or (.sha256 | test("^[0-9a-f]{64}\\z") | not)
     or (.bytes | type != "number") or (.at | type != "number")
-    or ([.rootMost // 0, .rootDepth // 0] | map(type) != ["number", "number"]))' "${kept}" >/dev/null 2>&1 ||
-  ! jq -e . "${kept}" >/dev/null 2>&1 && [[ -s ${kept} ]]; then
+    or ([.rootMost // 0, .rootDepth // 0] | map(type) != ["number", "number"]))' "${kept}" >/dev/null 2>&1 || unwritten=$?
+if ((unwritten != 4)); then
   say "${kept} holds a line no ask of this wrote; nothing is answered until it is put right or removed"
   exit 1
 fi
@@ -243,13 +247,15 @@ resting() {
 # most tar writes for it, so the entries of a folder sum to the folder.
 # Where tar fails and weighs nothing, as on a folder it can't open or
 # one gone since it was listed, this says nothing and ends nothing: the
-# root is carried unweighed, and the copy's own tar fails on it.
+# root is carried unweighed, and the copy's own tar fails on it. So it
+# is where tar's total can't be read, which tar is asked to say in the
+# words this reads whatever language the account speaks.
 measured() {
   local said ended=0 written
-  said=$(tar --create --file=/dev/null --totals --blocking-factor=1 --no-unquote --anchored \
+  said=$(LC_MESSAGES=C tar --create --file=/dev/null --totals --blocking-factor=1 --no-unquote --anchored \
     --hard-dereference --exclude-from="${work}/without" --directory="${home}" -- "$1" 2>&1) || ended=$?
   written=$(sed -n 's/^Total bytes written: \([0-9]*\).*/\1/p' <<<"${said}")
-  ((ended > 1 && ${written:-1024} <= 1024)) || echo "$((${written:-1024} - 1024))"
+  [[ -z ${written} ]] || ((ended > 1 && written <= 1024)) || echo "$((written - 1024))"
 }
 
 # One root and its bytes, as the lists of what a copy carried and left
@@ -310,7 +316,9 @@ apart() {
       left_out "${folder}/${entry}" "${bytes}"
       left=$((left + bytes))
     fi
-  done < <(find "${home}/${folder}" -mindepth 1 -maxdepth 1 -printf '%y/%s/%f\0')
+  # What find says of an entry gone as it looked names the home, and the
+  # keeper reads all that is said here.
+  done < <(find "${home}/${folder}" -mindepth 1 -maxdepth 1 -printf '%y/%s/%f\0' 2>/dev/null)
 }
 
 # Weighs the root $1, from the home down, and lists it as carried or
@@ -325,6 +333,7 @@ weigh() {
   bytes=$(measured "${root}")
   # Nothing of it would be written: the patterns leave it out whole.
   [[ ${bytes} != 0 ]] || return 0
+  [[ -n ${bytes} ]] || unweighed=$((unweighed + 1))
   if ((bytes > root_most)); then
     if ((root_depth == 0)) || [[ ! -d ${home}/${root} || -L ${home}/${root} ]]; then
       left_out "${root}" "${bytes}"
@@ -343,9 +352,11 @@ weigh() {
 # that are carried and ${work}/left-out what is left out, which the copy
 # takes along once it is made and status reads once it is counted. The
 # keeper, which may be unable to read the copy, is told how much was
-# left out and no name.
+# left out and no name. A root is named without a slash at its end,
+# since what is left out within it is named from the root down as tar
+# names it, and a name with two slashes in it leaves nothing out.
 gather() {
-  local root entry total=0 root_most root_depth
+  local root entry total=0 unweighed=0 root_most root_depth
   local -a candidates
   root_most=$(setting .rootMost)
   root_depth=$(setting .rootDepth)
@@ -363,9 +374,13 @@ gather() {
   : >"${work}/carried"
   : >"${work}/left-out"
   for root in "${candidates[@]}"; do
-    [[ -e ${home}/${root} ]] || continue
+    root=${root%"${root##*[!/]}"}
+    [[ -n ${root} && -e ${home}/${root} ]] || continue
     weigh "${root}"
   done
+  if ((unweighed > 0)); then
+    say "${unweighed} roots couldn't be weighed, so they are carried with no bound held to them"
+  fi
   if [[ -s ${work}/left-out ]]; then
     say "left out $(wc -l <"${work}/left-out") entries past a root's bound of ${root_most}, $(summed <"${work}/left-out") bytes in all, which status on ${machine} names once ${keeper} holds the copy"
   fi
@@ -405,10 +420,7 @@ count_pending() {
     return 0
   fi
   kind=$(of_pending .kind)
-  if [[ ${kind} == full ]]; then
-    keep=empty
-    [[ ! -e ${pending}.snar ]] || mv "${pending}.snar" "${state}/full.snar"
-  fi
+  [[ ${kind} != full ]] || keep=empty
   jq -c "${keep}" "${kept}" >"${work}/kept"
   jq -c . "${pending}.json" >>"${work}/kept"
   while read -r old; do
@@ -423,6 +435,11 @@ count_pending() {
   [[ ! -e ${pending}.left-out ]] || mv "${pending}.left-out" "${state}/left-out"
   cp "${work}/kept" "${kept}.new"
   mv "${kept}.new" "${kept}"
+  # A full's list is laid once the full is listed, never before: a run
+  # stopped between the two lays it at the next ask, and one stopped the
+  # other way round, its copy then gone from the keeper, would build
+  # differentials on the older full with the newer one's list.
+  [[ ${kind} != full || ! -e ${pending}.snar ]] || mv "${pending}.snar" "${state}/full.snar"
   forget_pending
   rm -f "${state}/wrong-fetch"
   say "${keeper} holds ${name}, a ${kind} copy, as it was sent"
@@ -520,6 +537,17 @@ owed() {
   echo "owed ${name}"
 }
 
+# What tar couldn't read, of all it said in $1: the first three lines
+# that say so, since a live home has tar warn of files that changed
+# under it, and close on a line that names nothing. Its last three
+# lines where none says so in words this knows.
+unread() {
+  local lines
+  lines=$(grep -F ': Cannot ' "$1" || true)
+  [[ -n ${lines} ]] || lines=$(tail -n 3 "$1")
+  head -n 3 <<<"${lines}" | tr '\n' ' '
+}
+
 # Writes the copy owed to the output, sealed, and keeps its sum, its size
 # and its signature for the asks that follow. The keeper reads the sum
 # for itself and takes the copy only where the signature is over it.
@@ -599,7 +627,7 @@ fetch() {
     # where tar failed with the rest of the stream whole, and not said.
     [[ ${ended[*]} != "2 0 0 0 0" ]] ||
       wrong fetch "${said}; second-copy check on ${machine} says what tar couldn't read" \
-        "tar said: $(tail -n 3 "${work}/tar.err" | tr '\n' ' ')"
+        "tar said: $(unread "${work}/tar.err")"
     say "${said}"
     exit 1
   fi

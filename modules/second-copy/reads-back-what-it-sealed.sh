@@ -14,7 +14,8 @@
 # out with the bytes of each, the keeper is told no name of the home,
 # not of those, nor what tar couldn't read, nor a restore's path, a full
 # is made anew once the roots are chosen otherwise, so a file the
-# settings newly bring in is held, a count stopped part way goes on, a
+# settings newly bring in is held, a count stopped part way goes on, no
+# root is dropped whose total tar says in words it can't read, a
 # forged copy is refused by both ends, a copy signed by
 # another key is not kept, a call rests the copy and a silent machine
 # stands the keeper down, a stale copy fails the check, a line of either
@@ -99,14 +100,16 @@ sleep 2
 settings=${here}/settings.json
 # The machine's settings, with a full copy's bound, how far down a
 # folder past a root's bound is taken apart, and what else the patterns
-# leave out.
+# leave out. One folder is a root by its name, spelled with a slash at
+# its end, which tar takes as the folder and names its entries without.
 settings_with() {
   jq -n --arg here "${here}" --arg recipient "$(age-keygen -y "${here}/identity")" \
     --arg signer "$(cut -d' ' -f1,2 "${here}/signer.pub")" --argjson full_most "$1" \
     --argjson root_depth "${2:-2}" --argjson also "${3:-[\".browser/Draft\"]}" '{
       home: ($here + "/home"), state: ($here + "/state"), machine: "a-machine",
       keeper: "its-keeper", bounds: [],
-      roots: [".keys", ".browser", ".gone"], plain: true, leaveOut: ["checkouts"],
+      roots: [".keys", ".browser", ".gone", "mixed/"], plain: true,
+      leaveOut: ["checkouts", "mixed"],
       without: ([".browser/Cache", "mixed/within/Cache"] + $also),
       rootMost: 200000, rootDepth: $root_depth, fullMost: $full_most, writesMost: 1000000,
       everyHours: 24, fullEveryDays: 30, staleDays: 7, fetchesMost: 64,
@@ -409,11 +412,14 @@ for list in "${here}/state/kept.jsonl" "${far}/kept.jsonl"; do
   cp "${here}/true-kept" "${list}"
 done
 # Nor is a bound no run wrote said by status, which words what a copy
-# left out by it.
+# left out by it, nor a line gone on over that can't be read as one: a
+# name that is no string, which no rule for a name's shape can be put to.
 cp "${here}/state/kept.jsonl" "${here}/true-kept"
-tail -n 1 "${here}/true-kept" | jq -c '.rootMost = "a bound of another hand"' >>"${here}/state/kept.jsonl"
-[[ $(ends "${program}" status "${settings}") == 1 ]] || fail "status went on over a bound no run wrote: $(<"${here}/said")"
-cp "${here}/true-kept" "${here}/state/kept.jsonl"
+for unwritten in '.rootMost = "a bound of another hand"' '.name = 5'; do
+  tail -n 1 "${here}/true-kept" | jq -c "${unwritten}" >>"${here}/state/kept.jsonl"
+  [[ $(ends "${program}" status "${settings}") == 1 ]] || fail "status went on over a line where ${unwritten}: $(<"${here}/said")"
+  cp "${here}/true-kept" "${here}/state/kept.jsonl"
+done
 [[ $(ends "${program}" status "${settings}") == 0 ]] || fail "status fails over the lists put right: $(<"${here}/said")"
 for words in "fetch x.tar.zst.age; touch laid-by-another" "owed; touch laid-by-another" "sh" ""; do
   [[ $(SSH_ORIGINAL_COMMAND=${words} ends "${program}" serve "${settings}") == 64 ]] || fail "serve answered '${words}': $(<"${here}/said")"
@@ -440,18 +446,44 @@ mv "${here}/state-lost" "${here}/state"
 # A folder tar can't open is not dropped from the copy unsaid: the copy
 # fails, the keeper is told that tar failed and no name, and the
 # machine's own check says what tar couldn't read, until a copy is kept.
-mkdir "${home}/locked"
-chmod 000 "${home}/locked"
+# It says the first of them, where tar's last lines are of the others.
+mkdir "${home}/locked" "${home}/locked-2" "${home}/locked-3" "${home}/locked-4"
+chmod 000 "${home}"/locked*
 days_pass 2
 sleep 1
 [[ $(fetches) == 1 ]] || fail "a copy was made past a folder tar can't open: $(<"${here}/said")"
 grep -q "says what tar couldn't read" "${here}/said" || fail "the machine didn't say that tar failed: $(<"${here}/said")"
 ! grep -q locked "${here}/said" || fail "the machine told the keeper what tar couldn't read: $(<"${here}/said")"
 [[ $(ends "${program}" check "${settings}") == 1 ]] || fail "the check passed with a copy tar failed on"
-grep -q "tar said: .*locked" "${here}/said" || fail "the check didn't say what tar couldn't read: $(<"${here}/said")"
-rmdir "${home}/locked"
+grep -q "tar said: tar: locked: Cannot open" "${here}/said" || fail "the check didn't say what tar couldn't read first: $(<"${here}/said")"
+rmdir "${home}"/locked*
 [[ $(fetches) == 0 && $(fetches) == 0 ]] || fail "the runs after the folder went failed: $(<"${here}/said")"
 [[ $(ends "${program}" check "${settings}") == 0 ]] || fail "the check still fails with a copy kept since: $(<"${here}/said")"
+
+# Where tar says a root's total in words this can't read, as it might
+# in an account of another language, no root is dropped as if the
+# patterns left it out: each is carried with no bound held to it, and
+# the run says how many. The tar here is the machine's own with that
+# one line said otherwise, which a shell takes from those before it.
+# shellcheck disable=SC2329 # it is run by the machine's shell, which takes it from this one's export.
+tar() {
+  if [[ " $* " == *" --totals "* ]]; then
+    command tar "$@" 2>&1 | sed 's/^Total bytes written/Gesamtzahl geschriebener Bytes/' >&2
+  else
+    command tar "$@"
+  fi
+}
+export -f tar
+days_pass 2
+sleep 1
+[[ $(fetches) == 0 ]] || fail "the run with totals it can't read failed: $(<"${here}/said")"
+unset -f tar
+grep -q ": 54 roots couldn't be weighed, so they are carried with no bound held to them" "${here}/said" ||
+  fail "the run didn't say how many roots it couldn't weigh: $(<"${here}/said")"
+[[ $(fetches) == 0 ]] || fail "the run that counts that copy failed: $(<"${here}/said")"
+says "The newest copy carried 54 roots of 0 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
+  fail "a root that couldn't be weighed was dropped from the copy: $(said_of_it)"
+read_back mixed/small.txt -on-
 
 # Roots past a full copy's bound are not sent: the keeper is told what
 # to set and no root's name, and the machine's own check names them.
