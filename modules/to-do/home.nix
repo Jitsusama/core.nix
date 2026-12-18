@@ -29,8 +29,9 @@
 # agents left him in the harness's looks folder, and all of it counted,
 # for the bar's For You mark. Each to-do's record says why it rose to
 # wait on him, and whether a surface has noticed that rising, kept in a
-# file of this account's alone beside core.git (--rose), so a start of
-# the daemon is no rising and rings nothing (src/rose.rs). What the
+# file of this account's alone beside core.git (--rose), so a row that
+# stood under now through a start of the daemon rises for none
+# (src/rose.rs). What the
 # receptors caught and still keep it
 # serves as well (--caught), which the launcher finds by typing (Caught.qml) wherever
 # the shell is: it reads the mycelium's receptors folder and never

@@ -111,7 +111,12 @@ const PLAIN_MOST: usize = 64;
 const SAID_MOST: usize = 16 << 10;
 
 /// The most bytes read of the file, well past what the most kept hold.
-const FILE_MOST: u64 = 8 << 20;
+pub(crate) const FILE_MOST: u64 = 8 << 20;
+
+/// How the journal names a session that gives no address with an
+/// address's shape: every such session reads the same, so these words
+/// say of no two to-dos that one session said them.
+pub(crate) const NAMELESS: &str = "a session that goes by no address";
 
 /// One to-do as it was last said, and since when no session says it.
 struct Kept {
@@ -641,7 +646,7 @@ pub(crate) fn to_do(item: &Value) -> String {
 pub(crate) fn session(item: &Value) -> String {
     match item["owner"]["address"].as_str().filter(|one| shaped(one)) {
         Some(address) => format!("the session {address}"),
-        None => "a session that goes by no address".to_owned(),
+        None => NAMELESS.to_owned(),
     }
 }
 

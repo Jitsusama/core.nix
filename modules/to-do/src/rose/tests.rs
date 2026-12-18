@@ -1,14 +1,15 @@
 //! What rose.rs holds: a to-do's record says why it rose under now and
 //! keeps saying so while it stands there, a rising said noticed is
-//! spent, the book is kept through a start, one that left and came
-//! back as it was keeps its rising, and the journal is told of each
-//! to-do of the folder's as it is listed and as it leaves.
-
-use std::fs;
+//! spent, one that left and came back as it was keeps its rising, and
+//! the journal is told of each to-do of the folder's as it is listed
+//! and as it leaves. What the book holds through a start, unread,
+//! unwritten and at its bounds is in tests/kept.rs.
 
 use serde_json::json;
 
 use super::*;
+
+mod kept;
 
 /// A moment, in milliseconds, and when each to-do here was raised.
 const THEN: u64 = 1_797_591_600_000;
@@ -109,6 +110,15 @@ fn a_to_do_first_told_under_now_rose_new_and_one_that_stood_before_the_book_bear
         "one first told under now rose new, with a token and nothing else; the row \
          that stood still bears none: {told:?}"
     );
+    let mut bare = told.clone();
+    for record in &mut bare {
+        record.as_object_mut().map(|record| record.remove("rose"));
+    }
+    assert_eq!(
+        bare.as_slice(),
+        more.as_slice(),
+        "saying why a to-do rose moved something else of a record, or their order"
+    );
     let ready = [stood[0].clone(), row("Q:held", "now"), more[2].clone()];
     let (told, _) = stamped(&book, &ready, 2);
     assert_eq!(
@@ -200,13 +210,62 @@ fn a_row_of_the_folders_back_under_now_says_why_it_is() {
             json!("back"),
             Value::Null,
         ),
+        (
+            "one found done with no word of his, raised at another time since",
+            vec![
+                now(),
+                row("Q:a", "done"),
+                with(now(), "/item/raisedAt", json!(TEN)),
+            ],
+            json!("again"),
+            Value::Null,
+        ),
+        (
+            "one found done with no word of his, back raised when it was",
+            vec![now(), row("Q:a", "done"), now()],
+            json!("ready"),
+            Value::Null,
+        ),
+        (
+            "one found done before it ever stood under now",
+            vec![row("Q:a", "done"), now()],
+            json!("new"),
+            Value::Null,
+        ),
     ]);
 }
 
 #[test]
 fn a_far_row_back_under_now_says_why_it_is() {
     let now = || row("Q:a", "now");
+    // The mark of a done turned back once, which stands on the record
+    // through what he says of the to-do next (acts/turned.rs).
+    let marked = |record| with(record, "/turnedBack", json!({"at": NINE, "times": 1}));
+    let turned = || {
+        vec![
+            far(done(row("Q:a", "done"))),
+            marked(far(now())),
+            marked(far(done(row("Q:a", "done")))),
+        ]
+    };
+    let mut unsent = turned();
+    unsent.push(marked(with(far(now()), "/owed", json!({"since": NINE}))));
+    let mut put_by = turned();
+    put_by.push(marked(far(put_off(row("Q:a", "later")))));
+    put_by.push(marked(far(now())));
     each_says(vec![
+        (
+            "a done turned back once, given again and unsent for so long",
+            unsent,
+            json!("owed"),
+            Value::Null,
+        ),
+        (
+            "a done turned back once, then his put-off, held no longer",
+            put_by,
+            json!("back"),
+            Value::Null,
+        ),
         (
             "a far one's done unsent for so long that it waits on him again",
             vec![
@@ -259,7 +318,7 @@ fn a_far_row_back_under_now_says_why_it_is() {
 }
 
 #[test]
-fn a_done_first_turned_back_on_a_row_under_now_is_a_rising_of_its_own() {
+fn each_done_turned_back_on_a_row_under_now_is_a_rising_of_its_own() {
     let book = Rose::keeping(None, unwoken());
     stamped(&book, &[], 0);
     let owed = with(far(row("Q:a", "now")), "/owed", json!({"since": NINE}));
@@ -267,7 +326,7 @@ fn a_done_first_turned_back_on_a_row_under_now_is_a_rising_of_its_own() {
     let (first, _) = stamped(&book, std::slice::from_ref(&owed), 70);
     let turned = with(owed, "/turnedBack", json!({"at": TEN, "times": 1}));
     let (after, _) = stamped(&book, std::slice::from_ref(&turned), 80);
-    let (still, _) = stamped(&book, &[turned], 90);
+    let (still, _) = stamped(&book, std::slice::from_ref(&turned), 90);
     assert_eq!(
         (
             &first[0]["rose"]["why"],
@@ -278,6 +337,19 @@ fn a_done_first_turned_back_on_a_row_under_now_is_a_rising_of_its_own() {
         (&json!("owed"), &json!("turnedBack"), false, true),
         "back for a done unsent, then turned back by its session: that is a rising \
          with a token of its own, once"
+    );
+    // A done given and turned back between two tellings: the row never
+    // left now, and its mark says a second time.
+    let twice = with(turned, "/turnedBack/times", json!(2));
+    let (again, _) = stamped(&book, &[twice], 80);
+    assert_eq!(
+        (
+            &again[0]["rose"]["why"],
+            again[0]["rose"]["at"] == after[0]["rose"]["at"]
+        ),
+        (&json!("turnedBack"), false),
+        "turned back a second time at the very moment of the first telling, it is a \
+         rising again, with another token"
     );
 }
 
@@ -370,16 +442,22 @@ fn noticing_a_rising_wakes_the_telling_once() {
     );
 }
 
+/// A to-do still told beside each renaming below, alike in all a
+/// rename is read by and under a key that sorts before every other,
+/// so one that took any to-do told for the one that left takes it.
+fn beside() -> Value {
+    row("Q:0", "now")
+}
+
 #[test]
 fn a_to_do_told_under_another_key_rose_renamed_from_the_one_it_had() {
     let book = Rose::keeping(None, unwoken());
     stamped(&book, &[], 0);
-    let (first, _) = stamped(&book, &[row("Q:a", "now"), row("Q:other", "now")], 1);
-    let at = first[0]["rose"]["at"].clone();
+    let (first, _) = stamped(&book, &[beside(), row("Q:a", "now")], 1);
+    let at = first[1]["rose"]["at"].clone();
     noticed(&book, "Q:a", &at);
-    let renamed = [row("Q:b", "now"), row("Q:other", "now")];
-    let (told, _) = stamped(&book, &renamed, 2);
-    let rose = &told[0]["rose"];
+    let (told, _) = stamped(&book, &[beside(), row("Q:b", "now")], 2);
+    let rose = &told[1]["rose"];
     assert_eq!(
         (
             &rose["why"],
@@ -389,66 +467,151 @@ fn a_to_do_told_under_another_key_rose_renamed_from_the_one_it_had() {
         ),
         (&json!("renamed"), &json!("to-do:Q:a"), false, &json!(true)),
         "raised when it was and asking what it did, under another id, it is the same \
-         to-do renamed, its notice as spent as it was: {rose}"
+         to-do renamed, and that asks for no notice: {rose}"
     );
-    let apart = with(row("Q:c", "now"), "/item/raisedAt", json!(TEN));
-    let (told, _) = stamped(&book, &[apart, row("Q:other", "now")], 3);
     assert_eq!(
-        (&told[0]["rose"]["why"], told[0]["rose"].get("from")),
-        (&json!("new"), None),
-        "one raised at another time is no renaming of the one that left"
+        told[0]["rose"], first[0]["rose"],
+        "a to-do still told was taken for the one that left"
+    );
+    let other = |key: &str| with(row(key, "now"), "/item/title", json!("Sign out"));
+    let (unspent, _) = stamped(&book, &[beside(), other("Q:c")], 3);
+    let (told, _) = stamped(&book, &[beside(), other("Q:d")], 4);
+    assert_eq!(
+        (&told[1]["rose"], unspent[1]["rose"].get("spent")),
+        (&unspent[1]["rose"], None),
+        "renamed before any surface noticed its rising, it bears that rising still"
+    );
+    let stood = Rose::keeping(None, unwoken());
+    stamped(&stood, &[row("Q:a", "now")], 0);
+    let (told, _) = stamped(&stood, &[row("Q:b", "now")], 1);
+    assert_eq!(
+        (&told[0]["rose"]["why"], &told[0]["rose"]["spent"]),
+        (&json!("renamed"), &json!(true)),
+        "one that stood before the book never rose, so renamed it asks no notice"
     );
 }
 
 #[test]
-fn the_book_is_kept_through_a_start_so_no_row_rises_for_one() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("state/rose.json");
-    let book = Rose::keeping(Some(path.clone()), unwoken());
-    stamped(&book, &[row("Q:stood", "now")], 0);
-    let rows = [row("Q:stood", "now"), row("Q:a", "now"), row("Q:b", "now")];
-    let (told, _) = stamped(&book, &rows, 1);
-    noticed(&book, "Q:a", &told[1]["rose"]["at"]);
-    let (before, _) = stamped(&book, &rows, 2);
-    let started = Rose::keeping(Some(path.clone()), unwoken());
-    let (after, lines) = stamped(&started, &rows, 3_600);
+fn a_to_do_is_no_renaming_of_one_that_differs_or_whose_session_is_not_known() {
+    let book = Rose::keeping(None, unwoken());
+    stamped(&book, &[], 0);
+    let other = |key: &str, pointer: &str, value: Value| with(row(key, "now"), pointer, value);
+    let nameless = json!({"sandbox": "none"});
+    let tellings = [
+        ("the one that leaves", row("Q:a", "now")),
+        (
+            "one raised at another time",
+            other("Q:b", "/item/raisedAt", json!(TEN)),
+        ),
+        (
+            "another session's",
+            other("Q:c", "/item/owner/address", json!("SKIFF2")),
+        ),
+        (
+            "one asking otherwise",
+            other("Q:d", "/item/title", json!("Sign out")),
+        ),
+        (
+            "one that says no time it was raised",
+            other("Q:e", "/item/raisedAt", Value::Null),
+        ),
+        (
+            "one like it, after it",
+            other("Q:f", "/item/raisedAt", Value::Null),
+        ),
+        (
+            "one whose session goes by no address",
+            other("Q:g", "/item/owner", nameless.clone()),
+        ),
+        (
+            "one like it, after it",
+            other("Q:h", "/item/owner", nameless),
+        ),
+    ];
+    for (turn, (which, record)) in (1..).zip(tellings) {
+        let (told, _) = stamped(&book, &[beside(), record], turn);
+        assert_eq!(
+            (&told[1]["rose"]["why"], told[1]["rose"].get("from")),
+            (&json!("new"), None),
+            "{which} was read as the one that left, renamed"
+        );
+    }
+}
+
+#[test]
+fn a_to_do_renamed_under_his_word_or_as_another_comes_back_says_what_happened() {
+    let book = Rose::keeping(None, unwoken());
+    stamped(&book, &[], 0);
+    stamped(&book, &[done(row("Q:a", "done"))], 1);
+    let (told, _) = stamped(&book, &[row("Q:b", "now")], 2);
+    let rose = &told[0]["rose"];
     assert_eq!(
-        (after.clone(), lines),
-        (before.clone(), Vec::new()),
-        "a start of the daemon moved a rising, or the journal was told of a to-do \
-         that was listed before it"
+        (&rose["why"], &rose["from"], rose.get("spent")),
+        (&json!("again"), &json!("to-do:Q:a"), None),
+        "renamed under his done it sheds that done, which is its session saying it \
+         again and no word of his taken back: {rose}"
     );
+    let book = Rose::keeping(None, unwoken());
+    stamped(&book, &[], 0);
+    let (first, _) = stamped(&book, &[row("Q:m", "now")], 1);
+    stamped(&book, &[], 2);
+    let (told, _) = stamped(&book, &[row("Q:l", "now"), row("Q:m", "now")], 3);
     assert_eq!(
         (
-            after[0].get("rose"),
-            &after[1]["rose"]["spent"],
-            &after[2]["rose"]["why"]
+            &told[1]["rose"],
+            &told[0]["rose"]["why"],
+            told[0]["rose"].get("from")
         ),
-        (None, &json!(true), &json!("new")),
-        "the row from before the book bears none still, the spent one is spent, the \
-         third is as it rose"
+        (&first[0]["rose"], &json!("new"), None),
+        "one that left and is told again keeps its rising, and one first told beside \
+         it, alike, is no renaming of it"
     );
-    let other = with(row("Q:c", "now"), "/item/title", json!("Sign out"));
-    let (more, _) = stamped(&started, &[rows[0].clone(), other], 3_601);
+}
+
+#[test]
+fn a_key_another_sayer_takes_is_another_to_do() {
+    let book = Rose::keeping(None, unwoken());
+    stamped(&book, &[], 0);
+    let (first, _) = stamped(&book, &[row("Q:a", "now")], 1);
+    noticed(&book, "Q:a", &first[0]["rose"]["at"]);
+    let (taken, lines) = stamped(&book, &[far(row("Q:a", "now"))], 2);
+    let rose = &taken[0]["rose"];
     assert_eq!(
-        more[1]["rose"]["why"], "new",
-        "after a start, with its book read, one first told rises as any does"
+        (
+            &rose["why"],
+            rose.get("spent"),
+            rose["at"] == first[0]["rose"]["at"],
+            lines.len()
+        ),
+        (&json!("new"), None, false, 1),
+        "a session elsewhere took the folder's key: its to-do is new, bears nothing \
+         of the folder's, and the folder's left: {lines:?}"
     );
-    fs::write(&path, "{\"v\": 1, \"toDos\": [").unwrap();
-    let unread = Rose::keeping(Some(path), unwoken());
-    let (told, lines) = stamped(&unread, &rows, 7_200);
+    noticed(&book, "Q:a", &rose["at"]);
+    let heir = with(
+        far(row("Q:a", "now")),
+        "/item/owner/address",
+        json!("SKIFF2"),
+    );
+    let (kept, _) = stamped(&book, std::slice::from_ref(&heir), 3);
+    let stranger = with(heir, "/item/owner/address", json!("SKIFF3"));
+    let stranger = with(stranger, "/item/title", json!("Sign out"));
+    let (other, _) = stamped(&book, &[stranger], 4);
     assert_eq!(
-        told.iter()
-            .map(|record| record.get("rose"))
-            .collect::<Vec<_>>(),
-        [None, None, None],
-        "a book that can't be read is none: every row stood before it"
+        (
+            &kept[0]["rose"]["spent"],
+            &other[0]["rose"]["why"],
+            other[0]["rose"].get("spent")
+        ),
+        (&json!(true), &json!("new"), None),
+        "said as it was by the session that took its hypha, it is the same to-do; \
+         said by another asking otherwise, it is another's"
     );
-    assert!(
-        lines
-            .iter()
-            .any(|line| line.starts_with("<4>") && line.contains("can't be read")),
-        "and the journal is told so: {lines:?}"
+    let (back, lines) = stamped(&book, &[row("Q:a", "now")], 5);
+    assert_eq!(
+        (&back[0]["rose"]["why"], lines.len()),
+        (&json!("new"), 1),
+        "the folder's, taking the key back, is listed and is new: {lines:?}"
     );
 }
 

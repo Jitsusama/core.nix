@@ -2,7 +2,9 @@
 //! the daemon first kept its book bears no rising, one that comes after
 //! rose new, a rising said noticed is spent, his put-off taken back is
 //! a rising of its own, all of it stands through a start of the daemon,
-//! and the journal is told of each as it is listed and as it leaves.
+//! one made ready by a check, which a start holds until that check
+//! first ends, included, and the journal is told of each as it is
+//! listed and as it leaves.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -42,17 +44,19 @@ fn served(dir: &Path, run: &str) -> Daemon {
 }
 
 /// The quest's file of to-dos holding each of `ids`, every one ready
-/// and the person's to say done.
+/// and the person's to say done, and beside them one that is ready
+/// only once its check has passed.
 fn waiting(dir: &Path, ids: &[&str]) {
-    let items: Vec<Value> = ids
-        .iter()
-        .map(|id| {
-            json!({"id": id, "title": format!("Do {id}"), "ready": true,
-                "raisedAt": "2026-12-18T09:00:00Z",
-                "owner": {"sandbox": "none", "address": "SKIFF1"},
-                "doneWhen": {"by": "person"}})
-        })
-        .collect();
+    let one = |id: &str, ready: bool| {
+        json!({"id": id, "title": format!("Do {id}"), "ready": ready,
+            "raisedAt": "2026-12-18T09:00:00Z",
+            "owner": {"sandbox": "none", "address": "SKIFF1"},
+            "doneWhen": {"by": "person"}})
+    };
+    let mut checked = one("checked", false);
+    checked["readyWhen"] = json!({"check": "true"});
+    let mut items: Vec<Value> = ids.iter().map(|id| one(id, true)).collect();
+    items.push(checked);
     written(
         &dir.join("waiting/QEST-10.json"),
         &json!({"v": 2, "quest": "QEST-10", "items": items}).to_string(),
@@ -98,6 +102,18 @@ fn asked(client: &mut Client, held: &mut BTreeMap<String, Value>, ask: &Value) -
 
 const STOOD: &str = "to-do:QEST-10:stood";
 const CAME: &str = "to-do:QEST-10:came";
+const CHECKED: &str = "to-do:QEST-10:checked";
+
+/// The rising the to-do a check makes ready bears once it is under
+/// now, as `held` comes to be told it.
+fn checked(client: &mut Client, held: &mut BTreeMap<String, Value>) -> Value {
+    let ready = |held: &BTreeMap<String, Value>| {
+        held.get(CHECKED)
+            .is_some_and(|record| record["state"] == "now")
+    };
+    told(client, held, ready);
+    held[CHECKED]["rose"].clone()
+}
 
 #[test]
 fn a_to_dos_record_says_why_it_rose_through_a_notice_a_put_off_and_a_start() {
@@ -158,6 +174,13 @@ fn a_to_dos_record_says_why_it_rose_through_a_notice_a_put_off_and_a_start() {
         "changed",
         "the first rising's token is refused of the second"
     );
+    let passed = checked(&mut client, &mut held);
+    let seen = json!({"ask": "noticed", "item": "QEST-10:checked", "at": passed["at"]});
+    asked(&mut client, &mut held, &seen);
+    told(&mut client, &mut held, |held| {
+        held[CHECKED]["rose"]["spent"] == true
+    });
+    let passed = held[CHECKED]["rose"].clone();
     drop(client);
     drop(daemon);
     let daemon = served(&dir, "second");
@@ -167,11 +190,19 @@ fn a_to_dos_record_says_why_it_rose_through_a_notice_a_put_off_and_a_start() {
         (&again, None),
         "a start of the daemon is no rising: each row says what it said before it"
     );
+    assert_eq!(
+        checked(&mut client, &mut held),
+        passed,
+        "held by a start until its check first ended, the row that check makes \
+         ready rose anew, or its notice was unspent"
+    );
     waiting(&dir, &["stood"]);
     told(&mut client, &mut held, |held| !held.contains_key(CAME));
     assert_eq!(
         journal(&dir),
         [
+            "the to-do checked of QEST-10, said by the session SKIFF1 on this machine, \
+             is listed",
             "the to-do stood of QEST-10, said by the session SKIFF1 on this machine, \
              is listed",
             "the to-do came of QEST-10, said by the session SKIFF1 on this machine, \

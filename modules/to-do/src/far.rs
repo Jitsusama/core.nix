@@ -79,7 +79,7 @@ pub mod read;
 // How the journal names a to-do and its session, and how a book is
 // read and written whole, for the book of risings too (rose.rs), so
 // one reader counts the folder's lines with these.
-pub(crate) use kept::{session, text_of, to_do, written};
+pub(crate) use kept::{FILE_MOST, NAMELESS, session, text_of, to_do, written};
 
 /// What an item says as a waiting file's item does, each laid as
 /// [`worded`] holds it; nothing else it says is read. `said` counts how often its session

@@ -357,13 +357,15 @@ finds unspent and remembers nothing. A rising is a to-do coming to
 - `why`: one word of the table below.
 - `changed`: with `changed` alone, what of its ask reads otherwise,
   among `title`, `steps`, `at`, `deadline` and `done`.
-- `from`: with `renamed` alone, the record key it was told under.
-- `spent`: true once a surface said the rising noticed, absent before.
+- `from`: the record key it was told under before: with `renamed`,
+  and with `again` where it was renamed under his word.
+- `spent`: true once a surface said the rising noticed, and on every
+  `renamed`; absent otherwise.
 
 | `why`        | The to-do                                             |
 | ------------ | ----------------------------------------------------- |
 | `new`        | is first told, or first ready after its owner held it |
-| `again`      | is said again after his done or his put-off on it     |
+| `again`      | is said again after it was done or he put it off      |
 | `changed`    | asks otherwise than under his done or his put-off     |
 | `renamed`    | is one told before, under another id; the same to-do  |
 | `ready`      | stood under now before, and is ready again            |
@@ -372,13 +374,27 @@ finds unspent and remembers nothing. A rising is a to-do coming to
 | `turnedBack` | had his done turned back by its session               |
 
 `again` is a folder's to-do raised anew (another `raisedAt`) after his
-done or his put-off, or a far one said again after its session took his
-done or raised at another time after his put-off. `back` is also a far
-to-do whose put-off the daemon holds no longer, as after a start, while
-it is raised when it was and asks the same: a surface that keeps that
-put-off gives it anew. `rose` does not move while the row stays under
-now, whatever else its record comes to say, but for a done first turned
-back on a row already there, which is a rising of its own.
+done, his put-off or a done the daemon found, a far one said again
+after its session took his done or raised at another time after his
+put-off, and one renamed under his done or his put-off, which sheds
+his word with its key: its session said it again, and `from` names
+the key it had. `back` is also a far to-do whose put-off the daemon
+holds no longer, as after a start, while it is raised when it was and
+asks the same: a surface that keeps that put-off gives it anew.
+`turnedBack` is said as its session turns a done back, each time, and
+never for the mark of an earlier turning that still stands on the
+record. `rose` does not move while the row stays under now, whatever
+else its record comes to say, but for a done turned back on a row
+already there, which is a rising of its own.
+
+A to-do renamed, one the same session says under another id, raised
+when the one that left was and asking the same, is the same to-do. It
+keeps a rising no surface noticed yet, as it was, so no notice is lost
+to a rename; with a rising noticed, or none, it says `renamed`, spent.
+A key another session takes is the same to-do only where it is raised
+when it was and asks the same, as a session that took up its hypha
+says it; otherwise, and where a session elsewhere takes a key of the
+folder's or the folder one of theirs, it is another, and rises `new`.
 
 `{"ask": "noticed", "item", "at"}` is a surface's word that it noticed
 the rising `at` of the to-do `item`, by a notice it gave or one it
@@ -390,10 +406,25 @@ another rising by now, or none: the surface reads the record again.
 What else the ask says, as `of` and `said`, is not read.
 
 The book is each to-do as it was last told, kept in the file `--rose`
-names and read as the daemon starts, so a start is no rising and
-spends no notice; without the flag it stands in memory alone. A to-do
+names and read as the daemon starts, so a row that stood under now as
+the daemon stopped rises for no start, and no notice is spent by one;
+without the flag it stands in memory alone. A start tells some rows
+otherwise for a while: one made ready by a check is held until that
+check first ends, and a done owed its session is late only a minute
+after. So a row the book has under now, told after a start as not
+there yet with nothing of its ask or his word moved, stays in the book
+as it was until it is told under now again, or told otherwise. A to-do
 told no longer is kept, 512 of them at the most, so one that comes back
 raised when it was and asking the same keeps the rising it had.
+
+The file is this account's alone, and nothing read back from it is
+taken on trust: one cut short, of another version, or holding an entry
+the daemon would not write (a name that would end a line of the
+journal's, a `why` that is none of the eight) is no book, and the
+journal is told so once. A book that can't be written stands in
+memory, is tried again at each telling, and the journal is told once
+as it fails and once as it is written again; one past the 8 MiB a
+start reads back is not written.
 
 The journal is told of each to-do of the folder's as it is listed and
 as it leaves, in the words a far one's lines open and close with
@@ -412,12 +443,23 @@ What it does not do:
 - It brings no row back and keeps none away: his word and the to-do's
   own saying do that. It only names why.
 - A to-do that stood as the daemon first kept a book, or as it starts
-  with a book it can't read, bears no `rose` until it next rises.
-- A to-do renamed while its rising was unspent bears that rising no
-  longer, and `renamed` asks for no notice. One is read as renamed
-  where the same session says it, raised when the one that left was
-  and asking the same; two to-dos alike in all of that are one to it.
-- A to-do that is listed and leaves between two tellings is never said.
+  with a book it can't read, bears no `rose` until it next rises. One
+  a check makes ready is held as such a daemon starts, so it rises
+  `new` as that check first passes, once.
+- A start does raise each far to-do he put off, as `back`, unspent:
+  the daemon keeps that put-off in memory alone and can't tell a start
+  from his taking it back. The surface that keeps it gives it anew.
+- The book is believed whatever its age: after a spell unwritable, or
+  a switch back to a generation from before the book and forward
+  again, each to-do that came meanwhile rises `new` at the start, and
+  a rising noticed since the file's last write is unspent again.
+  Removing the file first makes every row stand quiet.
+- Two to-dos of one session alike in when they were raised and what
+  they ask, one leaving as the other is first told, are one renamed to
+  it. A session that goes by no address has none read as renamed.
+- A to-do that is listed and leaves between two tellings is never
+  said, and a file of the folder's that can't be read for one telling
+  has each of its to-dos said to leave and to be listed again.
 
 ## Retries
 
