@@ -17,8 +17,8 @@ import { toldTheirs } from "../../../lib/mesh/remains.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import {
 	agreed,
-	dir,
 	node,
+	dir as nodeFolder,
 	useStandInNode,
 } from "../../support/worker-node.ts";
 import {
@@ -72,7 +72,7 @@ async function ending(started: object, log: readonly unknown[] = []) {
 			? [JSON.stringify({ Ok: { StartedOwn: started } })]
 			: mesh(asked, on);
 	});
-	const socket = join(dir, "worker.sock");
+	const socket = join(nodeFolder, "worker.sock");
 	const quits: number[] = [];
 	const made = await startSession({
 		...noNode(),
