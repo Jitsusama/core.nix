@@ -184,6 +184,68 @@ describe("an entry of a scratch a session left", () => {
 		);
 	});
 
+	it("that is a link is asked after as a file is, and what it names is never entered", async () => {
+		const at = await machineThatListed();
+		const apart = folder(made, "apart");
+		disk.writeFileSync(join(apart, "theirs.txt"), "another's\n");
+		const { scratch, from } = await left(at);
+		disk.symlinkSync(apart, join(scratch, "since"));
+
+		const { lines } = await asked(at, from);
+
+		expect(stayed(lines, scratch)).toEqual({ since: `"since" ${ONLY}` });
+		expect(standing(scratch)).toEqual(["handover", "since", "tmp"]);
+		expect(disk.readdirSync(apart)).toEqual(["theirs.txt"]);
+	});
+
+	it("that was a link when it was packed keeps the whole scratch, since no link goes with a carry", async () => {
+		const at = await machineThatListed();
+		const apart = folder(made, "apart");
+		disk.writeFileSync(join(apart, "theirs.txt"), "another's\n");
+		const { scratch, from } = await left(at, A, (top) => {
+			disk.symlinkSync(apart, join(top, "went"));
+		});
+
+		const { lines } = await asked(at, from);
+
+		expect(stayed(lines, scratch)).toEqual({
+			"": `This carry's done file says "went" stayed here and is needed, so this machine holds the only copy of it.`,
+		});
+		expect(standing(scratch)).toContain("notes.md");
+		expect(disk.readdirSync(apart)).toEqual(["theirs.txt"]);
+	});
+
+	it("goes by its own name alone, whatever path past the scratch the done file says stayed", async () => {
+		const at = await machineThatListed();
+		const other = join(at.root, "QEST-20261116-OTHER");
+		disk.mkdirSync(join(other, "node_modules"), { recursive: true });
+		disk.writeFileSync(join(other, "node_modules", "i.js"), "theirs");
+		const { scratch, from } = await left(at);
+		doneAnew(from, (done) => {
+			const scratch = done.scratch as { stayed: object[] };
+			const forged = ["../QEST-20261116-OTHER/node_modules/", "..", "/etc/"];
+			const stayed = forged.map((path) => ({
+				path,
+				why: "build output",
+				needed: false,
+			}));
+			return {
+				...done,
+				scratch: { ...scratch, stayed: [...scratch.stayed, ...stayed] },
+			};
+		});
+
+		const { lines } = await asked(at, from);
+
+		expect(stayed(lines, scratch)).toEqual({});
+		expect(standing(scratch)).toEqual(["handover", "tmp"]);
+		expect(
+			disk.existsSync(join(at.root, "QEST-20261116-FIRST")),
+			"the scratch beside it",
+		).toBe(true);
+		expect(disk.readdirSync(join(other, "node_modules"))).toEqual(["i.js"]);
+	});
+
 	it("stays where the done file calls made again what this machine's rules don't, by its name or by what it is", async () => {
 		const at = await machineThatListed();
 		const { scratch, from } = await left(at, A, (top) => {

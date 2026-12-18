@@ -214,6 +214,12 @@ describe("the files a landing says it left unlaid", () => {
 		["says none", { laid: true }],
 		["names one by no path", { stayed: [{ why: "newer here" }] }],
 		["names one by nothing but slashes", { stayed: [{ path: "//" }] }],
+		["names the scratch's own folder", { stayed: [{ path: "./" }] }],
+		["names one from the disk's top", { stayed: [{ path: "/etc/motd" }] }],
+		["names one by a step up", { stayed: [{ path: "runs/../labs/a" }] }],
+		["names one by a step out", { stayed: [{ path: "../other/a.txt" }] }],
+		["names one by a step nowhere", { stayed: [{ path: "runs/./a" }] }],
+		["names one by an empty step", { stayed: [{ path: "runs//a" }] }],
 	])("are not to be placed where the word %s", (_what, scratch) => {
 		expect(unlaidIn(scratch)).toBeUndefined();
 	});
