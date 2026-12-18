@@ -246,6 +246,45 @@ mod woken {
             "a handover not yet made is no watch refused: {said:?}"
         );
     }
+
+    // The kernel tells of a file's close only as the last to hold the
+    // file lets go, and a program started beside the file's writer
+    // holds it until it begins. So word of a done file's close may
+    // come once the file has landed, a watch is laid on its handover
+    // and the carry has read it: it is held open here until then, in
+    // such a program's place. The look that word ends finds nothing
+    // new.
+    #[test]
+    fn a_close_told_to_a_watch_laid_since_ends_a_look_that_finds_nothing_new() {
+        let (_dir, at, mut hands) = hands_at("QEST-20261218-WOKEN5");
+        fs::remove_dir(&at).expect("no handover yet");
+        look(&mut hands);
+        fs::create_dir(&at).expect("the handover made");
+        carries(&at, "s-held");
+        let held = fs::OpenOptions::new()
+            .append(true)
+            .open(at.join("s-held.done.json"))
+            .expect("the done file held open");
+        look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Slept, Woke::Laid],
+            "the watch is laid with the done file landed and still held"
+        );
+        assert_eq!(carried(&mut hands), ["s-held"], "and the carry reads it");
+        drop(held);
+        let ended = looks_until_landed(&mut hands);
+        assert_eq!(
+            ended.last(),
+            Some(&Woke::Landed),
+            "word of its close reaches the watch laid since, and ends a look: {ended:?}"
+        );
+        assert_eq!(
+            carried(&mut hands),
+            ["s-held"],
+            "and that look finds nothing new"
+        );
+    }
 }
 
 // The second council on the wait for done files (000002 of 8
