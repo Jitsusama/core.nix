@@ -513,8 +513,16 @@ list unread. Git must still join the two, and the result
 names each path passed so on a line opening `by-rules `.
 
 A path both moved is passed over too where main's second list,
-`scripts/both-moved-by-tests.txt`, names it: a file among the tests
-that a test loads by an import, a helper or a test itself. The list
+`scripts/both-moved-by-tests.txt`, names it: a file that a test
+loads by an import, which is a helper or a test itself among the
+tests, and a `.ts` file of the source's two folders, `extensions/`
+and `lib/`. The source stands there by a ruling the list's header
+tells, and what it gives up is a fault only a host's test or the
+browser's would find by reaching the file without importing it, as
+one that starts pi does: a merged run runs neither, so the next
+whole run on main finds it, and the header says what follows the
+first such red. The package's scripts and the source's other
+modules stay out, being run by their paths. The list
 is read as the first is, and gives nothing a path the first names
 or one under `tests/package`. Once the rules have passed, the run
 runs over the join every test that reaches such a path, and the path
@@ -532,8 +540,8 @@ one of the browser's lane, or one named `.test.` under an ending
 neither lane takes), and where both took every such path
 away. Each of those leaves no line, and the
 head is gated again at a join, as it is at any other path both
-moved, where the run ends 96. So a helper that a host's test
-reaches never passes this way. Where the tests passed, the line
+moved, where the run ends 96. So a helper or a file of the source
+that a host's test imports never passes this way. Where the tests passed, the line
 holds one more before its last, `tests N rc=0`, N being the test
 files that passed, and a gate that reads the line asks it wherever
 a path both moved is the tests': a run that ran none lets no such

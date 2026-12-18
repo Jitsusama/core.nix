@@ -8,12 +8,14 @@
 //!
 //! It asks the owners on a pace rather than following them: three of the
 //! four have no feed of their own yet, and together they answer in well
-//! under a second, so a pace costs little and keeps one way of reading.
+//! under a second, so a pace keeps one way of reading. The pace is a
+//! short one only while someone looks (pace.rs).
+
+mod pace;
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::thread;
-use std::time::Duration;
+use std::time::SystemTime;
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
@@ -32,19 +34,11 @@ const DOMAIN: Domain = Domain {
     named_only: &[],
 };
 
-/// How often the owners are asked. The four together answer in about a
-/// tenth of a second, and a machine's state moves on the order of tens of
-/// seconds, so this keeps a page within a breath of now for little. The
-/// journal, asked for the firmware's error records in one to two seconds,
-/// is asked once a boot, again only when it couldn't be read, and only for
-/// a day after the boot (power.rs).
-const PACE: Duration = Duration::from_secs(15);
-
 /// The flags its unit may hand it.
 const FLAGS: [&str; 1] = ["--socket"];
 
-/// Holds the system's record, read again each pace, for as long as it
-/// runs.
+/// Holds the system's record, read again as its paces say, for as long
+/// as it runs.
 pub fn run(args: &[String]) -> Result<(), Failure> {
     let socket = socket(args)?;
     let shared = Shared::new(DOMAIN, Box::new(|_| None));
@@ -54,11 +48,10 @@ pub fn run(args: &[String]) -> Result<(), Failure> {
             .because(why.to_string())
     })?;
     serve::accept(Arc::clone(&shared), listener);
-    loop {
+    pace::follow(&shared, &pace::Paces::OURS, SystemTime::now, || {
         let (system, notes) = crate::read();
-        shared.change(system.records(), sources(&system, &notes));
-        thread::sleep(PACE);
-    }
+        (system.records(), sources(&system, &notes))
+    })
 }
 
 /// Where it serves: systemd's socket when it hands one, else the one
@@ -154,6 +147,16 @@ mod tests {
             assert!(
                 DOMAIN.kinds.contains(&kind.as_str()),
                 "a {kind} record is of a kind no client may watch"
+            );
+        }
+    }
+
+    #[test]
+    fn a_view_is_known_by_kinds_its_clients_may_watch() {
+        for kind in pace::VIEWED {
+            assert!(
+                DOMAIN.kinds.contains(&kind),
+                "no client may watch a {kind}, so no view would ever be seen by it"
             );
         }
     }

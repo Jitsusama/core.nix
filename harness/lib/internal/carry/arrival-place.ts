@@ -9,12 +9,14 @@
  *
  * - the work broker's trees, as a tree of its own directly within them,
  *   under a name no dot hides;
- * - a folder under home's `src` or `world`, where checkouts lie, that no
- *   dot hides at any part and that lies inside no other checkout.
+ * - a folder under home's `src`, or under the folder a place's trees
+ *   are reached through from a home where its config tells one
+ *   ({@link checkoutRoots}), where checkouts lie, that no dot hides at
+ *   any part and that lies inside no other checkout.
  *
- * A room's home has no such folders of its own: its `src` and
- * `world/trees` are links to the room's own folders, which every
- * session seated there shares, so a place under them leads out of home.
+ * A room's home has no such folders of its own: its `src` and the link
+ * to its trees lead to the room's own folders, which every session
+ * seated there shares, so a place under them leads out of home.
  * An arrival on a room, which names the trees folder its sessions
  * share, takes a third place there, and makes the tree itself
  * ([`room-tree.ts`](room-tree.ts)), never writing into one that stands:
@@ -38,10 +40,21 @@
 
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { type RoomLayout, roomLayout } from "../room/layout.ts";
 import { MARK, markedFor, markRefused } from "./tree-mark.ts";
 
-/** The folders under home that checkouts lie in, where a person works. */
-const CHECKOUT_ROOTS: readonly string[] = ["src", "world"];
+/** What of a place's layout says how its trees are reached from a home. */
+type Reached = Pick<RoomLayout, "link">;
+
+/**
+ * The folders under home that checkouts lie in, where a person works:
+ * this package's own, and the one a place's trees are reached through
+ * from a home, where its config tells one (`../workplace/room.ts`).
+ */
+export function checkoutRoots(layout: Reached = roomLayout()): string[] {
+	const [through] = layout.link ?? [];
+	return through === undefined ? ["src"] : ["src", through];
+}
 
 /** The folders under home a room takes a tree in: none, as its links leave it. */
 export const ROOM_CHECKOUT_ROOTS: readonly string[] = [];
@@ -49,22 +62,36 @@ export const ROOM_CHECKOUT_ROOTS: readonly string[] = [];
 /** The name a tree takes inside its folder in a room's shared trees. */
 export const ROOM_TREE = "src";
 
-/** The link under a room's home that leads into the trees its sessions share. */
-export const ROOM_TREES_LINK: readonly string[] = ["world", "trees"];
+/**
+ * The link under a room's home that leads into the trees its sessions
+ * share, as its parts from home; nothing where the place's config
+ * tells none, and no tree is then reached so.
+ */
+export function roomTreesLink(
+	layout: Reached = roomLayout(),
+): readonly string[] | undefined {
+	return layout.link;
+}
 
 /**
  * Whether `named`, a place as a done file names it under home
- * (`~/world/trees/app/src`), is one a room's shared trees take by its
- * name alone: a room's home reaches those trees through its
- * `world/trees`, and takes a tree there by its name or as its `src`,
- * under a name no dot hides. What stands there on the room, which may
- * still refuse it, can't be seen from the machine a carry leaves.
+ * (`~/LINK/app/src`), is one a room's shared trees take by its name
+ * alone: a room's home reaches those trees through the link its
+ * place's config tells, and takes a tree there by its name or as its
+ * `src`, under a name no dot hides. What stands there on the room,
+ * which may still refuse it, can't be seen from the machine a carry
+ * leaves. A place that tells no link shares none so.
  */
-export function roomSharesPlace(named: string): boolean {
+export function roomSharesPlace(
+	named: string,
+	layout: Reached = roomLayout(),
+): boolean {
+	const link = roomTreesLink(layout);
+	if (link === undefined) return false;
 	const [home, ...parts] = named.split("/");
 	if (home !== "~") return false;
-	if (!ROOM_TREES_LINK.every((part, at) => parts[at] === part)) return false;
-	const [name, part, ...deeper] = parts.slice(ROOM_TREES_LINK.length);
+	if (!link.every((part, at) => parts[at] === part)) return false;
+	const [name, part, ...deeper] = parts.slice(link.length);
 	if (name === undefined || name === "" || hidden(name)) return false;
 	return part === undefined || (part === ROOM_TREE && deeper.length === 0);
 }
@@ -93,7 +120,7 @@ export function placeRefused(
 	path: string,
 	home: string,
 	trees: string,
-	roots: readonly string[] = CHECKOUT_ROOTS,
+	roots: readonly string[] = checkoutRoots(),
 	room?: string,
 ): string | undefined {
 	const judged = placeJudged(path, home, trees, roots, room);
@@ -125,7 +152,7 @@ export function placeJudged(
 	path: string,
 	home: string,
 	trees: string,
-	roots: readonly string[] = CHECKOUT_ROOTS,
+	roots: readonly string[] = checkoutRoots(),
 	room?: string,
 	hypha?: string,
 ): Judged {

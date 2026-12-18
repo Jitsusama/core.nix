@@ -539,9 +539,9 @@ describe("git that pi runs outside the sandbox", () => {
 	// doesn't guard, while ~/src/REPO is its door (WCJQSG, 2 December).
 	it("opens a refusal with the checkout of the same name under ~/src", async () => {
 		const door = repository("src/mycelium");
-		const seat = repository("world/src/mycelium");
+		const seat = repository("wharf/src/mycelium");
 		const seatTree = await tree(seat, "t");
-		const lone = repository("world/src/lone");
+		const lone = repository("wharf/src/lone");
 		const fenced = rules({ fenced: true });
 		const opens = `Cut it from ~/src/mycelium, if it's the same repository: \`work tree\` with checkout ${door}. `;
 
