@@ -163,7 +163,7 @@ fn under_five_turns_only_the_count_is_said() {
         "the watch leaves the median and the 95th out under five turns, and so does the row"
     );
     assert_eq!(
-        (fact(over, "Median"), fact(over, "95th Percentile")),
+        (fact(over, "Median"), fact(over, "Ninety-Fifth Percentile")),
         (None, None),
         "and its drawer says neither"
     );
@@ -178,7 +178,7 @@ fn under_five_turns_only_the_count_is_said() {
         (
             side(over),
             fact(over, "Median"),
-            fact(over, "95th Percentile")
+            fact(over, "Ninety-Fifth Percentile")
         ),
         (vec!["9 since {time}"], None, None),
         "a 95th of nothing is a plan's nought and no amount, so only the count is said"
@@ -352,6 +352,7 @@ fn a_shared_screen_shows_no_amount_and_keeps_the_rest() {
         "under a cent",
         "about",
         "95th",
+        "Percentile",
         "Median",
         "Amount",
         "add up",

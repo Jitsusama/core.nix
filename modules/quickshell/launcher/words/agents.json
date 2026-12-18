@@ -894,7 +894,7 @@
     { "id": "agents:spend:turns:cache-read", "in": "agents:spend:turns", "name": "Read From Cache" },
     { "id": "agents:spend:turns:cache-written", "in": "agents:spend:turns", "name": "Written To Cache" },
     { "id": "agents:spend:turns:median", "in": "agents:spend:turns", "name": "Median" },
-    { "id": "agents:spend:turns:p95", "in": "agents:spend:turns", "name": "95th Percentile" },
+    { "id": "agents:spend:turns:p95", "in": "agents:spend:turns", "name": "Ninety-Fifth Percentile" },
     { "id": "agents:spend:turns:estimate", "in": "agents:spend:turns", "name": "Estimate" },
     {
       "id": "agents:spend:rent",

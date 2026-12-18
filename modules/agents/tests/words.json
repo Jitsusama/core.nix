@@ -1026,7 +1026,7 @@
     {
       "id": "agents:spend:turns:p95",
       "in": "agents:spend:turns",
-      "name": "95th Percentile"
+      "name": "Ninety-Fifth Percentile"
     },
     {
       "id": "agents:spend:turns:estimate",
