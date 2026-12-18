@@ -2062,7 +2062,9 @@ boot_said() {
     fi
     boot_by=gcloud
   fi
-  boot_word=$(timeout -k 2 "${within}" gcloud compute instances get-guest-attributes "${name}" \
+  # By the gcloud above, which names the account it acts as and is
+  # bounded by `within`, this one's.
+  boot_word=$(gcloud compute instances get-guest-attributes "${name}" \
     --project="${project}" --zone="${zone}" --query-path=room/boot \
     --format='value(value)' 2>/dev/null) || boot_word=
   boot_shaped
@@ -3683,8 +3685,9 @@ stop_place() {
 # written down too: a node that dialled at the cloud's word met an
 # sshd that greeted it and then said nothing for 74 s as the boot went
 # on (0KURZN, 18 December). A VM that said no such word before the
-# start, as one whose disk holds an older image, is said started at the
-# cloud's word, as before, and `stops` says so; one stopped, released
+# start, as one whose disk holds an older image, or whose word is the
+# one the last start's wait went past, is said started at the cloud's
+# word, as before, and `stops` says so; one stopped, released
 # or started again while its boot is waited for stops waiting and isn't
 # said started at all. The system it
 # comes back on is read by `system`, once its node answers, not here.
@@ -3709,7 +3712,7 @@ stop_place() {
 # read 137 place folders.
 start_place() {
   local name=${1:-} dir zone at said asker kept as answer status lasting lock mark now fold failed ended reading begun
-  local asks=() was answered mine
+  local asks=() was answered mine unanswered
   local asked=${EPOCHREALTIME} heard went=no
   said=$(asker_said)
   dir=$(made "${name}")
@@ -3769,12 +3772,20 @@ start_place() {
   # then the boot isn't waited for: any word read after could be the
   # boot before's, and a VM that never says one would hold every start
   # to the end of its wait.
+  # A VM whose boot said nothing within the last start's wait, the
+  # word still the one that start waited past, isn't waited for again
+  # either: a boot that never says one, as one rolled back to a system
+  # from before the word, would hold every start to the end of its wait.
   if boot_word=$(api_boot_kept "${name}"); then
     boot_shaped
   else
+    # The API read the VM and failed the word beside it, so the read
+    # here goes by gcloud alone rather than asking the API again.
+    [[ "${api_of}" != "${name}" ]] || boot_by=gcloud
     boot_said "${name}" "${zone}"
   fi
   was=${boot_word}
+  unanswered=$(cat "${dir}/boot-unanswered" 2>/dev/null) || unanswered=
   fold=${name#"${prefix}"}
   hold_places "${now}"
   # The kept list may say a VM stopped since runs still, so no refusal
@@ -3889,19 +3900,24 @@ start_place() {
   if [[ -n "${failed}" ]]; then
     :
   elif [[ -z "${was}" ]]; then
-    printf '%s %s %s boot not waited for, it said no word before the start%s\n' "${at}" \
-      "${name}" "${asker}" "${as}" >>"${stops}"
+    printf '%s %s %s boot not waited for, no word of it was read before the start%s\n' \
+      "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
+  elif [[ "${was}" = "${unanswered}" ]]; then
+    printf '%s %s %s boot not waited for, its word is unchanged since a boot that said none%s\n' \
+      "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
   elif answered=$(boot_answers "${name}" "${zone}" "${was}" "${asked}" "${dir}" "${mine}"); then
+    rm -f "${dir}/boot-unanswered"
     printf '%s %s %s boot answered %s s after the start was asked%s\n' "${at}" "${name}" \
       "${asker}" "${answered}" "${as}" >>"${stops}"
   elif (($? == 1)); then
-    printf '%s %s %s boot said nothing within %s s of the start being asked%s\n' "${at}" \
+    printf '%s\n' "${was}" >"${dir}/boot-unanswered" 2>/dev/null || true
+    printf '%s %s %s boot said no new word within %s s of the start being asked%s\n' "${at}" \
       "${name}" "${asker}" "${boot_within}" "${as}" >>"${stops}"
   fi
   # A stop, a release or another start asked while the boot was waited
   # for has said its own word to the node by now, and this start said
   # after it would have the node dial a VM that is stopped, gone or
-  # booting again. A stop asked between this and the word below can
+  # booting again. A stop that ends between this and the word below can
   # still be heard first: nothing here holds a stop off while the node
   # is told, as nothing did before the wait.
   if start_overtaken "${dir}" "${mine}"; then

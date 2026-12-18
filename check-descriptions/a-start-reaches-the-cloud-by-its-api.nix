@@ -4,8 +4,9 @@
   boot's word read by three GETs, the start asked by one POST and its operation waited out, each
   guard held on what the API said, how long after the ask the cloud heard written in `stops`, the
   start said to its node only once the boot says a word other than the one read before it, or its
-  bound is past, which `stops` says, at once where it said none before, the word read of gcloud
-  where the API answers all but it, a read that hangs cut off at its bound, and nothing said by a
+  bound is past, which `stops` says, at once where none was read before or the word is the one
+  the last start's wait went past, the word read of gcloud alone where the API fails it, a read
+  that hangs cut off at its bound, and nothing said by a
   start a stop, or a stop and another start, overtook as it waited, and a stop's label laid
   before its stop is asked; where no token is said, or the API answers a read, an ask or the wait
   on one with anything but what it asked for, the verb goes by gcloud as it stood and says why in

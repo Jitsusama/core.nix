@@ -899,6 +899,9 @@ start)
   printf '%s\n' "$((boots + 1))" >"${CLOUD}-beside/${name}.boots"
   : >"${CLOUD}-beside/${name}.boot-reads"
   printf '%s\n' "${BOOT_LATE:-0}" >"${CLOUD}-beside/${name}.boot-late"
+  # A boot not late says its word as it starts, read or not.
+  [[ "${BOOT_LATE:-0}" != 0 ]] ||
+    printf '%s\n' "$((boots + 1))" >"${CLOUD}-beside/${name}.boot-said"
   if [[ -n "${START_CROSSES_A_SECOND:-}" ]]; then
     asked=$(date +%s)
     until answered=$(date +%s) && ((answered > asked)); do

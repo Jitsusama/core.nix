@@ -23,9 +23,10 @@
 # - A start is said, to its node and in `stops`, only once the VM's
 #   boot says another word than the one read before the start, read
 #   again until it does; a boot that says none within its bound still
-#   has its start said, and `stops` says the boot said nothing. A VM
-#   that said no word before is not waited for, the word is read of
-#   gcloud where the API answers all but it, and a start a stop
+#   has its start said, and `stops` says the boot said no new word. A
+#   VM whose word wasn't read before, or is unchanged since a boot that
+#   said none, is not waited for, the word is read of gcloud alone once
+#   the API fails it, a read that hangs is cut off, and a start a stop
 #   overtook as it waited says nothing after the stop.
 # - An answer said on many lines is read as one said on one.
 # - Each guard holds on what the API said: a VM running, one made again
@@ -264,8 +265,23 @@ BOOT_LATE=99 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
 held=$(($(date +%s) - began))
 ((held < 20)) || fail "its start held ${held} s for a boot that said nothing, past its bound"
 (($(boot_reads) >= 3)) || fail "its start read the boot's word only $(boot_reads) times in its bound"
-[[ "$(wrote | tail -n 2)" = "${place} ${owner} boot said nothing within 8 s of the start being asked
+silent="boot said no new word within 8 s of the start being asked"
+[[ "$(wrote | tail -n 2)" = "${place} ${owner} ${silent}
 ${place} ${owner} started" ]] || fail "its start whose boot said nothing wrote: $(wrote)"
+
+# Its next start, the word still the one that wait went past, isn't
+# waited for, as a VM rolled back to a system from before the word
+# would hold every start to the bound.
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
+  fail "it didn't stop ${place} after a silent boot"
+afresh
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
+  fail "it didn't start ${place} after a silent boot"
+[[ "$(boot_reads)" = 1 ]] ||
+  fail "its start after a silent boot read the word $(boot_reads) times, not once before the start"
+unchanged="boot not waited for, its word is unchanged since a boot that said none"
+[[ "$(wrote | tail -n 2)" = "${place} ${owner} ${unchanged}
+${place} ${owner} started" ]] || fail "its start after a silent boot wrote: $(wrote)"
 
 # A VM that said no boot's word before the start, as one whose disk
 # holds an image from before the word, isn't waited for: no word read
@@ -278,11 +294,13 @@ BOOT_UNSAID=1 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
   fail "it didn't start ${place}, whose boot says no word"
 [[ "$(boot_reads)" = 1 ]] ||
   fail "its start read the boot's word $(boot_reads) times, not once before the start alone"
-[[ "$(wrote | tail -n 2)" = "${place} ${owner} boot not waited for, it said no word before the start
+unread="boot not waited for, no word of it was read before the start"
+[[ "$(wrote | tail -n 2)" = "${place} ${owner} ${unread}
 ${place} ${owner} started" ]] || fail "its start whose boot says no word wrote: $(wrote)"
 
 # Where the API answers the VM and its disk but not the boot's word,
-# the word is read of gcloud, before the start and after it.
+# the word is read of gcloud, before the start and after it, and the
+# API isn't asked it again.
 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
   fail "it didn't stop ${place} before a lost word"
 afresh
@@ -293,6 +311,8 @@ API_UNAVAILABLE='/getGuestAttributes$' BOOT_LATE=1 MYCELIUM_ASKER=${owner} \
   fail "it asked gcloud for the start where the API answered all but the boot's word"
 (($(grep -c "^compute	instances	get-guest-attributes	${place}	" "${ASKED}") >= 3)) ||
   fail "its start didn't read the boot's word of gcloud before the start and until a new one"
+[[ "$(grep -c "^curl	GET	.*/getGuestAttributes?" "${ASKED}")" = 1 ]] ||
+  fail "its start asked the API for the boot's word again after it failed: $(kinds)"
 lost=$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /' | tail -n 2)
 [[ "${lost}" = "${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start whose boot's word the API lost wrote: $(wrote)"
@@ -308,7 +328,7 @@ API_UNAVAILABLE='/getGuestAttributes$' BOOT_HANGS=1 MYCELIUM_ASKER=${owner} \
   fail "it didn't start ${place} whose boot's word hung"
 held=$(($(date +%s) - began))
 ((held < 20)) || fail "its start held ${held} s for reads of the word that hung, past their bound"
-[[ "$(wrote | tail -n 2)" = "${place} ${owner} boot said nothing within 8 s of the start being asked
+[[ "$(wrote | tail -n 2)" = "${place} ${owner} ${silent}
 ${place} ${owner} started" ]] || fail "its start whose boot's word hung wrote: $(wrote)"
 
 # A stop, or a stop and another start, asked while the boot is waited
