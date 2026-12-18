@@ -34,7 +34,8 @@ const SAY_PARAMETERS = Type.Object({
 	),
 	change: Type.Optional(
 		Type.String({
-			description: "The hosted change. Omit to speak on the attached change.",
+			description:
+				"The hosted change: URL, short form, or a number alone where the session stands in its checkout. Omit to speak on the attached change.",
 		}),
 	),
 	thread: Type.Optional(

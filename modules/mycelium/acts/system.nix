@@ -267,12 +267,24 @@ in
                   line. What counts is a line this machine's own node
                   saw: one sent from a surface it proves, or one a
                   session's own pi said typed here where its commands
-                  are fenced from it. A line typed in a window joined
-                  to a session on another machine doesn't count. The
+                  are fenced from it. A key typed in a window joined
+                  to a session counts only where the program that
+                  hands it on says so to the node and the machine
+                  names that program (`provesKeys`). The
                   node holds what it saw in memory alone, so after it
                   starts again the act is refused until they next write
-                  to that session. A line lets its session ask every
-                  act held so for these seconds, so name few. Left
+                  to that session. The seconds end early as the person
+                  goes away: while the machine's away mark
+                  (`jitsusama.mycelium.hereMark`) says away, the node
+                  refuses a session whose line is no newer than the
+                  mark, the line that sent them away among them, and
+                  keeps nothing to run at their return; a line they
+                  write after it lets its session ask. A machine that
+                  names no mark, or whose file holds no word, holds the
+                  act by these seconds alone, so name no more than the
+                  desktop takes to call the person idle. A line lets
+                  its session ask every act held so for these seconds,
+                  so name few. Left
                   unset, the act runs whoever they last wrote to. A
                   node from before the word leaves the whole act out,
                   and runs it for no one.

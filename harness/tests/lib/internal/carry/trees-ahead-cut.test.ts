@@ -256,6 +256,25 @@ describe("a session's trees cut ahead of its carry", () => {
 		expect(await worktreesIn(checkout)).toEqual(["app-0"]);
 	}, 60_000);
 
+	// Off a cloud room a fenced command may come to write the staging
+	// folder, and a `.git` file there can name any entry: only one that
+	// names the folder back is taken for the folder's own.
+	it("takes out a staged folder that names another tree's entry, and leaves that tree's entry be", async () => {
+		const { home, named, cut } = await aheadOf(2);
+		await cut(named);
+		const other = join(home, TREES, "app-1");
+		const entry = await git(other, "rev-parse", "--absolute-git-dir");
+		const planted = join(home, TREES, ".cut-ahead", SESSION, "planted");
+		mkdirSync(planted, { recursive: true });
+		writeFileSync(join(planted, ".git"), `gitdir: ${entry}\n`);
+
+		await cut(named);
+
+		expect(existsSync(planted), "the planted folder stands").toBe(false);
+		expect(existsSync(entry), "the other tree's entry stands").toBe(true);
+		expect((await standingAhead(home, "app-1")).changed).toBe("");
+	}, 60_000);
+
 	it("takes out the tree it staged, with git's entry for it, once its time is up, and cuts it at the next ask", async () => {
 		const { home, checkout, named, cut } = await aheadOf(2);
 		const time = new AbortController();

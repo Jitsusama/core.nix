@@ -182,8 +182,15 @@ fn a_yes_of_what_the_head_lands_as_is_told_and_main_is_asked_nothing() {
         Ok(Some(yes.to_owned())),
         "a yes of what the head lands as wasn't told in the script's own line"
     );
-    // The script judges by main's rule, so its yes reads no move of it.
-    for rule in RULE {
+    // The script judges by main's rule, so its yes reads no move of it,
+    // nor of the reader of pages that rule runs from main's own tree:
+    // a head that loosened that reader was told a bare yes. Each is
+    // named here, so one dropped from the list is missed.
+    for rule in [
+        "mycelium/nix/counts.sh",
+        "mycelium/nix/pages.sh",
+        "mycelium/scripts/merge-gate.sh",
+    ] {
         let said = told(&[rule]).unwrap().unwrap();
         assert!(
             said.starts_with(&format!("{yes}; 19d3faf73563 moves {rule}, which"))

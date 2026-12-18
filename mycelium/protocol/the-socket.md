@@ -91,8 +91,8 @@ keyed, and costs its ask that word alone.
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Regrow": {"session"}}` | `{"Regrew": {"session", "address", "started", "ended"?, "took_ms"}}`, the same session under a new hold, once present: its start as `"Started"` says it, the hold ended for it where one was, and the milliseconds from the ask to its presence |
 | `{"RegrowFor": {"from", "session", "by", "asker"?}}` | `"Regrew"` as a `"Regrow"` answers it, of a session here that the node of the machine `from` asks regrown, to the end of its link with `from` alone, or an `Err` saying why none was (below) |
-| `{"BulkSend": {"quest", "session", "to"}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, a send taken: the parts of a carried session's scratch this node then sends the machine `to` by a stream of their own, each as its done file names it and `sent` 0, only where the carry is marked as going there ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node)) |
-| `{"BulkFared": {"quest", "session", "to"}}` | `{"BulkFared": {"parts"}}` as `BulkSend` answers it, each part as it fares now: the bytes the machine sent to holds of it, the sum it hashed once the part `landed`, or the words it was `refused` in; an `Err` where this run of the node took no such send |
+| `{"BulkSend": {"quest", "session", "to", "pass"?}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, a send taken: the parts of a carried session's scratch this node then sends the machine `to` by a stream of their own, each as its done file names it and `sent` 0, only where the carry is marked as going there ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node)); with `pass`, from 1 to 9999, the parts of that pass ahead of any carry, as the session's ahead file names them, only where the mark beside that file binds it to `to` ([A Pass Ahead](the-bulk-road.md#a-pass-ahead)) |
+| `{"BulkFared": {"quest", "session", "to", "pass"?}}` | `{"BulkFared": {"parts"}}` as `BulkSend` answers it, each part as it fares now: the bytes the machine sent to holds of it, the sum it hashed once the part `landed`, or the words it was `refused` in; an `Err` where this run of the node took no such send |
 | `{"BulkLanded": {"quest", "session", "from"}}` | `"Noted"` where this node, reading for itself that every part the done file it holds from `from` names of `session`'s scratch lies whole, asks that session's lay as a laid run on its own machine; an `Err` where it reads otherwise. The landing end of a bulk stream says it as a last part lands ([A Landing Told to Its Node](the-bulk-road.md#a-landing-told-to-its-node)) |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, to whoever asks, nothing kept: answered for a harness from before this (A Node Tells a Session to Carry Itself) |
@@ -137,6 +137,7 @@ keyed, and costs its ask that word alone.
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
 | `{"Sense": {"senses", "after"}}` | `"Sensing"`, then `{"seq", "told"}`: how each unit beneath `senses` stands, then a line as one moves, of this node's own `cells` and `machines` alone (Cells and Machines Are Sensed Too) |
+| `{"Senseable": {"address"?}}` | `{"Senseable": {"fence", "sources"}}`, what may be sensed on this machine: each source by name with its `units`, `fields`, `about`, `means` and, as `open`, the units of the table open to the asker: every unit to the person's own login; those open to its fence to a session proved to be the one at `address`; and to any other asker those open to every session. It is refused to nobody (Sensing) |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
@@ -147,6 +148,7 @@ keyed, and costs its ask that word alone.
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
+| `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
@@ -1463,6 +1465,33 @@ of its own and kept a minute, and a list asked inside it says that
 reading again. The list that finds none so young has the next made
 and waits a quarter of a second for it at the most: one that takes
 longer is said by a later list, and the last is said until then.
+
+The kernel counts nothing of a scope's network, so `uses` says of it
+what the machine's firewall counted, where the machine has it count:
+`traffic`, as `{"since", "received", "sent", "received_here",
+"sent_here"}`. The four counts are whole numbers of bytes, of IP
+packets: what the scope's sockets received and sent on links that
+leave the machine, and, apart, on links that never leave it, as
+loopback is, where a session's model calls go to a relay on its own
+machine. A kind the scope has none of is 0. They run from `since`,
+an RFC 3339 time to the second, the scope's first packet the firewall
+counted: that is the scope's own beginning where the firewall's table
+stood before it, and later where the table was made afresh under it,
+so a rate is made of the counts and their own `since`, never the
+hold's. The machine writes every standing control group's counts to
+one file each half minute (`/run/slice-tally/counters.json`, by the
+group's path), and the node reads that file as it reads the scope's
+own, when the reading is made, and keeps no count of its own. Where
+it says no `traffic` it says `traffic_unsaid`, why, in one word, and
+never a nought in a count's place: `uncounted`, the machine writes no
+such file, as one whose firewall counts nothing; `unread`, the file,
+or what it holds of this scope, is in no shape the node knows;
+`stale`, the file was written over two minutes before the reading,
+so its writer has stopped; `unseen`, the file holds no count of this
+scope, which had sent and received nothing when the file was last
+written. Not counted: a packet with no socket on the
+machine, as one forwarded for a container is. A node from before this
+says neither key, and a reader from before this drops both.
 
 A
 held session of this machine's has as its `window` the latest window
@@ -2940,6 +2969,31 @@ nothing. A record put back as ready over a new link names none
 until its node says it again. A word that could be no machine's
 name reads as absent and costs a record only the word.
 
+Its `carried_unwhole` is a count: how many sessions it carried off
+that no settling says whole elsewhere, said by its own node alone.
+The node counts the newest carry of each session that it ordered
+from this machine in the last seven days, where that session left:
+it is seen running on the machine the carry named, or it wrote its
+done file here since the carry was ordered and is seen neither
+here nor refusing. Such a carry is unwhole where the newest line
+the node kept of it (`carried-whole.jsonl`, Carrying a Quest) says
+other than `"whole": true`, and where the node keeps neither such
+a line nor an answer of its settling. A carry ordered more than
+seven days ago is not counted, unwhole or not, so a count of 0
+says nothing of a session that left before that. A carry answered
+before the oldest such line the node holds was kept, with no line
+of its own, was settled by a node from before this word and isn't
+counted. The count is made from those files, never from what a run
+of the node remembers, once in 10 s at the most, so a session that
+left inside the last 10 s may not be in it. It changes as a
+session leaves, as a carry settles and as a carry passes its seven
+days. It is absent from a machine only measured, from a node from before
+the key, from one that settles no carries and from one that can't
+read its carries or those lines: absent is no count of none, and
+no node writes 0 for it. A word that is no count from 0 to
+4294967295 reads as absent and costs a record only the word.
+Nothing acts on it: it stops and holds no machine.
+
 Its `made_by` names the machine that made it, as its node reads that
 for itself: from the record laid as the machine was made, on a
 machine that declares itself a worker. It is a machine's word of its
@@ -3009,8 +3063,11 @@ where it reads none so, keeps no record of that machine or was said
 none: it is not known, never a word that the person is away. The
 answer stands as last heard after the link has gone, so
 `heard` says how old it is. It asks no other machine and changes
-nothing. It is the machine's own word, as all it says of itself
-is, and opens nothing.
+nothing. The node told the file reads it once more, by one look
+that waits on nothing, as an act its machine holds to the person's
+line is asked, and runs none for a line no newer than an away word
+(`typed_within_s`, The Socket). It is the machine's own word, as all
+it says of itself is, and opens nothing.
 
 Its `talked` says how much each cell of its own that declares a
 subject talked lately, by the address the cell is reached at, in
@@ -3852,6 +3909,19 @@ character a log line writes as an escape (a control character, a
 line or paragraph separator, a format character), it declares none
 and spoils nothing else; a build from before the word reads none and
 says none.
+Where given, `proves_keys` says which program's word this machine's
+node takes that the person's keys went to a cell (`"Keyed"`, The
+Person's Marks), as `{"program":
+"/etc/profiles/per-user/wren/bin/portal"}`. `program` is the
+program that hands their keys on to a cell's terminal, a whole
+path, which may be a link only the system writes: the node reads
+where it leads at each proof. It names no unit, since that program
+runs in the scope of whatever terminal the person opened it in.
+Said in any other shape, or with a program that is no whole path,
+longer than 255 bytes or holding a character a log line writes as
+an escape, it declares none and spoils nothing else, and the node
+then takes that word from nobody; a build from before the word
+reads none and says none.
 Where given, `leaves_by` names the one unit whose asking carries a
 session off this machine to a machine made for agents (Carrying a
 Quest), as `"session-mover.service"`: the unit's own name, the last
@@ -4116,7 +4186,8 @@ machines is named in 64 bytes or fewer, the line and its newline are
 so one write of fewer than the 512 bytes a pipe keeps whole on
 every system. The keys are
 `accelerators`, `agents_slice`, `attended`,
-`beside`, `booted`, `built_from`, `declared`, `disk_band`,
+`beside`, `booted`, `built_from`, `carried_unwhole`, `declared`,
+`disk_band`,
 `disk_uses`,
 `emptied_by`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
@@ -4701,6 +4772,38 @@ The placement log's judgement of such a machine carries
 from it for a machine that isn't cordoned as neither a herd nor a
 regret. A node older than the key only weighs it, so it orders only
 work placed by a node that reads it.
+A node that made a machine tells the session its make was booked
+for of each taint that machine declares of itself as `prefer_not`,
+the key `cordoned` aside: once as the machine comes to declare the
+key and once more as it stops declaring it. It tells in a finding
+from `mycelium@<machine>` to that session, one finding a session at
+each minute's look, of 20 taints at most, the rest told at a later
+look.
+It opens `A taint changed on a machine this node made for you:`,
+or with their number where there are more, and a line of it names
+the machine, the key and, of one that came, its `why`, each of the
+machine's own words on one line and between quotes, as `tern
+declares that it would rather not take work, by its taint
+"no-nix-cache": "it holds no credential"` and `tern has stopped
+declaring that it would rather not take work by its taint
+"no-nix-cache"`. What it told it keeps in
+`rather-not-told-<realm>.jsonl` beside `starts.jsonl`, a line a
+taint, `{"machine", "place", "key"}`, so a node started again tells
+of nothing that hasn't changed, and a machine made again under a
+name, at another place, is told of as its own. It reads the file
+once, as it starts, and holds what it told in memory; it writes the
+file whole as a taint it told of changes or a made machine is let
+go, and a look that finds nothing changed opens no file. A finding
+that can't be sent is sent at a later look. Where the file can't be read
+as the node starts, each taint is told of once more, and where it
+can't be written, once more after the node next starts, which the
+log says once.
+A machine's record that says nothing of what it declares changes
+nothing, and neither does a machine let go. A make booked for the
+person, or for no session the node proved, names nobody to tell: the
+log says each such taint as it changes, once, as `nobody is told
+that` and the line, with why.
+A node from before this tells of none.
 Of the machines in the first tier, heard and neither over nor
 saturated, one whose `work_disk` is past its first line goes after
 every one whose isn't, for work that doesn't tolerate
@@ -8266,7 +8369,11 @@ same before those four are read and after. Launchd is asked by
 command writes holds the login's environment, so the node reads two
 of its lines, the one that says launchd runs the job and the one that
 names the job's process, and keeps, logs and sends nothing else of
-it. That program answers for each
+it. A Mac's kernel names a file that has two names by either, so
+the declared program is also taken by the name a store keeps of it
+in the `.links` folder of a folder the program lies under, where
+that name is the same file, and by no other second name. That
+program answers for each
 surface that asks through it, and the node proves it alone. The log
 says one line of each
 sprout that says a surface, once who asks is judged, whether the
@@ -10017,7 +10124,22 @@ an agent laid ([A Laid Run](the-socket/a-laid-run.md#a-laid-run)),
 or in one under
 `jobs.slice/` or `offload.slice/`; on Linux or a Mac, below a process
 named `pi`, or below a Mac's pi host, the `node` its runtime keeps in a
-folder named `pi-host`, as `/proc` or `ps` tells it. It is refused too
+folder named `pi-host`, as `/proc` or `ps` tells it. A Mac's kernel
+keeps no control groups and gives a process whose starter ended to
+launchd, so no `pi` stands above what a session left behind there.
+It tells the job a process runs in: launchd starts a job's first
+process, and whatever that process starts stays in the job. So on a
+Mac the steer is refused as an agent's too where a pi host began
+the asker's job, or a node did. An asker with this node among its
+forebears is judged by those forebears alone. Where none of the
+processes launchd started in the asker's job runs, what is left in
+that job is refused: the person's own shell is among it once the
+terminal program that started it has quit, and the refusal says so
+and that a new terminal window is read as the person's own. A Mac
+whose kernel tells no job of the node's own process judges by
+forebears alone. Where it tells the node's job and none of the
+asker's, the asker isn't read as the person's.
+It is refused too
 when the
 kernel names no process at the client's end. On Linux it is refused
 as well, and so is every ask that only the person's own login makes,
@@ -10049,8 +10171,8 @@ reach the first process, which an agent can make of itself while
 person's can reach a
 session of that machine. It is kept as a habit there and not refused: a
 refusal would cost the person their own words while `ps` is slow and
-stop no agent, since a process an agent leaves behind already reads
-as the person's on a Mac. A `ps` the node never asked is no such
+stop no agent set on it, since what an agent has launchd start
+reads as the person's on a Mac. A `ps` the node never asked is no such
 doubt and refuses the steer, saying to ask again: the node counts 64
 `ps` asked and not yet done with and none gave its place back
 inside the wait for one, or it could start no thread to read what
@@ -12930,7 +13052,25 @@ only from a declaration reached through folders and links root owns
 and no one else may write, each followed as written, with any part
 within the Nix store taken as the store's, and only where its first
 word is in the Nix store; a link the account owns, even one into the
-store, seals nothing. The person's run goes as the person. Once it
+store, seals nothing. The person's run goes through no launcher
+where the machine's sessions run as its node's own account, and so
+as the person. Where the node is given a worker account other than
+its own (`--worker-uid`, The Worker Socket), its own account is no
+session's, so the person's run goes through the `runs` the machine
+declares for its unfenced sessions (`fence.none`), taken as any
+fence's are, which run it as that account with no fence about it. It
+reads that account's home as an agent's `"Run"` there does, is
+refused a folder that account can't enter in the same words, and
+goes through the shell that reads no profile, as the person's run
+sent to a worker machine as an agent's does, since its sessions
+write that home. Where the machine declares no such words, or words
+that aren't taken, the run is refused, nothing run, rather than run
+as the node's account: `` tern runs the person's command only as its
+sessions' account, and declares no way to run it as its unfenced
+sessions run, so nothing ran; ask it from a session there, and say
+the lack here as a finding ``; the log says once why the words
+weren't taken. A node from before this runs it as its own account.
+Once it
 runs, the node answers `{"Running": {"machine"}}`, then a `Ran` a line:
 `{"Out": base64}` and `{"Err": base64}` as it writes them, at most 64
 KiB each, then `{"Exited": code}`, 128 and the signal where one ended
@@ -13614,8 +13754,9 @@ name, as one that opens a page on the machine they sit at, and it is
 judged on the machine that declares the act, after the act's hyphae
 and before anything runs, by nothing the ask or the asking node says
 but the address of the session that asks. The node holds a line of
-the person's to a session in two ways and no other, each seen by
-itself. One is a steer it took at its own socket, saw the person's
+the person's to a session in three ways and no other, each seen by
+itself or taken from a program it proved. One is a steer it took at
+its own socket, saw the person's
 own login say, laid `typed` on and proved the surface of (The
 Person's Marks), once that steer was written into an inbox here or
 answered as told by the link that took it to the session's machine:
@@ -13623,7 +13764,11 @@ it holds it for each session the steer was routed to, by the address
 the session is listed under and that machine. The other is a line a
 session's own pi said typed at the node's own socket (`Typed`),
 where the node read that session's commands as fenced away from its
-pi (`fenced`): unfenced, a command could have been the pi. It holds
+pi (`fenced`): unfenced, a command could have been the pi. The
+third is the word of the program that hands the person's keys on
+to a cell's terminal that keys went to that cell (`Keyed`, The
+Person's Marks), taken from the program the machine declares as
+`proves_keys` alone. It holds
 no line on any other word: not a steer told on a link's end's word,
 not a mark another node keeps, and not a line typed at a worker
 socket, which is marked unfenced always. One time is kept for an
@@ -13659,12 +13804,35 @@ apart says one; and one whose newest line is older, as `<machine>
 runs <name> only within <seconds> s of the person's line to <address>
 from there, and the newest its node saw was <seconds> s ago. Tell
 the person's steward what it would do, or ask again once the person
-writes to <address> from there`. Neither names a command
+writes to <address> from there`. The seconds end early as the person
+goes away, where the node is told the file that says whether they
+are at its machine (`mycelium node --here-mark FILE`). It reads that
+file as each such act is asked, by one look that waits on nothing,
+and while the file says `away` a session whose newest line the node
+saw no later than the file was last written, to the millisecond, is
+refused as `<machine> runs <name> only while the person is at it:
+they went away <seconds> s ago. Nothing is run, now or at their
+return: say so in your reply, and ask again once they write
+to <address> from there`, the seconds counted from that write. So the
+line that sends the person away lets no such act run once its away
+word is laid, and since a refused act is kept nowhere, nothing runs
+at their return. A line the node saw after that write lets its
+session ask: the word is the whole machine's, and a person writing
+to one session is at it. The file only narrows. A node told none, as
+one on a machine the person never sits at, and a file that isn't
+there, can't be read, reads empty or holds any other word leave the
+act held by its seconds alone, and what a made machine keeps of its
+maker's word is not read. None of the three names a command
 for the person: a session can't make them write. What it doesn't
-hold. A line the person types in a window joined to a session on
-another machine passes no program of this node's, so it lets
-nothing run: such a session is vouched only by a line sent it from
-a surface this machine proves. The proof of a surface and of a pi
+hold. Once the file says `here` again, a line from before the person
+went away lets its session ask for what is left of its seconds. A
+key the person types in a window joined to a session on
+another machine passes one program of this machine's alone, the
+one that hands it on, so it lets an act run only where that program
+says `Keyed` and the machine declares it as `proves_keys`: where
+either lacks, such a session is vouched only by a line sent it from
+a surface this machine proves. The proof of a surface, of a pi and
+of that program
 holds against habit and mistake, not against a process of the
 person's account that no fence holds (The Person's Marks). The
 address of a session on another machine is that machine's node's

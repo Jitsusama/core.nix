@@ -390,8 +390,7 @@ mod tests {
     #[test]
     fn cells_is_made_as_the_contract_writes_it() {
         // With the drawer of the one cell holding an answer he hasn't
-        // read, so the shell draws its lead and its `reads` from the
-        // same file.
+        // read, so the shell draws its lead from the same file.
         contract::holds(super::PLACE, &["drawer:cell:KELP01"]);
     }
 
@@ -418,6 +417,61 @@ mod tests {
         assert!(
             acts.contains(&"verb:agent:pause") && !acts.contains(&"verb:agent:park"),
             "an ask open for him holds it awake, so no Park is offered: {acts:?}"
+        );
+    }
+
+    /// An ask he answered while its session was unheard, his answer
+    /// kept: its session back and its presence asking it still, the
+    /// cell stands as one whose ask he put off does, quiet in its own
+    /// role with what it asked as its note, and is no row of those
+    /// needing him; one whose ask was raised since is such a row.
+    /// Before, the cell needed him again for the seconds its session
+    /// took to read his answer (the laptop, 2026-12-18: 4.4 s).
+    #[test]
+    fn one_whose_ask_he_answered_needs_him_no_more_while_its_presence_asks_it_still() {
+        use crate::wants::kept::Heard;
+        let stands = |since: &str| {
+            let mut inputs = contract::inputs();
+            let ms = contract::now_ms();
+            let asked = serde_json::json!({
+                "key": "want:agents:LAMP01", "kind": "want", "address": "LAMP01",
+                "wants": "approval", "since": since, "sum": "aa",
+                "known": format!("LAMP01 approval@{since} raised:1"), "rings": true,
+                "answers": {"want": format!("approval@{since}"), "raised": 1,
+                    "choices": [{"value": "yes", "label": "Yes"}], "own": false},
+                "also": [],
+            });
+            let unheard = |_: &str| Heard::Unheard;
+            let _ = (inputs.kept_wants).heard(std::slice::from_ref(&asked), unheard, ms);
+            let _ = inputs.kept_wants.heard(&[], unheard, ms + 1);
+            let answer = serde_json::json!({"want": asked["answers"]["want"], "value": "yes"});
+            assert!(
+                inputs.kept_wants.answered("LAMP01", &answer, ms + 2),
+                "his answer to LAMP01's ask of {since} wasn't kept"
+            );
+            let quiet = super::lens(crate::standing::Standing::Quiet);
+            let needs = super::lens(crate::standing::Standing::Needs);
+            let noted = contract::made_of(&inputs, &quiet, &[])
+                .get("row:lens/standing/quiet:cell:LAMP01")
+                .map(|row| row["row"]["note"].clone());
+            let needing = contract::made_of(&inputs, &needs, &[])
+                .contains_key("row:lens/standing/needs:cell:LAMP01");
+            (noted, needing)
+        };
+        assert_eq!(
+            (
+                stands("2026-12-14T11:56:00.000Z"),
+                stands("2026-12-14T11:00:00.000Z")
+            ),
+            (
+                (
+                    Some(serde_json::json!([{"said": "relight at dusk?"}])),
+                    false
+                ),
+                (None, true)
+            ),
+            "as (its note among the quiet, whether it is among those needing him), his \
+             answer kept to the ask its presence asks, then to one asked before it"
         );
     }
 
@@ -703,3 +757,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "cells_place_afar_tests.rs"]
+mod afar_tests;

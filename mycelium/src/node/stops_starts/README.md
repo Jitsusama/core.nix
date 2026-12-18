@@ -13,6 +13,11 @@ What `../stops_starts.rs` keeps in files of their own:
   machine the file says the place and asker of that says this
   node made it, on which the machine's own record and the node
   say nothing is there.
+- `carried_unwhole.rs`: how many sessions this machine carried off
+  that no settling says whole elsewhere, as its node says it in its
+  machine's record: which session left, that the count is made from
+  the kept lines and how seldom, and that a node that can't count
+  says none.
 - `cordons.rs`: how an armed node cordons a machine its watch
   would empty before it empties it: which look cordons one and
   that it moves nothing then, that one machine is cordoned to be

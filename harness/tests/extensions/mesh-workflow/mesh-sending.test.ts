@@ -397,7 +397,7 @@ describe("sending", () => {
 
 		// Refused as before, in what the node's record of its going says.
 		expect(answer).toContain(
-			"the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or",
+			"the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why: its cell ended, or",
 		);
 	});
 
@@ -677,10 +677,10 @@ describe("sending", () => {
 		});
 
 		expect(alone?.content[0]?.text).toContain(
-			"Not sent: no session answers to ZQ7K2M now: it was told from room-a, which no longer tells of it",
+			"Not sent: room-a, the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why",
 		);
 		expect(shared?.content[0]?.text).toContain(
-			"Not written to @ZQ7K2M: no session answers to ZQ7K2M now",
+			"Not written to @ZQ7K2M: room-a, the machine ZQ7K2M was last on,",
 		);
 		expect(shared?.content[0]?.text).toContain("It goes to P9R1KI;");
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
@@ -698,7 +698,7 @@ describe("sending", () => {
 		});
 		expect(neither?.content[0]?.text).toContain("NOPE00");
 		expect(neither?.content[0]?.text).toContain(
-			"And no session answers to ZQ7K2M now",
+			"And room-a, the machine ZQ7K2M was last on,",
 		);
 		expect(neither?.content[0]?.text).toMatch(/^Not sent: /);
 		expect(
@@ -733,7 +733,7 @@ describe("sending", () => {
 
 	it.each([
 		[119_999, "It is written to ZQ7K2M, which sent what this answers"],
-		[120_000, "Not sent: no session answers to ZQ7K2M now"],
+		[120_000, "Not sent: room-a, the machine ZQ7K2M was last on,"],
 	])("holds an asker gone to two minutes kept: %i ms", async (kept, says) => {
 		fixture.paths = { ...fixture.paths, claims: join(fixture.root, "claims") };
 		mkdirSync(join(fixture.root, "claims"));

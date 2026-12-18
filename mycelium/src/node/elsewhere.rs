@@ -12,7 +12,7 @@
 
 use super::{
     bidding, bulk_sent, carried, dial_turn, end_refused, ended, made_said, marks, recall, regrown,
-    turns,
+    sensed, turns,
 };
 use crate::wire::{Reply, Request};
 
@@ -33,24 +33,24 @@ pub(super) fn said(asked: &Request) -> Reply {
         Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
         Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
         Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
-        Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
+        Request::Sense(_) => Err("a sense is answered by `keep_sensing`".to_owned()),
         Request::Present => Err("being present is answered by `be_present`".to_owned()),
         Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
         Request::Start(_) => Err("a start is answered by `start`".to_owned()),
         Request::Takes(_) => Err("answered by `would_take`".into()),
-        Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
+        Request::Relayed(_) => Err("a relayed start is answered by `relayed`".to_owned()),
         Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
         Request::EntriesFor(_) | Request::EntriesAs(_) => Err(ASKED_BY.into()),
         Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
         Request::Places {} => Err("places are answered by `places`".to_owned()),
-        Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
+        Request::Hypha(_) | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
         Request::Chemosense(_) => Err("answered by `chemosense`".into()),
         Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
         Request::Lend(_) | Request::LendBeside(_) => Err(LEND_BY.into()),
         Request::Offers => Err("offers are answered by `offers`".to_owned()),
         Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
-        Request::End { .. } => Err("an end is answered by `end`".to_owned()),
-        Request::EndStart { .. } => Err("a starter's end is answered by `end_start`".into()),
+        Request::End(_) => Err("an end is answered by `end`".to_owned()),
+        Request::EndStart(_) => Err("a starter's end is answered by `end_start`".into()),
         Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
         // A spawner by `spawned`, a tender by `tends::be_tending`.
         Request::Spawned(_) | Request::Tends(_) => Err(BEFORE.to_owned()),
@@ -65,11 +65,11 @@ pub(super) fn said(asked: &Request) -> Reply {
         | Request::RelayedEnded(_)
         | Request::EndedFrom(_)
         | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
-        Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
+        Request::Take(_) => Err("a take is answered by `take_build`".to_owned()),
         Request::Carry(_) => Err("carrying is answered by `carried`".to_owned()),
         Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-        Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
-        Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
+        Request::Found(_) => Err("what a receptor found is answered by `found`".to_owned()),
+        Request::Sensed(_) => Err("what a cell senses is answered by `sensed`".to_owned()),
         Request::SensedWithin(_) => Err("a cell's wait is answered by `serve`".to_owned()),
         other => kept(other),
     }
@@ -92,12 +92,14 @@ fn kept(asked: &Request) -> Reply {
         | Request::WasSteered(_)
         | Request::WasStarted(_)
         | Request::SteerCrossed(_)
-        | Request::SteerPassed(_) => Err(marks::ANSWERED_BY.into()),
+        | Request::SteerPassed(_)
+        | Request::Keyed(_) => Err(marks::ANSWERED_BY.into()),
         Request::DialTurn(_) => Err(dial_turn::AT_ITS_OWN.into()),
         Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
         Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
         Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
         Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
+        Request::Senseable(_) => Err(sensed::senseable::ANSWERED_BY.into()),
         // An ask given no arm, which a case of `tests/sources` fails on.
         _ => Err(BEFORE.to_owned()),
     }

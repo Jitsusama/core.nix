@@ -50,8 +50,8 @@ use mycelium::store::Store as _;
 use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
-    Answer, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, Run, Saying, Sprout,
-    StartsAct, Tell, title_refused,
+    AgentMachines, Answer, EndAsked, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response,
+    Run, Saying, Sprout, StartsAct, Tell, title_refused,
 };
 use mycelium::{
     carry, from_before, hold, hosted_attach, install, link, node, place, rejoin, served,
@@ -149,6 +149,9 @@ mod program_carries;
 #[path = "main/watching.rs"]
 mod watching;
 use watching::WatchAsked;
+#[path = "main/sensing.rs"]
+mod sensing;
+use sensing::{SenseableAsked, SensedAsked, senseable, sensed};
 #[path = "main/worker_reads.rs"]
 mod worker_reads;
 use worker_reads::worker_socket_for_reads;
@@ -580,6 +583,20 @@ enum Action {
     /// that cell; a node not started to answer there ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
     Sensed(SensedAsked),
+    /// Lists the sources, units and fields a session may sense here
+    ///
+    /// One line of JSON: `fence`, the fence the asker's units were
+    /// judged by, and `sources`, each by name with the shapes a unit
+    /// of it takes as `units`, each field and what it holds as
+    /// `fields`, what the source says of itself as `about` and
+    /// `means`, and as `open` the units of this machine's table open
+    /// to the asker: every one to the person's own login, those open
+    /// to its fence to the session `--session` names where the asker
+    /// is proved to be it, and else those open to every session. A
+    /// sense is said at or beneath a unit of `open`. Where no node
+    /// answers, or one too old to, it ends 69.
+    #[command(after_help = "Example:\n  mycelium senseable --session 5GV2AH")]
+    Senseable(SenseableAsked),
     /// Prints how the realm's network stands, for a daily read.
     ///
     /// One JSON line says each link, `up` or `unreachable`, with how many
@@ -2745,22 +2762,6 @@ enum StopsAct {
     },
 }
 
-/// Which cell's senses to read.
-#[derive(clap::Args)]
-struct SensedAsked {
-    /// The cell's address: the asking session's own, or from the
-    /// person's own login any cell's of this machine.
-    #[arg(long)]
-    cell: String,
-    /// Only what moved after this count, a `seq` read before.
-    #[arg(long, default_value_t = 0)]
-    after: u64,
-    /// Waits up to this many seconds, an hour at most, for one to move
-    /// after that count, and prints nothing where none did.
-    #[arg(long, value_name = "SECONDS")]
-    wait: Option<u32>,
-}
-
 #[path = "main/own_node.rs"]
 mod own_node;
 #[path = "main/updating.rs"]
@@ -2828,86 +2829,6 @@ fn followed(
         Err(error) if !failed || error.kind() != io::ErrorKind::BrokenPipe => Err(error),
         _ if failed => Ok(ExitCode::FAILURE),
         _ => Ok(ExitCode::SUCCESS),
-    }
-}
-
-/// Prints what the node at `socket`, its own or the worker socket a
-/// session on a worker machine is told, holds for the cell asked of, a record
-/// a line. A node that won't tell the asker to be that
-/// cell, and one that isn't there to ask, doesn't know the ask or
-/// wasn't started to answer it there, each end by a code of their own
-/// with why on stderr, so a caller tells them from a run that failed.
-/// A node that goes on the ask, or hasn't answered whole within a few
-/// seconds of when it should, isn't there to ask either. Where no
-/// node answers at all, `unasked` says first why a worker socket this
-/// process was told wasn't asked.
-fn sensed(socket: &Path, asked: SensedAsked, unasked: Option<&str>) -> io::Result<ExitCode> {
-    let ended = |exit: Exit, why: &str| {
-        tell!("mycelium: {why}");
-        Ok(ExitCode::from(exit.code()))
-    };
-    // A wait is answered when it ends, so it is waited out and then
-    // as long as any answer is.
-    let within = SWARM_WITHIN + std::time::Duration::from_secs(asked.wait.map_or(0, u64::from));
-    let mut client = match Client::connect_whole_within(socket, within, SENSED_AT_MOST) {
-        Ok(client) => client,
-        Err(error) => {
-            say_unasked(&error, unasked);
-            return ended(Exit::Unavailable, &error.to_string());
-        }
-    };
-    let (cell, after) = (asked.cell, asked.after);
-    // A wait is an ask of its own, so a node that can't wait refuses
-    // it: one that answered at once would read as nothing having
-    // moved, and a caller that waits again would ask on and on.
-    let request = match asked.wait {
-        Some(within) => Request::SensedWithin(mycelium::wire::SensedWithin {
-            cell,
-            after,
-            within,
-        }),
-        None => Request::Sensed { cell, after },
-    };
-    let reply = match answered(&mut client, &request) {
-        Ok(reply) => reply,
-        Err(cut) => {
-            let gone = node_went(&cut.error);
-            let why = went(cut, socket, "the ask", within).error;
-            if gone {
-                return ended(Exit::Unavailable, &why.to_string());
-            }
-            return Err(why);
-        }
-    };
-    match reply {
-        Ok(Response::Sensed(records)) => {
-            let mut lines = Vec::new();
-            for record in &records {
-                writeln!(lines, "{record}")?;
-            }
-            io::stdout().lock().write_all(&lines)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
-        Err(why) if why.starts_with(NO_SUCH_ASK) => ended(
-            Exit::Unavailable,
-            &from_before::told("said what a cell senses", Some(&why)),
-        ),
-        Err(why) if why.starts_with(mycelium::sense::WORKER_SOCKET_SHUT) => {
-            ended(Exit::Unavailable, &why)
-        }
-        Err(why) if why.starts_with("not a request") => ended(
-            Exit::Unavailable,
-            if asked.wait.is_some() {
-                "this machine's node is of a build that can't wait on what a cell senses"
-            } else {
-                "this machine's node is of a build that keeps nothing for a cell's senses"
-            },
-        ),
-        Err(why) => Err(io::Error::other(why)),
-        Ok(other) => Err(io::Error::other(format!(
-            "the node answered what a cell senses with {other:?}"
-        ))),
     }
 }
 
@@ -3189,10 +3110,10 @@ fn say_found(
         *client = Client::connect_whole_within(socket, FOUND_WITHIN, FOUND_ANSWER_AT_MOST)
             .map_err(cut(false))?;
     }
-    let found = Request::Found {
+    let found = Request::Found(mycelium::wire::ReceptorFound {
         source: source.to_owned(),
         lines: lines.to_vec(),
-    };
+    });
     let reply =
         answered(client, &found).map_err(|cut| went(cut, socket, "a saying", FOUND_WITHIN))?;
     match reply {
@@ -3715,7 +3636,7 @@ fn orchestrates(
     match free {
         Some(quest) => Request::Free { quest },
         None if heads.is_none() && quests.is_empty() && !forget => Request::Orchestrating,
-        None => Request::Orchestrates { heads, quests },
+        None => Request::Orchestrates(mycelium::wire::OrchestratesAsked { heads, quests }),
     }
 }
 
@@ -3967,6 +3888,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
         Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
+        Action::Senseable(asked) => return senseable(reads, asked, unasked.as_deref()),
         Action::Web(asked) => web(asked),
         Action::Offers(Lines) => print_reply(&socket, &Request::Offers),
         Action::Place { work, lines: Lines } => print_read(reads, &Request::Place(work.into())),
@@ -4000,7 +3922,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             onward,
             onward_to_all,
         } => {
-            let take = Request::Take {
+            let take = Request::Take(mycelium::wire::TakeAsked {
                 machine,
                 kind,
                 path,
@@ -4008,7 +3930,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 passed: false,
                 vouched: None,
                 onward: onward_said(onward, onward_to_all)?,
-            };
+            });
             print_reply(&socket, &take)
         }
         Action::Follow {
@@ -4039,7 +3961,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             lines: Lines,
         } => {
             let act = act.into();
-            print_reply(&socket, &Request::Rooms { act, machine })
+            print_reply(&socket, &Request::Rooms(AgentMachines { act, machine }))
         }
         Action::Made(asked) => return made_said::say(&socket, asked),
         Action::Bearing(asked) => return bearing::asked(&socket, worker.as_deref(), &realm, asked),
@@ -4284,7 +4206,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             let this = rustix::process::geteuid().as_raw();
             return attach_next(socket, realm, &held, this);
         }
-        Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
+        Tree::End(id, tree) => print_reply(socket, &Request::End(EndAsked { held: id, tree })),
         Tree::EndOwn => end_own(socket),
         Tree::ParkOwn => park_own(),
         Tree::StoodOwn => stood_own(),
@@ -10432,7 +10354,7 @@ fn end_own(socket: &Path) -> io::Result<()> {
                  `mycelium holds` lists what is held here, and holds ID end ends one",
             )
         })?;
-    print_reply(socket, &Request::End { held, tree: None })
+    print_reply(socket, &Request::End(EndAsked { held, tree: None }))
 }
 
 /// Ends the lane held as `id` that this session's cell sprouted on a
@@ -12952,18 +12874,18 @@ mod tests {
         assert_eq!(asked(&[]), Ok(Request::Orchestrating), "bare, it reads");
         assert_eq!(
             asked(&["--forget"]),
-            Ok(Request::Orchestrates {
+            Ok(Request::Orchestrates(mycelium::wire::OrchestratesAsked {
                 heads: None,
                 quests: Vec::new()
-            }),
+            })),
             "--forget forgets"
         );
         assert_eq!(
             asked(&["--heads", "QEST-20261007-WCJQSG", "QEST-20261108-OSPHT4"]),
-            Ok(Request::Orchestrates {
+            Ok(Request::Orchestrates(mycelium::wire::OrchestratesAsked {
                 heads: Some("QEST-20261007-WCJQSG".to_owned()),
                 quests: vec!["QEST-20261108-OSPHT4".to_owned()]
-            }),
+            })),
             "and naming quests claims them"
         );
         assert_eq!(

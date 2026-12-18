@@ -1,4 +1,5 @@
-//! Each realm's other machines gone down while they hold work: one its node
+//! The other machines of each realm cadence is handed, its machine's home
+//! realm alone (`home.nix`), gone down while they hold work: one its node
 //! read ready within the hour before, with no battery and a session on it
 //! busy, and that has read unreachable for ten minutes of readings since,
 //! is told to Joel by a desktop notice and to the orchestrator and its owner
@@ -32,12 +33,14 @@ use serde::{Deserialize, Serialize};
 use crate::mesh::Mesh;
 
 mod answers;
+mod listed;
 mod reach;
 mod stopped;
 mod telling;
 
 use answers::holding;
 pub use answers::{Held, seen};
+pub use listed::listed;
 use reach::{Reach, reach, reaches};
 pub use telling::tell;
 use telling::{Notice, notify};
@@ -509,8 +512,15 @@ pub fn due(
             }
         }
     }
+    // A machine only realms asked no more listed is watched no more, as
+    // on a machine no longer handed a realm it only also joins: its spell
+    // goes at once and unsaid, where one a realm asked stopped listing is
+    // remembered `FORGET`.
+    let unasked = |spell: &Spell| {
+        !spell.realms.is_empty() && !spell.realms.iter().any(|realm| asked.contains(realm))
+    };
     told.machines
-        .retain(|_, spell| now - spell.listed_at < FORGET);
+        .retain(|_, spell| now - spell.listed_at < FORGET && !unasked(spell));
     tells
 }
 

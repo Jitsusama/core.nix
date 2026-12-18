@@ -73,8 +73,10 @@ For each session: `mycelium share QUEST --to MACHINE
 carry QUEST --to MACHINE --why WORDS --stands 1200` asks the carry, which
 costs the session no turn, and `mycelium sessions -o json` is read each second for
 two minutes, then each five seconds, once a look for every carry out,
-until the session stands on the landing machine and on no other. Each
-such read is of two lists, the answer the machine left gives of its own
+until the session stands on the landing machine and on no other.
+Time spent giving and asking more carries since the last look counts
+toward the next look's wait, not against a new carry's own bound.
+Each such read is of two lists, the answer the machine left gives of its own
 sessions (`mycelium sessions --on MACHINE -o json`) first, wherever the
 run judges by that machine's own word (What It Never Does). Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
@@ -168,7 +170,11 @@ asked with no gift, which the machine left makes on its own word, and the
 session is read back by the list alone and counted so, since no arrival's
 file comes of a hypha shared no longer. One not read on the landing
 machine stops the run at 1 as any carry not read back does. A giving that
-fails for any other reason passes its session over.
+fails for any other reason passes its session over. The machine left sends
+one machine only as many hyphae on its own word as a machine takes on one
+machine's, by its own record of carries, and its node refuses the carry of
+one more before the session is told: that session is counted as one the
+node refused and stays, until the run is asked with another landing machine.
 
 ## What Bars a Release
 

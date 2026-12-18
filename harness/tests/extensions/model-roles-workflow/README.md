@@ -13,7 +13,11 @@ registry the test lays itself, so none asks a model.
   work and named no model: the one move before its first words, and
   the entry its log keeps of its role where nothing moved, the move
   was refused, failed or came too late.
-- **`role-session.ts`**: the session both read, a fake pi whose moves
+- **`drift.test.ts`**: a session started on a role whose compaction's
+  summary names its work as building: the one move up, the sessions
+  left where they are, and the model a moved one comes back on when
+  started again.
+- **`role-session.ts`**: the session all three read, a fake pi whose moves
   are as pi's own on a machine the test says.
 - **`machine-default.test.ts`**: the model pi's settings start a session
   on, read from settings files the test writes: the account's, a

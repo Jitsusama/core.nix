@@ -87,6 +87,38 @@ What it adds:
   256 MiB removed it stops, and the first start an hour on or later
   takes up the rest, as it does a pass its pi ended part-way. So a
   large folder goes over several starts, not at one.
+- **Compiled code shared in the temporary folder.** pi's loader keeps
+  each file it compiles in the temporary folder's `jiti` and never
+  removes one, and every tree and install of the harness adds a few
+  thousand: one cloud machine's held 4.0 GB in 410,550 files after
+  three days. As a run of a session ends, never at its start, the
+  session starts a pass over that folder where none began within the
+  hour, in a process of its own at the lowest priority. A file
+  neither read nor written for a week goes, and past 2 GiB the least
+  lately used go first, but none used within the hour; a file
+  removed is compiled again by the next pi to load it. One pass runs
+  on a machine at a time and takes 20,000 files or 256 MiB at the
+  most, so a large folder drains over hours. Each pass says what it
+  removed and left in one line, kept in `compiled-code/passes.log` in
+  this package's state, and in `.aged.json` in the folder itself.
+  `node scripts/age-compiled-code.ts` runs a pass by hand.
+- **Compiled code kept in memory.** On Linux node's compiled code
+  lies in the login's runtime folder (`pi-compile/node`), which is
+  memory every session shares, and node never removes an entry. On a
+  machine that is itself the fence a session's commands compile
+  there too, an entry for each file of each tree: one cloud
+  machine's held 14.5 GB in 2,378,721 entries, some nine hundred
+  thousand read or written inside a day, and a runtime folder that
+  fills takes no write from anything. The same process that passes over
+  the temporary folder's cache passes over this one, so it is swept
+  on every machine a session's run ends on, with a pi host or
+  without, and no start walks it. An entry neither read nor written
+  for a day goes; past an eighth of that memory, or 2 GiB, the
+  least lately used go first, but none used within the hour; and a
+  version's folder left with nothing goes whole. No link is followed
+  or removed, and what goes is compiled again by the next node to
+  load it. A pass takes 500,000 entries or 4 GiB at the most, an
+  hour after the last began.
 
 ## The Agent Fence
 

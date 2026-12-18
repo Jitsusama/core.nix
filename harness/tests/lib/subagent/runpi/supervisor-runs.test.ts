@@ -4,6 +4,7 @@
  * what it read off the child's stream.
  */
 
+import { spawn as nodeSpawn } from "node:child_process";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -223,6 +224,59 @@ describe("createSupervisorRunPi: a run and what it reports", () => {
 
 		expectRan(result);
 		expect(result.artifacts?.sessionPath).toBeUndefined();
+	});
+
+	it("sees a reviewer end that is gone before its start is written down", async () => {
+		// The supervisor wrote its lease and its progress between starting
+		// the reviewer and listening for its end, so one gone inside those
+		// two writes was never seen ending: the run sat to its wall clock
+		// and said the reviewer timed out. The case above, whose child says
+		// a line and ends, lost that race once under both lanes' load, at
+		// 120000 ms. Here the disk is slower than the reviewer whatever the
+		// machine's load: no file the supervisor writes is finished until
+		// the child it started has ended.
+		const stateDir = await tempStateDir();
+		const childPath = join(stateDir, "quick-child.mjs");
+		await writeFile(
+			childPath,
+			`process.stdout.write(JSON.stringify({type:"message_end",message:{role:"assistant",content:[{type:"text",text:"done"}]}})+"\\n");`,
+		);
+		const slowDisk = join(stateDir, "slow-disk.mjs");
+		await writeFile(
+			slowDisk,
+			[
+				`import childProcess from "node:child_process";`,
+				`import fs from "node:fs";`,
+				`import { syncBuiltinESMExports } from "node:module";`,
+				"const { spawn } = childProcess;",
+				"const { rename } = fs.promises;",
+				"let ended = Promise.resolve();",
+				"childProcess.spawn = (...given) => {",
+				"  const child = spawn(...given);",
+				`  ended = new Promise((resolve) => child.once("exit", resolve));`,
+				"  return child;",
+				"};",
+				"fs.promises.rename = async (...given) => {",
+				"  await ended;",
+				"  return rename(...given);",
+				"};",
+				"syncBuiltinESMExports();",
+			].join("\n"),
+		);
+		const runPi = runChild(childPath, stateDir, {
+			spawn: (node, args, options) =>
+				nodeSpawn(node, ["--import", slowDisk, ...args], options),
+		});
+
+		const result = await runPi({
+			args: [],
+			cwd: stateDir,
+			runId: "run",
+			reviewerId: "quick",
+		});
+
+		expectRan(result);
+		expect(result.finalAssistantText).toBe("done");
 	});
 
 	it("reports a terminal model-stream error instead of a clean completion", async () => {

@@ -119,6 +119,13 @@ export async function patchChanges(
 				"-C",
 				treePath,
 				`--work-tree=${treePath}`,
+				// Minimal stat checks ignore the very fraction a git built
+				// for nanoseconds uses to pass over an older entry. Both
+				// refresh and add must see a same-size edit in that second.
+				"-c",
+				"core.checkStat=default",
+				"-c",
+				"core.trustctime=true",
 				...args,
 			]);
 		const looked = await git([
@@ -271,16 +278,17 @@ async function looksItself(exec: Exec, treePath: string): Promise<boolean> {
  * changed, answering a refusal where it couldn't; a tree with no index
  * yet leaves nothing, which git starts from, hashing every file.
  *
- * The copy is given the index's own time of last change, to the whole
- * second below it and read before the copy is made. Git reads again
+ * The copy is given the index's own time of last change, read before
+ * the copy is made and rounded down, never up. Git reads again
  * each file whose entry is no older than its index, which is all that
  * tells an edit keeping a file's size and second. On a copy stamped
  * when it was made every entry looked older, so an edit of the same
  * length, made in the second its file was last added, went with no
  * carry, and letting the tree go, which copies the same way, deleted
- * it (run on git 2.56.1, 9 December; council 000091 on #3120). Its
- * cost: git reads the files last added in the index's last second,
- * as the tree's own git does.
+ * it (run on git 2.56.1, 9 December; council 000091 on #3120).
+ * Keeping the fraction of the second lets git built to compare
+ * nanoseconds pass over files written earlier in that same second.
+ * A git that compares whole seconds still reads those files.
  *
  * An index that is there and can't be copied, or one git can't name,
  * refuses. What it gives: with no copy git starts from nothing and
@@ -303,18 +311,43 @@ async function copyIndex(
 	]);
 	if (said.code !== 0) return refused("copy its index", said.stderr);
 	const from = resolve(treePath, said.stdout.trim());
+	let written: bigint;
+	let device: bigint;
 	try {
 		// Before the copy: an index written between the two is then read
 		// as older than it is, which only has git read more files.
-		const written = Math.floor(statSync(from).mtimeMs / 1000);
-		copyFileSync(from, to);
-		utimesSync(to, written, written);
+		const source = statSync(from, { bigint: true });
+		written = source.mtimeNs;
+		device = source.dev;
 	} catch (error) {
-		// No index yet: git builds the copy from nothing, hashing every file.
+		// Only a missing source lets git start from an empty index.
 		if (isGone(error)) return undefined;
 		return refused("copy its index", messageOf(error));
 	}
-	return undefined;
+	try {
+		copyFileSync(from, to);
+		// Leave a microsecond for rounding in the conversion to seconds.
+		// If the disk still rounds up, fall back to the start of that
+		// second: git may read more files but won't miss an edit.
+		const micros = written / 1_000n;
+		const whole = Math.floor(Number(micros) / 1_000_000);
+		const fraction = Math.max(whole, Number(micros - 1n) / 1_000_000);
+		// A linked tree can be on a disk with coarser times than the
+		// index. Keep reading that whole second on such a tree.
+		const same = device === statSync(treePath, { bigint: true }).dev;
+		for (const seconds of same ? [fraction, whole] : [whole]) {
+			utimesSync(to, seconds, seconds);
+			if (statSync(to, { bigint: true }).mtimeNs <= written) return undefined;
+		}
+		return {
+			kind: "refused",
+			reason:
+				"the copy of its index couldn't be given the index's own time, " +
+				"nor the whole second below it: the copy still reads newer than the original",
+		};
+	} catch (error) {
+		return refused("copy its index", messageOf(error));
+	}
 }
 
 function refused(what: string, stderr: string): Patched {

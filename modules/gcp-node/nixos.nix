@@ -63,6 +63,8 @@
 # builds and sessions each take a share of the cores (cores); the
 # kernel boots closed where a session's code could reach it (kernel);
 # and a disk let to the machine for reading is mounted so (disks).
+# What each session's scope sends and receives is counted at the
+# firewall, where the node reads it (../slice-tally).
 # And each run goes to worker by a launcher the machine's repository
 # builds from what this module gives it (worker); worker's model calls
 # are carried to the node's lend or to a gateway the machine names
@@ -115,6 +117,7 @@ in
     ./taken/nixos.nix
     ./ways/nixos.nix
     ./worker/nixos.nix
+    ../slice-tally/nixos.nix
   ];
 
   options.jitsusama.gcp-node = {

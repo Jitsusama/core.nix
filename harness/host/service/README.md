@@ -348,7 +348,17 @@ input pipeline or screen. No unit or running host is installed yet.
   turn. Any restart but one at three-quarters also waits while the
   probes the unit names in PI_HOST_RESTART_WAITS_ON say a call is on
   or a meeting is near (quiet.ts), or can't tell, looking each minute
-  and saying once why it waits. Only once
+  and saying once why it waits. A probe that names no `holds` holds
+  every one of those, the heap's past half and past three-fifths
+  among them, as before the field. A probe that holds only a restart
+  onto other code, as one saying someone is at the machine does, is
+  not asked once the heap is past half: a held restart past
+  three-fifths keeps the host drained, and a person sits there for
+  hours. The journal says nothing of a probe passed over so, since it
+  never ran: the restart's own line names the heap, as in
+  `Restarting once every conversation settled, as its heap holds 2073
+  of the 4144 MB V8 allows, past half`, with the moved install after
+  it where a heap rule restarts it. Only once
   systemctl has queued it does the stop tell
   each viewer `restarting`, just before it closes on them, so a
   refused restart says nothing. A unit file systemd hasn't reloaded
@@ -381,7 +391,10 @@ input pipeline or screen. No unit or running host is installed yet.
   PI_HOST_RESTART_WAITS_ON, a JSON list of `{ "while", "run" }`. A
   probe exiting 1 is clear, as a-call-is-on and a-meeting-is-near
   exit; any other exit holds the restart, and one that won't run or
-  answer within 15 s means it can't tell, which holds it too.
+  answer within 15 s means it can't tell, which holds it too. A probe
+  with `"holds": "code"` holds only a restart onto other code and is
+  not run for one the heap asks for; any other word there is refused,
+  and a host from before the field reads such a probe as holding both.
 - proof.ts: a runtime's proof, which `scripts/host-prove.ts` writes
   once `pnpm test:host` has passed on that runtime with no case
   skipped. The program refuses a pi that PI_HOST_PROOF doesn't prove,
@@ -400,7 +413,10 @@ input pipeline or screen. No unit or running host is installed yet.
   a private tmpfs no fenced command sees, so a flush waits on no disk;
   without one, as on a Mac, in the harness's state (`host-compile`),
   which the fence keeps read-only. A
-  host removes its own earlier installs' folders as it starts. It is
+  host removes its own earlier installs' folders as it starts, and
+  walks no other cache: node's for every pi, beside the hosts' in the
+  runtime folder, is swept by a pass of its own that a session starts
+  (`lib/internal/fence/compile-cache-sweep.ts`). It is
   flushed once the host serves, since a killed host never reaches the
   exit where node would write it. A cache that can't be had is said
   in the journal, and the host starts without it.

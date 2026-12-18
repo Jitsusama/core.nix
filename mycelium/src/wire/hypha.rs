@@ -1,5 +1,5 @@
-//! A quest as the node that holds it answers an ask for it, and who
-//! asked for it over a link; where a node keeps the hyphae it shares;
+//! A quest as a node is asked for it and as the node that holds it
+//! answers, and who asked for it over a link; where a node keeps the hyphae it shares;
 //! and the hyphae a node took up from the workers that began them,
 //! as it answers whoever asks for them.
 
@@ -108,9 +108,7 @@ pub struct AskedBy {
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
 /// of a shape this build doesn't read: it is for the log alone, so an
 /// ask is never refused for its shape.
-pub(super) fn asked_by<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Option<AskedBy>, D::Error> {
+fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>, D::Error> {
     let said = crate::heard::word(said)?;
     Ok(serde_json::from_value(said).ok())
 }
@@ -240,4 +238,31 @@ pub struct Taken {
     /// write is.
     #[serde(default)]
     pub named_by: Vec<String>,
+}
+
+/// One quest this node's store holds, and one document of it by the
+/// name the quest's hypha lists it under, if one is named: answered
+/// with [`super::Response::Hypha`], the quest's record and the document
+/// whole or kept and why, and refused for a quest this node doesn't
+/// hold or a document its hypha doesn't name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HyphaAsked {
+    /// The quest's id.
+    pub quest: String,
+    /// The document's name, as the hypha's `documents` name it;
+    /// none asks for the quest's record alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document: Option<String>,
+    /// Who asked, as the link's end handing the other machine's ask
+    /// to this node says; absent where a client asks for itself.
+    /// It is logged with the ask where the node takes its asker
+    /// for a link's end, and decides nothing: said once, as JSON
+    /// of any shape but its own, it is read as absent, never as
+    /// an ask that can't be read.
+    #[serde(
+        default,
+        deserialize_with = "asked_by",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub asked_by: Option<AskedBy>,
 }
