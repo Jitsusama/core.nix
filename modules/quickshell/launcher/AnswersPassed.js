@@ -10,30 +10,13 @@
 // needing him, rings for it or clears it. Apart from the launcher, so
 // modules/quickshell/tests/answers-passed.qml holds it in Qt's own engine.
 .pragma library
+.import "AnswersUngiven.js" as Ungiven
 
 // The kind the daemon serves one as, which Agents.qml names in its watch.
 const KIND = "answer-passed";
 
-// Every run of blanks, a line's end among them, which a row says as one
-// space.
-const BLANKS = /\s+/gu;
-
 // How many digits a clock's seconds are said in.
 const DIGITS = 2;
-
-// Words on one line.
-function oneLine(words) {
-    return String(words ?? "").replace(BLANKS, " ").trim();
-}
-
-// A phrase of the vocabulary's, its blanks filled, each as it stands.
-function filled(words, blanks) {
-    let said = String(words ?? "");
-    for (const key of Object.keys(blanks)) {
-        said = said.replace(`{${key}}`, () => String(blanks[key]));
-    }
-    return said;
-}
 
 // Whether a record is one of them as its names were agreed: of the kind,
 // keyed, and saying both when he answered and when his answer was used. One
@@ -58,21 +41,19 @@ function listed(held) {
 // one line, "" where that is only its title; the ask `whole`; his answer's
 // `label`, "" where the record bears none; when he `answered` and when his
 // answer was `used`; and whether the act may have run `twice`, only where
-// the record says so outright.
+// the record says so outright. Whose ask it was, what was asked and what he
+// answered are read as an answer that reached nobody says its own
+// (AnswersUngiven.js's told), the two records bearing them alike.
 function told(record) {
-    const ask = record?.ask ?? {};
-    const address = String(record?.address ?? ask.address ?? "").toUpperCase();
-    const name = oneLine(ask.title) || address;
-    const asked = oneLine(ask.said || ask.asked);
-    const text = part => (typeof part === "string" ? part.trim() : "");
+    const one = Ungiven.told(record);
     return {
-        key: String(record?.key ?? ""),
-        address,
-        name,
-        asked: asked === name ? "" : asked,
-        whole: text(ask.whole),
-        label: oneLine(text(record?.answerLabel)),
-        answered: Number.isFinite(record?.answeredAt) ? record.answeredAt : null,
+        key: one.key,
+        address: one.address,
+        name: one.name,
+        asked: one.asked,
+        whole: one.whole,
+        label: one.label,
+        answered: one.answered,
         used: Number.isFinite(record?.passedAt) ? record.passedAt : null,
         twice: record?.handedAgain === true
     };
@@ -85,7 +66,7 @@ function told(record) {
 function sideOf(one, said, clock) {
     const labelled = one.twice ? said.sideTwice : said.side;
     const unlabelled = one.twice ? said.sideTwiceWhen : said.sideWhen;
-    return filled(one.label === "" ? unlabelled : labelled, { used: clock(one.used),
+    return Ungiven.filled(one.label === "" ? unlabelled : labelled, { used: clock(one.used),
         answer: one.label, answered: clock(one.answered) });
 }
 

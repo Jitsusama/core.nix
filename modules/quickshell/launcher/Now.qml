@@ -4744,6 +4744,21 @@ Provider {
         return cell !== null && agents
             && (agents.windowedOf(cell) || !!Sessions.parkedAs(cell.address)) ? cell : null;
     }
+    // Go To inside a row of an answer's, under `key`, that row's, for `cell`,
+    // its session as it stands (ungivenCell): under Go To's own word, so the
+    // : line names it as a want's is.
+    function goToOf(key, cell) {
+        return thing({
+            key: `verb:on:waiting:go:${key}`,
+            verb: Words.verb("verb:on:waiting:go"),
+            name: Words.name("verb:on:waiting:go"),
+            glyph: Words.glyph("verb:on:waiting:go"),
+            hue: "action",
+            side: cell.title,
+            later: true,
+            run: () => Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)
+        });
+    }
     function madeUngivenRow(one, side) {
         const key = `on:ungiven:${one.key}`;
         const clears = "verb:on:waiting:ungiven:clear";
@@ -4754,17 +4769,7 @@ Provider {
             refusesWalks: true,
             run: () => provider.clearUngiven(one)
         };
-        const go = cell => thing({
-            // Under Go To's own word, so the : line names it as a want's is.
-            key: `verb:on:waiting:go:${key}`,
-            verb: Words.verb("verb:on:waiting:go"),
-            name: Words.name("verb:on:waiting:go"),
-            glyph: Words.glyph("verb:on:waiting:go"),
-            hue: "action",
-            side: cell.title,
-            later: true,
-            run: () => Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)
-        });
+        const go = cell => provider.goToOf(key, cell);
         // Read as it's stepped into, so Go To is there only while its session is.
         const inside = () => [thing(Object.assign({
             key: `${clears}:${key}`,
@@ -4875,17 +4880,7 @@ Provider {
     }
     function madePassedRow(one, side) {
         const key = `on:passed:${one.key}`;
-        const go = cell => thing({
-            // Under Go To's own word, so the : line names it as a want's is.
-            key: `verb:on:waiting:go:${key}`,
-            verb: Words.verb("verb:on:waiting:go"),
-            name: Words.name("verb:on:waiting:go"),
-            glyph: Words.glyph("verb:on:waiting:go"),
-            hue: "action",
-            side: cell.title,
-            later: true,
-            run: () => Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)
-        });
+        const go = cell => provider.goToOf(key, cell);
         // Read as it's stepped into, so Go To is there only while its session is
         // (ungivenCell, which reads any session by its address).
         const inside = () => [provider.ungivenCell(one.address)]

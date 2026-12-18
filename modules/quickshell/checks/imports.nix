@@ -210,6 +210,7 @@
     "launcher/Program.js"
     "launcher/Recent.js"
   ];
+  "launcher/AnswersPassed.js" = [ "launcher/AnswersUngiven.js" ];
   "launcher/ApplicationsPlaying.qml" = [ "launcher/Media.js" ];
   "launcher/ApplicationsRecents.qml" = [
     "launcher/Program.js"

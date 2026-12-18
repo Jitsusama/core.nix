@@ -141,6 +141,7 @@ in
     pkgs.runCommandLocal "a-kept-answer-that-was-used-is-a-row-of-its-own" { } ''
       cp ${../tests/answers-passed.qml} answers-passed.qml
       cp ${../launcher/AnswersPassed.js} AnswersPassed.js
+      cp ${../launcher/AnswersUngiven.js} AnswersUngiven.js
       cp ${../launcher/Agents.qml} agents-view.txt
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../../tests/lib/Beside.js} Beside.js
