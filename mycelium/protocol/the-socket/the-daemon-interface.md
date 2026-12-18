@@ -87,7 +87,8 @@ only by a surface this node proved made it (The Person's Marks,
 `SteerPassed`), so the word is `true` only where this node can
 prove a surface at all: the machine declares a program as proving
 its surfaces (`proves_surfaces`) and its kernel tells what a
-surface is proved by. A reader offers a row's
+surface is proved by: the unit a process runs in on Linux, and on
+a Mac that launchd itself started it. A reader offers a row's
 choices only where the word is `true`, and where it is `false`
 shows the row with the words that open its session. Where the
 stub says `joins`, an object that says `held`, an id a holder
