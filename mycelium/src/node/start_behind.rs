@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use super::{Shared, asking_hold};
 use crate::store::Store;
-use crate::wire::{Reply, Start};
+use crate::wire::{By, Reply, Start};
 
 impl<S: Store> Shared<S> {
     /// Starts `asked` as [`Self::start`] does, once what it says of
@@ -22,8 +22,12 @@ impl<S: Store> Shared<S> {
     /// node's log and stops no start.
     pub(super) async fn start_said_behind(&self, mut asked: Start) -> Reply {
         // A new pi told to load a hypha a session here extends
-        // would be that hypha's second session.
-        if let Some(why) = self.loads_extended(&asked) {
+        // would be that hypha's second session. The person's own
+        // start is left to start: the refusal's way is a sprout,
+        // which is no way for a hand at a launcher.
+        if let Some(why) = self.loads_extended(&asked)
+            && !matches!(self.judged().await, Ok((By::Person, _)))
+        {
             return Err(why);
         }
         if std::mem::take(&mut asked.behind).nobody() {

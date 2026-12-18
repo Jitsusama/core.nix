@@ -31,6 +31,11 @@
 //! node's own start for a desk with no cell is judged by its
 //! feeder; and a hypha whose session ended, or whose machine no
 //! link reaches, is extended by nobody the node can say runs.
+//!
+//! A start the person asks himself is refused nothing either: the
+//! way the refusal ends on is a sprout, which a cell takes and a
+//! hand at a launcher can't, so one session to a hypha binds what
+//! cells start. A sprout is held to it whoever asks.
 
 use crate::link::hyphae::tagged::tag_of;
 use crate::node::{Shared, once, starts};
@@ -163,7 +168,8 @@ impl<S: Store> Shared<S> {
     /// What refuses the start `asked` at the node's own socket,
     /// where it opens a new pi told to load a hypha ([`loads`])
     /// that a session this node holds extends
-    /// ([`Self::extended`]).
+    /// ([`Self::extended`]); its caller refuses none the person
+    /// asks himself.
     pub(in crate::node) fn loads_extended(&self, asked: &Start) -> Option<String> {
         self.extended(loads(&asked.command)?, asked.once.as_deref())
     }
