@@ -54,4 +54,9 @@ export function namesItsRecord(
 		});
 	});
 	pi.on("agent_end", () => namer.ended());
+	pi.on("session_shutdown", (event) => {
+		// A quit ends the process, and a naming under way may still land.
+		// Anything else starts a runtime whose own namer asks afresh.
+		if (event.reason !== "quit") namer.left();
+	});
 }

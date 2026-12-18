@@ -238,6 +238,12 @@ export interface RecordNamer {
 	runs(pi: HeldPi): void;
 	/** A run of it ended. */
 	ended(): void;
+	/**
+	 * This pi left its session for a runtime with a namer of its own, as
+	 * a reload, a resume or a fork makes one: what is still being asked
+	 * here names nothing.
+	 */
+	left(): void;
 	/** What its hold was named was taken back, and it stays. */
 	takenBack(session: string): void;
 }
@@ -255,8 +261,9 @@ interface Refused {
 
 /**
  * What is said of a pi that went on to another session while it was
- * asked whether a wake of the one it left would stray: nothing of that
- * one is named or refused, and the session it runs now is asked of.
+ * asked of the one it left: nothing of that one is named or refused,
+ * and the session it runs now is asked of, by this namer or by the
+ * one its next runtime makes.
  */
 const MOVED_ON: Refused = { why: "it runs another session by now" };
 
@@ -290,6 +297,11 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		options.say({ session, why, first });
 	};
 
+	// The question of whether it would stray takes about a second where
+	// a program has to answer it, and a pi can leave its session in one.
+	const movedOn = (its: HeldPi): boolean =>
+		pi === undefined || keyOf(pi) !== keyOf(its);
+
 	const bySocket = async (
 		socket: string,
 		its: HeldPi,
@@ -303,9 +315,10 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		const astray = await (options.astray === undefined
 			? judgedAskingOff((asks) => wouldStray(its, saysAt, asks))
 			: options.astray(its));
-		if (pi === undefined || keyOf(pi) !== keyOf(its)) return MOVED_ON;
+		if (movedOn(its)) return MOVED_ON;
 		if (astray !== undefined) return { why: astray };
 		const held = await (options.held ?? askHeld)(socket);
+		if (movedOn(its)) return MOVED_ON;
 		if (!held.ok) {
 			const why = `its node wouldn't say what its hold starts with: ${held.why}`;
 			return { why, passing: true };
@@ -396,6 +409,9 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 			ask();
 		},
 		ended: ask,
+		left() {
+			pi = undefined;
+		},
 		takenBack(session) {
 			if (pi?.session !== session) return;
 			named = undefined;

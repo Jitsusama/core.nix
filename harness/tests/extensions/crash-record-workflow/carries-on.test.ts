@@ -189,6 +189,18 @@ describe("a held pi names the command that carries its record on", () => {
 		await pi.ends();
 	});
 
+	it("names nothing once its runtime ended for another's, which names for itself", async () => {
+		const hold = await held(["pi", ...STARTED_AS]);
+		writeFileSync(record, "{}\n");
+		const pi = begun(STARTED_AS);
+
+		await pi.fire("session_start", { reason: "startup" });
+		await pi.ends();
+
+		await quietFor(50);
+		expect(hold.begins()).toEqual(["pi", ...STARTED_AS]);
+	});
+
 	it("names nothing for a sprout's first pi, whose hold's command names no session", async () => {
 		const hold = await held(["pi", SEED]);
 		const pi = begun([SEED]);

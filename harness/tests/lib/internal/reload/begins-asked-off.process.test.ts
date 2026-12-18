@@ -1,0 +1,80 @@
+/**
+ * The launcher's question run off the thread, against a real program
+ * on this process's PATH: how it ended and what it printed are read as
+ * a launcher reads them, nothing here waits while it runs, and one that
+ * doesn't end holds its asker no longer than its time.
+ */
+
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	askBeginsOff,
+	byNameOff,
+} from "../../../../lib/internal/reload/begins-asked.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
+
+const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
+
+const scratch = scratchFolder("begins-asked-off-");
+afterEach(() => vi.unstubAllEnvs());
+
+/** Puts a program named pi-carry first on PATH: a shell's lines, `does`. */
+function programThat(does: string): void {
+	const program = join(scratch(), "pi-carry");
+	writeFileSync(program, `#!/bin/sh\n${does}\n`);
+	chmodSync(program, 0o755);
+	vi.stubEnv("PATH", `${scratch()}:${process.env.PATH}`);
+}
+
+describe("the launcher's question, put to a real program off the thread", () => {
+	it("is answered the folder it printed, asked as the launcher asks it", async () => {
+		const said = join(scratch(), "said");
+		programThat(`echo "$*" > '${said}'\necho /trees/a-tree`);
+
+		expect(await askBeginsOff(SESSION)).toBe("/trees/a-tree");
+		expect(readFileSync(said, "utf8")).toBe(`begins --session ${SESSION}\n`);
+	});
+
+	it.each([
+		["ended badly having printed a folder", "echo /trees/a-tree\nexit 3"],
+		["was stopped by a signal", "echo /trees/a-tree\nkill -KILL $$"],
+		["printed a folder only aside", "echo /trees/a-tree >&2"],
+	])("is nothing where it %s", async (_what, does) => {
+		programThat(does);
+
+		expect(await askBeginsOff(SESSION)).toBeUndefined();
+	});
+
+	it("leaves the thread to other work while the program runs", async () => {
+		programThat("sleep 0.3\necho /trees/a-tree");
+		let turns = 0;
+		const turning = setInterval(() => {
+			turns += 1;
+		}, 10);
+
+		const answered = await askBeginsOff(SESSION).finally(() =>
+			clearInterval(turning),
+		);
+
+		expect(answered).toBe("/trees/a-tree");
+		// Waited on as a seat waits, no timer would have come due at all.
+		expect(turns).toBeGreaterThan(2);
+	});
+
+	it.each([
+		["heeds no ask to stop", "trap '' TERM INT HUP\nexec sleep 30"],
+		[
+			"ended leaving one it started holding what it printed to",
+			"echo /trees/a-tree\nsleep 3 &",
+		],
+	])("takes no answer past its time of one that %s", async (_what, does) => {
+		programThat(does);
+		const began = Date.now();
+
+		const ran = await byNameOff("pi-carry", [], 200);
+
+		expect(ran).toEqual({ status: null, stdout: "", failed: "ETIMEDOUT" });
+		expect(Date.now() - began).toBeLessThan(3_000);
+	});
+});

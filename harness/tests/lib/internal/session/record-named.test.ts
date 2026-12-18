@@ -23,7 +23,7 @@ import {
 } from "../../../../lib/internal/session/record-named.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
-import { until } from "../../../support/until.ts";
+import { quietFor, until } from "../../../support/until.ts";
 
 const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
 const CARRIES_ON = ["pi", "--session", SESSION];
@@ -279,33 +279,62 @@ describe("a pi on a worker machine", () => {
 		expect(heard.unnamed).toEqual([]);
 	});
 
-	it("says nothing of a session it left while it was asked whether that one would stray", async () => {
-		const answers: ((why: string | undefined) => void)[] = [];
+	it.each([
+		["it would stray", "its record lies where no start reads it"],
+		["it would not", undefined],
+	])(
+		"neither names nor refuses a session it left while it was asked whether that one would stray, answered that %s",
+		async (_what, stale) => {
+			const answers: ((why: string | undefined) => void)[] = [];
+			const { namer, heard } = namerOf(
+				CARRIES_ON,
+				undefined,
+				undefined,
+				() =>
+					new Promise((resolve) => {
+						answers.push(resolve);
+					}),
+			);
+			const next = join(dir, "2026-12-16_next.jsonl");
+			writeFileSync(next, "{}\n");
+			heard.own = "next";
+
+			namer.runs(onWorker());
+			namer.runs({ ...onWorker(), session: "next", sessionFile: next });
+			answers[0]?.(stale);
+			await until(
+				"it is asked of the one it runs now",
+				() => answers.length > 1,
+			);
+			answers[1]?.(undefined);
+			await until("it is named", () => heard.named.length === 1);
+
+			expect(heard.named).toEqual([
+				["pi", "--session", "next", "--model", "kestrel/large"],
+			]);
+			expect(heard.unnamed).toEqual([]);
+			expect(heard.held).toBe(1);
+		},
+	);
+
+	it("names nothing for a session its pi left for another runtime while it was asked", async () => {
+		let answer: (why: string | undefined) => void = () => {};
 		const { namer, heard } = namerOf(
 			CARRIES_ON,
 			undefined,
 			undefined,
 			() =>
 				new Promise((resolve) => {
-					answers.push(resolve);
+					answer = resolve;
 				}),
 		);
-		const next = join(dir, "2026-12-16_next.jsonl");
-		writeFileSync(next, "{}\n");
-		heard.own = "next";
 
 		namer.runs(onWorker());
-		namer.runs({ ...onWorker(), session: "next", sessionFile: next });
-		answers[0]?.("its record lies where no start reads it");
-		await until("it is asked of the one it runs now", () => answers.length > 1);
-		answers[1]?.(undefined);
-		await until("it is named", () => heard.named.length === 1);
+		namer.left();
+		answer(undefined);
+		await quietFor(20);
 
-		expect(heard.named).toEqual([
-			["pi", "--session", "next", "--model", "kestrel/large"],
-		]);
-		expect(heard.unnamed).toEqual([]);
-		expect(heard.held).toBe(1);
+		expect(heard).toMatchObject({ named: [], unnamed: [], held: 0 });
 	});
 
 	it("takes its naming back as it goes on to a conversation with no record", async () => {

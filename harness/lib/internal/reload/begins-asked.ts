@@ -66,26 +66,45 @@ type RunsOff = (program: string, words: readonly string[]) => Promise<Ran>;
 
 /** How a program {@link execFile} ran ended, read as {@link byName} reads one. */
 function ended(
-	error: (Error & { code?: unknown; killed?: boolean }) | null,
+	error: (Error & { code?: unknown }) | null,
 ): Pick<Ran, "status" | "failed"> {
 	if (error === null) return { status: 0 };
 	if (typeof error.code === "number") return { status: error.code };
-	// It never ran to an end of its own: stopped at its time, or never started.
+	// It never ran to an end of its own: it never started, was stopped by
+	// a signal, or printed more than is kept.
 	const failed = typeof error.code === "string" ? error.code : "no code";
-	return { status: null, failed: error.killed ? "ETIMEDOUT" : failed };
+	return { status: null, failed };
 }
 
-/** As {@link byName} runs one, by the same path and within the same time. */
-const byNameOff: RunsOff = (program, words) =>
+/**
+ * As {@link byName} runs one, by the same path and within the same
+ * time, `withinMs`, which is counted here rather than left to the
+ * program's end: at that time it is killed and no answer is taken,
+ * whether or not it has died, or one it started still holds what it
+ * printed to. So a program that heeds no signal holds its asker no
+ * longer than one that ends.
+ */
+export const byNameOff = (
+	program: string,
+	words: readonly string[],
+	withinMs: number = ANSWERS_WITHIN_MS,
+): Promise<Ran> =>
 	new Promise((resolve) => {
 		const child = execFile(
 			program,
 			[...words],
-			{ encoding: "utf8", timeout: ANSWERS_WITHIN_MS },
+			{ encoding: "utf8" },
 			(error, stdout, stderr) => {
+				clearTimeout(stops);
 				resolve({ ...ended(error), stdout, stderr });
 			},
 		);
+		const stops = setTimeout(() => {
+			child.kill("SIGKILL");
+			child.stdout?.destroy();
+			child.stderr?.destroy();
+			resolve({ status: null, stdout: "", failed: "ETIMEDOUT" });
+		}, withinMs);
 		// It is asked with nothing to read, as byName asks it.
 		child.stdin?.end();
 	});
