@@ -1,6 +1,10 @@
 //! The start a carried session arrives by, on the machine it was
 //! carried to, and the name that start is asked under.
 
+mod parked;
+
+pub use self::parked::parked_arriving;
+pub(crate) use self::parked::{arrives_ordered, parked_arrival};
 use super::{Done, Ordered, PI_CARRY, carry_on};
 use crate::placement::{Need, Work};
 use crate::wire::Start;
@@ -50,7 +54,7 @@ pub(crate) fn arriving(
     // Who attends it is said by the node that asks the arrival, off
     // the line it kept of the carry: nothing here knows.
     Start {
-        once: Some(arrival_name(quest, to, one)),
+        once: Some(arrival_name(quest, to, one, false)),
         ..Start::bare(work, command)
     }
 }
@@ -60,8 +64,13 @@ pub(crate) fn arriving(
 /// it landed unanswered, and another once it has started, so a later
 /// carry starts it again. Its hash is blake3's, the same from every
 /// build, so a carry taken again after an update names the same start.
-fn arrival_name(quest: &str, to: &str, one: &Done) -> String {
+/// One that lands `parked` is named apart from one that wakes, so a
+/// carry taken again in the other shape joins no start of the first.
+fn arrival_name(quest: &str, to: &str, one: &Done, parked: bool) -> String {
     let mut hasher = blake3::Hasher::new();
+    if parked {
+        hasher.update(b"parked");
+    }
     for part in [quest, to, &one.session] {
         hasher.update(&part.len().to_le_bytes());
         hasher.update(part.as_bytes());
@@ -71,6 +80,21 @@ fn arrival_name(quest: &str, to: &str, one: &Done) -> String {
         hasher.update(before.as_bytes());
     }
     format!("carry-{}", &hasher.finalize().to_hex()[..16])
+}
+
+/// Whether `script` opens as a carried session's arrival does, waking
+/// or parked ([`parked::opens`]): what a start is weighed as an
+/// arrival by, before it is read word for word.
+pub(super) fn opens(script: &str) -> bool {
+    script.starts_with("pi-carry arrive ") || parked::opens(script)
+}
+
+/// Whether `script` is a waking arrival's in what it opens with and
+/// where it ends: `pi-carry arrive` of the three words a start says,
+/// and pi taking that session up.
+pub(super) fn wakes(script: &str) -> bool {
+    script.starts_with(r#"pi-carry arrive "$1" --from "$2" --session "$3""#)
+        && script.contains("exec pi --session \"$3\"")
 }
 
 /// The script a session's start on its new machine runs, as [`arriving`]

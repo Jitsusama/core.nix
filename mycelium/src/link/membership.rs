@@ -175,6 +175,13 @@ pub struct Hello {
     /// none is asked of it.
     #[serde(default)]
     pub joins_back: bool,
+    /// Whether it weighs the start of an arrival that lands parked
+    /// (`carry::parked_arrival`) as an arrival; an end from before
+    /// the word weighs it as any start, so none is asked of it. It
+    /// says nothing of its machine's launcher, which the machine
+    /// declares ([`crate::declared::lands_parked`]).
+    #[serde(default)]
+    pub lands_parked: bool,
     /// Whether it hands its node an ask to lay a pass ahead of a
     /// session's carry ([`Frame::LayAhead`](super::Frame::LayAhead));
     /// an end from before the ask skips the frame, so none is asked
@@ -546,6 +553,7 @@ impl Membership for Realm {
             homes: true,
             hyphae: true,
             joins_back: true,
+            lands_parked: true,
             lays_ahead: true,
             lends: true,
             lists: true,

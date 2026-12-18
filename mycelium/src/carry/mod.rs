@@ -62,7 +62,8 @@ use serde_json::{Value, json};
 
 pub use self::answer::Arriving;
 pub(crate) use self::answer::{BEGAN_NONE, HOLD_RUNS};
-pub(crate) use self::arrival::arriving;
+pub use self::arrival::parked_arriving;
+pub(crate) use self::arrival::{arrives_ordered, arriving, parked_arrival};
 pub use self::asked::{Asked, Standing, by_no_order};
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
@@ -2318,22 +2319,20 @@ pub(crate) struct Arrives<'a> {
 }
 
 /// The arrival `command` starts, when it has the shape [`arriving`]
-/// gives a carried session's start, or none: none for a quest's own
+/// gives a carried session's start or is word for word one that lands
+/// parked ([`parked_arrival`]), or none: none for a quest's own
 /// trees, since no session arrives with them.
 pub(crate) fn arrives(command: &[String]) -> Option<Arrives<'_>> {
     let [sh, c, script, name, quest, from, session, ..] = command else {
         return None;
     };
-    let shaped = sh == "sh"
-        && c == "-c"
-        && name == PI_CARRY
-        && script.starts_with(r#"pi-carry arrive "$1" --from "$2" --session "$3""#)
-        && script.contains("exec pi --session \"$3\"");
-    (shaped && session != quest).then_some(Arrives {
+    let wakes = sh == "sh" && c == "-c" && name == PI_CARRY && arrival::wakes(script);
+    let waking = (wakes && session != quest).then_some(Arrives {
         quest,
         from,
         session,
-    })
+    });
+    waking.or_else(|| parked_arrival(command).map(|parked| parked.arrives))
 }
 
 /// A session's arrival an orchestrator ordered, as a start's command
@@ -2438,7 +2437,7 @@ pub(crate) fn opens_as_an_arrival(command: &[String]) -> bool {
     let [sh, c, script, name, ..] = command else {
         return false;
     };
-    sh == "sh" && c == "-c" && name == PI_CARRY && script.starts_with("pi-carry arrive ")
+    sh == "sh" && c == "-c" && name == PI_CARRY && arrival::opens(script)
 }
 
 /// A carried session's arrival that a sibling machine asks.
@@ -2453,7 +2452,8 @@ pub(crate) struct SiblingArrival<'a> {
 
 /// The arrival `start` asks for, where the machine `from` may ask it of its
 /// sibling `here`, or what it lacks: its command word for word what
-/// [`arriving`] gives, ordered or not, so no other work hides behind it;
+/// [`arriving`] gives, ordered or not, or one that lands parked
+/// ([`parked_arrival`]), so no other work hides behind it;
 /// its quest and its session each an id's letters, 64 at most, so
 /// neither is a path or an option to what runs; `from` named as the
 /// machine it left; `here` needed by name and nothing else; no more
@@ -2473,7 +2473,7 @@ pub(crate) fn sibling_arrival<'a>(
     here: &str,
 ) -> Result<SiblingArrival<'a>, String> {
     let command = &start.command;
-    let asked = if let Some(ordered) = ordered_arrival(command) {
+    let asked = if let Some(ordered) = arrives_ordered(command) {
         SiblingArrival {
             arrives: ordered.arrives,
             ordered: Some((ordered.by, ordered.why)),

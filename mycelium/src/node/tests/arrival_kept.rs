@@ -14,6 +14,9 @@ use super::makers::{BESIDE, Keeps, MAKER, a_machine, declaring_none, relayed_as}
 use super::starter_said::{arriving, ends_link_with};
 use super::*;
 
+// An arrival that lands parked, read as the ordered arrival it is.
+mod lands_parked;
+
 /// The quest the sessions these tests carry are in.
 const QUEST: &str = "QEST-20261107-HARBOR";
 

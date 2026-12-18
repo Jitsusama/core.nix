@@ -57,6 +57,7 @@ The lines are:
    "homes",
    "hyphae",
    "joins_back",
+   "lands_parked",
    "lays_ahead",
    "lends",
    "lists",
@@ -313,6 +314,16 @@ The lines are:
    that waits on the other end's machine (`JoinBack`, frame 48), or
    refuses it saying why; an end from before it would skip the
    frame, so it is asked none.
+   `lands_parked` says it weighs the start of an arrival that lands
+   parked as an arrival: a carried session laid where it lands by
+   `pi-carry arrive` alone, its hold parked, with no pi started
+   (Carrying a Quest). An end from before this word reads that
+   start as any other, so it is sent none: an end that doesn't say
+   the word is asked no such start, and its asker is answered
+   `<machine>'s mycelium is too old to land a session parked`. It
+   says nothing of the machine's launcher, which the machine
+   declares (`lands_parked`, The Socket). Each end says
+   `"lands_parked": true`.
    `lays_ahead` says it hands its node an ask to lay a pass ahead of
    a session's carry on its machine, or to drop that landing
    (`LayAhead`, frame 49), or refuses it saying why; an end from
