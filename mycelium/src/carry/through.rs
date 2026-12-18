@@ -1199,6 +1199,10 @@ impl Hands for Through {
         }
     }
 
+    fn rest_went(&mut self, quest: &str) -> bool {
+        (self.arriving.as_ref()).is_some_and(|asks| (asks.rest_went)(quest))
+    }
+
     fn shareable(&mut self, quest: &str) -> Result<(), String> {
         self.shares
             .shareable(quest)

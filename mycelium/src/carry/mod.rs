@@ -472,8 +472,9 @@ pub trait Hands {
     /// of a session this carry told: the word of the node of the
     /// machine carried from, of a run of `pi-carry` it asked to
     /// carry the whole hypha and read as ended well. Asked only of
-    /// a carry of the whole hypha, which then runs no
-    /// [`Hands::carry_rest`] ([`gathered`]). Never so where nothing
+    /// a carry of the whole hypha, which then runs
+    /// [`Hands::carry_rest`] only where the hypha's own done file
+    /// is an earlier carry's ([`gathered`]). Never so where nothing
     /// here can ask that node.
     fn rest_went(&mut self, _quest: &str) -> bool {
         false
@@ -1988,7 +1989,11 @@ struct Telling {
 
 /// Waits until each of `sessions`, told, has carried its work, then,
 /// where `whole`, carries what none of them held, and answers everything
-/// carried. A session that refuses stops it at once.
+/// carried. A session that refuses stops it at once. What none held is
+/// carried by no run of this carry's where the node of `here` says the
+/// run it asked carried it ([`Hands::rest_went`]), but where the
+/// hypha's own done file was in the handover before this carry: nothing
+/// starts from an earlier carry's, so it is carried again. It says which.
 fn gathered(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
@@ -1997,7 +2002,7 @@ fn gathered(
 ) -> Result<Vec<Done>, String> {
     let waiting: BTreeSet<&str> = sessions.iter().filter_map(session_id).collect();
     let mut said_left: Option<Vec<&str>> = None;
-    loop {
+    let own = loop {
         let refused = hands.refused()?;
         let refusal = sessions.iter().find_map(|session| {
             let id = session_id(session)?;
@@ -2027,7 +2032,7 @@ fn gathered(
             .filter(|id| !carried.contains(id) || !hands.left_since_told(id))
             .collect();
         if left.is_empty() {
-            break;
+            break carried.contains(quest);
         }
         // Said once, and again as each arrives, so whoever watches a
         // carry sees what it waits on and where to look for it.
@@ -2040,9 +2045,14 @@ fn gathered(
             let before = dated_before(sessions, &before.collect::<Vec<_>>());
             return Err(not_in_time(hands, sessions, &left) + &before);
         }
-    }
+    };
     // What none of them held stays with the sessions that stay.
-    if whole {
+    let went = whole && hands.rest_went(quest);
+    let earlier = went && own && !hands.left_since_told(quest);
+    if went {
+        say_waiting(rest_said(quest, here, earlier));
+    }
+    if whole && (!went || earlier) {
         hands.carry_rest(quest, to)?;
     }
     let done = hands.done()?;
@@ -2106,6 +2116,24 @@ fn none_lost(
          own done file starts nothing",
         lost.join("; ")
     ))
+}
+
+/// What a carry of the whole hypha `quest` says of what no session
+/// held, where the node of `here` says the run it asked carried it:
+/// that it runs none for it, or, where the hypha's own done file is an
+/// `earlier` carry's, that it carries it again.
+fn rest_said(quest: &str, here: &str, earlier: bool) -> String {
+    if earlier {
+        format!(
+            "{here}'s node read the run it asked as ended well, but {quest}'s own done file in \
+             the handover is from before this carry, so what no session held is carried again"
+        )
+    } else {
+        format!(
+            "what no session of {quest} held was carried by the run {here}'s node asked, which \
+             it read as ended well, so this carry runs none for it"
+        )
+    }
 }
 
 /// What a carry says it waits on: each of `sessions` whose id is `left`,
