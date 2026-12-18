@@ -21260,13 +21260,14 @@ impl<S: Store> Shared<S> {
     /// with the lines of this node's holds before its holder starts
     /// ([`comes_back::Kept::say_tree`]), so no hold stands whose tree
     /// only this process knows, and taken away again where the holder
-    /// never holds.
+    /// never holds. What its start says of its session is held against
+    /// its id from before then too ([`starts::Minting::minted`]).
     async fn holds(
         &self,
         starter: Arc<Starter>,
         begins: PathBuf,
         (within, command): (hold::launcher::Launched, Vec<String>),
-        (exactly, none_joined): (bool, bool),
+        (exactly, none_joined, words): (bool, bool, starts::Minting),
         tree: Option<tree_again::Tree>,
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
         let realm = self.realm.clone();
@@ -21290,7 +21291,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            let (id, told) = (hold::new_id(), (&within, command.as_slice()));
+            let (id, told) = (words.minted(hold::new_id()), (&within, command.as_slice()));
             let unkept = tree.as_ref().and_then(|tree| {
                 let error = kept.say_tree(&id, tree).err()?;
                 Some(format!(

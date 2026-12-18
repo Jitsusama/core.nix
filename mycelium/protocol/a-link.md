@@ -336,7 +336,7 @@ The lines are:
    session whose asks reach the person, so an end that doesn't say
    it is asked no start and no reopening that says the word, and
    their asker is told what would mend that and where a rehearsal
-   is started until then. A start that says both words to an end
+   is started in the meantime. A start that says both words to an end
    that says neither is refused for `unattended`. Each end says
    `"rehearsal": true`.
    `settles` says it hands its node an ask to let go the trees a

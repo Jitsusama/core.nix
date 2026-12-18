@@ -468,7 +468,9 @@ impl<S: Store> Shared<S> {
         // Kept as it started, for what a Mac tells of its session's
         // fence: never looser than the start named for itself.
         let kept_in = kept_fence(fence, asked.work.fence, &asked.command);
-        let how = (exactly, asked.none_joined.said());
+        // Its words are held against the hold's id as that is minted.
+        let words = self.starts.minting(&asked);
+        let how = (exactly, asked.none_joined.said(), words);
         // Last of all, so an asker that hung up while this start
         // waited for room or for its turn has no holder begun.
         self.asker_stands(&asked, &machine)?;

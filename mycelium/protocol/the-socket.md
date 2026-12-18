@@ -1452,7 +1452,7 @@ It is left out of every other row, so a row an older node made says
 none. What such a session puts to its person its harness marks: its
 `wants` says `"rehearsal": true`. A want is left out of what a node
 counts as needing the person only where both stand, the row's word
-and the want's: then its session is counted as one that wants
+and the want's, and its session is counted as one that wants
 nothing, in a team's `counts`, in a swarm's standing and in its
 cell's `standing` (The Daemon Interface), so a rehearsal that waits
 idle on such a want stands `quiet`. A fault of either word alone
@@ -1463,7 +1463,7 @@ and the want is kept, written and answered as any want is. KNOWN: a
 session started as a rehearsal by mistake has its marked asks
 counted nowhere, and its row's `rehearsal` is what shows it; a hold
 two sessions' presences name says the word of neither; and a cell's
-record still says what a rehearsal asks (`asks`) while it stands
+record says what a rehearsal asks (`asks`) while it stands
 `quiet`.
 
 A session that stands in a hold says `held_before` where its own
@@ -6870,7 +6870,8 @@ left out of every other line, so one an older node wrote, or wrote
 again, says none, `rehearsal` true where the start said its session
 is a rehearsal or this node said so of it itself, and left out of
 every other line likewise, `fed` what this node was fed where it
-asked the start itself, a cell for a desk that had none (Receptors, Feeding),
+asked the start itself, a cell for a desk that had none (Receptors,
+Feeding),
 which no ask can say and a relayed line never keeps, `asked` who
 its maker's node said asked it, kept of that machine's relay, or what
 this node said asked a sprout it counted for a session of its own,
@@ -8678,8 +8679,8 @@ of the sprout says the word (a start's `rehearsal`, above), and a
 sprout asked from a hold kept as a rehearsal's is kept so whatever
 it says. It is true or false and nothing else, refused in a start's
 words for it. A node from before `rehearsal` refuses a sprout that
-says it and begins nothing; the command then asks nothing more,
-since the same ask without the word starts a session whose asks
+says it and begins nothing; the command asks nothing more after
+that, since the same ask without the word starts a session whose asks
 reach the person, and ends `the node here is older than
 --rehearsal, so nothing was started: it would start the lane as a
 session whose asks reach the person. What mends it is a build of

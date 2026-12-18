@@ -42,6 +42,7 @@ mod asked;
 mod fed;
 mod landed;
 mod lives;
+mod minted;
 mod named;
 mod new_pi;
 mod told;
@@ -49,6 +50,7 @@ mod told;
 pub use fed::Fed;
 pub(super) use lives::Stood;
 pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
+pub use minted::{Minting, Words};
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Said, Starters};
 pub use new_pi::{opens_a_new_pi, persons_pi};
@@ -673,6 +675,8 @@ pub struct Starts {
     book: Mutex<Book>,
     /// What was last read of the book's lines ([`landed`]).
     read: landed::Read,
+    /// The words of holds begun ahead of their lines ([`minted`]).
+    minted: std::sync::Arc<minted::Minted>,
 }
 
 #[derive(Debug, Default)]
@@ -794,6 +798,7 @@ impl Starts {
             file,
             book: Mutex::new(book),
             read: landed::Read::default(),
+            minted: std::sync::Arc::default(),
         }
     }
 

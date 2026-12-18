@@ -78,10 +78,11 @@ fn left_unattended(kept: &kept::Kept) -> bool {
 
 impl<S: Store> Shared<S> {
     /// Whether this node's book keeps the start of the hold `held`
-    /// here as one nobody attends.
+    /// here as one nobody attends, or, of a hold it keeps no line of
+    /// yet, the hold's id was minted under that word
+    /// ([`crate::node::starts::Starts::says`]).
     pub(super) fn kept_unattended(&self, held: &str) -> bool {
-        let kept = self.starts.started(held, &self.machine);
-        kept.is_some_and(|one| one.unattended.said())
+        self.starts.says(held, &self.machine).unattended
     }
 
     /// The hold here that the asker of a start runs in, where it

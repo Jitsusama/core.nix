@@ -888,10 +888,20 @@ start as a rehearsal (a start's `rehearsal`, The Socket), beside
 here and nowhere else, never from what it was handed as it
 started. The book's line of a hold is kept once its holder has
 answered that the hold began, which its program may run ahead
-of: until then the answer is the one of a hold the book keeps no
-start of, with no `at`, and says neither word, so an answer
-without `at` says nothing of whether the session is a rehearsal
-or attended, and a session that reads one asks again. Where that
+of: before it is kept the answer is the one of a hold the book
+keeps no start of, with no `at`, so `at` is said if and only if
+the book keeps the hold's line. Both words are said from the moment the
+hold has an id all the same: the node holds what the start says
+against the id it mints, before it begins the hold's program, and
+answers `unattended` and `rehearsal` from that wherever the book
+keeps no line of the hold, so a session that asks ahead of its
+line reads the words its line will keep. Only a start that says
+a word is held so, for the newest 256 such holds, and in memory
+alone: a node started again before a line was kept holds none,
+and a node from before this says neither word until the line is
+kept, so of an answer without `at` that says neither word a
+session asks again before it takes itself for attended or for
+real work. Where that
 line keeps what the node was fed, a start it asked itself for a
 desk that had no cell (Receptors, Feeding), the answer says it as
 the line does, `"fed": {"source", "change", "reason", "since",

@@ -35,10 +35,11 @@ pub(super) fn left_a_rehearsal(kept: &kept::Kept) -> bool {
 
 impl<S: Store> Shared<S> {
     /// Whether this node's book keeps the start of the hold `held`
-    /// here as a rehearsal's.
+    /// here as a rehearsal's, or, of a hold it keeps no line of yet,
+    /// the hold's id was minted under that word
+    /// ([`crate::node::starts::Starts::says`]).
     pub(in crate::node) fn kept_a_rehearsal(&self, held: &str) -> bool {
-        let kept = self.starts.started(held, &self.machine);
-        kept.is_some_and(|one| one.rehearsal.said())
+        self.starts.says(held, &self.machine).rehearsal
     }
 
     /// Has `asked` say its session is a rehearsal where this node
