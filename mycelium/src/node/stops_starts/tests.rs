@@ -9,8 +9,8 @@ use std::os::unix::fs::PermissionsExt;
 use serde_json::json;
 
 use super::*;
-use crate::balance::{Act, HELD_FROM, MEASURES, Pack, Verdict};
-use crate::facts::{HEARD_WITHIN, Heard, Machine, Sources, measure};
+use crate::balance::{Act, HELD_FROM, Verdict};
+use crate::facts::{HEARD_WITHIN, Heard, Machine};
 
 // What an armed node does by its look.
 mod acts;
@@ -32,6 +32,9 @@ mod empties;
 mod empties_again;
 // And how it fills a machine it started.
 mod fills;
+// And the times, machines and readings its cases are made of.
+mod made;
+use made::{at, machine, read, saying, when};
 // And which machines it fills beside those it may stop.
 mod fills_too;
 // And which machines another stopped it keeps to start.
@@ -58,57 +61,6 @@ mod timed;
 mod unstarted;
 // And why it stops no machine at a look.
 mod whys;
-
-/// The time of a look made `minute` minutes after three.
-fn at(minute: u64) -> String {
-    format!("2026-12-15T15:{minute:02}:00Z")
-}
-
-/// The instant of a look made `minute` minutes after three.
-fn when(minute: u64) -> Timestamp {
-    at(minute).parse().expect("a time")
-}
-
-/// The machine `name` as a store holds it, a link having spoken of
-/// it this run, its node saying it last looked at `looked` minutes
-/// after three, or saying no such word.
-fn machine(name: &str, looked: Option<u64>) -> Machine {
-    let mut machine = saying(name, looked.map(|minute| json!({"looked": at(minute)})));
-    machine.heard = Heard::ThisRun;
-    machine
-}
-
-/// The machine `name` as a store holds it, no link having spoken of
-/// it this run, its node saying `word` of stopping and starting
-/// machines as its record says it, or no such word.
-fn saying(name: &str, word: Option<serde_json::Value>) -> Machine {
-    let mut record = serde_json::to_value(measure(name, &Sources::nowhere())).expect("a record");
-    if let Some(word) = word {
-        record["stops_and_starts"] = word;
-    }
-    serde_json::from_value(record).expect("a machine")
-}
-
-/// The realm's balance read `minute` minutes after three, of a pack
-/// that says `verdict`, or of no pack.
-fn read(verdict: Option<Verdict>, minute: u64) -> Reading {
-    Reading {
-        measures: MEASURES.to_owned(),
-        at: at(minute),
-        machines: Vec::new(),
-        imbalance: None,
-        paid: None,
-        pack: verdict.map(|verdict| {
-            Box::new(Pack {
-                machines: 2,
-                verdict: Some(verdict),
-                ..Pack::default()
-            })
-        }),
-        flags: Vec::new(),
-        held: None,
-    }
-}
 
 /// What `skiff`'s node finds at a look a minute apart for each of
 /// `looks`, the machines its store holds then, from `began`.
