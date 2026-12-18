@@ -1,6 +1,8 @@
 //! A machine that holds sessions evaluates no changed-checks run where
 //! it was asked, though it builds for itself: the run is turned away
-//! aloud, with the machine's own words of where such a run goes.
+//! aloud, with the machine's own words of where such a run goes. One
+//! that sends its runs away says the same words to a run no builder
+//! took, and either refuses changed-checks `--here`.
 //!
 //! A machine that builds for itself was taken to be one nobody works at
 //! (`itself.rs`). One in the cloud holds sessions all the same, each at
@@ -19,7 +21,7 @@
 //! folder alone, so no tree can hold one that says so for the machine.
 
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::away::Named;
 
@@ -37,6 +39,12 @@ pub struct Held {
     /// What a run turned away is told to do instead, in the machine's
     /// words.
     pub says: Option<String>,
+    /// Its file, where that isn't read as the home module writes it:
+    /// one that can't be read names no mark and no words, and a mark it
+    /// names by no whole path frees nothing. Said to a run turned away,
+    /// whole, since nothing else says why a mark laid frees nothing or
+    /// which file to open.
+    pub misread: Option<PathBuf>,
 }
 
 /// What this machine says of holding sessions, as XDG's config folder,
@@ -46,7 +54,8 @@ pub struct Held {
 /// A file that is there and can't be read as what the home module
 /// writes still says so, naming no mark and no words, and a mark that
 /// is no whole path frees nothing: a machine that said it holds
-/// sessions mustn't evaluate beside them for a file gone wrong.
+/// sessions mustn't evaluate beside them for a file gone wrong. Either
+/// is said to the run turned away, with the file whole.
 pub fn holds_sessions(config: &Path) -> Option<Held> {
     if !config.is_absolute() {
         return None;
@@ -59,14 +68,21 @@ pub fn holds_sessions(config: &Path) -> Option<Held> {
         return None;
     }
     let named = Named::of(&file);
-    let holds_none = named
-        .each("unless")
-        .into_iter()
-        .map(Path::new)
-        .any(|mark| mark.is_absolute() && mark.exists());
+    let marks = named.each("unless");
+    let holds_none = marks
+        .iter()
+        .any(|mark| whole(mark) && Path::new(mark).exists());
+    let misread = !named.written() || marks.iter().any(|mark| !whole(mark));
     (!holds_none).then(|| Held {
         says: named.words("says"),
+        misread: misread.then_some(file),
     })
+}
+
+/// Whether `mark` is a whole path, the only kind that frees a machine:
+/// a name alone would be looked for wherever the run stands.
+fn whole(mark: &str) -> bool {
+    Path::new(mark).is_absolute()
 }
 
 impl Held {
@@ -74,8 +90,15 @@ impl Held {
     /// and last where the run goes, in the machine's own words where it
     /// has some.
     pub fn turns_away(&self) -> String {
+        let misread = self.misread.as_ref().map_or_else(String::new, |file| {
+            format!(
+                ", and its file {} isn't read as the home module writes it, so a mark laid may \
+                 free nothing",
+                file.display()
+            )
+        });
         format!(
-            "this machine holds sessions, so no changed-checks run is evaluated on it: {}",
+            "this machine holds sessions, so no changed-checks run is evaluated on it{misread}: {}",
             self.says.as_deref().unwrap_or(ELSEWHERE)
         )
     }
@@ -124,6 +147,7 @@ mod tests {
             holds_sessions(config.path()),
             Some(Held {
                 says: Some("lay it by the run road".to_owned()),
+                misread: None,
             }),
             "with no mark laid, the machine didn't say it holds sessions"
         );
@@ -157,9 +181,7 @@ mod tests {
             "{}",
             r#"{"unless":[],"says":""}"#,
             r#"{"unless":null,"says":null}"#,
-            r#"{"unless":[7, ""]}"#,
-            "",
-            "not what is written",
+            r#"{"unless":[7]}"#,
         ] {
             assert_eq!(
                 holds_sessions(config(Some(text)).path()),
@@ -169,23 +191,72 @@ mod tests {
         }
     }
 
+    /// What a machine says whose file under `config` is there and isn't
+    /// read as the home module writes it.
+    fn misread(config: &Path) -> Held {
+        Held {
+            says: None,
+            misread: Some(config.join(NAMED)),
+        }
+    }
+
+    #[test]
+    fn a_file_that_cant_be_read_still_says_so_and_names_itself_whole() {
+        for text in ["", "not what is written", "[]", "null"] {
+            let config = config(Some(text));
+            assert_eq!(
+                holds_sessions(config.path()),
+                Some(misread(config.path())),
+                "a file holding {text:?} didn't say the machine holds sessions, or which file \
+                 isn't read"
+            );
+        }
+        // A mark laid then frees nothing, and nothing else says why or
+        // which file to open.
+        assert_eq!(
+            misread(Path::new("/home/of/an/account/.config")).turns_away(),
+            "this machine holds sessions, so no changed-checks run is evaluated on it, and its \
+             file /home/of/an/account/.config/nix-offload/holds-sessions isn't read as the home \
+             module writes it, so a mark laid may free nothing: push its commit and run it on a \
+             machine that holds none"
+        );
+    }
+
     #[test]
     fn a_file_that_is_a_link_to_nothing_still_says_so() {
         let config = config(None);
         let gone = config.path().join("gone-from-the-store");
         std::os::unix::fs::symlink(gone, config.path().join(NAMED)).expect("a link is made");
-        assert_eq!(holds_sessions(config.path()), Some(Held::default()));
+        assert_eq!(holds_sessions(config.path()), Some(misread(config.path())));
+    }
+
+    #[test]
+    fn a_file_that_cant_be_asked_after_still_says_so() {
+        // Its folder is a file, so asking after it fails, and not as
+        // for one that isn't there.
+        let config = tempfile::tempdir().expect("a config folder");
+        let folder = Path::new(NAMED).parent().expect("the file's folder");
+        fs::write(config.path().join(folder), "").expect("a file where the folder goes");
+        assert_eq!(holds_sessions(config.path()), Some(misread(config.path())));
     }
 
     #[test]
     fn a_mark_named_by_no_whole_path_frees_nothing() {
         // A name alone would be looked for wherever the run stands, which
-        // is a tree a commit can put the mark in.
-        for named in [r#"{"unless":"."}"#, r#"{"unless":["."]}"#] {
+        // is a tree a commit can put the mark in. The home module writes
+        // none, so a file made by hand that does is said, as nothing
+        // else tells whoever lays the mark why it frees nothing.
+        for named in [
+            r#"{"unless":"."}"#,
+            r#"{"unless":["."]}"#,
+            r#"{"unless":[7, ""]}"#,
+        ] {
+            let config = config(Some(named));
             assert_eq!(
-                holds_sessions(config(Some(named)).path()),
-                Some(Held::default()),
-                "a file holding {named} freed the machine by a path that is no whole one"
+                holds_sessions(config.path()),
+                Some(misread(config.path())),
+                "a file holding {named} freed the machine by a path that is no whole one, or \
+                 didn't say its file isn't as the home module writes it"
             );
         }
     }
@@ -210,6 +281,7 @@ mod tests {
     fn a_run_turned_away_is_told_the_machine_why_and_last_where_it_goes() {
         let named = Held {
             says: Some("lay it by the run road".to_owned()),
+            misread: None,
         };
         assert_eq!(
             named.turns_away(),

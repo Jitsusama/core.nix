@@ -250,8 +250,13 @@ it("keeps the person's ask its node says, taken by the very words it sends", asy
 	delete process.env.MYCELIUM_WORKER_SOCKET;
 
 	// Once for the ask the start keeps, and twice as its quest is made:
-	// for the cell it split from, and for who asked for it.
-	expect(asks, "what its node was asked").toEqual([
+	// for the cell it split from, and for who asked for it. The pass
+	// that writes the desktop's lists asks the same node what the
+	// person's machines are built from, beside the quest's making and
+	// so before, between or after these, or not yet: it is no part of
+	// how the start takes its ask, and is left out of what is held.
+	const ofTheStart = asks.filter((ask) => ask !== "Machines");
+	expect(ofTheStart, "what the start asked its node").toEqual([
 		{ StartedOwn: {} },
 		{ StartedOwn: {} },
 		{ StartedOwn: {} },

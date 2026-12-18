@@ -3,7 +3,7 @@
 # to whatever stands at some names there, following a link: a commit
 # wrote its message over the file a link at COMMIT_EDITMSG led to
 # (planted-links.ts). The guard found no link there when the git was
-# asked for, which may be hours before it runs: a World rebase waits
+# asked for, which may be hours before it runs: a rebase in a heavy checkout waits
 # its turn in the machine's queue, and a command can make one in
 # between.
 #

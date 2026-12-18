@@ -261,8 +261,11 @@ describe("dispatchFleet", () => {
 		// Live activity hints are how the UI shows mid-
 		// flight signal ("reading task.go") instead of
 		// dead air. The runner emits stream events; the
-		// orchestrator summarises them and forwards via
-		// subagentActivity.
+		// orchestrator has the subagent library say each in
+		// a few words and forwards the phrase via
+		// subagentActivity: a tool's start with its hint,
+		// and its end said as ended, so a model thinking
+		// afterwards doesn't read as a file still being read.
 		const cancellations = new FleetCancellationRegistry();
 		const { progress, events } = recordingProgress();
 		const runPi: RunPi = async ({ onEvent }) => {
@@ -271,6 +274,8 @@ describe("dispatchFleet", () => {
 				toolName: "read",
 				args: { path: "src/foo.ts" },
 			});
+			onEvent?.({ type: "message_end", message: {} });
+			onEvent?.({ type: "tool_execution_end", toolName: "read" });
 			return {
 				exitCode: 0,
 				lines: [],
@@ -286,7 +291,10 @@ describe("dispatchFleet", () => {
 			cancellations,
 			progress,
 		});
-		expect(events).toContainEqual(expect.stringMatching(/^activity:watcher:/));
+		expect(events.filter((event) => event.startsWith("activity:"))).toEqual([
+			"activity:watcher:reading src/foo.ts",
+			"activity:watcher:finished reading; waiting for model",
+		]);
 	});
 
 	it("reports non-zero pi exits as failed, not complete", async () => {

@@ -6,13 +6,66 @@ repository's `harness/` folder, less its tests and what a machine with no
 person's sign-ins leaves out, with its production dependencies; says inside
 it the commit and the time it is given; lays `bin/own-pain`, the one
 command a program with no session says its own pain by, on the node the
-harness was built with; and runs `made-ahead.mjs` to keep
+harness was built with; runs `bundled.mjs` to build its extensions into
+few files; and runs `made-ahead.mjs` to keep
 what pi's loader would otherwise turn at every start. The flake offers it as
 `packages.x86_64-linux.harness`, of the flake's own commit, and as
 `lib.harnessAt`, of a commit and a time given. `checks.nix` builds it for no
 commit, so a change that would stop it building fails before it merges, and
 runs `carry-reads-with-gitleaks.mjs` on it: a carry's read of files never
 added for a credential, against the gitleaks an account with pi is given.
+
+## The Extensions, Built
+
+pi's loader reads an extension through jiti, which resolves, reads, checks
+and runs each file the extension reaches by itself: 2,249 files at a start
+of the harness's 75 extensions, 1.35 s of it on a worker machine with
+everything made ahead. `bundled.mjs` builds every `extensions/*/index.ts`
+and every file the manifest's `exports` names into `built/`, with nixpkgs'
+rolldown, and points `pi.extensions` and `exports` in the built folder's
+`package.json` at what it built. A start then runs 424 files and spends half
+the time. Only the built folder says so: `harness/package.json` names the
+source, so a harness run from a checkout or taken from git is read as it
+always was.
+
+What holds it to the source:
+
+- **One build.** A module two extensions reach, or an extension and an
+  exported name, is in one built file, so it runs once for a package's
+  load and keeps one state. The build fails where a source file lands in
+  two built files.
+- **Split as the extensions reach it.** rolldown's own splitting puts
+  together the modules the same extensions reach, so a module first runs
+  when the first extension that reaches it is read, as it does from
+  source. One shared file would run every module before the first
+  extension's factory, and was slower.
+- **Bare imports stay.** pi's own packages, which its loader hands an
+  extension itself, and the dependencies under `node_modules` are imported
+  by name as the source imports them.
+- **A module still finds its neighbours.** `import.meta.url`, `.filename`
+  and `.dirname` in a built module answer with the place of its source,
+  worked out from the built file, so a script it starts, a file it reads
+  or a worker it runs on its own file is still found. `import.meta.main`
+  is false.
+- **The source stays.** A subagent's pi, a reviewer's and the fence's are
+  started on `extensions/NAME/index.ts` by path, the host imports modules
+  by their source path, and scripts are run by node as they stand. All of
+  it is still made ahead. A module the host imports by its source path and
+  an extension reaches is run twice in one process, once by node and once
+  by pi's loader, as it was before the build.
+- **A map beside each built file,** `NAME.js.map`, naming the source by
+  path and holding none of its text. No built file names its map, so
+  nothing reads one at a start. A thrown trace and a profile's frame name
+  `built/chunks/NAME-HASH.js`; the map says the source line.
+
+The build's own check loads what was built under pi's loader, which runs
+modules in its own order. `built-registers-as-source.sh` asks
+`registered.mjs` what the extensions pi finds register, of the built folder
+and of the same folder under the manifest its source has, and the two
+answers must be equal, by name and by count; the windowed build's checks
+run it again on the pi a session runs. And pi loads `exported-load.ts`, an
+extension that imports every exported name by the harness's name and holds
+each to the names its source hands on.
 
 ## Holding a Path to a Main
 

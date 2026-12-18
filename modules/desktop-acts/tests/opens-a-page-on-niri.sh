@@ -7,7 +7,9 @@
 # asks, with no environment but the runtime folder, it opens nothing while
 # the only niri there is one no session started, as a niri nested in a
 # window is, and opens through the socket of one a session did start. Any
-# words but one https address are refused before niri is asked.
+# words but one https address are refused before niri is asked, and where
+# shapes are named, any address whose path a browser would ask for is of
+# none of them.
 # usage: opens-a-page-on-niri.sh <open-page> <opened>
 set -euo pipefail
 
@@ -64,7 +66,28 @@ refused http://pages.example/a
 refused file:///etc/passwd
 refused https://
 refused -- https://pages.example/a
+refused --path https://pages.example/a
 opens_nothing "a refused ask opened something"
+
+# Where shapes are named, a path of one opens, with what follows `#`.
+shapes=(--path '/[^/]+/notes' --path '/[^/]+/(pull|issues)/[0-9]+')
+said=$("$open" "${shapes[@]}" 'https://pages.example/a/pull/12#top') ||
+  fail "open-page failed on a path of a shape named: $said"
+says 1 'https://pages.example/a/pull/12#top'
+rm "$opened"
+# A path of no shape is refused, and so is one a browser would make
+# another of: by a query, an escape, a part that is dots or a `\`.
+refused "${shapes[@]}" https://pages.example
+refused "${shapes[@]}" https://pages.example/a/notes/more
+refused "${shapes[@]}" https://pages.example/a/pull/12.patch
+refused "${shapes[@]}" 'https://pages.example/a/notes?raw=true'
+refused "${shapes[@]}" 'https://pages.example?/a/notes'
+refused "${shapes[@]}" https://pages.example/../notes
+refused "${shapes[@]}" https://pages.example/./notes
+refused "${shapes[@]}" https://pages.example/%2e%2e/notes
+refused "${shapes[@]}" https://pages.example/a%2Fb/notes
+refused "${shapes[@]}" 'https://pages.example/a\b/notes'
+opens_nothing "an address of no shape named opened something"
 
 # As an act asks: no environment, so no niri is named. The nested niri
 # was started by no session, so it isn't asked.

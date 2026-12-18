@@ -1,0 +1,7 @@
+{
+	"name": "HOLD_LEFT_MS",
+	"where": "lib/internal/carry/trees-ahead-held.ts",
+	"number": 180000,
+	"unit": "ms",
+	"why": "How long an ask's hold on a session's trees cut ahead stands before another ask reads it as left by one that was killed: an ask's gits are stopped at two minutes and a machine's launcher kills it at two and a half, so no ask lives three."
+}

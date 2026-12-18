@@ -285,7 +285,7 @@ describe("an ask to begin again left in a session's steer inbox", () => {
 	it("reaches its seat's follower as a cell signed it, holds nothing and counts as nobody at the desk", async () => {
 		const one = session();
 		const acted: string[] = [];
-		const lives: (() => void)[] = [];
+		const lives: ((event: { reason: string }) => void)[] = [];
 		// What the steerer reaches beside the parts an ask does.
 		Object.assign(one.m, {
 			paths: {},
@@ -299,7 +299,7 @@ describe("an ask to begin again left in a session's steer inbox", () => {
 			steerRoot: undefined,
 		});
 		Object.assign(one.m.pi, {
-			on: (name: string, handler: () => void) => {
+			on: (name: string, handler: (event: { reason: string }) => void) => {
 				if (name === "session_start") lives.push(handler);
 			},
 		});
@@ -310,7 +310,7 @@ describe("an ask to begin again left in a session's steer inbox", () => {
 		giveSteer(root, OWN, { text: "", act: "again", from: ASKER, at });
 
 		createSteerer(one.m).steer(root);
-		for (const start of lives) start();
+		for (const start of lives) start({ reason: "startup" });
 		await one.m.steering?.look();
 		one.m.steering?.stop();
 

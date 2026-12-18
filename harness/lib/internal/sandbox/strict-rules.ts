@@ -18,9 +18,19 @@
 import { existsSync, lstatSync, readdirSync, readlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { COUNTS_IN_HOME } from "../counts-folder.ts";
+import {
+	keptPathsFor,
+	type MachineKeeps,
+} from "../fence/fence-machine-keeps.ts";
 import { workerSocketRule } from "../fence/fence-worker-socket.ts";
 import { roomWorkFolder } from "../room/place.ts";
-import { aroundGits, gitFolderAt, isBareGit, namedBare } from "./git-under.ts";
+import {
+	aroundGits,
+	gitFolderAt,
+	isBareGit,
+	namedBare,
+	writableAround,
+} from "./git-under.ts";
 import type { MachineGrants } from "./machine-grants.ts";
 import { questScratch } from "./quest-folders.ts";
 import { real, treeGit, within } from "./tree-git.ts";
@@ -180,6 +190,13 @@ export interface SandboxPlace {
 	 * supervisor reads its instructions there (`lib/subagent/fleet-reach.ts`).
 	 */
 	readonly fleetRuns?: readonly string[];
+	/**
+	 * What the machine's own file keeps read-only
+	 * (`../fence/fence-machine-keeps.ts`), read from that file where left
+	 * out: no rule writes a kept path, wherever a grant or the working
+	 * folder holds it (`aroundKept`).
+	 */
+	readonly keeps?: MachineKeeps;
 }
 
 /** A rule landrun takes: what it is, and the path or value it is for. */
@@ -204,7 +221,9 @@ const isDevice = (path: string) => path.startsWith("/dev/");
  * The strict profile's paths, for the place a command runs in. Where the
  * working folder, or a folder the machine grants write to, holds a bare
  * repository a level or two down, it is read and run, and only what lies
- * beside the way to each git folder is written (git-under.ts).
+ * beside the way to each git folder is written (git-under.ts). What the
+ * machine keeps is split out of each written folder the same way, last
+ * (`aroundKept`).
  */
 function strictPaths(place: SandboxPlace): StrictPaths {
 	const home = (path: string) => join(place.home, path);
@@ -254,7 +273,11 @@ function strictPaths(place: SandboxPlace): StrictPaths {
 		...(place.fleetRuns ?? []),
 	];
 	const own = sandboxFolders(place.home, place.env);
-	const buildable = [...work.written, own.temporary];
+	const kept = keptPathsFor(place);
+	const working = aroundKept([...work.written, own.temporary], kept);
+	const machines = aroundKept(grantedFolders.written, kept);
+	runnable.push(...working.runnable, ...machines.runnable);
+	const buildable = working.written;
 	const writable = [
 		own.cache,
 		...(place.served ? [] : [own.gcloud]),
@@ -271,7 +294,7 @@ function strictPaths(place: SandboxPlace): StrictPaths {
 		...nixSockets(place),
 		...(place.workerSocket ? [workerSocketRule(place.workerSocket)] : []),
 	];
-	const granted = [...grantedFolders.written, ...grantedWrite.filter(isDevice)];
+	const granted = [...machines.written, ...grantedWrite.filter(isDevice)];
 	const hooks = runnableHooks(place.repository, [
 		...buildable,
 		...writable,
@@ -279,6 +302,38 @@ function strictPaths(place: SandboxPlace): StrictPaths {
 	]);
 	if (hooks !== undefined) runnable.push(hooks);
 	return { runnable, readable, buildable, writable, granted, sockets };
+}
+
+/**
+ * `written`, the folders and files a strict command writes, less what
+ * the machine keeps (`kept`, from `../fence/fence-machine-keeps.ts`).
+ * Landlock only grants, and a grant of a folder lets a command replace
+ * any entry of it, so one that holds a kept path is read and run
+ * instead, and written only in what lies beside the way to each kept
+ * path (`writableAround`): a command then makes no new entry in a folder
+ * on that way, as it makes none in a folder above a repository the
+ * sandbox keeps. One that is a kept path, or lies in one, is not
+ * written at all. Each is judged where it leads, since Landlock grants
+ * what a link leads to.
+ */
+function aroundKept(
+	written: readonly string[],
+	kept: readonly string[],
+): { readonly runnable: string[]; readonly written: string[] } {
+	const runnable: string[] = [];
+	const left: string[] = [];
+	for (const path of written) {
+		const at = real(path);
+		if (kept.some((one) => at === one || at.startsWith(`${one}/`))) continue;
+		const inside = kept.filter((one) => one.startsWith(`${at}/`));
+		if (inside.length === 0) {
+			left.push(path);
+			continue;
+		}
+		runnable.push(at);
+		left.push(...writableAround(at, inside));
+	}
+	return { runnable, written: left };
 }
 
 /**
@@ -466,7 +521,7 @@ function standingGitFolder(cwd: string, home: string): string | undefined {
  * can't. Only a plain folder, not a link, of this account's or root's
  * that no other may write, and that no path `written` is, holds or lies
  * in, so no strict command can plant a hook there. A write in the
- * repository beside it plants none: World's nodes grant its objects,
+ * repository beside it plants none: a cloud machine grants its objects,
  * refs, logs and trees' folders so a commit can be made, and moving
  * the hooks folder aside would take a write of the repository itself.
  * Nothing otherwise.

@@ -522,7 +522,7 @@ it("counts each reason naming its tree's branch, lock or folder as one reason, a
 		why: lockHeldMessage(`/state dir/trees/locked-${pid}.lock`, pid),
 	}));
 	keeps.push(...locked);
-	// As the World provider says of a tree whose src git can't read.
+	// As the Wharf provider says of a tree whose src git can't read.
 	for (const tree of ["a", "b", "c", "d", "e"]) {
 		keeps.push({
 			path: `/t/${tree}`,

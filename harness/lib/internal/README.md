@@ -257,6 +257,8 @@ no caller reads by.
 - **`paths.ts`**: the package's configuration, data, state and cache
   paths, by the XDG base directories, and the quest store a machine
   shares with its node.
+- **`plain-line.ts`**: whether a text is already one line of plain
+  words, asked before a text is folded onto one line.
 - **`process-ticks.ts`**: a process's start in the kernel's ticks
   since boot, which no suspend or clock change moves, and the one
   judgement of whether a recorded process (a mesh presence, a

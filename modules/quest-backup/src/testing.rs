@@ -166,7 +166,9 @@ pub fn gits(runs: &Runs, subcommand: &str) -> usize {
 }
 
 /// What each scan a stand-in for gitleaks kept was given, oldest first:
-/// each record's text by its backup path.
+/// each record's text by its backup path, its pieces one after another
+/// (secrets/pieces.rs), or by its number where a second look laid it out
+/// under one.
 pub fn scans(kept: &Path) -> Vec<BTreeMap<String, String>> {
     fn records(folder: &Path, within: &str, found: &mut BTreeMap<String, String>) {
         for entry in fs::read_dir(folder).unwrap() {
@@ -180,10 +182,12 @@ pub fn scans(kept: &Path) -> Vec<BTreeMap<String, String>> {
             if path.is_dir() {
                 records(&path, &inside, found);
             } else {
-                found.insert(
-                    inside,
-                    String::from_utf8_lossy(&fs::read(&path).unwrap()).into(),
-                );
+                // A first look lays each piece in a folder of its number.
+                let record = inside
+                    .split_once('/')
+                    .map_or(inside.as_str(), |(_, path)| path);
+                let text: &mut String = found.entry(record.to_owned()).or_default();
+                text.push_str(&String::from_utf8_lossy(&fs::read(&path).unwrap()));
             }
         }
     }

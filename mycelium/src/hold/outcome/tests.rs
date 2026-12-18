@@ -197,6 +197,33 @@ fn who_asked_an_end_goes_as_its_outcome_does() {
     );
 }
 
+// What a holder tried that didn't start is kept beside an outcome
+// by its rules: past its week it goes, whole or part written, and
+// one within its week stays.
+#[test]
+fn what_a_holder_tried_goes_past_its_week_as_an_outcome_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let tried = |id: &str| unstarted::path(dir.path(), id);
+    let part = dir.path().join(".left4.unstarted.part");
+    for kept in [tried("old4"), tried("kept4"), part.clone()] {
+        fs::write(kept, b"{}").expect("what it tried is kept");
+    }
+    let old = SystemTime::now() - KEPT_FOR - Duration::from_secs(60);
+    for aged in [tried("old4"), part.clone()] {
+        fs::File::options()
+            .write(true)
+            .open(aged)
+            .and_then(|file| file.set_modified(old))
+            .expect("it is made a week old");
+    }
+
+    write(dir.path(), &ended("new4")).expect("a new outcome is kept");
+
+    assert!(!tried("old4").exists(), "one past its week is kept");
+    assert!(!part.exists(), "one left part written is kept for good");
+    assert!(tried("kept4").exists(), "one within its week went too");
+}
+
 // Round council-20261202T074457221-000004: what came once a key was
 // typed was kept for a week, its echo among it.
 #[test]

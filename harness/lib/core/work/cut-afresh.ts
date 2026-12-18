@@ -170,7 +170,7 @@ export async function cutAfresh(
 				throw error;
 			}
 			// The provider handed back a path a twin record under another
-			// key names, as World files one tree under two, and a sweep
+			// key names, as one provider files one tree under two, and a sweep
 			// marked that twin: the tree isn't this session's while it is
 			// removed, so it leaves the list, and the removal is waited
 			// out or finished as the broker does for a record of its

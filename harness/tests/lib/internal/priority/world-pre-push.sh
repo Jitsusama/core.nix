@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A stand-in for World's pre-push, as it runs each hook in pre-push.d in
+# A stand-in for Wharf's pre-push, as it runs each hook in pre-push.d in
 # order, for push-hooks.test.ts to place its hooks under.
 set -euo pipefail
 export GIT_COMMON_DIR="${GIT_COMMON_DIR-$(git rev-parse --path-format=absolute --git-common-dir)}"

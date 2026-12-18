@@ -471,7 +471,7 @@ ends_one() {
 	fi
 	whole="not read, since no folder of arrivals was named"
 	if [[ -n "${ungiven[$quest]-}" ]]; then
-		whole="none comes of a quest this machine shares no longer, so it is read back"
+		whole="none comes of a hypha this machine shares no longer, so it is read back"
 		whole+=" by the list alone"
 		brought=(ended)
 	elif [[ -n "$arrivals" ]]; then
@@ -559,7 +559,7 @@ ends_one() {
 	ended)
 		# Nothing of it is one that may be needed: a quest's end takes
 		# its scratch away where it ended, so none was there to stay.
-		say "of $address's scratch no row is kept: its quest ended, which takes its" \
+		say "of $address's scratch no row is kept: its hypha ended, which takes its" \
 			"scratch away where it ended"
 		;;
 	*)
