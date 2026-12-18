@@ -221,6 +221,17 @@ describe("a session that left at rest, landing parked", () => {
 		]);
 	});
 
+	// A sender that has lost its presence reads the marker alone.
+	it("marks its park paused where the presence it says is paused", async () => {
+		const one = landing({
+			presence: { session: SESSION, state: "parked", paused: true },
+		});
+
+		await landParked(one.given);
+
+		expect(one.markers).toMatchObject([{ session: SESSION, paused: true }]);
+	});
+
 	it("leaves a line that came between its marker and its park to its node's own wake", async () => {
 		const steers: string[] = [];
 		const one = landing({

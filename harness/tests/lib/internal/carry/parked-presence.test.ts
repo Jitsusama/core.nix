@@ -218,6 +218,26 @@ describe("a kept presence, as its landing says it here", () => {
 		);
 	});
 
+	// A presence says a pause as its state while its pi runs, and as
+	// `paused` beside a parked state: one said parked with neither reads
+	// as free, and the first question put to it would wake it.
+	it("keeps a pause as one it parked with, whoever holds it, and says none of a session that had none", () => {
+		const held = presenceLanded(
+			{ ...said({ state: "paused", pausedBy: "KP0L6A" }) },
+			at,
+		);
+		const asParked = presenceLanded({ ...said({ paused: true }) }, at);
+		const free = presenceLanded({ ...said({ state: "waiting" }) }, at);
+
+		expect(held).toMatchObject({
+			state: "parked",
+			paused: true,
+			pausedBy: "KP0L6A",
+		});
+		expect(asParked).toMatchObject({ state: "parked", paused: true });
+		expect(Object.keys(free)).not.toContain("paused");
+	});
+
 	it("keeps what is the session's own: its fence as said, its stops, what it waits on its person for", () => {
 		const own = {
 			fence: "strict",
