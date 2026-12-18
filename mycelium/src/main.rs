@@ -80,6 +80,8 @@ mod sharing;
 use sharing::{Gift, SHARE_SAYS_PAST, Sharing, Unsharing};
 #[path = "main/sprout_gives.rs"]
 mod sprout_gives;
+#[path = "main/sprout_refused.rs"]
+mod sprout_refused;
 #[path = "main/sprouting.rs"]
 mod sprouting;
 use sprouting::Sprouting;
@@ -7684,7 +7686,7 @@ fn sprout(
     // A quest named is held to a quest's id here, and the taints it
     // tolerates to what a sprout may name, before either socket is asked.
     if let Some(refused) = sprouting::asked_wrongly(&asked, by.0, below.is_some()) {
-        return quest_refused(&asked.output, refused);
+        return sprout_refused::failing(&asked.output, refused);
     }
     // A worker's session can't open the node's own socket, so it asks the
     // worker socket its node told it, `below`: where one is told, no
@@ -7701,7 +7703,7 @@ fn sprout(
         .map(|named| folder_named(tilde_as_home(named), &cwd))
         .transpose()?
     {
-        Some(Err(twice)) => return refusing(&asked.output, twice),
+        Some(Err(twice)) => return sprout_refused::judged_here(&asked.output, twice),
         named => named.and_then(Result::ok),
     };
     let mut sprouting = asked.asks(folder, &cwd);
@@ -7710,7 +7712,7 @@ fn sprout(
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
     // once, with no node needed; the node judges it again for itself.
-    // With `-o json`, a refusal is printed as the node answers one.
+    // With `-o json`, a refusal is printed as the node answers one first.
     let home = std::env::home_dir().ok_or_else(|| io::Error::other("no home folder"))?;
     // This machine's name is needed only where no machine is named; one
     // named that can't be told from this one is judged as elsewhere, by
@@ -7722,7 +7724,7 @@ fn sprout(
     };
     let judged = match sprout::starting(&sprouting, &cwd, &home, &here, &sprout::ThisDisk) {
         Ok(sprouted) => sprouted,
-        Err(refused) => return refusing(&asked.output, refused),
+        Err(refused) => return sprout_refused::judged_here(&asked.output, refused),
     };
     taken_as(&mut sprouting, judged.took.as_deref());
     let unhoused = with_none(&mut sprouting, &judged, (&cwd, &home, &here));
@@ -7742,7 +7744,7 @@ fn sprout(
     // ask, so nothing began, and it is asked nothing more: the same
     // ask without the word is another (`sprouting::before_a_word`).
     if let Some(before) = sprouting::before_a_word(&asked, &answer) {
-        return quest_refused(&asked.output, before);
+        return sprout_refused::failing(&asked.output, before);
     }
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
@@ -7762,10 +7764,13 @@ fn sprout(
         }
         answer = reply.into();
     }
+    // Printed as the node answered, where that is asked for: one that
+    // refused fails below all the same, in the words it fails by.
     if asked.output.json() {
-        return print_line(&answer);
+        print_line(&answer)?;
     }
     let started = match answer {
+        Answer::Ok(_) if asked.output.json() => return Ok(()),
         Answer::Ok(Response::Started(started)) => started,
         Answer::Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Answer::Err(why) => return Err(io::Error::other(why)),
@@ -7881,16 +7886,6 @@ fn typed(socket: &Path) -> Option<String> {
         .then(|| whole.to_owned())
 }
 
-/// Refuses a sprout judged on this machine's own disk, before its
-/// node is asked: printed as the node answers a refusal with `-o
-/// json`, the command's own error otherwise.
-fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()> {
-    if output.json() {
-        return print_line(&Answer::Refused(refused));
-    }
-    Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why))
-}
-
 /// What `mycelium sprout --quest` says where the node it asked is from
 /// before a sprout named the quest its session works, at either
 /// socket: that node refused the whole ask, so nothing began, and the
@@ -7908,17 +7903,6 @@ const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was 
 fn refused_before_quest(answer: &Answer) -> bool {
     let unread = "not a request: unknown field `quest`";
     matches!(answer, Answer::Err(why) if why.starts_with(unread))
-}
-
-/// Refuses a sprout naming a quest, or saying nobody attends it, for
-/// what `refused` says, before its node is asked or once a node from
-/// before the option has refused it: with `-o json` printed as either
-/// socket answers a failure, the command's own error otherwise.
-fn quest_refused(output: &Output, refused: io::Error) -> io::Result<()> {
-    if output.json() {
-        return print_line(&Answer::Err(refused.to_string()));
-    }
-    Err(refused)
 }
 
 /// Says that the zone's path `asked` names, which names no place, was
@@ -10250,10 +10234,10 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         answer = answered_below(worker, &ask, &again)?;
     }
     if before_quest(&ask, &answer) {
-        return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
+        return sprout_refused::failing(&asked.output, io::Error::other(BEFORE_QUEST));
     }
     if let Some(before) = sprouting::below_before(&ask, &answer) {
-        return quest_refused(&asked.output, before);
+        return sprout_refused::failing(&asked.output, before);
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(
@@ -10261,17 +10245,15 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
              worker's session yet, whose socket answers no words to join a lane by"
         );
     }
-    match answer.get("Err").and_then(serde_json::Value::as_str) {
-        Some(why) if !asked.output.json() => Err(again(&why)),
-        Some(_) => {
-            // As JSON the refusal goes as the node said it, and the
-            // name beside it, where a person or a harness reads it.
-            if let Some(name) = &once {
-                tell!("mycelium sprout: asked under the name {name}; --once {name} asks again");
-            }
-            print_line(&answer)
-        }
-        None => print_line(&answer),
+    // A refusal fails however it is printed, in the node's words and
+    // with the name to ask again under; as JSON it is printed first.
+    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
+    if refused.is_none() || asked.output.json() {
+        print_line(&answer)?;
+    }
+    match refused {
+        Some(why) => Err(again(&why)),
+        None => Ok(()),
     }
 }
 
