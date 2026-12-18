@@ -402,6 +402,40 @@
         touch $out
       '';
 
+  # No shell file calls a function on a component's name, which is the
+  # script of that name only in a file importing it so
+  # (modules/quickshell/tests/components-called-as-scripts.py): such a call
+  # throws as it runs and qmllint passes it, so For You's Start Again did
+  # nothing until a VM test pressed it (2026-12-18). A stand-in shows it
+  # refuses the one call that names a component, and not the same call in the
+  # component's own file, a singleton's, or one in a comment.
+  quickshell-calls-no-component-as-a-script =
+    let
+      standIn = pkgs.runCommandLocal "components-called" { } ''
+        mkdir -p $out/launcher
+        printf '%s\n' 'import "Made.js" as Made' 'Item {' \
+          '    function does(one) { return Made.does(one); }' '}' > $out/launcher/Made.qml
+        printf '%s\n' 'pragma Singleton' 'Item {}' > $out/Only.qml
+        printf '%s\n' 'Item {' '    Made { id: made }' '    // Made.does(1) is the script.' \
+          '    readonly property var did: [Only.does(1), Made.does(1)]' '}' > $out/Makes.qml
+      '';
+    in
+    pkgs.runCommandLocal "quickshell-calls-no-component-as-a-script" { } ''
+      ${shellAsGiven}
+      lint="${lib.getExe pkgs.python3} ${../tests/components-called-as-scripts.py}"
+      $lint qs
+      if $lint ${standIn} 2> said; then
+        echo "a call on a component's name passed" >&2
+        exit 1
+      fi
+      if [ "$(wc -l < said)" != 1 ] || ! grep -qF "Makes.qml:4 calls Made.does, " said; then
+        echo "the stand-in's one call on a component's name wasn't the one refused:" >&2
+        cat said >&2
+        exit 1
+      fi
+      touch $out
+    '';
+
   # The shell hands every program it opens to niri, which gives it a scope of
   # its own. One the shell started itself would leave its helpers in the
   # shell's service, and restarting the shell would kill them.

@@ -1633,8 +1633,11 @@ def started_again_from_for_you(desktop: Desktop, row: str) -> None:
     agents daemon keeps a start again: it was asked anew, and not only cleared.
     """
     for_you_holds(desktop, row)
+    # Marked before his Return, so a row that stays prints what the shell said of the Return
+    # itself: an act that threw says so there, and shows nothing.
+    since = desktop.mark()
     desktop.machine.send_key("ret")
-    desktop.launcher_until(lambda shown: row not in shown["rows"])
+    desktop.launcher_until(lambda shown: row not in shown["rows"], since=since)
     one = f"[.[][] | select(.words == {json.dumps(row)})]"
     asked = f'{one} | length == 1 and all(has("failed") | not)'
     desktop.machine.wait_until_succeeds(

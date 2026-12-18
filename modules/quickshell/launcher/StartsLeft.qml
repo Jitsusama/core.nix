@@ -18,6 +18,7 @@ import "../Kept.js" as Kept
 import "ForYouKeys.js" as ForYouKeys
 import "Openings.js" as Openings
 import "Sprouting.js" as Sprouting
+import "StartSaid.js" as StartSaid
 import "StartsLeft.js" as StartsLeft
 
 Scope {
@@ -152,7 +153,7 @@ Scope {
     }
 
     // Agents, the place these are of: it makes their rows (its thing and
-    // member), goes to a cell (goToFor) and starts one again (startAgain).
+    // member), goes to a cell (goToFor) and starts new work (sprout).
     property var agents: null
 
     // The rows For You holds of them, each with the thing it counts, among
@@ -242,6 +243,32 @@ Scope {
         agents.launcher?.toldGone?.();
         visited(one.address);
     }
+    // Starts `one` again, a start that failed, from its row (failedRow): forgotten as
+    // made unless it may have started (StartsLeft.forgets), so his Return there starts
+    // it rather than says when it was asked, and its keys spent, since he waits on no
+    // act of it and its cell may open no window under him. Asked, the row leaves and
+    // the foot says so. Not asked, it's made again as it was, so the same words on the
+    // act still say when they were asked; a refusal is told as any start's is and the
+    // row stays, and what only its act would say, the foot says (StartsLeft.again).
+    // Here rather than in Agents, which makes this component by the script's own name
+    // and so can't read the script by it: asked there, his Return did nothing at all.
+    function startAgain(one) {
+        const made = agents.sproutsMade;
+        const anew = StartsLeft.forgets(one);
+        if (anew)
+            agents.sproutsMade = StartSaid.forgot(made, one);
+        const did = agents.sprout(one.key, one.words, one.folder, one.on);
+        const does = StartsLeft.again(did);
+        if (did === "asked")
+            agents.sproutGiven = Openings.spent(agents.sproutGiven);
+        else if (anew)
+            agents.sproutsMade = made;
+        if (does.leaves)
+            ended(one.asked);
+        if (does.says)
+            agents.launcher?.tellOnOpen([[Words.name("agents:start-new-work"),
+                agents.sproutSaid[one.key] ?? ""]], true);
+    }
     // A start that failed as For You lists it: named by the words he gave it,
     // which of the three ends it came to at its `side` and where it was to
     // start (StartsLeft.sideSaid), in the warning's ink, and what he was told
@@ -255,7 +282,7 @@ Scope {
             glyph: Words.glyph("verb:agents:start-new-work:again"),
             hue: "action",
             stays: true,
-            run: () => agents.startAgain(one)
+            run: () => root.startAgain(one)
         });
         const clear = clears(`unstarted:${one.asked}`, () => root.ended(one.asked), one);
         return agents.member({

@@ -2635,7 +2635,8 @@ Provider {
     // it came of a line said there; left out, it is the launcher's own. `under` is
     // the id the void's program minted for the hypha of a cell that line starts
     // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
-    // Gives what it did, for a caller that must say so itself (startAgain): "asked",
+    // Gives what it did, for a caller that must say so itself (StartsLeft.qml's
+    // startAgain): "asked",
     // or which of its refusals it came to.
     function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
@@ -3351,30 +3352,6 @@ Provider {
         id: startsLeft
 
         agents: provider
-    }
-    // Starts `one` again, a start that failed, from its row in For You (StartsLeft.qml's
-    // failedRow): forgotten as made unless it may have started (StartsLeft.forgets), so
-    // his Return there starts it rather than says when it was asked, and its keys spent,
-    // since he waits on no act of it and its cell may open no window under him. Asked,
-    // the row leaves and the foot says so. Not asked, it's made again as it was, so the
-    // same words on the act still say when they were asked; a refusal is told as any
-    // start's is and the row stays, and what only its act would say, the foot says
-    // (StartsLeft.again).
-    function startAgain(one) {
-        const made = sproutsMade;
-        if (StartsLeft.forgets(one))
-            sproutsMade = StartSaid.forgot(sproutsMade, one);
-        const did = sprout(one.key, one.words, one.folder, one.on);
-        const does = StartsLeft.again(did);
-        if (did === "asked")
-            sproutGiven = Openings.spent(sproutGiven);
-        else if (StartsLeft.forgets(one))
-            sproutsMade = made;
-        if (does.leaves)
-            startsLeft.ended(one.asked);
-        if (does.says)
-            provider.launcher?.tellOnOpen([[Words.name("agents:start-new-work"),
-                sproutSaid[one.key] ?? ""]], true);
     }
     Component {
         id: upNotice
