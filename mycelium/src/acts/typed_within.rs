@@ -12,6 +12,11 @@
 //! in memory alone, is its own to say (`node/acted/typed_within.rs`); this
 //! judges the seconds and says each refusal.
 //!
+//! The seconds end early as the person goes away, where the machine
+//! that declares the act marks that ([`while_here`]): an act that
+//! does something before them does it before no empty desk, and one
+//! refused so is kept nowhere, so nothing runs at their return.
+//!
 //! A refusal ends on what its asker does now and never on a command
 //! for the person: a session can't make them write, so it tells
 //! their steward what the act would have done, or asks again once
@@ -84,6 +89,57 @@ pub fn refuses_unnamed(machine: &str, name: &str) -> String {
          was told no session's address for this ask, so nothing is run: ask it from a \
          session's own tools"
     )
+}
+
+/// What refuses the act `name` on `machine` to the session at
+/// `address` while the machine's mark says the person went away,
+/// `gone` ago, and its node saw no line of theirs to that session
+/// since: what its asker does now is say so, since nothing is kept
+/// to run at their return, and ask again once they write.
+#[must_use]
+pub fn refuses_away(machine: &str, name: &str, address: &str, gone: Duration) -> String {
+    format!(
+        "{machine} runs {name} only while the person is at it: they went away {} s ago. \
+         Nothing is run, now or at their return: say so in your reply, and ask again once \
+         they write to {address} from there",
+        gone.as_secs()
+    )
+}
+
+/// Lets the act `name` on `machine` run for the session at
+/// `address`, whose newest line from the person its node saw `age`
+/// ago, where the machine's mark doesn't say they went away since:
+/// `away_at` is when the file that says whether the person is at
+/// the machine was last written, in milliseconds since 1970, where
+/// it says `away`, and none where it says `here`, holds no word or
+/// the node is told no file, each of which lets. A line newer than
+/// the away word lets too: the word is the whole machine's, and a
+/// person writing to one session is at it whatever the word still
+/// says. The file's time is whole milliseconds and the line's age
+/// is not, so a line counts as newer only by more than one, and a
+/// tie refuses.
+///
+/// # Errors
+///
+/// Where the mark says away and the line is no newer than it, in
+/// the words [`refuses_away`] says, the away word's age as `now`
+/// reads it and nothing where its file's time is ahead of `now`.
+pub fn while_here(
+    (machine, name): (&str, &str),
+    address: &str,
+    age: Duration,
+    away_at: Option<i64>,
+    now: Timestamp,
+) -> Result<(), String> {
+    let Some(away_at) = away_at else {
+        return Ok(());
+    };
+    let gone = now.as_millisecond().saturating_sub(away_at);
+    let gone = Duration::from_millis(u64::try_from(gone).unwrap_or_default());
+    if age.saturating_add(Duration::from_millis(1)) < gone {
+        return Ok(());
+    }
+    Err(refuses_away(machine, name, address, gone))
 }
 
 /// Lets the act `name` on `machine` run for the session at

@@ -3036,8 +3036,11 @@ where it reads none so, keeps no record of that machine or was said
 none: it is not known, never a word that the person is away. The
 answer stands as last heard after the link has gone, so
 `heard` says how old it is. It asks no other machine and changes
-nothing. It is the machine's own word, as all it says of itself
-is, and opens nothing.
+nothing. The node told the file reads it once more, by one look
+that waits on nothing, as an act its machine holds to the person's
+line is asked, and runs none for a line no newer than an away word
+(`typed_within_s`, The Socket). It is the machine's own word, as all
+it says of itself is, and opens nothing.
 
 Its `talked` says how much each cell of its own that declares a
 subject talked lately, by the address the cell is reached at, in
@@ -13759,9 +13762,29 @@ apart says one; and one whose newest line is older, as `<machine>
 runs <name> only within <seconds> s of the person's line to <address>
 from there, and the newest its node saw was <seconds> s ago. Tell
 the person's steward what it would do, or ask again once the person
-writes to <address> from there`. Neither names a command
+writes to <address> from there`. The seconds end early as the person
+goes away, where the node is told the file that says whether they
+are at its machine (`mycelium node --here-mark FILE`). It reads that
+file as each such act is asked, by one look that waits on nothing,
+and while the file says `away` a session whose newest line the node
+saw no later than the file was last written, to the millisecond, is
+refused as `<machine> runs <name> only while the person is at it:
+they went away <seconds> s ago. Nothing is run, now or at their
+return: say so in your reply, and ask again once they write
+to <address> from there`, the seconds counted from that write. So the
+line that sends the person away lets no such act run once its away
+word is laid, and since a refused act is kept nowhere, nothing runs
+at their return. A line the node saw after that write lets its
+session ask: the word is the whole machine's, and a person writing
+to one session is at it. The file only narrows. A node told none, as
+one on a machine the person never sits at, and a file that isn't
+there, can't be read, reads empty or holds any other word leave the
+act held by its seconds alone, and what a made machine keeps of its
+maker's word is not read. None of the three names a command
 for the person: a session can't make them write. What it doesn't
-hold. A key the person types in a window joined to a session on
+hold. Once the file says `here` again, a line from before the person
+went away lets its session ask for what is left of its seconds. A
+key the person types in a window joined to a session on
 another machine passes one program of this machine's alone, the
 one that hands it on, so it lets an act run only where that program
 says `Keyed` and the machine declares it as `proves_keys`: where
