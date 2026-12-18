@@ -3,8 +3,9 @@
 //! each machine passed; the runs asked once; and what a first refusal
 //! for cores taken now, or memory held now, ends with; the flag that
 //! tolerates a taint read each time it is said; and a run at a commit
-//! asked of a worker socket. A module of the command's cases, whose
-//! imports they share.
+//! asked of a worker socket, and one that says its cores and what it
+//! tolerates. A module of the command's cases, whose imports they
+//! share.
 
 use super::*;
 
@@ -441,4 +442,69 @@ fn a_run_at_a_commit_asked_on_a_worker_machine_goes_by_its_worker_socket() {
         "a refusal the socket answers ends it as a run that didn't run"
     );
     answers.join().expect("what answered ends");
+}
+
+/// What a worker socket is asked by the run `said` after
+/// `mycelium run --need machine=osprey`, on a worker machine: the
+/// one ask, which is refused so the command ends.
+fn asked_below(said: &[&str]) -> serde_json::Value {
+    use std::io::{BufRead as _, Write as _};
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (node, worker) = (dir.path().join("node.sock"), dir.path().join("worker.sock"));
+    let below = std::os::unix::net::UnixListener::bind(&worker).expect("a worker socket");
+    let answers = std::thread::spawn(move || {
+        let (mut session, _) = below.accept().expect("a session asks");
+        let mut asked = String::new();
+        let heard = io::BufReader::new(&session).read_line(&mut asked);
+        heard.expect("what it asks is read");
+        let refused = session.write_all(b"{\"Err\":\"osprey takes no run now\"}\n");
+        refused.expect("it is refused");
+        asked
+    });
+    let line = (["mycelium", "run", "--need", "machine=osprey"].iter()).chain(said);
+    let Ok(Some(Action::Run(asked))) = Command::try_parse_from(line).map(|asked| asked.action)
+    else {
+        panic!("a run's line asks for a run: {said:?}");
+    };
+    let ended = crate::run_there(&node, Some(&worker), asked);
+    assert!(
+        ended.is_ok(),
+        "it is asked of the worker socket and of no other: {said:?}: {ended:?}"
+    );
+    let ask = answers.join().expect("the worker socket is asked");
+    serde_json::from_str(&ask).expect("an ask of a worker socket")
+}
+
+// A session on a worker machine has its worker socket and no other,
+// and a run that said the cores it needs, or a taint it tolerates,
+// beside the machine it names was asked of the node's own socket,
+// which no such session opens. It is asked of the worker socket,
+// saying both by the names the node's own socket's run says them
+// in its work; one that says neither writes neither key, so a node
+// from before them reads it as it did.
+#[test]
+fn a_sessions_run_says_its_cores_and_what_it_tolerates_to_its_worker_socket() {
+    let said = "--need cores=4 --tolerate stepping --tolerate on-loan -- cargo test";
+    let said: Vec<&str> = said.split(' ').collect();
+    assert_eq!(
+        asked_below(&said),
+        serde_json::json!({"Run": {
+            "on": "osprey", "command": ["cargo", "test"],
+            "cores": 4, "tolerates": ["stepping", "on-loan"],
+        }}),
+        "its machine and command, the cores it needs and each taint it tolerates"
+    );
+    let commit = "nest@0123456789abcdef0123456789abcdef01234567";
+    let at_commit = ["--need", "cores=2", "--commit", commit, "--", "make"];
+    assert_eq!(
+        asked_below(&at_commit)["Run"]["cores"],
+        serde_json::json!(2),
+        "a run at a commit says its cores too"
+    );
+    assert_eq!(
+        asked_below(&["--", "true"]),
+        serde_json::json!({"Run": {"on": "osprey", "command": ["true"]}}),
+        "a run that says neither writes neither key"
+    );
 }

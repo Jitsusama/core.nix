@@ -27,7 +27,7 @@ const envGuard = createEnvGuard();
 const PURPOSE = "Keep the gates green and land what passes them";
 const UNTIL = "the gate runs with nobody watching it";
 const HOW =
-	"Where this hypha's work is this session's own, state it now, before other work, with `hypha mission`: `note` the purpose in one sentence of at most 240 bytes, in the words of who asked for this cell where they said it so, and either `until` what ends it, in a few words, or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.";
+	"Where this hypha's work is this session's own, state it now, before other work, with `hypha mission`: `note` the purpose in one sentence of at most 240 bytes, in the words of who asked for this cell where they said it so, and either `until` what ends it, in a few words, or `role` keeper, owner or lead for a cell that stands with no end; say what a thing is, never its id, a cell's address, a path or code: a statement that holds one is refused. A session only helping on the hypha states none. Nothing is refused without one.";
 /** What a cell is told of weighing, `asker` being who its record says asked for it. */
 const weigh = (asker = "") =>
 	`Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then state it anew with \`hypha mission\`, \`note\` the purpose and \`until\` what ends it, each one sentence of at most 240 bytes, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`;
@@ -54,6 +54,14 @@ async function loadedQuest() {
 	const readme = join(state.questDir ?? "", "README.md");
 	const told = missionTold(() => state);
 	return { state, run, id, readme, told };
+}
+
+/**
+ * The README at `readme` with `from` read as `to`: a mission as a
+ * harness left it before one holding a coined name was refused.
+ */
+function left(readme: string, from: string, to: string) {
+	writeFileSync(readme, readFileSync(readme, "utf8").replace(from, to));
 }
 
 describe("what a session is told of its hypha's mission", () => {
@@ -107,9 +115,10 @@ describe("what a session is told of its hypha's mission", () => {
 	});
 
 	it("asks a cell whose mission holds a name it coined to say it again cold", async () => {
-		const { run, id, told } = await loadedQuest();
+		const { run, id, readme, told } = await loadedQuest();
 		const purpose = "Land PLAN-20261201-AAAAA1 from src/gate/run.ts";
-		succeeded(await run({ action: "mission", note: purpose, until: UNTIL }));
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		left(readme, PURPOSE, purpose);
 
 		expect(told()).toBe(
 			`${id}'s mission, as its README states it: "${purpose}"; done when "${UNTIL}". Stated by its cell. ${WEIGH} As stated its purpose holds a document's id and a path, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving \`note\` the purpose in one sentence of at most 240 bytes, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`,
@@ -117,22 +126,11 @@ describe("what a session is told of its hypha's mission", () => {
 	});
 
 	it("says which half holds the name, and what to give to say that half again", async () => {
-		const { run, told } = await loadedQuest();
-		succeeded(
-			await run({
-				action: "mission",
-				note: PURPOSE,
-				until: "merged, and K3STR1 told",
-			}),
-		);
+		const { run, readme, told } = await loadedQuest();
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		left(readme, UNTIL, "merged, and K3STR1 told");
 		const endAlone = told();
-		succeeded(
-			await run({
-				action: "mission",
-				note: "Mend `gates.ts`",
-				reason: "mend the gates file",
-			}),
-		);
+		left(readme, PURPOSE, "Mend `gates.ts`");
 
 		expect(endAlone).toContain(
 			" As stated what ends it holds a cell's address, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving `until` what ends it in one sentence of at most 240 bytes, changing nothing",
@@ -143,16 +141,17 @@ describe("what a session is told of its hypha's mission", () => {
 	});
 
 	it("asks the same of one its starter stated", async () => {
-		const { id, told } = await loadedQuest();
+		const { id, readme, told } = await loadedQuest();
 		const starter = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		succeeded(
 			await handle(starter, fakePi(), fakeCtx(tmpRoot, "sess-2"), {
 				action: "mission",
 				id,
-				note: "Mend what 0f6b5d3c8a1e broke",
+				note: PURPOSE,
 				role: "keeper",
 			}),
 		);
+		left(readme, PURPOSE, "Mend what 0f6b5d3c8a1e broke");
 
 		expect(told()).toMatch(
 			/and where it is not state it anew with `hypha mission`, `note` the purpose and `until` what ends it, each one sentence of at most 240 bytes\. As stated its purpose holds an id, which nobody outside this cell can read: /u,

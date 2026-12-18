@@ -433,6 +433,7 @@ pub fn asked(work: Work, folder: Option<PathBuf>, command: Vec<String>) -> Run {
         stranger: stranger::Whose::Own,
         laid: None,
         ran: None,
+        cores: None,
     }
 }
 

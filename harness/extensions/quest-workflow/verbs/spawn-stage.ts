@@ -24,6 +24,7 @@ import {
 	defaultedAtHome,
 	type FenceDeclaration,
 	fenceDeclared,
+	type HomeStart,
 	isDeclaredFence,
 	type SpawnSettled,
 	sandboxFor,
@@ -211,7 +212,8 @@ export function spawnSettled(
 /**
  * What a spawn declares once it is known where it starts: a fresh pi
  * nobody declared a fence for, starting on this machine where it is no
- * `room`, declares the fence (`defaultedAtHome`), so it is handed the
+ * room and doesn't say pi fences itself (`machine`), declares the
+ * fence (`defaultedAtHome`), so it is handed the
  * sandbox and its mark as a spawn that named the fence is. Each new
  * session an agent started on the person's own machine ran its
  * commands as the person's account until this (18 December).
@@ -219,10 +221,10 @@ export function spawnSettled(
 export function spawnDefaulted(
 	declared: FenceDeclaration,
 	spawn: StartedSpawn,
-	room: boolean,
+	machine: Pick<HomeStart, "room" | "fencesItself">,
 ): FenceDeclaration {
 	return defaultedAtHome(declared, {
-		room,
+		...machine,
 		here: spawn.here,
 		fresh: !reopens(spawn) && runsPi(spawn.command),
 	});
