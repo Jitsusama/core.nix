@@ -7,9 +7,43 @@ import {
 	isHyphaId,
 	isId,
 	mintId,
+	mintUnused,
 	opensAsHyphaId,
 	prefixOf,
 } from "../../../lib/internal/quest/creation/id.ts";
+
+describe("mintUnused", () => {
+	/** A mint that gives the ids of `tags` in turn, then the last again. */
+	const minting = (...tags: string[]) => {
+		let at = 0;
+		return () => {
+			const tag = tags[Math.min(at, tags.length - 1)];
+			at += 1;
+			return `HYPH-20261218-${tag}`;
+		};
+	};
+
+	it("mints again while a folder of the store ends in the tag", () => {
+		const names = ["QEST-20261114-AAA111", "HYPH-20261201-BBB222", "README.md"];
+
+		expect(
+			mintUnused("HYPH", names, minting("AAA111", "BBB222", "CCC333")),
+		).toBe("HYPH-20261218-CCC333");
+		expect(mintUnused("HYPH", names, minting("DDD444", "AAA111"))).toBe(
+			"HYPH-20261218-DDD444",
+		);
+	});
+
+	it("stands on its last id once its few tries are spent", () => {
+		expect(
+			mintUnused("HYPH", ["QEST-20261114-AAA111"], minting("AAA111")),
+		).toBe("HYPH-20261218-AAA111");
+	});
+
+	it("mints an id of the prefix and of today in an empty store", () => {
+		expect(mintUnused("HYPH", [])).toMatch(/^HYPH-\d{8}-[0-9A-Z]{6}$/u);
+	});
+});
 
 describe("mintId", () => {
 	it("produces an id of the form PREFIX-YYYYMMDD-XXXXXX", () => {

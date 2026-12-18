@@ -31,6 +31,7 @@ export {
 	type IdPrefix,
 	isId,
 	mintId,
+	mintUnused,
 	prefixOf,
 } from "../internal/quest/creation/id.ts";
 export {

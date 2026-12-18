@@ -97,6 +97,30 @@ export function mintId(prefix: IdPrefix, date: Date = new Date()): string {
 	return `${prefix}-${ymd(date)}-${randomSuffix()}`;
 }
 
+/** How many ids a mint tries for one whose tag is free. */
+const MINT_TRIES = 8;
+
+/**
+ * Mint a fresh id whose tag ends none of `names`, the names of the
+ * folders a store already holds. A tag is its cell's address and what
+ * a session types for its hypha, so a second record under one tag, of
+ * any day and under either prefix, would be answered for the first. A
+ * tag is taken by chance about once in two thousand million mints, so
+ * the few tries are never all spent; were they, the last id stands.
+ */
+export function mintUnused(
+	prefix: IdPrefix,
+	names: readonly string[],
+	mint: (prefix: IdPrefix) => string = mintId,
+): string {
+	const taken = (id: string) =>
+		names.some((name) => name.endsWith(id.slice(id.lastIndexOf("-"))));
+	let id = mint(prefix);
+	for (let tries = 1; tries < MINT_TRIES && taken(id); tries += 1)
+		id = mint(prefix);
+	return id;
+}
+
 /** Quick validation: is this string a valid ID? */
 export function isId(text: string): boolean {
 	return ID_REGEX.test(text);

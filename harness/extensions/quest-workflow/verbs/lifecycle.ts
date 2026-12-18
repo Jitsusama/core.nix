@@ -6,7 +6,7 @@
  * uses when no id is passed.
  */
 
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type {
 	ExtensionAPI,
@@ -41,7 +41,7 @@ import { formatRelativeAge } from "../../../lib/internal/quest/sessions/session-
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
 	fetchUrlHints,
-	mintId,
+	mintUnused,
 	type QuestAlias,
 	type QuestFrontMatter,
 	type QuestKind,
@@ -251,7 +251,7 @@ export async function create(
 		);
 	}
 	ensureQuestsRoot(state);
-	const id = under ?? mintId("HYPH");
+	const id = under ?? mintUnused("HYPH", readdirSync(state.questsRoot));
 
 	const parent = params.parent ?? null;
 	// Validate the priority before it reaches disk: an unchecked cast
