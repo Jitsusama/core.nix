@@ -14,5 +14,6 @@ count=$(grep -c '^ready ' "$said/merge-net") || exit 1
 says=FAKE_READY_SAYS_$count
 ends=FAKE_READY_ENDS_$count
 echo "${!says:-${FAKE_SAYS:-}}"
+# An ask that takes its time, as the case has it: its seconds pass here.
 sleep "${FAKE_STAYS:-0}"
 exit "${!ends:-${FAKE_MERGE_NET:-0}}"

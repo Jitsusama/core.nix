@@ -140,9 +140,12 @@ question starts a turn in every cell it names.
 ## How a Head Lands
 
 A writer lands its own head, and asks no cell to gate it or to merge
-it. It runs `pnpm check` in its own tree, pushes, puts the head up
-with `review_offer propose`, and has whatever yes the sections above
-say the head owes. Then it runs main's copy of one program, as a
+it. It runs `pnpm check` in its own tree and, from the repository's
+top, `bash tools/rules-here/rules-here.sh`, the repository's rules
+that read the tree, in under two minutes: the run builds those too,
+and says a red one only at its end, a quarter of an hour in. It
+pushes, puts the head up with `review_offer propose`, and has
+whatever yes the sections above say the head owes. Then it runs main's copy of one program, as a
 background command, from a checkout of the repository:
 
 ```bash
