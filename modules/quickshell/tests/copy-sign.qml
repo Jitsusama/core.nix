@@ -5,17 +5,19 @@
 // hypha's title or its label, never its address, with how many bytes it
 // copied, a byte said as one; a session with no name is «a session» with
 // its machine, and an address no session goes by «a session»; a name's
-// line ends and controls are spaces, so the sign is one line; a session
-// is found by any address it goes by; a copy while a sign shows takes
-// its place and begins its moment again; and the sign is put down once
-// its moment is spent, one no frame of was seen said as unseen, once. It
-// is dropped, never held, while his desktop
-// marks him away, his screen is locked, a call is heard here or his
-// screen is shared, the first of those that holds said, and shows
-// nothing then; a screen niri hasn't said the casts of is shared, and
-// the shell's own recording of a window is not. An ask with no address
-// of six to thirty-two capitals and digits, or no whole count of bytes
-// from 1 to 65536, is refused and shows nothing.
+// line ends and controls are spaces and its marks that draw as nothing or
+// turn the line are left out, so the sign is one line whose own words
+// stand, and a name of such marks alone is no name; a session is found by
+// any address it goes by; a copy while a sign shows takes its place and
+// begins a moment of its own, unseen until a frame of its own is; and a
+// sign that goes with no frame of it seen, by its moment or for another
+// copy's, is said as unseen, once. It is dropped, never held, while his
+// desktop marks him away, his screen is locked, a call is heard here or
+// his screen is shared, the first of those that holds said, and shows
+// nothing then; a screen niri hasn't said the casts of drops it as a
+// shared one does, and the shell's own recording of a window does not. An
+// ask with no address of six to thirty-two capitals and digits, or no
+// whole count of bytes from 1 to 65536, is refused and shows nothing.
 // The `each-copy-a-session-makes-is-signed` check reads the lines this
 // shell says after it, in the order the cases make them
 // (copy-sign-said.sh).
@@ -37,15 +39,18 @@ ShellRoot {
         };
     }
 
-    // What an ask answered, and the line it left showing.
+    // What an ask answered, and the line it left showing, a frame of
+    // which is then seen, as its line says of one niri showed.
     function asked(address, bytes) {
-        return [CopySign.copied(address, bytes), CopySign.line];
+        const made = [CopySign.copied(address, bytes), CopySign.line];
+        CopySign.frameSeen();
+        return made;
     }
 
     // What a copy of twelve bytes answers and shows while `hold` says
     // something holds, which it then says no longer does.
     function heldBy(hold) {
-        CopySign.spent(true);
+        CopySign.spent();
         hold(true);
         const made = asked("NIGHT1", "12");
         hold(false);
@@ -57,8 +62,9 @@ ShellRoot {
     }
 
     function shows() {
-        Sessions.running = [session("NIGHT1", "Night Watch"), session("BARE01", "")];
-        Sessions.parked = [session("HULL22", "Mend\nthe\u0007 Hull ", ["ALSO33"])];
+        Sessions.running = [session("NIGHT1", "Night Watch"), session("BARE01", ""),
+            session("VOID77", "\u200b\u2066\u202e")];
+        Sessions.parked = [session("HULL22", "Me\u200bnd\nthe\u0007 \u202eHull ", ["ALSO33"])];
         Expect.same("a copy is signed by the name his launcher gives its session and the "
             + "bytes it copied, grouped in threes",
             asked("NIGHT1", "1234"), ["shown", lined("Night Watch", "1,234 bytes")]);
@@ -66,30 +72,40 @@ ShellRoot {
             [asked("NIGHT1", "1"), asked("NIGHT1", "65536")],
             [["shown", lined("Night Watch", "1 byte")],
                 ["shown", lined("Night Watch", "65,536 bytes")]]);
-        Expect.same("a session with no name is a session with its machine, never its "
-            + "address, and an address no session goes by is a session",
-            [asked("BARE01", "12"), asked("GONE99", "12")],
+        Expect.same("a session with no name, or one of marks that draw as nothing, is a "
+            + "session with its machine, never its address, and an address no session "
+            + "goes by is a session",
+            [asked("BARE01", "12"), asked("VOID77", "12"), asked("GONE99", "12")],
             [["shown", lined("a session on harbour", "12 bytes")],
+                ["shown", lined("a session on harbour", "12 bytes")],
                 ["shown", lined("a session", "12 bytes")]]);
-        Expect.same("a parked session is found by an address it goes by, and its name's "
-            + "line ends and controls are spaces, so the sign is one line",
+        Expect.same("a parked session is found by an address it goes by; its name's line "
+            + "ends and controls are spaces and its marks that draw as nothing or turn "
+            + "the line are left out, so the sign is one line whose own words stand",
             asked("ALSO33", "12"), ["shown", lined("Mend the Hull", "12 bytes")]);
     }
 
     function moments() {
-        CopySign.spent(true);
+        CopySign.spent();
         Expect.same("a sign whose moment is spent is put down", CopySign.line, null);
         const before = CopySign.raised;
-        asked("NIGHT1", "12");
-        const second = asked("HULL22", "40");
-        Expect.same("a copy made while a sign shows takes its place, and each begins a "
-            + "moment of its own",
-            [second, CopySign.raised - before],
-            [["shown", lined("Mend the Hull", "40 bytes")], 2]);
-        CopySign.spent(false);
-        CopySign.spent(false);
+        const first = CopySign.copied("NIGHT1", "12");
+        const second = [CopySign.copied("HULL22", "40"), CopySign.line, CopySign.seen];
+        Expect.same("a copy made while a sign shows takes its place, each begins a moment "
+            + "of its own, and the one that gave way with no frame of it seen is said "
+            + "unseen, which copy-sign-said.sh reads",
+            [first, second, CopySign.raised - before],
+            ["shown", ["shown", lined("Mend the Hull", "40 bytes"), false], 2]);
+        CopySign.frameSeen();
+        CopySign.copied("NIGHT1", "7");
+        Expect.same("a sign that takes a seen one's place is unseen until a frame of its "
+            + "own is, and the seen one is not said unseen", CopySign.seen, false);
+        CopySign.spent();
+        CopySign.spent();
         Expect.same("a sign spent with no frame of it seen is put down as any is, and "
-            + "said unseen once, which copy-sign-said.sh reads", CopySign.line, null);
+            + "said unseen once", CopySign.line, null);
+        CopySign.frameSeen();
+        Expect.same("a frame seen while no sign is up is no sign's", CopySign.seen, false);
     }
 
     function drops() {
@@ -101,8 +117,8 @@ ShellRoot {
                 heldBy(on => { Niri.casts = on ? { 4: { kind: "PipeWire" } } : {}; })],
             [["dropped away", null], ["dropped locked", null], ["dropped call", null],
                 ["dropped shared", null]]);
-        Expect.same("a screen niri hasn't said the casts of is shared, and the shell's own "
-            + "recording of a window is not",
+        Expect.same("a screen niri hasn't said the casts of drops the sign as a shared one "
+            + "does, and the shell's own recording of a window does not",
             [heldBy(on => { Niri.castsHeard = !on; }),
                 heldBy(on => {
                     Niri.casts = on ? { 4: { kind: "PipeWire", session_id: 9 } } : {};
@@ -116,24 +132,27 @@ ShellRoot {
                 Sessions.behindTheLock = on;
                 CallHeard.on = on;
             }), heldBy(on => {
+                Sessions.behindTheLock = on;
+                CallHeard.on = on;
+            }), heldBy(on => {
                 CallHeard.on = on;
                 Niri.castsHeard = !on;
             })],
-            [["dropped away", null], ["dropped call", null]]);
+            [["dropped away", null], ["dropped locked", null], ["dropped call", null]]);
     }
 
     function refuses() {
-        CopySign.spent(true);
+        CopySign.spent();
         Expect.same("an ask with no address of six to thirty-two capitals and digits is "
-            + "refused and shows nothing",
-            ["night1", "NIGH1", "N".repeat(33), "NIGHT 1", ""].map(address =>
+            + "refused and shows nothing, one that ends its line among them",
+            ["night1", "NIGH1", "N".repeat(33), "NIGHT 1", "", "NIGHT1\n"].map(address =>
                 asked(address, "12")),
-            Array(5).fill(["unsigned", null]));
+            Array(6).fill(["unsigned", null]));
         Expect.same("an ask with no whole count of bytes from 1 to 65536 is refused and "
-            + "shows nothing",
-            ["0", "65537", "12a", "", "-1", "1.5", "012", " 12"].map(bytes =>
+            + "shows nothing, one that ends its line among them",
+            ["0", "65537", "12a", "", "-1", "1.5", "012", " 12", "12\n"].map(bytes =>
                 asked("NIGHT1", bytes)),
-            Array(8).fill(["unsigned", null]));
+            Array(9).fill(["unsigned", null]));
     }
 
     // Quickshell hears an exit only once its shell is made, so the exit

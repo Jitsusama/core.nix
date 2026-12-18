@@ -22,10 +22,7 @@ import {
 	FolderStands,
 	folderStands,
 } from "../../../lib/core/work/folder-stands.ts";
-import {
-	blocksRepoint,
-	type WorkHistory,
-} from "../../../lib/core/work/history.ts";
+import type { WorkHistory } from "../../../lib/core/work/history.ts";
 import { resolvedPath } from "../../../lib/core/work/in-use.ts";
 import { RecordWent } from "../../../lib/core/work/memory.ts";
 import { readPlain } from "../../../lib/core/work/plain-file.ts";
@@ -63,7 +60,12 @@ import { sweepLockPath } from "../sweep.ts";
 import { useSigns } from "../use-signs.ts";
 import { BEGUN_IN_PROVIDER, begunInStays } from "./begun-in.ts";
 import { CLAIMED_PROVIDER, carriedThere } from "./held.ts";
-import { heldByAnotherRemoval, leftStanding } from "./release-stands.ts";
+import { releaseHoldingWork } from "./release-aside.ts";
+import {
+	heldByAnotherRemoval,
+	leftStanding,
+	releasedForSessionOnly,
+} from "./release-stands.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
 /**
@@ -276,12 +278,11 @@ export async function releaseTree(
 	}
 
 	// The work inside is the caller's, and losing it is not
-	// recoverable, so the same sentence that guards a repoint
-	// guards this.
+	// recoverable, so it is put aside whole before the tree goes, or
+	// the tree stands (`release-aside.ts`).
 	const state = await history.status(found.path);
-	const blocked = blocksRepoint(state);
-	if (blocked) {
-		return refuse(`${GLYPH.refused} ${blocked}`);
+	if (!state.clean) {
+		return await releaseHoldingWork(broker, found, state, signal);
 	}
 	const gone = await broker
 		.release(found, signal ? { signal } : {})
@@ -303,15 +304,7 @@ export async function releaseTree(
 			`${GLYPH.refused} ${found.identity.key} was cut by ${gone.wanted}, which is not registered here, so nothing can remove it. Registered: ${who}. The tree is still at ${displayPath(gone.path)} and still listed, so this can be retried once that provider loads.`,
 		);
 	}
-	if (gone.kept !== undefined) {
-		// Only this session's share went: said so, since «Released» alone
-		// once had a session report 0.9 GB given back by a tree that stood.
-		const holders = gone.kept === 1 ? "holder" : "holders";
-		return say(
-			`${GLYPH.named} Released ${found.identity.key} for this session only: its record names ${gone.kept} other ${holders} not seen to have ended, so nothing was removed: its folder at ${displayPath(found.path)}, its record and its provider's entry for it, as git's worktree list, all stand. It is no longer held here.`,
-			{ ok: true, released: found.identity.key, kept: gone.kept },
-		);
-	}
+	if (gone.kept !== undefined) return releasedForSessionOnly(found, gone.kept);
 	if (gone.unasked && folderStands(found.path)) {
 		return heldByAnotherRemoval(found);
 	}

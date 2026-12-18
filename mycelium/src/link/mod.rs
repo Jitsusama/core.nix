@@ -2699,7 +2699,7 @@ async fn greet(
             _ => unheard_write(error),
         });
     }
-    let other = hello(frames, within).await?;
+    let (other, took) = before_it_stood::timed(hello(frames, within)).await?;
     if let Some((held, address)) = copies {
         // Held to the one name this node was told, a mesh name, ahead
         // of all else.
@@ -2728,7 +2728,7 @@ async fn greet(
         store::no_longer_stopped(store, &other.machine);
         return Err(refusal(why));
     }
-    Ok(other)
+    Ok(before_it_stood::greeted(other, took, within.is_some()))
 }
 
 /// Refuses a hello that gives its machine as `said` where that is
@@ -6196,7 +6196,7 @@ impl<S: Store> End<S> {
         } else {
             unmarked(body)
         };
-        self.hear_message(&id, &body, path).await;
+        self.hear_as_taken(&id, body, path).await;
         match answered {
             Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await

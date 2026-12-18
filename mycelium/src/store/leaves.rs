@@ -23,9 +23,24 @@
 //! No more than [`MOST`] are kept: past that the oldest goes, and
 //! reads as one never judged, which a link holds here. That is
 //! said in the log the first time one goes.
+//!
+//! Beside the judge's answers, and kept the same way, are the
+//! messages whose sender this node proved ([`FROM_PROVED`]): those
+//! it marked itself as a socket's send was asked, and those a link
+//! of its own took so marked. A machine whose sessions write the
+//! mesh's folder themselves hands the key on only for these, so a
+//! key a session wrote into a file goes no further than that folder.
+//! Each is kept by the id its file is read by, never the id a file
+//! says, with a digest of the words it was proved in, so a file
+//! written again in other words says the key for nothing. The
+//! newest [`MOST`] are kept, and one let go, as each is where a
+//! node stops, is handed on as a line nobody proved.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
+
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 /// The kind a node holds its answers as in the daemon interface, a
 /// record a message, for an end apart from it to keep them by.
@@ -36,6 +51,16 @@ pub const KIND: &str = "leaves";
 /// and each is an id and a flag: a node's records of them, which
 /// every end apart from it reads whole once, stay small.
 pub const MOST: usize = 4_096;
+
+/// The key a node writes into a message as it is sent, `true` and
+/// nothing else, where it proved the asking process to be the
+/// session `from` names: at its own socket as it proves the asker
+/// of an act, and at a worker socket by the connection that holds
+/// the session's presence or the hold the kernel puts the asker
+/// in. A message without it says nothing of who asked: a node from
+/// before the key leaves it out, and so does a send no session was
+/// proved to ask, which goes all the same.
+pub const FROM_PROVED: &str = "from_proved";
 
 /// The judge's answers, shared by every copy of its store.
 #[derive(Debug, Clone, Default)]
@@ -50,6 +75,34 @@ struct Kept {
     order: VecDeque<String>,
     /// Whether the log was told that the oldest are let go.
     full_said: bool,
+    /// The messages whose sender this node proved, or took as
+    /// proved over a link of its own, the oldest first.
+    proved: VecDeque<String>,
+    /// The words each of those was proved in ([`words`]), so
+    /// whether one is kept is answered in one look.
+    proved_in: HashMap<String, Words>,
+}
+
+/// A digest of the words a message was proved in.
+type Words = [u8; 32];
+
+/// The keys a machine writes into a line on its way, which are
+/// none of the words its sender asked for: the key that says the
+/// sender was proved, where a link heard the line, as
+/// [`crate::link`] names it, and that a link filed it
+/// ([`super::FILED`]).
+const ON_ITS_WAY: [&str; 3] = [FROM_PROVED, "heardFrom", super::FILED];
+
+/// The words of `body` its sender was proved to have asked for:
+/// every key of it but those a machine writes on its way
+/// ([`ON_ITS_WAY`]), in the keys' own order, so a file that says a
+/// word more, or one less, says other words.
+fn words(body: &Value) -> Words {
+    let said = body.as_object().into_iter().flatten();
+    let said: BTreeMap<&String, &Value> = said
+        .filter(|(key, _)| !ON_ITS_WAY.contains(&key.as_str()))
+        .collect();
+    Sha256::digest(json!(said).to_string()).into()
 }
 
 impl Marks {
@@ -89,6 +142,64 @@ impl Marks {
     pub fn of(&self, id: &str) -> Option<bool> {
         let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         kept.by_id.get(id).map(|(leaves, _)| *leaves)
+    }
+
+    /// Keeps that this node proved the sender of the message `id`
+    /// in the words `body` says ([`words`]), or took it as proved
+    /// in them over a link of its own: the newest [`MOST`] are
+    /// kept, and nothing but this adds one.
+    pub fn prove(&self, id: &str, body: &Value) {
+        let said = words(body);
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if kept.proved_in.insert(id.to_owned(), said).is_some() {
+            return;
+        }
+        if kept.proved.len() >= MOST
+            && let Some(oldest) = kept.proved.pop_front()
+        {
+            kept.proved_in.remove(&oldest);
+        }
+        kept.proved.push_back(id.to_owned());
+    }
+
+    /// `body`, the message read by the id `id`, as this node hands
+    /// it on, over a link or in an answer of its own: saying its
+    /// sender was proved ([`FROM_PROVED`]) only where this node
+    /// keeps that it was, under that id and in those words, since
+    /// a file in the mesh's folder may say what a session wrote
+    /// there. The id is the one the file was read by: the id a
+    /// body says is its writer's word.
+    #[must_use]
+    pub fn as_proved(&self, id: &str, mut body: Value) -> Value {
+        if body.get(FROM_PROVED).is_none() {
+            return body;
+        }
+        let said = words(&body);
+        let kept = {
+            let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            kept.proved_in.get(id) == Some(&said)
+        };
+        if !kept && let Some(said) = body.as_object_mut() {
+            said.remove(FROM_PROVED);
+        }
+        body
+    }
+
+    /// `body`, the message `id`, as a link of this node's takes it
+    /// from another machine's, whose end `proves` its word of who
+    /// sent a line: it says as the link opens that its node strikes
+    /// a key it never wrote. Where it does and the line says its
+    /// sender was proved ([`FROM_PROVED`]) this node keeps that, as
+    /// that machine's node handed it on; from any other end, and
+    /// whatever else a line says under the key, the key is struck.
+    #[must_use]
+    pub fn taken(&self, id: &str, mut body: Value, proves: bool) -> Value {
+        if proves && body.get(FROM_PROVED) == Some(&Value::Bool(true)) {
+            self.prove(id, &body);
+        } else if let Some(said) = body.as_object_mut() {
+            said.remove(FROM_PROVED);
+        }
+        body
     }
 
     /// Lets go what was kept of the message `id`, which reads as

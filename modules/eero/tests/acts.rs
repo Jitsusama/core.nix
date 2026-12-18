@@ -59,6 +59,46 @@ fn an_act_typed_with_watch_is_refused_before_it_is_done() {
 }
 
 #[test]
+fn eero_typed_bare_answers_its_help_and_asks_no_daemon() {
+    // Only a leaf acts (docs/commands.md). Until 18 December 2026 bare
+    // eero drew the status, so here, with no daemon, it ended 69.
+    let (code, stdout, stderr) = ran("bare", "");
+    assert_eq!(
+        (code, stderr.as_str()),
+        (Some(0), ""),
+        "bare eero didn't end done and quiet: {stdout}"
+    );
+    assert!(
+        stdout.starts_with("Usage:  eero ") && stdout.contains("\nCommands:\n"),
+        "bare eero didn't answer its help: {stdout}"
+    );
+    // Asked for a record it is refused, since help ending done would
+    // pass for one.
+    let (code, stdout, stderr) = ran("bare-json", "--json");
+    assert_eq!(
+        (code, stdout.as_str()),
+        (Some(64), ""),
+        "eero --json wasn't refused as asked wrongly: {stderr}"
+    );
+    assert!(
+        stderr.contains("eero answers nothing typed bare") && stderr.contains("eero --help"),
+        "eero --json was refused without eero's words and its help: {stderr}"
+    );
+}
+
+#[test]
+fn status_by_name_is_the_leaf_that_reads_the_record() {
+    // The page bare eero drew is `eero status`, which goes for the
+    // daemon's record and ends 69 here, where none is kept.
+    let (code, _, stderr) = ran("status", "status");
+    assert_eq!(
+        code,
+        Some(69),
+        "eero status didn't go for the record: {stderr}"
+    );
+}
+
+#[test]
 fn the_same_act_without_watch_gets_past_the_refusal() {
     // What the case above proves is the refusal's, and not a line eero
     // would refuse anyway: without `--watch` the act is tried, and ends

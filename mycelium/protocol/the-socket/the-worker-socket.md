@@ -131,7 +131,14 @@ listed, and its own session presenting again takes it over. A
 presence that says no end goes as before, and so does the end of a
 session whose done file says it left for a carry within the last
 fifteen minutes, or that this node's record of carries says was
-carried from here, since the machine it went to speaks for it. A
+carried from here, since the machine it went to speaks for it.
+Each is read of the hold the session ran in, by when that hold
+began, which the node reads as the session presents there: a done
+file written, or a carry ordered, before that hold began is one
+the session came back from, so the end of a session back from a
+carry stands its minute as any other does. Where the node read no
+beginning of that hold, each counts whenever it was written or
+ordered. A
 node that ends inside the minute takes the presence with it. A
 presence that says its session
 `ended` is answered `{"Ok": "Present"}` and not written where the
@@ -170,7 +177,8 @@ that end before anything is started where it goes. So no end is
 held of a session whose done file, in this machine's handover of
 the quest that end names, or where it names none the presence
 kept before it, says it left within the last fifteen minutes,
-the wait a carry gives its sessions to carry and to end. No done
+the wait a carry gives its sessions to carry and to end, and
+since the hold it says that end in began. No done
 file is read where the node keeps no scratch for quests, or the
 quest or the session is named by other than letters, digits, `-`
 and `_`. The log says an end held, `a worker's presence of
@@ -1787,31 +1795,46 @@ stays that machine's to read.
 cell at that address was told, at once or waiting: `{"Ok": {"Sensed":
 [...]}}`. Who reads is told by the kernel's word and the node's own
 records, never the ask's. The asking process must run in one hold kept
-here, whatever fence that hold was started in, and be told from any
+here and be told from any
 that took its number since it connected, so one whose start the node
 couldn't read is refused; the session read is the one whose presence
 the node stamped with that hold's wake and that goes by the address
 asked. Which session a hold runs is that hold's own word, as is the
-address its presence goes by, so it reads its own
-records of units the table opens to every cell, and of senses refused,
-and none of a unit open to some fences only. Where any want of its
+address its presence goes by, but the fence the node started that
+hold in is the node's own word, sealed where no session writes, and
+the read is judged by it as the rows a lane is named are: it reads
+its own records of units the table opens to a cell so fenced, and of
+senses refused, and none of a unit shut to that fence. Where the node
+says no fence of the hold, or what says it isn't the node's word
+alone, as it never is where the node's sessions run as its own
+account, the read is judged as a strictly fenced cell's, which is
+shown what the table opens to every cell. Nothing a presence or the ask
+says of a fence is weighed. Where any want of its
 own holds a record it isn't shown, the answer ends with one line
 more, `{"held_back": N, "why"}`, saying how many such wants and why,
+the fence the read was judged at among it,
 which names no unit, want or count of theirs and carries no `want` or
 `seq`, so no reader takes it for a record or asks on past it. It is
 the same line whatever `after` is, so N moves only as a want first
 holds such a record or goes, as a table opens a unit beneath one to
-every cell or no longer does, as a sense taken turns refused, or as
+that fence or no longer does, as the node says a stricter fence of
+the hold, as a sense taken turns refused, or as
 its cell's records move under another session of the cell, and tells
 nothing of when one moved or how far the node has counted; where no
 want holds one, nothing is said. A session asking at the node's own
 socket that the node proves only by the name its process gives reads
-the same way and is told the same. A wait never ends for such a
-record, and reads once more as it ends, so it says how many it was
+as one strictly fenced does and is told the same, why saying that
+proof. A wait never ends for a record its reader isn't shown, and
+reads once more as it ends, so it says how many it was
 kept from then, and never answers none where a read would show a
-record. The node's log says that a read of a cell was proved only by
-name and how many records it was kept from, once a minute a cell at
-most, naming nothing else. Any other asker, a reader
+record. A wait is judged again as it ends: one whose hold the node
+said a stricter fence of while it stood is answered as a read asked
+at its end is. The node's log says that a read of a cell was judged
+at its hold's fence, or proved only by name, and how many records it was
+kept from, once a minute a cell at
+most, naming nothing else. A node from before this shows a lane what
+the table opens to every cell, whatever fence its hold was started
+in. Any other asker, a reader
 in no hold among them, is answered `{"Ok": {"Unheld": why}}` and
 nothing of the cell. A wait is held as the node's own socket holds
 one, four a session and an hour at most, and ends as its asker hangs
@@ -3778,7 +3801,21 @@ of printable ASCII with no space, quote or backslash, and this ask's
 is not, so nothing is asked: ask it as `mycelium act NAME --on
 MACHINE -- WORD` ``, each before any machine is asked. The word
 crosses as it was said, and the machine that declares the act judges
-it. What crosses is the act's name, its word, its machine
+it. And beside the act it may say how many bytes of input follow,
+`{"Run": {"on", "act", "with"?, "fed": bytes}}`, which `mycelium
+act NAME --on MACHINE --input` writes: once the node answers
+`Running` the lines after the ask carry them as at the node's own
+socket, `{"Piece": base64}` and `"End"` last, and the count crosses
+with the act for the machine that declares it to hold to its row
+([The Socket](../the-socket.md#the-socket), an act's input). Input
+is an act's alone here: `fed` beside a command is refused as `this
+run would be asked through a worker socket, which carries no run's
+input, so nothing was asked and nothing started: no call of
+mycelium's feeds a run asked through one:` and the telling. A node
+from before this reads no ask of its socket in one that says `fed`,
+which `mycelium act` says as a node started before it took an act's
+input through its worker socket. What crosses is the act's name, its
+word, the bytes it is fed, its machine
 and the address this node proved of the session that asks, as a
 strictly fenced agent's where it is asked of or through the machine
 that made this one: no command, quest or folder, since no word of an

@@ -133,6 +133,17 @@ export function sameHypha(one: string, other: string): boolean {
 }
 
 /**
+ * The order two ids were made in, for a sort: by the day each names,
+ * then its tag, whatever prefix each opens with. Sorted as plain text,
+ * every id under the newer prefix would come before every older one.
+ */
+export function madeOrder(one: string, other: string): number {
+	const made = (id: string) => id.slice(id.indexOf("-") + 1);
+	const [a, b] = [made(one), made(other)];
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
  * Whether `leading`, the hypha a record names above it, is the one
  * `asked` for: neither names one, or both name one hypha.
  */

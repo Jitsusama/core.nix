@@ -13,7 +13,7 @@
 //! Its words read as a tree of resources, as kubectl's do (commands.rs):
 //!
 //! ```text
-//! eero [view] [--watch] [--json]  a view of the home network, status bare
+//! eero <view> [--watch] [--json]  a view of the home network; bare, its help
 //! eero devices [name]             a collection, or one of it by name
 //! eero nodes <name> devices       what one holds, as radios, and a profile's devices
 //! eero internet sqm [on|off]      optimize for conferencing and gaming, or say it
@@ -131,8 +131,7 @@ fn run(context: &Context) -> Result<(), Failure> {
 /// nothing to draw again: a sign-in, the daemon, a speed test, a setting
 /// turned on or off, an address kept. It names the act as it was typed,
 /// short of what it was given. The kit can't refuse it, since a view's
-/// `--watch` is declared on the level an act sits under, and the bare
-/// `eero --watch` is the status watched.
+/// `--watch` is declared on the level an act sits under.
 fn watched_act(words: &[&str]) -> Option<Failure> {
     let named = match words {
         ["sign-in" | "daemon" | "speedtest", ..] => 1,
@@ -146,11 +145,10 @@ fn watched_act(words: &[&str]) -> Option<Failure> {
 }
 
 /// A view's words as `views::View` reads them: one of a collection named
-/// by its singular, as `eero devices Pixel` is `device Pixel`, and the
-/// status bare.
+/// by its singular, as `eero devices Pixel` is `device Pixel`. Typed
+/// bare, eero answers its help before here (commands.rs).
 fn view_words<'a>(words: &[&'a str]) -> Vec<&'a str> {
     match words {
-        [] => vec!["status"],
         ["nodes" | "node", name] => vec!["node", name],
         ["nodes" | "node", name, held @ ("devices" | "radios")] => vec!["node", name, held],
         ["profiles" | "profile", name, "devices"] => vec!["profile", name, "devices"],
@@ -531,7 +529,6 @@ mod tests {
     #[test]
     fn each_new_spelling_reads_as_the_old_one_it_replaces() {
         for (new, old) in [
-            ("", "status"),
             ("nodes Study", "node Study"),
             ("devices Pixel", "device Pixel"),
             ("profiles Kids", "profile Kids"),

@@ -285,6 +285,14 @@ function unseenCharacter(character) {
     }
     return UNSEEN_PAST_THE_FIRST_PLANE.some(([from, to]) => character >= from && character <= to);
 }
+// Whether `character`, whole as charactersOf gives it, is one quoted()
+// escapes for drawing as nothing or turning its line's direction, which a
+// line drawn for him leaves out (CopySign.js). A search, since a pattern
+// marked g keeps where a test left off.
+function drawsNothing(character) {
+    return [UNSEEN, UNSEEN_MARK, UNSEEN_FORMAT].some(marks => character.search(marks) === 0)
+        || unseenCharacter(character);
+}
 const SELECTORS = /[\ufe00-\ufe0f]+/gu;
 // The units a form is kept behind: every unit from the general
 // punctuation on, and the copyright and registered signs. Below U+2000 no

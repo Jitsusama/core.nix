@@ -112,6 +112,6 @@ time: each source and whether it answered, every device with its roles,
 addresses, radios and speed and its path to the modem, every link between
 two devices with its medium, speed and signal, the internet's provider
 and speeds, and the concerns worth a look, each with its rank, worst
-first. At a terminal, `net` shows the same record, and `net devices
+first. At a terminal, `net status` shows the same record, and `net devices
 NAME` one device in full: its maker, its hardware address, its ports and
 the modem's channels as a table, which this page leaves there.

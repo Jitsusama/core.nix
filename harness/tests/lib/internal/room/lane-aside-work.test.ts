@@ -26,7 +26,7 @@ import {
 	writeSync,
 } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { type Exec, spawnExec } from "../../../../lib/core/exec/index.ts";
 import {
 	KEPT_FOR_MS,
@@ -43,14 +43,10 @@ import {
 	commit,
 	exec,
 	folder,
-	removeAll,
 } from "../carry/support/machines.ts";
-import { asideIn, keepOf, keepsIn, NAME, NOTE, NOW } from "./support/aside.ts";
+import { asides, keepOf, keepsIn, NAME, NOTE, NOW } from "./support/aside.ts";
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
-
-const aside = () => asideIn(made);
+const { made, aside } = asides();
 
 /** A fresh clone of `origin`, to bring a keep back into. */
 const fresh = (origin: string) =>

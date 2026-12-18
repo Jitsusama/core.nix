@@ -13,6 +13,18 @@
 //   they were typed in, its row saying that they are kept and where the session lives
 //   (`stays`), and the journal says that it happened and for whom, never a word of
 //   his (`keptBack`). The daemon refuses such a talk itself, should a hand miss this.
+// - In the moment the node knows a session is far and its row here doesn't say so
+//   yet, a talk is sent and the node refuses it in words that name no machine
+//   (`refuses`). Such a talk is judged as its answer comes and, where its session
+//   doesn't read far yet, again as that session's row changes, until it reads far or
+//   no row holds it (`refusedTalk`, `judged`): only the judgement waits in memory,
+//   the words being kept on disk from their Return (launcher/Drafts.js). Judged far,
+//   they are laid back as a field's are, or kept where no field can show them, the
+//   foot saying where they are read (`held`), their session's row marked (`marked`),
+//   and the journal saying which (`refusedBack`). A refusal of a session that never
+//   reads far is said as the node said it (DM2UB0's ruling, 2026-12-18).
+// - Words kept for such a session are never aged out, and leave by his own Return
+//   once it can be typed to, or by his own key on its page (`forgot`).
 //
 // And what such a session asks next is heard of here only once its first ask has
 // left, bearing the time its session raised it, which may be before the shell began
@@ -34,6 +46,10 @@ const STAYS = "words-stay";
 // The acts that steer a session, by their vocabulary's ids: each goes through its
 // inbox, which the node writes for no session of a machine only heard of.
 const STEERS = ["answer", "talk", "pause", "resume", "park", "wake", "carry", "stop", "close"];
+
+// The code the node answers a steer by where it refuses it in words (mycelium's
+// node/session_made/passed.rs), which the agents daemon passes on as it came.
+const REFUSED = "refused";
 
 // The most letters of a machine's name that are said, as the daemon holds it
 // (wants/relayed.rs): a name is another machine's word.
@@ -118,6 +134,28 @@ function given(words, hands) {
     return STAYS;
 }
 
+// What is said of words kept for the session at `address`, which lives `on` such a
+// machine, where no field can show them, as one gone or typed in since: that they
+// are kept, first, then where it lives, and last where they are read (Y2YBTS,
+// 2026-12-18).
+function held(said, address, on) {
+    return filled(said?.held, address, on);
+}
+
+// How long the mark of words kept is kept on a row's side as it narrows: longer than
+// anything the agents daemon's rows say there (launcher/SessionRow.js's KEPT_LONGEST).
+const MARK_KEPT = 6;
+
+// A session's row's side (`items`, each `{ said, keep }`) where words are kept for it
+// and it lives on such a machine: led by the vocabulary's word for that
+// (`said.marked`), which gives way last as the row narrows; `items` itself for any
+// other row.
+function marked(items, said, kept) {
+    const word = String(said?.marked ?? "");
+    return kept && word !== "" ? [{ said: word, keep: MARK_KEPT }].concat(items ?? [])
+        : items ?? [];
+}
+
 // The journal's line of words kept from going to such a session: whose they were for
 // and where it lives, `through` naming the hand that kept them, and nothing typed.
 // The machine's name is a text the shell was handed, so it is quoted whole
@@ -126,6 +164,70 @@ function keptBack(address, on, through, shown) {
     return `launcher: words of the person's for a session on another machine, `
         + `${Viewers.idSaid(String(address), shown)} on ${JSON.stringify(String(on))}, `
         + `were sent nowhere and laid back where typed (${through})`;
+}
+
+// The journal's line of a talk's words the node refused for such a session: for whom
+// and where it lives, never a word typed, and `laid` where they stand again in the
+// field they were typed in, else kept where no field shows them, which the hour
+// counts apart. Each sentence here is written whole, as keptBack's is, so the check
+// of what a sentence says bare reads every part of it.
+function refusedBack(address, on, laid, shown) {
+    if (laid) {
+        return `launcher: words of the person's for a session on another machine, `
+            + `${Viewers.idSaid(String(address), shown)} on ${JSON.stringify(String(on))}, `
+            + "were refused by its node and laid back where typed (a talk)";
+    }
+    return `launcher: words of the person's for a session on another machine, `
+        + `${Viewers.idSaid(String(address), shown)} on ${JSON.stringify(String(on))}, `
+        + "were refused by its node and are kept, shown in no field (a talk)";
+}
+
+// The journal's line of words kept for such a session that he let go by his own key,
+// `pieces` of them.
+function forgot(address, on, pieces, shown) {
+    return `launcher: words of the person's kept for a session on another machine, `
+        + `${Viewers.idSaid(String(address), shown)} on ${JSON.stringify(String(on))}, `
+        + `were deleted at the person's own key (${Number(pieces)} pieces)`;
+}
+
+// Whether the node's `answer` to a steer refuses it in words, as it does a talk for a
+// session it holds only as a stub: an answer that never came, or failed otherwise,
+// refuses nothing so.
+function refuses(answer) {
+    return answer?.error?.code === REFUSED;
+}
+
+// What becomes of a talk's `words` the node refused for the session at `address`,
+// which lives `on` such a machine by its row here, or "" where its row doesn't say so
+// yet: `far`, the talks judged far, each `{ address, words, machine }`, and `pending`,
+// those still to be judged, by address, oldest first. One whose session reads far is
+// far at once; any other waits on its session's row (`judged`).
+function refusedTalk(pending, address, words, on) {
+    if (on !== "") {
+        return { pending, far: [{ address, words, machine: on }] };
+    }
+    const waits = (pending[address] ?? []).concat([words]);
+    return { pending: Object.assign({}, pending, { [address]: waits }), far: [] };
+}
+
+// The talks waiting to be judged (`pending`, refusedTalk's) as the sessions' rows
+// change, `where` giving the machine the session at an address lives on, "" where its
+// row doesn't read far, and null where no row holds it: one that reads far now is
+// `far`, one no row holds is let go, a refusal of a session that was never far, and
+// the rest wait on. `pending` itself where none moved.
+function judged(pending, where) {
+    const waits = {};
+    const far = [];
+    for (const address of Object.keys(pending)) {
+        const on = where(address);
+        if (on === "") {
+            waits[address] = pending[address];
+        } else if (on !== null) {
+            far.push(...pending[address].map(words => ({ address, words, machine: on })));
+        }
+    }
+    const moved = Object.keys(waits).length !== Object.keys(pending).length;
+    return { pending: moved ? waits : pending, far };
 }
 
 // Whether a thing a session asks stood before the shell `began`, so it rings for

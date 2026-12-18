@@ -49,6 +49,7 @@ import { namesChange, proposedKey } from "../../mesh/looks/own-changes.ts";
 import type { Stands } from "../../mesh/looks/own-landed.ts";
 import { standsSaid } from "../../mesh/looks/stands-kept.ts";
 import { saidAfar } from "../../mesh/looks/written-by.ts";
+import { sameHypha } from "../quest/creation/id.ts";
 import { isRecord } from "../record.ts";
 import {
 	AHEAD_MOST_MS,
@@ -188,7 +189,9 @@ export function sharedChangesIn(
 	if (parsed === undefined) return "it isn't a JSON object";
 	const { written, more, changes } = parsed;
 	const at = writtenAt(written);
-	if (parsed.quest !== quest) return "it names another hypha, or none";
+	if (typeof parsed.quest !== "string" || !sameHypha(parsed.quest, quest)) {
+		return "it names another hypha, or none";
+	}
 	if (parsed.machine !== machine) {
 		return "it names another machine than its name does, or none";
 	}

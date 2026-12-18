@@ -208,6 +208,9 @@ pub fn help() -> Help {
         .chain(network())
         .chain(more())
         .fold(root, Help::subcommand)
+        // Only a leaf acts (docs/commands.md): typed bare, eero answers
+        // this help, and `eero status` draws the page it once did.
+        .group()
         .completes_with(crate::completing::names);
     old()
         .into_iter()

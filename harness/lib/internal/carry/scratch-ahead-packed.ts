@@ -8,7 +8,7 @@
  * writes what changed since the last pass known to have landed as
  * parts under `bulk/<this machine>/`, where a node's road for large
  * files takes them from. Then it writes down what it sent, in this
- * machine's state as a laying's record is (scratch-parts-record.ts),
+ * machine's state (scratch-parts-record.ts),
  * and only then the ahead file in the handover, which is what lets
  * a node send the pass: a pass the record doesn't know is never on
  * the road. A scratch that packs and lays within two seconds of a

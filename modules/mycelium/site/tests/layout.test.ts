@@ -263,3 +263,15 @@ it("a web of one mark, of two, and of none is laid out", () => {
   assert.ok(Number.isFinite(a.x + a.y + b.x + b.y), "a place is no number");
   assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 10, "the two touch");
 });
+
+// A phone has no edge with room for a press, so its scale of the day lies across the window
+// over the foot (day.css), a target tall under a thumb. The ground ends above it: laid out
+// under it, a mark would be pressed through the scale or not at all.
+it("a phone's ground ends over the band its scale of the day lies in, and a desk's as it did", () => {
+  assert.equal(groundOf(PHONE).y1, 844 - 56 - 44, "a target's height under a finger");
+  assert.equal(groundOf(DESK).y1, 900 - 56);
+  const { bodies, springs } = read(1, true);
+  const places = laidOut(bodies, springs, PHONE);
+  const lowest = Math.max(...bodies.map((body) => (places.get(body.id)?.y ?? 0) + body.r));
+  assert.ok(lowest <= 844 - 56 - 44, `a mark reaches ${lowest}, under the scale of the day`);
+});

@@ -89,14 +89,20 @@ QtObject {
         const both = { out: 0, back: 0 };
         expect("hurrying, 300 pixels take him under three seconds and 700 under four and a half",
             [took(way(300, both)), took(way(700, both)), took(way(300)), took(way(700))],
-            [161, 253, 210, 360]);
+            [129, 221, 210, 360]);
         expect("told to trot all the way he never gallops, and trots her walk's pace",
             [[60, 300, 700].map(span => most(way(span, { out: span, back: 0 }))),
                 most(way(700, { out: 400, back: 0 })), most(way(700, both))],
             [[2, 2, 2], 4, 7]);
         const near = way(700, both).filter(on => on.x < 46 + 64);
         expect("he's down to his trot 64 pixels short of his stop, and steps in to it briskly",
-            [most(near) <= 2, near.slice(-4).map(frames)], [true, [3, 3, 3, 4]]);
+            [most(near) <= 2, near.slice(-3).map(frames)], [true, [4, 3, 4]]);
+        // The pile's bands where no pile lies were 56 frames for those 64 pixels, 38
+        // of them at a pixel a frame or under (E6N55C, 2026-12-18: "reads as wading").
+        const off = way(700, both).filter(on => on.x > 46 + 700 - 64);
+        expect("with no pile where he stops he's at her pace to four pixels of it, and so "
+            + "off a stand: 64 pixels in 41 frames and 40, where each took 56",
+            [took(near), took(off)], [41, 40]);
         // Her walk is 120 pixels a second: two of his a frame where a pixel of his is
         // one of the screen's, three where it's two thirds of one.
         const trails = pace => way(700, { out: 700, back: 0, pace });
@@ -105,7 +111,7 @@ QtObject {
         expect("on his desk's screen he trails her at three pixels a frame, no foot skating",
             [[1, 2 / 3, 2].map(Trots.hers), most(trails(3)), took(trails(2)) - took(trails(3)),
                 turns(trails(2)) - turns(trails(3))],
-            [[2, 3, 2], 3, 107, 0]);
+            [[2, 3, 2], 3, 115, 0]);
         // As fast to the eye on both: 1,500 of his pixels on his desk's
         // screen are as far across the glass as 1,000 on his laptop's.
         const desk = span => Trots.way(46 + span, 46, Object.assign(Rounds.gaited(false),
@@ -118,7 +124,7 @@ QtObject {
             [most(way(1600, both)), most(desk(1600)), took(way(1000, both)), took(desk(1500)),
                 desk(1500).every(on => Number.isInteger(on.x)), most(desk(300)),
                 drawn(desk(1500))],
-            [8, 12, 291, 261, true, 6, 52]);
+            [8, 12, 259, 221, true, 6, 52]);
     }
 
     // Whether he can run after her, and where he's counted from once the
@@ -165,7 +171,7 @@ QtObject {
             + "run: each drawing of the turn a pixel on, and his trot whole from the first",
             Ledge.drawn(ran(packed(-1, false), 544, 4533)).slice(0, 5)
                 .map(on => [on.stands.puppy.x - 640, frames(on)]),
-            [[1, 4], [1, 5], [1, 4], [0, 4], [-2, 3]]);
+            [[1, 4], [1, 5], [1, 4], [0, 4], [-2, 4]]);
         expect("while she walks he trots, no faster than she does; she sat, he gallops",
             [Math.max(...way.filter(on => on.ends <= sits && on.y === 0).map(on => on.came)),
                 Math.max(...way.filter(on => on.ends > sits).map(on => on.came)),
@@ -175,7 +181,7 @@ QtObject {
         expect("he's never within 62 pixels of her as she walks, and halts after she sits",
             [way.every(on => on.ends >= sits || on.x - her(on.ends) >= Mail.OVER + 16),
                 way[way.length - 1].ends >= sits + 15, way[way.length - 1].ends - sits],
-            [true, true, 114]);
+            [true, true, 88]);
         // She's 400 pixels out as he's packed, 361 ahead of him, and sits in 3.3 s.
         const far = ran(packed(1, false), 400, 3333);
         const gone = went(far);
@@ -190,7 +196,7 @@ QtObject {
                     .every(on => on.came / on.held <= 2),
                 gone.some(on => on.ends > closed && on.ends < sat),
                 gone[gone.length - 1].ends - sat],
-            [true, true, true, true, true, 130]);
+            [true, true, true, true, true, 114]);
         // Her mind changes as he trots, and as he gallops: cut where he is.
         const drawn = Ledge.drawn(run).map(on => on.stands);
         const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
@@ -213,7 +219,7 @@ QtObject {
         expect("she's close ahead as he's packed: he watches her go from where he stands",
             [waits.map(frames), waits.map(shape),
                 waits.every(step => step.stands.puppy.past === 1 && step.stands.puppy.x === 760)],
-            [[4], ["B"], true]);
+            [[8], ["B"], true]);
         const long = Mail.script(close.steps[0].stands, Ledge.pace);
         Rests.watches(long, 76);
         expect("a long wait has a wag of his tail in it, and no hold of over 0.6 s",

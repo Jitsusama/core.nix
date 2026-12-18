@@ -31,9 +31,11 @@ a folder.
 | `named-acts.nix`, `-vm-test.py`                  | a node's account doing its machine's named acts as root, no more, and as itself those that say so |
 | `named-acts-tries.sh`                            | that test's act that says it only reads, trying to write         |
 | `named-acts-reaches.sh`                          | that test's act that reaches one host, trying for more           |
+| `named-acts-writes.sh`                           | that test's act that writes one folder and says what it was told |
 | `niri-off-cpu.nix`, `-vm-test.py`                | an account in wheel tracing its own niri, and nobody else        |
 | `offload-lines.nix`, `-vm-test.py`               | root's Nix given only the builders nix-offload's lines trust     |
 | `offload-lines-gcloud.sh`                        | that test's stand-in gcloud, saying what it lent                 |
+| `older-holder.nix`, `-vm-test.py`                | a holder of mycelium's pinned older build running under this tree's node as mycelium says one does |
 | `pi-conversations-come-back.nix`, `-vm-test.py`  | a pi host's conversations back after a kill -9 and a reboot      |
 | `pi-conversations-come-back-ask.mjs`             | that test's request to a pi host's socket                        |
 | `pi_conversations_read.py`                       | how that test's failures say what they read, each read quoted    |
