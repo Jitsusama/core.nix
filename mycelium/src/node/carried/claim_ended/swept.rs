@@ -2,12 +2,39 @@
 //! that waits unread there, sent on to the machine the session went
 //! to.
 //!
-//! Nothing is read or sent here: the names stand for the cases that
-//! ask for them.
+//! A steer for a session that was carried parked is written into
+//! its inbox here by whoever steered it before the list had the
+//! session where it went, and a claimed hold reads no inbox. So the
+//! node sends each file on, oldest first, as the steer it holds and
+//! under the id it has, and takes it out of the inbox only once the
+//! machine it went to says it was told: a node started again between
+//! the two sends the same steer, which that machine writes a second
+//! time, knowing no steer by its id.
+//!
+//! The inbox is a folder a session's own account writes as the
+//! node's does, so a file there proves nothing of who asked it. What
+//! is sent on claims no more than the file could lying in that
+//! session's inbox where it went: it goes to the address the inbox
+//! is named by, bears no word that it was typed, and bears nothing
+//! of who asked it but what this node's own mark of that very file
+//! says (`Marks::holds_steer`), the mark a node lays of the name and
+//! the bytes it wrote for an asker it proved. So a steer that claims
+//! the person crosses, as one this node checked, only where that
+//! mark stands, and the mark is spent as the machine says it was
+//! told. One with no mark, as after this node started again, is sent
+//! neither checked nor as anybody else's: it stays, and the log says
+//! so by its address and its file's name alone.
+
+use std::collections::HashSet;
+use std::io::{self, Read as _};
+use std::path::Path;
 
 use serde_json::Value;
 
-use crate::steer::Steer;
+use super::super::super::Shared;
+use crate::steer::{self, Steer};
+use crate::store::Store;
+use crate::wire::Response;
 use crate::wire::marked::SteerMark;
 
 /// Why a file in an inbox is sent nowhere.
@@ -19,19 +46,176 @@ pub(in crate::node) enum Stays {
     Unmarked,
 }
 
+impl std::fmt::Display for Stays {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoSteer(why) => write!(f, "it is no steer a node delivers: {why}"),
+            Self::Unmarked => {
+                f.write_str("it claims the person, and this node holds no mark of that file")
+            }
+        }
+    }
+}
+
 /// The steer a file of `address`'s inbox that says `said` is sent on
-/// as, where this node holds `mark` of it: none.
+/// as, where this node holds `mark` of that file: what a steer
+/// delivered keeps of it, so neither that it was typed nor who asked
+/// it, which a file only says. One that claims the person goes as
+/// one this node checked, bearing the surface its mark holds.
 ///
 /// # Errors
 ///
-/// Always, since nothing is sent on.
+/// Why it stays, where it holds no steer or claims the person with
+/// no mark.
 pub(in crate::node) fn sent_on(
     address: &str,
     said: &Value,
     mark: Option<&SteerMark>,
 ) -> Result<Steer, Stays> {
-    let _ = (address, said, mark);
-    Err(Stays::NoSteer("nothing is sent on".to_owned()))
+    let mut steer = Steer::new(address, said).map_err(Stays::NoSteer)?;
+    if !steer::claims_the_person(said) {
+        return Ok(steer);
+    }
+    let mark = mark.ok_or(Stays::Unmarked)?;
+    steer.checked = true;
+    Ok(steer.afar_as(mark.surface.as_deref()))
+}
+
+/// The names of the steers that wait in the inbox `folder`, oldest
+/// first, as a steer's file is named by when it was written; none
+/// where no inbox is there. One still being written, under a dotted
+/// name or as `.tmp`, is none yet.
+///
+/// # Errors
+///
+/// When the inbox can't be listed whole.
+fn waiting(folder: &Path) -> io::Result<Vec<String>> {
+    let entries = match std::fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        if let Ok(name) = entry?.file_name().into_string()
+            && !name.starts_with('.')
+            && Path::new(&name)
+                .extension()
+                .is_some_and(|kind| kind == "json")
+        {
+            names.push(name);
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// The bytes of the steer's file at `path`, read once: a plain file
+/// under that very name, through no link, waiting on no pipe and
+/// taking no terminal, since any account that writes the inbox may
+/// have put one there.
+///
+/// # Errors
+///
+/// When it can't be opened or read, is no plain file, or is longer
+/// than a talk's read ([`steer::READ_MOST`]).
+fn read_once(path: &Path) -> io::Result<Vec<u8>> {
+    use rustix::fs::{Mode, OFlags};
+    let flags =
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    let file = std::fs::File::from(rustix::fs::open(path, flags, Mode::empty())?);
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other("it is no plain file"));
+    }
+    let most = u64::try_from(steer::READ_MOST).map_err(io::Error::other)?;
+    let mut bytes = Vec::new();
+    file.take(most + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > steer::READ_MOST {
+        return Err(io::Error::other(format!(
+            "it is longer than the {most} bytes read of one"
+        )));
+    }
+    Ok(bytes)
+}
+
+impl<S: Store> Shared<S> {
+    /// Sends each steer that waits unread in `address`'s inbox here
+    /// on to `to`, the machine its session went to, and takes each
+    /// out of the inbox as that machine says it was told. A file is
+    /// read once: the bytes its mark is asked by are the bytes sent.
+    /// One that isn't told stays with its mark, and the log says why
+    /// once a file, by those `told_of` holds; nothing more is asked
+    /// of a machine that let one go unanswered, which the rest would
+    /// only wait on in their turn.
+    pub(super) async fn sweeps(&self, address: &str, to: &str, told_of: &mut HashSet<String>) {
+        let folder = self.steers.join(address);
+        let names = match waiting(&folder) {
+            Ok(names) => names,
+            Err(error) => {
+                said!(
+                    "the steers that wait unread for {address} here can't be listed, so none \
+                     is sent on to {to}: {error}"
+                );
+                return;
+            }
+        };
+        for name in names {
+            let mut stays = |why: &dyn std::fmt::Display| {
+                if told_of.insert(name.clone()) {
+                    said!("the steer {name} that waits unread for {address} here stays: {why}");
+                }
+            };
+            let bytes = match read_once(&folder.join(&name)) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    stays(&format_args!("it can't be read: {error}"));
+                    continue;
+                }
+            };
+            let sum = steer::sum(&bytes);
+            let mark = self.marks.holds_steer(address, &name, &sum);
+            let read = serde_json::from_slice::<Value>(&bytes)
+                .map_err(|_| Stays::NoSteer("it holds no JSON".to_owned()));
+            let steer = match read.and_then(|read| sent_on(address, &read, mark.as_ref())) {
+                Ok(steer) => steer,
+                Err(why) => {
+                    stays(&why);
+                    continue;
+                }
+            };
+            // Only what a session elsewhere answers lands in its talk
+            // here, as for a steer this node sends to another machine.
+            let unopened =
+                (steer.talk()).and_then(|talk| steer::open_talk(&self.steers, address, talk).err());
+            match self.asks.steer_sent(to, steer).await {
+                Ok(Ok(Response::Steered { .. })) => {
+                    self.marks.was_steered(address, &name, &sum);
+                    let left = (std::fs::remove_file(folder.join(&name)).err())
+                        .map(|error| format!("; it couldn't be taken out of the inbox: {error}"));
+                    let unopened =
+                        unopened.map(|error| format!("; its talk didn't open here: {error}"));
+                    said!(
+                        "the steer {name} that waited unread for {address} here is sent on \
+                         to {to}, where its session was carried parked, and {to} says it \
+                         was told{}{}",
+                        left.unwrap_or_default(),
+                        unopened.unwrap_or_default()
+                    );
+                }
+                Ok(Ok(_)) => stays(&format_args!(
+                    "{to} didn't say it was told: it answered another ask's answer"
+                )),
+                Ok(Err(why)) => stays(&format_args!("{to} didn't say it was told: {why}")),
+                Err(unsent) => {
+                    stays(&format_args!(
+                        "{to} didn't say it was told: {}",
+                        unsent.of_an_end()
+                    ));
+                    return;
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
