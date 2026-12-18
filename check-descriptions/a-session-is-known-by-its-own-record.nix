@@ -47,7 +47,12 @@
   in a portal showing its cell, rings nothing, and rings where that portal shows another
   cell, where the line naming its cell is no running portal's, in a terminal that holds no
   portal and with no window holding the keys, each sound that sounds saying under its own
-  line which window had the keys and what its portal's file gave, and none that is held;
+  line which window had the keys and what its portal's file gave, and none that is held,
+  a window that isn't kitty's by the app id it opened under, his browser's or a kitty he
+  started under a class of his own, named by that app id, said plainly and at 64 characters
+  at most, and what is read for it said as the file a portal there would write, never as its
+  portal's, with the cause where none is read, while each line for a portal the launcher
+  opened or one typed in his own terminal stays as it was;
   and an answer he didn't wait for, a want its
   harness marks so, makes its own softer sound in the bell's place, held as the bell is while
   he's marked away or his keys are an hour still, silent while notices are held and said apart in the journal, a want

@@ -6872,8 +6872,12 @@ Singleton {
     // is known by the address in its name (portalNamed), in the capitals
     // every address is minted in, as the portal was given it. Any other
     // is known by the pid of the kitty drawing it, where he typed `portal`
-    // in a terminal of his own, as every join of his on 2026-12-10 began;
-    // never the sessions' kitty's, whose one pid draws every window the
+    // in a terminal of his own, as every join of his on 2026-12-10 began.
+    // The shell knows no program by a pid, so that name is given for any
+    // window whose pid niri says, a browser's among them, where it reads
+    // nothing: held to the app id kitty opens under, a kitty he starts
+    // under a class of his own would ring for the cell it shows. Never
+    // the sessions' kitty's, whose one pid draws every window the
     // launcher opens, each portal among them writing over that name, nor
     // a window opened under a session's class while that kitty's pid
     // isn't known, nor one whose pid niri doesn't say. While that pid
@@ -6920,9 +6924,12 @@ Singleton {
     // its own (SessionWindows' keysSaid): on 2026-12-11 a room's want rang
     // with his portal on its cell, every part of this road reading right
     // after, and nothing kept said which window had the keys or what its
-    // file read then. Its fields are written over, never the object, so
-    // an ask inside a pass makes nothing again.
-    readonly property var focusSaw: ({ focused: "", window: null, name: "", unread: "",
+    // file read then. The app id that window opened under is kept beside
+    // its number (`app`), so the line names a window that isn't kitty's
+    // for what it is and never says the file read for it is its portal's.
+    // Its fields are written over, never the object, so an ask inside a
+    // pass makes nothing again.
+    readonly property var focusSaw: ({ focused: "", window: null, app: "", name: "", unread: "",
         said: false, cell: "", doubt: "" })
     function focusCell() {
         const window = focusedWindow();
@@ -6932,7 +6939,7 @@ Singleton {
         const named = String(window?.opened ?? "");
         Object.assign(focusSaw, { focused: Number.isInteger(Niri.current)
             ? String(Niri.current) : "", window: window === undefined ? null : Number(window.id),
-            name, unread: name !== "" ? "" : SessionWindows.unread(aPortalsName(named),
+            app: named, name, unread: name !== "" ? "" : SessionWindows.unread(aPortalsName(named),
                 named.startsWith("pi-"), String(window?.pid ?? ""), kitty),
             said: false, cell: "", doubt: "" });
         if (name === "") {
