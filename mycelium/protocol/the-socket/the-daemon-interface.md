@@ -1948,9 +1948,15 @@ machine `to`. An asker whose control group names no agents' unit is
 answered as if `why` were unsaid: the person's own login is carried for,
 and every other is `refused` as it was. One in an agents' unit is asked
 for only where the machine the quest's sessions run on and `to` are
-both named in `agent-rooms` and neither is this machine; anything
+both named in `agent-rooms` and neither is this machine, or where
+the machine the quest's sessions run on names this node under
+`emptied_by` in its own record, measured inside 90 s (The Socket),
+and `to` is another machine than it and than this one; anything
 else is `refused` in the words an agent's carry always was, and the
-log says which of those failed. One thing else is carried: where the
+log says which of those failed. Asked of a machine that names this
+node, nothing is read here of what `to` was given: that machine
+carries only where its maker said `to` was given the quest. One
+thing else is carried: where the
 asker's unit is the one this machine declares as `leaves_by` (The
 Socket), the quest's sessions run on this machine and `to` is named
 in `agent-rooms`, this node tells the quest's one session and

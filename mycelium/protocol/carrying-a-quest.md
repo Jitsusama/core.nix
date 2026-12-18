@@ -1881,10 +1881,13 @@ names one in `PI_SESSION_ID`), runs no step: it asks this machine's
 node the daemon's `carry` with that `why` (The Daemon Interface),
 and the node judges who asks. A program on the machine that made
 two machines for agents does so to have a session carried between
-them, and the unit a machine declares to have its own carried off
-it. Typed so from the person's own login it is the
+them, a program on a machine whose node empties another does so
+to move that machine's sessions, and the unit a machine declares
+to have its own carried off it. Typed so from the person's own
+login it is the
 person's carry, the reason unsaid; from an agent's, anywhere but between
-two machines made for agents, it is refused as an agent's carry,
+two machines made for agents or off a machine that names this
+machine's node as its emptier, it is refused as an agent's carry,
 but for the one unit a machine declares its sessions leave by
 (below).
 Anywhere else, run from

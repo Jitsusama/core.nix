@@ -2529,7 +2529,19 @@ The lines are:
     in, for the reason it gives, and `checked` is left out. The
     other end takes one only where its membership proved which
     machine asked by a key a hand pinned and its record names
-    that machine as the one that made its own (`made-by`); one
+    that machine as the one that made its own (`made-by`), or
+    where the machine that asks is one beside its own that
+    something held to its name before it said one: the key its
+    link came in by, pinned by a hand or from a way its maker
+    passed on, or its own node's dial of a machine a make booked
+    under that name, at a place that is the name, or by a line of
+    its SSH file that names it. A name the far end's hello alone
+    chose is taken for none, since the node weighs the name
+    against a file of root's (The Socket, `emptied_by`). Any
+    other is refused ``HERE carries a session at a program's
+    asking only for the machine that made it or one beside it
+    held to its name, and reads OTHER as neither over this link:
+    ask on one of those``. One
     said with `checked` too is refused whole, since no node both
     saw the person ask and asks for a program. It runs no step of
     such a carry: it hands its own node one `CarryAsked` (The
@@ -2538,7 +2550,8 @@ The lines are:
     told, or why it wasn't. An end from before the word drops it,
     and so refuses the carry as one nobody saw the person ask.
     A node sends it only for a program on its own machine that asks
-    a carry between two machines made for agents (The Daemon Interface,
+    a carry between two machines made for agents, or of a machine
+    whose record names that node as its emptier (The Daemon Interface,
     `carry` said with `why`), once, with `checked` false. A dialled
     end of that node's own, started before this build, drops the
     word from what its node says to it and frames the carry with
