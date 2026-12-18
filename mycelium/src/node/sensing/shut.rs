@@ -28,11 +28,8 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
                 "{unit} isn't open on this machine, where no unit is open: {}",
                 opened_by(unit)
             );
-            cell.refused.push(Refused {
-                id: wanted.id,
-                why,
-                named: None,
-            });
+            cell.refused
+                .push(Refused::of_a_shut_unit(wanted.id, why, None));
         }
         (session.id.clone(), cell)
     });
