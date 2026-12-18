@@ -104,6 +104,14 @@
   dataDisk ? "data",
   dataGib,
   dataType ? "pd-balanced",
+  # Whether a make gives a machine its data disk by a clone of a disk
+  # kept filled of the data snapshot in its zone, in seconds where the
+  # cloud fills one of the snapshot in minutes (provider.sh's
+  # `clone_data`). Each zone a make lands in then keeps one disk of
+  # the data disk's size and kind, which the realm pays for whether or
+  # not a machine is made, so it is off unless said. It is asked by
+  # Compute Engine's API alone, so it needs `apiToken`.
+  dataClones ? false,
   # A script every machine made here runs as root at each boot, passed
   # at its make as Compute Engine's startup-script, or none
   # (provider.sh's `room_bar`). A path, so
@@ -257,6 +265,7 @@ let
     GCP_PROVIDER_DATA_DISK = dataDisk;
     GCP_PROVIDER_DATA_GIB = toString dataGib;
     GCP_PROVIDER_DATA_TYPE = dataType;
+    GCP_PROVIDER_DATA_CLONES = if dataClones then "yes" else "";
     GCP_PROVIDER_SESSIONS = toString sessionsAtMost;
     GCP_PROVIDER_OFFERED = lib.concatStringsSep " " offered;
     GCP_PROVIDER_MACHINE_TYPE = if machineType == null then "" else machineType;
@@ -285,6 +294,10 @@ let
   # then a hyphen and the data disk's name, and the `-read` a copy of it
   # for another machine ends with.
   longestDisk = lib.stringLength namePrefix + 27 + 1 + lib.stringLength dataDisk + 5;
+  # The longest name a disk kept filled for clones may take: its
+  # opening, the data disk's name, `-filled-` and the twenty digits a
+  # snapshot's id may run to.
+  longestFilled = lib.stringLength namePrefix + lib.stringLength dataDisk + 8 + 20;
   # Each said in the script's own words, in single quotes, rather than
   # as writeShellApplication's runtimeEnv, which writes a plain word
   # bare: shellcheck reads a bare word with dashes in it, as a project's
@@ -430,6 +443,13 @@ assert lib.assertMsg (
 # disk at a make or its copy at a read, for an asker of a long name alone.
 assert lib.assertMsg (longestDisk <= 63)
   "gcp-provider's namePrefix and dataDisk would name a disk's copy in ${toString longestDisk} characters, past Compute Engine's 63";
+# A clone is asked of the cloud's API alone, so a provider told to
+# clone with no token program would fill every data disk and say
+# nothing of why.
+assert lib.assertMsg (!dataClones || apiToken != null)
+  "gcp-provider's dataClones is set with no apiToken, the program a clone is asked of the cloud by";
+assert lib.assertMsg (!dataClones || longestFilled <= 63)
+  "gcp-provider's namePrefix and dataDisk would name a disk kept filled for clones in ${toString longestFilled} characters, past Compute Engine's 63";
 # The made machine keeps a maker only by a plain name, and lets in no key
 # said by another, so one it would refuse is refused before a machine is
 # made and billed that nothing then reaches.

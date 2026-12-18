@@ -313,6 +313,11 @@ metadata_files=${GCP_PROVIDER_METADATA_FILES?package.nix names the files a make 
 # snapshot there by that id stops every make until it's put right or
 # removed, which makes blank disks again.
 data_snapshot=${state}/${data_disk}-snapshot
+# Whether a make gives a machine its data disk by a clone of a disk
+# the zone keeps filled of that snapshot, where package.nix says so,
+# or blank: each zone a make lands in then keeps one such disk, of
+# the data disk's size, which the realm pays for (clone_data).
+data_clones=${GCP_PROVIDER_DATA_CLONES?package.nix says whether a make clones its data disk, or leaves it blank}
 # The longest a machine lives, as Compute Engine's run duration holds it:
 # twelve hours.
 lasts=43200
@@ -795,8 +800,8 @@ logged_image() {
   local chosen logged taken described size answer
   chosen=$(image_logged) || return 1
   read -r logged taken <<<"${chosen}"
-  if [[ -n "${api_image_of}" && "${api_image_of}" = "${taken}" ]]; then
-    described=$(jq -r '[.id // "", .diskSizeGb // ""] | join(" ")' <<<"${api_image}" 2>/dev/null) || described=
+  if api_read image "${taken}"; then
+    described=$(api_says image) || described=
     read -r described size <<<"${described}" || true
     [[ "${described}" = "${logged}" ]] ||
       fail "${taken} is image ${described:-unknown} by the cloud's API, not the ${logged} gcp-image's make logged"
@@ -840,8 +845,8 @@ data_disk_words() {
     fail "${data_snapshot} names no snapshot and id, as NAME ID on one line"
   # Described by the cloud's API where this make read the snapshot
   # there (api.sh's api_reads_make), and by gcloud else.
-  if [[ -n "${api_snapshot_of}" && "${api_snapshot_of}" = "${snapshot}" ]]; then
-    described=$(jq -r '[.id // "", .diskSizeGb // ""] | join(" ")' <<<"${api_snapshot}" 2>/dev/null) || described=
+  if api_read snapshot "${snapshot}"; then
+    described=$(api_says snapshot) || described=
     read -r described size <<<"${described}" || true
     [[ "${described}" = "${kept}" ]] ||
       fail "${snapshot} is snapshot ${described:-unknown} by the cloud's API, not the ${kept} kept"
@@ -874,18 +879,19 @@ data_disk_words() {
 # `stops` says why, $2 the asker and $3 what it said where that
 # differs.
 make_reads() {
-  local name=$1 asker=$2 now=$4 at as chosen taken='' line='' snapshot='' live
+  local name=$1 asker=$2 now=$4 at as chosen taken='' line='' snapshot='' filled=''
   as=$3
-  [[ -n "${api_token}" ]] || return 0
+  api_road || return 0
   chosen=$(image_logged 2>/dev/null) || chosen=
   [[ -z "${chosen}" ]] || taken=${chosen#* }
   [[ ! -e "${data_snapshot}" ]] || { line=$(<"${data_snapshot}"); } 2>/dev/null || line=
   [[ "${line}" = *$'\n'* ]] || read -r snapshot _ <<<"${line}" || true
   lists_matter "${now}"
-  live=$(live_places "${now}")
-  mapfile -t api_known <<<"${live}"
+  # Where a snapshot is kept, each zone a make may land in is asked
+  # for the disks kept filled there, for clone_data to clone one.
+  [[ -z "${snapshot}" || -z "${data_clones}" ]] || filled=${prefix}${data_disk}-filled-
   at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  api_reads_make "${taken}" "${snapshot}" "${zones_here[@]}" || {
+  api_reads_make "${now}" "${taken}" "${snapshot}" "${filled}" "${zones}" "${zones_here[@]}" || {
     printf '%s %s %s make goes by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_left}" "${as}" >>"${stops}"
     return 0
   }
@@ -895,10 +901,155 @@ make_reads() {
     printf '%s %s %s make counts by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_unlisted}" "${as}" >>"${stops}"
 }
 
+# A VM's data disk filled of a snapshot is filled by the cloud inside
+# the VM's insert, before it boots: 200.4 s for the 200 GB one at home
+# on 18 December, where a clone of a disk already filled took 6.1 s
+# (PUR3W9 06a6b91a). So each zone keeps one disk filled of the kept
+# snapshot, named for the snapshot's id, and a make clones it: the one
+# road of three a provider may give a machine its data by, a fill, a
+# clone or a disk kept in stock, and which one a place got is kept in
+# its `data` file (GEC99M 844b536c, 56b465dc). The filled disk costs
+# its 200 GB in each zone a make has landed in, and no make waits on
+# it: where a zone has none that is ready, the make fills from the
+# snapshot as it always did and asks the cloud for the filled disk,
+# for the next make there. It is taken by its name, its id and the id
+# of the snapshot it says it was filled of, as the snapshot is taken
+# by its id, and a clone is checked after the create as a fill is. One
+# named for another snapshot's id is deleted where seen, so a zone
+# keeps one: a snapshot kept anew makes the old one's disk no make's
+# to clone, and so is one of its name that isn't what a make here
+# would have asked for, by its snapshot, its kind or its size, or
+# whose fill the cloud failed. All of it is by the cloud's API, and
+# only where package.nix says a make clones and names a token
+# program: with either left out, every make fills.
+
+# The name of the disk kept filled of the snapshot of id $1.
+filled_name() {
+  printf '%s%s-filled-%s\n' "${prefix}" "${data_disk}" "$1"
+}
+
+# A line in `stops` of the make of $1 for $2, said as $3: the words $4.
+make_says() {
+  local at
+  at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  printf '%s %s %s %s%s\n' "${at}" "$1" "$2" "$4" "$3" >>"${stops}"
+}
+
+# Asks the cloud, waiting on nothing, to keep in the zone $1 a disk of
+# $4 GiB filled of the snapshot named $2 of id $3, where the zone was
+# read and holds none of that name, and to delete each disk there kept
+# filled that no make would clone: one named for another snapshot, and
+# one of that name the cloud failed to fill, or that is of another
+# snapshot, another kind or a larger size than is asked for here,
+# which the make after this one asks for anew. Says in `filled_said`
+# what it asked for, a line in `stops` its caller's to write.
+filled_said=
+keep_filled() {
+  local zone=$1 snapshot=$2 kept=$3 gib=$4 filled each body pairs stale had
+  filled_said=
+  had=$(api_filled_in "${zone}") || return 0
+  filled=$(filled_name "${kept}")
+  stale=$(jq -r --arg name "${filled}" --arg kept "${kept}" --argjson gib "${gib}" \
+    --arg type "/diskTypes/${data_type}" \
+    '(.items // [])[]
+    | select(.name != $name or .status == "FAILED" or .sourceSnapshotId != $kept
+        or ((.type // "") | endswith($type) | not) or ((.sizeGb // "0" | tonumber) > $gib))
+    | .name // empty' <<<"${had}" 2>/dev/null) || return 0
+  while IFS= read -r each; do
+    [[ "${each}" =~ ^${prefix}${data_disk}-filled-[0-9]+$ ]] || continue
+    ! api_posts "${zone}" "disks/${each}?prettyPrint=false" "the delete of ${each}" --request DELETE 2>/dev/null ||
+      filled_said+=", ${each} deleted"
+  done <<<"${stale}"
+  ! jq -e --arg name "${filled}" 'any((.items // [])[]; .name == $name)' <<<"${had}" >/dev/null 2>&1 ||
+    return 0
+  pairs=$(jq -Rc 'split(",") | map(select(test("=")) | capture("^(?<key>[^=]+)=(?<value>.*)$")) | from_entries' \
+    <<<"${labels}" 2>/dev/null) || pairs='{}'
+  body=$(jq -nc --arg name "${filled}" --arg from "projects/${project}/global/snapshots/${snapshot}" \
+    --arg gib "${gib}" --arg type "projects/${project}/zones/${zone}/diskTypes/${data_type}" \
+    --argjson labels "${pairs}" \
+    '{name: $name, sourceSnapshot: $from, sizeGb: $gib, type: $type, labels: $labels}') || return 0
+  ! api_posts "${zone}" "disks?prettyPrint=false" "the fill of ${filled}" --data "${body}" 2>/dev/null ||
+    filled_said+=", ${filled} asked for"
+}
+
+# Gives the VM $1 its data disk in the zone $2 by a clone of the disk
+# kept filled there of the snapshot of id $3, of $4 GiB: sets
+# `cloned_of` to the filled disk's id once the clone is made, for the
+# create to attach and the make to check. Fails, saying why in
+# `clone_left`, where the zone holds no such disk that is ready, filled of that
+# snapshot and no larger than the data disk, or the cloud doesn't make
+# the clone within a minute, as where it refuses a second clone of one
+# disk inside thirty seconds: the make then fills from the snapshot.
+# A clone asked for and not known to be refused may stand, so it is
+# deleted before the fill is asked under its name, $5 and $6 being
+# the asker and what it said, for unclone's line.
+clone_left=
+clone_data() {
+  local name=$1 zone=$2 kept=$3 gib=$4 filled source body ended left why had
+  cloned_of=
+  clone_left="the zone's filled disks weren't read"
+  had=$(api_filled_in "${zone}") || return 1
+  filled=$(filled_name "${kept}")
+  source=$(jq -r --arg name "${filled}" --arg kept "${kept}" --argjson gib "${gib}" \
+    --arg type "/diskTypes/${data_type}" \
+    '[(.items // [])[] | select(.name == $name)][0] // {}
+    | if .status == "READY" and .sourceSnapshotId == $kept and ((.type // "") | endswith($type))
+        and ((.sizeGb // "0" | tonumber) <= $gib)
+      then .id // "" else "" end' <<<"${had}" 2>/dev/null) || source=
+  clone_left="${zone} keeps no disk ready that is filled of snapshot ${kept}"
+  [[ "${source}" =~ ^[0-9]+$ ]] || return 1
+  body=$(jq -nc --arg name "${name}-${data_disk}" --arg gib "${gib}" \
+    --arg from "projects/${project}/zones/${zone}/disks/${filled}" \
+    --arg type "projects/${project}/zones/${zone}/diskTypes/${data_type}" \
+    '{name: $name, sourceDisk: $from, sizeGb: $gib, type: $type}') || return 1
+  printf '%s %s clone\n' "${name}-${data_disk}" "${zone}" >>"${dir}/asked"
+  ended=0
+  api_posts "${zone}" "disks?prettyPrint=false" "the clone of ${filled}" --data "${body}" 2>/dev/null || ended=1
+  # What the cloud says of a clone it took and then failed goes to the
+  # error output, read here for the line in `stops`.
+  left=$(wait_left 60)
+  [[ "${ended}" != 0 ]] || within=${left} api_waits "${zone}" "the clone of ${filled}" 2>"${dir}/clone-said" ||
+    ended=$?
+  if [[ "${ended}" = 0 ]]; then
+    rm -f "${dir}/clone-said"
+    cloned_of=${source}
+    return 0
+  fi
+  { why=$(<"${dir}/clone-said"); } 2>/dev/null || why=
+  rm -f "${dir}/clone-said"
+  why=$(api_line "${why#gcp-provider: }")
+  clone_left=${api_left:-${why:-the cloud ended the clone of ${filled} with an error}}
+  unclone "${name}" "${zone}" "$5" "$6"
+  return 1
+}
+
+# Deletes the clone made for the VM $1 in the zone $2 and waits half a
+# minute for it to go, so a create that didn't take it leaves no disk
+# billing under its name, and a fill asked next finds the name free. A
+# clone attached to a VM goes with the VM and is none of this. Where
+# the cloud says neither that it went nor that there is none, the make
+# says so on its error output and in `stops`, for $3 said as $4, since
+# nothing else here asks after a disk no VM holds, and it would bill
+# on unseen.
+unclone() {
+  local name=$1 zone=$2 why
+  if api_posts "${zone}" "disks/${name}-${data_disk}?prettyPrint=false" "the delete of ${name}'s clone" \
+    --request DELETE 2>/dev/null; then
+    ! within=30 api_waits "${zone}" "the delete of ${name}'s clone" 2>/dev/null || return 0
+    why=${api_left:-the cloud ended its delete with an error}
+  else
+    [[ "${api_left}" != "the cloud's API answered 404 to "* ]] || return 0
+    why=${api_left}
+  fi
+  make_says "${name}" "$3" "$4" "make may have left ${name}-${data_disk} in ${zone}, a clone no VM holds: ${why}"
+  echo "${name}-${data_disk} may still stand in ${zone}, a clone no VM holds: ${why}" >&2
+}
+
 make_machine() {
   local shape=${1:-} seconds type said asker name dir now until leaves_said zone answer lock created made_id
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
-  local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named=''
+  local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named='' cloned_of='' data_at
+  local data_fill data_of took the_filled
   as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
@@ -1073,6 +1224,11 @@ make_machine() {
     exit 1
   }
   read -r data_kept data <<<"${data}"
+  # The size its data disk is made at and the snapshot it is filled
+  # of, as data_disk_words said both in gcloud's words.
+  data_at=${data#*,size=}
+  data_at=${data_at%%GB*}
+  data_of=${data##*,source-snapshot=}
   # One key for the link, pinned there to the link alone, and one for
   # `run`, for an account that may run anything but sudo.
   ssh-keygen -q -t ed25519 -N '' -C "${from}-links-${name}" -f "${dir}/key"
@@ -1104,13 +1260,31 @@ make_machine() {
     # own words write that file afresh.
     printf '%s %s\n' "${name}" "${zone}" >>"${dir}/asked"
     asked+=("${zone}")
+    # Its data disk is a clone of the zone's filled disk where there is
+    # one, which the create then attaches, and else filled of the
+    # snapshot inside the create, as it always was; either way the
+    # zone is asked to keep the one filled disk it should.
+    data_fill=${data}
+    cloned_of=
+    if [[ "${data_kept}" != none && -n "${data_clones}" ]] && api_road; then
+      if clone_data "${name}" "${zone}" "${data_kept}" "${data_at}" "${by}" "${as}"; then
+        data_fill="--disk=name=${name}-${data_disk},device-name=${data_disk},auto-delete=yes"
+        clone_left=
+      fi
+      keep_filled "${zone}" "${data_of}" "${data_kept}" "${data_at}"
+      if [[ -n "${clone_left}" ]]; then
+        make_says "${name}" "${by}" "${as}" "make fills its data disk of the snapshot, ${clone_left}${filled_said}"
+      elif [[ -n "${filled_said}" ]]; then
+        make_says "${name}" "${by}" "${as}" "make keeps one filled disk in ${zone}${filled_said}"
+      fi
+    fi
     # How long the make took to ask its create is written down where
-    # the API road is, as a start's is, with which list it counted by.
-    [[ -z "${api_token}" ]] || {
-      at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-      printf '%s %s %s make asked its create in %s %s s after it was asked%s%s\n' "${at}" "${name}" "${by}" \
-        "${zone}" "$(api_since "${began}")" "${listed_from:+, list ${listed_from}}" "${as}" >>"${stops}"
-    }
+    # the API road is, as a start's is, with which list it counted by
+    # and whether its data disk is a clone.
+    took=$(api_since "${began}")
+    ! api_road ||
+      make_says "${name}" "${by}" "${as}" \
+        "make asked its create in ${zone} ${took} s after it was asked${listed_from:+, list ${listed_from}}${cloned_of:+, data cloned}"
     left=$(wait_left "${create_within}")
     if made_id=$(within=${left} gcloud compute instances create "${name}" --project="${project}" \
       --zone="${zone}" --machine-type="${type}" \
@@ -1119,7 +1293,7 @@ make_machine() {
       --enable-nested-virtualization \
       --image="${taken}" --image-project="${project}" \
       --boot-disk-size="${disk_gib}GB" --boot-disk-type="${disk_type}" \
-      "${data}" \
+      "${data_fill}" \
       "${account[@]}" \
       "--labels=${made_labels}" \
       "--metadata=block-project-ssh-keys=TRUE,enable-oslogin=FALSE,enable-guest-attributes=TRUE,mycelium-realm=${realm},mycelium-from=${from},mycelium-leaves-at=${leaves_said},mycelium-carries=${carries}${room_words}" \
@@ -1146,8 +1320,8 @@ make_machine() {
         printf '%s %s %s make reads its disks by gcloud, %s%s\n' "${at}" "${name}" "${by}" "${api_left}" \
           "${as}" >>"${stops}"
       }
-      if [[ "${api_boot_of}" = "${name}" ]]; then
-        answer=$(jq -r '[.sourceImageId // "", .id // ""] | join(" ")' <<<"${api_boot}" 2>/dev/null) || answer=
+      if api_read boot "${name}"; then
+        answer=$(api_says boot) || answer=
       else
         left=$(wait_left 20 "${settle_by}")
         answer=$(within=${left} gcloud compute disks describe "${name}" --project="${project}" \
@@ -1164,9 +1338,27 @@ make_machine() {
       # by the id kept, since Compute Engine takes a snapshot by its name
       # alone and one made again under it since data_disk_words asked would
       # be this VM's data. It goes with the VM.
-      if [[ "${data_kept}" != none ]]; then
-        if [[ "${api_data_of}" = "${data_named}" ]]; then
-          filled=$(jq -r '.sourceSnapshotId // ""' <<<"${api_data}" 2>/dev/null) || filled=
+      if [[ "${data_kept}" != none && -n "${cloned_of}" ]]; then
+        # A clone is checked as a fill is: as made of the filled disk
+        # by the id read before it was cloned, which was itself filled
+        # of the snapshot by the id kept.
+        if api_read data "${data_named}"; then
+          filled=$(api_says cloned) || filled=
+        else
+          left=$(wait_left 20 "${settle_by}")
+          filled=$(within=${left} gcloud compute disks describe "${name}-${data_disk}" --project="${project}" \
+            --zone="${zone}" --format='value(sourceDiskId)' 2>/dev/null) || filled=
+        fi
+        if [[ "${filled}" != "${cloned_of}" ]]; then
+          unmake "${name}" "${asked[@]}"
+          rm -rf "${dir}"
+          fail "${name}'s data disk is a clone of disk ${filled:-unknown}, not of the ${cloned_of} kept filled in ${zone}"
+        fi
+        the_filled=$(filled_name "${data_kept}")
+        printf 'clone %s %s\n' "${the_filled}" "${cloned_of}" >"${dir}/data"
+      elif [[ "${data_kept}" != none ]]; then
+        if api_read data "${data_named}"; then
+          filled=$(api_says filled) || filled=
         else
           left=$(wait_left 20 "${settle_by}")
           filled=$(within=${left} gcloud compute disks describe "${name}-${data_disk}" --project="${project}" \
@@ -1177,6 +1369,7 @@ make_machine() {
           rm -rf "${dir}"
           fail "${name}'s data disk is of snapshot ${filled:-unknown}, not the ${data_kept} kept"
         fi
+        printf 'fill %s %s\n' "${data_of}" "${data_kept}" >"${dir}/data"
       fi
       printf '%s\n' "${made_id}" >"${dir}/id"
       printf '%s\n' "${disk_id}" >"${dir}/disk"
@@ -1184,17 +1377,17 @@ make_machine() {
       printf '%s\n' "${project}" >"${dir}/project"
       printf '%s\n' "${zone}" >"${dir}/zone"
       [[ ! -e "${dir}/room" ]] || rooms_say "${name}"
-      [[ -z "${api_token}" ]] || {
-        at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        printf '%s %s %s made in %s %s s after it was asked%s\n' "${at}" "${name}" "${by}" "${zone}" \
-          "$(api_since "${began}")" "${as}" >>"${stops}"
-      }
+      took=$(api_since "${began}")
+      ! api_road || make_says "${name}" "${by}" "${as}" "made in ${zone} ${took} s after it was asked"
       jq -nc --arg place "${name}" --arg until "${until}" \
         '{place: $place, machine: $place, until: $until}'
       return 0
     fi
     answer=$(cat "${dir}/answer")
     tried+=("${zone}: ${answer//$'\n'/ }")
+    # A clone the create didn't take is no VM's to go with: deleted
+    # here, before another zone is asked or the make fails.
+    [[ -z "${cloned_of}" ]] || unclone "${name}" "${zone}" "${by}" "${as}"
     out_of_stock "${answer}" || break
   done
   unmake "${name}" "${asked[@]}"

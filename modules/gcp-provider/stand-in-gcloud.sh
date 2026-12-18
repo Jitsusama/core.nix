@@ -163,7 +163,11 @@
 # `disks list --filter=name=NAME` says the zone of a copy of that name,
 # refusing while $DISKS_LIST_REFUSED is set. A VM deleted lets go of
 # the copies attached to it. Of a VM's data disk, `disks describe` says
-# the snapshot it was made of, the one described or $FILLED_ID.
+# the snapshot it was made of, the one described or $FILLED_ID, and
+# asked for `value(sourceDiskId)`, of one stand-in-curl.sh cloned, the
+# id of the disk it is a clone of, or $CLONED_ID; a create asked to
+# attach a disk takes one cloned in its zone alone, and a VM deleted
+# takes its clone with it.
 # `snapshots describe`, asked in a project for the id and size alone,
 # says of any data- name the id 7716453201188226150 or $SNAPSHOT_ID,
 # failing when that's set empty, and a disk of $SNAPSHOT_GIB or 200 GB,
@@ -385,6 +389,13 @@ case "${1:-} ${2:-} ${3:-}" in
   elif [[ "${name}" = *-data ]]; then
     [[ -f "${CLOUD:?}/${name%-data}" ]] || exit 1
     grep -qx "${zone}" "${CLOUD}/${name%-data}" || exit 1
+    # A data disk that is a clone says the disk it was cloned of.
+    if [[ "${format}" = 'value(sourceDiskId)' ]]; then
+      [[ -f "${CLOUD}-beside/clones/${name}" ]] || exit 0
+      cloned=$(sed -n 2p "${CLOUD}-beside/clones/${name}")
+      printf '%s\n' "${CLONED_ID-${cloned}}"
+      exit 0
+    fi
     [[ "${format}" = 'value(sourceSnapshotId)' ]] || {
       printf 'stand-in gcloud: asked disks describe %s %s, which it never is\n' "${name}" "$*" >&2
       exit 2
@@ -594,6 +605,19 @@ create)
       "${zone}" >&2
     exit 1
   fi
+  # A disk a create is asked to attach is one stand-in-curl.sh cloned
+  # in the zone, or the create is refused as of a disk not found.
+  attached=$(flag disk "$@")
+  if [[ -n "${attached}" ]]; then
+    attached=${attached#name=}
+    attached=${attached%%,*}
+    cloned_in=$(sed -n 1p "${CLOUD:?}-beside/clones/${attached}" 2>/dev/null) || cloned_in=
+    if [[ "${cloned_in}" != "${zone}" ]]; then
+      printf "ERROR: (gcloud.compute.instances.create) The resource 'disks/%s' was not found in %s\n" \
+        "${attached}" "${zone}" >&2
+      exit 1
+    fi
+  fi
   wait_said create
   printf '%s\n' "${zone}" >>"${CLOUD:?}/${name}"
   mkdir -p "${CLOUD}-beside"
@@ -752,7 +776,7 @@ delete)
     printf '%s\n' "${left}" >"${CLOUD}/${name}"
   else
     rm "${CLOUD}/${name}"
-    rm -f "${CLOUD}-beside/${name}.stopped"
+    rm -f "${CLOUD}-beside/${name}.stopped" "${CLOUD}-beside/clones/${name}-data"
     for mark in "${CLOUD}-beside"/attached/*; do
       holder=$(first_of "${mark}")
       [[ "${holder}" != "${name}" ]] || rm "${mark}"

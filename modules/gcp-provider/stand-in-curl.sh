@@ -30,7 +30,20 @@
 #   asked. `GET disks/NAME` says the disk's id and when it was last
 #   attached and detached, or 404; asked for `sourceImageId,id`, as a
 #   make asks of the boot disk it made, it says those, and asked for
-#   `sourceSnapshotId`, as of a data disk, that. `GET images/NAME` and
+#   `sourceSnapshotId,sourceDiskId`, as of a data disk, the snapshot
+#   it was filled of or, of one cloned here, the id of the disk it is
+#   a clone of, or $CLONED_ID. `GET disks` says the disks a zone keeps
+#   filled for clones, each a file of JSON in a folder beside the
+#   cloud, `filled/ZONE`, asked by the filter for their names and for
+#   their name, id, status, snapshot, size and kind alone; of the zone
+#   $FILLED_UNANSWERED_IN names it answers 503. `POST disks` with a
+#   `sourceDisk` clones a disk filled in the zone, as a file in
+#   `clones` holding its zone and that disk's id, refusing with 400
+#   while $CLONE_REFUSED is set and ending its operation with an error
+#   while $CLONE_FAILS is, the clone made all the same; with a
+#   `sourceSnapshot` it keeps a filled disk in the zone, ready, or
+#   being made still while $FILL_RUNS is set. `DELETE disks/NAME`
+#   deletes a clone or a filled disk, or answers 404. `GET images/NAME` and
 #   `GET snapshots/NAME`, each asked of the project and of no zone, say
 #   the id and the size of its disk, or 404 of one the stand-in cloud
 #   refuses. `GET instances` says the name,
@@ -294,6 +307,64 @@ for nth in "${!urls[@]}"; do
       answer 503 "$(error 503 "The service is currently unavailable.")"
     fi
     ;;
+  "GET disks")
+    for asked in maxResults=500 'filter=name%20eq%20made-gcp-machine-data-filled-.*' \
+      'fields=items(name,id,status,sourceSnapshotId,sizeGb,type),nextPageToken'; do
+      [[ "&${query}&" = *"&${asked}&"* ]] ||
+        refuse "asked for the disks of a zone by ${query}, not as the provider lists the filled ones"
+    done
+    if [[ "${zone}" = "${FILLED_UNANSWERED_IN:-}" ]]; then
+      answer 503 "$(error 503 "The service is currently unavailable.")"
+    else
+      items=()
+      for made in "${beside}/filled/${zone}"/*; do
+        [[ ! -f "${made}" ]] || items+=("$(jq -c . "${made}")")
+      done
+      answer 200 "$(printf '%s\n' "${items[@]}" | jq -cs 'if length > 0 then {items: .} else {} end')"
+    fi
+    ;;
+  "POST disks")
+    named=$(jq -r '.name // ""' <<<"${data}" 2>/dev/null) || named=
+    [[ "${named}" = made-gcp-machine-* ]] || refuse "asked to make a disk named ${named:-nothing}"
+    if jq -e 'has("sourceDisk")' <<<"${data}" >/dev/null 2>&1; then
+      from=$(jq -r '.sourceDisk' <<<"${data}")
+      [[ "${from}" = "projects/${project}/zones/${zone}/disks/"* ]] ||
+        refuse "asked to clone ${from}, which is no disk of the zone asked"
+      jq -e --arg type "projects/${project}/zones/${zone}/diskTypes/pd-balanced" \
+        '.type == $type and (.sizeGb | test("^[1-9][0-9]*$"))' <<<"${data}" >/dev/null 2>&1 ||
+        refuse "asked to clone a disk as ${data}, with no size or not of the data disk's type"
+      if [[ -n "${CLONE_REFUSED:-}" ]]; then
+        answer 400 "$(error 400 "stand-in refusal of a clone")"
+      elif [[ ! -f "${beside}/filled/${zone}/${from##*/}" ]]; then
+        answer 404 "$(error 404 "The resource '${from}' was not found")"
+      else
+        mkdir -p "${beside}/clones"
+        printf '%s\n%s\n' "${zone}" "$(jq -r .id "${beside}/filled/${zone}/${from##*/}")" >"${beside}/clones/${named}"
+        operation clone "${CLONE_FAILS:+stand-in failure of a clone}"
+      fi
+    elif jq -e 'has("sourceSnapshot")' <<<"${data}" >/dev/null 2>&1; then
+      mkdir -p "${beside}/filled/${zone}"
+      jq -c --arg id "$(printf 'filled %s %s' "${named}" "${zone}" | cksum | cut -d ' ' -f 1)" \
+        --arg status "${FILL_RUNS:+CREATING}" --arg of "${named##*-}" \
+        '{name, id: $id, status: (if $status == "" then "READY" else $status end), sourceSnapshotId: $of, sizeGb,
+          type, asked: .}' <<<"${data}" >"${beside}/filled/${zone}/${named}"
+      operation fill
+    else
+      refuse "asked to make a disk of nothing: ${data}"
+    fi
+    ;;
+  "DELETE disks/"*)
+    name=${rest#disks/}
+    if [[ "$(sed -n 1p "${beside}/clones/${name}" 2>/dev/null)" = "${zone}" ]]; then
+      rm -f "${beside}/clones/${name}"
+      operation delete
+    elif [[ -f "${beside}/filled/${zone}/${name}" ]]; then
+      rm -f "${beside}/filled/${zone}/${name}"
+      operation delete
+    else
+      answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"
+    fi
+    ;;
   "GET images "* | "GET snapshots "*)
     kind=${rest%% *}
     name=${rest#* }
@@ -318,8 +389,10 @@ for nth in "${!urls[@]}"; do
       rm -f "${said}"
       continue
     fi
-    if [[ "&${query}&" = *"&fields=sourceSnapshotId&"* ]]; then
-      if body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" '--format=value(sourceSnapshotId)' 2>/dev/null); then
+    if [[ "&${query}&" = *"&fields=sourceSnapshotId,sourceDiskId&"* ]]; then
+      if [[ "$(sed -n 1p "${beside}/clones/${name}" 2>/dev/null)" = "${zone}" ]]; then
+        answer 200 "$(jq -nc --arg id "${CLONED_ID-$(sed -n 2p "${beside}/clones/${name}")}" '{sourceDiskId: $id}')"
+      elif body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" '--format=value(sourceSnapshotId)' 2>/dev/null); then
         answer 200 "$(jq -Rc '{sourceSnapshotId: .}' <<<"${body}")"
       else
         answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"

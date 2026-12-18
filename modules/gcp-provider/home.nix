@@ -46,6 +46,7 @@ let
       dataDisk
       dataGib
       dataType
+      dataClones
       roomBar
       metadataFiles
       feeders
@@ -267,6 +268,20 @@ in
       default = "pd-balanced";
       description = ''
         Each machine's data disk's kind, held as the boot disk's is.
+      '';
+    };
+    dataClones = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Whether a make gives a machine its data disk by a clone of a
+        disk kept filled of the data snapshot in its zone, which the
+        cloud makes in seconds where it fills one of the snapshot in
+        minutes. Each zone a make lands in then keeps one disk of
+        `dataGib` and `dataType`, billed whether or not a machine is
+        made, and the disk of a snapshot kept before is deleted. It
+        needs `apiToken`, by which alone a clone is asked; a make
+        that finds no filled disk ready fills as it would without.
       '';
     };
     roomBar = mkOption {
