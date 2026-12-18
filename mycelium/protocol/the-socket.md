@@ -13558,9 +13558,11 @@ done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
 seconds, "hyphae": [ids], "takes": {"https": [hosts]}, "hands":
-true, "typed_within_s": seconds}}`, a name being one to 64 small
+true, "typed_within_s": seconds, "most_a_line": runs}}`, a name
+being one to 64 small
 letters, digits and dashes, `does`, `apart_s`, `hyphae`, `takes`,
-`hands` and `typed_within_s` each left out where the machine names
+`hands`, `typed_within_s` and `most_a_line` each left out where the
+machine names
 none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
@@ -13578,13 +13580,16 @@ words is left out, and the others stand; so is one whose `apart_s`
 is anything but a whole number from 1 to 4294967295, which is never
 read as an act held apart by nothing, so is one whose
 `typed_within_s` is anything but such a number, which is never read
-as an act run for an asker the person didn't write to, and so is
+as an act run for an asker the person didn't write to, so is one
+whose `most_a_line` is anything but such a number, or that says
+`most_a_line` and no `typed_within_s`, which is never read as an
+act run as often as it is asked, and so is
 one that holds any
-key but `runs`, `does`, `apart_s`, `hyphae`, `takes`, `hands` and
-`typed_within_s`: a key read
+key but `runs`, `does`, `apart_s`, `hyphae`, `takes`, `hands`,
+`typed_within_s` and `most_a_line`: a key read
 past is
 one of them misspelt as soon as it is anything, and an act run unheld is worse
-than an act not run. The node's log says each of those three, once for
+than an act not run. The node's log says each of those five, once for
 what the row holds, again when that changes and again where the row
 was read in between, and not at each read: as `the act <name> isn't
 read, so it's left out: its "apart_s" holds <what it held>, and the
@@ -13592,14 +13597,23 @@ seconds its runs are held apart are a whole number from 1 to
 4294967295, or the key is left out`, as `the act <name> isn't read,
 so it's left out: its "typed_within_s" holds <what it held>, and the
 seconds since the person's line that it runs within are a whole
-number from 1 to 4294967295, or the key is left out`, and as `the
+number from 1 to 4294967295, or the key is left out`, as `the act
+<name> isn't read, so it's left out: its "most_a_line" holds <what
+it held>, and the runs it begins for one line of the person's are a
+whole number from 1 to 4294967295, or the key is left out`, as `the
+act <name> isn't read, so it's left out: its row holds
+"most_a_line" and no "typed_within_s", and its runs are counted for
+a line of the person's only where the row says the seconds since
+that line`, and as `the
 act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-"runs", "does", "apart_s", "hyphae", "takes", "hands" and
-"typed_within_s" and no other`, the
+"runs", "does", "apart_s", "hyphae", "takes", "hands",
+"typed_within_s" and "most_a_line" and no other`, the
 first such key as
-they sort, said before its `apart_s` where both are so, and its
-`apart_s` before its `typed_within_s`, what it held
+they sort, said before its `apart_s` where both are so, its
+`apart_s` before its `typed_within_s`, and that before its
+`most_a_line`, the shape of which is said before its lack of
+`typed_within_s`, what it held
 and the key each as JSON says it, cut at 64 letters. What was said
 is kept in the node's memory alone, so a node started again says
 each once more. So a new key of a row goes in two steps: the nodes
@@ -13993,6 +14007,37 @@ so a row names few. A node from before the key leaves a row that
 says it out, above, so a row says it only once every node that
 reads it runs such a build.
 
+An act whose row says `most_a_line` beside its `typed_within_s`
+begins at most that many runs for one line of the person's to the
+session that asks: the node of the machine that declares the act
+counts the runs it began for the newest line it saw them write to
+that session, and refuses the ask past the number until they write
+to that session once more. It is for an act a session has no cause
+to run twice for one line, as one that raises a window, where
+seconds between runs (`apart_s`) would hold every other session's
+ask out as well. The count is one session's against its own line: a
+number for each act so declared, kept beside the time of that line,
+in memory alone, and gone with the line, so a newer line to a
+session begins each of its counts at none, a session that spent its
+line keeps no other session from the act, and a node that started
+again holds neither line nor count. It is judged where the act is
+declared, last of what the row holds an ask to, twice: where the
+line is spent the ask is refused and the act is held as running for
+no one; and as the act begins the run is counted, in one step with
+the reading of the count, so two asks made at once never both take
+a line's last run. An ask refused for anything else, as for its
+word, its file or the seconds the act's runs are held apart, began
+nothing and is not counted. The person asking at the node's own
+socket is no session and is counted against no line. The ask past
+the number is refused as `<machine> ran <name> <N> times for the
+person's newest line to <address>, its most a line. Tell their
+steward what it would do, or ask once they write to <address> from
+there`, `<N> times` said as `once` where the row says 1; and where
+that line is gone from the node as the run is counted, as a session
+it holds no line to is, above. A node from before the key leaves a
+row that says it out, above, so a row says it only once every node
+that reads it runs such a build.
+
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says
 what would mend it and whose that is to bring about, that no ask
@@ -14020,10 +14065,12 @@ counted the same; as `<machine> declares an act
 named <name> that its node doesn't read, so it isn't run: <why>. What
 mends it is <what>, which is for whoever keeps <machine> to bring
 about. No ask runs <name> there until then:` then the telling, where
-its row is left out for its `apart_s`, for its `typed_within_s` or
+its row is left out for its `apart_s`, for its `typed_within_s`,
+for its `most_a_line` or
 for a key no row holds,
 `<why>` what the log's line says after its colon, and `<what>`
-`<machine>'s configuration declaring it so` for either's seconds and
+`<machine>'s configuration declaring it so` for either's seconds
+and for its `most_a_line`, and
 `<machine>'s configuration declaring it by those keys alone, or a
 build of mycelium there that reads that one` for a key; as
 `<machine> declares no acts,

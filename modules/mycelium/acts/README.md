@@ -143,3 +143,16 @@ not the one thing the line was about, so name few; and the proof holds
 against habit and mistake, not against a process of the person's own
 account that no fence holds. A node from before the word leaves the
 whole act out and runs it for no one.
+
+Such an act names the most runs one of the person's lines lets its
+session too (`mostALine`), which the declaration hands the node as
+`most_a_line`. The node counts the runs it began for the newest line it
+saw them write to the asking session, and refuses that session's ask
+past the number until they write to it again. Each session is counted
+against its own line, so one that spent its line keeps no other session
+from the act, as seconds between runs (`apart`) would; a run is counted
+as it begins, so an ask refused for anything else spends nothing; and
+the person asking at the machine itself is counted against no line. The
+count is kept with the line, in memory alone. An act names it only
+beside `typedWithin`, which this module holds it to, and a node from
+before the word leaves the whole act out and runs it for no one.
