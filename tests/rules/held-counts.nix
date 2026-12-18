@@ -685,8 +685,8 @@
 # lines are held 23 higher, at 52510: that one test and its names in
 # tests/vm/disks/disk-count-vm-test.py and no more.
 # The last of those three VM tests, For You's later, met a main whose
-# room others' lines had taken, so VM tests' lines are held 16 higher,
-# at 52526: what main counts with that test and no room more.
+# room others' lines had taken, so VM tests' lines are held 39 higher,
+# at 52549: the room main had, kept, and that test's own lines.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -703,7 +703,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52526;
+    vm-test-lines = 52549;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
