@@ -9809,7 +9809,7 @@ impl<S: Store> Shared<S> {
     /// Reads the messages the store holds that the node doesn't yet, those
     /// it keeps ([`crate::state::kept`]): the last day's and, past them,
     /// the newest, since it would let go of an older one as it read it, by
-    /// several readers where they are many ([`abreast::read`]). A message
+    /// several readers where they are many ([`abreast::made`]). A message
     /// is written once by its id and never changes, so one held isn't read
     /// again: a rescan after a watch overflowed lists the messages rather
     /// than reading them all, whose every open a Linux watch hears, which
@@ -9847,13 +9847,13 @@ impl<S: Store> Shared<S> {
         // F4, F9). Held nowhere, it is opened again by each read of
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
-        let read = abreast::read(&self.store, &unread).into_iter();
-        let (filed, read): (Vec<_>, Vec<serde_json::Value>) = read.partition(link::is_filed);
-        let taken = |said: &serde_json::Value| {
-            mesh::message(said).filter(|message| self.takes_read(message))
-        };
+        let read = abreast::made(&self.store, &unread, |said| {
+            mesh::message(&said).map(|line| (link::is_filed(&said), line))
+        });
+        let (filed, read): (Vec<_>, Vec<_>) = read.into_iter().partition(|(filed, _)| *filed);
+        let taken = |(_, line): (bool, Message)| self.takes_read(&line).then_some(line);
         let (waiting, mut messages): (Vec<Message>, Vec<Message>) = read
-            .iter()
+            .into_iter()
             .filter_map(taken)
             .partition(|message| message.for_realm.is_some());
         self.held_said();
@@ -9861,7 +9861,7 @@ impl<S: Store> Shared<S> {
         let landed = (messages.iter())
             .filter_map(|line| self.landed(line, now))
             .collect();
-        let here = filed.iter().filter_map(taken);
+        let here = filed.into_iter().filter_map(taken);
         messages.extend(here.filter(|line| line.for_realm.is_none()));
         // Held before the watches are told below: told first, one that
         // asked between the two would read what is made of them without
