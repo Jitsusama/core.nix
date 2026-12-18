@@ -27,11 +27,6 @@ import {
 	type Receiver,
 	showsOwn,
 } from "../../../lib/mesh/attention.ts";
-import {
-	bearingsIn,
-	keeperStands,
-	keepHeard,
-} from "../../../lib/mesh/bearing.ts";
 import { caughtUp, MOST_CAUGHT_UP, spared } from "../../../lib/mesh/damping.ts";
 import { flowsAt } from "../../../lib/mesh/flow.ts";
 import {
@@ -41,7 +36,6 @@ import {
 } from "../../../lib/mesh/gone-elsewhere.ts";
 import {
 	groupNamed,
-	hears,
 	homeOf,
 	isJoinable,
 	saidGroup,
@@ -75,7 +69,6 @@ import {
 import { seenAtStart } from "../../../lib/mesh/reading.ts";
 import { readsAsReceptor } from "../../../lib/mesh/receptor.ts";
 import type { Judge } from "../../../lib/mesh/routing.ts";
-import { isStopped } from "../../../lib/mesh/stop.ts";
 import {
 	answeredBy,
 	answers,
@@ -88,6 +81,7 @@ import {
 import { dayOf, readEachOff } from "../../../lib/mesh/transport.ts";
 import { CATCH_UP_FAILED, NOTED } from "../delivery.ts";
 import { takenAtNextLook } from "../steer.ts";
+import { keepBearingHeard } from "./bearing-heard.ts";
 import { createElsewhere } from "./elsewhere.ts";
 import type { Handing } from "./handing.ts";
 import { hearLanding, landingConcern } from "./landing-heard.ts";
@@ -96,6 +90,7 @@ import {
 	countLoad,
 	delivered,
 	type Heeded,
+	hasStopped,
 	LEFT_MS,
 	type MeshState,
 	STOPPED,
@@ -352,7 +347,10 @@ export function createHearing(m: MeshState, f: Handing) {
 		if (m.peer !== routedFor || !m.ctx) return;
 		await heedHeldElsewhere(m, messages);
 		if (m.peer !== routedFor || !m.ctx) return;
-		m.peer.refresh();
+		// Listed once for all a routing asks of the peers here: each
+		// listing stats every presence on the machine.
+		const everyone = m.presences.all();
+		m.peer.refresh(everyone);
 		identity();
 		// What it changes now tells its business from another's best.
 		const receiver: Receiver = {
@@ -362,10 +360,7 @@ export function createHearing(m: MeshState, f: Handing) {
 		const self: Self = { addresses: m.peer.addresses, ...senderIdentity() };
 		const listener = m.peer.listener;
 		const read = (id: string) => m.transport.read(id);
-		const everyone = m.presences.all();
-		const stopped = messages.map((message) =>
-			isStopped(message, m.peer?.stops ?? [], everyone),
-		);
+		const stopped = messages.map((message) => hasStopped(m, message));
 		const answering = messages.map((message) => answers(message, read, self));
 		const asked = messages.map(
 			(message) =>
@@ -841,23 +836,7 @@ export function createHearing(m: MeshState, f: Handing) {
 		m.front.taken(id);
 		// One under a receptor's name brings nobody into a group either.
 		if (!message) return written;
-		// A bearing laid in a group this peer hears is kept on its machine,
-		// for a peer joining that group here later to be handed whole;
-		// never one from a peer it stopped. Its keeper stands while its
-		// session is counted live, as the tool that lays one counts it: a
-		// presence file alone outlasts its session.
-		const everyone = m.presences.all();
-		if (!isStopped(message, m.peer.stops, everyone)) {
-			const groups = m.peer.groups;
-			keepHeard(
-				bearingsIn(m.paths.mesh),
-				message,
-				keeperStands(
-					everyone.filter((one) => m.live?.has(one.session) ?? true),
-				),
-				(group) => hears(groups, group),
-			);
-		}
+		keepBearingHeard(m, message);
 		const ahead = withdrawalsAhead.get(id);
 		if (ahead !== undefined) {
 			withdrawalsAhead.delete(id);
@@ -886,7 +865,7 @@ export function createHearing(m: MeshState, f: Handing) {
 		// it gets says how to leave.
 		if (
 			message.invite !== undefined &&
-			!isStopped(message, m.peer.stops, m.presences.all()) &&
+			!hasStopped(m, message) &&
 			isHomeTo(message, m.peer.addresses) &&
 			groupNamed(message.invite) === message.invite &&
 			message.invite.startsWith("#") &&
