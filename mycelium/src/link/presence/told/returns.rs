@@ -27,15 +27,24 @@
 //! so once while its link stands, by the word's key and its session
 //! and never by what it said ([`Returns::unread`]). A session left
 //! with neither word is kept as one the node said nothing of.
+//!
+//! The end keeps each answer as it comes out of the ask's task, says
+//! what the log is owed of it and sends the presences it moved a
+//! word of ([`End::learned_returns`]).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io;
 use std::path::Path;
 use std::time::Duration;
 
+use tokio::io::AsyncWrite;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use super::started::{self, Told, Unasked};
+use crate::link::tally::Counted;
+use crate::link::{End, id_said};
+use crate::store::Store;
 use crate::wire::{Request, Response, Returned, Unread};
 
 /// How long a held session waits before its node is asked about it
@@ -230,5 +239,53 @@ impl Returns {
     /// What the node last said of `session`, where it said anything.
     pub(in crate::link) fn of(&self, session: &str) -> Option<&Returned> {
         self.said.get(session)
+    }
+}
+
+impl<S: Store> End<S> {
+    /// Keeps what an ask of this machine's node found of the return of
+    /// its held sessions and of the holds each stood in before, telling
+    /// once of each way it couldn't say until it says again, and sends
+    /// the presences of those it moved a word of. What the node last
+    /// said of a session stands while it can't say, and the line says
+    /// so: on a link its node has yet to answer that is nothing. A
+    /// word the node said that this end couldn't read, as a newer
+    /// node may say one, is said once while the link stands, by its
+    /// key and its session and never by what it said.
+    pub(in crate::link) async fn learned_returns(
+        &mut self,
+        found: Learned,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let (told, moved) = (self.returns).learned(found, tokio::time::Instant::now());
+        match told {
+            Some(Told::Unasked(why)) => said!(
+                "{}'s node can't say how its held sessions return or the holds they stood in \
+                 before, so {} is told what it last said of each, where it said anything: {why}",
+                self.here,
+                self.other
+            ),
+            Some(Told::Again) => said!(
+                "{}'s node says again how its held sessions return and the holds they stood \
+                 in before, so {} is told what it says now",
+                self.here,
+                self.other
+            ),
+            None => {}
+        }
+        if let Some((session, word)) = self.returns.unread() {
+            said!(
+                "{}'s node says {word} of its held session {} in a shape this end can't \
+                 read, so {} is told what this end could read of it and no more: a node \
+                 newer than this end may say it so; said once while this link stands",
+                self.here,
+                id_said(&session),
+                self.other
+            );
+        }
+        if moved {
+            self.send_presence(writing).await?;
+        }
+        Ok(())
     }
 }

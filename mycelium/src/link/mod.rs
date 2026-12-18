@@ -6024,52 +6024,6 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Keeps what an ask of this machine's node found of the return of
-    /// its held sessions and of the holds each stood in before, telling
-    /// once of each way it couldn't say until it says again, and sends
-    /// the presences of those it moved a word of. What the node last
-    /// said of a session stands while it can't say, and the line says
-    /// so: on a link its node has yet to answer that is nothing. A
-    /// word the node said that this end couldn't read, as a newer
-    /// node may say one, is said once while the link stands, by its
-    /// key and its session and never by what it said.
-    async fn learned_returns(
-        &mut self,
-        found: returns::Learned,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let (told, moved) = (self.returns).learned(found, tokio::time::Instant::now());
-        match told {
-            Some(started::Told::Unasked(why)) => said!(
-                "{}'s node can't say how its held sessions return or the holds they stood in \
-                 before, so {} is told what it last said of each, where it said anything: {why}",
-                self.here,
-                self.other
-            ),
-            Some(started::Told::Again) => said!(
-                "{}'s node says again how its held sessions return and the holds they stood \
-                 in before, so {} is told what it says now",
-                self.here,
-                self.other
-            ),
-            None => {}
-        }
-        if let Some((session, word)) = self.returns.unread() {
-            said!(
-                "{}'s node says {word} of its held session {} in a shape this end can't \
-                 read, so {} is told what this end could read of it and no more: a node \
-                 newer than this end may say it so; said once while this link stands",
-                self.here,
-                id_said(&session),
-                self.other
-            );
-        }
-        if moved {
-            self.send_presence(writing).await?;
-        }
-        Ok(())
-    }
-
     /// Keeps what an ask of this machine's node found of who started its
     /// held sessions, telling once of each way it couldn't say until it
     /// says again, and sends the presences whose starter it named.
