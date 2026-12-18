@@ -1,1 +1,1 @@
-{ "modules/repos" = 1; }
+{ "modules/repos" = 3; }

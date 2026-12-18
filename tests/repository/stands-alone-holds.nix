@@ -70,7 +70,10 @@ let
   patterns = map (name: "^(?!.*${counted}).*(?:${name})") names;
   # The fourteenth, as it's looked for: where none of those spellings and
   # none of the thirteen is on the line.
-  bare = "(?<![A-Za-z0-9_/.-])(?<!Hello )World(?![A-Za-z0-9_:-]| of Its Own)";
+  # It is a word of its own wherever a letter, a digit or an underscore
+  # isn't beside it, so a mark before or after it lets no line by, but
+  # the two colons of a path to a type.
+  bare = "(?<![A-Za-z0-9_])(?<!Hello )(?<!Hello, )World(?![A-Za-z0-9_]|::| of Its Own)";
   apart = "^(?!.*${counted})(?!.*(?:${lib.concatStringsSep "|" names})).*(?:${bare})";
   # A list's rows as the script reads them: a folder and its count a line.
   rowsOf =
