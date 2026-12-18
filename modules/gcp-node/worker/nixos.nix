@@ -151,6 +151,11 @@ in
         harness's pi-carry takes `--parked` and whose mycelium reads
         the parked arrival too: the declaration is told to every
         node of the realm as it stands.
+
+        The word hangs from this one setting, so no machine says it
+        of a launcher that takes no parked arrival: a repository
+        that writes `lands_parked` into `declared` itself is refused
+        as the machine is built.
       '';
     };
     launcher = lib.mkOption {
