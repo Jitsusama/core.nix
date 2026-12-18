@@ -1460,7 +1460,9 @@ ten minutes with nothing joined. The crate keeps these words in
 --joined-back` asks it first and joins as it does without that
 word where the node has it joined back by none; no other join
 asks it. The word is a row's, for a session on a machine that
-dialled this one's link.
+dialled this one's link: a node says it in the `attach` of a
+session held on a machine it keeps no link to in its own process
+(`attach`, The Socket).
 
 The same line with `from` said, the name of the machine the window
 waits on, is what the end of a link this node dialled hands it for a

@@ -12462,6 +12462,10 @@ impl<S: Store> Shared<S> {
     /// ([`Self::hosted_joins`]). One here is given words as it was:
     /// `mycelium attach` joins it by its host and conversation, the
     /// host held to the realm's, and never by these words.
+    ///
+    /// One held on a machine that dialled the link that reaches it
+    /// says besides the word that asks its window joined back
+    /// ([`Self::joined_from_here`]).
     fn attach(&self, session: &Session) -> Option<Vec<String>> {
         let words = match (&session.held, &session.host, &session.conversation) {
             (Some(held), _, _) if !hold::is_an_id(held) => {
@@ -12482,11 +12486,7 @@ impl<S: Store> Shared<S> {
             }
             _ => return None,
         };
-        if session.machine == self.machine {
-            return Some(words);
-        }
-        let there = self.asks.there(&session.machine)?;
-        Some(there(&session.machine, &words))
+        self.joined_from_here(session, words)
     }
 
     /// Says why the queue's record this node is told of can't be read
