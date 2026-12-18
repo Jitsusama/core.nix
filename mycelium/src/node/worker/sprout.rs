@@ -103,6 +103,7 @@ pub(super) async fn sprout<S: Store>(
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();
+    shared.lane_makes_its_hypha(&hold, asked.rehearsal.said(), (names.1, names.2))?;
     let session = asking_in(shared, &hold)?;
     let begins = repository::begins(shared, &hold, asked)?;
     let (begins, sent_on) = placed::sent_on(shared, &hold, asked, begins)?;

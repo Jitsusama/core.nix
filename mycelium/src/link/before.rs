@@ -45,10 +45,13 @@
 //! node answers of a held session and from nothing the session
 //! says ([`its_nodes_words`]). The hearing end keeps it only as
 //! `true`, only of a session the frame says a hold keeps by an id
-//! a hold could have, never of
-//! a stub, and only from an end whose hello says its node keeps
-//! the word ([`Before::keeping`]): an end from before it lays
-//! none, so one it sent is its session's own. The word hides what
+//! a hold could have, and only from an end whose hello says its
+//! node keeps the word ([`Before::keeping`]): an end from before
+//! it lays none, so one it sent is its session's own. A stub says
+//! the word another way, beside the hold that joins its session
+//! ([`crate::link::stubs::whole_alone::a_rehearsal`]), and of a
+//! stub it is kept only as said so, from such an end. The word
+//! hides what
 //! its session asks of the person, so it is kept from nothing that
 //! could say it falsely, and where it is lost the asks show.
 //!
@@ -163,7 +166,12 @@ impl Before {
         let rehearsal = fields.remove(mesh::REHEARSAL_AS) == Some(Value::Bool(true));
         let stub = fields.contains_key(crate::link::stubs::RELAYED_FROM);
         let held = held.filter(|held| hold::is_an_id(held));
-        if rehearsal && self.rehearsals && held.is_some() && !stub {
+        let rehearsal = if stub {
+            crate::link::stubs::whole_alone::a_rehearsal(fields)
+        } else {
+            rehearsal && held.is_some()
+        };
+        if rehearsal && self.rehearsals {
             fields.insert(mesh::REHEARSAL_AS.to_owned(), Value::Bool(true));
         }
         let mut before: Vec<String> = Vec::new();

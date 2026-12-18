@@ -158,9 +158,12 @@ pub struct Start {
     /// of the person's. The node that starts it keeps the word on
     /// its book's line, and by that line alone says which session
     /// is one, to the session itself and in its row: a session says
-    /// it of itself nowhere. It is kept on any asker's word and any
-    /// relay's, and a node says it itself of every start asked from
-    /// a hold its book keeps so. Left out where false. A node from
+    /// it of itself nowhere. It hides what the session asks, so a
+    /// node keeps it only of a start that makes its own hypha, of a
+    /// carry's arrival and of its own bringing back of a session,
+    /// and refuses any other that bears it; it says the word itself
+    /// of every start asked from a hold its book keeps so. Left out
+    /// where false. A node from
     /// before it passes over the word, so a start that says it
     /// crosses a link only to an end whose hello says `rehearsal`,
     /// and is refused of any other; one said at the socket of such

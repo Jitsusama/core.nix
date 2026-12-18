@@ -28,6 +28,17 @@
 //! be taken off by the end that hears it, and read where it
 //! landed as a hold of the machine that told the stub.
 //!
+//! A want a rehearsal laid is said with its mark, and beside the
+//! hold that joins its session the stub says that session's node
+//! keeps it as a rehearsal, where the presence it is cut from
+//! bears that word as a link laid it ([`joined_by`]). A machine
+//! hides a want only where the mark and the node's word both say
+//! so, so the machine told judges as this one does and counts
+//! what it hides, and a mark with no word behind it shows there.
+//! The word goes under the stub's own name for the reason the
+//! hold does, and the end that hears it keeps it as the row's
+//! ([`a_rehearsal`]).
+//!
 //! A worker is told none of the four, nor is an end not known to
 //! read all, nor the machine that made a worker of a session on a
 //! worker beside it ([`shed`]): a worker is lent, a fence told to
@@ -62,9 +73,9 @@ const LOOKS: &str = "looks";
 const ANSWER: &str = "answer";
 
 /// The mark of a want a rehearsal laid
-/// ([`crate::record::REHEARSAL`]). A machine hides such a want only
-/// where its session's row says the word too, and a stub's row says
-/// none, so a stub says no such want, and no mark of one.
+/// ([`crate::record::REHEARSAL`]), which a stub says only as true,
+/// and the word of what joins a session that says its node keeps
+/// it as a rehearsal, said only as true too.
 const REHEARSAL: &str = crate::record::REHEARSAL;
 
 /// The field a stub says what joins its session in.
@@ -120,26 +131,33 @@ pub(super) fn shed(stub: &mut Map<String, Value>) -> bool {
 }
 
 /// What a stub says of `wants`, what a presence says its session
-/// asks of the person: all of it but [`ANSWER`] and [`REHEARSAL`],
-/// or nothing where it is no want at all, is an answer to a line of
-/// the person's or a rehearsal's want, or is past [`WANTS_MOST`] as
-/// the presence says it.
+/// asks of the person: all of it but [`ANSWER`], and but
+/// [`REHEARSAL`] where that is not true itself, or nothing where it
+/// is no want at all, is an answer to a line of the person's, or
+/// is past [`WANTS_MOST`] as the presence says it.
 fn asked(wants: &Value) -> Option<Value> {
     let said = wants.as_object()?;
     let marked = |mark| said.get(mark) == Some(&Value::Bool(true));
-    if marked(ANSWER) || marked(REHEARSAL) || !within(wants, WANTS_MOST) {
+    if marked(ANSWER) || !within(wants, WANTS_MOST) {
         return None;
     }
+    let rehearsed = marked(REHEARSAL);
     let mut said = said.clone();
     said.remove(ANSWER);
-    said.remove(REHEARSAL);
+    if !rehearsed {
+        said.remove(REHEARSAL);
+    }
     Some(Value::Object(said))
 }
 
 /// What a stub says joins the session of `body`, its presence as
 /// this machine keeps it: the id its holder keeps it by, as the
 /// link that carried the presence here wrote it
-/// ([`mesh::HELD_AS`]), said under [`HELD`] and nothing beside it.
+/// ([`mesh::HELD_AS`]), said under [`HELD`], and beside it, under
+/// [`REHEARSAL`], that the session's node keeps it as a rehearsal,
+/// only where the link wrote that as true
+/// ([`mesh::REHEARSAL_AS`]): each is a node's word as a link kept
+/// it and never the session's.
 /// It says nothing where no link wrote a hold, as of a session no
 /// holder keeps, or where what was written is no id a holder
 /// could have ([`hold::is_an_id`]), 1 to 64 letters and digits: a
@@ -150,7 +168,22 @@ fn joined_by(body: &Value) -> Option<Value> {
     hold::is_an_id(held).then(|| {
         let mut joins = Map::new();
         joins.insert(HELD.to_owned(), Value::String(held.to_owned()));
+        if body.get(mesh::REHEARSAL_AS) == Some(&Value::Bool(true)) {
+            joins.insert(REHEARSAL.to_owned(), Value::Bool(true));
+        }
         Value::Object(joins)
+    })
+}
+
+/// Whether `stub`, one another end told, says its session's node
+/// keeps it as a rehearsal ([`joined_by`]): only as true, and only
+/// beside a hold that joins the session by an id a holder could
+/// have. Any other shape is none said, so the wants it says show.
+pub(in crate::link) fn a_rehearsal(stub: &Map<String, Value>) -> bool {
+    let joins = stub.get(JOINS).and_then(Value::as_object);
+    joins.is_some_and(|joins| {
+        let held = joins.get(HELD).and_then(Value::as_str);
+        held.is_some_and(hold::is_an_id) && joins.get(REHEARSAL) == Some(&Value::Bool(true))
     })
 }
 

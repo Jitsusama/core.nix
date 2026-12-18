@@ -1541,7 +1541,11 @@ The lines are:
    beside a `held` that is an id a hold could have, only of a
    session that isn't relayed, and only
    from an end whose `Hello` says `rehearsal`, so an end older than
-   the word, which drops none, makes no session a rehearsal. The
+   the word, which drops none, makes no session a rehearsal. Of a
+   session that is relayed, a stub, it keeps the word where the
+   stub's `joins` says `"rehearsal": true` beside a `held` that
+   is such an id (a stub's `joins`, below), from such an end
+   alone, and lays it as `rehearsalAs` in what it keeps. The
    node's listing reads it into a row's `rehearsal` only from a
    presence that names another machine than the one reading it; of
    its own machine's sessions a node reads its own book. A held
@@ -1552,7 +1556,8 @@ The lines are:
    no end shows a rehearsal's want for the moment before the word
    crosses. An ask given up on says the session without the word,
    and a patch lays the word once the node answers. A stub of a
-   session living elsewhere says none.
+   session living elsewhere says no `rehearsalAs`, which the end
+   that sends it takes off as it does a presence's own.
    `leases` are the mesh's `change` leases it and its hands hold on a
    repository's files, named as `core.nix:flake.nix`, so a session in
    another clone there is told it overlaps; one named by an absolute
@@ -6994,12 +6999,17 @@ Three seams shape a link:
   on. To such a machine a stub says two fields of its session's
   presence more, each where the presence says it. `wants` is what
   the session asks of the person, as the presence says it but for
-  `answer` and `rehearsal`, which are taken off, and it is left
-  out where the want is an answer to a line of the person's or a
-  rehearsal's want: a machine leaves a rehearsal's want out only
+  `answer`, which is taken off, and for a `rehearsal` that is not
+  `true`, and it is left
+  out where the want is an answer to a line of the person's. A
+  rehearsal's want is said with its mark and never left out for
+  it: a machine leaves such a want out of what it shows only
   where its session's row says the word too (a session row's
-  `rehearsal`, The Socket), and a stub's row says none, so a stub
-  says no such want. `looks` is the looks it
+  `rehearsal`, The Socket), which a stub says in `joins`, below,
+  so the machine told hides and counts the want as the machine
+  that told it does, and shows one whose mark stands alone. An
+  end from before the mark shows a rehearsal's want it hears by a
+  stub, as it shows one it hears by a presence. `looks` is the looks it
   laid for them. Each is told whole or left out: `wants` is left
   out past 262,144 bytes as JSON, and `looks` where it is no list,
   lists none, lists more than 16 or holds one past 8,192 bytes.
@@ -7012,7 +7022,12 @@ Three seams shape a link:
   session's window. It is left out of a session no holder keeps,
   and where the id is no such word. It is no `heldAs`, which says
   a hold of the machine at the link's far end and which an end
-  takes off whatever it hears.
+  takes off whatever it hears. Beside `held` it says
+  `"rehearsal": true` where the presence the stub is made of
+  bears `rehearsalAs` as a link laid it (`Presence` above), and
+  nothing of it otherwise: the session's node's word, passed on
+  by each machine that kept it from an end that keeps the word,
+  and never the session's.
   A machine linked as a worker, by its way in, is told no `fence`,
   `wants`, `looks` or `joins` of a session living through another
   link: it is lent, `fence` told it only which lanes of other

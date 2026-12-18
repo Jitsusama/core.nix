@@ -18521,7 +18521,7 @@ impl<S: Store> Shared<S> {
         // refusal is. A start asked here holds the sessions it names only
         // while it starts here ([`Self::start_on`]), never as it waits
         // for room or a machine.
-        let admitted = match left_to_its_holder(parked, turning).or_else(|| start_unfit(&asked)) {
+        let admitted = match self.unfit((parked, turning), &asked, (by, relayed)) {
             Some(why) => Err(self.starts.refuse(kept, why)),
             None => self.admitted(kept, waits).await,
         };
@@ -20953,6 +20953,7 @@ impl<S: Store> Shared<S> {
             ),
             Taken::ThePersons => {}
         }
+        self.relay_keeps_its_rehearsal(&asked, by, (from, proven))?;
         let carried = self.persons_carry_noted((from, proven), &asked);
         let now = jiff::Timestamp::now().as_millisecond();
         let lead = match asked.once.as_deref() {
@@ -22431,7 +22432,7 @@ impl<S: Store> Shared<S> {
         bare.starter.clone_from(&asked.starter);
         bare.none_joined.clone_from(&asked.none_joined);
         // Nor does its saying nobody attends the session, or that it
-        // is a rehearsal: either only makes the start stricter.
+        // is a rehearsal: neither loosens what the start may do.
         (bare.unattended, bare.rehearsal) = (asked.unattended, asked.rehearsal);
         if bare != *asked || self.is_home(to) != Some(true) {
             return false;
