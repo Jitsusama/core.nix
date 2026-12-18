@@ -113,8 +113,9 @@ than fewer, longer ones.
   session by its name or a program that is no session by its label,
   what the node is asked to send for either, and a session's line
   asked of the worker socket where the process was told one.
-- `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
-  how a share gives its quest.
+- `sharing.rs`: what `mycelium share` and `mycelium unshare` take,
+  how a share gives its quest, and how long past its bound one
+  told to wait may take to answer.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,

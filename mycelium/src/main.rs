@@ -77,7 +77,7 @@ mod sending;
 use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
-use sharing::{Gift, Sharing, Unsharing};
+use sharing::{Gift, SHARE_SAYS_PAST, Sharing, Unsharing};
 #[path = "main/sprout_gives.rs"]
 mod sprout_gives;
 #[path = "main/sprouting.rs"]
@@ -7108,14 +7108,6 @@ fn steer_swarm(
     let said = steers::told(&aim, &answers).map_err(io::Error::other)?;
     writeln!(io::stdout().lock(), "{said}")
 }
-
-/// How long past its bound a share told to wait may take to say what it
-/// found: whoever runs it under a time of their own, as the harness's
-/// spawn does, is answered before that time ends it having said nothing.
-/// Longer than the wait's own last looks take where this machine's node
-/// answers none of them, two asks of two seconds a look, so what those
-/// find is still what is said.
-const SHARE_SAYS_PAST: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// Shares `quest`, and if told `to`, waits as long as `within` seconds for
 /// that machine to hold it, or, told none, while files go on landing

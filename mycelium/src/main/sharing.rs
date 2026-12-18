@@ -1,7 +1,16 @@
-//! What `mycelium share` and `mycelium unshare` take, and how a share
-//! gives its quest to the machine it names.
+//! What `mycelium share` and `mycelium unshare` take, how a share
+//! gives its quest to the machine it names, and how long past its
+//! bound one told to wait may take to answer.
 
 use super::Here;
+
+/// How long past its bound a share told to wait may take to say what it
+/// found: whoever runs it under a time of their own, as the harness's
+/// spawn does, is answered before that time ends it having said nothing.
+/// Longer than the wait's own last looks take where this machine's node
+/// answers none of them, two asks of two seconds a look, so what those
+/// find is still what is said.
+pub(super) const SHARE_SAYS_PAST: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// A hypha to stop sending, and the one machine to stop sending it to,
 /// if only one.

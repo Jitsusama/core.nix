@@ -9,4 +9,5 @@ What `../reached.rs` keeps in files of their own:
   fewer files lacked than any before it.
 - `named.rs`: what a wait names beside the files a machine lacks:
   those a worker is never sent for their size, and those it holds
-  cut to nothing from the very copy this machine holds.
+  cut to nothing from the very copy this machine holds; and which
+  of the files a worker lacks no carry sends it.

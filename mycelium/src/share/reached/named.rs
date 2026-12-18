@@ -1,15 +1,17 @@
 //! What a wait names beside the files a machine lacks: those a
 //! worker is never sent for their size, and those it holds cut to
-//! nothing from the very copy this end holds.
+//! nothing from the very copy this end holds; and which of the
+//! files a worker lacks no carry sends it, so a wait counts none of
+//! them.
 
 use std::collections::BTreeMap;
 use std::io;
 
 use serde::Serialize;
 
-use super::super::exchange::Places;
+use super::super::exchange::{Carries, Places, spent_for_worker};
 use super::super::settle::State;
-use super::{Counted, MOST_NAMED, lacking, unspent};
+use super::{Counted, MOST_NAMED, lacking};
 
 /// The files of a quest that a worker cut to nothing from
 /// the very copy this end holds: its own writer emptied each, and
@@ -22,6 +24,24 @@ pub struct Cut {
     /// How many there are, where any.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cut_there_in_all: Option<usize>,
+}
+
+/// `lacks`, the files of `quest` that `to`, a worker, lacks, without
+/// those it is not sent as ones of a carry that neither goes to it
+/// nor started on it ([`spent_for_worker`]), judged by the
+/// quest's ledger
+/// as it stands, as the link judges them. Those it lacks are neither
+/// waited for nor counted, nor named as withheld, which says a
+/// file's size; one it holds is counted as any it holds.
+fn unspent(places: &Places, quest: &str, to: &str, lacks: Vec<String>) -> io::Result<Vec<String>> {
+    // Looked at, not held: this changes nothing, and a wait looks
+    // four times a second.
+    let ledger = places.ledgers().look(quest)?;
+    let shared = places.quest(quest, &ledger);
+    let mut carries = Carries::default();
+    let spent = |key: &String| spent_for_worker(&shared, &ledger, key, to, &mut carries);
+    let mut spent = spent;
+    Ok(lacks.into_iter().filter(|key| !spent(key)).collect())
 }
 
 /// `lacks`, the files of `quest` that `to` lacks by what it said it

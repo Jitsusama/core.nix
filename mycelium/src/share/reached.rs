@@ -21,8 +21,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use super::exchange::{
-    Carries, Places, beside_carries, home_from_a_reader, is_attachment, spent_for_worker,
-    too_large_for_worker,
+    Carries, Places, beside_carries, home_from_a_reader, is_attachment, too_large_for_worker,
 };
 use super::ledger::{part::Column, shared_of, stretches::ByKey};
 use super::settle::State;
@@ -566,24 +565,6 @@ impl Seen {
             (Reason::NoLink, why)
         })
     }
-}
-
-/// `lacks`, the files of `quest` that `to`, a worker, lacks, without
-/// those it is not sent as ones of a carry that neither goes to it
-/// nor started on it ([`spent_for_worker`]), judged by the
-/// quest's ledger
-/// as it stands, as the link judges them. Those it lacks are neither
-/// waited for nor counted, nor named as withheld, which says a
-/// file's size; one it holds is counted as any it holds.
-fn unspent(places: &Places, quest: &str, to: &str, lacks: Vec<String>) -> io::Result<Vec<String>> {
-    // Looked at, not held: this changes nothing, and a wait looks
-    // four times a second.
-    let ledger = places.ledgers().look(quest)?;
-    let shared = places.quest(quest, &ledger);
-    let mut carries = Carries::default();
-    let spent = |key: &String| spent_for_worker(&shared, &ledger, key, to, &mut carries);
-    let mut spent = spent;
-    Ok(lacks.into_iter().filter(|key| !spent(key)).collect())
 }
 
 /// Why `quest` no longer crosses from `machine`, where it is shared no
