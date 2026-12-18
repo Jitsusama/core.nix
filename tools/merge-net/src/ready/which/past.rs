@@ -625,9 +625,9 @@ fn read(
         tree,
     };
     let checked = linted_here(lints, stands).then(|| runs(&merge));
-    let closed = closes(checked.as_ref(), (lints, stands), owed, tree);
-    Ok(Some(match closed {
-        Ok(closes) => Ok(format!("{terms}; {closes}")),
+    let fourth = closes(checked.as_ref(), (lints, stands), owed, tree);
+    Ok(Some(match fourth {
+        Ok(passed) => Ok(format!("{terms}; {passed}")),
         Err(failed) => Err(format!("{terms}; {failed}")),
     }))
 }
