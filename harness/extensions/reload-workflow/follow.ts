@@ -135,6 +135,7 @@ import { canonical } from "./lifecycle.ts";
 import { installedRoots } from "./roots.ts";
 import { overGrowth, overLinks, startOver } from "./start-over.ts";
 import { COMMAND, RELOAD_ARG } from "./transitions.ts";
+import { behindFirst, MOVE_TAKEN_AS_ASKED, MOVE_TOOK_HOSTS } from "./waits.ts";
 
 /**
  * How often a reload that is waiting on an install looks again, and how
@@ -158,12 +159,6 @@ export const WAITING_ENTRY = "reload-waiting";
  */
 export const RESTS =
 	"it has made no run since it last reloaded, so it takes what its install has now once that has been laid an hour, or as its next run ends";
-
-/** Its reason for a move taken while git was asked what came in. */
-export const MOVE_TAKEN_AS_ASKED = "a move waits, taken as git was asked";
-
-/** Why the follower left a host's reload, which a move taken as the run ended held off. */
-export const MOVE_TOOK_HOSTS = "a move waits, taken as the run ended";
 
 /**
  * The session's one follower, so a reload replaces it rather than adding
@@ -421,7 +416,7 @@ export async function follow(
 			if (inHost && hostedReloadAsker(ctx) !== undefined) return;
 			// The turn comes before git is asked, so a session that waits
 			// for one forks nothing each time it looks.
-			if (!turnTaken()) return;
+			if (waitsOnFirst() || !turnTaken()) return;
 			// Kept only by a reload or a start that was truly handed on.
 			let handed = false;
 			try {
@@ -595,6 +590,8 @@ export async function follow(
 		return named ? { ...loaded, install: loaded.root } : loaded;
 	};
 
+	// One session takes a version first; the rest wait on its coming back.
+	const waitsOnFirst = behindFirst(holder, () => roots, sayWhy);
 	// Its own reload, handed on and never run, is asked again (held.ts).
 	const letGoIfHeld = lettingGoOfHeld(pi);
 	// Its start through its holder, where a reload would not do; held

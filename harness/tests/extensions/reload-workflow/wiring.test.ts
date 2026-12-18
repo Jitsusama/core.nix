@@ -401,9 +401,9 @@ describe("the agent asking for a reload", LANDS, () => {
 		await now.fire("agent_settled");
 		await command;
 		expect(reloaded, "the reload goes ahead once the run settles").toBe(true);
-		expect(now.entries).toMatchObject([
-			{ type: "reload-waited-for-run", data: { times: expect.any(Number) } },
-		]);
+		expect(now.entries.map((entry) => entry.type)).toEqual(
+			["reload-waited-for-run", "reload-going"], // waited, then said it goes
+		);
 	}, 10_000);
 
 	it("is called off while a carry of the session's work is under way, and goes once it lets go", async () => {

@@ -22,6 +22,7 @@ import type {
 	ReloadLanded,
 	ReloadRequest,
 } from "../../lib/internal/reload/slot.ts";
+import { behindTheFirst, NOTHING_STARTED, saysItGoes } from "./says-first.ts";
 
 /** A conversation's reload, between its asking and its landing. */
 interface HostedReload {
@@ -100,6 +101,10 @@ export function settleHostedReload(
  * that fails is told to it through `toAgent` as well. The follower's
  * own yields to a move waiting once the run ends; a failure it waits
  * out (`waitedOut`, given why) is said only in its log, by the follower.
+ * Before the host is asked the conversation says that it goes and how
+ * it comes back, and what the host then answers is kept in its record
+ * (says-first.ts); the follower's own is left where another session
+ * went first onto what its install has now and has not come back.
  */
 export function reloadThroughHost(
 	ctx: ExtensionContext,
@@ -109,6 +114,9 @@ export function reloadThroughHost(
 ): Promise<boolean> {
 	const host = hosted();
 	if (!host?.reload) return Promise.resolve(false);
+	if (request.by === "self" && behindTheFirst(ctx)) {
+		return Promise.resolve(false);
+	}
 	const slot = state(ctx);
 	slot.request = undefined;
 	slot.landing = request;
@@ -116,11 +124,19 @@ export function reloadThroughHost(
 		reason: request.reason,
 		...(request.by === "self" ? { yieldsToMove: true } : {}),
 	};
+	const trail = saysItGoes(ctx, request);
+	trail.step("its host was asked to reload it");
 	return host.reload(sessionKeyOf(ctx), asked).then(
-		() => true,
+		() => {
+			// The runtime the reload started takes the landing as it starts.
+			if (slot.landing === undefined) trail.landed();
+			else trail.failed(NOTHING_STARTED, NO_LANDING_TAKEN);
+			return true;
+		},
 		(error: unknown) => {
 			slot.landing = undefined;
 			const why = error instanceof Error ? error.message : String(error);
+			trail.failed("its host could not reload it", why);
 			if (waitedOut?.(why) === true) return false;
 			const said = `Nothing was reloaded: the host could not reload this conversation: ${why}.`;
 			say(ctx, said);
@@ -129,6 +145,10 @@ export function reloadThroughHost(
 		},
 	);
 }
+
+/** Why a reload its host made is read as failed: nothing took its landing. */
+const NO_LANDING_TAKEN =
+	"its host reloaded it, and the code it loaded took no landing to say";
 
 /**
  * Who asked for this conversation's reload, waiting for its run to end

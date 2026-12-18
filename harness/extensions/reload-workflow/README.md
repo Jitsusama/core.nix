@@ -104,6 +104,49 @@ loads the install and the install is `main`.
     turn says what was asked, which code now runs, from where and at
     which commit, and the agent carries on. Away mode keeps going
     through it.
+- **A reload says first that it goes, and how the session comes
+  back.** A reload ends the runtime that asked for it before the
+  next is loaded, and pi draws a load that failed in the window
+  alone, its reload returning as if it had gone: the runtime that
+  asked has no log and no screen left, and with nothing written
+  ahead such a reload leaves no entry, no file and no word to its
+  model.
+  Before pi's reload is called, on each road a session nothing
+  holds takes (the tool, `/harness reload`, its follower's own, a
+  host's reload of one conversation), the session now writes a
+  `reload-going` entry in its log and a record of its own,
+  `going/<session>.jsonl` in this extension's state folder
+  (`says-first.ts`, `lib/internal/reload/way-back.ts`): that it
+  reloads, who asked and why, the folder its code was loaded from,
+  what it loads, how it comes back as the same session, and the way
+  to bring it back by hand (pi's own `/reload` in its window, else
+  `pi --session <id>` in its folder; in a host, `/harness reload`
+  again). A reload somebody asked for draws the same in its window;
+  one the session began itself draws nothing new, as its landing
+  draws nothing.
+  - Each step is added to the record as it is taken, by the file
+    system alone, which a stale runtime can still use: pi's
+    settings pointed at the tree, pi's reload called, pi's reload
+    returned, the settings put back, and then that it landed, or
+    that no runtime of this harness started, with what pi's reload
+    threw where it threw. The record is kept until the session's
+    next reload replaces it.
+  - The next runtime to start on the session, by pi's own
+    `/reload` or in a new pi, that finds the record neither landed
+    nor said tells its session once, shown and starting no turn
+    (`reload-not-landed`): when the reload began, from what onto
+    what, each step with its time, the step nothing was written
+    after, what runs now and where the record is. The runtime a
+    reload is itself starting says nothing of it.
+  - Not held: a room's seat, which its node starts again and whose
+    start the node and `reload-came-up` speak for; a rollover and
+    an ask to begin again, which end no process of a session
+    nothing holds; and a host's own restart, which its host says.
+    Known wrongs: a session whose reload failed in place says
+    nothing until something starts a runtime on it, since nothing
+    of its own is left to speak; no test loads a real pi whose
+    reload fails; and a reload pi's own `/reload` made writes no
+    record.
 - **Every reload says what loaded.** pi's own `/reload` leaves the
   model a hidden note saying which code now runs, so the agent knows
   the code changed under it. Nothing is shown to the person, who did
@@ -136,6 +179,28 @@ loads the install and the install is `main`.
     (a start through its holder keeps it into the new process),
     or two minutes after it was taken. A reload somebody asked for
     takes no turn.
+    A turn lapses whether or not its holder's reload landed, so a
+    version that loads in no session was taken by each in its turn,
+    two minutes apart. So one session takes a version first
+    (`lib/internal/reload/first-back.ts`, `waits.ts`): the first to
+    call pi's reload onto what the install has now says so in a file
+    the machine's sessions share, and says again once its new
+    runtime has started or its reload has failed. A session that
+    finds another went first and has not come back waits, asking
+    again at each look, two minutes at most from when that one went.
+    Past that, or where the first said it failed, it keeps the code
+    it runs until the first comes back late, as it may by going
+    again, or its install has another version, and says why once in a `reload-waiting` entry
+    naming the first; its presence says `cannot`. A hosted
+    conversation goes by the same file. Not held: a reload somebody
+    asked for, which is theirs to judge. Known wrongs: a first
+    whose window was closed as it reloaded reads as one that did
+    not come back, so the machine's other sessions keep their code
+    until the next version; a session that comes up on the version
+    some other way, as a pi started on it, lifts nothing; and a
+    hosted conversation says it goes first as it asks its host,
+    which then waits out a run begun meanwhile, so the rest may
+    read it as not come back until it has.
     Background work is no reason to wait: it keeps running
     through a reload, and their results arrive in the reloaded
     session (see [job-workflow](../job-workflow/#through-a-reload)).
@@ -864,6 +929,10 @@ asks the host to reload it between its runs, spread by its id as
 plain pi's sessions are, with or without a screen attached. Its new
 runtime says "Reloaded between runs, because the install moved". A
 reload the host fails is said once and tried again ten minutes later.
+Before its host is asked the conversation says that it goes, as
+plain pi's does, and what the host answers ends its record: that it
+landed where the new runtime took the landing, and otherwise why the
+host could not, or that the code it loaded took none.
 The host's own code and pi's runtime move only when the host restarts.
 Each conversation's load still writes
 `loaded/<pid>`, so pi-packages keeps the version the host runs, but
