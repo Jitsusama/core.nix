@@ -313,7 +313,7 @@ describe("reading worktree state from a real repository", () => {
 	});
 
 	// 11-10: 265 fsmonitor daemons, 778 MiB, most started by one reclaim
-	// across World's trees, since dev sets core.fsmonitor=true and each
+	// across Wharf's trees, since dev sets core.fsmonitor=true and each
 	// status read started a daemon that never exits (2AF2DH [c9039904]).
 	it("reads each tree's status with git's fsmonitor daemon turned off", async () => {
 		const { trees, statuses } = await readUnderFsmonitor();
@@ -409,7 +409,7 @@ describe("reading worktree state from a real repository", () => {
 	});
 
 	it("passes over a bare repository's own record, and reads its trees", async () => {
-		// As World is laid out: a bare common dir with linked worktrees.
+		// As Wharf is laid out: a bare common dir with linked worktrees.
 		// The bare one has no work tree to ask the status of, and asking
 		// refused the whole survey.
 		const { local } = await repoWithRemote();
@@ -502,7 +502,7 @@ describe("the check the fsmonitor cases judge git's commands by", () => {
 	});
 });
 
-// What each question costs on World, where tidy ran past 600 s on
+// What each question costs on Wharf, where tidy ran past 600 s on
 // 10 November: 1,866 branches, 253 trees, 102 of them detached. Asking
 // git how far each branch is from its upstream took 476 s there, and
 // asking per detached tree whether a ref holds its commit took 14 s to

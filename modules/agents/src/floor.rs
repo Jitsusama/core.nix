@@ -373,6 +373,10 @@ impl Floor {
 }
 
 #[cfg(test)]
+#[path = "floor_watched_tests.rs"]
+mod watched_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -465,70 +469,6 @@ mod tests {
              owed, his ask with nothing owed making none, one the floor wasn't in the way \
              of made and not ahead, an ask with nothing owed past his seconds making none, \
              and the fleet's two moves after it made, the second ahead of the floor"
-        );
-    }
-
-    // The loop's one line that says a watch's telling to the floor, run
-    // against a watch: left to its own clock, the whole making was made
-    // a pace before the shut launcher was told of it.
-    #[test]
-    fn a_whole_making_owed_holds_a_paced_watch_and_runs_ahead_of_its_telling() {
-        use std::io::{BufRead, BufReader, Write};
-        use std::os::unix::net::UnixStream;
-
-        use daemon_serve::asks::Domain;
-        use daemon_serve::serve;
-        use serde_json::json;
-
-        const ROWS: Domain = Domain {
-            name: "agents",
-            kinds: &["row"],
-            sole: &[],
-            named_only: &[],
-        };
-        let folder = std::env::temp_dir().join(format!("agents-floor-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).expect("a folder for the socket");
-        let shared = Shared::new(ROWS, Box::new(|_| None));
-        let listener = serve::listen(&folder.join("agents.sock")).expect("the daemon's socket");
-        serve::accept(std::sync::Arc::clone(&shared), listener);
-        let row = |name: &str| json!({"key": "row:agents:O", "kind": "row", "row": {"name": name}});
-        shared.change(vec![row("kelp")], json!({}));
-        let mut asking = UnixStream::connect(folder.join("agents.sock")).expect("a connection");
-        let patience = Some(Duration::from_secs(5));
-        asking.set_read_timeout(patience).expect("a patience");
-        let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
-        let watch = json!({"id": "rows", "ask": "watch", "kind": "row", "place": "agents",
-            "every": 10_000});
-        writeln!(asking, "{watch}").expect("the watch is asked");
-        let mut line = String::new();
-        reading.read_line(&mut line).expect("its first answer");
-        let ago = |ms: u64| Instant::now().checked_sub(Duration::from_millis(ms));
-        let mut floor = Floor::default();
-        let mut made = |moved: Moved, at: Option<Instant>| {
-            let at = at.expect("a clock that has run a minute");
-            let made = floor.paced_by(&shared).makes(moved, Lift::None, at);
-            made.map(|_| floor.whole())
-        };
-        // The first making; a step nine and a half seconds ago, owed a
-        // whole one since; and a turn now, with half a second left.
-        let turns = [
-            made(Moved::Doing, ago(30_000)),
-            made(Moved::Doing, ago(9_500)),
-            made(Moved::Nothing, ago(0)),
-        ];
-        let asked = Instant::now();
-        shared.mend(vec![row("wrack")], &[], json!({}));
-        line.clear();
-        let told = reading.read_line(&mut line).is_ok_and(|read| read > 0);
-        let _ = std::fs::remove_dir_all(&folder);
-        assert_eq!(
-            (turns, told && line.contains("wrack")),
-            ([Some(true), Some(false), Some(true)], true),
-            "whole first, the step light, and the whole making owed since made as \
-             the watch's hold from then nears its end; and the row it made is told \
-             as that hold ends, {:?} on, not a pace after: {line}",
-            asked.elapsed()
         );
     }
 

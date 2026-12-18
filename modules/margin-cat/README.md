@@ -130,7 +130,12 @@ its run with no drawing held and eases out of the ten it flew at,
 eight pixels the first frames and on down through its bolt's six, no
 frame faster than the one before (`Trots.alit`; E6N55C, 2026-12-18:
 "ease 10, 8, 6 and on down to his halt"); going out it's at its bolt
-by her top's end (`Trots.banded`) and pushes off into the ten. Either
+by her top's end (`Trots.banded`) and pushes off into the ten. Landed
+from any jump its legs turn as it eases: its gather for a drawing's
+hold, then its gallop's four in turn, three frames or four each, up to
+the next push of the gallop its strides count back from its stop
+(`Trots.strode`; until 2026-12-18 it held the gather until that push,
+eleven frames over 60 pixels, a slide on one pose). Either
 side of the air no drawing is shown under three frames: one it would
 be in for less is its neighbour's (`Trots.launched`). A side with
 ground all the way is taken before a bound, and no
@@ -549,7 +554,11 @@ tile it's drawn on is no longer hers (`astray`, through `scouts`),
 and judges nothing until they're heard:
 
 - Another top under the row at its level is its own, and the puppy's
-  way is found from it. She fallen or ridden to a seat on another
+  way is found from it; under all of the row but half the puppy's
+  square at an end is under it (`Grounds.SHORT`). At a quarter of his
+  square the row fell alone from beside her, she up on that top yet
+  at her play and nine pixels of the puppy past its end (a real niri,
+  2026-12-18; E6N55C: "a fall is only for ground truly gone"). She fallen or ridden to a seat on another
   level with no way said, that seat is her seat to be
   (`Grounds.leaves`), so it goes after her by the edge or the tops.
 - While she's there with no seat said, sat or on a wander along her

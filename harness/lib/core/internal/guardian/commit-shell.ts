@@ -74,6 +74,14 @@ export function findGitCommand(
 	});
 }
 
+/**
+ * The word naming a git command's subcommand, past its global
+ * options, or nothing where it is no git command or names none.
+ */
+export function gitSubcommandWord(command: SimpleCommand): Word | undefined {
+	return command.argv[gitSubcommandIndex(command.argv)];
+}
+
 /** Whether a bash command contains a git commit, global options aside. */
 export function isGitCommitCommand(command: string): boolean {
 	return findGitCommand(tokenize(command), "commit") !== undefined;

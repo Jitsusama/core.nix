@@ -5,9 +5,19 @@
  * the damage shows up later in the developer's own tooling.
  */
 
-import { tmpdir } from "node:os";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { secretStore } from "../../lib/core/internal/keyring/secrets.ts";
+import { namedRepositoryHomes } from "../../lib/internal/fence/fence-repository-homes.ts";
 import {
 	cacheDir,
 	dataDir,
@@ -37,6 +47,57 @@ describe("the test suite's XDG sandbox", () => {
 				`${path} lies under the temporary directory, ${tmpdir()}`,
 			).toBe(true);
 		}
+	});
+
+	it("gives a test a home folder in the run's temporary folder, never the account's own", () => {
+		// What reads its place from the home folder alone, as the fence
+		// reads the person's settings and pi's record of each repository
+		// home they name, follows no XDG variable: a test that named no
+		// home of its own read and wrote the account's.
+		expect(homedir(), "not the account's own").not.toBe(userInfo().homedir);
+		expect(
+			homedir().startsWith(tmpdir()),
+			`${homedir()} lies under the temporary directory, ${tmpdir()}`,
+		).toBe(true);
+	});
+
+	it("keeps the machine's record of its named repository homes out of reach", () => {
+		// A test run from a hypha's tree, cut under its repository in a
+		// named home, read the account's settings through the git guard,
+		// refused the home for where its install lay and wrote that into
+		// the machine's record: no tree could be cut from that checkout
+		// until the record was moved aside by hand.
+		const home = homedir();
+		expect(
+			home.startsWith(tmpdir()),
+			`${home} lies under the temporary directory, ${tmpdir()}`,
+		).toBe(true);
+		const settings = join(home, ".config", "pi", "agentic-harness.pi");
+		const named = realpathSync(mkdtempSync(join(tmpdir(), "named-home-")));
+		mkdirSync(settings, { recursive: true });
+		writeFileSync(
+			join(settings, "config.json"),
+			JSON.stringify({ sections: { fence: { repositoryHomes: [named] } } }),
+		);
+
+		namedRepositoryHomes(home);
+
+		const records = join(
+			home,
+			".local",
+			"state",
+			"pi",
+			"agentic-harness.pi",
+			"fence",
+			"named-homes",
+		);
+		const written = readdirSync(records).map((file) =>
+			JSON.parse(readFileSync(join(records, file), "utf8")),
+		);
+		expect(
+			written.map((record) => record.home),
+			"the read's one record, under the test's own home",
+		).toEqual([named]);
 	});
 
 	it("keeps the machine's own jobs folder out of reach", () => {

@@ -19,6 +19,7 @@
  * the bound. One a hand wrote without who and when reads as none.
  */
 
+import { isPlainLine } from "../../plain-line.ts";
 import { scrubSecrets } from "../../secrets/secrets.ts";
 import { drawsAsNothing } from "../../unseen.ts";
 
@@ -69,9 +70,12 @@ const isControl = (point: number) =>
 
 /**
  * `said` on one line: each break and run of blanks one blank, every
- * other control character gone, nothing blank at either end.
+ * other control character gone, nothing blank at either end. A line
+ * of plain words is asked for first and answered as it came
+ * (plain-line.ts): it holds none of these.
  */
 function oneLine(said: string): string {
+	if (isPlainLine(said)) return said;
 	let line = "";
 	for (const mark of said.replace(/\s+/gu, " ")) {
 		if (!isControl(mark.codePointAt(0) ?? 0)) line += mark;

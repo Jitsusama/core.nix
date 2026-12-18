@@ -38,13 +38,22 @@ export const WORK_KINDS: readonly WorkKind[] =
 	Object.keys(KIND_ROLES).filter(isWorkKind);
 
 /**
+ * What each kind means, as it is said to whoever names one: a session
+ * starting another, and a session asked what its own work has been
+ * as its summary is written (extensions/compaction-workflow/kind.ts).
+ * The words are the ones both were measured with, so they change only
+ * with a new measure of each.
+ */
+export const KINDS_MEAN =
+	"build: Change code where what to change is known, write a plan for work to come, or review a change. study: Research whose findings must be right, got by experiment, measurement, audit or comparison, and written up. find: Find the cause of a fault, even where its fix follows, or answer a question about how the code works or what a running system is doing. lead: Lead other cells: put work or questions to several, weigh what they answer, and decide. chore: Make a settings or configuration change, read a screen or page for faults, or say in a few lines where things stand. report: Write up in full what was done or found for a reader who was not there, or find out from documentation or papers how something is done. list: Work through a long list of like items (files, changes, records), each the same way, unattended. watch: Wait on something that moves by itself (a job, a change's checks or review, a channel, other cells) and, when it moves, say so or take a small step already settled; where what follows is building or finding out, say that kind. Where a piece is of two kinds, say the one most of its steps are.";
+
+/**
  * What the starting tool says of the kinds. The words are the ones a
  * trial of starts measured, so they change only with a new measure:
  * a session reading them named the kind that lands on the right model
  * in 245 starts of 276.
  */
-export const KIND_SAYS =
-	"The kind of work handed over. It chooses what the new session runs on: this machine's own table maps each kind, so name no model. build: Change code where what to change is known, write a plan for work to come, or review a change. study: Research whose findings must be right, got by experiment, measurement, audit or comparison, and written up. find: Find the cause of a fault, even where its fix follows, or answer a question about how the code works or what a running system is doing. lead: Lead other cells: put work or questions to several, weigh what they answer, and decide. chore: Make a settings or configuration change, read a screen or page for faults, or say in a few lines where things stand. report: Write up in full what was done or found for a reader who was not there, or find out from documentation or papers how something is done. list: Work through a long list of like items (files, changes, records), each the same way, unattended. watch: Wait on something that moves by itself (a job, a change's checks or review, a channel, other cells) and, when it moves, say so or take a small step already settled; where what follows is building or finding out, say that kind. Where a piece is of two kinds, say the one most of its steps are.";
+export const KIND_SAYS = `The kind of work handed over. It chooses what the new session runs on: this machine's own table maps each kind, so name no model. ${KINDS_MEAN}`;
 
 /** The role `kind` folds to. */
 export function roleOfKind(kind: WorkKind): WorkRole {

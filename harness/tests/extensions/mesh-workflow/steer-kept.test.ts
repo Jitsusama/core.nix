@@ -4,13 +4,22 @@
  * reached the session and how long between, under their own frame;
  * and to the letter what it read before where nothing was kept.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { rmSync } from "node:fs";
+import {
+	createEventBus,
+	type ExtensionAPI,
+	type ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { keptPickTold } from "../../../extensions/mesh-workflow/peer/steer-kept-told.ts";
 import {
 	answerSteered,
 	steerText,
 } from "../../../extensions/mesh-workflow/steer.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
+import { heldRowsThrough } from "../../../lib/guardian/held-through.ts";
+import { keptRowsDir } from "../../../lib/guardian/kept-rows.ts";
+import { forgetWanted, noteWanted } from "../../../lib/guardian/wanted.ts";
 import { isAutomatedText } from "../../../lib/internal/automated.ts";
 import { isPersonText } from "../../../lib/internal/session/driven.ts";
 import { LINE_ASK } from "../../../lib/internal/session/line-ask.ts";
@@ -21,6 +30,7 @@ import {
 import {
 	forgetWants,
 	sessionWants,
+	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import { isPersonsTalk, type Steer } from "../../../lib/mesh/steer.ts";
 import {
@@ -29,6 +39,7 @@ import {
 	isProgramsLineAsPerson,
 } from "../../../lib/mesh/steer-whose.ts";
 import { framedWords } from "../../../scripts/ask-session.ts";
+import { hearWants, standingWant } from "../../support/heard-wants.ts";
 
 const GIVEN = "2026-11-12T06:57:56.000Z";
 const SINCE = "2026-11-12T06:40:02.000Z";
@@ -241,5 +252,48 @@ describe("a kept pick a want took", () => {
 		expect(told({ ...pick, kept: undefined }), "no second named").toEqual([]);
 		const early = { ...pick, kept: { given: "2026-11-12T06:59:30.000Z" } };
 		expect(told(early), "handed within ten seconds").toEqual([]);
+	});
+
+	it("says nothing a second time where the take's own line said it", () => {
+		vi.useFakeTimers({ toFake: ["Date"], now: REACHED });
+		const ctx = {
+			ui: { notify: () => {} },
+			sessionManager: { getSessionId: () => "s1" },
+		} as unknown as ExtensionContext;
+		onTestFinished(() => {
+			vi.useRealTimers();
+			forgetWanted(ctx);
+			rmSync(keptRowsDir(), { recursive: true, force: true });
+		});
+		const heard = hearWants();
+		const sent: string[] = [];
+		const pi = {
+			events: createEventBus(),
+			sendMessage: (message: { content: string }) => {
+				sent.push(message.content);
+			},
+		} as unknown as ExtensionAPI;
+		// A row held for their word, in a session whose load tells a pick.
+		heldRowsThrough(pi)(ctx);
+		noteWanted(ctx, "merge:a#1", "merging a#1", Date.parse(SINCE), {
+			yes: "Merge a#1",
+			typed: false,
+		});
+		const row = standingWant(heard);
+		const yes = row.ask?.choices.find((one) => one.label === "Merge a#1");
+		const steer: Steer = {
+			...pick,
+			want: wantId(row.kind, row.since),
+			given: { value: yes?.value ?? "" },
+			...(row.ask?.raised === undefined ? {} : { raised: row.ask.raised }),
+		};
+
+		const taken = answerSteered(steer, "s1", () => {});
+		keptPickTold({ pi, ctx }, steer, taken, REACHED);
+
+		expect(taken, "the row took their yes").toBe(true);
+		expect(sent, "told once, in the line that starts the act").toEqual([
+			'The person answered the row "Held for your word: merging a#1" with "Merge a#1": that is their word for merging a#1 and for nothing else, so do it now, by the same call as before. What this session asked the person was answered just now by an answer they gave at 2026-11-12T06:57:56Z, 1 minute 37 seconds before it reached this session at 2026-11-12T06:59:33Z, to the ask it has made since 2026-11-12T06:40:02Z. It is their word of that second, for what the ask showed them then: weigh what it lets through as any yes of that age, and stop where what it acts on has moved since.',
+		]);
 	});
 });

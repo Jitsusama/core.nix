@@ -29,6 +29,20 @@
 //! other. An image is such a record, since the rules pass over its name:
 //! one of 5 MB took gitleaks 2.1 s of processor, and a run that finds
 //! nothing to read again starts no second gitleaks.
+//!
+//! A file read to its end isn't one whose every line a rule saw whole:
+//! gitleaks cuts a long file where its count of bytes falls, and finds
+//! nothing lying across the cut. So a record longer than a piece is laid
+//! out as pieces that lie over each other, a file each with a proof of
+//! its own, none long enough for gitleaks to cut (pieces.rs); what it
+//! finds is said by the record's own lines, once, and a record is read
+//! only where every piece of it is. A record of one piece, as nearly all
+//! are, is the one file it was before there were pieces, and costs a
+//! scan what it did.
+//!
+//! And nothing a record says of itself passes it: gitleaks passes any
+//! line holding the words `gitleaks:allow`, which a record's own text
+//! can hold, so it is told to read them as any other words.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
@@ -42,6 +56,10 @@ use crate::records::Record;
 use crate::run::Tools;
 use crate::scratch::Scratch;
 use crate::text;
+
+mod pieces;
+
+use pieces::pieces;
 
 /// gitleaks' own rules, less the false positives quest records carry.
 const SCAN_RULES: &[u8] = include_bytes!("../gitleaks.toml");
@@ -71,7 +89,7 @@ pub(crate) const OPENING: &[u8] = b"quest-backup: the record begins on the next 
 /// Something gitleaks found: the record it is in, by backup path, the rule
 /// that found it, and the lines of the record the finding runs over, the
 /// first of a record being 1.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Finding {
     pub path: String,
     pub rule: String,
@@ -88,15 +106,17 @@ pub struct Scan {
     pub unread: BTreeSet<String>,
 }
 
-/// A record laid out in a file for gitleaks to read.
+/// A piece of a record laid out in a file for gitleaks to read.
 struct Given {
     /// The record's backup path.
     path: String,
     file: PathBuf,
     /// How many of the file's bytes are the record's.
     length: usize,
-    /// How many lines of the run's own lie ahead of the record's first.
+    /// How many lines of the run's own lie ahead of the piece's first.
     ahead: u64,
+    /// How many of the record's lines end ahead of the piece.
+    before: u64,
     /// The line the proof is on, the file's last.
     proof: u64,
 }
@@ -122,9 +142,10 @@ pub fn scanner(tools: &Tools, build: Option<&str>) -> Option<String> {
 /// have read.
 ///
 /// They're laid out under their backup paths first, which the rules that
-/// go by a file's name read. Those gitleaks passed over there are laid
-/// out again, each under a number and behind a line of the run's own, as
-/// the bytes the first look was given.
+/// go by a file's name read, each piece of a record in a folder of its
+/// number. The records gitleaks passed over a piece of there are laid
+/// out again, each piece under a number and behind a line of the run's
+/// own, as the bytes the first look was given.
 pub fn find_secrets(tools: &Tools, records: &BTreeMap<&str, &Record>) -> Result<Scan> {
     if records.is_empty() {
         return Ok(Scan::default());
@@ -137,42 +158,66 @@ pub fn find_secrets(tools: &Tools, records: &BTreeMap<&str, &Record>) -> Result<
     let named = root.join("records");
     let mut given = BTreeMap::new();
     for (path, record) in records {
-        let laid = lay(&named.join(path), b"", &record.contents()?, path)?;
-        given.insert((*path).to_owned(), laid);
+        let record = record.contents()?;
+        let (mut before, mut counted) = (0, 0);
+        for (number, piece) in pieces(&record).into_iter().enumerate() {
+            before += lines(&record[counted..piece.start]);
+            counted = piece.start;
+            let name = format!("{number}/{path}");
+            let laid = lay(&named.join(&name), b"", &record[piece], path, before)?;
+            given.insert(name, laid);
+        }
     }
     let mut scan = look(tools, &rules, &named, &given)?;
-    if scan.unread.is_empty() {
-        return Ok(scan);
+    if !scan.unread.is_empty() {
+        let numbered = root.join("unread");
+        let mut again = BTreeMap::new();
+        let unread = given
+            .values()
+            .filter(|first| scan.unread.contains(&first.path));
+        for (number, first) in unread.enumerate() {
+            let mut piece =
+                fs::read(&first.file).doing(|| format!("reading {}", first.file.display()))?;
+            piece.truncate(first.length);
+            let name = number.to_string();
+            let laid = lay(
+                &numbered.join(&name),
+                OPENING,
+                &piece,
+                &first.path,
+                first.before,
+            )?;
+            again.insert(name, laid);
+        }
+        let second = look(tools, &rules, &numbered, &again)?;
+        scan.found.extend(second.found);
+        scan.unread = second.unread;
     }
-    let numbered = root.join("unread");
-    let mut again = BTreeMap::new();
-    for (number, path) in scan.unread.iter().enumerate() {
-        let first = &given[path];
-        let mut record =
-            fs::read(&first.file).doing(|| format!("reading {}", first.file.display()))?;
-        record.truncate(first.length);
-        let name = number.to_string();
-        let laid = lay(&numbered.join(&name), OPENING, &record, path)?;
-        again.insert(name, laid);
-    }
-    let second = look(tools, &rules, &numbered, &again)?;
-    scan.found.extend(second.found);
-    scan.unread = second.unread;
+    // What two pieces hold is found in both, and what the first look
+    // found the second finds again.
+    scan.found.sort();
+    scan.found.dedup();
     Ok(scan)
 }
 
-/// Lay a record out in a file for gitleaks to read: what opens it, the
-/// record, and the line that proves it read.
+/// How many lines a text ends.
+fn lines(text: &[u8]) -> u64 {
+    text.iter().map(|byte| u64::from(*byte == b'\n')).sum()
+}
+
+/// Lay a piece of a record out in a file for gitleaks to read: what
+/// opens it, the piece, and the line that proves it read. `before` is
+/// how many of the record's lines end ahead of the piece.
 ///
 /// A blank line comes before the proof, since gitleaks reads a file a
 /// piece at a time and ends a piece at a blank line where one is near: a
 /// proof straight after a record's last line was cut in two, and not
 /// found, in 14 of 144 files whose length put a piece's end in it.
-fn lay(file: &Path, opening: &[u8], record: &[u8], path: &str) -> Result<Given> {
+fn lay(file: &Path, opening: &[u8], record: &[u8], path: &str, before: u64) -> Result<Given> {
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent).doing(|| format!("making {}", parent.display()))?;
     }
-    // The record's length after the rule's name, for the rule to match:
+    // The piece's length after the rule's name, for the rule to match:
     // the source holds no line that reads as a proof.
     let ending = format!("\n\n-- {PROOF_RULE} {:016x}\n", record.len());
     fs::File::create(file)
@@ -182,22 +227,22 @@ fn lay(file: &Path, opening: &[u8], record: &[u8], path: &str) -> Result<Given> 
             laid.write_all(ending.as_bytes())
         })
         .doing(|| format!("writing {}", file.display()))?;
-    let lines = |text: &[u8]| -> u64 { text.iter().map(|byte| u64::from(*byte == b'\n')).sum() };
     let ahead = lines(opening);
     Ok(Given {
         path: path.to_owned(),
         file: file.to_owned(),
         length: record.len(),
         ahead,
+        before,
         proof: ahead
             .saturating_add(lines(record))
             .saturating_add(lines(ending.as_bytes())),
     })
 }
 
-/// What gitleaks finds in a folder of records laid out for it, each by
-/// its name under the folder, and the records it isn't proven to have
-/// read.
+/// What gitleaks finds in a folder of records' pieces laid out for it,
+/// each by its name under the folder, and the records it isn't proven to
+/// have read.
 fn look(
     tools: &Tools,
     rules: &Path,
@@ -218,6 +263,8 @@ fn look(
         .arg(rules)
         .args([
             "--no-banner",
+            // A record's own words pass none of its lines.
+            "--ignore-gitleaks-allow",
             "--redact",
             "--log-level",
             "error",
@@ -231,10 +278,10 @@ fn look(
     said_of(given, findings(&report, folder)?)
 }
 
-/// What gitleaks said of the records laid out for it, given what it
-/// found in their files: its findings by the records' own paths and
-/// lines, and unread, each record whose proof it didn't find on the
-/// proof's line.
+/// What gitleaks said of the records whose pieces were laid out for it,
+/// given what it found in their files: its findings by the records' own
+/// paths and lines, and unread, each record with a piece whose proof it
+/// didn't find on the proof's line.
 ///
 /// A line elsewhere that reads as a proof is a record quoting one, and no
 /// secret: it is neither a finding nor a proof.
@@ -242,7 +289,7 @@ fn said_of(given: &BTreeMap<String, Given>, found: Vec<Finding>) -> Result<Scan>
     let mut scan = Scan::default();
     let mut read = BTreeSet::new();
     for finding in found {
-        let Some(given) = given.get(&finding.path) else {
+        let Some((name, given)) = given.get_key_value(&finding.path) else {
             let found = &finding.path;
             return Err(Error::Unexpected(format!(
                 "gitleaks found {found}, which it wasn't given"
@@ -250,21 +297,25 @@ fn said_of(given: &BTreeMap<String, Given>, found: Vec<Finding>) -> Result<Scan>
         };
         if finding.rule == PROOF_RULE {
             if finding.first_line == given.proof && finding.last_line == given.proof {
-                read.insert(given.path.as_str());
+                read.insert(name.as_str());
             }
             continue;
         }
+        let of_the_record = |line: u64| {
+            line.saturating_sub(given.ahead)
+                .saturating_add(given.before)
+        };
         scan.found.push(Finding {
             path: given.path.clone(),
-            first_line: finding.first_line.saturating_sub(given.ahead),
-            last_line: finding.last_line.saturating_sub(given.ahead),
+            first_line: of_the_record(finding.first_line),
+            last_line: of_the_record(finding.last_line),
             ..finding
         });
     }
     scan.unread = given
-        .values()
-        .filter(|given| !read.contains(given.path.as_str()))
-        .map(|given| given.path.clone())
+        .iter()
+        .filter(|(name, _)| !read.contains(name.as_str()))
+        .map(|(_, given)| given.path.clone())
         .collect();
     Ok(scan)
 }
@@ -322,6 +373,9 @@ pub fn read_cleared(path: Option<&Path>) -> Result<HashSet<(String, String)>> {
 }
 
 #[cfg(test)]
+mod whole_tests;
+
+#[cfg(test)]
 mod tests {
     use std::collections::{BTreeMap, BTreeSet};
     use std::path::PathBuf;
@@ -336,14 +390,21 @@ mod tests {
     /// A record laid out under this name, a line of the run's own ahead
     /// of it, with its proof on line 9.
     fn given(name: &str) -> BTreeMap<String, Given> {
-        let laid = Given {
-            path: format!("quests/{name}"),
-            file: PathBuf::from(name),
+        BTreeMap::from([(name.to_owned(), piece(name, 0))])
+    }
+
+    /// A piece of the record of this name, this many of the record's
+    /// lines ahead of it and a line of the run's own, with its proof on
+    /// line 9 of its file.
+    fn piece(record: &str, before: u64) -> Given {
+        Given {
+            path: format!("quests/{record}"),
+            file: PathBuf::from(record),
             length: 0,
             ahead: 1,
+            before,
             proof: 9,
-        };
-        BTreeMap::from([(name.to_owned(), laid)])
+        }
     }
 
     /// Something gitleaks found in the file of this name.
@@ -398,6 +459,37 @@ mod tests {
             said_of(&given("0"), vec![finding("1", "a-rule", 1, 1)]).is_err(),
             "a finding in a file the scan wasn't given"
         );
+    }
+
+    #[test]
+    fn test_a_record_of_several_pieces_is_read_only_where_each_is_and_keeps_its_own_lines() {
+        let pieces = BTreeMap::from([
+            ("0".to_owned(), piece("a", 0)),
+            ("1".to_owned(), piece("a", 40)),
+        ]);
+        let proof = |name: &str| finding(name, PROOF_RULE, 9, 9);
+
+        let half = said_of(&pieces, vec![proof("1"), finding("1", "a-rule", 4, 6)]).unwrap();
+        let whole = said_of(&pieces, vec![proof("0"), proof("1")]).unwrap();
+
+        assert_eq!(half.unread, BTreeSet::from(["quests/a".to_owned()]));
+        // A line less for the run's own, and forty more for the record's
+        // lines ahead of the piece.
+        assert_eq!(half.found, [finding("quests/a", "a-rule", 43, 45)]);
+        assert_eq!(whole, Scan::default());
+    }
+
+    #[test]
+    fn test_a_piece_laid_out_is_a_file_gitleaks_takes_in_one_read() {
+        let scratch = crate::scratch::Scratch::new().unwrap();
+        let file = scratch.path().join("piece");
+        let longest = vec![b'x'; super::pieces::PIECE];
+
+        super::lay(&file, super::OPENING, &longest, "a/record.md", 0).unwrap();
+
+        // gitleaks 8.30.1 reads 100,000 bytes of a file at once.
+        let laid = std::fs::metadata(&file).unwrap().len();
+        assert!(laid <= 100_000, "{laid} bytes");
     }
 
     /// What a scan says of one record holding this text.

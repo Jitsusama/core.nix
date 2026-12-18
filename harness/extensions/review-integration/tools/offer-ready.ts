@@ -63,6 +63,9 @@ export async function setReady(
 	{ bound, change, authoring, params, own, caution }: Readying,
 ): Promise<Answer> {
 	const wanted = params.action === "unready";
+	// Asked first, ahead of the why said on the change and the approval.
+	const refused = await authoring.setDraftRefused?.(change, wanted);
+	if (refused !== undefined) return refuse(refused);
 	const sized = wanted
 		? undefined
 		: await readySize(() => bound.diffModel(), whyKeptOn(bound, change));

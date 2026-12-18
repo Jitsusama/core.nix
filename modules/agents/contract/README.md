@@ -214,6 +214,15 @@ AI Spend is spend-watch's place of that name and Landed is the daemon's `landed`
 records, both as they are; the top's rows for them are served here and
 step in to those places.
 
+A `landed` record says `quiet: true` where its line asks, its kind keeps
+it to Landed: its line asks him to try something, and its session said
+the landing is of kind none, or said no kind after the daemon first
+read that as none. Such a landing has no `try` record, so it never
+waits in To Try; one that says no `quiet` and asks him to try waits
+there once what runs here carries it. The shell reads `quiet` nowhere:
+it says why a landing that asks is not in To Try, for whoever reads
+the record.
+
 ## Rules Every Place Keeps
 
 - **Bounded.** No list holds more than 50 rows, and a page holds its parts
@@ -1009,7 +1018,8 @@ On a cell's page as the daemon makes it today:
   not in capitals. Where the cell
   answered his newest talk to it the drawer leads with You Asked and Its
   Answer, read or not, and while he hasn't read it names the talk as
-  `reads`: a stay on the drawer reads it, said by the ask the shell
+  `reads`: no stay on the drawer reads it, only a key of his, his Go To
+  the cell or his Talk showing the answer, said by the ask the shell
   sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
   writes that one as `drawer:cell:KELP01`. While a talk of his is still
   on its way it leads with You Asked and How It Went instead, the stage

@@ -19,7 +19,9 @@ cell where it stands, what holds it or what it is for
 (`asks-of-cells.ts`), the count of a day of the machine's own pains
 (`own-pain.ts`), the count of the starts a machine's sessions
 asked for and whether each came up, for each harness laid
-(`restarts-came-up.ts`), the host rollout tools, the work-tree sweep a timer runs
+(`restarts-came-up.ts`), the pass that keeps the compiled code pis
+share in the temporary folder bounded, which a session starts as a run
+of its ends (`age-temp-code.ts`), the host rollout tools, the work-tree sweep a timer runs
 outside the hosts, the readers a mycelium node runs for an ask it was
 sent, the word a desk's shell runs at a press to say the person is
 back, the void's door the launcher's agents daemon runs on each line

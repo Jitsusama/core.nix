@@ -12,7 +12,10 @@
  *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path>]
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
+ *   node scripts/pi-carry.ts trees-ahead <quest> --session <id> --from <machine>
  *   node scripts/pi-carry.ts left [--session <id>]
+ *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine> | --from <machine>
+ *       (a scratch sent ahead of any carry: lib/internal/carry/scratch-ahead-asked.ts)
  *
  * The first, run on the machine the quest leaves once its steered
  * sessions have carried their own, carries the rest into the quest's
@@ -78,6 +81,10 @@
  * worktree its done file names that holds only what went
  * (lib/internal/carry/settle.ts), or the one `--tree` names, as its
  * session asks from where it landed, ending with `{"kind": "settled"}`.
+ * Asked of the whole carry, it then writes this machine's record of
+ * how the session left and says it in one line more,
+ * `{"kind": "record", "whole"}` with what it `lacks` where it isn't
+ * whole elsewhere (lib/internal/carry/settle-recorded.ts).
  * It exits 1, letting none go, when any holds work the carry lacks or
  * something live here stands in one, or a pi runs the session here
  * again (KP0L6A [e034b3f1], [893e1f9f]).
@@ -173,9 +180,10 @@ import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
 import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
+import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
-import { settledHere } from "../lib/internal/carry/settle-here.ts";
+import { settledRecorded } from "../lib/internal/carry/settle-recorded.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
@@ -183,6 +191,7 @@ import {
 	type Timed,
 	withLoaded,
 } from "../lib/internal/carry/timings.ts";
+import { treesAheadAsked } from "../lib/internal/carry/trees-ahead-asked.ts";
 import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
 import {
 	everyRealmsDir,
@@ -240,6 +249,9 @@ const asked = (() => {
 				tree: { type: "string" },
 				by: { type: "string" },
 				why: { type: "string" },
+				landed: { type: "string" },
+				whole: { type: "boolean" },
+				dropped: { type: "boolean" },
 				say: { type: "string", multiple: true },
 			},
 		});
@@ -247,7 +259,7 @@ const asked = (() => {
 		return refuse(messageOf(error));
 	}
 })();
-const { say: saying, ...values } = asked.values;
+const { say: saying, whole: wholePass, dropped, ...values } = asked.values;
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",
@@ -255,6 +267,7 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 }
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
+await aheadAsked(positionals, values, { whole: wholePass, dropped });
 if (positionals[0] === "takes") {
 	const more = Object.values(values).some((word) => word !== undefined);
 	if (positionals.length > 1 || more) refuse("Say it alone: pi-carry takes.");
@@ -270,6 +283,7 @@ if (positionals[0] === "lays") {
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);
+await treesAheadAsked(positionals, values);
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
@@ -334,7 +348,7 @@ if (settling) {
 	}
 	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
 	const lane = laneAtSettle();
-	process.exit(await settledHere({ ...asked, lane, self: process.pid }));
+	process.exit(await settledRecorded({ ...asked, lane, self: process.pid }));
 }
 
 if (arriving) {

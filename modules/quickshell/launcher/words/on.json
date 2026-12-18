@@ -449,6 +449,7 @@
         "backUnreadDone": "what it asked when you said done can't be read",
         "backUnreadPutOff": "what it asked when you put it off can't be read",
         "backTurned": "its session turned your done back",
+        "backTurnedChanged": "its session turned your done back, and {changed} changed since you said done",
         "doneKept": "a done is kept and sent once its session is back in reach",
         "doneOwed": "kept, its session is out of reach",
         "doneHanded": "handed to its session, which has said nothing of it",

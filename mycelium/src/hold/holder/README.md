@@ -6,6 +6,11 @@ The parts of `../holder.rs` kept apart from it:
   the start: a start that resumes a session and that nobody is sure
   to watch is told so, in the word pi reads, by what woke it or else
   by who began its hold, and every other start is never told so.
+- `falls_back.rs`: what a holder does when a start of its parked
+  program fails: it keeps what it tried, the program and never the
+  words, and where the command that failed was named for it, starts
+  the command its record held before, where that names the same
+  session, parking only where that fails too.
 - `proxy.rs`: where the agents' proxy's socket is, the one agent a
   held program may sign with: in the runtime folder the person's
   environment names, else the holder's own.

@@ -59,6 +59,7 @@
 
 import { readsNoAnswer } from "./address.ts";
 import { groupNamed } from "./group.ts";
+import { shortOf } from "./hearers.ts";
 import type { Message } from "./message.ts";
 import { owesAnswer } from "./owed.ts";
 
@@ -408,17 +409,12 @@ export interface Ask {
 /** A question still waiting on the cell asked, as {@link asksOf} holds it. */
 interface Asked {
 	readonly ask: Ask;
-	/** The last part of its id, which a text names it by. */
+	/** The short form of its id, which a text names it by. */
 	readonly short: string;
 	/** The first message of the thread it was asked in: itself, asked afresh. */
 	readonly thread: string;
 	/** Every address the cell asked goes by. */
 	readonly theirs: readonly string[];
-}
-
-/** The last part of a message's id, which a text names it by. */
-function shortOf(id: string): string {
-	return id.slice(id.lastIndexOf("-") + 1);
 }
 
 /**

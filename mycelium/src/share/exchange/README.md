@@ -9,7 +9,9 @@ in its own `tests`, under `tests/`, and:
   quest that doesn't say it is the realm's, asked at each look and
   again at a worker's ask for one; the line kept of them
   as the gift is made and again as the worker writes the quest's
-  README; and those of them shared for that README alone.
+  README; and those of them shared for that README alone. That a
+  README said it is the realm's is kept by its stamp between looks,
+  and it is read again where it or its folder is another.
 - `asked_given.rs`: one machine kept as given one quest on the
   asking of the machine that made this one, which asks a carry only
   to a machine it gave the quest and may ask before it says so:
@@ -76,7 +78,9 @@ in its own `tests`, under `tests/`, and:
   machines that have a folder of marks and the names in one, each
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
-  it moved.
+  it moved. A link's look is answered from what the table of what
+  moved remembers, and asks the disk of a mark only once that table
+  heard its machine's marks move.
 - `held_already.rs`: a copy the machine that made this one sends
   or names that this end holds already, as one a worker beside it
   brought first: said held as its body comes, and at the next look

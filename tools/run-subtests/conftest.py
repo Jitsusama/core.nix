@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import machines_folder
 import pytest
 from stand_ins import StandIn, Tool
 
@@ -32,9 +33,16 @@ def loaded_tool() -> Tool:
     return cast("Tool", module)
 
 
+# The longest a temporary folder may be for what a test lays in it to stay
+# short enough for the tool: a build's on Linux, /build, is, and one on a
+# Mac isn't.
+SHORT = 7
+
+
 @pytest.fixture(name="stand_in")
-def a_stand_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[StandIn]:
+def a_stand_in(tool: Tool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[StandIn]:
     """Give a check's driver and nix, as stand-ins, for one test."""
-    runtime = Path(tempfile.mkdtemp(prefix="rt."))
-    yield StandIn(tmp_path, runtime, monkeypatch)
-    shutil.rmtree(runtime)
+    within = None if len(tempfile.gettempdir()) <= SHORT else machines_folder.SHORT_TEMP
+    short = Path(tempfile.mkdtemp(prefix="r", dir=within))
+    yield StandIn(tmp_path, short, tool, monkeypatch)
+    shutil.rmtree(short)

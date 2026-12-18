@@ -15,6 +15,10 @@
 //! the inbox file's bytes whole for a steer, and of the first words
 //! a start hands its session, whole, for a start ([`WasStarted`]).
 //!
+//! One word here names no sum and keeps no mark: [`Keyed`], the
+//! portal's that the person's keys went to a cell, by which the node
+//! keeps only when it last saw them write to that cell.
+//!
 //! An ask of the wrong shape is still an ask ([`Said`]): it is
 //! refused in the words this file keeps, which the page of the
 //! protocol says too, and never in a parser's, so its asker can tell
@@ -64,6 +68,10 @@ pub const NAME: &str = "`name` is a steer's file's name as it was delivered, in 
 /// Why a `from` is refused.
 pub const FROM: &str = "`from` is the machine a steer crossed from, by its name, and this is no \
                         machine's name: say the machine at the link's other end";
+
+/// Why a `machine` is refused.
+pub const MACHINE: &str = "`machine` is the machine a cell stands on, by its name, and this is \
+                           no machine's name: say the machine the node's record of the cell names";
 
 /// Why a `surface` is refused, after the name of the machine whose
 /// node refuses it.
@@ -285,6 +293,47 @@ impl Shaped for SteerCrossed {
             surface: surface(said.get("surface"))?,
         })
     }
+}
+
+/// The portal's word to the node of the machine it runs on that a
+/// key of the person's was handed to a cell's terminal:
+/// `{"address", "machine"}`, the cell's address, of letters and
+/// digits alone, kept in capitals as an inbox is named, and the
+/// machine it stands on, each as the node's own record of the cell
+/// says it. It bears no key and no word of the person's. A key it
+/// knows none of is passed over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Keyed {
+    /// The address the cell goes by.
+    pub address: String,
+    /// The machine the cell stands on.
+    pub machine: String,
+}
+
+impl Keyed {
+    /// Why one that names less than its two words is refused.
+    pub const FIELDS: &'static str = "`Keyed` names a cell's address and the machine it stands \
+                                      on, as {\"address\", \"machine\"}, and this doesn't: say \
+                                      both";
+}
+
+impl Shaped for Keyed {
+    fn shaped(said: &Value) -> Result<Self, &'static str> {
+        let said = all_of(said, &["address", "machine"]).ok_or(Self::FIELDS)?;
+        Ok(Self {
+            address: address(&said["address"]).ok_or(ADDRESS)?,
+            machine: machine(&said["machine"]).ok_or(MACHINE)?,
+        })
+    }
+}
+
+/// What a node answers the portal's word it kept ([`Keyed`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeysKept {
+    /// The seconds its asker leaves before its next word of that
+    /// cell: the node keeps one time an address, so a word sooner
+    /// tells it nothing more.
+    pub again_s: u32,
 }
 
 /// What a node holds of a line a pi said the person typed, as it

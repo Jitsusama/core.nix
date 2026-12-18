@@ -215,7 +215,7 @@ it("sweeps in a host with a provider the sweeper outside doesn't load", async ()
 	loaded()("session_start", "a");
 	await after(FIRST_SWEEP_MS);
 
-	expect(sweptAs, "the sweeps a host with World's provider started").toEqual([
+	expect(sweptAs, "the sweeps a host with Wharf's provider started").toEqual([
 		"a",
 	]);
 });
@@ -227,7 +227,7 @@ it("sweeps in a host with a provider the sweep outside didn't judge", async () =
 	loaded()("session_start", "a");
 	await after(FIRST_SWEEP_MS);
 
-	expect(sweptAs, "the sweeps a host with World's provider started").toEqual([
+	expect(sweptAs, "the sweeps a host with Wharf's provider started").toEqual([
 		"a",
 	]);
 });

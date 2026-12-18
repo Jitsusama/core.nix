@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-use crate::qdisc::shaped_bytes;
+use crate::qdisc::shaping;
 
 /// What each class has sent, in bytes, since the shaper last put the
 /// queues on, when a total falls back to nothing. All is every shaped
@@ -28,11 +28,8 @@ pub struct Sent {
 
 /// What `tc -s -j qdisc show dev` says a link's upload sent; none where it
 /// shows no shaped queue, or a read failed.
-pub fn sent(json: &str) -> Option<Sent> {
-    let all = shaped_bytes(json)?;
-    let Ok(Value::Array(queues)) = serde_json::from_str::<Value>(json) else {
-        return None;
-    };
+pub fn in_queues(queues: &[Value]) -> Option<Sent> {
+    let all = shaping(queues)?.filter_map(|q| q["bytes"].as_u64()).sum();
     let class = |parent: &str| {
         queues
             .iter()
@@ -51,6 +48,10 @@ pub fn sent(json: &str) -> Option<Sent> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sent(json: &str) -> Option<Sent> {
+        in_queues(&serde_json::from_str::<Vec<Value>>(json).ok()?)
+    }
 
     #[test]
     fn each_lane_s_class_is_said_with_what_its_queue_sent() {

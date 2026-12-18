@@ -9,7 +9,10 @@
  * (lib/internal/quest/sessions/wrote-in-another.ts). A hypha a cell
  * asked for is held by less: by the newest line they typed in the
  * closing session only where it has no finished reply, and by a line
- * in another session's log as before. A line that
+ * in another session's log as before; its first such hold, and its
+ * first for a split its node names no cell for, is written in the
+ * hypha's Journey in the line a session's own end is counted by
+ * (lib/mesh/told-theirs.ts). A line that
  * only answered what its session asked them is no such line
  * (lib/internal/quest/sessions/only-answered.ts): each one left out
  * is written in the hypha's Journey as it closes, by its session and
@@ -19,6 +22,7 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { journeyLinesHolding } from "../../../lib/internal/quest/documents/journey.ts";
 import {
 	type LeftOut,
 	newerAsk,
@@ -31,6 +35,9 @@ import {
 } from "../../../lib/internal/quest/sessions/wrote-in-another.ts";
 import { newestLineUnanswered } from "../../../lib/internal/session/line-unanswered.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
+import { questAddress } from "../../../lib/mesh/address.ts";
+import { heldCounted } from "../../../lib/mesh/told-theirs.ts";
+import type { Whose } from "../../../lib/mesh/whose-work.ts";
 import { appendJourneyEntry, logOf } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
 import { currentSessionId } from "../verbs/shared.ts";
@@ -139,6 +146,33 @@ export function heldByUnanswered(
 		return HELD_AS_THEIRS.unanswered;
 	}
 	return heldByLine(wroteOnHypha(state, quest, session, onIt, true));
+}
+
+/**
+ * Write in the Journey of the hypha `quest`, which `state` has loaded
+ * and whose close is held, the one line the count of such holds
+ * reads, where `judged` says a cell asked for its work and it is held
+ * for the person all the same: by the newest line they typed in its
+ * session, which has no finished reply, or by a split its node names
+ * no cell for. Once a hold: nothing where its Journey holds the line
+ * already, as from an earlier call or its session's own end.
+ */
+export function journalHeld(
+	state: QuestState,
+	quest: string,
+	judged: Whose<HeldAsTheirs>,
+): void {
+	if (judged.whose !== "person" || !state.questDir) return;
+	const line = "wrote" in judged && judged.wrote === HELD_AS_THEIRS.unanswered;
+	if (!line && judged.by !== "start") return;
+	const counted = heldCounted(
+		questAddress(quest),
+		line ? "line" : "start",
+		state.questTitle ?? undefined,
+	);
+	const holds = (kept: string) => kept.includes(counted);
+	if (journeyLinesHolding(state.questDir, holds).length > 0) return;
+	appendJourneyEntry(state, counted);
 }
 
 /**

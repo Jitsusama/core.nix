@@ -90,6 +90,12 @@ function repositoryAt(remoteUrl: string): string | undefined {
 	return `${host}/${host === GITHUB.host ? path.toLowerCase() : path}`;
 }
 
+/** Whether two remotes' URLs name one repository, however each is written. */
+export function namesOneRepository(one: string, other: string): boolean {
+	const named = repositoryAt(one);
+	return named !== undefined && named === repositoryAt(other);
+}
+
 /** What stands at `path`, a link read as itself; nothing where nothing does. */
 function kindOf(path: string): "folder" | "file" | "other" | undefined {
 	try {

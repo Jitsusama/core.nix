@@ -178,7 +178,7 @@ export function doorAt(
 			});
 			return { id: message.id, short: shortId(message) };
 		},
-		whole: (short) => transport.ids().find((id) => id.endsWith(`-${short}`)),
+		whole: (short) => transport.ids().find((id) => shortId({ id }) === short),
 	};
 }
 

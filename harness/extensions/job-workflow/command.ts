@@ -4,7 +4,7 @@
  */
 
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import type { JobEntry, Jobs } from "./jobs.ts";
+import { type JobEntry, type Jobs, runningState } from "./jobs.ts";
 
 const STOP = "Stop it";
 const LEAVE = "Leave it running";
@@ -12,7 +12,9 @@ const LEAVE = "Leave it running";
 /** How one job reads in the list. */
 function describe(entry: JobEntry): string {
 	const state =
-		entry.state === "running" ? "running" : "finished, waiting to be said";
+		entry.state === "running"
+			? runningState(entry.spec)
+			: "finished, waiting to be said";
 	return `${entry.spec.kind}: ${entry.spec.label} (${state})`;
 }
 

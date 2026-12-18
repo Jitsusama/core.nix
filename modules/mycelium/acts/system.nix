@@ -267,8 +267,10 @@ in
                   line. What counts is a line this machine's own node
                   saw: one sent from a surface it proves, or one a
                   session's own pi said typed here where its commands
-                  are fenced from it. A line typed in a window joined
-                  to a session on another machine doesn't count. The
+                  are fenced from it. A key typed in a window joined
+                  to a session counts only where the program that
+                  hands it on says so to the node and the machine
+                  names that program (`provesKeys`). The
                   node holds what it saw in memory alone, so after it
                   starts again the act is refused until they next write
                   to that session. A line lets its session ask every

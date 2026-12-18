@@ -374,7 +374,7 @@ mod tests {
         let told = making.made(&Looked::new(), NOW);
         assert_eq!(keys(&told), ["row:quests:A"], "{told:?}");
         assert_eq!(
-            told.changed[0]["row"]["reads"], "Waiting on: the gate. Parts: 1.",
+            told.changed[0]["row"]["reads"], "Waiting on: the gate. Parts: 1 open.",
             "where it stands, then its parts: B is under it"
         );
         let [now, afresh] = against_afresh(&making);
@@ -395,7 +395,7 @@ mod tests {
         let told = making.made(&Looked::new(), NOW);
         assert_eq!(keys(&told), ["row:quests:A", "row:quests:B"], "{told:?}");
         assert_eq!(
-            told.changed[0]["row"]["reads"], "Parts: 1, 1 held up.",
+            told.changed[0]["row"]["reads"], "Parts: 1 open, 1 held up.",
             "A reads that the cell on its part is parked"
         );
         let [now, afresh] = against_afresh(&making);

@@ -265,6 +265,7 @@ export function createOrderStanding(host: OrderedCarryHost): OrderStanding {
 		order: (ordered, back) => take(ordered, back, undefined),
 		started: () => inner.started(),
 		turnEnded: () => inner.turnEnded(),
+		settled: () => inner.settled(),
 		neverLeft: () => inner.neverLeft(),
 		stands() {
 			const one = kept;

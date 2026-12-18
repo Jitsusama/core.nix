@@ -46,6 +46,7 @@ import { needSentOn } from "../tools/need-sent-on.ts";
 import { hasADoorToStartAt, startCellFor } from "../tools/need-start.ts";
 import { overloadPassed, strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
+import { openAddressRoad } from "./address-road.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
 import { openNeedRoad } from "./need-road.ts";
@@ -287,4 +288,5 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 		(end) => m.atLoadEnd.push(end),
 	);
 	openNeedRoad(m.pi, local);
+	openAddressRoad(m.pi, local);
 }

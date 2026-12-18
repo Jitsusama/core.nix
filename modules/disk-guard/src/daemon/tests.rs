@@ -3,7 +3,7 @@
 //! how long a failed read or a revived path waits, and what each
 //! decision aims its pass at.
 
-use super::deletes::ends_waiting;
+use super::deletes::{ends_waiting, gathered, left_some};
 use super::nix_garbage::min_free_again;
 use super::passes::pressed;
 use super::revived::{GaveUp, held_at, judged, revived_hold};
@@ -212,6 +212,53 @@ fn a_give_ups_names_end_only_with_a_try_that_judged_the_batch() {
     ];
     for why in unreached {
         assert!(!kept(why), "a try put off by {why:?} ended them");
+    }
+}
+
+#[test]
+fn every_pass_is_gathered_but_one_that_wants_room_now() {
+    // A reach, an account's ask and a clear each want room at once, and
+    // wait on the rest after the last delete alone.
+    for why in [Why::Upkeep, Why::Garbage, Why::Producers, Why::Ended] {
+        assert!(gathered(why), "a pass for {why:?} deletes within the hour");
+    }
+    for why in [Why::Reach, Why::Collect, Why::Clear] {
+        assert!(!gathered(why), "a pass for {why:?} waits out the hour");
+    }
+}
+
+#[test]
+fn a_pass_left_what_it_kept_gave_way_over_or_was_cut_before() {
+    // Only a pass that left nothing it was offered begins a healthy
+    // store's hour: what one left goes by the rest alone, as it did.
+    let kept = |deletes: Deletes| left_some(&End::Exhausted, deletes, None);
+    let none = Deletes::default();
+    assert!(!kept(none), "a pass that kept nothing left some");
+    let rested = Deletes {
+        rested: true,
+        ..none
+    };
+    assert!(kept(rested), "a batch kept for the rest wasn't left");
+    // Another process wrote Nix's database as the first batch came up
+    // and was gone by the second, which went: the first waits still.
+    let writer = Deletes {
+        writer_kept: true,
+        ..none
+    };
+    assert!(kept(writer), "a batch kept for a writer wasn't left");
+    assert!(
+        left_some(&End::Stopped, none, Some(Band::Healthy)),
+        "a pass that gave way left none of what it never judged"
+    );
+    assert!(
+        left_some(&End::Unfinished, none, None),
+        "a pass its length cut left none of what it never came to"
+    );
+    for end in [End::Reached, End::Stalled, End::Waiting] {
+        assert!(
+            !left_some(&end, none, None),
+            "a pass ended {end:?} left some"
+        );
     }
 }
 

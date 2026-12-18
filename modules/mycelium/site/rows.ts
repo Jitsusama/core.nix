@@ -263,7 +263,7 @@ function ways(found: readonly Way[], acts: readonly Act[]): string {
 }
 
 /** Who said the words a quest wrote, which marks them as its own and not the page's. */
-const QUOTED = ' data-said-by="its quest"';
+const QUOTED = ' data-said-by="its hypha"';
 
 /** A strip's bars: how wide and tall one is, the gap between two, and the most drawn. */
 const BAR = { wide: 5, gap: 2, tall: 12, most: 20 } as const;

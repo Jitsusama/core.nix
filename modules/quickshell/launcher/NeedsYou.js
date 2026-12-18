@@ -51,7 +51,9 @@ const ASKS = { title: "askTitle", steps: "askSteps", at: "askAt", deadline: "ask
 // of its ask reads otherwise than his word was given on, each by name;
 // or its session turned his done back (WaitingAfar.js's backOf), in the
 // words an ask's row says the same of an answer; that session's own why
-// is the note's to say, last (`theirWhy`).
+// is the note's to say, last (`theirWhy`). One back for both says both,
+// what changed by name: the two ring as one bell, the turning's, so the
+// note is where he reads that its ask changed too (DM2UB0's ruling).
 // Before 2026-12-17 such a row came back saying nothing of why, so it
 // read as the one he had answered (0AC8C136's ask).
 function backWhy(back, said) {
@@ -59,19 +61,20 @@ function backWhy(back, said) {
         return "";
     }
     const word = back.how === "done" ? "Done" : "PutOff";
-    if ((back.turned ?? null) !== null) {
+    const turned = (back.turned ?? null) !== null;
+    if (turned && back.changed.length === 0) {
         return said.backTurned ?? "";
     }
-    if (back.anew) {
+    if (!turned && back.anew) {
         return said[`backAnew${word}`] ?? "";
     }
-    if (back.changed.length === 0) {
+    if (!turned && back.changed.length === 0) {
         return said[`backUnread${word}`] ?? "";
     }
     const names = back.changed.map(one => said[ASKS[one]] ?? one);
     const changed = names.length === 1 ? names[0]
         : fill(said.askAnd, { all: names.slice(0, -1).join(", "), last: names[names.length - 1] });
-    return fill(said[`backChanged${word}`], { changed });
+    return fill(turned ? said.backTurnedChanged : said[`backChanged${word}`], { changed });
 }
 
 // Why the session of one back under his done turned that done back, in
