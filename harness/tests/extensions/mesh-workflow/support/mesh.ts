@@ -457,12 +457,17 @@ export function cellIn(
 	});
 }
 
-/** The fixture's quest, under 5GV2AH, with this worktree's checkout. */
-export function onQuest() {
+/**
+ * The fixture's quest, under 5GV2AH, with this worktree's checkout.
+ * Neither record names an asker, so the fixture's quest is read as
+ * 5GV2AH's work, which leads it; with `led` false no quest leads it,
+ * and it is read as the person's, as one that names nobody is.
+ */
+export function onQuest(led = true) {
 	const readme = (id: string, parent: string) =>
 		`---\nid: ${id}\nkind: quest\nparent: ${parent}\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\n---\n# ${id}\n`;
 	for (const [id, parent] of [
-		["QEST-20261021-7M6JKG", "QEST-20261021-5GV2AH"],
+		["QEST-20261021-7M6JKG", led ? "QEST-20261021-5GV2AH" : "null"],
 		["QEST-20261021-5GV2AH", "null"],
 	] as const) {
 		mkdirSync(join(fixture.paths.quests, id), { recursive: true });

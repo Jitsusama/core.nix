@@ -133,7 +133,7 @@ const quest = async (lines: string[] = ["make it so"], shown = true) => {
 };
 
 describe("who asked for a hypha, as it is made", () => {
-	it("is the person where a line of theirs stands in the session that makes it", async () => {
+	it("is the person where the run that makes it is on a line of theirs", async () => {
 		const { readme } = await quest();
 
 		expect(askerIn(readme())).toBe("person");
@@ -522,26 +522,6 @@ describe("a hypha the person asked for, closed by its own session", () => {
 			id: `${state.questId ?? ""},`,
 			reason: WHY,
 		});
-
-		expect(state.questStatus).toBe("active");
-		expect(row(), "no row was raised").toBeDefined();
-	});
-
-	it("is theirs where it says no asker and the hypha above it says the person", async () => {
-		const { state, act, plans, concludes, row } = await quest();
-		const made = succeeded(
-			await act({
-				action: "create",
-				title: "Under It",
-				parent: state.questId ?? "",
-			}),
-		);
-		const { id, path } = made.details as { id: string; path: string };
-		forgetsItsAsker(path);
-		await act({ action: "load", id });
-		await plans("- [ ] open item");
-
-		await concludes();
 
 		expect(state.questStatus).toBe("active");
 		expect(row(), "no row was raised").toBeDefined();

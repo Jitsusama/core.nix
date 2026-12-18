@@ -39,6 +39,13 @@ of every session is here.
   bar their word is held to before it lets a folder go: the system's
   own reader, sockets the tree sweep's check passes, and an end
   counted only by the rules its node noted it by.
+
+- `asker-at-birth.ts`: who a hypha says asked for it as it is made:
+  the person where the run that makes it is on a line of theirs,
+  else the hypha its session is on, whose work it then is and whose
+  session closes it on its own word; in a session on no hypha, the
+  person where a line of theirs stands in its log, else the cell
+  below.
 - `cell-asked-at-birth.ts`: the cell the first hypha a started
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;
