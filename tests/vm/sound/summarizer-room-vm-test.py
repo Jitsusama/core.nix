@@ -37,6 +37,10 @@ KEPT = 256 * MIB
 # machine.
 GROUPS = "/sys/fs/cgroup"
 FLOORED = f"{GROUPS}/kept.slice"
+# Where the kernel keeps how long the program alice has open has waited for memory, as a shell
+# on the machine reads it: the group her user manager runs what she opens in.
+ALICE = "user-$(id -u alice).slice/user@$(id -u alice).service"
+WAITED = f"{GROUPS}/user.slice/{ALICE}/app.slice/memory.pressure"
 # What the making says before each ask, its journal, and whether one runs.
 ASKS = "asks for "
 JOURNAL = "journalctl -b -q -u 'summarizer-room@*' -o cat --no-pager"
@@ -159,6 +163,8 @@ def room(machine: BaseMachine, values: dict[str, Any]) -> Room:
     """Give the machine once its socket listens and the tests' files and stand-in are made."""
     vm_helpers.pace_the_driver({})
     machine.wait_for_unit("sockets.target")
+    # Alice's user manager has started her program, so the kernel keeps a count of its waits.
+    machine.wait_until_succeeds(f"grep -q '^some ' {WAITED}", timeout=APPEARING)
     # What an ask of the tree's root gives is one kernel's answer, under the older lists.
     kernel = machine.succeed("uname -r").strip()
     assert kernel.startswith(f"{values['series']}."), (
@@ -239,6 +245,9 @@ def test_the_room_is_made_of_cache_no_floor_keeps_and_a_floors_cache_stays(room:
     assert int(weighed[1]) * MIB > inactive, (
         f"the making weighed {weighed[1]} MiB idle, no more than the inactive list's {inactive}"
     )
+    # Root's unit found alice's count in the kernel's own tree and could read it.
+    waited = re.search(r"having waited (\d+) millionths of a second for memory", room.said())
+    assert waited, f"the making didn't say how long what alice has open waited: {room.said()}"
 
 
 def test_a_round_that_asked_is_followed_by_none_for_ten_minutes(room: Room) -> None:
