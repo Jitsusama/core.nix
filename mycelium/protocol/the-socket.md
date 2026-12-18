@@ -2999,8 +2999,8 @@ is written down (`left-unwhole.jsonl`, Carrying a Quest) and stays
 counted, however old, until a settling of it says whole or a newer
 carry of its session is kept; it is left out of the count while
 its session is seen running on this machine again. The settle its
-session's machine asks reaches a carry of any age. Past 256 carries
-written down the node writes no more: one past them is counted
+session's machine asks reaches a carry of any age. The node writes
+down 256 carries at the most: one past them is counted
 only for the seven days it reads its carries for, so the count is
 the least there are. A carry ordered more than seven days ago that
 no count wrote down, as one a node from before that file carried,
@@ -3009,10 +3009,10 @@ made anew whenever what it is made from moves: a carry ordered, a
 settling kept, a session seen to leave or come back. `whole` is
 `pi-carry`'s word, made from files a session's own command can
 write, so a session can make its own carry read whole and no
-other's. It is absent from a machine only measured, from a node from before
-the key, from one that settles no carries and from one that can't
-read its carries or those lines: absent is no count of none, and
-no node writes 0 for it. A word that is no count from 0 to
+other's. It is absent from a machine only measured, from a node
+from before the key, from one that settles no carries and from one
+that can't read its carries or those lines: absent is no count of
+none, and no node writes 0 for it. A word that is no count from 0 to
 4294967295 reads as absent and costs a record only the word.
 Nothing acts on it: it stops and holds no machine.
 
