@@ -1,12 +1,13 @@
-//! What a run that builds leaves to the writers' gate (`src/left.rs`)
-//! and to the net at main (`src/left/net.rs`), through the whole
-//! program: which checks it builds and which it doesn't, what it says
-//! and names of those left, and what it asks git.
+//! What a run that builds leaves to the writers' gate (`src/left.rs`),
+//! to the net at main (`src/left/net.rs`) and to the merge's own tree
+//! (`src/left/merge.rs`), through the whole program: which checks it
+//! builds and which it doesn't, what it says and names of those left,
+//! and what it asks git.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use super::{BASE, GATING, StandIn, WORKING, text};
+use super::{BASE, GATING, KEEPING, StandIn, TRACE, WORKING, text};
 
 /// git as such a run asks it, before the stand-in every case shares:
 /// the list at the base is `left-list`, where a case wrote one, and no
@@ -14,12 +15,14 @@ use super::{BASE, GATING, StandIn, WORKING, text};
 /// `moved` and its lines `lines`, each ask for either kept as a line of
 /// `gate-asks`. The net's list at the base is `net-list`, and whether
 /// the change moves that list is `net-moved`, each ask kept as a line
-/// of `net-asks`.
+/// of `net-asks`. The list of what is left to the merge's own tree is
+/// `merge-list` at the base.
 const GIT: &str = r#"#!/bin/sh
 if [ "$1" = -C ] && [ "$3" = cat-file ]; then
   case "$5" in
     *:tools/merge-net/left-to-the-gate.txt) list=left-list ;;
     *:tools/merge-net/left-to-the-net.txt) list=net-list ;;
+    *:tools/merge-net/left-to-the-merge.txt) list=merge-list ;;
     *) exit 128 ;;
   esac
   cat "$STAND_IN/$list" 2>/dev/null || exit 128
@@ -66,6 +69,14 @@ fn lines_adding(line: &str) -> String {
 fn listing_a(test: &str, moved: &str, line: &str) -> StandIn {
     let stand_in = StandIn::new(test);
     stand_in.checks("base", BASE);
+    listed_a(&stand_in, moved, line);
+    stand_in
+}
+
+/// Make the tree of `stand_in` its commit, whose change moved the
+/// check `a` and added `new`, where the list at the base names `a`,
+/// the change moves the paths `moved` and adds the line `line`.
+fn listed_a(stand_in: &StandIn, moved: &str, line: &str) {
     stand_in.checks("working", WORKING);
     let git = stand_in.path("bin/git");
     fs::rename(&git, stand_in.path("bin/git-standing")).expect("the stand-in every case shares");
@@ -75,7 +86,47 @@ fn listing_a(test: &str, moved: &str, line: &str) -> StandIn {
     fs::write(stand_in.path("left-list"), "# why\na\n").expect("written");
     fs::write(stand_in.path("moved"), moved).expect("written");
     fs::write(stand_in.path("lines"), lines_adding(line)).expect("written");
+}
+
+/// A tree that is its commit, whose change moved the check `a` and
+/// added `new`, where the list at the base names `a` and the change
+/// moves the paths `moved`, each changed in place; the base is kept
+/// with what each of its checks read alone, `a` a file of the crate's
+/// and one of a crate beside it, `shared/lib.rs`.
+fn recorded_a(test: &str, moved: &str) -> StandIn {
+    let stand_in = StandIn::new(test);
+    stand_in.checks("base", BASE);
+    fs::write(stand_in.path("trace"), TRACE).expect("written");
+    let read = |file: &str| {
+        format!("openat(AT_FDCWD</tmp>, \"SOURCE/{file}\", O_RDONLY) = 7<SOURCE/{file}>\n")
+    };
+    let traced: [(&str, &[&str]); 3] = [
+        ("a", &["flake.nix", "mycelium/src/a.rs", "shared/lib.rs"]),
+        ("b", &["flake.nix", "b.nix"]),
+        ("gone", &["flake.nix", "gone.nix"]),
+    ];
+    for (name, files) in traced {
+        let trace: String = files.iter().copied().map(read).collect();
+        fs::write(stand_in.path(&format!("trace.{name}")), trace).expect("written");
+    }
+    let ran = stand_in.run(&KEEPING);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let diff: String = moved.lines().flat_map(|file| ["M\t", file, "\n"]).collect();
+    fs::write(stand_in.path("diff"), diff).expect("written");
+    listed_a(&stand_in, moved, "fn new() {}");
     stand_in
+}
+
+/// What a run says of a check left to the merge's own tree, `a`, with
+/// its twin `new` built.
+const MERGED: &str = "changed-checks: left to the net at main: a; its twin new is built here, \
+                      and the change moves nothing that says how the crate is built: no \
+                      manifest, lock, mycelium/nix/ or cfg line\n";
+
+/// Have main's list at the base leave `a` to the merge's own tree,
+/// with `new` its twin.
+fn merging(stand_in: &StandIn) {
+    fs::write(stand_in.path("merge-list"), "# why\na new\n").expect("written");
 }
 
 /// The checks the stand-in nix was asked to build, by name.
@@ -86,6 +137,20 @@ fn asked_to_build(stand_in: &StandIn) -> Vec<String> {
         .filter_map(|word| word.split_once("#checks.x86_64-linux."))
         .map(|(_, name)| name.to_owned())
         .collect()
+}
+
+/// What a gating run in `stand_in`, the case `label`, said and printed,
+/// having built each check the change moved, `new` and `a`.
+fn built_both(label: &str, stand_in: &StandIn) -> (String, String) {
+    let ran = stand_in.run(&GATING);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{label}: the run failed: {said}");
+    assert_eq!(
+        asked_to_build(stand_in),
+        ["new", "a"],
+        "{label}: each check the change moved is built: {said}"
+    );
+    (said, text(&ran.stdout))
 }
 
 /// How many lines the stand-in git kept in `file`, one for each ask.
@@ -236,9 +301,10 @@ fn a_change_that_moves_more_than_the_crates_lines_has_the_listed_check_built() {
     for (label, moved, line, why) in [
         (
             "keeps-outside",
-            "flake.lock\nmycelium/src/a.rs\n",
+            "docs/notes.md\nmycelium/src/a.rs\n",
             "fn new() {}",
-            "the change moves flake.lock",
+            "no record of what each check read stands at the base or at a head of main \
+             shortly before it, to judge what the change moves outside mycelium/ by",
         ),
         (
             "keeps-manifest",
@@ -255,15 +321,8 @@ fn a_change_that_moves_more_than_the_crates_lines_has_the_listed_check_built() {
     ] {
         let stand_in = listing_a(label, moved, line);
 
-        let ran = stand_in.run(&GATING);
+        let (said, printed) = built_both(label, &stand_in);
 
-        let said = text(&ran.stderr);
-        assert!(ran.status.success(), "{label}: the run failed: {said}");
-        assert_eq!(
-            asked_to_build(&stand_in),
-            ["new", "a"],
-            "{label}: each check the change moved is built: {said}"
-        );
         assert!(
             said.contains(&format!(
                 "changed-checks: a is built here, not left to the writers' gate, since {why}"
@@ -271,9 +330,8 @@ fn a_change_that_moves_more_than_the_crates_lines_has_the_listed_check_built() {
             "{label}: the run didn't say why the listed check is built here: {said}"
         );
         assert!(
-            text(&ran.stdout).contains("changed  a\n"),
-            "{label}: a check built is named as changed: {}",
-            text(&ran.stdout)
+            printed.contains("changed  a\n"),
+            "{label}: a check built is named as changed: {printed}"
         );
         let runs = stand_in.runs();
         assert_eq!(
@@ -379,5 +437,238 @@ fn a_run_that_only_names_leaves_nothing_and_names_the_listed_check_as_changed() 
         gate_asks(&stand_in),
         0,
         "a run that builds nothing asks git nothing of the change for the gate"
+    );
+}
+
+#[test]
+fn a_path_outside_the_crate_that_the_listed_check_never_read_leaves_it_to_the_gate() {
+    // On 18 December 2026 a change that moved the crate and a list of
+    // merge-net's had the crate's tests built three times over, though
+    // no test reads the list.
+    let stand_in = recorded_a("leaves-unread", "docs/notes.md\nmycelium/src/a.rs\n");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "the run failed: {said}");
+    assert_eq!(
+        asked_to_build(&stand_in),
+        ["new"],
+        "the listed check was built for a page its evaluation never read: {said}"
+    );
+    assert!(
+        said.contains(
+            "changed-checks: left to the writers' gate: a; this change moves no manifest, \
+             lock, mycelium/nix/ or cfg line under mycelium/, and nothing outside it that it \
+             read at 0123456789ab, so that gate's run of the library at fedcba987654 speaks \
+             for it before the merge, and it is built on the merge after it"
+        ),
+        "the run didn't say what it left, and by which record: {said}"
+    );
+    assert!(
+        text(&ran.stdout).contains("left     a\n"),
+        "a check left is named as left: {}",
+        text(&ran.stdout)
+    );
+}
+
+#[test]
+fn a_path_outside_the_crate_that_the_listed_check_read_has_it_built() {
+    // A crate beside mycelium's that its tests are built with is no
+    // part of what the writers' gate speaks for.
+    let stand_in = recorded_a("keeps-read", "mycelium/src/a.rs\nshared/lib.rs\n");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "the run failed: {said}");
+    assert_eq!(
+        asked_to_build(&stand_in),
+        ["new", "a"],
+        "a check whose evaluation read what the change moved outside the crate is built: {said}"
+    );
+    assert!(
+        said.contains(
+            "changed-checks: a is built here, not left to the writers' gate, since the change \
+             moves shared/lib.rs, which a read at 0123456789ab"
+        ),
+        "the run didn't say which path keeps the listed check built here: {said}"
+    );
+    assert!(
+        text(&ran.stdout).contains("changed  a\n"),
+        "a check built is named as changed: {}",
+        text(&ran.stdout)
+    );
+}
+
+#[test]
+fn a_check_the_gate_has_no_say_in_is_left_to_the_merge_with_its_twin_built() {
+    for (label, stand_in) in [
+        (
+            "merges-read",
+            recorded_a("merges-read", "mycelium/src/a.rs\nshared/lib.rs\n"),
+        ),
+        (
+            "merges-unrecorded",
+            listing_a(
+                "merges-unrecorded",
+                "docs/notes.md\nmycelium/src/a.rs\n",
+                "fn new() {}",
+            ),
+        ),
+        (
+            "merges-outside",
+            listing_a("merges-outside", "modules/x.nix\n", "fn new() {}"),
+        ),
+    ] {
+        merging(&stand_in);
+
+        let ran = stand_in.run(&GATING);
+
+        let said = text(&ran.stderr);
+        assert!(ran.status.success(), "{label}: the run failed: {said}");
+        assert_eq!(
+            asked_to_build(&stand_in),
+            ["new"],
+            "{label}: the check left was built, or its twin wasn't: {said}"
+        );
+        let printed = text(&ran.stdout);
+        assert!(
+            printed.starts_with(MERGED) && printed.contains("left     a\n"),
+            "{label}: what is left is said where a record of the pass keeps it, and named \
+             as left: {printed}"
+        );
+        let runs = stand_in.runs();
+        assert_eq!(
+            runs.last().map(|run| run["left"].clone()),
+            Some(serde_json::json!(["a"])),
+            "{label}: the run's line in the log names what it left: {runs:?}"
+        );
+    }
+}
+
+#[test]
+fn a_change_that_says_how_the_crate_is_built_leaves_nothing_to_the_merge() {
+    for (label, moved, line, why) in [
+        (
+            "merges-manifest",
+            "mycelium/Cargo.toml\nmycelium/src/a.rs\n",
+            "fn new() {}",
+            "the change moves mycelium/Cargo.toml",
+        ),
+        (
+            "merges-cfg",
+            "mycelium/src/a.rs\n",
+            "#[cfg(target_env = \"musl\")]",
+            "the change moves a cfg line in mycelium/src/a.rs",
+        ),
+        (
+            "merges-lock",
+            "flake.lock\nmodules/x.nix\n",
+            "fn new() {}",
+            "the change moves flake.lock",
+        ),
+        (
+            "merges-nix",
+            "mycelium/nix/package.nix\n",
+            "fn new() {}",
+            "the change moves mycelium/nix/package.nix",
+        ),
+        (
+            "merges-list",
+            "modules/x.nix\ntools/merge-net/left-to-the-merge.txt\n",
+            "fn new() {}",
+            "the change moves tools/merge-net/left-to-the-merge.txt",
+        ),
+    ] {
+        let stand_in = listing_a(label, moved, line);
+        merging(&stand_in);
+
+        let (said, printed) = built_both(label, &stand_in);
+
+        assert!(
+            said.contains(&format!(
+                "changed-checks: a is built here, not left to the net at main, since {why}"
+            )),
+            "{label}: the run didn't say why the listed check is built here: {said}"
+        );
+        assert_eq!(
+            printed, MOVED,
+            "{label}: a check built is named as changed, and nothing is said left"
+        );
+    }
+}
+
+#[test]
+fn a_check_whose_twin_the_gate_speaks_for_is_left_to_the_gate_with_it_or_built() {
+    // The gate's list names the check: both it and its twin are the
+    // gate's, and nothing is said of the merge's own tree.
+    let both = listing_a("merges-spoken", "mycelium/src/a.rs\n", "fn new() {}");
+    merging(&both);
+    let ran = both.run(&GATING);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "the run failed: {said}");
+    assert_eq!(
+        asked_to_build(&both),
+        ["new"],
+        "the gate speaks for the listed check, so it is left to the gate: {said}"
+    );
+    assert!(
+        !text(&ran.stdout).contains("left to the net at main"),
+        "a check left to the gate was said left to the merge's own tree too: {}",
+        text(&ran.stdout)
+    );
+
+    // The gate's list names the twin alone: the twin is built by no
+    // run before the merge, so the check it stands for is built here.
+    let twin = listing_a("merges-twin-spoken", "mycelium/src/a.rs\n", "fn new() {}");
+    merging(&twin);
+    fs::write(twin.path("left-list"), "new\n").expect("written");
+    let ran = twin.run(&GATING);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "the run failed: {said}");
+    assert_eq!(
+        asked_to_build(&twin),
+        ["a"],
+        "the check was left with its twin, so no run before the merge built either: {said}"
+    );
+    assert!(
+        said.contains(
+            "changed-checks: a is built here, not left to the net at main, since its twin \
+             new is left to the writers' gate"
+        ),
+        "the run didn't say why the check is built here: {said}"
+    );
+}
+
+#[test]
+fn a_run_that_only_names_or_is_of_another_system_leaves_nothing_to_the_merge() {
+    let naming = listing_a("merges-naming", "modules/x.nix\n", "fn new() {}");
+    merging(&naming);
+    assert_eq!(
+        named(&naming),
+        MOVED,
+        "the net builds what such a run names as changed, the listed check among it"
+    );
+    assert_eq!(
+        gate_asks(&naming),
+        0,
+        "a run that builds nothing asks git nothing of the change"
+    );
+
+    let mac = listing_a("merges-mac", "modules/x.nix\n", "fn new() {}");
+    merging(&mac);
+    let ran = mac.run(&["--system", "aarch64-darwin", "--build", "--no-vm"]);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "the run failed: {said}");
+    assert!(
+        text(&ran.stdout).contains("changed  a\n"),
+        "the listed check is named as changed, which is built: {}",
+        text(&ran.stdout)
+    );
+    assert_eq!(
+        gate_asks(&mac),
+        0,
+        "with no check left for that system, git is asked nothing of the change"
     );
 }

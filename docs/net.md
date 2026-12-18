@@ -493,7 +493,11 @@ is the twin a gate builds in its place (`docs/testing.md`). The net builds
 such a check as it builds any, at each main that moved it, and holds its
 failure as any check's. `ready` reads no list for it: it says again, with its
 yes, each line in which a run the head merges on said what it left
-(`tools/merge-net/src/ready/own/left.rs`).
+(`tools/merge-net/src/ready/own/left.rs`). A check
+`tools/merge-net/left-to-the-merge.txt` names first on a line is said left in
+the same line and built the same way at main: a run before a merge that must
+build mycelium's tests builds its twin, the debug build, in its place, unless
+the change moves what says how the crate is built (`docs/testing.md`).
 
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
