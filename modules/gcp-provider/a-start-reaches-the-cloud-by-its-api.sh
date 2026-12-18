@@ -21,8 +21,9 @@
 #   a disk the place adopted starts, read by its own name, and is
 #   refused once attached again; at the most nothing is started.
 # - Where the places alone reach the most, the list a start counts by
-#   is asked of the API beside its two reads, of each zone a place
-#   keeps and of gcloud not at all, and kept. A start within ten
+#   is asked of the API beside its two reads, in the one curl, of its
+#   own zone and each a place short of its end keeps and of gcloud not
+#   at all, and kept; one place short of the most none is asked. A start within ten
 #   minutes of a kept list counts by it and asks none before its
 #   start, says how old it was, and asks a fresh one behind its wait,
 #   its place's mark closed to the asking, what a verb cut off left
@@ -30,12 +31,15 @@
 #   VM has stopped. A kept list that finds no room refuses nothing: a
 #   fresh one is asked and the places counted again, so a VM stopped
 #   since by another hand leaves room, and one the provider started
-#   since, which the kept list says is stopped, still counts. A list
+#   since, which the kept list says is stopped, still counts; the fold
+#   is judged after such a recount, so a place another asker made in
+#   it meanwhile refuses the start. A list
 #   older than ten minutes, torn or of a second to come is read by no
 #   start, and is replaced. A list the API gives in part, of one zone
-#   of two, without the VM the start read or not at all is gcloud's,
-#   before the count or at the recount, a line in `stops` saying why,
-#   and the start still goes by the API. A make counts by a fresh
+#   of two, with no body, without the VM the start read or not at all
+#   is gcloud's, before the count or at the recount, a line in `stops`
+#   saying why and the line of how long the cloud took to hear saying
+#   `list fresh by gcloud`, and the start still goes by the API. A make counts by a fresh
 #   list of gcloud's always.
 # - Where no token is said, what is said is no token, of too few
 #   letters or of one no token holds, the API takes it for none, or the
@@ -73,7 +77,7 @@ state=${XDG_STATE_HOME}/kept-apart/gcp-provider
 stops=${state}/stops
 places=${state}/places
 mkdir -p "${HOME}" "${CLOUD}" "${CLOUD}-beside/disks" "${TMPDIR}" "${state}"
-touch "${ASKED}" "${ASKED}.cloud" "${stops}"
+touch "${ASKED}" "${ASKED}.cloud" "${ASKED}.calls" "${stops}"
 printf '%s\n' '{"image":"made-gcp-machine-node-standin","id":"4485624313914713517"}' \
   >"${state}/images.jsonl"
 
@@ -90,6 +94,7 @@ lines=0
 afresh() {
   : >"${ASKED}"
   : >"${ASKED}.cloud"
+  : >"${ASKED}.calls"
   lines=$(wc -l <"${stops}")
 }
 
@@ -291,6 +296,8 @@ curl GET
 curl GET" && "$(sed -n 4p "${ASKED}")" = "${list_read}" ]] ||
   fail "its refusal at the most asked more, or less, than a token, the two reads and the list beside them"
 ! listed_by_gcloud || fail "its refusal at the most asked gcloud for the list the API gave"
+[[ "$(<"${ASKED}.calls")" = 3 ]] ||
+  fail "its refusal at the most asked its list in another curl than its two reads: $(tr '\n' ',' <"${ASKED}.calls")"
 
 # Each zone a place here keeps is listed, in the one curl, and the
 # lists are taken whole or not at all: with one zone unanswered the
@@ -306,6 +313,7 @@ curl GET
 curl GET" ]] || fail "its refusal with places in two zones didn't ask two lists beside the two reads: $(kinds | tr '\n' ',')"
 grep -qxF -- "${list_read}" "${ASKED}" || fail "its refusal with places in two zones didn't list ${zone}"
 grep -qxF -- "${other_list}" "${ASKED}" || fail "its refusal with places in two zones didn't list the other zone"
+[[ "$(<"${ASKED}.calls")" = 4 ]] || fail "its refusal with places in two zones asked its lists in more than the one curl"
 [[ -s "${kept_list}" ]] || fail "the lists of two zones weren't kept as one"
 rm -f "${kept_list}"
 afresh
@@ -316,6 +324,47 @@ fi
 ${place} ${owner} start refused, at the most" ]] || fail "its refusal with one zone's list unanswered wrote: $(wrote)"
 listed_by_gcloud || fail "it asked gcloud for no list with one zone's list unanswered"
 [[ ! -e "${kept_list}" ]] || fail "it kept the list of one zone of two"
+# A zone answered 200 with no body is no list of it either.
+afresh
+if LIST_BODILESS_IN=made-up-zone-b MYCELIUM_ASKER=${owner} "${provider}" start "${place}" 2>/dev/null; then
+  fail "it started ${place} at the most with one zone's list answered with no body"
+fi
+[[ "$(wrote)" = "${place} ${owner} start counts by gcloud, the cloud's API listed the VMs in made-up-zone-b in part, or as no list
+${place} ${owner} start refused, at the most" ]] || fail "its refusal with one zone's list of no body wrote: $(wrote)"
+[[ ! -e "${kept_list}" ]] || fail "it kept a list holding a zone answered with no body"
+# A zone only a place past its end keeps is asked for nothing.
+printf '%s\n' "$(($(date +%s) - 5))" >"${places}/made-gcp-machine-full-1/ends"
+mkdir "${places}/made-gcp-machine-full-45"
+cp "${places}/made-gcp-machine-full-2/zone" "${places}/made-gcp-machine-full-2/ends" \
+  "${places}/made-gcp-machine-full-2/asker" "${places}/made-gcp-machine-full-45/"
+refused "at the most"
+! grep -qxF -- "${other_list}" "${ASKED}" || fail "it listed a zone only a place past its end keeps"
+rm -rf "${places}"/made-gcp-machine-full-*
+
+# At exactly the most the list is asked and read, and one short of it
+# none is: 43 places beside it, and then 42.
+full 43
+rm -f "${kept_list}"
+afresh
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} with the places at exactly the most"
+[[ "$(before_the_start)" = "token auth
+curl GET
+curl GET
+curl GET" ]] || fail "its start at exactly the most asked no list beside its reads: $(before_the_start | tr '\n' ',')"
+! listed_by_gcloud || fail "its start at exactly the most asked gcloud for a list"
+[[ "$(wrote)" = *"after it was asked, list fresh"$'\n'* ]] || fail "its start at exactly the most wrote: $(wrote)"
+past "${places}/${place}/started"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} at exactly the most"
+rm -rf "${places}/made-gcp-machine-full-43"
+afresh
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} one short of the most"
+[[ "$(before_the_start)" = "token auth
+curl GET
+curl GET" ]] || fail "its start one short of the most asked a list: $(before_the_start | tr '\n' ',')"
+[[ "$(wrote)" != *", list "* ]] || fail "its start one short of the most says it read a list: $(wrote)"
+! listed_by_gcloud || fail "its start one short of the most asked gcloud for a list"
+past "${places}/${place}/started"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} one short of the most"
 rm -rf "${places}"/made-gcp-machine-full-*
 
 # A second place beside it, and 43 short of their end: a start of
@@ -332,10 +381,29 @@ grep -q "^${second}	RUNNING	" "${kept_list}" ||
   fail "the list its count at the most kept doesn't say ${second} runs: $(tr '\n' ' ' <"${kept_list}")"
 [[ "$(stat -c %a "${kept_list}")" = 600 ]] || fail "the list it kept is another's to read"
 
+# The fold is judged after a recount, under the lock kept from then
+# on: the second place's VM stopped by another hand, the kept list
+# finds no room, and while the fresh list is asked another asker's
+# place lands in this one's fold, which refuses the start.
+: >"${CLOUD}-beside/${second}.stopped"
+landing=${work}/landing
+mkdir "${landing}"
+printf '%s\n' "${zone}" >"${landing}/zone"
+printf 'Another-9\n' >"${landing}/asker"
+printf '%s\n' "$(($(date +%s) + 600))" >"${landing}/ends"
+afresh
+if MOVED_AS_LISTED="${landing} ${places}/${place%-*}-1" MYCELIUM_ASKER=${owner} "${provider}" start "${place}" 2>/dev/null; then
+  fail "it started ${place}, whose fold another asker's place took while its recount asked the list"
+fi
+[[ "$(wrote)" = "${place} ${owner} start refused, its fold is another asker's" ]] ||
+  fail "its start whose fold was taken during its recount wrote: $(wrote)"
+rm -rf "${places}/${place%-*}-1"
+# The kept list says again what it said before that recount.
+printf '%s\n%s\tRUNNING\t%s\n' "$(date +%s)" "${second}" "$(<"${places}/${second}/id")" >"${kept_list}"
+
 # A kept list that finds no room refuses nothing: the second place's VM
 # stopped since, by another hand, a fresh list is asked and the place
 # starts.
-: >"${CLOUD}-beside/${second}.stopped"
 afresh
 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" 2>/dev/null ||
   fail "it refused a start by a kept list alone, though the cloud lists room"
@@ -371,10 +439,10 @@ listed_at=$(sed -n 1p "${kept_list}")
 # What a verb cut off left beside the places two hours ago goes as
 # the list is asked behind the wait; what one left just now stays.
 mkdir "${places}/.asked.old" "${places}/.asked.new"
-touch -d '2 hours ago' "${places}/.asked.old"
+touch -d '2 hours ago' "${places}/.asked.old" "${kept_list}.old"
 afresh
 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} by a kept list"
-[[ ! -e "${places}/.asked.old" && -d "${places}/.asked.new" ]] ||
+[[ ! -e "${places}/.asked.old" && ! -e "${kept_list}.old" && -d "${places}/.asked.new" ]] ||
   fail "a list asked behind a wait left what a verb cut off two hours ago, or took what one left now"
 rmdir "${places}/.asked.new"
 [[ "$(before_the_start)" = "token auth
@@ -421,7 +489,7 @@ API_UNAVAILABLE='^GET instances$' MYCELIUM_ASKER=${owner} "${provider}" start "$
 listed_by_gcloud || fail "a recount the API gave no list for asked gcloud for none"
 [[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start counts by gcloud, the cloud's API answered 503 of the VMs in ${zone}
 ${place} ${owner} start asked
-${place} ${owner} start heard by the cloud N s after it was asked, list fresh
+${place} ${owner} start heard by the cloud N s after it was asked, list fresh by gcloud
 ${place} ${owner} started" ]] || fail "its start recounted by gcloud wrote: $(wrote)"
 
 # A list older than ten minutes, torn or of a second to come is read

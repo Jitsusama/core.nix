@@ -7,7 +7,8 @@
 # plants there is the API's too. What the stand-in cloud writes down of
 # such an ask goes to ${ASKED}.cloud, not $ASKED, where only what the
 # provider itself ran is written: each URL asked here, as `curl`, its
-# method and the URL, split by tabs.
+# method and the URL, split by tabs. How many URLs each call of it
+# asked is written to ${ASKED}.calls, a line a call.
 #
 # It takes only the words the provider asks curl with, and refuses an
 # ask that leaves one of them out: no curlrc, its config on its input,
@@ -32,8 +33,11 @@
 #   most 500 and by the filter for the names machines here open with;
 #   while $LIST_IN_PART is set it says a next page's token too, as of a
 #   zone holding more than one answer does, while $LIST_EMPTY is set
-#   it lists none, as a filter read otherwise would, and of the zone
-#   $LIST_UNANSWERED_IN names it answers 503. A list asked by a
+#   it lists none, as a filter read otherwise would, of the zone
+#   $LIST_UNANSWERED_IN names it answers 503, and of the zone
+#   $LIST_BODILESS_IN names 200 with no body. While $MOVED_AS_LISTED
+#   names two folders, the first is moved to the second as a list is
+#   asked, as a place another asker made just then lands. A list asked by a
 #   process holding a place's `starting` mark open, as one asked
 #   behind a start's wait would with the mark not closed to it, leaves
 #   the file `list-held-a-mark` beside the cloud.
@@ -125,6 +129,7 @@ for word in --silent --show-error --globoff --parallel --proto --connect-timeout
   [[ "${given}" = *" ${word} "* ]] || refuse "asked without ${word}, which every ask of the provider's has"
 done
 ((${#urls[@]})) || refuse "asked of no URL"
+printf '%s\n' "${#urls[@]}" >>"${ASKED:?}.calls"
 config=$(cat)
 
 # Says an answer as curl writes one: its body, on many lines while
@@ -229,6 +234,14 @@ for nth in "${!urls[@]}"; do
     for held in "/proc/$$/fd/"*; do
       [[ "$(readlink "${held}" 2>/dev/null)" != */starting ]] || : >"${beside}/list-held-a-mark"
     done
+    if [[ -n "${MOVED_AS_LISTED:-}" && -d "${MOVED_AS_LISTED%% *}" ]]; then
+      mv "${MOVED_AS_LISTED%% *}" "${MOVED_AS_LISTED#* }"
+    fi
+    if [[ "${zone}" = "${LIST_BODILESS_IN:-}" ]]; then
+      answer 200 ''
+      rm -f "${said}"
+      continue
+    fi
     items=()
     unlisted=
     [[ "${zone}" != "${LIST_UNANSWERED_IN:-}" ]] || unlisted=yes

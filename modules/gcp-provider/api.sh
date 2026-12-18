@@ -220,12 +220,14 @@ api_takes_lists() {
       api_unlisted="the cloud's API answered ${code} of the VMs in ${each}${api_curl:+ (${api_curl})}"
       return 1
     fi
-    some=$(jq -r 'if type == "object" and (has("nextPageToken") | not) then (.items // [])[]
-      | [.name // "", .status // "", (.id // "" | tostring)] | @tsv else error("in part") end' \
-      <<<"${api_said[at]}" 2>/dev/null) || {
+    # An answer with no body is no list either, which jq would pass
+    # as one of no VMs.
+    if [[ -z "${api_said[at]}" ]] || ! some=$(jq -r 'if type == "object" and (has("nextPageToken") | not)
+      then (.items // [])[] | [.name // "", .status // "", (.id // "" | tostring)] | @tsv
+      else error("in part") end' <<<"${api_said[at]}" 2>/dev/null); then
       api_unlisted="the cloud's API listed the VMs in ${each} in part, or as no list"
       return 1
-    }
+    fi
     lines+=${some}$'\n'
     at=$((at + 2))
   done
@@ -251,7 +253,7 @@ api_takes_lists() {
 # in, where the API answers 200 and a whole list of every zone, and
 # else why not is said in api_unlisted, the reads standing either way.
 api_reads() {
-  local name=$1 dir=$2 zone=$3 boot=$1 at asked said=() urls=()
+  local name=$1 dir=$2 zone=$3 boot=$1 at asked within said=() urls=()
   local zones=("${@:4}")
   api_left=
   api_of=
@@ -278,7 +280,12 @@ api_reads() {
   )
   api_list_urls "${zones[@]}" || zones=()
   printf -v asked '%(%s)T' -1
-  api_asks 20 -- "${urls[@]}" "${api_urls[@]}"
+  # A list that never came holds the reads, answered long since, for
+  # as long as it is asked: ten seconds with one, six times what the
+  # cloud takes to answer it.
+  within=20
+  ((${#api_urls[@]} == 0)) || within=10
+  api_asks "${within}" -- "${urls[@]}" "${api_urls[@]}"
   said=("${api_said[@]}")
   if [[ ${#said[@]} -lt 4 || "${said[1]}" != 200 || "${said[3]}" != 200 ]]; then
     api_left="the cloud's API answered ${said[1]:-nothing} of the VM and ${said[3]:-nothing} of its disk"
@@ -346,12 +353,15 @@ keep_listed() {
   fi
 }
 
-# The zones a list of the VMs here is asked of: each zone a place here
-# keeps, once, where the places alone reach the most at the second $1,
-# and else none, since short of the most no count reads a list
-# (provider.sh's hold_places). A zone kept as no zone's name is left
-# out: no VM is in it, and its place counts as any the list doesn't
-# name.
+# The zones a list of the VMs here is asked of: the verb's own, $2,
+# and each zone a place short of its end keeps, once, where those
+# places alone reach the most at the second $1, and else none, since
+# short of the most no count reads a list (provider.sh's hold_places).
+# A place past its end counts for nothing, so its zone is asked for
+# nothing: a zone only such places keep would else cost every start
+# its list where the cloud didn't answer for it. A zone kept as no
+# zone's name is left out: no VM is in it, and its place counts as any
+# the list doesn't name.
 lists_matter() {
   local each zone live ends
   local -A seen=()
@@ -360,18 +370,22 @@ lists_matter() {
   live=$(live_places "$1")
   ends=${live//[!$'\n']/}
   ((${#live} > 0 && ${#ends} + 1 >= most)) || return 0
-  for each in "${places}/${prefix}"*/zone; do
-    { zone=$(<"${each}"); } 2>/dev/null || continue
+  [[ ! "${2:-}" =~ ^[a-z0-9-]{1,40}$ ]] || {
+    seen[$2]=1
+    zones_here+=("$2")
+  }
+  while IFS= read -r each; do
+    { zone=$(<"${places}/${each}/zone"); } 2>/dev/null || continue
     [[ "${zone}" =~ ^[a-z0-9-]{1,40}$ && -z "${seen[${zone}]:-}" ]] || continue
     seen[${zone}]=1
     zones_here+=("${zone}")
-  done
+  done <<<"${live}"
 }
 
 # Asks the list afresh behind the verb, while it waits on the cloud,
 # and keeps it for the next start's count; relist_ends waits it out,
-# so the verb leaves no process behind. Nothing is asked where no list
-# matters here or the API wasn't read. Each file the verb holds open
+# so the verb that ends leaves no process behind. Nothing is asked
+# where no list matters here or the API wasn't read. Each file the verb holds open
 # that is named after is closed to the asking, so a lock the verb
 # holds goes with the verb, not with a list asked behind one cut off.
 # A list not had is said nowhere: the next start asks its own, and
@@ -381,15 +395,15 @@ lists_matter() {
 relisting=
 relist_behind() {
   local held
-  relisting=
-  ((${#zones_here[@]})) || return 0
   (
     for held in "$@"; do
       exec {held}>&-
     done
     find "${places}" -maxdepth 1 \( -name '.asked.*' -o -name "${kept_list##*/}.*" \) -mmin +60 \
       -exec rm -rf {} + || true
-    api_relists "${zones_here[@]}" && keep_listed
+    if ((${#zones_here[@]})); then
+      api_relists "${zones_here[@]}" && keep_listed
+    fi
   ) >/dev/null 2>&1 &
   relisting=$!
 }

@@ -562,7 +562,8 @@ live_places() {
 # status and id; what a refusal says when the list couldn't be had; and
 # the second it was asked in, none until it's asked. And how the count
 # came by it, for a start's line in `stops`: `fresh`, asked by this
-# verb, or `kept N s`, read from the list kept N seconds before.
+# verb of the cloud's API, `fresh by gcloud`, asked by it of gcloud,
+# or `kept N s`, read from the list kept N seconds before.
 listed=
 unasked=
 asked_at=
@@ -575,8 +576,9 @@ listed_from=
 # else a start by the API waits on before the cloud hears it. So a
 # start alone, which sets reads_kept, may count by a list asked up to
 # ten minutes before (GEC99M d4e6b9e5): a make asks a fresh one
-# always, and so does a start that had none kept in those minutes. What the provider itself did since still counts as it does
-# by a fresh list: a place it started since is marked or keeps the
+# always, and so does a start that had none kept in those minutes.
+# What the provider itself did since still counts as it does by a
+# fresh list: a place it started since is marked or keeps the
 # second it started in, one stopped since counts as running still, and
 # a new place is in no list. Only a stopped VM started by another hand
 # than `start` is missed for those minutes, as it already is between
@@ -625,7 +627,7 @@ ask_stopped() {
     return 0
   fi
   [[ -z "${reads_kept}" ]] || ! reads_kept_list || return 0
-  listed_from=fresh
+  listed_from='fresh by gcloud'
   answer=$(mktemp)
   asked_at=$(date +%s)
   unasked=
@@ -2786,10 +2788,11 @@ stop_place() {
   # The list is asked afresh and kept once the VM has stopped and all
   # else is done, so it says so: asked while the cloud still stopped
   # it, it would say the VM runs, and the start that takes its room
-  # would find none by it and ask a list of its own.
+  # would find none by it and ask a list of its own. It is a second
+  # and a half more on a stop, and ten where the cloud never answers.
   if [[ "${api_of}" = "${name}" ]]; then
     printf -v now '%(%s)T' -1
-    lists_matter "${now}"
+    lists_matter "${now}" "${zone}"
     relist_behind
     relist_ends
   fi
@@ -2876,7 +2879,7 @@ start_place() {
   # asked of the API beside the two reads, in the one curl.
   now=$(date +%s)
   reads_kept=yes
-  lists_matter "${now}"
+  lists_matter "${now}" "${zone}"
   asks=("${zones_here[@]}")
   ((${#asks[@]} == 0)) || ! reads_kept_list || asks=()
   api_reads "${name}" "${dir}" "${zone}" "${asks[@]}" || [[ -z "${api_left}" ]] ||
@@ -2909,6 +2912,9 @@ start_place() {
   if [[ "${listed_from}" = kept* ]] && ! (room_is_left "${now}" "${name}") 2>/dev/null; then
     reads_kept=
     flock -u "${lock}"
+    # Asked of the zones as they stand now: the places may have
+    # reached the most only since this start first looked.
+    lists_matter "${now}" "${zone}"
     api_relists "${zones_here[@]}" ||
       printf '%s %s %s start counts by gcloud, %s%s\n' "${at}" "${name}" "${asker}" \
         "${api_unlisted}" "${as}" >>"${stops}"
@@ -2955,8 +2961,9 @@ start_place() {
         printf '%s %s %s start heard by the cloud %s s after it was asked%s%s\n' "${at}" "${name}" \
           "${asker}" "${heard}" "${listed_from:+, list ${listed_from}}" "${as}" >>"${stops}"
       # A list this start had of the API itself is kept already. The
-      # mark this start holds is closed to the asking, so a start cut
-      # off as it waits leaves nothing holding its place's mark.
+      # mark this start holds is closed to the list's asking, so a
+      # start cut off as it waits leaves its mark held by the wait's
+      # own curl alone, as before, and not by a list asked behind it.
       [[ -n "${api_listed_at}" && -z "${api_unlisted}" ]] || relist_behind "${mark}"
       ended=0
       api_waits "${zone}" "the start of ${name}" || ended=$?
