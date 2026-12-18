@@ -69,6 +69,15 @@ function linksOf(place: string): RegExp {
 /** The links that open a place of the launcher, one shape for each place. */
 const PLACE_LINKS: readonly RegExp[] = LAUNCHER_PLACES.map(linksOf);
 
+/**
+ * Whether `target` is a link to a place of the launcher, in its
+ * plainest writing: what a page may open by beside a web address,
+ * and what a launcher opens of a look read from another machine.
+ */
+export function launcherPlace(target: string): boolean {
+	return PLACE_LINKS.some((links) => links.test(target));
+}
+
 /** The places a link may name, as a refusal lists them. */
 function placesSaid(): string {
 	const said = LAUNCHER_PLACES.map((place) =>
@@ -88,7 +97,7 @@ function pageRefusal(target: string): string | undefined {
 	if (!target.trim().toLowerCase().startsWith(LAUNCHER_LINK)) {
 		return "A page opens by its URL.";
 	}
-	if (PLACE_LINKS.some((links) => links.test(target))) return undefined;
+	if (launcherPlace(target)) return undefined;
 	return `A ${LAUNCHER_LINK} link opens as a page only where it names a place the launcher opens: ${placesSaid()}.`;
 }
 

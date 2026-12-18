@@ -257,13 +257,17 @@ where his launcher opens nothing of it where he reads it, by the
 launcher's own test said again in
 [`opens-there.ts`](../../../lib/mesh/looks/opens-there.ts): a
 diff, by a path or an address; a page or a change named by
-anything but `https` or a page of the reader's own sites; and a
+anything but `https` or a page of the reader's own sites, but for
+a page named by the plain link of a place of his launcher, as
+`mycelium:footprint`, which
+[`target.ts`](../../../lib/mesh/looks/target.ts) lists; and a
 file none of whose words go with it, unless it is a picture whose
 whole file is kept in the session's own hypha. The file is read
 to judge it and nothing is written, but for a picture's copy,
 which is kept only where the look then stands. The refusal says
 why and what to do instead: lay the thing the session reports (a
-page, a change, a file whose words go with it), or say it in its
+page, a change, a place of his launcher, a file whose words go
+with it), or say it in its
 reply and lay no look, so what it reports still reaches him by a
 road that says something. A look with choices is never refused
 here, whatever it opens: its row is where he answers, which is

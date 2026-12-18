@@ -1,8 +1,9 @@
 /**
  * What the person's launcher opens of a look raised as a want, on the
  * machine they read it on: a page or a change on the web or of that
- * machine's own sites, a file whose words went with it, a picture kept
- * in its session's own quest, and nothing else.
+ * machine's own sites, a page that is a place of the launcher itself,
+ * a file whose words went with it, a picture kept in its session's
+ * own quest, and nothing else.
  */
 
 import { describe, expect, it } from "vitest";
@@ -27,6 +28,9 @@ describe("a look the person's launcher opens where they read it", () => {
 		["a page named with space about it", "page", " https://example.test/a "],
 		["a page of its own sites", "page", "http://sites.localhost:8484/disk/"],
 		["a change of its own sites", "pr", "http://sites.localhost:8484/x?q=1#a"],
+		["a place of the launcher", "page", "mycelium:footprint"],
+		["the launcher alone", "page", "mycelium:"],
+		["a cell's page in the launcher", "page", "mycelium:cell/TIDE01/page"],
 	])("opens %s", (_what, kind, target) => {
 		expect(opensThere({ kind, target }, QUEST), `${kind} ${target}`).toBe(true);
 	});
@@ -51,6 +55,10 @@ describe("a look the person's launcher opens where they read it", () => {
 		["a diff by its path", "diff", "/work/change.diff"],
 		["a terminal", "terminal", "01a15f3a-2255-7463-9909-afa624b025fe"],
 		["a kind no look has", "folder", "https://example.test/"],
+		["a change named by a place's link", "pr", "mycelium:footprint"],
+		["a link the launcher follows to act", "page", "mycelium:cell/TIDE01/go"],
+		["a place's link with space about it", "page", " mycelium:footprint "],
+		["a place's link not plainly written", "page", "mycelium://footprint"],
 	])("opens nothing of %s", (_what, kind, target) => {
 		expect(opensThere({ kind, target }, QUEST), `${kind} ${target}`).toBe(
 			false,
