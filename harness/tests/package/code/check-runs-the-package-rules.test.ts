@@ -22,6 +22,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+// Each lane's script is read below, so a change to one runs this rule.
+import "../../../scripts/lent-check-run.sh";
+import "../../../scripts/merged-rules.sh";
 
 const TOP = join(import.meta.dirname, "..", "..", "..");
 
