@@ -126,10 +126,12 @@ in its own `tests`, under `tests/`, and:
   nothing of it: the mark that says so, read as that maker's word by
   nothing; what holds a quest to that word (nothing of it held here
   before); how many are held on one machine's word and on all;
-  when one is held so no more with no person's command; and that
-  the share of one that hasn't ended here stands through its
-  maker's `known` while the mark does. Its tests
-  are under `on_its_word/tests/`.
+  when one is held so no more with no person's command, one held
+  for a pass ahead alone among them, let go as the node asks; and
+  that the share of one that hasn't ended here stands through its
+  maker's `known` while the mark does. Its tests are under
+  `on_its_word/tests/`, and those of a pass let go in
+  `tests/bound_ahead.rs`.
 - `own_word_record.rs`: a quest's record crossing with a session
   that a worker carries to a worker beside it on its own word,
   their maker having said nothing of the two: when the machine left

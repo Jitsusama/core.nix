@@ -1062,7 +1062,7 @@ On a cell's page as the daemon makes it today:
   the costliest lens say today's floor too, in the page's words, and
   nothing, as they keep no place for a mark, where its Today says
   "…".
-- Delivered, the last figure under AI Spend (`spend:delivered`), says
+- Delivered, the last figure but one under AI Spend (`spend:delivered`), says
   what the cell's own hypha delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged
   and the open only where there are any, and "none live" where
@@ -1070,7 +1070,7 @@ On a cell's page as the daemon makes it today:
   `missions` of the harness's state; the newest of today's and
   yesterday's is read, of its second version alone (`v` is 2 and each
   `at` is milliseconds), as a cell's page is made and again only once
-  its written time or its length has changed. Only a plain file of 4
+  its written time or its length has changed. Only a plain file of 32
   MiB at the most is read, never a link or a pipe; one refused is
   journalled with why, once a write, and the other day's stands. A
   hypha's row there lists its changes under `live`, `merged` and
@@ -1078,9 +1078,14 @@ On a cell's page as the daemon makes it today:
   one, a `title`, and counts those `open` and `unread`. The
   counts are said only where the row says `whole` as true, says each
   list and each count, and lists nothing unknown and counts nothing
-  unread; short of that the figure says "…". Its drawer names twelve
+  unread. Short of that the figure says those known live as a floor,
+  "2+ live", since a figure in hand is never hidden behind the mark,
+  with nothing of those merged or open and no copy; with none known
+  live it says "…". Its drawer names twelve
   changes at the most, the newest first, each by its state (Live;
-  Merged, Not Live; Merged, Not Known), then how many it didn't name, those open, what isn't known
+  Merged, Not Live; Merged, Not Known), then how many it didn't name, those open, what isn't known,
+  that it was read in part where its row doesn't say `whole` or leaves
+  a list or a count out, what a landing costs
   and the days counted ("the last seven days, as of 2026-12-14", the
   day where Joel is). A change's ref is held to forty-eight letters. A
   title is a host's words: it is held to one line and to eighty
@@ -1088,8 +1093,51 @@ On a cell's page as the daemon makes it today:
   those two days it says "…", as a count that exists and wasn't read;
   of a cell on another's hypha or none, and of a hypha the file leaves
   out, no count exists and it says "not counted". Either way its
-  drawer says which. It says no amount, so it stands while the screen
-  is shared.
+  drawer says which. The figure says no amount, so it stands while the
+  screen is shared.
+- Under It, the last figure under AI Spend (`spend:under-it`), says
+  the same of the hyphae under the cell's own hypha, so a lead whose
+  work was built on hyphae of their own doesn't read as having landed
+  nothing. The measure says it in the hypha's row, as `under`: how
+  many hyphae are beneath it at every depth (`quests`), their changes
+  counted `live`, `merged`, `unknown`, `open` and `unread`, the
+  dollars they took in the same seven days in the measuring machine's
+  logs (`here`) and as sessions on other machines said them (`said`),
+  and `whole`, false where a hypha beneath was read in part or the row
+  sits in a loop of hyphae each under the next. The hypha's own are
+  left out of it. A row says `parent`, the hypha it is under, which
+  nothing here reads. A row with nothing beneath says no `under`, and
+  the file's top says `unplaced`, a count, only once the measure
+  counts what is under each: so a file with no `unplaced` is older
+  than the figure, which then says "…" whatever the row says, its
+  drawer "the daily measure is older than this figure". With
+  `unplaced` there, a row with no `under`, or one read whole whose
+  `quests` is 0, says "none", its drawer "no hypha was started for
+  this one". An `under` is read whole as a hypha's row is: it says
+  `whole` as true, each count and both amounts, and counts nothing
+  unknown or unread. Read whole it says its counts as Delivered does
+  ("4 live · 1 merged, not live · 2 open") and copies them; short of
+  that it says the floor of those live, or "…" with none known live. Its
+  drawer says Hyphae Under It where it counts any, those live (the
+  same floor where it is short of whole), merged and open, what
+  isn't known, Read in Part where `under` doesn't say `whole` or
+  leaves a count or an amount out, Spent Under It ("about $138", the
+  two amounts together, said as the harness's own count is) and the
+  days counted. With no file, a hypha the file leaves out or a cell
+  on no hypha of its own, it says what Delivered does, with the same
+  why.
+- Delivered's drawer says Spent a Landing ("about $30"): what the
+  hypha and the hyphae under it spent, over the changes of both that
+  are live. What the hypha spent is its own row's `here` and `said`,
+  the dollars its sessions took in the measuring machine's logs and
+  as sessions on other machines said them; a row that says either as
+  no amount leaves the line out. It is said only where the hypha and
+  its `under` were both read whole, a row with no `under` in a file that says `unplaced`
+  counting as nothing under it, and one or more change is live; else
+  the line is left out, with no mark and no nought, as it is of a
+  file older than `under` and of an amount under half a cent. Neither
+  amount is said while the screen is shared: the two figures stand,
+  and their drawers leave Spent Under It and Spent a Landing out.
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address
@@ -2264,6 +2312,13 @@ finds itself doing one of those asks for the row instead.
   wants of him, its talks, its landings and the starts that stopped.
   Now's and For You's rows are made of it, an ask is answered through
   it, and Talk, Go To and a carry read their session from it. It stays.
+  A want's record there says `unanswered: true`, on itself or on a
+  thing it says beside it (`also`), only where the want is the mark a
+  session leaves once its approval's panel went unanswered and was
+  taken back: an approval that says so and says no ask. The daemon
+  judges that record's `rings` by it, false where the asks kept show
+  the panel reached here before the mark (`wants/unanswered.rs`). The
+  shell reads the field nowhere yet.
   The older top level, `agents-top`, and its summary, `summary:agents`,
   are served no longer: Carried is a place of its own, a name a
   `mycelium:` link gives is asked by `named`, the stop on starts is

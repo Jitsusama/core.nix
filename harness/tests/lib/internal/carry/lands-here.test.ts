@@ -7,6 +7,7 @@
 import { closeSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
 import {
 	ASKED_MOST,
 	landsAskedOf,
@@ -16,8 +17,11 @@ import {
 	landsHere,
 	type Unhanded,
 } from "../../../../lib/internal/carry/lands-here.ts";
-import { QUEST, SESSION } from "./support/arriving.ts";
-import { exec, folder, removeAll } from "./support/machines.ts";
+import { git } from "../../../support/git-fixture.ts";
+import { leavesFrom, QUEST, SESSION } from "./support/arriving.ts";
+import * as machines from "./support/machines.ts";
+
+const { bareOrigin, cloneAt, commit, exec, folder, removeAll } = machines;
 
 const made: string[] = [];
 afterEach(() => {
@@ -122,6 +126,58 @@ describe("pi-carry lands", () => {
 
 		expect(code).toBe(0);
 		expect(said).toEqual([{ kind: "lands", refusals: [], unjudged: 0 }]);
+	});
+
+	it("refuses nothing of a branch the session left there, by the done file in the machine's own folder of the hypha's carries", async () => {
+		const home = folder(made, "arriving");
+		vi.stubEnv("XDG_STATE_HOME", folder(made, "kept"));
+		const workspaces = folder(made, "scratch");
+		const records = join(folder(made, "state"), "cut");
+		const origin = await bareOrigin(made);
+		const tree = await cloneAt(origin, join(home, "src", "app"));
+		await git(tree, "checkout", "-q", "-b", "topic");
+		await commit(tree, "work.txt", "made here\n");
+		createTreeMemory(records).remember({
+			identity: { key: "app", shareable: false },
+			path: tree,
+			providerId: "git",
+			sessions: [SESSION],
+		});
+		await leavesFrom(
+			made,
+			home,
+			tree,
+			join(workspaces, QUEST, "handover", "osprey"),
+		);
+		const wound = {
+			...TREE,
+			origin,
+			head: await git(tree, "rev-parse", "topic~1"),
+		};
+		const said: object[] = [];
+
+		const code = await landsHere({
+			exec,
+			home,
+			workspaces,
+			hypha: QUEST,
+			session: SESSION,
+			handed: JSON.stringify({ from: "kestrel", trees: [wound] }),
+			say: (line) => said.push(line),
+			here: {
+				machine: "osprey",
+				trees: join(home, "trees"),
+				records,
+				room: undefined,
+				fenceFor: () => undefined,
+				runsHere: () => false,
+				working: () => [],
+				now: () => new Date(Date.now() + 1000),
+			},
+		});
+
+		expect(said).toEqual([{ kind: "lands", refusals: [], unjudged: 0 }]);
+		expect(code).toBe(0);
 	});
 
 	it("ends 64, saying its standard input couldn't be read and why, where it couldn't", async () => {

@@ -180,6 +180,7 @@ session's `seat`: prose and what is shown say machine and session.
 | ramus | a hypha that is part of another's work, branching from its leading hypha | subquest | `kind: subquest` |
 | anastomosis | a hypha that came up beside another, not part of it, fused to it as two hyphae fuse; the hypha tool's word for it until a tie says the same | sidequest | `kind: sidequest` |
 | leading hypha | the hypha a ramus branches from | parent quest | `parent:`, the hypha tool's `leading` |
+| under | where a hypha sits beneath one other, as the daily measure counts it: the hypha leading it, else the hypha of the cell that asked for it, else the one its work split from, a tie making none; what is under a hypha is every hypha beneath it at every depth, its own work left out, said on a cell's page as Under It beside what its own hypha Delivered | child quests, descendants, subtree | `parent` and `under` in the measure's daily file, `agents:under-it` |
 | plan | a hypha's document for building something: foraged for, colonised, then fruited | | `PLAN-` ids; stages `think`, `draft`, `build` |
 | research | a hypha's document for finding something out: question, method, findings, verdict | | `RSCH-` ids |
 | brief | a hypha's document asking someone for something: audience, ask, background, recommendation | | `BRIF-` ids |
@@ -457,6 +458,7 @@ screens themselves are the machine's, in Machine.
 | pile | the letters on the cat's ledge, fanned: the top one whole and nearest her, a sliver of each under it showing away from her | | `MarginCatLetters.js`'s `places` |
 | cat's ledge | the stretch of her window's top edge beside the cat's seat where her pile lies, the mailbag past it and the puppy on duty past that | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
+| copy sign | one line in a meter's frame, a frame above where a meter stands, shown for four seconds as a session copies to the clipboard through its node: the session's name and how many bytes, never the text; dropped, never held, while Joel is marked away, the screen is locked, a call is heard or the screen is shared | | `CopySign.qml`, `CopySignLine.qml`, `qs ipc call clipboard copied` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
 | drawer | the card's continuation out of its right side, a plate about the selected row: what it has beyond its one line | | `Drawer.qml`, a row's `drawer` |
 | plate | a small page about one thing: its eyebrow, name, facts, preview and description | | |

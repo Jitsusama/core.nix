@@ -39,7 +39,7 @@ use tokio::time::Instant;
 use crate::link::carried::Node;
 use crate::link::tally::Counted;
 use crate::link::{End, Frame, Housed, now, send};
-use crate::store::{Reading, Store};
+use crate::store::{Presence, Reading, Store};
 
 /// How long the end of a session its node kept waits unsaid for
 /// word that the node went. The end's asking of its node ends as
@@ -91,6 +91,14 @@ fn living_here(reading: &Reading) -> (BTreeSet<&str>, BTreeSet<String>) {
     (living, kept)
 }
 
+/// Whether `after` says its node keeps its session as `before`
+/// did. Which sessions the node keeps is read where every presence
+/// is ([`End::say_ended`]), so a word that moves it is no word of
+/// one session alone.
+pub(in crate::link) fn kept_alike(before: &Presence, after: &Presence) -> bool {
+    before.body.get(BY_NODE) == after.body.get(BY_NODE)
+}
+
 impl<S: Store> End<S> {
     /// What this end's asking of its node last knew of it, where
     /// the end is one that says its node's going: it runs apart
@@ -99,6 +107,18 @@ impl<S: Store> End<S> {
     pub(in crate::link) fn says_going(&self) -> Option<Node> {
         let apart = self.housed == Housed::ApartFromItsNode && self.said.away;
         self.away.node().filter(|_| apart)
+    }
+
+    /// Whether this end owes the far end no word of its node's
+    /// going, so that a pass which reads only the sessions that
+    /// moved leaves all it says of that going as it stood: it
+    /// says none ([`Self::says_going`]), or its node stands, no
+    /// `Away` it said waits on a `Back`, and no session's end
+    /// waits unsaid.
+    pub(in crate::link) fn owes_no_going(&self) -> bool {
+        let (said, waits) = (self.going.said_away, !self.going.waiting.is_empty());
+        self.says_going()
+            .is_none_or(|node| node.away.is_none() && !said && !waits)
     }
 
     /// Lets go of what this end sent of each of `ended`, which

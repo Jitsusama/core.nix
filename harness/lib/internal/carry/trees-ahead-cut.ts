@@ -558,9 +558,17 @@ export async function treesCutAhead(
 		[...paths].map((path) => ({ did: "left", path, why }));
 	const shut = unwritable(at.trees);
 	if (shut !== undefined) {
-		// In a fence, as a run on a cloud machine is: nothing is cut or taken away.
-		return all(
-			`This run may not write where trees are cut (${shut}), so its arrival makes it.`,
+		// In a fence, as a run on a cloud machine is: nothing is cut or taken
+		// away. What the machine's launcher cut for the session before this
+		// run stands, and is said so, read from the disk alone.
+		return [...paths].map((path) =>
+			standsAhead(path, at.home)?.session === at.session
+				? { did: "stands", path }
+				: {
+						did: "left",
+						path,
+						why: `This run may not write where trees are cut (${shut}), so its arrival makes it.`,
+					},
 		);
 	}
 	const began = Date.now();

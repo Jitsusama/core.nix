@@ -16,6 +16,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use super::unread::made_by_wren;
 use super::*;
 use crate::node::asker::Proof;
+use crate::node::sensing::Sensing;
 use crate::sense::Open;
 
 /// A change of tern, which [`tern_open`]'s table opens to every cell.
@@ -35,6 +36,18 @@ fn tern_open(dir: &Path) -> Open {
     let (open, why) = Open::read(Some(&file), &declarers);
     assert_eq!(why, None, "the table is taken");
     open
+}
+
+/// The cell AAAAAA of `skiff` saying its one sense, of [`TWELVE`].
+fn senses_twelve(skiff: &Shared<Memory>) {
+    let presence = json!({
+        "session": "aaaaaa",
+        "addresses": ["AAAAAA"],
+        "at": "2026-12-04T19:00:00Z",
+        "owner": null,
+        "wanting": [{"id": "sense@0", "kind": "sense", "since": "0", "said": TWELVE}],
+    });
+    skiff.store.start_here("aaaaaa", presence, true);
 }
 
 /// How the one sense of the cell AAAAAA of `skiff` stands.
@@ -67,14 +80,7 @@ async fn a_unit_let_go_while_its_cell_is_refused_is_asked_of_its_maker_with_no_g
     let dir = tempfile::tempdir().expect("a folder");
     let skiff = made_by_wren(dir.path());
     let open = tern_open(dir.path());
-    let presence = json!({
-        "session": "aaaaaa",
-        "addresses": ["AAAAAA"],
-        "at": "2026-12-04T19:00:00Z",
-        "owner": null,
-        "wanting": [{"id": "sense@0", "kind": "sense", "since": "0", "said": TWELVE}],
-    });
-    skiff.store.start_here("aaaaaa", presence, true);
+    senses_twelve(&skiff);
     skiff.gather_senses_once(&open).await;
     assert_eq!(stands(&skiff), json!("taken"), "the gathering took it");
     let Carried {
@@ -121,6 +127,59 @@ async fn a_unit_let_go_while_its_cell_is_refused_is_asked_of_its_maker_with_no_g
         stands(&skiff),
         json!("refused"),
         "and its cell is refused still, told nothing till wren answers"
+    );
+    reading.abort();
+}
+
+// What rests through a start rests under the machine that shut it, and
+// only that machine's answer opens it. A room whose maker is another
+// machine now would hold its cell refused for good on the old one's
+// word, so it is forgotten as what asks the maker starts.
+#[tokio::test]
+async fn a_unit_rested_as_shut_by_a_machine_that_made_this_one_no_more_is_forgotten() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let receptors = dir.path().join("receptors");
+    let rests = receptors.with_file_name("sensed").join("shut.json");
+    fs::create_dir_all(rests.parent().expect("its folder")).expect("made");
+    let ospreys = json!({"maker": "osprey", "fence": "none", "refused": "strict"});
+    fs::write(&rests, json!({"shut": {(TWELVE): ospreys}}).to_string()).expect("written");
+    let mut skiff = made_by_wren(dir.path());
+    skiff.sensing = Arc::new(Sensing::at(None).resting_in(Some(&receptors)));
+    let open = tern_open(dir.path());
+    senses_twelve(&skiff);
+    skiff.gather_senses_once(&open).await;
+    assert_eq!(
+        stands(&skiff),
+        json!("refused"),
+        "what rested refuses its cell at the first gathering"
+    );
+    let Carried {
+        skiff,
+        mut hears,
+        answering: _answering,
+        carrying: _carrying,
+    } = carried_to_wren(skiff).await;
+    let reading = tokio::spawn(skiff.clone().read_through_maker());
+
+    let taken = async {
+        while stands(&skiff) != json!("taken") {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            skiff.gather_senses_once(&open).await;
+        }
+    };
+    let taken = tokio::time::timeout(PATIENCE, taken).await;
+    taken.expect("osprey's word is forgotten in time, so the cell senses the unit");
+    let rested = fs::read(&rests).expect("what is kept still rests");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&rested).expect("as an object"),
+        json!({"shut": {}}),
+        "and the gathering that took it wrote it out of what rests"
+    );
+    let (_, units) = asked(&mut hears).await;
+    assert_eq!(
+        units,
+        json!([TWELVE]),
+        "and wren, its maker now, is asked of it"
     );
     reading.abort();
 }

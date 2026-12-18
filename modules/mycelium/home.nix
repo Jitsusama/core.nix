@@ -154,35 +154,49 @@ let
       "/etc/profiles/per-user/${config.home.username}/bin/${fenceRunPackage.meta.mainProgram}"
     else
       lib.getExe fenceRunPackage;
-  declaration = import ./declaration.nix {
-    inherit lib callIsOn;
-    # The system's, where this home is a machine's and is the account
-    # the machine lets do them: another account's node would be told of
-    # acts it is refused, and an account set up apart from any system
-    # has no root to ask.
-    acts = lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
+  # What the machine declares, saying the acts given it.
+  declaring =
+    acts:
+    import ./declaration.nix {
+      inherit lib callIsOn acts;
+      # What the nodes start as, and what the link keys run: the build the
+      # system names for them (`linkEndFrom`) where one holds this home and
+      # names one, else core's own, which the account's path names first.
+      builds = [
+        nodeFrom
+        (
+          let
+            named = osConfig.jitsusama.mycelium.linkEndFrom or null;
+          in
+          if named == null then mycelium else named
+        )
+      ];
+    } cfg;
+  # With the system's acts, where this home is a machine's and is the
+  # account the machine lets do them: another account's node would be
+  # told of acts it is refused, and an account set up apart from any
+  # system has no root to ask.
+  declaration = declaring (
+    lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
       osConfig.jitsusama.mycelium.actsDeclared or { }
-    );
-    # What the nodes start as, and what the link keys run: the build the
-    # system names for them (`linkEndFrom`) where one holds this home and
-    # names one, else core's own, which the account's path names first.
-    builds = [
-      nodeFrom
-      (
-        let
-          named = osConfig.jitsusama.mycelium.linkEndFrom or null;
-        in
-        if named == null then mycelium else named
-      )
+    )
+  );
+  # A realm's node reads the declaration from the store, where only root
+  # writes, never from the account's config folder: anything running as
+  # the account could repoint that link and widen how agents' commands
+  # run. The home realm's node alone reads the acts in it. A further
+  # realm's reads the same words with no act among them, so it answers
+  # an act's name as one the machine doesn't declare: told the acts, it
+  # would run one for a session of a realm whose text may not cross into
+  # the home one, and answer it what the act read there.
+  declaredArgs =
+    realm:
+    lib.optionals (cfg.declares != null) [
+      "--declared"
+      "${pkgs.writeText "mycelium-declared.json" (
+        if realm == cfg.realm then declaration else declaring { }
+      )}"
     ];
-  } cfg;
-  # The node reads the declaration from the store, where only root writes,
-  # never from the account's config folder: anything running as the account
-  # could repoint that link and widen how agents' commands run.
-  declaredArgs = lib.optionals (cfg.declares != null) [
-    "--declared"
-    "${pkgs.writeText "mycelium-declared.json" declaration}"
-  ];
   # The tools every machine of every realm has, whatever its own
   # configuration adds: what a session or run another machine starts here
   # reaches for. ssh stays the system's, which a Mac's keychain and enclave
@@ -503,7 +517,7 @@ let
       "node"
     ]
     ++ apart
-    ++ declaredArgs
+    ++ declaredArgs realm
     ++ stimuliArgs
     ++ senses.args
     ++ flowsOf realm
@@ -814,7 +828,10 @@ in
         Further realms this machine belongs to, by name, each run by a node
         of its own, with its own state, mesh, steer inboxes, socket and key,
         so no session or message crosses between realms. What the machine
-        declares of itself is the same in each.
+        declares of itself is the same in each, but for its acts
+        (`jitsusama.mycelium.acts`), which the home realm's node alone is
+        told: a further realm's node answers an act's name as one the
+        machine doesn't declare.
       '';
     };
     links = lib.mkOption {
@@ -1561,9 +1578,9 @@ in
         }
       ];
       # Where the account's commands read it: XDG_CONFIG_HOME's, or
-      # ~/.config's. The node reads its own copy in the store
-      # (declaredArgs), and an end of a link another machine dials asks
-      # the node.
+      # ~/.config's. A node reads its own copy in the store
+      # (declaredArgs), a further realm's with no act in it, and an end
+      # of a link another machine dials asks the node.
       xdg.configFile."mycelium/declared.json".text = declaration;
     })
     (lib.mkIf serving {

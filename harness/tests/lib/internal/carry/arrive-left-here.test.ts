@@ -22,15 +22,24 @@ import {
 	type Arriving,
 	arrive,
 } from "../../../../lib/internal/carry/arrive.ts";
-import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
-import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
+import {
+	doneFileOf,
+	readHandover,
+} from "../../../../lib/internal/carry/handover.ts";
+import { landsRefusals } from "../../../../lib/internal/carry/lands.ts";
 import { tellGaveWay } from "../../../../lib/internal/carry/left-here.ts";
 import { gitIn } from "../../../../lib/internal/carry/origin-view.ts";
 import { standOnBranch } from "../../../../lib/internal/carry/settle-tree.ts";
 import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
-import { fakeClock, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
+import {
+	fakeClock,
+	leavesFrom,
+	QUEST,
+	SESSION,
+	scratchOf,
+} from "./support/arriving.ts";
 import * as machines from "./support/machines.ts";
 
 const { bareOrigin, cloneAt, commit, exec, folder, removeAll } = machines;
@@ -77,21 +86,8 @@ async function began(place = join("src", "app")): Promise<Away> {
 }
 
 /** Carries the session from `home`, where it holds `tree`, into `into`. */
-async function leaves(home: string, tree: string, into: string) {
-	const file = join(folder(made, "sessions"), `2026-11-07_${SESSION}.jsonl`);
-	writeFileSync(
-		file,
-		`${JSON.stringify({ type: "session", id: SESSION, cwd: tree })}\n`,
-	);
-	await carryAway({
-		exec,
-		into,
-		home,
-		quest: QUEST,
-		session: { id: SESSION, cwd: tree, file },
-		trees: [tree],
-	});
-}
+const leaves = (home: string, tree: string, into: string) =>
+	leavesFrom(made, home, tree, into);
 
 /** The machine the session comes back to: its home, its records and its notes. */
 function landing() {
@@ -361,7 +357,11 @@ describe("a session carried back to a machine it left", () => {
 
 		const { trees } = await arrives(here, away.from);
 
-		expect(trees).toMatchObject([stays(/the done file .* names no tree/)]);
+		expect(trees).toMatchObject([
+			stays(
+				/the done file .* names no tree there that is on that branch, at the commit it stands at, with nothing uncommitted/,
+			),
+		]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
 	});
 
@@ -536,6 +536,90 @@ describe("a session carried back to a machine it left", () => {
 			keptAs(madeHere),
 		]);
 	});
+
+	it("keeps the commit under a ref of the day it gives way on, where the one an arrival of an earlier day kept has spent days of its own", async () => {
+		const { away, here, tree, madeHere, back } = await wentAndWoundBack();
+		const lock = join(tree, ".git", "index.lock");
+		writeFileSync(lock, "");
+		await arrives(here, away.from);
+		unlinkSync(lock);
+		const later = `refs/pi-aside/20261220T053000Z-left-${madeHere.slice(0, 12)}`;
+
+		const again = await arrives(here, away.from, {
+			aside: { notes: here.notes, now: () => NOW + 2 * 24 * 3_600_000 },
+		});
+
+		expect(again.trees).toMatchObject([{ did: "fetched", gaveWay: later }]);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(back);
+		expect(await git(tree, "rev-parse", later)).toBe(madeHere);
+		expect(await keptRefs(tree), "the earlier one stands its own days").toEqual(
+			[keptAs(madeHere), later],
+		);
+	});
+
+	it("keeps the commit under a ref of its own where a ref named as a kept one of that day only names the branch", async () => {
+		const { away, here, tree, madeHere, back } = await wentAndWoundBack();
+		const names = `refs/pi-aside/20261218T000000Z-left-${madeHere.slice(0, 12)}`;
+		await git(tree, "symbolic-ref", names, "refs/heads/topic");
+
+		const again = await arrives(here, away.from);
+
+		expect(again.trees).toMatchObject([
+			{ did: "fetched", gaveWay: keptAs(madeHere) },
+		]);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(back);
+		expect(await git(tree, "rev-parse", keptAs(madeHere))).toBe(madeHere);
+	});
+
+	it.each([
+		{
+			refused: false,
+			said: "nothing of the branch it left there, which then gives way",
+		},
+		{
+			refused: true,
+			said: "it would refuse the branch it left there, which then stays, where a pi there runs the session",
+		},
+	])("is told, asked before it leaves again, $said", async ({ refused }) => {
+		// It comes back at the commit it first left with, which the
+		// landing holds: an ask can't judge a commit the machine lacks.
+		const away = await began();
+		await leaves(away.home, away.tree, away.from);
+		const here = landing();
+		await arrives(here, away.from);
+		const tree = join(here.home, "src", "app");
+		await commitsIn(tree, "here.txt");
+		const own = join(dirname(away.from), HERE);
+		await leaves(here.home, tree, own);
+		await leaves(away.home, away.tree, away.from);
+		const coming = readHandover(doneFileOf(away.from, SESSION))?.trees[0];
+		if (coming === undefined) throw new Error("the carry named no tree");
+		const { path, origin, branch, head } = coming;
+
+		const { refusals, unjudged } = await landsRefusals(
+			{
+				exec,
+				home: here.home,
+				trees: join(here.home, TREES),
+				records: here.records,
+				machine: HERE,
+				session: SESSION,
+				handover: away.from,
+				leftFrom: own,
+				runsHere: () => refused,
+				working: () => [],
+				now: () => new Date(Date.now() + 1000),
+			},
+			{ from: "kestrel", trees: [{ path, origin, branch, head }] },
+		);
+		const again = await arrives(here, away.from, { runsHere: () => refused });
+
+		expect(unjudged, "the ask judged the tree").toBe(0);
+		expect({
+			asked: refusals.length > 0,
+			arrived: again.trees[0]?.did === "refused",
+		}).toEqual({ asked: refused, arrived: refused });
+	});
 });
 
 describe("a branch asked to give way", () => {
@@ -602,7 +686,9 @@ describe("telling a session its branch gave way", () => {
 			inboxOf(root, sessionAddress(SESSION)),
 			"1",
 		).steers;
-		expect(steer?.text).toContain("held 7 trees");
+		expect(steer?.text).toContain(
+			"This machine held 7 trees of this session's",
+		);
 		expect(steer?.text).toContain("app-5");
 		expect(steer?.text).not.toContain("app-6");
 		expect(steer?.text).toContain("And 2 more trees likewise");

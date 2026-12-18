@@ -201,8 +201,8 @@ fn a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked
             );
             let (ran, answer) = answered_as_json(home.path(), &rows, below, named);
             assert!(
-                ran,
-                "with -o json the command ends well, below {below:?}: {answer}"
+                !ran,
+                "with -o json the command fails too, below {below:?}: {answer}"
             );
             assert_eq!(
                 answer,
@@ -254,8 +254,8 @@ fn a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_say
             if json {
                 let (ran, answer) = answered_as_json(home.path(), &rows, below, named);
                 assert!(
-                    ran,
-                    "with -o json the command ends well, below {below:?}: {answer}"
+                    !ran,
+                    "with -o json the command fails too, below {below:?}: {answer}"
                 );
                 assert_eq!(
                     answer,
@@ -408,8 +408,8 @@ fn a_node_from_before_a_sprout_asked_a_gift_is_asked_once_and_the_command_says_w
             if json {
                 let (ran, answer) = answered_as_json(home.path(), &rows, below, named);
                 assert!(
-                    ran,
-                    "with -o json the command ends well, below {below:?}: {answer}"
+                    !ran,
+                    "with -o json the command fails too, below {below:?}: {answer}"
                 );
                 assert_eq!(
                     answer,

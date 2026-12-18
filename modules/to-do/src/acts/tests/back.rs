@@ -9,37 +9,6 @@ use super::*;
 /// The act that takes his not-now back.
 const BACK: &str = "notNowBack";
 
-/// What `path` holds, read as it is written.
-fn kept(path: &Path) -> Value {
-    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
-}
-
-/// His word in the file at `path`, as the to-dos are told it.
-fn filed(path: &Path) -> Settled {
-    settled(&fs::read_to_string(path).unwrap()).expect("Joel's word reads")
-}
-
-/// The three to-dos' records as `acts` tells them, with his word in
-/// `file`, by key.
-fn told_with(acts: &Acts, file: &Settled) -> BTreeMap<String, Value> {
-    let afar = afar();
-    let mut told = records(
-        &both(),
-        &BTreeMap::new(),
-        &[],
-        &acts.word(file, &afar),
-        None,
-    );
-    acts.tell(&mut told, &afar);
-    let keyed = |record: Value| {
-        (
-            record["key"].as_str().unwrap_or_default().to_owned(),
-            record,
-        )
-    };
-    told.into_iter().map(keyed).collect()
-}
-
 #[test]
 fn his_not_now_on_the_folders_to_do_leaves_his_file_and_all_else_in_it_stays() {
     let folder = tempfile::tempdir().unwrap();
@@ -138,21 +107,7 @@ fn his_not_now_on_a_to_do_said_elsewhere_is_taken_back_by_its_own_row_alone() {
         "none to take back before he gives one"
     );
     assert_eq!(asked(&acts, "notNow", "Q:far", skiffs), done, "his put-off");
-    let stale = saying(SKIFF, 2).shown();
-    assert_eq!(
-        [
-            asked(&acts, BACK, "Q:far", Some((OTHER, shown.as_str()))),
-            asked(&acts, BACK, "Q:far", Some((SKIFF, stale.as_str()))),
-            asked(&acts, BACK, "Q:far", Some(("", shown.as_str()))),
-            asked(&acts, BACK, "Q:far", Some((SKIFF, ""))),
-            asked(&acts, BACK, "Q:gone", skiffs),
-        ]
-        .map(|(_, code)| code),
-        ["changed", "changed", "bad-ask", "bad-ask", "unknown-item"].map(Value::from),
-        "refused for another session's to-do of that key, for a row that shows \
-         another saying, for naming its sayer or its row in no words, and for a \
-         to-do not told"
-    );
+    refused_each_way(&acts, BACK, &shown);
     assert_eq!(
         (
             far(&acts, &none, &afar())["said"].clone(),
@@ -267,17 +222,7 @@ fn each_refusal_of_a_taking_back_says_why_and_what_mends_it() {
     let folder = tempfile::tempdir().unwrap();
     let (acts, _) = told_both(&folder.path().join("settled.json"));
     let shown = shown();
-    let ask = |item: &str, named: Option<(&str, &str)>| {
-        let mut ask = json!({"ask": "act", "act": BACK, "item": item});
-        if let Some((of, said)) = named {
-            (ask["of"], ask["said"]) = (json!(of), json!(said));
-        }
-        let answer = acts.own()(&ask).unwrap_or_default();
-        answer["error"]["message"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned()
-    };
+    let ask = |item: &str, named: Option<(&str, &str)>| why(&acts, BACK, item, named);
     let nothing = [
         ask("Q:gone", None),
         ask("Q:far", Some((SKIFF, ""))),

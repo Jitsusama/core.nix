@@ -16,7 +16,8 @@
 //   ten minutes before.
 //
 // A receptor's feedings, his looks and his talks are of now alone, and a
-// past reading says none.
+// past reading says none. It says it is of then, so a cell opened in it
+// offers no act, which would act on the cell as it stands now.
 
 import { type Fields, text } from "../../local-sites/kit/records.ts";
 import type { Landing } from "./landed.ts";
@@ -105,6 +106,7 @@ function pastOf(now: Now, day: Day, at: number): Now {
     talks: [],
     waits: waitsAt(day.spans, at),
     landed: day.landed(iso),
+    past: true,
   };
 }
 

@@ -10,17 +10,13 @@ import {
 	lstatSync,
 	lutimesSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
 	symlinkSync,
-	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	AGE_TEMP_EVERY_MS,
 	agedTempCodeStamp,
@@ -31,6 +27,8 @@ import {
 	USED_LATELY_MS,
 } from "../../../../lib/internal/fence/temp-code-aging.ts";
 import { TAKEN_UP_AFTER_MS } from "../../../../lib/internal/files/pass.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
+import { agedFile, dated } from "../files/support/aged.ts";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -38,30 +36,18 @@ const DAY = 24 * HOUR;
 /** What a compiled file holds here: sixteen blocks of a disk's four kilobytes. */
 const COMPILED = "x".repeat(64 * 1024);
 
+const scratch = scratchFolder("temp-code-");
 let base = "";
 let folder = "";
 let outside = "";
 
 beforeEach(() => {
-	base = mkdtempSync(join(tmpdir(), "temp-code-"));
+	base = scratch();
 	folder = join(base, "jiti");
 	outside = join(base, "outside");
 	mkdirSync(folder);
 	mkdirSync(outside);
 });
-
-afterEach(() => {
-	rmSync(base, { recursive: true, force: true });
-});
-
-/** Date `path` as read and written so long ago. */
-function dated(path: string, readAgo: number, writtenAgo = readAgo): void {
-	utimesSync(
-		path,
-		new Date(Date.now() - readAgo),
-		new Date(Date.now() - writtenAgo),
-	);
-}
 
 /** A file as jiti names one, read and written so long ago. */
 function compiled(
@@ -71,9 +57,7 @@ function compiled(
 	within = folder,
 ): string {
 	const at = join(within, `lib-${name}.0a1b2c3d.mjs`);
-	writeFileSync(at, COMPILED);
-	dated(at, readAgo, writtenAgo);
-	return at;
+	return agedFile(at, readAgo, writtenAgo, COMPILED);
 }
 
 /** The names left in the folder that jiti wrote, sorted. */

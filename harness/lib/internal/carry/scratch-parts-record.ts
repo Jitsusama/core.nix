@@ -46,6 +46,13 @@ export interface PartsStood {
 	readonly kept: readonly Stayed[];
 }
 
+/**
+ * The name, in this machine's state, the pass ahead that stands
+ * here is kept under (scratch-ahead-laid.ts): a record of it tells
+ * a folder the harness laid from one a session made (scratch-bulk.ts).
+ */
+export const LAID_KEPT = "carry-ahead-laid";
+
 /** How much of a scratch's path its record's folder is told apart by. */
 const PRINT_LENGTH = 16;
 

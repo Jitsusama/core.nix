@@ -233,9 +233,28 @@ function exitCodeOf(result: AgentToolResult<unknown>): number | undefined {
 export async function runOrHandOff<T>(
 	call: HandOff<T>,
 ): Promise<AgentToolResult<T | undefined>> {
+	// The call's progress reaches the turn that made it, and through it the
+	// session that turn served. What the work keeps for as long as its job
+	// runs holds the call without it, and the hand-off lets it go, lest a
+	// session switched away from in this process stay held, with every
+	// entry of its log, until the job ends.
+	const { onUpdate, ...kept } = call;
+	return await runHeld(kept, { onUpdate });
+}
+
+/** A call's progress to its turn, until the call is handed off. */
+interface Progress<T> {
+	onUpdate: AgentToolUpdateCallback<T> | undefined;
+}
+
+/** Run `call` as `runOrHandOff` says, its progress said through `progress`. */
+async function runHeld<T>(
+	call: Omit<HandOff<T>, "onUpdate">,
+	progress: Progress<T>,
+): Promise<AgentToolResult<T | undefined>> {
 	const host = call.nested ? undefined : findJobHost(call.bus);
 	const passThrough: AgentToolUpdateCallback<T> = (partial) =>
-		call.onUpdate?.(partial);
+		progress.onUpdate?.(partial);
 	if (!host) {
 		return await call.run(
 			call.signal ?? new AbortController().signal,
@@ -264,7 +283,7 @@ export async function runOrHandOff<T>(
 					lastOutputAt = now();
 				}
 				// The call has returned once handed off; its row is not ours to draw.
-				if (!handedOff) call.onUpdate?.(partial);
+				progress.onUpdate?.(partial);
 			}),
 		asks,
 	);
@@ -320,6 +339,7 @@ export async function runOrHandOff<T>(
 	}
 
 	handedOff = true;
+	progress.onUpdate = undefined;
 	call.signal?.removeEventListener("abort", followCall);
 	const carry = call.carryOf?.(owned.signal);
 	const job = host.start({
@@ -539,7 +559,7 @@ export function withheldSummary(
 
 /** What the call answers once the work has moved to a job. */
 function handOffText<T>(
-	call: HandOff<T>,
+	call: Omit<HandOff<T>, "onUpdate">,
 	handed: {
 		jobId: string;
 		afterMs: number;

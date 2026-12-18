@@ -111,11 +111,11 @@ import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
 import { layCarried } from "./scratch-ahead-placed.ts";
 import {
-	ARCHIVE_ABSENT,
 	archiveNamedIn,
 	type ScratchLaid,
 	withPacked,
 } from "./scratch-laid.ts";
+import { lacksArchive, placedAlone } from "./scratch-late-lacks.ts";
 import {
 	lacksParts,
 	lateNamed,
@@ -170,6 +170,12 @@ export interface Awaited {
 	readonly handover: Handover;
 	/** The arrival's record as it was read. */
 	readonly record: Readonly<Record<string, unknown>>;
+	/**
+	 * Set where its carry brought no archive and its scratch is placed
+	 * from the passes sent ahead alone (scratch-late-lacks.ts): nothing
+	 * is to land, and `archive` is where one would have.
+	 */
+	readonly placed?: true;
 }
 
 /** An archive that landed late, read. */
@@ -179,27 +185,6 @@ export interface LaidLate {
 	readonly record?: string;
 	/** Why the record wasn't written anew, or the same wasn't said home. */
 	readonly unsaid: readonly string[];
-}
-
-/**
- * Whether `scratch`, as a record says one, wasn't laid for want of
- * `archive`: one that wasn't there, or with `any` one unlaid for
- * whatever its why.
- */
-function lacksArchive(
-	scratch: unknown,
-	archive: string,
-	any: boolean,
-): boolean {
-	if (!isRecord(scratch) || scratch.laid !== false) return false;
-	if (!Array.isArray(scratch.stayed)) return false;
-	return scratch.stayed.some(
-		(one: unknown) =>
-			isRecord(one) &&
-			one.path === archive &&
-			typeof one.why === "string" &&
-			(any || one.why.startsWith(ARCHIVE_ABSENT)),
-	);
 }
 
 /**
@@ -246,7 +231,8 @@ function awaitedBy(
 		const bytes = partsBytes(parts);
 		return { scratch, from, archive, bytes, handover, record, parts };
 	}
-	const crossed = archiveNamedIn(handover);
+	const placed = placedAlone(handover);
+	const crossed = placed ? name : archiveNamedIn(handover);
 	if (crossed === undefined) return undefined;
 	// A record that named the archive absent was written by the arrival
 	// that read this done file. One that says nothing is tied to it by
@@ -263,6 +249,7 @@ function awaitedBy(
 		...(bytes === undefined ? {} : { bytes }),
 		handover,
 		record,
+		...(placed && { placed }),
 	};
 }
 
@@ -298,6 +285,7 @@ export function landed(awaited: Awaited): boolean {
 	if (awaited.parts !== undefined) {
 		return partsStand(awaited.parts, landingOf(awaited));
 	}
+	if (awaited.placed) return true;
 	try {
 		const stood = lstatSync(awaited.archive);
 		return awaited.bytes === undefined || stood.size >= awaited.bytes;
@@ -374,9 +362,10 @@ export function layLanded(
 ): LaidLate | undefined {
 	if (!landed(awaited) || unreadHere(awaited)) return undefined;
 	const { parts } = awaited;
+	const archive = awaited.placed ? undefined : awaited.archive;
 	const laid = withPacked(
 		parts === undefined
-			? layCarried({ ...awaited, now: at.now })
+			? layCarried({ ...awaited, archive, now: at.now })
 			: partsLaidLate(parts, { ...landingOf(awaited), now: at.now }),
 		awaited.handover,
 	);

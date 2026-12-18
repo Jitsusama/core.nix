@@ -565,6 +565,76 @@ fn one_whose_session_is_gone_is_told_still_by_a_daemon_started_after() {
     );
 }
 
+// His clear on a to-do a session elsewhere says is written beside the
+// book at the act, in a file of the acts' own, so a daemon started
+// after tells that row cleared from the first: a row he cleared never
+// comes back with a start. Its session is told through the node that
+// he cleared it, by an answer that is no done.
+#[test]
+fn one_he_cleared_is_told_cleared_still_by_a_daemon_started_after() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let (says, steers) = node_steering(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("kept", &more)])))
+        .expect("the stand-in node runs");
+    let first = following(dir, &json!([]));
+    let mut client = first.client();
+    let mut held = BTreeMap::new();
+    let key = "to-do:QEST-F:kept";
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| held.contains_key(key));
+    let mut clear = held[key]["clear"]["ask"].clone();
+    clear["id"] = json!(2);
+    let answer = client.ask_hearing(&clear, |said| take(&mut held, said));
+    assert_eq!(answer["done"], true, "his clear on it is taken: {answer}");
+    told(&mut client, &mut held, |held| {
+        held[key]["state"] == "cleared"
+    });
+    let state = first.folder().join("state");
+    let book = fs::read_to_string(state.join("far.json")).unwrap_or_default();
+    let cleared = fs::read_to_string(state.join("cleared.json")).unwrap_or_default();
+    let kept: Value = serde_json::from_str(&cleared).unwrap_or_default();
+    assert_eq!(
+        (&kept["cleared"][0]["key"], &kept["cleared"][0]["of"]),
+        (&json!("QEST-F:kept"), &json!("SKIFF1/s-skiff")),
+        "and is on the disk by the time its row is told cleared: {cleared}"
+    );
+    // Past the patience the daemon gives the node for one send.
+    let steer = steers.recv_timeout(Duration::from_secs(90));
+    let steer = steer.unwrap_or_default();
+    let steer = &steer["steer"];
+    assert_eq!(
+        (&steer["want"], &steer["value"], &steer["from"]),
+        (&json!(key), &json!("cleared"), &json!("joel")),
+        "and the node is asked to steer its session with his clear, not done"
+    );
+    drop((client, first, says));
+
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("state")).expect("the folder it keeps them in");
+    written(&dir.join("state/far.json"), &book);
+    written(&dir.join("state/cleared.json"), &cleared);
+    let says = node(&dir.join("node.sock"));
+    says.send(json!([elsewhere(&json!([]))[1].clone()]))
+        .expect("the stand-in node runs");
+    let after = following(dir, &json!([]));
+    let mut client = after.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| held.contains_key(key));
+    let record = &held[key];
+    assert_eq!(
+        (
+            &record["state"],
+            &record["joel"]["said"],
+            &record["back"]["ask"]["act"]
+        ),
+        (&json!("cleared"), &json!("cleared"), &json!("clearBack")),
+        "a row he cleared is told cleared from the first by a daemon started after, \
+         and gives the ask that brings it back: {record}"
+    );
+}
+
 // His done on a to-do whose session's record reads ended rests: nothing
 // reaches that session. Where another session then says that saying of
 // the to-do as its own, the same count and the same words, his answer

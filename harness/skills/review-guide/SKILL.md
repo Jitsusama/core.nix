@@ -429,8 +429,8 @@ The refusals you will actually meet:
   queueless backend read-only.
 
   But a backend that **has** a queue and could not say where the change
-  sits in it is a third case, and it warns. The World monolith is the
-  example: the queue lives in its own service, and the change's own API
+  sits in it is a third case, and it warns. A heavy checkout is the
+  example: its queue lives in a service of its own, and the change's API
   does not carry it, so the provider knows a queue exists and cannot read it.
   That warning is part of what the confirmation gate shows, where
   the review guards ask. By default no gate opens: it is written to
