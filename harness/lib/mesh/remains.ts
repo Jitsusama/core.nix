@@ -44,6 +44,7 @@ import { isRecord } from "../internal/record.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { isAddress } from "./address.ts";
 import { asksNamed, type PersonAsk } from "./asks-ended.ts";
+import { saidGroups } from "./group.ts";
 import type { Message } from "./message.ts";
 import type { OpenOnQuest } from "./open-on-quest.ts";
 import { flowFile } from "./own-flow.ts";
@@ -298,7 +299,7 @@ const clock = (at: string) => `${at.slice(11, 16)}Z`;
 export function unansweredSaid(kept: RemainsKept): string {
 	return [
 		automatedHeader(UNANSWERED_REASON),
-		`The remains this session put to ${kept.to.join(", ")} at ${clock(kept.at)} as [${kept.id.slice(-8)}] have had no answer in two hours.`,
+		`The remains this session put to ${saidGroups(kept.to)} at ${clock(kept.at)} as [${kept.id.slice(-8)}] have had no answer in two hours.`,
 		"What it does on reading this is its own. mesh_end on its own address now puts them to the network as a need and ends this session; with carryOn it carries on instead. Answer from what this session holds; run no search.",
 	].join("\n");
 }

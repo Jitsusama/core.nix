@@ -1403,8 +1403,19 @@ review state's `runs-from/<node>/*.json`: the files of that
 machine's `review/runs`, on local disk. The harness only reads it,
 and only when this machine's ledger has no council for the change;
 a unit outside the harness fills it. A refusal names the mirrors it
-asked and any it couldn't read. Whatever fills the folder is
-trusted as this machine's own ledger is.
+asked, each with the age of its newest file (`kestrel (newest file
+9 min old)`, or `no file`), and any it couldn't read
+(`mirrored-ledgers.ts`). Where it names a council as missing it
+says too that a round run on another machine counts once its mirror
+carries it: a session whose round ran there asks again once that
+mirror's newest file is no older than the round, and runs no second
+council. On 17 December a move to ready was refused on one machine
+five minutes after another had written a council at the change's
+head, and nothing in the refusal said the mirror was behind. The age
+is the file's time of writing as this machine's disk has it: the
+other machine's where the copy keeps times, the copy's where it
+doesn't. Whatever fills the folder is trusted as this machine's own
+ledger is.
 
 ### A Change the Checkout Doesn't Hold
 

@@ -18,6 +18,7 @@ import {
 	type HeldAsk,
 } from "../../../lib/mesh/liveness.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import type { OneWordPassed } from "../../../lib/mesh/need-one-word.ts";
 import type { AtRest } from "../../../lib/mesh/need-passes-by.ts";
 import type { NeedAsked, NeedRecord } from "../../../lib/mesh/need-route.ts";
 import type { Tie } from "../../../lib/mesh/node.ts";
@@ -53,14 +54,16 @@ export interface Local {
 	 * this peer among them, since a need goes to its fit alone and may be
 	 * found through one. `stopped` is always said, as it alone keeps such a
 	 * cell from being taken or named as ended. `rest` names the present
-	 * cells a need may pass by (lib/mesh/need-passes-by.ts).
+	 * cells a need may pass by (lib/mesh/need-passes-by.ts). `oneWord`
+	 * says the cell it took by no one word that many cells work on
+	 * (lib/mesh/need-one-word.ts), which the line kept leaves out.
 	 */
 	readonly need?: (
 		asked: NeedAsked,
 		live: (address: string) => boolean,
 		stopped: (address: string) => boolean,
 		rest: AtRest,
-	) => Promise<NeedRecord | undefined>;
+	) => Promise<(NeedRecord & { readonly oneWord?: OneWordPassed }) | undefined>;
 	/**
 	 * Keep a need's line where it went by no routing: straight to the
 	 * cell another named as holding it (tools/need-sent-on.ts). Without

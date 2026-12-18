@@ -157,7 +157,8 @@ export interface AskedAgain extends WrittenOutcome {
 	 */
 	readonly changed?: true;
 	/**
-	 * With `changed`, when a line or a pick of its person's first came
+	 * With `changed`, when a line or a pick of its person's, or their
+	 * key on an approval of its session's (approval-key.ts), first came
 	 * for the ask that gave way, where one had since it rose: the one
 	 * asked now is then a new ask, begun as it changed, that rings as
 	 * one does and says this time on its row. Left out, nothing of
@@ -166,4 +167,24 @@ export interface AskedAgain extends WrittenOutcome {
 	 * December 2026).
 	 */
 	readonly changedAfterPersonsWord?: string;
+}
+
+/**
+ * The log's record that `stood` gave way at `now` to the line `asked`,
+ * another question its session said in its place, with when what of
+ * its person's first came for it where anything had.
+ */
+export function changedOf(
+	stood: KeptWant,
+	asked: string,
+	now: Date,
+): AskedAgain {
+	const { said, since, firstSince, heardAt } = stood;
+	const gave = { said, since, at: now.toISOString() };
+	return {
+		asked,
+		taken: firstSince ? { ...gave, firstSince } : gave,
+		changed: true,
+		...(heardAt ? { changedAfterPersonsWord: heardAt } : {}),
+	};
 }

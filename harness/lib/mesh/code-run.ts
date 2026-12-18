@@ -17,6 +17,10 @@
  * the name of a folder is no commit a host can be asked of. A
  * presence left by a session that died without ending counts until
  * it is swept, which nothing here can tell from a living one's.
+ *
+ * What a count of a hypha's landings is held against is said here
+ * too ({@link reachKept}), for the two that ask a node at the moment
+ * they count: a session's own end and its flow reading.
  */
 
 import { join } from "node:path";
@@ -28,6 +32,8 @@ import {
 	type CodeRun,
 	machinesSocket,
 } from "./built-from.ts";
+import { trunkHeldDir } from "./looks/trunk-held.ts";
+import type { ReachKept } from "./own-record.ts";
 import { createPresences, type Presence } from "./presence.ts";
 
 /** A commit as a session says the one it runs, whole. */
@@ -113,4 +119,21 @@ export async function machinesRunAt(
 		.listed()
 		.catch(() => []);
 	return withCodeRun(built, presences, thisMachine());
+}
+
+/**
+ * What a count of a hypha's landings is held against: the builds
+ * `built` says the realm's machines run, each with the code its living
+ * sessions run as the seal reads it, with the folder `trunkHeld` keeps
+ * what each holds of a trunk in. Nothing where no node answers or the
+ * ask fails, so that what was merged and reached no machine goes
+ * unsaid rather than counted as none.
+ */
+export async function reachKept(
+	built: () => Promise<readonly BuiltFrom[] | undefined> = () =>
+		machinesRunAt(),
+	trunkHeld: string = trunkHeldDir(),
+): Promise<ReachKept | undefined> {
+	const said = await built().catch(() => undefined);
+	return said === undefined ? undefined : { trunkHeld, built: said };
 }

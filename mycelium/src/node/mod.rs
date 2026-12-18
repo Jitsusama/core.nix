@@ -6116,10 +6116,8 @@ fn runs_in(
         .iter()
         .find(|one| one.id == held)
         .ok_or_else(|| format!("nothing is held here as {held}"))?;
-    let program = i32::try_from(one.pid)
-        .ok()
-        .filter(|program| *program > 1 && !one.parked)
-        .ok_or_else(|| format!("{held} is parked, so nothing runs in it"))?;
+    let program =
+        (one.program()).ok_or_else(|| format!("{held} is parked, so nothing runs in it"))?;
     if processes.runs_below(pid, program) {
         Ok(())
     } else {
@@ -9677,7 +9675,7 @@ impl<S: Store> Shared<S> {
             through::asked_as_stopped(places);
         }
         let quests = sharing.as_ref().map(|places| places.quests.clone());
-        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()).on(&hello.machine));
+        let hyphae = Arc::new(hyphae::Hyphae::of(sharing.as_ref()).on(&hello.machine));
         // Told its realm, so it builds the words that join what another
         // machine starts for it itself and takes none from that machine.
         let asks = Asks::in_realm(&hello.realm).resting(refusals.at_rest.clone());
@@ -40056,8 +40054,8 @@ esac
         );
         let (mut client, hello) = Speaking::hello(&socket).await;
         assert_eq!(
-            hello["kinds"]["hypha"]["live"],
-            json!(["title", "status", "priority", "parent", "documents", "more"]),
+            hello["kinds"]["hypha"]["live"].to_string(),
+            r#"["title","status","priority","parent","documents","more","shared"]"#,
             "hello names hyphae among the kinds it holds: {hello}"
         );
         // No cell works on the quest, and it is listed all the same.

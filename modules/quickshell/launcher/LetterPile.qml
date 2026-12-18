@@ -16,6 +16,7 @@
 import qs
 import QtQuick
 import "Ago.js" as Ago
+import "AskChanged.js" as AskChanged
 import "ForYouAsks.js" as ForYouAsks
 import "Letters.js" as Letters
 import "TalkAnswers.js" as TalkAnswers
@@ -273,6 +274,8 @@ QtObject {
                 holds: String(parts.holdsUp || asked.title),
                 led, labelled: Letters.labelled(served ? null : listed, tells)
                     .concat(Letters.againSaid(answeredBefore(thing), tells,
+                        now.forYouSaid(Date.now()).clock))
+                    .concat(AskChanged.line(asked.want, tells,
                         now.forYouSaid(Date.now()).clock)),
                 since: thing.since };
         }

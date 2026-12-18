@@ -53,7 +53,8 @@ QtObject {
         west: { left: 32, top: 32, width: 437 },
         midOver: { left: 501, top: 32, width: 437 },
         midUnder: { left: 501, top: 466, width: 437 },
-        east: { left: 970, top: 32, width: 437 }
+        east: { left: 970, top: 32, width: 437 },
+        floor: { left: 0, top: 900, width: 1440, floors: true }
     })
     readonly property var glass: [tiles.over, tiles.under, tiles.tall]
     function laidOn(tile: string, x: real, more: var): var {
@@ -349,6 +350,27 @@ QtObject {
                 Comes.rounds(come.lies, laidOn("over", 240, {}), come.packs.done.puppy,
                     { tiles: glass, perch: tiles.under })],
             [1, ["leaves", "out", "runs"], true, true, ["turns", "backs", "runs"], null]);
+        // From a lower row to the next column's top, and from the floor,
+        // where a row landed with its window closed (Grounds.falls).
+        const across = found(packed("under", 300, { side: 1 }), "tall", 1040, glass);
+        const back = found(packed("tall", 896, { side: -1 }), "under", 420, glass);
+        expect("up to the next column's top he goes round by the edge both reach, in along "
+            + "the top over his own and over the gap to hers; down to another column's "
+            + "lower row he hops yet",
+            [across.side, across.puppy.lifted, kinds(across), across.legs[2].gaps,
+                kinds(back).indexOf("leaves")],
+            [-1, -434, ["leaves", "out", "runs"], [{ from: 320, to: 352 },
+                { from: 1024, to: 1056 }], -1]);
+        const low = found(packed("floor", 650, { side: 1 }), "loneOver", 650, [tiles.loneOver]);
+        const grounded = packed("floor", 650, { side: 1 });
+        const walled = Comes.rounds(grounded.lies, laidOn("midOver", 650, {}),
+            grounded.packs.done.puppy, { perch: grounded.perch, tiles: [tiles.midOver,
+                { left: 100, top: 300, width: 200 }, { left: 1100, top: 300, width: 200 }] });
+        expect("landed on the floor, her seat to be on a window alone: out along the floor "
+            + "over the nearer edge and in at her level in a bound; a lower window between "
+            + "her top's end and either edge: by no round",
+            [low.side, low.puppy.lifted, kinds(low), low.legs[1].gaps, low.legs[2].bound, walled],
+            [1, -868, ["leaves", "out", "runs"], [], true, null]);
         // Each frame of his going, she whole on her new top and sat.
         const gone = (from, tile, x, around) => {
             const head = found(from, tile, x, around);

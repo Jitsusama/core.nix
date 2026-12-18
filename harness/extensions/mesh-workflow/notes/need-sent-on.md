@@ -1,6 +1,6 @@
 # A Need Sent On
 
-A need reaches a cell by words its title, repository and subjects
+A need reaches a cell by words its name, repository and subjects
 share with what the need is about, and one shared word is enough. On
 16 December 2026 five needs one cell put to the network in half an
 hour each reached a live cell that answered «not mine», four of them

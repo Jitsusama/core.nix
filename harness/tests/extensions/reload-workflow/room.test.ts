@@ -1421,14 +1421,61 @@ describe("a room's seat choosing its moment", () => {
 		expect(heard).toHaveLength(1);
 	});
 
-	it("goes at once as a run of its own ends, before pi counts itself idle", async () => {
+	it("asks at once as a run of its own ends, before pi counts itself idle, and goes where pi does once its node answers", async () => {
 		const room = seat({ spreadMs: MINUTE });
 		room.state.idle = false;
+		room.gate.back = true;
 
 		room.follower?.consider(true);
+		await until("its node to be asked", () => room.order.length > 0);
+		room.state.idle = true;
+		room.answerBack();
 
 		await until("the seat to quit", () => room.quits.length > 0);
 		expect(room.asked).toHaveLength(1);
+	});
+
+	it("stays where a run begins while its node is asked as a run ends, and goes as that run ends", async () => {
+		// A run asked for at a settle, as a compaction's resume is, begins
+		// once every settle handler has run: pi counts itself busy from
+		// then, and no event of the run has said so yet. On 17 December a
+		// seat quit 70 ms after such a resume: pi put the quit off to that
+		// run's end, and the seat worked on through it, said parked.
+		const room = seat({ spreadMs: MINUTE });
+		room.gate.hold = true;
+		room.follower?.consider(true);
+		await until("its node to be asked", () => room.order.includes("name"));
+
+		room.state.idle = false;
+		room.answer();
+		await until(
+			"the seat to stay or go",
+			() => room.steps.includes("disarm") || room.quits.length > 0,
+		);
+
+		expect(
+			room.quits,
+			"pi puts a quit asked under a run off to that run's end, and the seat works on meanwhile",
+		).toEqual([]);
+		expect(
+			room.entries.filter((entry) => entry.type === RESTARTING_ENTRY),
+			"its log says it is starting again, and it isn't",
+		).toEqual([]);
+		expect(room.parks, "its presence says parked while it works").toEqual([]);
+		expect(room.steps).toEqual([
+			"take back",
+			"arm",
+			"name",
+			"take back",
+			"disarm",
+		]);
+
+		room.gate.hold = false;
+		room.state.idle = true;
+		room.follower?.consider(true);
+
+		await until("the seat to quit", () => room.quits.length > 0);
+		expect(room.parks).toEqual(["parking"]);
 	});
 
 	it("holds at a look while pi isn't idle, though no run has said it started", async () => {
@@ -1860,7 +1907,6 @@ describe("a room's seat at rest as its node lays another harness", () => {
 
 	it("goes as its run ends, whatever its rest", async () => {
 		const room = resting();
-		room.state.idle = false;
 
 		room.follower?.consider(true);
 

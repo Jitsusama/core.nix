@@ -12,6 +12,7 @@ import {
 	pruneCarried,
 } from "./carried.ts";
 import { type IndexOutcome, READ_WHOLE_SAID } from "./report.ts";
+import { keepRoles } from "./roles.ts";
 import { storeLogs } from "./store-logs.ts";
 
 /** Where pi keeps session logs, honouring its own directory override. */
@@ -153,6 +154,11 @@ function stopIfAsked(signal: AbortSignal | undefined): void {
  *
  * `relays` are the tools the machine tells that run another by name,
  * so a call of one is counted under the tool it ran as well.
+ *
+ * Once the logs are read, each session the ledger holds no role for is
+ * given the one its log's head says (roles.ts). A ledger that can't
+ * take them fails the pass as one that can't take a turn does: what
+ * the logs gave stands, and the next pass reads the roles again.
  */
 export async function indexSessionLogs(
 	store: TurnStore,
@@ -199,7 +205,8 @@ export async function indexSessionLogs(
 		};
 	}
 
-	for (const { path, name } of storeLogs(root)) {
+	const logs = storeLogs(root);
+	for (const { path, name } of logs) {
 		if (signal?.aborted) {
 			saveWatermarks(watermarkPath, marks);
 			stopIfAsked(signal);
@@ -266,6 +273,7 @@ export async function indexSessionLogs(
 
 	saveWatermarks(watermarkPath, marks);
 	pruneCarried(folder);
+	await keepRoles(store, logs);
 	return {
 		files,
 		scanned,
