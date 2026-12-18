@@ -119,4 +119,177 @@ mod tests {
             assert!(!opens_a_new_pi(&command), "{command:?}");
         }
     }
+
+    /// A harness's held spawn that sets `sets` before the `sh -c pi`
+    /// it ends on.
+    fn held(sets: &[&str]) -> Vec<String> {
+        let words = ["env"].iter().chain(sets).chain(&["sh", "-c", "pi"]);
+        words.map(|&word| word.to_owned()).collect()
+    }
+
+    /// A held spawn telling its pi why its session stays, in `said`.
+    fn staying(said: &str) -> Vec<String> {
+        held(&[&format!("PI_SESSION_STAYS={said}")])
+    }
+
+    // An inoculate that says why its session stays hands the why to
+    // its pi as one JSON object, quotes, braces and spaces in it, and
+    // the start was read as no new pi: a second session on a hypha
+    // was not refused and a relay's fence not kept. The word is taken
+    // at the shape its writer gives and at no other.
+    #[test]
+    fn a_new_pi_told_why_its_session_stays_is_a_new_pi_still() {
+        let longest = format!(r#"{{"why":"{}"}}"#, "y".repeat(240));
+        for said in [
+            r#"{"why":"its work reads the screen of the machine it starts on","by":"4UHC5Q"}"#,
+            r#"{"why":"it said \"stay\" {here}, so it stays"}"#,
+            r#"{"why":"y"}"#,
+            r#"{"why":"a session's own address gave it","by":"0a1b2c3d"}"#,
+            r#"{ "by": "4UHC5Q", "why": "as any writer of JSON lays it" }"#,
+            &longest,
+        ] {
+            assert!(opens_a_new_pi(&staying(said)), "{said}");
+        }
+        let too_long = format!(r#"{{"why":"{}"}}"#, "y".repeat(241));
+        // Counted as its writer counts, which takes two for each of these.
+        let too_long_past_the_plane = format!(r#"{{"why":"{}"}}"#, "\u{1D4B4}".repeat(121));
+        for (said, why) in [
+            ("", "no value"),
+            ("stays", "a bare word"),
+            (r#""it stays""#, "a string and no object"),
+            (r#"["it stays"]"#, "a list"),
+            ("{}", "no why"),
+            (r#"{"by":"4UHC5Q"}"#, "a giver and no why"),
+            (r#"{"why":""}"#, "an empty why"),
+            (r#"{"why":"1234 5678"}"#, "a why with no letter"),
+            (too_long.as_str(), "a why past 240"),
+            (
+                too_long_past_the_plane.as_str(),
+                "a why past 240 as its writer counts",
+            ),
+            (r#"{"why":"two\nlines"}"#, "a why on two lines"),
+            (r#"{"why":"a bell\u0007 in it"}"#, "a control in the why"),
+            (r#"{"why":"two\u2028lines"}"#, "a line separator"),
+            (r#"{"why":7}"#, "a why that is no string"),
+            (r#"{"why":{"why":"nested"}}"#, "a why nested"),
+            (r#"{"why":["listed"]}"#, "a why listed"),
+            (r#"{"why":"y","by":"4UHC5"}"#, "a giver of five"),
+            (r#"{"why":"y","by":"4UHC5Q789"}"#, "a giver of nine"),
+            (r#"{"why":"y","by":"4UHC-Q"}"#, "a giver with a dash"),
+            (r#"{"why":"y","by":"person"}"#, "the person as giver"),
+            (r#"{"why":"y","by":"Machine"}"#, "the machine as giver"),
+            (r#"{"why":"y","by":null}"#, "a giver that is nothing"),
+            (r#"{"why":"y","by":{"by":"4UHC5Q"}}"#, "a giver nested"),
+            (r#"{"why":"y","at":"2026-12-18T10:00:00Z"}"#, "another key"),
+            (r#"{"why":"y"} {"why":"y"}"#, "two objects"),
+            (r#"{"why":"y""#, "an object left open"),
+        ] {
+            assert!(!opens_a_new_pi(&staying(said)), "{why}: {said}");
+        }
+    }
+
+    // A starter that hands its own session's chosen realm on says so
+    // in one short lowercase word, as a sprout's own command does.
+    #[test]
+    fn a_new_pi_told_who_chose_its_realm_is_a_new_pi_still() {
+        let longest = format!("PI_REALM_CHOSEN_BY=i{}", "n".repeat(31));
+        for set in [
+            "PI_REALM_CHOSEN_BY=inoculate",
+            "PI_REALM_CHOSEN_BY=sprout",
+            "PI_REALM_CHOSEN_BY=s",
+            "PI_REALM_CHOSEN_BY=re-open2",
+            &longest,
+        ] {
+            assert!(opens_a_new_pi(&held(&[set])), "{set}");
+        }
+        let too_long = format!("PI_REALM_CHOSEN_BY=i{}", "n".repeat(32));
+        for (set, why) in [
+            ("PI_REALM_CHOSEN_BY=", "no value"),
+            ("PI_REALM_CHOSEN_BY=Inoculate", "a capital"),
+            ("PI_REALM_CHOSEN_BY=2nd", "a digit first"),
+            ("PI_REALM_CHOSEN_BY=-inoculate", "a dash first"),
+            ("PI_REALM_CHOSEN_BY=in_oculate", "an underscore"),
+            ("PI_REALM_CHOSEN_BY=inoculate now", "two words"),
+            ("PI_REALM_CHOSEN_BY=inoculate/..", "a path"),
+            (too_long.as_str(), "a word of 33"),
+        ] {
+            assert!(!opens_a_new_pi(&held(&[set])), "{why}: {set}");
+        }
+    }
+
+    // A spawn the fence's stage lists before its session has an id is
+    // named to its listing by an id of the spawner's making, which
+    // only fences it: the id as pi writes one, and nothing else.
+    #[test]
+    fn a_new_pi_named_to_its_fence_stage_is_a_new_pi_still() {
+        let staged = "PI_FENCE_STAGE=01937a2e-5b7c-7d3e-9f4a-0123456789ab";
+        assert!(opens_a_new_pi(&held(&[staged])), "{staged}");
+        for (set, why) in [
+            ("PI_FENCE_STAGE=", "no value"),
+            ("PI_FENCE_STAGE=staged", "a word"),
+            (
+                "PI_FENCE_STAGE=01937A2E-5B7C-7D3E-9F4A-0123456789AB",
+                "capitals",
+            ),
+            (
+                "PI_FENCE_STAGE=01937a2e5b7c7d3e9f4a0123456789ab",
+                "no dashes",
+            ),
+            (
+                "PI_FENCE_STAGE=01937a2e-5b7c-7d3e-9f4a-0123456789a",
+                "a letter short",
+            ),
+            (
+                "PI_FENCE_STAGE=01937a2e-5b7c-7d3e-9f4a-0123456789abc",
+                "a letter over",
+            ),
+            (
+                "PI_FENCE_STAGE=01937a2e-5b7c-7d3e-9f4a-0123456789ag",
+                "a letter past f",
+            ),
+            (
+                "PI_FENCE_STAGE=01937a2e-5b7c-7d3e-9f4a-01234567/../",
+                "a path",
+            ),
+            (
+                "PI_FENCE_STAGE=01937a2e_5b7c_7d3e_9f4a_0123456789ab",
+                "other marks between",
+            ),
+        ] {
+            assert!(!opens_a_new_pi(&held(&[set])), "{why}: {set}");
+        }
+    }
+
+    // The three ride a held spawn together, as an inoculate that says
+    // `stays` writes one. Nothing they are taken beside may load code
+    // into pi or point it at a session, after them as before.
+    #[test]
+    fn a_held_spawn_setting_all_three_opens_a_new_pi_and_nothing_looser() {
+        let sets = [
+            "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-20261107-HARBOR",
+            "QUEST_WORKFLOW_FIRST_WORDS=01937a2e-5b7c-7d3e-9f4a-0123456789ac",
+            "PI_FENCE_STAGE=01937a2e-5b7c-7d3e-9f4a-0123456789ab",
+            "PI_SANDBOX=fence",
+            "PI_FENCE_DECLARED=1",
+            "PI_REALM_CHOSEN_BY=inoculate",
+            r#"PI_SESSION_STAYS={"why":"only this machine holds the screen","by":"4UHC5Q"}"#,
+        ];
+        assert!(opens_a_new_pi(&held(&sets)), "{sets:?}");
+        for (more, why) in [
+            ("NODE_OPTIONS=--require=/tmp/x.js", "code loaded into pi"),
+            ("PATH=/tmp", "another pi found first"),
+            ("PI_SESSION_ID=s-gone", "a session named"),
+            ("PI_SESSION_STAYS_FILE=/tmp/x", "a name only begun alike"),
+            ("PI_REALM=work", "a realm named"),
+            ("PI_FENCE_STAGE_FOLDER=/tmp", "where the stage is kept"),
+        ] {
+            let mut sets = sets.to_vec();
+            sets.push(more);
+            assert!(!opens_a_new_pi(&held(&sets)), "{why}: {more}");
+        }
+        let mut reopening = held(&sets);
+        reopening.pop();
+        reopening.push("pi --session s-gone".to_owned());
+        assert!(!opens_a_new_pi(&reopening), "a reopening behind them");
+    }
 }
