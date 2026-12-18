@@ -33,7 +33,8 @@
  * 9. `named`: the node names what a wake starts the hold with, the
  *    session itself, as a parking session names its own.
  * 10. `marker`: its park's marker is written, this boot's, with what
- *     travelled and this machine's own log, folder, wake and process.
+ *     travelled and this machine's own log, folder, wake and process,
+ *     and paused where the presence said is.
  * 11. `park`: the node marks the hold parked, until the instant a
  *     timed wake travelled with where one did. It is asked last, since
  *     nothing takes that mark back.
@@ -350,6 +351,7 @@ async function stepped(
 			sessionFile: log,
 			cwd: landing.cwd,
 			addresses: parked.addresses,
+			...(presence.paused === true ? { paused: true } : {}),
 			quest: landing.quest,
 			parkedAt: parked.parkedAt,
 			...(parked.afterMs === undefined ? {} : { afterMs: parked.afterMs }),

@@ -18,7 +18,9 @@
  * carry, what its process held, and that it ended. It says it is
  * parked, at this moment, in the folder it landed in. Its node lays
  * its wake, owner and machine itself. The fence it said stands as it
- * said it, never looser. Everything else is the session's own and
+ * said it, never looser. A pause it was under is said as one it
+ * parked with, so no question wakes it here that wouldn't have there.
+ * Everything else is the session's own and
  * travels as said: its addresses, groups and stops, what it works on
  * and waits on its person for.
  *
@@ -163,7 +165,8 @@ export function keptPresenceIn(
 /**
  * `kept`, a session's last presence, as its landing says it here:
  * parked, said at `now`, in the folder `cwd`, with nothing of the
- * machine it left ({@link LEFT_BEHIND}).
+ * machine it left ({@link LEFT_BEHIND}), and paused as it parked where
+ * it was paused, by its state or as it parked there.
  */
 export function presenceLanded(
 	kept: SaidPresence,
@@ -173,6 +176,10 @@ export function presenceLanded(
 	return {
 		...Object.fromEntries(own),
 		state: "parked",
+		// A pause said as its state would go with the state.
+		...(kept.state === "paused" || kept.paused === true
+			? { paused: true }
+			: {}),
 		busy: false,
 		cwd: at.cwd,
 		at: new Date(at.now).toISOString(),
