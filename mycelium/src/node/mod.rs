@@ -15621,12 +15621,12 @@ impl<S: Store> Shared<S> {
     /// below that hold's program. The cell this node's book names as
     /// having asked the start ends it too, as its starter, as it ends
     /// one that landed on another machine ([`Self::end_away`]). No
-    /// other session ends it, whatever it leads or says of itself: it
-    /// is refused in words that end on what it can do
-    /// ([`end_refused::neither`]). Its presence leaves the sessions as
-    /// its program's ends, and its hold's record goes with its holder.
-    /// The person's own end alone ends what the hold sprouted with it
-    /// ([`end_asked`]).
+    /// other session ends it, whatever it leads or says of itself, nor
+    /// its starter where two sessions claim it: each is refused in
+    /// words of its own ([`Self::ends_as_starter`]). Its presence
+    /// leaves the sessions as its program's ends, and its hold's record
+    /// goes with its holder. The person's own end alone ends what the
+    /// hold sprouted with it ([`end_asked`]).
     async fn end(&self, held: &str) -> Reply {
         let asker = self.ender().await?;
         let sessions = self.lock().state.sessions();
@@ -15642,15 +15642,8 @@ impl<S: Store> Shared<S> {
                 // A hold whose program parked before any session ran is
                 // held by no session: its starter ends it, by the book,
                 // as it would on another machine.
-                let started = !own && self.started_here(held, address, &sessions);
-                if !(own || started) {
-                    said!(
-                        "{address} asked to end {held:?}, refused: it neither runs in it \
-                         nor started it"
-                    );
-                    return Err(end_refused::neither(&self.machine, held, address));
-                }
-                if started {
+                if !own {
+                    self.ends_as_starter(held, address, &sessions)?;
                     ender = format!("{address}, whose start it is");
                 }
             }
@@ -15903,7 +15896,11 @@ impl<S: Store> Shared<S> {
                     }
                     // No other cell ends it from here, the starter's
                     // leader no more than any: nothing is asked of the
-                    // machine that holds it.
+                    // machine that holds it, and the log says who asked.
+                    said!(
+                        "{address} asked to end {held} on {machine}, refused: not its \
+                         starter by this node's book"
+                    );
                     Err(booked.names_another((machine, held), &address, by_book))
                 }
                 hold::end::Asker::Starter(address)

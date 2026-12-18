@@ -44,7 +44,8 @@
 //! hold for its starter only where its own book took the start as
 //! relayed from here. On 30 Nov 2026 a lane on a laptop its own machine
 //! had started was offered that end, which refused. Any other lane is
-//! asked to end itself, with `mycelium holds self end`.
+//! asked to end itself, with `mycelium holds self end`, and so is every
+//! lane in what a cell that didn't start it is told ([`Door::told_to`]).
 //!
 //! The hold a lane elsewhere is held as is its machine's word, and it
 //! may be an id a hold on this machine bears. This node reads an id as
@@ -375,7 +376,8 @@ pub fn notices(
             if told.told(&cell, &stretch) {
                 continue;
             }
-            due.entry(cell).or_default().push(lane);
+            let door = lane.door.told_to(session, &cell);
+            due.entry(cell).or_default().push(Idle { door, ..lane });
         }
     }
     due.into_iter()
