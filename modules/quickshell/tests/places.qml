@@ -1855,10 +1855,11 @@ QtObject {
             [belled, WantRaisings.wantBeneath(raisings, "LIVE01", piled("approval@pile", 8)),
                 WantRaisings.wantHeard(belled, "live01", piled("approval@pile", 12))[
                     "LIVE01 approval@pile"]],
-            [{ "LIVE01 approval@pile": { first: 6, newest: 9, belled: 9, belledAt: 123 },
+            [{ "LIVE01 approval@pile": { first: 6, newest: 9, belled: 9, belledAt: 123,
+                tookAt: 123 },
                 "LIVE01 question@one": { first: 3, newest: 3, belled: 3, belledAt: 123 },
                 "LIVE01 approval@new": { first: 5, newest: 5, belled: 5, belledAt: 123 } }, false,
-                { first: 6, newest: 12, belled: 9, belledAt: 123 }]);
+                { first: 6, newest: 12, belled: 9, belledAt: 123, tookAt: 123 }]);
         const pile = `approval@${stamp}`;
         const came = WantRaisings.wantBelled(floored, "live01", piled(pile, 6), 123);
         const againBare = WantRaisings.wantBelled(came, "live01", piled(pile, 2006), 456);
@@ -1873,6 +1874,96 @@ QtObject {
                 WantRaisings.bareAfter(came, "LIVE01",
                     Object.assign({}, bare, piled(pile, null)))],
             [{ row: `LIVE01 ${pile}`, at: 123 }, null, null, null, null]);
+        // A session that asks a second thing while its first stands
+        // says it under the first's want, a count higher: his row kept
+        // its place and its beginning and took the second's words, so
+        // it read as one thing standing (a rerun's row became a
+        // merge's nineteen seconds on, his laptop, 2026-12-18). The
+        // raisings keep when a count took the place of a lower one
+        // that went by the bell, told by the count alone. A third
+        // over the second moves that time and stacks nothing; one
+        // come up from beneath moves nothing; and a later start
+        // saying an ask again takes no place, whether or not one
+        // took a place before it.
+        const took = "approval@took";
+        const tookNone = WantRaisings.wantBelled(undefined, "live01", piled(took, 5), 100);
+        const tookOnce = WantRaisings.wantBelled(tookNone, "live01", piled(took, 6), 200);
+        const tookTwice = WantRaisings.wantBelled(tookOnce, "live01", piled(took, 8), 300);
+        expect("the raisings keep when a count took the place of a lower one that went by "
+            + "the bell, moved by a third, and unmoved from beneath or by a later start",
+            [tookNone, tookOnce, tookTwice,
+                WantRaisings.wantBelled(tookTwice, "live01", piled(took, 6), 400),
+                WantRaisings.wantBelled(tookTwice, "live01", piled(took, 1008), 500),
+                WantRaisings.wantBelled(tookNone, "live01", piled(took, 1005), 600),
+                WantRaisings.wantBelled(floored, "live01", piled(`question@${stamp}`, 4), 700)]
+                .map(heard => heard[`LIVE01 ${took}`] ?? heard[`LIVE01 question@${stamp}`]),
+            [{ first: 5, newest: 5, belled: 5, belledAt: 100 },
+                { first: 5, newest: 6, belled: 6, belledAt: 200, tookAt: 200 },
+                { first: 5, newest: 8, belled: 8, belledAt: 300, tookAt: 300 },
+                { first: 5, newest: 8, belled: 8, belledAt: 300, tookAt: 300 },
+                { first: 5, newest: 1008, belled: 1008, belledAt: 300, tookAt: 300 },
+                { first: 5, newest: 1005, belled: 1005, belledAt: 100 },
+                { first: -1, newest: 4, belled: 4, belledAt: 700 }]);
+        expect("an ask takes another's place by its count alone: raised over a lower one "
+            + "that went by the bell and by less than a start puts between two, never "
+            + "from beneath, the same again, one that counts nothing or one of a want "
+            + "nothing went by of",
+            [[tookNone, 6], [tookOnce, 8], [tookNone, 1004], [tookNone, 1005], [tookOnce, 5],
+                [tookOnce, 6], [tookOnce, null], [undefined, 6]]
+                .map(([heard, raised]) => WantRaisings.wantTakes(heard, "live01",
+                    piled(took, raised)))
+                .concat(WantRaisings.wantTakes(floored, "live01", piled(`question@${stamp}`, 4))),
+            [true, true, true, false, false, false, false, false, false]);
+        // The row asks of the very ask it shows: the one that took the
+        // place, as a later start says it again too, and never the
+        // first leading again once that one is answered.
+        const tookAgain = WantRaisings.wantBelled(tookTwice, "live01", piled(took, 1008), 500);
+        expect("when an ask took another's place is said of that very ask, as a later "
+            + "start says it again too, and of no other",
+            [[tookOnce, 6], [tookTwice, 8], [tookAgain, 1008], [tookOnce, 5], [tookTwice, 6],
+                [tookNone, 5], [tookOnce, null], [undefined, 6]]
+                .map(([heard, raised]) => WantMoves.wantTook(heard, "live01",
+                    piled(took, raised)))
+                .map(at => Number.isFinite(at) ? at : null),
+            [200, 300, 300, null, null, null, null, null]);
+        expect("each want that keeps such a time is said with its raising and the time, a "
+            + "line each, and no other is",
+            [WantMoves.wantsTook(Object.assign({}, tookNone, { "LIVE01 approval@new":
+                tookAgain[`LIVE01 ${took}`], "LIVE01 question@one": tookTwice[`LIVE01 ${took}`] })),
+                WantMoves.wantsTook(tookNone), WantMoves.wantsTook(undefined)],
+            ["LIVE01 approval@new 1008 300\nLIVE01 question@one 8 300", "", ""]);
+        // The journal's line of it: how long before it the one whose
+        // place it took came to the bell, what came of that bell, and
+        // the row both stood on, last. The bell kept of a want is said
+        // only where it was that one's own: one shown in its window
+        // made no sound, and the bell before it is no bell of its.
+        // A later start's count is the same ask, and keeps its bell.
+        // The seconds are counted from now, and never fewer than none.
+        const taking = raised => Object.assign({ wants: "approval" }, piled(took, raised));
+        const takes = taking(6);
+        const longAgo = Date.now() - 17400;
+        const cameAt = at => WantRaisings.wantBelled(undefined, "live01", piled(took, 5), at);
+        const belledAs = bell => WantMoves.sounded(cameAt(longAgo), "live01", piled(took, 5),
+            bell);
+        const tookLine = "sessions: an ask of LIVE01 (approval) took the place of another "
+            + "under one want, which came to the bell ";
+        expect("an ask that took another's place says so with how long before it that one "
+            + "came to the bell, what came of its bell and their row, and no other says so",
+            [WantMoves.tookSaid(belledAs("rung"), "LIVE01", takes, 80),
+                WantMoves.tookSaid(belledAs("held"), "LIVE01", takes, 80),
+                WantMoves.tookSaid(cameAt(Date.now() + 60000), "LIVE01", takes, 80),
+                WantMoves.tookSaid(WantRaisings.wantBelled(belledAs("rung"), "live01",
+                    piled(took, 6), longAgo), "LIVE01", taking(7), 80),
+                WantMoves.tookSaid(WantRaisings.wantBelled(belledAs("held"), "live01",
+                    piled(took, 1005)), "LIVE01", taking(1006), 80),
+                WantMoves.tookSaid(tookOnce, "LIVE01", takes, 80),
+                WantMoves.tookSaid(tookNone, "LIVE01", taking(1005), 80),
+                WantMoves.tookSaid(undefined, "LIVE01", takes, 80)],
+            [`${tookLine}17 s before and rang, row "LIVE01 ${took}"`,
+                `${tookLine}17 s before and was held, row "LIVE01 ${took}"`,
+                `${tookLine}0 s before with no sound kept, row "LIVE01 ${took}"`,
+                `${tookLine}17 s before with no sound kept, row "LIVE01 ${took}"`,
+                `${tookLine}17 s before and was held, row "LIVE01 ${took}"`, "", "", ""]);
         // An ask went by the bell itself where the highest raising of
         // its want that did is its own. Its names are let go while
         // another ask of its want stands over it, the daemon serving
@@ -1911,7 +2002,7 @@ QtObject {
             + "went by at, and an ask that says no sum keeps none",
             sumsBelled, { "NW0KRT approval@kept": { first: started, newest: started + 1,
                 belled: started + 1, belledAt: 456,
-                rang: { [sameSum]: started, [other]: started + 1 } } });
+                rang: { [sameSum]: started, [other]: started + 1 }, tookAt: 456 } });
         const apart = 1000;
         const wentAt = started + 1;
         expect("an ask of a want that went by the bell, counted again as only a later start "

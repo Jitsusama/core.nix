@@ -16,7 +16,8 @@
 // ask it names, which the case sets by address (knowns); the sessions
 // whose put-off ask he hasn't been to since are the case's
 // (wantsUnvisited), and each told been to is kept with until when (seen);
-// and what each session asks beside its first is the case's (beside).
+// and what each session asks beside its first is the case's (beside); and when an
+// ask took the place of another of its want is the case's too (took).
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -117,6 +118,19 @@ Singleton {
 
     function wantKnown(address) {
         return String(knowns[address] ?? "");
+    }
+
+    // When what a session asks took the place of another ask of its want, in
+    // milliseconds, as Sessions.qml's wantTook says it and its wantsTook says them
+    // all: by the daemon's name for a thing asked beside a session's first, and by
+    // its session's address for the first; the case sets it. Never of a thing that
+    // counts no raising, as the real one tells a taking by the count alone.
+    property var took: ({})
+    readonly property string wantsTook: JSON.stringify(took)
+    function wantTook(address, thing) {
+        return Number.isFinite(thing?.answers?.raised)
+            ? Number(took[String(thing.known ?? "")] ?? took[String(address)] ?? Number.NaN)
+            : Number.NaN;
     }
 
     function steer(address, fields, then) {

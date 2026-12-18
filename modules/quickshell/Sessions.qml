@@ -8391,8 +8391,20 @@ Singleton {
     // here: with the ask beneath put off, held by the daemon's hour or
     // out of reach, the one raised over it found nothing lower heard,
     // read as having stood before the shell and rang for nothing, with
-    // no line (a council, 2026-12-12).
+    // no line (a council, 2026-12-12). And when an ask took the place of
+    // another of its want that went by the bell, which its row in For You
+    // says (wantTook).
     property var raisings: ({})
+    // When what the session at `address` asks, `thing` as the daemon
+    // serves it, took the place of another ask of its want, in
+    // milliseconds, and NaN where it took none (WantMoves.js's wantTook):
+    // each rang by itself, and the row, which keeps its place and its
+    // beginning, says it changed. And every such time as words, so a
+    // row made before the bell weighed its ask is made again.
+    function wantTook(address, thing) {
+        return WantMoves.wantTook(raisings, address, thing);
+    }
+    readonly property string wantsTook: WantMoves.wantsTook(raisings)
     // The newest want the bell rang for, while it stands and Joel hasn't
     // gone to its window or been at its session from the launcher
     // (visit): by its raising, which it keeps whatever the
@@ -9053,6 +9065,13 @@ Singleton {
                 // it was raised (HeardOf.js's stoodBefore).
                 if (HeardOf.stoodBefore(thing, began) && !over)
                     continue;
+                // One raised over another ask of its want that went by the
+                // bell says so, before the line of what comes of its own:
+                // each rings by itself, and the journal said one line
+                // twice for the two (WantMoves.js's tookSaid).
+                const took = WantMoves.tookSaid(before, session.address, thing, wordsShown);
+                if (took !== "")
+                    console.info(took);
                 // Nor is such a session's ask ever from beneath one that
                 // went by the bell: it rings as the raising it is.
                 const hushed = HeardOf.hushed(thing, beneath, again);

@@ -3821,9 +3821,12 @@ Provider {
         // What became of an answer he gave this very raising before (gaveBefore), or
         // nothing where the want says none. Nearly every want says none.
         // Where it takes an answer here, with his words refused unheard for the ask this
-        // one replaced, kept beside its address (refusedBefore).
-        const before = answers === null ? gaveBefore(want)
-            : refusedBefore(gaveBefore(want), session.address,
+        // one replaced, kept beside its address (refusedBefore). And when it took the
+        // place of another ask of its want, as the shell's bell kept it, which the row
+        // says where no word of his is marked (changedSaid).
+        const took = Sessions.wantTook(session.address, want);
+        const before = answers === null ? gaveBefore(want, took)
+            : refusedBefore(gaveBefore(want, took), session.address,
                 Sessions.wantKnown(session.address));
         const put = askAnswered(session.address);
         const afar = ForYouAsks.livesOn(want);
@@ -3879,13 +3882,17 @@ Provider {
         const answers = (one.answers ?? null) === null ? null
             : Object.assign({}, one.answers, { says: TalkAnswers.asksOf(one) });
         const seconds = Number(one.seconds ?? 0);
+        // Whether it changed after a word of his, or took the place of another ask of
+        // its want, as its session's first says either (wantRow); kept by what it says,
+        // since no time is the same as another.
+        const before = gaveBefore({ changedAfterPersonsWord: one.changedAfterPersonsWord },
+            Sessions.wantTook(session.address, one));
         wantsNow[session.address] = session;
         return keptAlike(besidesKept, key,
             [made, asked, resting, session.title, one.known, JSON.stringify(answers),
-                one.whole, seconds, one.changedAfterPersonsWord],
+                one.whole, seconds, before.changed.whole],
             () => madeWantRow(made, session, asked, resting, answers, { key, known: one.known,
-                note: asked, whole: TalkAnswers.whole(one), seconds },
-                gaveBefore({ changedAfterPersonsWord: one.changedAfterPersonsWord })));
+                note: asked, whole: TalkAnswers.whole(one), seconds }, before));
     }
     readonly property var besidesKept: keeper()
     // Each session wanting Joel as For You last read it, which a kept
@@ -4415,9 +4422,9 @@ Provider {
     // (`turned`, turnedFacts), read from the mark alone, so a shell begun since the
     // receipt says them as one that heard it does.
     readonly property var keptToTheAsk: ["aged", "raised", "ended", "node", "turned"]
-    function gaveBefore(record) {
+    function gaveBefore(record, took) {
         const said = Words.of("on:waiting").said ?? {};
-        const changed = changedSaid(record);
+        const changed = changedSaid(record, took);
         const clock = (record?.answeredAt ?? null) === null ? ""
             : forYouSaid(Date.now()).clock(record.answeredAt);
         const why = typeof record?.answerRefused === "string"
@@ -4460,12 +4467,23 @@ Provider {
     // 2026-12-17): at its `side`, at the side of one answered in its window alone
     // (`there`) and `whole` in its drawer, the moment said as For You says every
     // moment. Each is "" where the want says no such time, as nearly every want does.
-    function changedSaid(record) {
+    //
+    // One that says no such time and took the place of another ask of its want, no
+    // word of his between (`took`, when, as Sessions.qml's wantTook says it of the very
+    // ask the row shows), says that at its `side` and `whole` in its drawer: the row
+    // keeps its place and its beginning through it, and read as one thing standing
+    // where its session had asked two (his laptop, 2026-12-18; DM2UB0's ruling that a
+    // changed ask under one want says it changed, the words O3RDTN's). A word of his
+    // marked wins, as an act of his on the row does. One answered in its window alone
+    // counts no raising, so the bell keeps no such time of it and `there` says none.
+    function changedSaid(record, took) {
         const said = Words.of("on:waiting").said ?? {};
         const clock = forYouSaid(Date.now()).clock;
-        return { side: AskChanged.said(record, said.changedAfter, clock),
-            there: AskChanged.said(record, said.changedAfterThere, clock),
-            whole: AskChanged.said(record, said.changedAfterWhole, clock) };
+        const whole = AskChanged.said(record, said.changedAfterWhole, clock);
+        return whole === "" ? { side: AskChanged.took(took, said.tookPlace, clock), there: "",
+            whole: AskChanged.took(took, said.tookPlaceWhole, clock) }
+            : { side: AskChanged.said(record, said.changedAfter, clock),
+                there: AskChanged.said(record, said.changedAfterThere, clock), whole };
     }
     // His words of an answer let go (gaveBefore's), on one line, as a side and a
     // drawer's line say them.
@@ -6562,7 +6580,7 @@ Provider {
     // since its own row, kept while its count reads the same, no longer
     // moves all of Now for it. Asked after the change, never inside it.
     readonly property var forYouHeard: [forYouItems, WaitingOnYou.later, given, latelyPieces,
-        Sessions.wanting, cellsTold, wantsServed]
+        Sessions.wanting, cellsTold, wantsServed, Sessions.wantsTook]
     // What the agents daemon serves of each session wanting him, heard with the rest: a
     // session's row here is made of the daemon's row and want for it (wantRow), which reach
     // the shell apart from its presence, and where they came after it a level held went on
