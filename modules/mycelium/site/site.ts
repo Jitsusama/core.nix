@@ -5,7 +5,9 @@
 // keys walk the marks, Return goes in to one, and the same cells stand as an
 // outline a key away (outlining.ts), walked as every outline is, by the
 // kit's walk. Nothing under the reader moves unless they moved it: the
-// cursor, what is open and every mark stay put through each reading.
+// cursor, what is open and every mark stay put through each reading. An
+// earlier moment of the day (playing.ts) is drawn in the map and listed in
+// the outline alike, whichever stands when the day is played.
 
 import { followed, hearActs, sayTo } from "./acting.ts";
 import { allowed } from "./acts.ts";
@@ -231,14 +233,13 @@ function dropNetwork(): void {
   draw();
 }
 
+/** Lets go of the network held, or with none of the earlier moment shown: now again. */
+const dropHeld = (): void => (network === null ? playing.go(null) : dropNetwork());
+
 /** Shows the outline in the map's place, or the map again, and gives it the keys. */
 function showOutline(shown: boolean): void {
   if (shown === outlined()) {
     return;
-  }
-  // The outline is of now: turning to it from an earlier moment comes back first.
-  if (shown) {
-    playing.toNow();
   }
   turnTo(parts, shown);
   seeing.sayNear();
@@ -276,16 +277,12 @@ function press(): void {
 
 /**
  * Lets go of the cell the keys hold, and says so: nothing is ringed, named whole or lit.
- * With no cell held it lets go of the network held, a layer a press, and says it did.
+ * With no cell held it lets go of the network held, a layer a press, and says it did, and
+ * with no network held of the earlier moment shown.
  */
 function letGo(): boolean {
-  if (cursor === null && network !== null) {
-    dropNetwork();
-    return true;
-  }
-  // With no cell and no network held, it lets go of the earlier moment shown: now again.
-  if (cursor === null && playing.past) {
-    playing.go(null);
+  if (cursor === null && (network !== null || playing.past)) {
+    dropHeld();
     return true;
   }
   [cursor, last, note] = [null, undefined, LET_GO];
@@ -320,12 +317,12 @@ function whole(): void {
 
 /** Opens the next cell that needs him after the one open, round and round. */
 function nextNeeding(): void {
+  // Who needs him is of now: from an earlier moment the page comes back to it first.
+  playing.toNow();
   if (outlined()) {
     outlining.nextNeeding();
     return;
   }
-  // Who needs him is of now: from an earlier moment the map comes back to it first.
-  playing.toNow();
   const ids = web === undefined ? [] : needing(web);
   const at = open === null ? -1 : ids.indexOf(open);
   const next = ids[(at + 1) % Math.max(1, ids.length)];
@@ -362,11 +359,11 @@ const finder = new Finder(...parts.find, {
   back,
 });
 
-// In the outline, stepping out with nothing open lets go of a name being found, as on Code,
-// and then of the network held.
+// In the outline, stepping out with nothing open lets go a layer a press, as on the map: of
+// a name being found, as on Code, then of the network held, then of the earlier moment shown.
 const outlining = new Outlining(tree, [
-  () => finder.query !== "" || network !== null,
-  () => (finder.query === "" ? dropNetwork() : finder.letGo()),
+  () => finder.query !== "" || network !== null || playing.past,
+  () => (finder.query === "" ? dropHeld() : finder.letGo()),
 ]);
 
 /** What the cell at `address` is called. */
