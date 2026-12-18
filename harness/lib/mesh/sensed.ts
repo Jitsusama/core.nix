@@ -27,6 +27,7 @@
  */
 
 import { count } from "../ui/count.ts";
+import { nodesMycelium } from "./nodes-program.ts";
 import { cutWhole, oneLine } from "./one-line.ts";
 import {
 	isSenseId,
@@ -691,12 +692,16 @@ export function commandTray(
 		const { PI_SESSION_ID: _inherited, ...env } = process.env;
 		const asking = session();
 		const runs = typeof run === "function" ? run : run.runFor(asking);
-		const ran = await runs("mycelium", ["sensed", "--cell", address, ...args], {
-			cwd: RUN_IN,
-			timeoutMs,
-			...(signal ? { signal } : {}),
-			env: asking ? { ...env, PI_SESSION_ID: asking } : env,
-		});
+		const ran = await runs(
+			nodesMycelium(),
+			["sensed", "--cell", address, ...args],
+			{
+				cwd: RUN_IN,
+				timeoutMs,
+				...(signal ? { signal } : {}),
+				env: asking ? { ...env, PI_SESSION_ID: asking } : env,
+			},
+		);
 		if (ran.missing) {
 			return {
 				unanswered:

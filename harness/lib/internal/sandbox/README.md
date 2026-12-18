@@ -126,6 +126,11 @@ sandbox its hour-long tokens.
 - **`tree-git.ts`**: where pi may run git outside the sandbox, and
   with which git folder: a tree only as its own files agree, and in a
   sandboxed session only in repositories the fence guards.
+- **`cut-asked.ts`**: that question asked of a tree before it is
+  cut, from the checkout it would be cut from and the folder it
+  would lie in, so nothing is checked out that pi's git would then
+  be refused in; its refusal says the machine, the cause and the
+  way that works there.
 - **`refusal-kind.ts`**: a refusal of that git in fixed words of its
   kind that name no path, for a listing or a log: the refusal's own
   words name folders a command in the tree could choose.

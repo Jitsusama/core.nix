@@ -42,6 +42,7 @@ import {
 	parkOwn,
 	takeBackAgain,
 } from "../internal/reload/laid.ts";
+import { nodesMycelium } from "./nodes-program.ts";
 import { flowFolder } from "./own-flow.ts";
 import { willOf } from "./own-wake.ts";
 import { type RunProgram, runProgram } from "./sprout.ts";
@@ -79,7 +80,7 @@ export async function parkOwnHold(asking: {
 		if (timed.ok) return { marked: true };
 	}
 	const ran = await (asking.run ?? runProgram)(
-		"mycelium",
+		nodesMycelium(asking.env),
 		["holds", "self", "park"],
 		{ cwd: asking.cwd, timeoutMs: PARK_OWN_PATIENCE_MS, env: asking.env },
 	);

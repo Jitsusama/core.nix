@@ -32,14 +32,17 @@
 //! ([`Copies`]): so a session reads from the node's own list, with no
 //! trial, what it did while that machine was out of reach. The
 //! counts are kept in memory alone too, from when the node began.
+//! Beside them stands what the node keeps on its disk of the quests
+//! it read from that machine ([`Keep`]), made as it is first wanted.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
+use super::kept::Keep;
 use crate::link::hyphae::tagged;
 
 /// The most quests remembered as read from another machine.
@@ -192,10 +195,28 @@ impl NoCopy {
 /// why, since it began. A machine is named as this node's own link
 /// names it, or as this machine is named, so there are no more
 /// names than the node has had links.
+type Counts = (BTreeMap<String, u64>, BTreeMap<NoCopy, u64>);
+
+/// The copies a node reads while the machine it hangs from gives
+/// no answer: how many views it read and refused ([`Counts`]), and
+/// what it keeps itself of the quests it read from that machine.
 #[derive(Default)]
-pub(in crate::node) struct Copies(Mutex<(BTreeMap<String, u64>, BTreeMap<NoCopy, u64>)>);
+pub(in crate::node) struct Copies {
+    /// How many views it read, and how many it refused.
+    counts: Mutex<Counts>,
+    /// What it keeps of what it read, or that it keeps none, once
+    /// either is known.
+    keep: OnceLock<Option<Arc<Keep>>>,
+}
 
 impl Copies {
+    /// What this node keeps of the quests it read from the machine
+    /// it hangs from, which `made` says the first time it is
+    /// wanted: none where it keeps none, and from then on.
+    pub(in crate::node) fn keep(&self, made: impl FnOnce() -> Option<Keep>) -> Option<Arc<Keep>> {
+        self.keep.get_or_init(|| made().map(Arc::new)).clone()
+    }
+
     /// Counts a view read from the copy `from` holds.
     pub(in crate::node) fn read(&self, from: &str) {
         *self.kept().0.entry(from.to_owned()).or_default() += 1;
@@ -220,7 +241,7 @@ impl Copies {
     }
 
     /// What is counted, whatever a thread that held it came to.
-    fn kept(&self) -> MutexGuard<'_, (BTreeMap<String, u64>, BTreeMap<NoCopy, u64>)> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    fn kept(&self) -> MutexGuard<'_, Counts> {
+        self.counts.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

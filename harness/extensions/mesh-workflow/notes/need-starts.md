@@ -39,7 +39,12 @@ starts a cell of its own, with nobody's word
   later needs about the same words route to it. A start asked at a
   node's own socket says it needs a cloud machine (`--need=cloud`),
   since one naming no machine begins on the machine its asker sits
-  at, which may be the person's own. Unlike `mesh_sprout` it is
+  at, which may be the person's own. A cloud machine that has no
+  such folder, as it has none of a tree only the asker's machine
+  holds, is asked once more for a cell that begins in no repository
+  (`--in=none`), and that cell is told which repository the folder
+  is a checkout of, read from its origin, and to cut a tree of it.
+  Unlike `mesh_sprout` it is
   never asked again as plain work: where no cloud machine takes it,
   or the machine's mycelium takes no need on a sprout, no cell
   begins and the asker is told why.

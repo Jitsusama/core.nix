@@ -10,7 +10,8 @@ and takes no line more:
   the line the day's settling would keep kept for a whole carry.
 - `asks.rs`: `pi-carry` asked to settle a carry, run to its end
   with what it says beside sent to the node's log, and how it ended;
-  and what the day's settling makes of each way it can end.
+  what the day's settling makes of each way it can end; and the
+  program asked, for whatever else of the node's asks it a word.
 - `asks/left_unwhole.rs`: the carries a node counted as left
   unwhole, written down a line a carry in `left-unwhole.jsonl`, so
   each stays counted however old until a settling says it whole or

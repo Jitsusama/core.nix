@@ -49,39 +49,37 @@
 //! same program writes (`messages`): it is of no session, and
 //! nothing typed over it goes to the cell under it.
 //!
+//! A cell whose session has no screen of pi's is joined by the
+//! program itself (`crate::record::unscreened`): its screen is its
+//! record, with no page over it and nothing under. The program
+//! takes no key, so the keys that begin typing open his line to
+//! that session, and anything else sent it goes nowhere and is
+//! said to (`Recorded::joins`).
+//!
 //! No frame is drawn of a page while its screen still says it
 //! changes (`pouring`): a long one would come down the window
 //! from its first row before he could read where the talk is.
 
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use terminal_kit::Exit;
 use terminal_kit::layout::cut;
 
 use super::messages::Messages;
-use super::{Ended, Said, Window, hears};
-use crate::cell::Joined;
+use super::{Ended, Said, Told, Window, hears};
+use crate::cell::{Joined, Size};
 use crate::cells::{self, Standing};
 use crate::modes::{Does, Mode};
 use crate::record::Inks;
+use crate::record::unscreened::{self, KEPT};
 
 mod pouring;
 mod session;
 
 use pouring::{Pouring, Reads};
-
-/// The program that writes a session's record, as it's named beside
-/// the portal's own.
-const PROGRAM: &str = "portal-record";
-
-/// The rows a record's screen keeps once they've scrolled off its
-/// top, ten times a cell's: a long session's record ran to forty
-/// thousand rows at a hundred and thirty-nine squares. A row is
-/// held only once it's written, so a short record costs no more
-/// for it.
-const KEPT: usize = 100_000;
 
 /// How long a record let go is given before what it held is handed
 /// back: its program is hung up on and its screen is freed by the
@@ -133,6 +131,11 @@ pub(super) struct Recorded {
     /// The page the record's screen is taking, which no frame is
     /// drawn of until it has come.
     pub(super) pours: Pouring,
+    /// The window's join whose cell is its own record, where the
+    /// newest is (`joins`).
+    own: Option<u64>,
+    /// What the row under the line says of such a cell.
+    owned: Vec<String>,
 }
 
 /// A record that stands in its cell's place.
@@ -170,32 +173,50 @@ pub(super) enum Whose {
 }
 
 impl Recorded {
-    /// The program is the one beside the portal's own, as the two
-    /// are installed, so the record is read by the code the window
-    /// was built with, whatever his path names. It is named the
-    /// socket of the node the window's cells are read from, to ask
-    /// for a session whose log isn't on this machine: a socket whose
-    /// path is no text can't be named in words, and none is. It is
-    /// told the rows its screen keeps, to cut a longer record by.
+    /// The program is the one that opens a session with no screen
+    /// of pi's, named the socket of the node the window's cells are
+    /// read from (`unscreened::program`).
     pub(super) fn of(socket: &Path) -> Self {
-        let beside = std::env::current_exe().ok().and_then(|portal| {
-            let program = portal.with_file_name(PROGRAM);
-            program.to_str().map(str::to_owned)
-        });
-        let mut program = vec![beside.unwrap_or_else(|| PROGRAM.to_owned())];
-        program.extend(["--keeps".to_owned(), KEPT.to_string()]);
-        if let Some(socket) = socket.to_str() {
-            program.extend(["--socket".to_owned(), socket.to_owned()]);
-        }
         Self {
-            program,
+            program: unscreened::program(socket),
             shown: None,
             count: 0,
             owed: None,
             ends: ENDS,
             told: Messages::default(),
             pours: Pouring::default(),
+            own: None,
+            owned: session::OWN.map(str::to_owned).to_vec(),
         }
+    }
+
+    /// Joins a cell by `words` as the window's join `join`, and
+    /// keeps whether that cell is its own record: one joined by
+    /// this program and a session's id, as a session with no screen
+    /// of pi's is opened (`crate::record::unscreened`). Its screen
+    /// keeps a record's rows and is no viewer of a session. What
+    /// its screen says is told `tell` as that join's.
+    ///
+    /// # Errors
+    ///
+    /// The words couldn't be run, and what is kept stands.
+    pub(super) fn joins(
+        &mut self,
+        join: u64,
+        words: &[String],
+        size: Size,
+        tell: &Sender<Told>,
+    ) -> io::Result<Joined> {
+        let program = words.split_last().map(|(_session, program)| program);
+        let record = program == Some(self.program.as_slice());
+        let hear = hears(tell, join);
+        let joined = if record {
+            Joined::start_keeping(words, size, KEPT, hear)
+        } else {
+            Joined::start(words, size, hear)
+        }?;
+        self.own = record.then_some(join);
+        Ok(joined)
     }
 
     /// Has what the record let go now held handed back once it has
@@ -268,6 +289,8 @@ impl<Out: Write> Window<Out> {
     /// what the window told him, which is no cell's.
     /// It says nothing was cancelled only of the Escape that would
     /// have cancelled, and of anything else that nothing was sent.
+    /// So it is at a cell that is its own record, with a page of
+    /// its session over it or none: nothing is under it to hear.
     ///
     /// What asks which cell is shown is answered here too, and of
     /// the cell whether a record is shown over it or none.
@@ -280,10 +303,11 @@ impl<Out: Write> Window<Out> {
             let Some(does) = self.pasting(does) else {
                 continue;
             };
-            let ended = self.joins_nothing();
+            let (ended, own) = (self.joins_nothing(), self.is_its_record());
             match does {
                 Does::Record(of) => self.records(of),
                 Does::Say(words) => self.says_his_line(&words),
+                Does::Screen => self.gives_it_pi_s_screen(),
                 Does::Messages { clear, newest } => self.messages(clear, newest),
                 Does::Names => self.says_which(),
                 Does::Numbers => self.says_the_letter(),
@@ -297,29 +321,34 @@ impl<Out: Write> Window<Out> {
                     // A session that ended hears nothing, on its
                     // screen or under its own record (rejoined.rs).
                     Some(shown) if shown.whose == Whose::TheCell && ended => self.says_it_ended(),
-                    Some(shown) if shown.whose == Whose::TheCell => shown.under.write(bytes),
-                    Some(shown) => {
-                        let cancels = cancels(&bytes);
-                        let kept = if cancels { "cancelled" } else { "sent" };
-                        let why = match shown.whose {
-                            Whose::TheWindow => "these are the ostiole's messages",
-                            _ => "the record is another session's",
-                        };
-                        let mut note = vec![format!("nothing {kept}"), why.to_owned()];
-                        // Words for the session he reads have a road
-                        // of their own (finding/saying.rs).
-                        if shown.whose == Whose::Another && !cancels {
-                            note.push(":Say tells it your words".to_owned());
-                        }
-                        self.modes.note = Some(note);
+                    Some(shown) if shown.whose == Whose::TheCell && !own => {
+                        shown.under.write(bytes);
                     }
                     // A wait keeps it, and it goes behind what
                     // one kept (rejoined/kept.rs).
                     None if self.keeps_typed() => self.keeps(bytes),
                     None if ended => self.says_it_ended(),
-                    None => {
+                    None if !own => {
                         self.sends_kept();
                         rest.push(Does::Send(bytes));
+                    }
+                    shown => {
+                        let whose = shown.as_ref().map(|shown| shown.whose);
+                        let cancels = cancels(&bytes);
+                        let kept = if cancels { "cancelled" } else { "sent" };
+                        let why = match whose {
+                            Some(Whose::TheWindow) => "these are the ostiole's messages",
+                            Some(Whose::Another) => "the record is another session's",
+                            // Its own record, which takes no key.
+                            _ => "this session has no screen of pi's",
+                        };
+                        let mut note = vec![format!("nothing {kept}"), why.to_owned()];
+                        // Words for the session he reads have a road
+                        // of their own (finding/saying.rs).
+                        if whose != Some(Whose::TheWindow) && !cancels {
+                            note.push(":Say tells it your words".to_owned());
+                        }
+                        self.modes.note = Some(note);
                     }
                 },
                 other => rest.push(other),
@@ -567,7 +596,8 @@ impl<Out: Write> Window<Out> {
     /// since a record takes none, so the cell is shown again at its
     /// newest, as giving it the keys always shows it; over another
     /// session's record they open his line to it and are never the
-    /// cell's (`opens_his_line`). With no record
+    /// cell's (`opens_his_line`), as they do once a cell that is
+    /// its own record is shown. With no record
     /// shown, what the last one let go held is handed back once it
     /// has ended.
     pub(super) fn record_kept(&mut self) {
@@ -581,6 +611,8 @@ impl<Out: Write> Window<Out> {
         } else if self.modes.mode == Mode::Cell {
             self.unrecords();
             self.joined.newest();
+            // A cell that is its own record takes none either.
+            self.opens_his_line();
         }
     }
 
@@ -595,11 +627,49 @@ impl<Out: Write> Window<Out> {
         shown.is_some_and(|shown| shown.cell == self.join) && self.modes.mode != Mode::Cell
     }
 
+    /// Whether what he looks at is the screen of the cell shown: no
+    /// record is read over it, and it isn't its own record. A look
+    /// silences a bell only for what is in front of him (ruled 18
+    /// December 2026), and a record's page writes nothing its
+    /// session asks him. So a cell shown as its record is said
+    /// looked at for nothing, his line to it open or not, and what
+    /// its session comes to ask rings as from a cell he can't see.
+    fn looks_at_its_screen(&self) -> bool {
+        !self.reads_a_record() && !self.is_its_record()
+    }
+
+    /// Says which cell the window is on, looked at or not, and
+    /// that he looks at it where `looks` and its screen is what is
+    /// in front of him; else that he looks at none. Gives whether
+    /// what is said of his look changed by it.
+    pub(super) fn says_his_look(&mut self, looks: bool) -> bool {
+        self.shows.runs_on(&self.cell.address);
+        if looks && self.looks_at_its_screen() {
+            self.shows.keep(&self.cell.address)
+        } else {
+            self.shows.gone()
+        }
+    }
+
     /// What the line says of the record shown, while it says nothing
     /// else: that it is one, and what goes back.
     pub(super) fn record_says(&self) -> Option<&[String]> {
         let shown = self.recorded.shown.as_ref()?;
         Some(shown.says.as_slice())
+    }
+
+    /// Whether the cell shown is its own record: its session has no
+    /// screen of pi's, and the window joined it by the program that
+    /// writes one (`Recorded::joins`).
+    pub(super) fn is_its_record(&self) -> bool {
+        self.recorded.own == Some(self.join)
+    }
+
+    /// What the row under the line says of a cell that is its own
+    /// record. A page over it says its own first (`rests`).
+    pub(super) fn own_says(&self) -> Option<&[String]> {
+        let own = self.is_its_record();
+        own.then_some(self.recorded.owned.as_slice())
     }
 
     /// How what's shown stands, as the bar's counts are told it. A
@@ -627,22 +697,13 @@ impl<Out: Write> Window<Out> {
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::OsStr;
-    use std::os::unix::ffi::OsStrExt;
-
     use super::*;
 
     #[test]
-    fn the_program_is_named_the_socket_of_the_window_s_own_node() {
-        let socket = "/run/user/1000/mycelium/home.sock";
-        let program = Recorded::of(Path::new(socket)).program;
-        assert!(program[0].ends_with(PROGRAM), "the program: {program:?}");
-        let keeps = KEPT.to_string();
-        let told = ["--keeps", keeps.as_str(), "--socket", socket];
-        assert_eq!(program[1..], told, "its rows and its node's socket");
-        // A path that is no text can't be a word of the program's.
-        let odd = Path::new(OsStr::from_bytes(b"/run/\xff.sock"));
-        assert_eq!(Recorded::of(odd).program.len(), 3, "no socket named");
+    fn the_program_is_the_one_that_opens_a_session_with_no_screen_of_pi_s() {
+        let socket = Path::new("/run/user/1000/mycelium/home.sock");
+        let program = Recorded::of(socket).program;
+        assert_eq!(program, unscreened::program(socket), "the window's own");
     }
 
     #[test]

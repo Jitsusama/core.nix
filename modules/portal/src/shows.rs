@@ -23,7 +23,11 @@
 //! The file stands only while the terminal has the focus and the
 //! window is open on a cell: it goes as the focus leaves, as the
 //! window ends and as the join ends by itself, so a line there says
-//! both that the cell is shown and that he is looking at it. A
+//! both that the cell is shown and that he is looking at it. It
+//! stands for a cell's screen alone: none stands while he reads a
+//! record, over a cell or as the cell itself, since a record's
+//! page writes nothing its session asks him and a look silences a
+//! bell only for what is in front of him (window/recording.rs). A
 //! focus the terminal gains is that only once it has stood two
 //! seconds, or at once at a key, a press or a paste of his, since
 //! the focus passes over a window on its way to another

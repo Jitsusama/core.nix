@@ -45,7 +45,8 @@ apart from itself:
   of day, the longer age the line's, and bounded as the marks are.
   Beside each time it keeps how many runs the node began for that
   line of each act whose row counts them (`most_a_line`), gone
-  with the line. Its cases are in `../tests/acted/typed_within.rs`
+  with the line, and kept where the portal's word follows that
+  line soon enough to be more of it. Its cases are in `../tests/acted/typed_within.rs`
   and `../tests/acted/most_a_line.rs`, and those of its two clocks
   and its bound in the file itself, with what ages a node's lines
   for a case elsewhere as a sleep would.

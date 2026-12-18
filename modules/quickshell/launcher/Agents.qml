@@ -106,7 +106,9 @@ Provider {
         leads: row => provider.placeLeads(row)
         returns: (row, acts) => provider.placeReturns(row, acts)
         under: row => provider.placeUnder(row)
-        worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
+        also: place => provider.placeAlso(place)
+        worded: (row, ready) => provider.keptMarked(
+            SessionRow.worded(row, provider.topSaid, ready.actsOf))
         pressSaid: line => Report.say(line)
         stepSaid: line => Report.say(line)
     }
@@ -212,6 +214,26 @@ Provider {
             return null;
         const said = talking(closed.address, row.name ?? "");
         return { rows: acts => acts.concat(said.rows()), none: () => !said.any() };
+    }
+    // What a cell's page holds beyond what the daemon serves of it: the words of his
+    // kept for it while it lives on a machine this one only hears of, each a row read
+    // and copied, and last the act that lets them go (keptRows, sessionAct's forget).
+    // None for any other place, and for a cell nothing is kept for.
+    function placeAlso(place) {
+        const session = String(place).startsWith("cell/")
+            ? sessionAt(String(place).slice("cell/".length)) : null;
+        if (session === null || keptFor(session.address).length === 0)
+            return [];
+        return keptRows(session).concat([sessionAct(session, "forget")]);
+    }
+    // A cell's row as served where words of his are kept for it so: its side led by
+    // the mark of them (HeardOf.js's marked). Any other row as it is.
+    function keptMarked(row) {
+        const address = row?.kind === "cell" ? String(row.held?.address ?? "") : "";
+        if (address === "" || keptFor(address).length === 0)
+            return row;
+        return Object.assign({}, row,
+            { side: HeardOf.marked(row.side, Words.of("agents:machine").said, true) });
     }
     function placeClosed(ready, key, one, row) {
         const closed = row?.held?.closed;
@@ -424,6 +446,7 @@ Provider {
 
         function onRunningChanged() {
             provider.answersCome();
+            provider.keptMoved(true);
         }
         // He's been to it, by whichever road, so For You holds it no more.
         function onVisited(address) {
@@ -432,6 +455,7 @@ Provider {
 
         function onParkedChanged() {
             provider.answersCome();
+            provider.keptMoved(true);
         }
 
         function onHeardChanged() {
@@ -517,8 +541,11 @@ Provider {
                 // served: they go nowhere, and stay in the field (wordsStay).
                 if (provider.livesOn(one.ask.address) !== "")
                     return provider.wordsStay(one.ask.address, "a served Talk");
+                // Its answer is judged as a talk's too (Sessions' refusedTalk), the row
+                // itself saying a refusal as any served act's is said.
                 ready.asked(key, Object.assign({}, one, {
-                    ask: Object.assign({}, one.ask, { text })
+                    ask: Object.assign({}, one.ask, { text }),
+                    heard: answer => Sessions.refusedTalk(one.ask.address, text, answer)
                 }));
                 talk.said(text);
                 provider.told = (Words.of("orchestrators").said ?? {}).sent
@@ -1194,6 +1221,10 @@ Provider {
             provider.refusedGoing(session, "unopened");
         }
 
+        function onRefusedAfar(address, words, machine) {
+            provider.refusedAfar(address, words, machine);
+        }
+
         // A Wake refused or never answered whose row was becoming woken is
         // taken back at once, said as not done, rather than reading done for
         // as long as Becoming waits (a refused Wake read listening for
@@ -1273,6 +1304,10 @@ Provider {
         const quest = QuestId.of(session);
         const place = { depth: served.depth, orchestrates: !!held.orchestrates };
         const said = items => (items ?? []).map(item => item.said).join(" \u00b7 ");
+        // One that words of his are kept for leads its side with the mark of them, for
+        // as long as they are (HeardOf.js's marked; keptMoved wraps it again).
+        const marked = items => HeardOf.marked(items, Words.of("agents:machine").said,
+            provider.keptFor(session.address).length > 0);
         const returning = String(held.returns ?? "").replace(/^verb:agent:/, "");
         const row = member({
             thing: true,
@@ -1296,8 +1331,8 @@ Provider {
             // Waiting on Joel, parked with his want open too, so a wake
             // keeps his mark's hue (wakeNow).
             waitsOnJoel: held.waitsOnJoel === true,
-            side: said(served.side),
-            sideItems: served.side ?? [],
+            side: said(marked(served.side)),
+            sideItems: marked(served.side),
             note: String(held.note ?? ""),
             depth: served.depth,
             gone: !!held.gone,
@@ -1331,11 +1366,93 @@ Provider {
         row.ranked = () => Object.assign({}, row, {
             depth: 0,
             note: String(ranked.note ?? ""),
-            side: said(ranked.side),
-            sideItems: ranked.side ?? [],
+            side: said(marked(ranked.side)),
+            sideItems: marked(ranked.side),
             belongs: String(ranked.belongs ?? "")
         });
         return row;
+    }
+
+    // The words of his kept for the session at `address` while it lives on a machine
+    // this one only hears of, each piece whole, what he was typing first (Drafts.js's
+    // held); none for any other session, whose Talk opens on its own.
+    function keptFor(address) {
+        return livesOn(address) === "" ? []
+            : launcher?.drafts?.held(String(address).toUpperCase()) ?? [];
+    }
+    // The addresses words are kept for, and those of them whose rows are marked for
+    // it, as last read, so only a change of either does anything.
+    property string keptKeys: ""
+    property string keptMarks: ""
+    // Reads what is kept for sessions that live on such a machine again, as the words
+    // kept change or, `rows`, the sessions' rows do: each address that reads far while
+    // words are kept for it is named so beside them, and never aged out (Drafts.qml's
+    // livesFar), and a row whose mark comes or goes is wrapped again. What he types in
+    // a field moves no address, and reads nothing.
+    function keptMoved(rows) {
+        const drafts = launcher?.drafts ?? null;
+        if (drafts === null)
+            return;
+        const keys = Object.keys(drafts.state.drafts)
+            .concat(Object.keys(drafts.state.sending)).join(" ");
+        if (!rows && keys === keptKeys)
+            return;
+        keptKeys = keys;
+        drafts.livesFar(key => Sessions.livesOn(key));
+        const marked = Object.keys(drafts.state.far ?? {})
+            .filter(key => keptFor(key).length > 0);
+        const moved = marked.concat(keptMarks === "" ? [] : keptMarks.split(" "))
+            .filter((key, _at, all) => all.indexOf(key) === all.lastIndexOf(key));
+        keptMarks = marked.join(" ");
+        if (moved.length === 0)
+            return;
+        for (const key of Object.keys(wrapped)) {
+            if (moved.includes(key.slice("row:agents:".length).toUpperCase())) {
+                delete wrapped[key];
+                delete wrappedFrom[key];
+            }
+        }
+        placings += 1;
+        // Its cell's row, wherever a place lists it, and its page are made again too,
+        // and the launcher told, as rows made again for what they read are (answersCome).
+        places.remade();
+        changedWhy = "its own rows";
+        changed();
+        changedWhy = "";
+    }
+    Connections {
+        target: provider.launcher?.drafts ?? null
+        function onStateChanged() {
+            provider.keptMoved(false);
+        }
+    }
+    // He let go of the words kept for `session`, by his own key on its page: every
+    // piece goes, the foot says so and the journal says for whom and how many, never
+    // a word of his.
+    function forgetKept(session) {
+        const to = String(session.address).toUpperCase();
+        const pieces = keptFor(to).length;
+        const on = livesOn(to);
+        launcher?.drafts?.letGo(to);
+        told = (Words.of("verb:agent:forget").said?.done ?? "")
+            .replace("{name}", () => session.title);
+        launcher?.tellOnOpen([[told, ""]], true, to);
+        console.info(HeardOf.forgot(to, on, pieces, Sessions.wordsShown));
+    }
+    // Each piece kept for `session` as a row of its page: named as a fact is, the
+    // words at its right and read whole in its drawer, Return and y copying it, which
+    // leaves it kept, since a clipboard forgets (DM2UB0's ruling, 2026-12-18).
+    function keptRows(session) {
+        const name = Words.name("agents:kept");
+        return keptFor(session.address).map((words, at) => copyRow({
+            key: `fact:agent:kept:${at}`,
+            name,
+            side: words.replace(/\s+/gu, " "),
+            copy: words,
+            glyph: Theme.glyph.agent,
+            drawer: () => ({ eyebrow: name, title: session.title,
+                facts: [{ label: name, value: words, words: true }] })
+        }));
     }
 
     // How a session stands as its row serves it, its name and how the
@@ -1488,6 +1605,28 @@ Provider {
         return footKept(address, keptSaid(address));
     }
 
+    // A talk's `words` the node refused for the session at `address`, which lives on
+    // `machine` and whose row here didn't say so as they were sent (Sessions'
+    // refusedAfar): they show as no talk sent, and the launcher lays them back in the
+    // field they were typed in where it still asks for that session and is empty, else
+    // keeps them as its draft or under what he typed since (its refusedBack). The foot
+    // says they are kept, as it says of words a field kept, or where they are read
+    // where no field shows them, now or as the launcher next opens, and the journal says
+    // which, never a word of his.
+    function refusedAfar(address, words, machine) {
+        const to = String(address).toUpperCase();
+        const sent = String(words).trim();
+        if ((saidTo[to] ?? []).some(one => one.words === sent))
+            saidTo = Object.assign({}, saidTo,
+                { [to]: saidTo[to].filter(one => one.words !== sent) });
+        const laid = launcher?.refusedBack(to, sent) === true;
+        told = laid ? staysSaid(to) : HeardOf.held(Words.of("agents:machine").said, to, machine);
+        launcher?.tellOnOpen([[told, ""]], true, to);
+        // A line said over a window says it under his words too (TalkLine.qml).
+        line?.refusedAfar(to, sent, told);
+        console.info(HeardOf.refusedBack(to, machine, laid, Sessions.wordsShown));
+    }
+
     // What the foot says once words have gone to a session.
     property string told: ""
 
@@ -1531,6 +1670,10 @@ Provider {
             side: spoken(one).side,
             drawer: () => Said.read(spoken(one), name, parts)
         });
+        const said = (text, at) => {
+            saidTo = Object.assign({}, saidTo, { [to]: [Said.toSession(text, at ?? Date.now())]
+                .concat((saidTo[to] ?? []).slice(0, 2)) });
+        };
         return {
             talks: () => served().map(spoken),
             // Whether there is any, said without wording or making one.
@@ -1545,9 +1688,13 @@ Provider {
             },
             // Said at `at` where that's given, as words handed on a moment before the node
             // said it put them (sendOn), else now.
-            said: (text, at) => {
-                saidTo = Object.assign({}, saidTo, { [to]: [Said.toSession(text, at ?? Date.now())]
-                    .concat((saidTo[to] ?? []).slice(0, 2)) });
+            said,
+            // Said from a row that keeps no draft of its own, as Disk's talk row is:
+            // kept as sent and not delivered from its Return too, as a field's words are
+            // (Launcher.qml's give), so a refusal judged after its answer holds them.
+            sent: text => {
+                provider.launcher?.drafts?.saidBeside(to, text);
+                said(text);
             },
             heard: () => {
                 const unheard = served().find(Said.unheard) ?? null;
@@ -1878,8 +2025,10 @@ Provider {
         const said = Object.assign({ ask: "talk", address: heard.to, text },
             now ? { now: true } : {});
         Sessions.visit(heard.to);
+        // Its answer is judged as a talk's: one the node refuses for a session come to
+        // live elsewhere meanwhile is kept, and said so (Sessions' talked).
         if (rowsKind)
-            rowsKind.ask(said, answer => Sessions.steered(heard.to, answer));
+            rowsKind.ask(said, answer => Sessions.talked(heard.to, text, answer, ""));
         else
             Sessions.steered(heard.to, null);
         return undefined;
@@ -2137,7 +2286,10 @@ Provider {
             ? HeardOf.acts(windowedOf(session))
             : SessionRow.acts(stateOf(session), windowedOf(session), session.here));
         const ids = offered.ids.filter(id => HeardOf.offers(on, id));
-        return { ids, marked: ids.includes(offered.marked) ? offered.marked : ids[0] ?? "" };
+        // While words of his are kept for it, its page lets them go too (forgetKept),
+        // which no Return on its row ever does.
+        return { ids: ids.concat(keptFor(session.address).length > 0 ? ["forget"] : []),
+            marked: ids.includes(offered.marked) ? offered.marked : ids[0] ?? "" };
     }
 
     // A session's own acts, in the order its row offers them, each steering
@@ -2273,8 +2425,13 @@ Provider {
             return undefined;
         }
         provider.pressSaid(said);
-        rowsKind.ask(said, answer => took?.(answer)
-            || Sessions.steered(session.address, answer, id));
+        // Words are a talk, whose answer is judged as one: those the node refuses for a
+        // session come to live elsewhere meanwhile are kept, and said so (Sessions'
+        // talked).
+        const words = typeof fields?.text === "string" ? fields.text : null;
+        rowsKind.ask(said, answer => took?.(answer) || (words === null
+            ? Sessions.steered(session.address, answer, id)
+            : Sessions.talked(session.address, words, answer, id)));
         return undefined;
     }
 
@@ -2461,6 +2618,16 @@ Provider {
                 });
             },
             resume: () => act("resume", { run: steered("resume") }),
+            // Forget Your Words lets go what is kept for a session no words reach, which
+            // nothing puts back, so it ends by its own command, asked first, and is
+            // never d's (Y2YBTS, 2026-12-18). Its ask says whose words go, in words of
+            // its own, since asked by the session's name it read as forgetting the
+            // session. It keeps the launcher, its page showing gone the rows that held them.
+            forget: () => act("forget", Object.assign({ stays: true,
+                run: () => provider.forgetKept(current()),
+                asked: () => String(Words.of("verb:agent:forget").asked ?? "")
+                    .replace("{name}", () => session.title) },
+                Words.ending("verb:agent:forget"))),
             // Stop ends the turn under way, which nothing puts back, so it's
             // an ending: Return writes :interrupt and a second runs it, as d
             // does. It doesn't ask, as :interrupt is guarded, since the turn
@@ -2533,7 +2700,7 @@ Provider {
         // Its acts, then what's known of it, then what Joel said to it and
         // what came of each, newest first.
         const talks = source("orchestrators")?.talksOf(session.address) ?? [];
-        return sessionActs(session).concat(facts, talks);
+        return sessionActs(session).concat(keptRows(session), facts, talks);
     }
 
     function search(typed, learned) {

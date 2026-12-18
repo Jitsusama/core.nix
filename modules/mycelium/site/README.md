@@ -812,7 +812,25 @@ midnight and End to now. The title's turn says the moment in place of
 read, and beside the stroke the time is said while an earlier moment is
 drawn, or the pointer or the keys are on the scale. Escape, with no
 cell and no network held, comes back to now, and so does minus, as its
-last layer before it goes up. A phone draws no scale.
+last layer before it goes up.
+
+A phone's edge has no room for a press, and the system takes a swipe
+from it, so there the same scale lies on its side, across the window
+over the foot's line, where a thumb reaches it and it covers nothing of
+the map: midnight at its left, a hair for each hour and the stroke at
+the moment drawn, its time said over it. A whole day is as wide as the
+window's ground at a whole number of px an hour, 15 of them at 390 px
+wide (`day.ts`'s `pitchAcross`), and the scale is 44 px tall under a
+finger, in a band the ground gives up to it: a phone's ground ends that
+much higher (`layout.ts`'s `groundOf`), and the map thins out over the
+band as it does over the foot at a desk. A press or a drag along it goes
+through the day, and its right end is now again, as is a press on open
+ground with nothing else held. It is still one slider to a screen
+reader, said to lie across. Ten minutes are 2.5 px apart there and a
+phone has no key to step by, so a finger lands within some twenty
+minutes of the moment it meant, and the title says where it landed. The
+outline, which lists a moment once it is shown, has no way in by touch
+yet: its key is a desk's.
 
 What is drawn of a moment is only what the node's record says of then,
 from no log of the page's (`past.ts`, `talked.ts`):

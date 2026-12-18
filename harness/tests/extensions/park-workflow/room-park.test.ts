@@ -184,6 +184,16 @@ describe("a room's seat parking as its person asks", () => {
 		expect(parking).toHaveLength(1);
 	});
 
+	it("keeps a pause the mesh names in the marker too", async () => {
+		events.on(PARKING, (data) => {
+			if (isParking(data)) data.paused = true;
+		});
+		watching();
+		ask();
+		await until("it to exit as parked", () => exits.length > 0);
+		expect(readParked(SESSION, folder)).toMatchObject({ paused: true });
+	});
+
 	it("names no wake file, in its marker or to the mesh: its node wakes its hold itself", async () => {
 		const parking: unknown[] = [];
 		events.on(PARKING, (data) => parking.push(data));

@@ -40,7 +40,8 @@ any size. `../../protocol/the-bulk-road.md` says what crosses and why;
   the same bound.
 - `going.rs`: whether a carry is marked as going to a machine for
   its done file as it stands, the one word a session's parts are
-  sent on, or served to a fetch.
+  sent on, or served to a fetch, and what that mark bound, which
+  tells one carry of a session from the next.
 - `ahead.rs`: a pass ahead, a session's parts sent before any carry
   of it is ordered: the ahead file that names a pass's parts where a
   done file names a carry's, and the mark that binds it to a
@@ -48,7 +49,8 @@ any size. `../../protocol/the-bulk-road.md` says what crosses and why;
 - `sends.rs`: the sends a node has in hand, each taken at its
   socket and carried on apart from its asker: one stream a machine
   at a time, counted among what the machine holds, and how each
-  fared kept for who asks after.
+  fared kept for who asks after, until the session's next carry to
+  that machine takes its place.
 - `awaited.rs`: what a session wrote that it awaits from a machine,
   the word the landing end takes the one file an act handed on,
   where a done file stands for a session's parts.

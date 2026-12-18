@@ -43,6 +43,10 @@ What `../asker.rs` keeps apart from itself:
   unit declared is a label of launchd's, proved of the process
   launchd itself started under it and itself names as the one it
   runs as that label.
+- `proof.rs`: how far a session that asks to read what is kept for
+  it alone is proved to be the one that asks, alone, only by the
+  name its process gives or by the hold the kernel names it in, and
+  the fence one so proved reads at.
 - `told.rs`: what a machine tells of the process that asks, an
   agent's, the person's or neither, as its forebears say and as a
   listing of the machine's tools tells them, with what the job it

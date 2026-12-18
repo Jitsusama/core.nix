@@ -207,7 +207,10 @@ in
   # does, is read back as a look that leads to that session, as
   # modules/quickshell/tests/look-cells.qml holds Looks.js and LookWants.js
   # to it in Qt's own engine, with For You's own words copied beside it as
-  # on.json, the drawer's words for a room's file being held to those shipped.
+  # on.json, the drawer's words for a room's file being held to those shipped,
+  # and the places a look may name by a link as places.txt, each of which a
+  # want's page naming it, whole and untrimmed, is read as, and nothing near
+  # it, LookPlaces.js's own list being held to that file's lines.
   a-look-leads-to-its-cell =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -219,6 +222,7 @@ in
       cp ${../launcher/ForYou.js} ForYou.js
       cp ${../launcher/LookCopies.js} LookCopies.js
       cp ${../launcher/LookForm.js} LookForm.js
+      cp ${../launcher/LookPlaces.js} LookPlaces.js
       cp ${../launcher/LookStands.js} LookStands.js
       cp ${../launcher/LookWants.js} LookWants.js
       cp ${../launcher/Shows.js} Shows.js
@@ -228,6 +232,7 @@ in
       cp ${../launcher/Raised.js} Raised.js
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${(import ../launcher/words.nix).places.on} on.json
+      cp ${../mycelium-link/places.txt} places.txt
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}

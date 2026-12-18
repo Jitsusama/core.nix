@@ -23,7 +23,8 @@
 //! no session presents in, to the book's alone, once a session has
 //! had [`NOT_PRESENTING_AFTER`] from the failure to present there.
 //! For a hold kept parked whose program did not start, the same
-//! notice goes to the askers of questions the node woke it for.
+//! notice goes to the askers of questions the node woke it for or
+//! settled against that wake.
 //! Where there is none of them the log says so, which is all the
 //! machine's keeper reads of it.
 //!

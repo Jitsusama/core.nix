@@ -80,6 +80,7 @@ use crate::store::Store;
 
 mod by_tag;
 mod elsewhere;
+pub(super) mod kept;
 mod readme;
 mod shared;
 #[cfg(test)]

@@ -22,10 +22,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { createGitRebaser } from "../../../../lib/core/work/index.ts";
-import {
-	carryAway,
-	type TreeCarried,
-} from "../../../../lib/internal/carry/carry-away.ts";
+import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import {
 	carryRest,
 	type RestLine,
@@ -35,6 +32,7 @@ import {
 	settle,
 } from "../../../../lib/internal/carry/settle.ts";
 import { staysHere } from "../../../../lib/internal/carry/stays-here.ts";
+import type { TreeCarried } from "../../../../lib/internal/carry/tree-away.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
 import { snapshotOf } from "./support/last-copy.ts";

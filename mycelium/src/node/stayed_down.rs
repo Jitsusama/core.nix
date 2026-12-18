@@ -1,6 +1,13 @@
 //! What a kept link says of a dial that failed, and of a way that
 //! has stayed down.
 //!
+//! No line says when a dial begins, so a dial that never stood says,
+//! after the line that says it failed, how long before that it was
+//! dialled, where that is a second or more ([`crate::lines::lasted`]):
+//! the second it began is the line's own less those. A link that
+//! stood said so of its hello instead, where it is said at all
+//! (`link::before_it_stood`), so a dial has one such line.
+//!
 //! A way whose link dropped is dialled again and again
 //! ([`super::linking`]), and each dial that fails is said. A machine
 //! that moves between networks fails some at every move, so those
@@ -98,17 +105,27 @@ impl Down {
         }
     }
 
-    /// Says that the link over `described` failed in `error`, and
+    /// Says that the link over `described` failed in `error`, how
+    /// long before that it was dialled where the dial `lasted` a
+    /// second or more and no link of it stood ([`Self::noted`]), and
     /// that its way has stayed down where it has and this stretch
     /// wasn't said ([`Self::stayed`]). Another link of this node's
     /// stands where its process holds a machine's claim in `store`,
     /// as each link it dialled does while it runs.
-    pub(super) fn failed(&mut self, described: &str, error: &io::Error, store: &impl Store) {
-        self.unsaid = false;
+    pub(super) fn failed(
+        &mut self,
+        described: &str,
+        (error, lasted): (&io::Error, Duration),
+        store: &impl Store,
+    ) {
+        let never_stood = std::mem::take(&mut self.unsaid);
         said!(
             "the link over {described} failed: {}",
             link::failure_said(error)
         );
+        if let Some(lasted) = crate::lines::lasted(lasted).filter(|_| never_stood) {
+            said!("the link over {described} was dialled {lasted} before it failed");
+        }
         let beside = !store.claimed_here().is_empty();
         if let Some(stayed) = self.stayed(described, Instant::now(), beside) {
             said!("{stayed}");

@@ -1,10 +1,38 @@
 //! How a link ended before it stood: the other end closed unheard,
 //! said nothing in its time, or was turned away as the link began;
-//! and what whoever dialled the link reads of how it ended.
+//! and what whoever dialled the link reads of how it ended. And how
+//! long a hello took to come, which a link that came to stand says
+//! of its dial as one that never stood says how long before it
+//! failed it was dialled: no line says when a dial begins.
 
+use std::time::Duration;
 use std::{fmt, io};
 
-use super::takeover;
+use super::{Hello, takeover};
+
+/// Hears `hello` out, the other end's as a link opens, and answers
+/// it with how long that took, by the clock a link's waits run on.
+pub(super) async fn timed<T>(
+    hello: impl Future<Output = io::Result<T>>,
+) -> io::Result<(T, Duration)> {
+    let began = tokio::time::Instant::now();
+    Ok((hello.await?, began.elapsed()))
+}
+
+/// `other`, a hello let in, once the log is told how long `after`
+/// its link was dialled it came, where this node `dialled` the link
+/// and that is a second or more ([`crate::lines::lasted`]): a line
+/// unsaid reads as under a second, and a link that came in says
+/// none. The name is said only here, of a hello let in.
+pub(super) fn greeted(other: Hello, after: Duration, dialled: bool) -> Hello {
+    if let Some(after) = crate::lines::lasted(after).filter(|_| dialled) {
+        said!(
+            "{} said hello {after} after its link was dialled",
+            other.machine
+        );
+    }
+    other
+}
 
 /// The other end closed before it said hello, so no link came up, in
 /// the words that say how.

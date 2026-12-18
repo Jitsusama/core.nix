@@ -532,7 +532,7 @@ describe("leases as listed", () => {
 		);
 	});
 
-	it("say the class a walk of World's objects waits by", () => {
+	it("say the class a walk of Wharf's objects waits by", () => {
 		const now = Date.now();
 		const since = "2026-11-27T22:24:00.000Z";
 		const walk = {

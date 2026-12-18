@@ -4,7 +4,10 @@ In a shared host, each conversation publishes its own presence with
 hosted.host and hosted.conversation beside the process owner, and
 hosted.openedAt, when the host opened or reloaded it, in epoch ms,
 which says of a conversation what the owner's start says of a pi of
-its own. The census
+its own. One its host bound with no screen of pi's says
+hosted.drawsNothing, `true`, and any other leaves it out: a window
+that is not pi's reads it to show the session's record rather than
+join it, and it grants nothing. The census
 judges each conversation independently through the session seam rather
 than keeping only the newest presence from a process. A true close
 forgets that presence; a reload keeps it. Trailing step publication stops

@@ -496,54 +496,72 @@ describe("mesh_sprout", () => {
 		expect(said(answer)).not.toMatch(/cloud/u);
 	});
 
-	it("asks again as plain work where no cloud machine takes it, and says the node's line whole", async () => {
-		const nowhere =
-			"nowhere: osprey isn't a cloud machine; and no provider offers a machine";
-		const answers: Ran[] = [
-			{ code: 1, stdout: `${JSON.stringify({ Err: nowhere })}\n`, stderr: "" },
-			{ code: 0, stdout: STARTED, stderr: "" },
-		];
-		const args: (readonly string[])[] = [];
-		const run: RunProgram = async (_program, given) => {
-			args.push(given);
-			return answers[args.length - 1] ?? { code: 1, stdout: "", stderr: "" };
-		};
-		const answer = await sproutFrom(
-			{ words: "tea" },
-			"/",
-			"42P0R4",
-			run,
-			undefined,
-			// The node refused the first under its name, and may answer an
-			// ask under that name the same, so the second goes under its own.
-			{ worker: false, name: (ask) => `sprout-17-${ask ? "4bcb" : "4bca"}` },
-		);
-		expect(args).toEqual([
-			[
-				"sprout",
-				"-o",
-				"json",
-				"--from=42P0R4",
-				"--once=sprout-17-4bca",
-				"--need=cloud",
-				"--",
-				"tea",
-			],
-			[
-				"sprout",
-				"-o",
-				"json",
-				"--from=42P0R4",
-				"--once=sprout-17-4bcb",
-				"--",
-				"tea",
-			],
-		]);
-		expect(said(answer)).toMatch(/^Sprouted on skiff in /u);
-		expect(said(answer)).toContain(
-			`No cloud machine took it (${nowhere}), so it starts as plain work on skiff.`,
-		);
-	});
+	// A start no machine takes is refused as {"Refused"}, its sentence
+	// the last line of stderr too: read from stderr alone it was no
+	// node's ruling, and the start was asked no second time.
+	it.each<[string, (why: string) => Omit<Ran, "code">]>([
+		[
+			"in its own words",
+			(why) => ({ stdout: `${JSON.stringify({ Err: why })}\n`, stderr: "" }),
+		],
+		[
+			"as a start no machine takes",
+			(why) => ({
+				stdout: `${JSON.stringify({ Refused: { code: "no_machine", why } })}\n`,
+				stderr: `mycelium: ${why}\n`,
+			}),
+		],
+	])(
+		"asks again as plain work where no cloud machine takes it, refused %s, and says the node's line whole",
+		async (_how, refused) => {
+			const nowhere =
+				"nowhere: osprey isn't a cloud machine; and no provider offers a machine";
+			const answers: Ran[] = [
+				{ code: 1, ...refused(nowhere) },
+				{ code: 0, stdout: STARTED, stderr: "" },
+			];
+			const args: (readonly string[])[] = [];
+			const run: RunProgram = async (_program, given) => {
+				args.push(given);
+				return answers[args.length - 1] ?? { code: 1, stdout: "", stderr: "" };
+			};
+			const answer = await sproutFrom(
+				{ words: "tea" },
+				"/",
+				"42P0R4",
+				run,
+				undefined,
+				// The node refused the first under its name, and may answer an
+				// ask under that name the same, so the second goes under its own.
+				{ worker: false, name: (ask) => `sprout-17-${ask ? "4bcb" : "4bca"}` },
+			);
+			expect(args).toEqual([
+				[
+					"sprout",
+					"-o",
+					"json",
+					"--from=42P0R4",
+					"--once=sprout-17-4bca",
+					"--need=cloud",
+					"--",
+					"tea",
+				],
+				[
+					"sprout",
+					"-o",
+					"json",
+					"--from=42P0R4",
+					"--once=sprout-17-4bcb",
+					"--",
+					"tea",
+				],
+			]);
+			expect(said(answer)).toMatch(/^Sprouted on skiff in /u);
+			expect(said(answer)).toContain(
+				`No cloud machine took it (${nowhere}), so it starts as plain work on skiff.`,
+			);
+		},
+	);
 
 	// Council 000025, B: any failure that might not have started was
 	// asked again, so a mycelium that failed in words of its own, or
@@ -666,7 +684,7 @@ describe("mesh_sprout", () => {
 		const answer = await sproutFrom({ words: "tea" }, "/", "42P0R4", run);
 		expect(answer.details).toEqual({ mayLand: true, name: NAME });
 		expect(said(answer)).toMatch(
-			/^The sprout may have started; .*, so ask again under its name, sprout-\d+-[0-9a-f]{8}, which joins the start if it began and begins no second\. To ask again, call mesh_sprout with the same words, folder and machine, and name: "sprout-\d+-[0-9a-f]{8}"\.$/u,
+			/^The sprout may have started; .*, so ask again under its name, sprout-\d+-[0-9a-f]{8}, which joins the start if it began and begins no second\. To ask again, call mesh_sprout with the same words, folder, machine and tolerates, and name: "sprout-\d+-[0-9a-f]{8}"\.$/u,
 		);
 		expect(said(answer)).not.toMatch(/Nothing was sprouted/u);
 	});

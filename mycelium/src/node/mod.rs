@@ -3493,7 +3493,7 @@ async fn linking(
                 }
             }
             Ok(link::Ending::Left) => said!("the link over {} ended", dial.describe()),
-            Err(error) => down.failed(&dial.describe(), &error, &store),
+            Err(error) => down.failed(&dial.describe(), (&error, started.elapsed()), &store),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
         wait = (hurried.waited((now, next), ever_up, (&*dial, &store))).await;
@@ -9849,7 +9849,9 @@ impl<S: Store> Shared<S> {
         // F4, F9). Held nowhere, it is opened again by each read of
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
-        let read = abreast::made(&self.store, &unread, |said| {
+        let marks = self.store.marks();
+        let read = abreast::made(&self.store, &unread, |id, said| {
+            let said = marks.as_proved(id, said);
             mesh::message(&said).map(|line| (link::is_filed(&said), line))
         });
         let (filed, read): (Vec<_>, Vec<_>) = read.into_iter().partition(|(filed, _)| *filed);
@@ -12008,7 +12010,7 @@ impl<S: Store> Shared<S> {
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
         let now = jiff::Timestamp::now().as_millisecond();
         let who = self.who();
-        let mut made = self.ties_named(&who, now).ties.clone();
+        let mut made = BTreeMap::clone(&self.ties_named(&who, now).ties);
         made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
         made
     }
@@ -12116,9 +12118,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
-    /// they were woven a moment ago where every cell goes by the names
-    /// it did then. The time and the names are read once the weaving is
-    /// taken, then the node, then its arrivals, as every reader takes them.
+    /// last woven, a moment ago or of the very ties, where every cell
+    /// goes by the names it did then. The time and the names are read once
+    /// the weaving is taken, then the node, then its arrivals, as every
+    /// reader takes them.
     fn woven(&self) -> Arc<woven::Weave> {
         self.woven_at(|| jiff::Timestamp::now().as_millisecond())
     }
@@ -12131,11 +12134,8 @@ impl<S: Store> Shared<S> {
     /// is told to read the one weaving that now stands. Those watching
     /// cells are told only where a cell's network moved.
     fn woven_at(&self, clock: impl Fn() -> i64) -> Arc<woven::Weave> {
-        let weave = self.weaving.woven(
-            clock,
-            || self.who(),
-            |who, now| self.ties_named(who, now).ties.clone(),
-        );
+        let ties = |who: &woven::Who, now| Arc::clone(&self.ties_named(who, now).ties);
+        let weave = self.weaving.woven(clock, || self.who(), ties);
         match self.weaving.untold() {
             woven::Moved::Nothing => {}
             moved => self.said.woven_moved(moved == woven::Moved::Cells),
@@ -12350,7 +12350,8 @@ impl<S: Store> Shared<S> {
 
     /// Reads a message that landed and sends it to those who hear it.
     fn read_message(&self, id: &str) {
-        let Some(body) = self.store.message(id) else {
+        let marks = self.store.marks();
+        let Some(body) = self.store.message(id).map(|said| marks.as_proved(id, said)) else {
             return;
         };
         // One a link here filed is told to nobody
@@ -12610,7 +12611,7 @@ impl<S: Store> Shared<S> {
         // Only how the node was started tells it, so it says so: a node
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
-        here.holds = Some(hold::running(&self.held));
+        worker::holds_said(self, &mut here);
         // Which build this node is, by what that build said of itself
         // as the node started, so a person's view of the machines shows
         // which run which.
@@ -21591,7 +21592,7 @@ impl<S: Store> Shared<S> {
             return self.at_commit(asked).await;
         }
         if asked.act.is_some() {
-            return self.act(asked).await;
+            return self.act(asked, None).await;
         }
         self.run_counted(asked, None).await
     }
@@ -22729,7 +22730,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_) | Request::BulkLanded(_))) => {
             shared.bulk_asked(of).await.into()
         }
-        Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),
+        Ok(of @ (Request::Settle(_) | Request::LayAhead(_))) => shared.left_asked(of).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha(of)) => shared
@@ -22763,14 +22764,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(take @ Request::Take(_)) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(of) if sensed::senseable::is_one(&of) => shared.of_a_sense(of).await.into(),
-        // A receptor's cell is named `<source>@<machine>`, and only the
-        // node holding it speaks as it, so no client is a name with @.
-        Ok(Request::Send(said)) if said.draft.from.contains('@') => Answer::Err(
-            "only the node speaks as a name with @ in it, such as a receptor's".to_owned(),
-        ),
-        Ok(Request::Send(said)) if said.crosses(&shared.realm) => {
-            shared.send_across(said.draft).await
-        }
+        Ok(Request::Send(said)) => shared.send_asked(said).await,
         // A crossing is another realm's node handing on what it took,
         // and its receptors' signals stay with it.
         Ok(Request::Cross(crossing))
@@ -24133,6 +24127,7 @@ mod tests {
     mod braked;
     pub(in crate::node) mod carried;
     mod held_open;
+    mod long_folder;
     // And a carry an agents' machine's session asks of itself.
     mod carries_itself;
     // And a carry of a quest its machine couldn't share.
@@ -24190,6 +24185,7 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    mod weave_stands;
     // And the day's talk by ten-minute spans, folded when asked.
     mod talked;
     // And a machine shown at its maker's cost and by its maker's name.
@@ -24331,6 +24327,8 @@ mod tests {
     mod nowhere;
     // And a line that would reach nobody, judged as it is said.
     mod no_further;
+    // And a line that says its sender was proved.
+    mod from_proved;
     // And a line a program says, and a send read as it always was.
     mod program;
     mod send_read;
@@ -44273,10 +44271,8 @@ exec sleep 30 >/dev/null 2>&1
         };
         let record = serde_json::to_vec(&record).expect("a record");
         fs::write(folder.join(format!("{id}.json")), record).expect("the record is written");
-        let answers = std::os::unix::net::UnixListener::bind(folder.join(format!("{id}.sock")))
-            .expect("its socket answers");
         // It answers for as long as the test runs, as a live holder's does.
-        std::mem::forget(answers);
+        std::mem::forget(crate::stand_in::bound(&hold::socket(folder, id)));
         (holder, program)
     }
 

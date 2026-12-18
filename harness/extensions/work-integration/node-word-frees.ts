@@ -64,7 +64,7 @@ import {
 	type SocketDisk,
 	WORKER_SOCKET_FOLDER,
 } from "../../lib/internal/fence/fence-worker-socket.ts";
-import { systemProgram } from "../../lib/internal/sandbox/system-program.ts";
+import { systemsMycelium } from "../../lib/mesh/nodes-program.ts";
 
 /** A worker socket's name, as the machine's folder lists one. */
 const WORKER_SOCKET = /-worker\.sock$/;
@@ -118,7 +118,7 @@ export function namesIn(folder: string): string[] | undefined {
  * or nothing where it holds none this account may run.
  */
 export function nodesReader(): string | undefined {
-	return systemProgram("mycelium");
+	return systemsMycelium();
 }
 
 /** Why a socket asked at is none a node alone serves, or nothing. */

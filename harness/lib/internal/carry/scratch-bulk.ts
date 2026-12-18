@@ -14,16 +14,18 @@
  * without a word, its work would be lost with a machine turned down
  * on a count it isn't part of, so a `bulk` holding anything but
  * parts where parts lie is named as staying, and needed. A folder
- * named as one passes are laid in is the harness's only where this
- * machine's state keeps which pass of that session stands in it
- * (scratch-ahead-laid.ts): any other of that name is a session's
- * own, and is named as the rest are.
+ * named as one passes are laid in is the harness's only where the
+ * scratch keeps, beside its arrivals' records, which pass of that
+ * session stands in it (scratch-ahead-laid.ts): any other of that
+ * name is named as the rest are. A fenced command of the hypha can
+ * write that record (scratch-ahead-record.ts), and so have a folder
+ * of its own pass unnamed: it is its own hypha's work it hides.
  */
 
-import { lstat, opendir } from "node:fs/promises";
+import { opendir } from "node:fs/promises";
 import { join } from "node:path";
+import { aheadKnown, aheadRecordOf } from "./scratch-ahead-record.ts";
 import { BULK } from "./scratch-goes.ts";
-import { LAID_KEPT, recordOf } from "./scratch-parts-record.ts";
 
 /** Why a `bulk` folder that holds more than parts is named. */
 export const WHY_OTHERS =
@@ -38,20 +40,13 @@ const LAID_AHEAD = /^([^/]+)\.ahead$/;
 
 /**
  * Whether the folder `name` under `bulk/<machine>/` in `scratch` is
- * one this machine laid a session's passes in, by its state.
+ * one this machine laid a session's passes in, by what it keeps of
+ * which pass stands there.
  */
-async function laidAhead(
-	scratch: string,
-	machine: string,
-	name: string,
-): Promise<boolean> {
+function laidAhead(scratch: string, machine: string, name: string): boolean {
 	const [, session] = LAID_AHEAD.exec(name) ?? [];
 	if (session === undefined) return false;
-	const kept = recordOf(scratch, machine, session, LAID_KEPT);
-	return lstat(kept).then(
-		() => true,
-		() => false,
-	);
+	return aheadKnown(aheadRecordOf(scratch, machine, session, "ahead-stands"));
 }
 
 /** The most entries looked at; a folder of more is said to hold others. */
@@ -78,7 +73,7 @@ export async function holdsOthers(
 				looked += 1;
 				if (looked > LOOKED_MOST) return true;
 				if (part.isDirectory()) {
-					if (await laidAhead(scratch, machine.name, part.name)) continue;
+					if (laidAhead(scratch, machine.name, part.name)) continue;
 					return true;
 				}
 				if (!part.isFile() || !PART.test(part.name)) return true;

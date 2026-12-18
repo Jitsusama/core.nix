@@ -126,15 +126,21 @@ A session reads such a line so:
   Its fyi or finding starts none.
 - Its question is handed over under a sentence of its own, which
   says which machine's node said it and for which program, and to
-  answer with `re` set to its id and `to` left out.
+  answer with `re` set to its id and `to` naming the cell that keeps
+  the program, as the program's line says, or to send none where its
+  line names none or names the reader itself.
 - An answer that names the line in `re` and nowhere a peer hears is
-  sent, to its sender's own address alone, and the sender is told
-  so (`answerHome` in `extensions/mesh-workflow/tools/no-answer.ts`).
-  A message names somebody, and the node's name is no address;
-  mycelium carries an answer to a node's line to that node's machine
-  whatever it names.
-  One that names a peer or a group goes there, and reaches the
-  program by its `re` all the same.
+  refused, with that way on (`nodeAnswerRefused` in
+  `extensions/mesh-workflow/tools/no-answer.ts`). A message names
+  somebody, and the node's name is no address. Sent once to its
+  sender's own address, such an answer was kept an hour by a node
+  that held no session by that address, and its sender told it
+  reached nobody.
+- One that names a peer or a group goes there, and reaches the
+  program by its `re` all the same: mycelium carries an answer to a
+  node's line to that node's machine whatever it names.
+- No answer goes to its sender's own address alone, a program's or
+  a peer's (`ownAnswerRefused`), since no other cell reads it there.
 
 ## A Session Elsewhere Holding an Address
 

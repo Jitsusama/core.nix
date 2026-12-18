@@ -13,6 +13,7 @@
 //! piece of its own, seen by its landing's words alone.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -21,6 +22,7 @@ use serde_json::Value;
 use super::pieces::{self, Known, Opened, Seen};
 use super::{Landing, READ, the_same};
 use crate::axes::landings::reach::{Ended, Reach};
+use crate::hour::mains;
 use crate::hour::measures::misses::merged_numbers;
 use crate::{command, looks};
 
@@ -85,31 +87,45 @@ fn main(log: &str) -> Main {
     main
 }
 
+/// What core's merges and the files each moved are kept as, of all
+/// cadence keeps of a main ([`mains`]), apart from core's subjects alone,
+/// which the misses keep by the checkout's own name.
+const KEPT_AS: &str = "core.moved";
+
+/// What git's log is asked of each commit past its subject: the files it
+/// moved against main before it, each at every place it stood.
+const MOVED: [&str; 3] = ["--diff-merges=first-parent", "--no-renames", "--name-only"];
+
 /// The main in the mirror at `core` over the days the landings are read
-/// from, as [`main`] reads it, or why git couldn't say.
+/// from, as [`main`] reads it, or why git couldn't say. It is read on
+/// from what cadence's `folder` keeps of it ([`mains::since`]): walked
+/// whole each hour, its two days of merges and their files read 138 MiB
+/// from disk at 15:10 UTC on 18 December.
 /// Git is told how to say it, whatever the account's settings: each
 /// file's name as it is, and no line of a signature.
-fn main_read(core: &Path, now: i64) -> Result<Main, String> {
-    let since = format!("--since=@{}", now - READ - SLACK);
-    let log = command(
-        "git",
-        &[
-            "-c",
-            "core.quotePath=false",
-            "-c",
-            "log.showSignature=false",
-            "-C",
-            &core.to_string_lossy(),
-            "log",
-            "--first-parent",
-            "--diff-merges=first-parent",
-            "--no-renames",
-            "--name-only",
-            &since,
-            "--format=%x01%H %ct %s",
-            "main",
-        ],
-    );
+fn main_read(folder: &Path, core: &Path, now: i64) -> Result<Main, String> {
+    let at = core.to_string_lossy();
+    let settings = [
+        "-c",
+        "core.quotePath=false",
+        "-c",
+        "log.showSignature=false",
+    ];
+    let git = |words: &[&str]| command("git", &[&settings[..], &["-C", &at], words].concat());
+    let ask = mains::Ask {
+        name: KEPT_AS,
+        more: &MOVED,
+        main: "main",
+        since: now - READ - SLACK,
+        now,
+    };
+    let log = mains::since(folder, &ask, &git).map(|commits| {
+        commits.iter().fold(String::new(), |mut log, commit| {
+            // Writing to a String can't fail.
+            let _ = writeln!(log, "{RECORD}{} {} {}", commit.sha, commit.at, commit.said);
+            log
+        })
+    });
     log.map(|log| main(&log)).map_err(|error| {
         format!(
             "core's merges at {} weren't read, so each landing is a piece of its own: {error}",
@@ -613,7 +629,7 @@ pub fn read(
         return Read::default();
     }
     let mut unread = Vec::new();
-    let main = main_read(&folder.join("core.git"), now).unwrap_or_else(|why| {
+    let main = main_read(folder, &folder.join("core.git"), now).unwrap_or_else(|why| {
         unread.push(why);
         Main::default()
     });

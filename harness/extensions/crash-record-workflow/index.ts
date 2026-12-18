@@ -46,6 +46,12 @@
  * USR2 where it quit at nobody's ask, which its holder restarts.
  * See `lib/internal/session/slow-end.ts`.
  *
+ * A pi that ends for want of work with a tool call still out says
+ * which on stderr and in its session's log, and ends with status 70,
+ * never 0 and silent: node ends a process whose only wait holds
+ * nothing, and a pi with no window is kept running by its work alone.
+ * It keeps nothing running itself. See `calls-out.ts`.
+ *
  * A held pi killed before it could quit says nothing, so it names the
  * command that carries its record on while it runs, and its holder
  * starts it again on the same conversation. See `carries-on.ts`.
@@ -93,6 +99,7 @@ import {
 	watchSlowEnd,
 	writeSlowEnd,
 } from "../../lib/internal/session/slow-end.ts";
+import { saysCallsOut } from "./calls-out.ts";
 import { namesItsRecord } from "./carries-on.ts";
 
 /** How long a pi may take to end before it says what holds it. */
@@ -117,6 +124,7 @@ export default function crashRecord(pi: ExtensionAPI): void {
 	// holder runs.
 	const pid = process.pid;
 	namesItsRecord(pi, pid, journalCommand("info"));
+	saysCallsOut(pi);
 	pi.on("session_start", (event, ctx) => {
 		if (ctx.hasUI) ready.started(event.reason, performance.now());
 		unlistenKeys?.();

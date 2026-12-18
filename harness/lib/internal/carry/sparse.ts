@@ -2,8 +2,8 @@
  * The sparse checkout a carried tree stood in, carried with it so the
  * tree it arrives as stands in the same one.
  *
- * World's trees check out only the zones their work needs; checked out
- * whole on the other machine, such a tree would write every file World
+ * A heavy checkout's trees check out only the zones their work needs; checked out
+ * whole on the other machine, such a tree would write every file a heavy checkout
  * has. So carrying away reads the patterns `git sparse-checkout list`
  * gives, and whether they are cone patterns, and arriving sets them on
  * the tree it cloned before checking out its branch. A tree that was
@@ -47,7 +47,7 @@ export interface Unsparse {
 /**
  * The sparse checkout the tree `ask` reads stands in; nothing when it
  * stands whole; or why its sparse checkout can't be carried. A sparse
- * tree carried as whole would check out all of World there, so one
+ * tree carried as whole would check out all of a heavy checkout there, so one
  * whose patterns can't be read is refused rather than carried whole.
  */
 export async function sparseOf(

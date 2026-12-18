@@ -6,10 +6,33 @@ import {
 	findIds,
 	isHyphaId,
 	isId,
+	madeOrder,
 	mintId,
 	opensAsHyphaId,
 	prefixOf,
 } from "../../../lib/internal/quest/creation/id.ts";
+
+describe("madeOrder", () => {
+	it("puts ids in the order they were made, whatever prefix each opens with", () => {
+		const ids = [
+			"QEST-20261218-BBB222",
+			"HYPH-20261219-AAA111",
+			"QEST-20261114-ZZZ999",
+			"HYPH-20261218-AAA111",
+		];
+
+		expect(ids.sort(madeOrder)).toEqual([
+			"QEST-20261114-ZZZ999",
+			"HYPH-20261218-AAA111",
+			"QEST-20261218-BBB222",
+			"HYPH-20261219-AAA111",
+		]);
+	});
+
+	it("holds a hypha's two ids equal", () => {
+		expect(madeOrder("QEST-20261114-ZZZ999", "HYPH-20261114-ZZZ999")).toBe(0);
+	});
+});
 
 describe("mintId", () => {
 	it("produces an id of the form PREFIX-YYYYMMDD-XXXXXX", () => {

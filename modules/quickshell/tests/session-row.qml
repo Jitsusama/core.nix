@@ -257,9 +257,10 @@ QtObject {
         // so none serves the real view an act its words lack: that its
         // served rows are made of what worded leaves at all is held as its
         // source says it, the one line that isn't worded's own to show,
-        // for every place's rows.
-        const wired = [
-            "worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)"]
+        // for every place's rows, and marked after it where words of his are kept
+        // for the cell (keptMarked), which changes no act of the row.
+        const wired = ["worded: (row, ready) => provider.keptMarked(",
+            "SessionRow.worded(row, provider.topSaid, ready.actsOf))"]
             .filter(said => !view.includes(said)).join(" | ");
         if (wired !== "")
             failures.push(`the view makes its served rows of what the shell can say: ${wired}`);

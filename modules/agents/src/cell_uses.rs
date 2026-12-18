@@ -14,6 +14,7 @@
 
 use serde_json::{Value, json};
 
+use crate::cell_traffic;
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::spoken::Spoken;
@@ -47,6 +48,8 @@ pub struct Worded {
     /// What its own log holds and what its work trees hold.
     pub log: Kept,
     pub trees: Kept,
+    /// What its session carried over its machine's network.
+    pub traffic: cell_traffic::Worded,
 }
 
 /// What a cell keeps on its machine's disk, in words: a size, or words
@@ -77,12 +80,14 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
     let words = &realm.inputs.words;
     let said = |key: &str| words.footprint.word(key).to_owned();
     // What nothing counts of a cell is not counted of its log or its
-    // trees either, for the same cause.
+    // trees either, for the same cause, and nothing on its machine
+    // counts its traffic apart.
     let unsaid = |row: String, cause: Option<String>| Worded {
         side: vec![row.clone()],
         figures: FIGURES.map(|_| Some(vec![row.clone()])),
         log: Kept::words(said("notCounted"), cause.clone()),
         trees: Kept::words(said("notCounted"), cause.clone()),
+        traffic: cell_traffic::Worded::apart(words),
         cause,
         ..Worded::default()
     };
@@ -91,6 +96,7 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
         side: vec![words.places.unread()],
         log: Kept::waits(cause.clone()),
         trees: Kept::waits(cause.clone()),
+        traffic: cell_traffic::Worded::Waits(cause.clone()),
         cause: Some(cause),
         ..Worded::default()
     };
@@ -98,10 +104,11 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
         Uses::Said(used) => read(words, &used),
         // One ended runs nothing to count. Its log stays on its
         // machine's disk, and so may trees it left, where no node says
-        // the size of either apart.
+        // the size of either apart, nor what it carried.
         _ if !cell.stands.lives() => Worded {
             log: Kept::words(said("notCounted"), Some(said("logEnded"))),
             trees: Kept::words(said("notCounted"), Some(said("treesEnded"))),
+            traffic: cell_traffic::Worded::ended(words),
             ..unsaid(words.places.none(), None)
         },
         Uses::Unread(why) => unread(said(match why {
@@ -222,6 +229,7 @@ fn read(words: &Words, used: &Use) -> Worded {
         much: used.hold().map(|hold| (hold.cores, hold.memory)),
         log,
         trees,
+        traffic: cell_traffic::Worded::of(words, &used.traffic),
     }
 }
 
@@ -333,22 +341,7 @@ mod tests {
     /// `record` set on it, and its reading dropped from the node's
     /// answers from the one at `from` on.
     fn but(record: &Value, from: usize) -> Inputs {
-        contract::inputs_but(|realm| {
-            for (key, value) in record.as_object().into_iter().flatten() {
-                realm["session"]["s-tide01"][key] = value.clone();
-            }
-            for answer in realm["uses"]
-                .as_array_mut()
-                .into_iter()
-                .flatten()
-                .skip(from)
-            {
-                answer
-                    .as_object_mut()
-                    .expect("an answer")
-                    .remove("s-tide01");
-            }
-        })
+        contract::inputs_unlisted("s-tide01", record, from)
     }
 
     /// The contract's realm with TIDE01 held on this machine, and each
@@ -626,14 +619,7 @@ mod tests {
     /// The contract's realm with what each of the node's answers says
     /// TIDE01 uses changed by `said`.
     fn told(said: impl Fn(&mut Value)) -> Inputs {
-        contract::inputs_but(|realm| {
-            let answers = realm["uses"].as_array_mut().into_iter().flatten();
-            for answer in answers {
-                if let Some(uses) = answer.get_mut("s-tide01") {
-                    said(uses);
-                }
-            }
-        })
+        contract::inputs_using("s-tide01", said)
     }
 
     #[test]
