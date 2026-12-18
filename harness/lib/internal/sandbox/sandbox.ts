@@ -171,9 +171,9 @@ import {
 } from "./machine-grants.ts";
 import {
 	direnvTrusts,
+	handedScratch,
 	makeScratches,
 	makeShares,
-	questScratch,
 	questTemp,
 } from "./quest-folders.ts";
 import { makeSandboxFolders } from "./sandbox-folders.ts";
@@ -1013,13 +1013,13 @@ export function makeFoldersFirst(
  * hands its own: a fence or a strict sandbox whose machine's rows
  * can't be read runs nothing, and says which file and how. A fence
  * runs nothing either in a working folder that lies in a folder it
- * empties, and says which. The same reading names the variables the
- * model gateway's key goes under, which no command in the agent fence
- * is handed (`fence-gateway-key.ts`).
+ * empties, and says which. The same reading names the variables of the
+ * model gateway's key, which no command in the agent fence is handed
+ * (`fence-gateway-key.ts`). `place.handed` is read by `handedScratch`.
  */
 export function wrapFor(
 	sandbox: Sandbox,
-	place: { cwd: string; env: NodeJS.ProcessEnv },
+	place: { cwd: string; env: NodeJS.ProcessEnv; handed?: string },
 	home: string,
 	hidden: () => MachineHidden = () => machineHidden(home),
 ): ((command: string) => string) | undefined {
@@ -1036,7 +1036,7 @@ export function wrapFor(
 	// Made for every kind, so a quest shares on a machine whatever fence
 	// its sessions run in, and no fenced command finds the root missing.
 	makeScratches();
-	const scratch = questScratch(place.env.TMPDIR);
+	const scratch = handedScratch(place.env.TMPDIR, place.handed);
 	const share = makeShares(scratch);
 	const temp = questTemp(scratch);
 	switch (sandbox.kind) {

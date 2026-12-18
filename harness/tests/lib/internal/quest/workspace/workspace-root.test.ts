@@ -60,4 +60,14 @@ describe("questTempsRoot", () => {
 		process.env.PI_QUEST_WORKSPACES = "/store/cache/quest-workspace";
 		expect(questTempsRoot()).toBe(cacheDir("quest-temp"));
 	});
+
+	// A sandbox reads a room's store as its root with none named.
+	it("is judged by the root it is handed, whatever is named", () => {
+		delete process.env.PI_QUEST_WORKSPACES;
+		expect(questTempsRoot("/store/cache/quest-workspace")).toBe(
+			cacheDir("quest-temp"),
+		);
+		process.env.PI_QUEST_WORKSPACES = "/store/cache/quest-workspace";
+		expect(questTempsRoot(cacheDir("quest-workspace"))).toBeUndefined();
+	});
 });

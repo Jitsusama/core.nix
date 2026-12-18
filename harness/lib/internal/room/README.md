@@ -29,9 +29,10 @@ reached are a place's, told in its machines' config.
   unkept on this machine and what to tell instead.
 - **`place.ts`**: where a room's sessions cut the work tool's trees
   (a lane's own folder in the room's work folder, or home), the work
-  folder every fence on a room keeps read-only, and the folders every
-  session there shares, each by the layout handed in, the machine's
-  own unless a caller tells another.
+  folder every fence on a room keeps read-only, the folders every
+  session there shares and the store its node keeps every hypha's
+  scratch in, each by the layout handed in, the machine's own unless
+  a caller tells another.
 - **`repository-homes.ts`**: the folders this machine's settings
   name as homes of repositories, a cloud machine's checkouts first,
   where a checkout of a repository named by its key alone is looked

@@ -21,6 +21,7 @@ import type { RoomLayout } from "../../../../lib/internal/room/layout.ts";
 import {
 	MACHINE_DISK,
 	type RoomDisk,
+	roomScratches,
 	roomShared,
 	treesFellHome,
 	workDir,
@@ -263,6 +264,22 @@ describe("workDir", () => {
 		expect(workDir(room(2050), 1001, ATOLL), "a state folder of its own").toBe(
 			join("/a/test/of/its/own", "pi", "agentic-harness.pi", "work"),
 		);
+	});
+});
+
+describe("where a room's node keeps every hypha's scratch", () => {
+	const SCRATCHES = "/atoll/node/cache/pi/agentic-harness.pi/quest-workspace";
+
+	it("is the cache's own workspaces in the node's cache under the room's root", () => {
+		expect(roomScratches({ stands: (path) => path === SCRATCHES }, ATOLL)).toBe(
+			SCRATCHES,
+		);
+	});
+
+	it("is nothing on a machine whose root holds no such store", () => {
+		expect(roomScratches({ stands: () => false }, ATOLL)).toBeUndefined();
+		// The suite's own layout, on the machine's own disk: no room's.
+		expect(roomScratches()).toBeUndefined();
 	});
 });
 
