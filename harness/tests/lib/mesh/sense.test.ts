@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	movesOnlyAsItEnds,
 	SENSE_BYTES,
 	SENSES_MOST,
 	senseFrom,
@@ -144,5 +145,34 @@ describe("a sense as its presence says it", () => {
 		});
 		expect(senseFrom({ ...sense, watch: "yes" })).toEqual(sense);
 		expect(senseFrom({ ...sense, watch: false })).toEqual(sense);
+	});
+});
+
+describe("a sense that moves only as what it watches ends", () => {
+	const ends = (said: string) => movesOnlyAsItEnds(said);
+
+	it("is one that wants word of a change's state alone, held to merged or closed", () => {
+		expect(
+			ends(`${ONE_CHANGE} on=state state=merged,closed`),
+			"merged or closed",
+		).toBe(true);
+		expect(ends(`${ONE_CHANGE} state=merged on=state`), "merged alone").toBe(
+			true,
+		);
+	});
+
+	it("is not one that moves while the change is open", () => {
+		const open = [
+			ONE_CHANGE,
+			`${ONE_CHANGE} on=state`,
+			`${ONE_CHANGE} state=merged,closed`,
+			`${ONE_CHANGE} on=state,head state=merged,closed`,
+			`${ONE_CHANGE} on=state state=open,merged`,
+			`${ONE_CHANGE} on=checks checks=passing,failing`,
+			"changes/git.example/jsama/tern on=state state=merged,closed",
+			"slack/harbour/channels/C1 on=state state=merged,closed",
+			"not a sense",
+		];
+		for (const said of open) expect(ends(said), said).toBe(false);
 	});
 });
