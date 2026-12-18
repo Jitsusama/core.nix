@@ -1,0 +1,143 @@
+//! An answer whose ask left before its session said how it took
+//! it.
+//!
+//! A session lowers its ask, or says another, and only then reads
+//! the steer of his answer to it: what it says of that answer comes
+//! after the ask left, when no ask is kept to tie its talk to. That
+//! is the common order, and nothing read it. An answer its session
+//! took nothing of was said only where the node's word of the talk
+//! and of the session reached the daemon in one waking of its loop
+//! (main, 2026-12-18).
+//!
+//! So the tie of an ask that leaves with its last talk unread is
+//! kept apart, and read at each making as an ask's is
+//! (`Tie::read_of`). Turned back, it is said once in the line of an
+//! answer to an ask asked no more (`lowered`), which is all the
+//! reading in one making does, there being no row to mark and no
+//! keep to end. Taken, the leaving already said so.
+//!
+//! Kept in memory alone, `AT_MOST` of them and each for `FOR_MS`: a
+//! receipt follows its steer in seconds, and the journal says when
+//! one is read no more, so the hour's count hears it (DM2UB0,
+//! 2026-12-18).
+//!
+//! What it doesn't do, each known:
+//! - A daemon started again waits on none, so what a session says
+//!   after is said by nothing.
+//! - It says «asks no more» of an ask its session may have raised
+//!   anew since: true of the ask he answered.
+//! - It makes no record that asks nothing (ungiven.rs), as the
+//!   reading in one making makes none: the journal alone says it.
+
+use super::super::{Kept, Stood};
+use super::{Mark, Read, Tie, letters};
+use crate::receipts::Went;
+
+/// The most ties waited on apart, the newest.
+const AT_MOST: usize = 32;
+
+/// How long one is waited on, an hour.
+const FOR_MS: i64 = 60 * 60 * 1000;
+
+/// The tie of an ask that left: whose session it was and when.
+#[derive(Clone, Debug)]
+struct Left {
+    address: String,
+    tie: Tie,
+    at: i64,
+}
+
+/// The ties of asks that left with a talk unread, oldest first.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Parted(Vec<Left>);
+
+/// The journal's line of an answer the session at `address` turned
+/// back for `why`, to an ask it asks no more.
+pub(super) fn lowered(address: &str, why: &str) -> String {
+    format!(
+        "agents: {address} turned back an answer of the person's to an ask it asks no more: {}",
+        letters(why)
+    )
+}
+
+/// The journal's line of one read no more, its session at `address`
+/// having said nothing of it `so_far`, and `why` where more is said.
+fn read_no_more(address: &str, so_far: &str, why: &str) -> String {
+    format!(
+        "agents: {address} said nothing {so_far} of an answer of the person's to an ask it \
+         asks no more, and what it says of it later is not read{why}"
+    )
+}
+
+impl Tie {
+    /// Whether its session's word of the talk handed last is still
+    /// to read: one handed, and not the one its mark counted last.
+    fn unread(&self) -> bool {
+        let counted = |mark: &Mark| self.handed.last() == Some(&mark.last);
+        !self.handed.is_empty() && !self.mark.as_ref().is_some_and(counted)
+    }
+}
+
+impl Parted {
+    /// Whether none is waited on.
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Keeps apart, from `now_ms`, the tie of each ask kept `before`
+    /// that none of `asks` bears now, its last talk unread: the ask
+    /// left, or says otherwise. Gives the line of each let go for
+    /// being past the most.
+    fn part(&mut self, before: &[Stood], asks: &[Stood], now_ms: i64) -> Vec<String> {
+        for was in before.iter().filter(|was| was.turned.unread()) {
+            let borne = |one: &Stood| {
+                one.address == was.address && one.turned.handed == was.turned.handed
+            };
+            if !asks.iter().any(borne) {
+                self.0.push(Left {
+                    address: was.address.clone(),
+                    tie: was.turned.clone(),
+                    at: now_ms,
+                });
+            }
+        }
+        let over = self.0.len().saturating_sub(AT_MOST);
+        let why = format!(": more than {AT_MOST} such are waited on");
+        let gone = self.0.drain(..over);
+        gone.map(|left| read_no_more(&left.address, "yet", &why))
+            .collect()
+    }
+
+    /// Reads among `went` what each session said of its answer, at
+    /// `now_ms`, and gives the journal's lines: one turned back is
+    /// said, one taken is not, and each is waited on no more; so is
+    /// one nothing was said of for `FOR_MS`, which is said.
+    pub(super) fn read(&mut self, went: &[Went], now_ms: i64) -> Vec<String> {
+        let mut lines = Vec::new();
+        self.0.retain(|left| {
+            let last = left.tie.handed.last();
+            let said = |one: &Went| one.address == left.address && Some(&one.id) == last;
+            if went.iter().any(said) {
+                if let Read::Back(why) = left.tie.read_of(&left.address, went) {
+                    lines.push(lowered(&left.address, &why));
+                }
+                return false;
+            }
+            let aged = now_ms - left.at >= FOR_MS;
+            if aged {
+                lines.push(read_no_more(&left.address, "in an hour", ""));
+            }
+            !aged
+        });
+        lines
+    }
+}
+
+impl Kept {
+    /// Keeps apart the ties of the asks kept `before` that left at
+    /// this hearing, at `now_ms`, or say otherwise now
+    /// (`Parted::part`), and gives the journal's lines of it.
+    pub(in super::super) fn parts(&mut self, before: &[Stood], now_ms: i64) -> Vec<String> {
+        self.unsaid.2.part(before, &self.asks, now_ms)
+    }
+}
