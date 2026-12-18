@@ -5,18 +5,12 @@
  * own record, and no tree could be cut from that checkout after.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { thisMachine } from "../../../../lib/internal/machine/machine.ts";
+import { madeHome } from "./support/fenced-home.ts";
+import { naming, records, repository } from "./support/named-homes.ts";
 
 /** The fence and its named homes as a new pi process loads them. */
 async function anotherProcess() {
@@ -31,35 +25,6 @@ async function anotherProcess() {
 	};
 }
 
-/** Where pi records which folder each named home first was, under `home`. */
-function records(home: string): string {
-	return join(home, ".local", "state", "pi", "agentic-harness.pi", "fence");
-}
-
-/** Write the person's settings under `home`, naming `homes`. */
-function naming(home: string, homes: unknown): void {
-	const folder = join(home, ".config", "pi", "agentic-harness.pi");
-	mkdirSync(folder, { recursive: true });
-	writeFileSync(
-		join(folder, "config.json"),
-		JSON.stringify({
-			version: 1,
-			sections: { fence: { repositoryHomes: homes } },
-		}),
-	);
-}
-
-/** A plain repository's git folder at `path`, as a clone leaves one. */
-function repository(path: string): string {
-	const git = join(path, ".git");
-	for (const folder of ["objects", "refs", "hooks", "info"]) {
-		mkdirSync(join(git, folder), { recursive: true });
-	}
-	writeFileSync(join(git, "HEAD"), "ref: refs/heads/main\n");
-	writeFileSync(join(git, "config"), "[core]\n");
-	return git;
-}
-
 describe.skipIf(process.platform !== "linux")(
 	"a named home's record, read by a process the test runner started",
 	() => {
@@ -67,7 +32,7 @@ describe.skipIf(process.platform !== "linux")(
 		let account: string;
 		let runs: string;
 		beforeEach(() => {
-			root = realpathSync(mkdtempSync(join(tmpdir(), "named-homes-run-")));
+			root = madeHome("named-homes-run-");
 			// A home folder beside the run's temp folder, as the account's
 			// own lies outside it, and the run's temp folder named apart.
 			account = join(root, "account");
