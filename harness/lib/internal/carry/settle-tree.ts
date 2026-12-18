@@ -227,7 +227,11 @@ export async function manyHands(
 /**
  * Checks the tree out on its branch at its head and gives it its
  * changes; answers why not, or nothing once it stands as carried. A
- * branch here holding commits the carried one lacks is never moved.
+ * branch here holding commits the carried one lacks is never moved,
+ * save where `givesWay`, asked with the commit it stands at, answers
+ * no reason it stays: the arriving session's own, standing where it
+ * left it, with that commit kept under a name (left-here.ts), and
+ * still at that commit once asked. Left out, none is.
  * git is told `told` first, which is nothing unless said.
  */
 export async function standOnBranch(
@@ -235,18 +239,27 @@ export async function standOnBranch(
 	tree: HandedTree,
 	from: string,
 	told: readonly string[] = [],
+	givesWay?: (local: string) => Promise<string | undefined>,
 ): Promise<string | undefined> {
-	const local = await git.said(
-		"rev-parse",
-		"--verify",
-		"-q",
-		`refs/heads/${tree.branch}`,
-	);
+	const stands = () =>
+		git.said("rev-parse", "--verify", "-q", `refs/heads/${tree.branch}`);
+	const local = await stands();
 	if (
 		local !== undefined &&
 		!(await git.ok("merge-base", "--is-ancestor", local, tree.head))
 	) {
-		return `Its branch ${tree.branch} here has commits the carried one lacks.`;
+		const lacks = `Its branch ${tree.branch} here has commits the carried one lacks`;
+		if (givesWay === undefined) return `${lacks}.`;
+		// Asked again once it may move: the commit kept is the one asked
+		// of, and a commit made on the branch meanwhile is under no name.
+		const stays =
+			(await givesWay(local)) ??
+			((await stands()) === local
+				? undefined
+				: "it moved while it was asked to give way");
+		if (stays !== undefined) {
+			return `${lacks}, and stays, since ${stays}: a carry to a machine that holds no such branch lands the tree.`;
+		}
 	}
 	const checkedOut = await git.run(
 		...told,
