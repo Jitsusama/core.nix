@@ -416,6 +416,6 @@ describe("a session that is no rehearsal", () => {
 
 		expect(own.state.questId).toBe(standing.id);
 		expect(journeyOf(standing.dir)).toContain("Real work.");
-		expect(existsSync(ramus.dir)).toBe(true);
+		expect(existsSync(ramus.dir), "the ramus was not made").toBe(true);
 	});
 });

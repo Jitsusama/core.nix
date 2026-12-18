@@ -144,7 +144,7 @@ describe("a sprout's start whose seed carries a link a live hypha holds", () => 
 			id: "R1",
 		});
 
-		expect(state.questId).toBeTruthy();
+		expect(state.questId, "the start made no hypha of its own").toBeTruthy();
 		expect(state.questId).not.toBe(live.id);
 		expect(readFileSync(join(live.dir, "README.md"), "utf8")).toBe(live.was);
 		// The link is still said, as the words the work was asked with.
