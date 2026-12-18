@@ -225,7 +225,7 @@ async fn a_refused_word_is_told_the_first_eight_hosts_its_row_names_and_how_many
 
 /// Stands this process as a command of the one session `s-one`,
 /// whose presence in `store` says it runs in `fence`.
-fn asks_as_a_session_in(store: &Memory, socket: &Path, fence: &str) {
+pub(super) fn asks_as_a_session_in(store: &Memory, socket: &Path, fence: &str) {
     store.start_here(
         "s-one",
         json!({"session": "s-one", "addresses": [], "groups": [],

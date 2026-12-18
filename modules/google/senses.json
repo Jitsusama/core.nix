@@ -3,6 +3,7 @@
   "apart": ["near"],
   "fields": {
     "answer": ["maybe", "no", "none", "waiting", "yes"],
+    "change": ["changed", "gone", "made"],
     "ends": "time",
     "events": "count",
     "guests": "count",
@@ -12,6 +13,7 @@
     "soon": "count",
     "starts": "time",
     "state": ["coming", "gone", "on", "over"],
-    "underway": "count"
+    "underway": "count",
+    "waiting": "count"
   }
 }

@@ -1,18 +1,18 @@
 //! What a pi host says of its spawner and what a session's tender says
 //! of itself, as the socket reads each ask and writes its answer.
 
-use crate::wire::{Request, Response, Tends};
+use crate::wire::{Request, Response, Spawned, Tends};
 
 #[test]
 fn a_spawner_is_said_and_answered_as_the_protocol_writes_it() {
     let said = r#"{"Spawned":{"pid":82,"started":5,"session":"s-one"}}"#;
     assert_eq!(
         serde_json::from_str::<Request>(said).expect("a spawner's word reads"),
-        Request::Spawned {
+        Request::Spawned(Spawned {
             pid: 82,
             started: 5,
             session: "s-one".to_owned(),
-        },
+        }),
         "{said}"
     );
     assert_eq!(

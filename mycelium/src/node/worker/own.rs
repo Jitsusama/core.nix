@@ -19,6 +19,7 @@ use crate::hold::outcome::asked_by;
 use crate::store::Store;
 
 mod arriving;
+mod launched;
 pub(super) mod marks;
 pub(super) mod settle;
 mod started;
@@ -81,7 +82,10 @@ impl Naming {
     /// launcher at all, whose named command would start as the
     /// holder's account; and one it says is strict may have been
     /// started looser, its session saying strict since, so a command
-    /// named for it would start within the looser launcher. And that
+    /// named for it would start within the looser launcher. Nor is the
+    /// node's word enough, since a hand may say it of a hold it began
+    /// within no launcher: the hold's holder must be one told its
+    /// launcher and the login shell ([`launched::bounds`]). And that
     /// launcher was chosen for pi, so a command that isn't pi
     /// reopening a session and nothing more is refused
     /// ([`reopens_a_session`]): any process below the hold's program
@@ -126,22 +130,7 @@ impl Naming {
         }
         let record = told_hold(held, (pid, started), processes)?;
         let id = record.id.clone();
-        match said(&record)? {
-            Some(Kind::Fence) => {}
-            Some(Kind::Strict) => {
-                return Err(format!(
-                    "this node says {id} runs strictly fenced, and a command named for it \
-                     would start within what the hold was first started in, which may be \
-                     looser, so it is named none"
-                ));
-            }
-            Some(Kind::None) | None => {
-                return Err(format!(
-                    "this node said no fence it started {id} in, so nothing is known to \
-                     bound a command named for it"
-                ));
-            }
-        }
+        launched::bounds(&record, said(&record)?, processes)?;
         if !reopens_a_session(&self.command) {
             return Err(NOT_PI.to_owned());
         }
@@ -465,15 +454,15 @@ pub(super) const TAKEN: &str =
 /// so is one it read no start of as it took the connection up:
 /// it had gone by then, or the node's own read failed, which its
 /// log says as the connection is taken up. One that took the
-/// number before then is read as the asker. Where the node reads
-/// no start, as on a Mac, the number is all there is and is taken
-/// at its word.
+/// number before then is read as the asker. A Mac's kernel tells
+/// no start, and its own number for the process is read in its
+/// place; where neither is told the number is taken at its word.
 pub(in crate::node) fn still_the_asker(
     (pid, started): (i32, Option<u64>),
     processes: &Processes,
 ) -> Result<(), String> {
     let same = started.is_some() && super::super::started_at(Some(pid), processes) == started;
-    if reads_starts(processes) && !same {
+    if crate::node::start_unread::tells_apart(processes) && !same {
         return Err(TAKEN.to_owned());
     }
     Ok(())

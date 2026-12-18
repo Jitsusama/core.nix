@@ -8,23 +8,29 @@
 // live, as one does after the launcher's closing, starts the collector as
 // it makes more unless it's left room, and doesn't once it is, nor as it
 // makes strings whose text is held outside the heap, nor after the
-// collections that run once it is, as the shell's Qt leaves the room after
-// each (qtdeclarative-room-after-every-sweep.patch), and a burst kept past
-// twice the room collects about once for each room it grows by rather
-// than at every miss, even with garbage made before the ask. Giving the
-// free pages back leaves next to none resident, says about as much as was
-// counted, and what's kept, and what's made after in their place, reads as
-// it was made;
-// and lending them back says as much, the kernel holds that much lent while
-// they stay resident, and once it takes them, as under pressure, they're
-// gone and what's kept and made after reads as it was made too.
+// collections that run once it is. The room is counted in what's made, as
+// the shell's Qt counts it (qtdeclarative-room-in-what-is-made.patch): a
+// heap with free slots collects once the room is made and it's full, one
+// without grows by the room, a burst kept past twice the room collects
+// about once for each room it grows by rather than at every miss, even
+// with garbage made before the ask, slots kept free start a collection
+// before they're used, and over the launcher's cycles of shut stretches
+// and openings what's held stays where it was while what's live does.
+// Large items are made in chunks of their own, freed once they go
+// (qtdeclarative-large-items-apart.patch). Giving the free pages back
+// leaves next to none resident, says about as much as was counted, and
+// what's kept, and what's made after in their place, reads as it was
+// made; and lending them back says as much, the kernel holds that much
+// lent while they stay resident, and once it takes them, as under
+// pressure, they're gone and what's kept and made after reads as it was
+// made too.
 // And a heap whose free lists lead with runs too small for what's made next,
 // held off collecting, makes it in the free runs that fit rather than in new
 // chunks, as the shell's Qt keeps its large runs by size
 // (qtdeclarative-large-runs-by-size.patch); and small stores made next
-// split the small free runs and leave the large runs whole for the large
-// stores after them, reading back as they were made
-// (qtdeclarative-small-runs-split-first.patch); and what's made after a
+// split the small free runs and leave the large runs whole, reading back
+// as they were made (qtdeclarative-small-runs-split-first.patch); and
+// what's made after a
 // sweep over chunks half and a quarter full fills the half-full ones, so the
 // others empty and are freed once what they kept is let go, and a sweep
 // leaves each bin's runs fullest chunk first and the list it sorted them by
@@ -43,7 +49,8 @@
 // the test is linked with as Quickshell is: what's in use grows by a block
 // kept, and what's freed and kept by one let go, and neither is more than
 // what's resident. And where it stands, read without a
-// walk, is where weigh() says the collector starts, and says a collection
+// walk, is where weigh() says the collector starts, with the room and how
+// much of it is made, and says a collection
 // under way while one is left between its slices, and none once it's
 // ended; and one asked in slices starts no second while it runs and says
 // it's ended once, run out or finished by gc(). It exits 0 once all of it
@@ -63,6 +70,7 @@
 #include <QStringList>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -137,14 +145,6 @@ constexpr double SMALL_ROOM_MB = 4;
 // to 4, under the strings' 8 MB.
 constexpr int COLLECTIONS_SINCE = 4;
 
-// Objects made, in batches, while a few of each batch are kept, so every
-// chunk the heap grows into keeps some and none goes back: ten times the
-// objects the scattered heap was made from, so a heap that grew by the
-// room at each collection would grow by it several times.
-constexpr int GROWN = 2000000;
-constexpr int GROWN_BATCH = 10000;
-constexpr int GROWN_KEPT_ONE_IN = 50;
-
 // Leaves a scattered few in the engine's heap: nearly every page that held
 // what was made holds nothing once it's collected.
 QJSValue keepScattered(QJSEngine &engine) {
@@ -196,32 +196,27 @@ Room roomOf(const Heap &heap) {
             said.value(QStringLiteral("outside")).toDouble()};
 }
 
-// What the chunks held in use as the last sweep left them, in megabytes,
-// twice which is where Qt itself starts a collection at a miss. Large
-// items, which weigh() counts as live, have chunks of their own outside
-// it.
-double sweptOf(const QJSEngine &engine) {
-    const QV4::MemoryManager *manager = engine.handle()->memoryManager;
-    const std::size_t slotsLeft = manager->blockAllocator.usedSlotsAfterLastSweep +
-                                  manager->icAllocator.usedSlotsAfterLastSweep;
-    return static_cast<double>(slotsLeft * QV4::Chunk::SlotSize) / (1024.0 * 1024.0);
+// The allocators whose chunks hold slots: the small items', the large
+// items', which the shell's Qt keeps apart
+// (qtdeclarative-large-items-apart.patch), and the shapes'.
+std::array<const QV4::BlockAllocator *, 3> slotAllocatorsOf(const QV4::MemoryManager &manager) {
+    return {&manager.blockAllocator, &manager.largeRunAllocator, &manager.icAllocator};
 }
 
-// What the last sweep had left in use when the room was last asked for
-// after a collection, in megabytes, which the ceiling counts what's kept
-// beyond.
-double sweptWhenAskedOf(const QJSEngine &engine) {
-    const QV4::MemoryManager *manager = engine.handle()->memoryManager;
-    return static_cast<double>(manager->slotsSweptWhenRoomLeft * QV4::Chunk::SlotSize) /
-           (1024.0 * 1024.0);
+// What the chunks held in use as the last sweep left them, in megabytes,
+// which the room and the slots kept free are counted beyond. Items larger
+// than a chunk, which weigh() counts as live, have chunks of their own
+// outside it.
+double sweptOf(const QJSEngine &engine) {
+    const std::size_t slotsLeft = engine.handle()->memoryManager->sweptSlots();
+    return static_cast<double>(slotsLeft * QV4::Chunk::SlotSize) / (1024.0 * 1024.0);
 }
 
 // What the chunks hold in use now, garbage made since the last sweep with
 // it, in megabytes.
 double usedNowOf(const QJSEngine &engine) {
-    const QV4::MemoryManager *manager = engine.handle()->memoryManager;
     std::size_t used = 0;
-    for (const QV4::BlockAllocator *allocator : {&manager->blockAllocator, &manager->icAllocator})
+    for (const QV4::BlockAllocator *allocator : slotAllocatorsOf(*engine.handle()->memoryManager))
         for (const QV4::Chunk *chunk : allocator->chunks)
             used += chunk->nUsedSlots();
     return static_cast<double>(used * QV4::Chunk::SlotSize) / (1024.0 * 1024.0);
@@ -230,10 +225,60 @@ double usedNowOf(const QJSEngine &engine) {
 // Close enough for two readings of the same slots, in megabytes.
 constexpr double SAME_MB = 0.01;
 
-// Twice what was kept beyond what the last sweep kept at the ask, in
-// megabytes, and none for less, as the ceiling moves.
-double keptPast(double swept, double sweptWhenAsked) {
-    return 2 * std::max(0.0, swept - sweptWhenAsked);
+// What standing() says of the room: how much may be made before a miss
+// starts the collector, how much of it has been made, all that's been made
+// since the engine started, and how much more starts a collection early,
+// under nothing when none does, in megabytes.
+struct Made {
+    double room;
+    double made;
+    double inAll;
+    double earlyIn;
+};
+
+Made madeOf(const Heap &heap) {
+    const QVariantMap said = heap.standing();
+    return {said.value(QStringLiteral("room")).toDouble(),
+            said.value(QStringLiteral("made")).toDouble(),
+            said.value(QStringLiteral("madeInAll")).toDouble(),
+            said.value(QStringLiteral("collectsEarlyIn")).toDouble()};
+}
+
+// How many collections the engine's collector has finished.
+qint64 sweepsOf(const QJSEngine &engine) {
+    return engine.handle()
+        ->memoryManager->gcStateMachine->executionTiming[QV4::GCStateMachine::DoSweep]
+        .count;
+}
+
+// Objects of the scattered heap's own two values made and dropped at each
+// call, so they fit any run it left free, and more than a call of them
+// comes to, in megabytes.
+constexpr int LITTER_BATCH = 1000;
+constexpr double BATCH_MB = 0.25;
+
+QJSValue dropsABatch(QJSEngine &engine) {
+    return engine.evaluate(
+        QStringLiteral("() => { let last; for (let i = 0; i < %1; i++) last = { n: i, m: i }; }")
+            .arg(LITTER_BATCH));
+}
+
+// Makes and drops batches until `done` says so or `most` megabytes are
+// made, and says how much was, in megabytes, or under nothing once a batch
+// fails. The event loop turns after each, as it does between the lines the
+// shell hears, since a collection started with no miss steps on only from
+// there.
+template <typename Done>
+double dropUntil(const Heap &heap, const QJSValue &drop, double most, const Done &done) {
+    const double from = madeOf(heap).inAll;
+    double made = 0;
+    while (made < most && !done()) {
+        if (drop.call().isError())
+            return -1;
+        QCoreApplication::processEvents();
+        made = madeOf(heap).inAll - from;
+    }
+    return made;
 }
 
 // The most room a heap is left, in megabytes, as heap.cpp holds it.
@@ -251,52 +296,35 @@ bool expectRoom(const char *what, bool holds, const Room &before, const Room &af
     return holds;
 }
 
-// Makes objects in batches through `grow`, which keeps a few of each in
-// `kept`, until the heap's chunks hold `upTo` megabytes or GROWN are
-// made, and says whether every batch ran.
-bool growKeeping(const Heap &heap, const QJSValue &grow, const QJSValue &kept, double upTo) {
-    for (int made = 0; made < GROWN && roomOf(heap).chunks < upTo; made += GROWN_BATCH) {
-        const QJSValue batch = grow.call({kept});
-        if (batch.isError()) {
-            std::fprintf(stderr, "FAIL the kept objects weren't made: %s\n",
-                         qPrintable(batch.toString()));
-            return false;
-        }
-    }
-    return true;
-}
-
-// Whether the room is reckoned from what the chunks hold, as the shell
-// asks for it: a heap holding more than twice what's live and the room
-// besides is still left the whole room after a collection; asking twice
-// leaves it once; a heap grown by half the room since it asked collects
-// nothing as it grows and keeps the whole room after a collection, and
-// asking again as it grew, as an opening asks after the closing, doesn't
-// move the ceiling; a heap whose sweeps keep what it grew into collects
-// at twice the room past what it held at that first ask, and twice what
-// its sweeps kept beyond what the last kept then, which is never more than
-// twice what grew live, so a churn holds no more, its sweeps on misses
-// leaving the room as a forced one does; an ask after a collection
-// leaves the whole room again; asking for another room before a
-// collection counts it from the same place; and the room is held to the
-// most, and none for what's under nothing or isn't a number, from the
-// next collection on.
-bool roomFollowsWhatsHeld() {
+// Whether the room is counted in what's made, as the shell asks for it:
+// none asked leaves Qt's own limit; a heap holding more than twice what's
+// live and the room besides may hold what its last sweep left in use and
+// the room, in the heap and outside it; asking twice leaves it once; half
+// the room made and dropped starts no collection and takes no chunk, and
+// is said made; asking again counts the room from the ask; past the room,
+// the first miss starts a collection rather than taking a chunk, which is
+// what let the chunks grow by a room after every sweep, whatever was free
+// in them, until 2026-12-18; and the room is held to the most, and none
+// for what's under nothing or isn't a number.
+bool roomIsWhatsMade() {
     QJSEngine engine;
     Heap heap(&engine);
     const QJSValue few = keepScattered(engine);
+    const QJSValue drop = dropsABatch(engine);
+    const Room unasked = roomOf(heap);
+    const bool qtsOwn = madeOf(heap).room < 0;
     heap.leaveRoom(SMALL_ROOM_MB);
-    const Room asked = roomOf(heap);
     engine.collectGarbage();
     const Room swept = roomOf(heap);
-    const bool whole = expectRoom(
-        "a heap holding more than twice what's live and the room besides keeps the whole room "
-        "after a collection",
-        swept.chunks > 2 * swept.live + SMALL_ROOM_MB &&
-            swept.collectsAt >= swept.chunks + SMALL_ROOM_MB - SAME_MB,
-        asked, swept);
+    const bool counted = expectRoom(
+        "a heap holding more than twice what's live and the room besides may hold what its "
+        "last sweep left in use and the room, in the heap and outside it, and none asked "
+        "says no room",
+        qtsOwn && !drop.isError() && swept.chunks > 2 * swept.live + SMALL_ROOM_MB &&
+            std::abs(swept.collectsAt - sweptOf(engine) - SMALL_ROOM_MB) < SAME_MB &&
+            swept.collectsOutsideAt >= swept.outside + SMALL_ROOM_MB - SAME_MB,
+        unasked, swept);
     heap.leaveRoom(SMALL_ROOM_MB);
-    const double sweptAsked = sweptWhenAskedOf(engine);
     const Room once = roomOf(heap);
     heap.leaveRoom(SMALL_ROOM_MB);
     const Room twice = roomOf(heap);
@@ -305,119 +333,96 @@ bool roomFollowsWhatsHeld() {
                    std::abs(twice.collectsAt - once.collectsAt) < SAME_MB &&
                        std::abs(twice.collectsOutsideAt - once.collectsOutsideAt) < SAME_MB,
                    once, twice);
-    const QJSValue kept = engine.newArray();
-    const QJSValue grow = engine.evaluate(
-        QStringLiteral("(kept) => { for (let i = 0; i < %1; i++) { const made = { n: i, m: i }; "
-                       "if (i % %2 === 0) kept.push(made); } }")
-            .arg(GROWN_BATCH)
-            .arg(GROWN_KEPT_ONE_IN));
-    const double quiet = heap.collected();
-    const bool grewHalf = growKeeping(heap, grow, kept, twice.chunks + SMALL_ROOM_MB / 2);
-    const bool unprompted = heap.collected() == quiet;
+    const qint64 quiet = sweepsOf(engine);
+    const double half = dropUntil(heap, drop, SMALL_ROOM_MB, [&heap] {
+        return madeOf(heap).made >= SMALL_ROOM_MB / 2;
+    });
+    const Made halfMade = madeOf(heap);
+    const Room halfway = roomOf(heap);
+    const bool inside = expectRoom(
+        "half the room made and dropped starts no collection and takes no chunk, and is said "
+        "made",
+        half >= SMALL_ROOM_MB / 2 && sweepsOf(engine) == quiet &&
+            halfway.chunks < twice.chunks + BATCH_MB &&
+            halfMade.made < SMALL_ROOM_MB / 2 + BATCH_MB &&
+            std::abs(halfMade.room - SMALL_ROOM_MB) < SAME_MB,
+        twice, halfway);
     heap.leaveRoom(SMALL_ROOM_MB);
-    engine.collectGarbage();
-    const Room regrown = roomOf(heap);
-    const bool grownHalf = expectRoom(
-        "a heap grown by half the room since it asked collects nothing as it grows and keeps the "
-        "whole room after a collection",
-        grewHalf && unprompted && regrown.chunks > twice.chunks + SMALL_ROOM_MB / 4 &&
-            regrown.collectsAt >= regrown.chunks + SMALL_ROOM_MB - SAME_MB,
-        twice, regrown);
-    const double before = heap.collected();
-    const bool grewFar = growKeeping(heap, grow, kept, std::numeric_limits<double>::infinity());
-    const bool collectedFar = heap.collected() > before;
-    engine.collectGarbage();
-    const Room grown = roomOf(heap);
-    const double cap = twice.chunks + 2 * SMALL_ROOM_MB;
-    const double ceiling = cap + keptPast(sweptOf(engine), sweptAsked);
-    const bool held = expectRoom(
-        "a heap whose sweeps keep what it grew into collects at twice the room past what it held "
-        "at the first ask, and twice what it kept since, which is never more than twice what "
-        "grew live",
-        grewFar && collectedFar && grown.chunks > cap - SMALL_ROOM_MB / 4 &&
-            grown.chunks < ceiling + SMALL_ROOM_MB && 2 * grown.live < ceiling &&
-            grown.collectsAt - cap <= 2 * (grown.live - twice.live) + SAME_MB &&
-            std::abs(grown.collectsAt - ceiling) < SAME_MB,
-        twice, grown);
-    heap.leaveRoom(SMALL_ROOM_MB);
-    const double sweptRearmed = sweptWhenAskedOf(engine);
-    const Room rearmed = roomOf(heap);
-    const bool again = expectRoom(
-        "an ask after a collection leaves the whole room again, past the ceiling before it",
-        rearmed.collectsAt >= rearmed.chunks + SMALL_ROOM_MB - SAME_MB, grown, rearmed);
-    const double calm = heap.collected();
-    const bool grewLittle = growKeeping(heap, grow, kept, rearmed.chunks + SMALLEST_ROOM_MB);
-    const Room little = roomOf(heap);
-    const bool uncollected = heap.collected() == calm;
-    heap.leaveRoom(SMALLEST_ROOM_MB);
-    const double asking = heap.collected();
-    const bool grewOn = growKeeping(heap, grow, kept, std::numeric_limits<double>::infinity());
-    const bool collectedOn = heap.collected() > asking;
-    engine.collectGarbage();
-    const Room other = roomOf(heap);
-    const double otherCap = rearmed.chunks + 2 * SMALLEST_ROOM_MB;
-    const double otherCeiling = otherCap + keptPast(sweptOf(engine), sweptRearmed);
-    const bool another = expectRoom(
-        "asking for another room before a collection counts it from the same place",
-        grewLittle && uncollected && little.chunks >= rearmed.chunks + SMALLEST_ROOM_MB &&
-            grewOn && collectedOn && other.chunks > otherCap - SMALLEST_ROOM_MB / 4 &&
-            other.chunks < otherCeiling + SMALLEST_ROOM_MB && 2 * other.live < otherCeiling &&
-            other.collectsAt - otherCap <= 2 * (other.live - rearmed.live) + SAME_MB &&
-            std::abs(other.collectsAt - otherCeiling) < SAME_MB,
-        rearmed, other);
+    const bool anew = madeOf(heap).made < SAME_MB;
+    // What a miss must wait for: the room, or the slots still free where
+    // those are more, as they are in a scattered heap.
+    const double untilAMiss = std::max(halfway.chunks - usedNowOf(engine), SMALL_ROOM_MB);
+    const double past = dropUntil(heap, drop, 4 * swept.chunks, [&engine, quiet] {
+        return sweepsOf(engine) > quiet;
+    });
+    const Room collected = roomOf(heap);
+    const bool atAMiss = expectRoom(
+        "asking again counts the room from the ask, and past it the first miss starts a "
+        "collection rather than taking a chunk",
+        anew && sweepsOf(engine) > quiet && past >= SMALL_ROOM_MB &&
+            std::abs(past - untilAMiss) < SMALL_ROOM_MB / 2 &&
+            collected.chunks < twice.chunks + 2 * BATCH_MB,
+        halfway, collected);
     heap.leaveRoom(std::numeric_limits<double>::infinity());
     const Room endless = roomOf(heap);
+    const double endlessRoom = madeOf(heap).room;
     heap.leaveRoom(2 * MOST_ROOM_MB);
-    const Room past = roomOf(heap);
+    const Room beyond = roomOf(heap);
     const bool most = expectRoom(
         "an endless room, and one past the most, are the most",
-        std::abs(endless.collectsAt - endless.chunks - MOST_ROOM_MB) < SAME_MB &&
-            std::abs(past.collectsAt - endless.collectsAt) < SAME_MB,
-        endless, past);
+        std::abs(endlessRoom - MOST_ROOM_MB) < SAME_MB &&
+            std::abs(madeOf(heap).room - MOST_ROOM_MB) < SAME_MB &&
+            std::abs(endless.collectsAt - sweptOf(engine) - MOST_ROOM_MB) < SAME_MB &&
+            std::abs(beyond.collectsAt - endless.collectsAt) < SAME_MB,
+        endless, beyond);
     heap.leaveRoom(-SMALL_ROOM_MB);
     engine.collectGarbage();
     const Room negative = roomOf(heap);
+    const double negativeRoom = madeOf(heap).room;
     heap.leaveRoom(SMALL_ROOM_MB);
     heap.leaveRoom(std::numeric_limits<double>::quiet_NaN());
     engine.collectGarbage();
     const Room notNumber = roomOf(heap);
     const bool none = expectRoom(
-        "a room under nothing, and one that isn't a number, are none after a collection",
-        negative.collectsAt < negative.chunks && notNumber.collectsAt < notNumber.chunks,
+        "a room under nothing, and one that isn't a number, are none, which leaves Qt's own "
+        "limit",
+        negativeRoom < 0 && madeOf(heap).room < 0 &&
+            std::abs(negative.collectsAt - unasked.collectsAt) < SAME_MB &&
+            std::abs(notNumber.collectsAt - unasked.collectsAt) < SAME_MB,
         negative, notNumber);
-    return whole && asOne && grownHalf && held && again && another && most && none;
+    return counted && asOne && inside && atAMiss && most && none;
 }
 
-// Whether the room never starts the collector sooner than Qt itself would:
-// in a heap whose chunks are nearly all live, Qt's own limit, twice what's
-// live, is past anything the room gives, and so is the limit it raised for
-// the strings held outside it, and both stay where Qt put them.
-bool roomKeepsQtsOwnLimits() {
+// Whether a heap nearly all live, which holds less than it may, takes
+// chunks until the room is made and collects at the miss after, so it's
+// never held to less than the room: Qt's own limit, twice what's live,
+// lets it hold as much again before anything is collected, which is how
+// what's held came to twice what's live and stayed there.
+bool fullHeapGrowsByTheRoom() {
     QJSEngine engine;
     Heap heap(&engine);
     const QJSValue dense = engine.evaluate(
         QStringLiteral("(() => { const made = []; for (let i = 0; i < %1; i++) made.push({ n: i, "
                        "m: i }); return made; })()")
             .arg(KEPT));
-    const QJSValue strings = engine.evaluate(
-        QStringLiteral("(() => { const made = []; for (let i = 0; i < %1; i++) made.push(%2); "
-                       "return made; })()")
-            .arg(STRINGS.count)
-            .arg(QLatin1StringView(STRINGS.each)));
-    for (int each = 0; each < COLLECTIONS_SINCE; each++)
-        engine.collectGarbage();
-    const Room own = roomOf(heap);
-    heap.leaveRoom(SMALLEST_ROOM_MB);
+    const QJSValue drop = dropsABatch(engine);
     engine.collectGarbage();
-    const Room left = roomOf(heap);
+    heap.leaveRoom(SMALL_ROOM_MB);
+    const Room asked = roomOf(heap);
+    const double free = asked.chunks - usedNowOf(engine);
+    const qint64 quiet = sweepsOf(engine);
+    const double made = dropUntil(heap, drop, 2 * asked.chunks, [&engine, quiet] {
+        return sweepsOf(engine) > quiet;
+    });
+    const Room collected = roomOf(heap);
     return expectRoom(
-        "a room never starts the collector sooner than Qt's own limits, in the heap and outside it",
-        !dense.isError() && !strings.isError() &&
-            own.collectsAt > own.chunks + 2 * SMALLEST_ROOM_MB &&
-            own.collectsOutsideAt > own.outside + SMALLEST_ROOM_MB &&
-            left.collectsAt >= own.collectsAt - SAME_MB &&
-            left.collectsOutsideAt >= own.collectsOutsideAt - SAME_MB,
-        own, left);
+        "a heap nearly all live makes the room, in new chunks, before a miss starts a "
+        "collection, and no more than the room and what it held free",
+        !dense.isError() && !drop.isError() && free < SMALL_ROOM_MB / 2 &&
+            asked.live > SMALL_ROOM_MB && sweepsOf(engine) > quiet &&
+            made >= SMALL_ROOM_MB - SAME_MB && made < SMALL_ROOM_MB + free + 2 * BATCH_MB &&
+            collected.chunks < asked.chunks + SMALL_ROOM_MB / 2,
+        asked, collected);
 }
 
 // A heap made to hold far more than is live with its free runs too small
@@ -439,16 +444,9 @@ constexpr int BURST_MOST = 200000;
 // Objects of the holed heap's own two values made and dropped between
 // its sweep and the ask, filling the runs that sweep left without a miss,
 // as the shell makes and drops lines while the launcher is shut: more
-// than the burst keeps, so a ceiling counting them as in use at the ask
-// would let nothing the burst keeps move it.
+// than the burst keeps, so a room that counted them as made, though
+// they were made before the ask, would be spent before the burst began.
 constexpr int LITTER = 400000;
-
-// How many collections the engine's collector has finished.
-qint64 sweepsOf(const QJSEngine &engine) {
-    return engine.handle()
-        ->memoryManager->gcStateMachine->executionTiming[QV4::GCStateMachine::DoSweep]
-        .count;
-}
 
 // Whether a burst kept past twice the room, growing the chunks by
 // BURST_ROOMS rooms, collects at least once and no more than once for
@@ -456,15 +454,15 @@ qint64 sweepsOf(const QJSEngine &engine) {
 // and dropped after a collection and before the first ask since it, on
 // a heap holding over twice what's live in runs too small for it, as
 // Joel's shell held 201 to 209 MB for 63 to 68 live. With none, its ask
-// stands for the closing's, straight after the closing's collection. With some, it
-// stands for an ask taking the baseline with garbage made since the last
+// stands for the closing's, straight after the closing's collection.
+// With some, it stands for an ask with garbage made since the last
 // sweep: an opening's after a collection run while the launcher was shut
-// or still parting, or a fresh shell's first.
-// Past twice the room beyond where it was left, a limit below what's
-// held would start a collection at every miss, one for each chunk the
-// burst takes: two openings of Joel's shell each spent
-// about 27 collections' worth inside them, 1955 and 1949 ms of their 3269
-// and 3320 (2026-11-25).
+// or still parting, or a fresh shell's first. The heap holds more than
+// it may throughout, so a room not counted in what's made since it was
+// left would start a collection at every miss, one for each chunk the
+// burst takes: two openings of Joel's shell each spent about 27
+// collections' worth inside them, 1955 and 1949 ms of their 3269 and
+// 3320 (2026-11-25).
 bool pacesABurstPastTheRoom(int litter) {
     QJSEngine engine;
     Heap heap(&engine);
@@ -474,9 +472,7 @@ bool pacesABurstPastTheRoom(int litter) {
             .arg(HOLED)
             .arg(HOLED_KEPT_ONE_IN));
     // An earlier ask, then a collection with its room: the closing's, or
-    // with litter to follow, one run while the launcher is shut. The ask
-    // after it runs on a heap whose full sweep's count keepRoom has raised
-    // past what the sweep kept, as every ask after a cycle with a room does.
+    // with litter to follow, one run while the launcher is shut.
     engine.collectGarbage();
     heap.leaveRoom(SMALL_ROOM_MB);
     engine.collectGarbage();
@@ -534,107 +530,256 @@ bool pacesABurstPastTheRoom(int litter) {
     return made && unswept && holedThrough && grown.chunks >= upTo && paced;
 }
 
-// Whether the ceiling is twice the room past what the chunks held at the
-// ask, and twice what the sweeps keep beyond what the last sweep kept
-// then, which the ask takes from that sweep, read from the counters a
-// sweep leaves, set as each sweep would have left them on a heap grown
-// past both rooms: sweeps that keep as much cap it there, as it always
-// did; sweeps that keep less cap it there too rather than wrapping past
-// it; and each slot kept beyond moves it by two, as Qt lets what's used
-// grow.
-bool ceilingFollowsWhatsKept() {
+// A shell as the launcher's cycles see it: a heap of small objects with
+// holes between them, since one in HOLED_KEPT_ONE_IN is kept, and beside
+// them records read anew from daemons' lines, each with a list of 20 to
+// 419 values, so some are too large for any bin of their own size and most
+// aren't, and a ring of small objects each replaced once in many cycles,
+// as the shell's history is. Each line replaces a few records and ring
+// entries and drops small objects besides; a stretch shut runs
+// CYCLE_SHUT_LINES of them, an opening shows CYCLE_SHOWN records, which it
+// keeps until it closes, and runs CYCLE_OPEN_LINES more. What's live stays
+// where it was throughout.
+constexpr int CYCLES = 20;
+constexpr int CYCLE_RECORDS = 3000;
+constexpr int CYCLE_LONGEST = 400;
+constexpr int CYCLE_RING = 20000;
+constexpr int CYCLE_SHUT_LINES = 60;
+constexpr int CYCLE_OPEN_LINES = 10;
+constexpr int CYCLE_SHOWN = 1000;
+constexpr double OPENING_ROOM_MB = 8;
+
+// Whether what's held stays where it was while what's live does, over the
+// launcher's cycles: a room while shut, a larger one asked at each
+// opening, a collection at each closing, and slots kept free for the
+// opening throughout. A room that let the chunks grow after every sweep,
+// counted anew at each ask, held 24.7 MB after the first closing here and
+// 34.9 after the twentieth, around 11.6 live, as Joel's shell held 124 MB
+// at one closing and 229 at one 71 minutes on around 70 to 92 live
+// (2026-12-18): each new chunk kept a ring entry or a record long after
+// the list it was taken for had gone. Counted in what's made, with the
+// large items apart, it holds 23.5 and no more than 24.2.
+bool heldFollowsWhatsLive() {
+    QJSEngine engine;
+    Heap heap(&engine);
+    const QJSValue shell = engine.evaluate(
+        QStringLiteral(
+            "(() => { let seed = 12345; const rand = (n) => { seed = (seed * 1103515245 + "
+            "12345) & 0x7fffffff; return seed % n; }; const holed = []; for (let i = 0; i < "
+            "%1; i++) { const made = { n: i, m: i }; if (i % %2 === 0) holed.push(made); } "
+            "const record = (i) => ({ key: 'k' + i, title: 'title ' + rand(1000), tags: "
+            "[rand(9), rand(9), rand(9)], cast: [{ name: 'n' + rand(99), role: 'r' }], "
+            "counts: { open: rand(20), done: rand(90) }, journey: new Array(20 + "
+            "rand(%3)).fill(i) }); const store = []; for (let i = 0; i < %4; i++) "
+            "store.push(record(i)); const ring = []; for (let i = 0; i < %5; i++) ring.push({ "
+            "at: i }); let next = 0; let shown = []; return { line() { for (let i = 0; i < "
+            "30; i++) { const at = rand(store.length); store[at] = record(at); } for (let i "
+            "= 0; i < 5; i++) { ring[next] = { at: next }; next = (next + 1) % ring.length; "
+            "} let last; for (let i = 0; i < 3000; i++) last = { n: i, m: i }; }, show() { "
+            "for (let i = 0; i < %6; i++) shown.push(record(i)); }, hide() { shown = []; } "
+            "}; })()")
+            .arg(HOLED)
+            .arg(HOLED_KEPT_ONE_IN)
+            .arg(CYCLE_LONGEST)
+            .arg(CYCLE_RECORDS)
+            .arg(CYCLE_RING)
+            .arg(CYCLE_SHOWN));
+    const QJSValue line = shell.property(QStringLiteral("line"));
+    const QJSValue show = shell.property(QStringLiteral("show"));
+    const QJSValue hide = shell.property(QStringLiteral("hide"));
+    engine.collectGarbage();
+    heap.keepFree(OPENING_ROOM_MB);
+    const qint64 before = sweepsOf(engine);
+    bool ran = !shell.isError();
+    Room first{};
+    Room last{};
+    double most = 0;
+    // The event loop turns after each line, as it does in the shell, since
+    // a collection started early steps on only from there.
+    const auto heard = [&] {
+        const bool read = !line.callWithInstance(shell).isError();
+        QCoreApplication::processEvents();
+        return read;
+    };
+    for (int cycle = 0; ran && cycle < CYCLES; cycle++) {
+        heap.leaveRoom(SMALL_ROOM_MB);
+        for (int each = 0; ran && each < CYCLE_SHUT_LINES; each++)
+            ran = heard();
+        heap.leaveRoom(OPENING_ROOM_MB);
+        ran = ran && !show.callWithInstance(shell).isError();
+        for (int each = 0; ran && each < CYCLE_OPEN_LINES; each++)
+            ran = heard();
+        most = std::max(most, roomOf(heap).chunks);
+        ran = ran && !hide.callWithInstance(shell).isError();
+        heap.leaveRoom(SMALL_ROOM_MB);
+        engine.collectGarbage();
+        last = roomOf(heap);
+        if (cycle == 0)
+            first = last;
+    }
+    const qint64 collections = sweepsOf(engine) - before;
+    // Flat is within the room left while shut, and what's held is never
+    // past what's live, both rooms and the slots kept free, with as much
+    // again for the holes: a heap that grew by a room each cycle passes
+    // both within a few. And the collector did run while shut, or a room
+    // never met would pass too.
+    const bool flat = last.chunks - first.chunks < SMALL_ROOM_MB &&
+                      std::abs(last.live - first.live) < SMALL_ROOM_MB / 2;
+    const bool bounded = most < 2 * (last.live + SMALL_ROOM_MB + 2 * OPENING_ROOM_MB) &&
+                         last.chunks < most + SAME_MB;
+    const bool collected = collections > CYCLES;
+    // Said whether it holds or not, so a build's log shows how far it's
+    // within its bound.
+    std::fprintf(stderr,
+                 "heap_test: over %d of the launcher's cycles chunks went from %.1f to %.1f "
+                 "MB, within %.1f MB of where they were, around %.1f MB live, in %lld "
+                 "collections\n",
+                 CYCLES, first.chunks, last.chunks, SMALL_ROOM_MB, last.live,
+                 static_cast<long long>(collections));
+    if (!ran || !flat || !bounded || !collected)
+        std::fprintf(stderr,
+                     "FAIL what's held stays where it was over %d of the launcher's cycles "
+                     "while what's live does: chunks %.2f MB after the first closing and "
+                     "%.2f after the last, %.2f at most before one, live %.2f then %.2f MB, "
+                     "%lld collections; ran %s\n",
+                     CYCLES, first.chunks, last.chunks, most, first.live, last.live,
+                     static_cast<long long>(collections), ran ? "yes" : "no");
+    return ran && flat && bounded && collected;
+}
+
+// Whether slots kept free start a collection early: on a heap holding
+// more free than is kept and the room besides, standing() says a
+// collection starts once what's free beyond those kept is made, and making
+// and dropping several times what the heap holds free never leaves fewer
+// free than are kept, less a batch, and takes no chunk, since each
+// collection starts in the allocation that would, not at a miss. Without
+// them a shut launcher's lines filled every free slot before a miss
+// collected, and the opening that came then took new chunks for all it
+// made. And a heap holding less free than that, as a shell does when it
+// starts, says none starts early and collects only at a miss, once for the
+// room and the slots kept together: collecting early there ran a cycle for
+// every room made while the heap never grew.
+bool keepsSlotsFree() {
     QJSEngine engine;
     Heap heap(&engine);
     const QJSValue few = keepScattered(engine);
-    // Garbage made after the sweep, in the runs it left, so the chunks
-    // count more in use at the ask than the sweep kept, and a baseline
-    // taken from them rather than from the sweep is told apart.
-    const qint64 swept = sweepsOf(engine);
-    const QJSValue dropped = engine.evaluate(
-        QStringLiteral("(() => { let last; for (let i = 0; i < %1; i++) last = { n: i, m: i }; "
-                       "return 0; })()")
-            .arg(KEPT / 10));
-    const double usedAtAsk = usedNowOf(engine);
-    // Before any room is asked, Qt's own limit stands and no rooms cap it.
-    const QVariantMap unasked = heap.standing();
-    const bool noRoomSaid = unasked.value(QStringLiteral("roomsCapAt")).toDouble() < 0 &&
-                            unasked.value(QStringLiteral("collectsBy")) == QStringLiteral("sweep");
-    heap.leaveRoom(SMALL_ROOM_MB);
-    const Room asked = roomOf(heap);
-    QV4::MemoryManager *manager = engine.handle()->memoryManager;
-    const std::size_t sweptAsked = manager->slotsSweptWhenRoomLeft;
-    const double sweptAskedMb = static_cast<double>(sweptAsked * QV4::Chunk::SlotSize) /
-                                (1024.0 * 1024.0);
-    const bool fromTheSweep = !dropped.isError() && sweepsOf(engine) == swept &&
-                              std::abs(sweptAskedMb - sweptOf(engine)) < SAME_MB &&
-                              sweptAskedMb < usedAtAsk - SAME_MB;
-    const double mb = 1024.0 * 1024.0;
-    const double slotMb = static_cast<double>(QV4::Chunk::SlotSize) / mb;
-    const double cap =
-        static_cast<double>(manager->slotsHeldWhenRoomLeft) * slotMb + 2 * SMALL_ROOM_MB;
-    // Where standing() says the rooms alone cap the chunks, which a
-    // closing's line puts beside where the collector starts, and that the
-    // room past what's held sets it at the ask, which is nearer.
-    const QVariantMap atAsk = heap.standing();
-    const double roomsAt = atAsk.value(QStringLiteral("roomsCapAt")).toDouble();
-    const QString byAtAsk = atAsk.value(QStringLiteral("collectsBy")).toString();
-    QStringList values;
-    for (int each = 0; each < BURST_VALUES; each++)
-        values << QStringLiteral("v%1: i").arg(each);
-    const QJSValue kept = engine.newArray();
-    const QJSValue burst = engine.evaluate(
-        QStringLiteral("(kept) => { for (let i = 0; i < %1; i++) kept.push({ %2 }); }")
-            .arg(BURST_BATCH)
-            .arg(values.join(QStringLiteral(", "))));
-    const double upTo = asked.chunks + 3 * SMALL_ROOM_MB;
-    bool made = !few.isError() && !burst.isError();
-    for (int count = 0; made && count < BURST_MOST && roomOf(heap).chunks < upTo;
-         count += BURST_BATCH)
-        made = !burst.call({kept}).isError();
-    const double grown = roomOf(heap).chunks;
-    // What the sweeps left, as if they kept this many slots in all.
-    const std::size_t icSwept = manager->icAllocator.usedSlotsAfterLastSweep;
-    // Which limit standing() says set it after each, kept as they're read.
-    QStringList by;
-    const auto collectsAtWith = [&](std::size_t swept) {
-        const std::size_t ic = std::min(icSwept, swept);
-        manager->icAllocator.usedSlotsAfterLastSweep = ic;
-        manager->blockAllocator.usedSlotsAfterLastSweep = swept - ic;
-        manager->keepRoom();
-        by << heap.standing().value(QStringLiteral("collectsBy")).toString();
-        return static_cast<double>(manager->heldBeforeCollecting()) / mb;
-    };
-    const std::size_t beyond = static_cast<std::size_t>(SMALL_ROOM_MB / 4 / slotMb);
-    const double same = collectsAtWith(sweptAsked);
-    const double less = collectsAtWith(sweptAsked / 2);
-    const double more = collectsAtWith(sweptAsked + beyond);
-    // Once the sweeps keep more, the collector starts past the rooms' cap,
-    // which still says where the rooms alone would have held it.
-    const double roomsAtMore = heap.standing().value(QStringLiteral("roomsCapAt")).toDouble();
+    const QJSValue drop = dropsABatch(engine);
+    heap.keepFree(SMALL_ROOM_MB);
+    heap.leaveRoom(SMALLEST_ROOM_MB);
     engine.collectGarbage();
-    const double moved = 2 * static_cast<double>(beyond) * slotMb;
-    const QStringList byWanted = {QStringLiteral("rooms"), QStringLiteral("rooms"),
-                                  QStringLiteral("kept")};
-    const bool said = noRoomSaid && byAtAsk == QStringLiteral("room") && by == byWanted &&
-                      std::abs(roomsAtMore - cap) < SAME_MB && more > roomsAtMore + SAME_MB;
-    const bool holds = made && fromTheSweep && grown >= upTo && std::abs(same - cap) < SAME_MB &&
-                       std::abs(less - cap) < SAME_MB && std::abs(more - cap - moved) < SAME_MB &&
-                       std::abs(roomsAt - cap) < SAME_MB && said;
-    if (!holds)
+    const Room swept = roomOf(heap);
+    const Made early = madeOf(heap);
+    const double free = swept.chunks - sweptOf(engine);
+    const bool reckoned = expectRoom(
+        "a heap holding more free than is kept and the room besides may hold what its last "
+        "sweep left, the room and the slots kept, and collects early once what's free beyond "
+        "those kept is made",
+        !drop.isError() && free > SMALL_ROOM_MB + 2 * SMALLEST_ROOM_MB &&
+            std::abs(swept.collectsAt - sweptOf(engine) - SMALLEST_ROOM_MB - SMALL_ROOM_MB) <
+                SAME_MB &&
+            std::abs(early.earlyIn - (free - SMALL_ROOM_MB)) < SAME_MB,
+        swept, swept);
+    const qint64 quiet = sweepsOf(engine);
+    double fewest = free;
+    const double made = dropUntil(heap, drop, 4 * free, [&heap, &engine, &fewest] {
+        fewest = std::min(fewest, roomOf(heap).chunks - usedNowOf(engine));
+        return false;
+    });
+    const qint64 ran = sweepsOf(engine) - quiet;
+    const Room after = roomOf(heap);
+    const bool kept = expectRoom(
+        "making and dropping four times what's free never leaves fewer slots free than are "
+        "kept, less a batch, and takes no chunk",
+        made >= 4 * free && ran >= 4 && fewest > SMALL_ROOM_MB - BATCH_MB &&
+            after.chunks < swept.chunks + 2 * BATCH_MB,
+        swept, after);
+    QJSEngine small;
+    Heap smallHeap(&small);
+    const QJSValue smallDrop = dropsABatch(small);
+    small.collectGarbage();
+    smallHeap.keepFree(SMALL_ROOM_MB);
+    smallHeap.leaveRoom(SMALLEST_ROOM_MB);
+    const Room starting = roomOf(smallHeap);
+    const double earlyIn = madeOf(smallHeap).earlyIn;
+    const qint64 smallQuiet = sweepsOf(small);
+    const double both = SMALL_ROOM_MB + SMALLEST_ROOM_MB;
+    const double smallMade = dropUntil(smallHeap, smallDrop, 4 * both, [] { return false; });
+    const qint64 smallRan = sweepsOf(small) - smallQuiet;
+    const bool grows = expectRoom(
+        "a heap holding less free than is kept and the room says no collection starts early, "
+        "and collects no more than once for both made",
+        !smallDrop.isError() && starting.chunks < both && earlyIn < 0 && smallMade >= 4 * both &&
+            smallRan >= 1 && static_cast<double>(smallRan) <= smallMade / both + 1,
+        starting, roomOf(smallHeap));
+    if (!reckoned || !kept || !grows)
         std::fprintf(stderr,
-                     "FAIL the ceiling is twice the room past what was held at the ask, and "
-                     "twice what the sweeps keep beyond what the last sweep kept then: held "
-                     "%.2f MB at the ask, %.2f kept by the last sweep of %.2f in use, grown "
-                     "to %.2f; "
-                     "collecting at %.2f, %.2f and %.2f MB for sweeps keeping as much, half "
-                     "and %.2f MB more, against %.2f, %.2f and %.2f; the rooms alone at %.2f, "
-                     "then %.2f; set by %s at the ask and %s after, wanting room and rooms, "
-                     "rooms, kept; none asked said %s; made %s, from the sweep %s\n",
-                     asked.chunks, sweptAskedMb, usedAtAsk, grown, same, less, more, moved / 2, cap,
-                     cap, cap + moved, roomsAt, roomsAtMore, qPrintable(byAtAsk),
-                     qPrintable(by.join(QStringLiteral(", "))), noRoomSaid ? "rightly" : "wrongly",
-                     made ? "yes" : "no", fromTheSweep ? "yes" : "no");
-    return holds;
+                     "FAIL slots kept free: %.2f MB free after a sweep, early in %.2f MB; "
+                     "%.2f MB made in %lld collections leaving %.2f MB free at the fewest; a "
+                     "small heap early in %.2f MB, %.2f MB made in %lld collections\n",
+                     free, early.earlyIn, made, static_cast<long long>(ran), fewest, earlyIn,
+                     smallMade, static_cast<long long>(smallRan));
+    return reckoned && kept && grows;
+}
+
+// Lists of 1000 values, each 8 kB, so too large for a bin of its own size
+// and far short of a chunk, how many are made, and how many small objects
+// are made and kept after them.
+constexpr int APART_LISTS = 200;
+constexpr int APART_VALUES = 1000;
+constexpr int APART_SMALL = 20000;
+
+// Whether large items are made in chunks of their own, which are freed
+// once the items go though small ones made after them are kept: the lists
+// take chunks of the large items' allocator, which weigh() counts as held
+// and live; the small objects made next take none of them; and once the
+// lists are let go a collection frees every one of those chunks, while
+// the small objects read as they were made. Among the small items, what
+// was left of a chunk taken for a list filled with them, and the few that
+// lived held it for good.
+bool keepsLargeItemsApart() {
+    QJSEngine engine;
+    Heap heap(&engine);
+    const QV4::MemoryManager *manager = engine.handle()->memoryManager;
+    const Weight before = weighed(engine, heap);
+    const std::size_t apartBefore = manager->largeRunAllocator.chunks.size();
+    QJSValue lists = engine.evaluate(
+        QStringLiteral("(() => { const lists = []; for (let i = 0; i < %1; i++) lists.push(new "
+                       "Array(%2).fill(i)); return lists; })()")
+            .arg(APART_LISTS)
+            .arg(APART_VALUES));
+    const QJSValue small = engine.evaluate(
+        QStringLiteral("(() => { const small = []; for (let i = 0; i < %1; i++) small.push({ "
+                       "n: i, m: i }); return small; })()")
+            .arg(APART_SMALL));
+    const bool made = !lists.isError() && !small.isError();
+    const Weight keeping = weighed(engine, heap);
+    const std::size_t apartKeeping = manager->largeRunAllocator.chunks.size();
+    const double listsMb = static_cast<double>(APART_LISTS) * APART_VALUES * sizeof(QV4::Value) /
+                           (1024.0 * 1024.0);
+    const double apartMb =
+        static_cast<double>((apartKeeping - apartBefore) * QV4::Chunk::ChunkSize) /
+        (1024.0 * 1024.0);
+    const double chunksKeeping = roomOf(heap).chunks;
+    lists = QJSValue();
+    const Weight letGo = weighed(engine, heap);
+    const std::size_t apartAfter = manager->largeRunAllocator.chunks.size();
+    const double chunksAfter = roomOf(heap).chunks;
+    const QJSValue lastSmall = small.property(static_cast<quint32>(APART_SMALL - 1));
+    const bool read = lastSmall.property(QStringLiteral("n")).toInt() == APART_SMALL - 1;
+    const bool apart = apartMb >= listsMb && apartMb < 2 * listsMb &&
+                       keeping.live - before.live > listsMb;
+    const bool freed = apartAfter == apartBefore && chunksKeeping - chunksAfter > listsMb &&
+                       keeping.live - letGo.live > listsMb;
+    if (!made || !apart || !freed || !read)
+        std::fprintf(stderr,
+                     "FAIL large items are made in chunks of their own, freed once they go: "
+                     "%d lists of %.2f MB took %zu chunks, %.2f MB, of %zu before, and %zu "
+                     "were left once they were let go; chunks %.2f then %.2f MB, live %.2f, "
+                     "%.2f then %.2f MB; the small objects read %s\n",
+                     APART_LISTS, listsMb, apartKeeping - apartBefore, apartMb, apartBefore,
+                     apartAfter, chunksKeeping, chunksAfter, before.live, keeping.live, letGo.live,
+                     read ? "as made" : "otherwise");
+    return made && apart && freed && read;
 }
 
 // Blocks as large as the shell's answers' pieces, 32 MB in all, and how
@@ -777,8 +922,7 @@ bool givesBack() {
 bool takenAsUnderPressure(QJSEngine &engine) {
     const QV4::MemoryManager *manager = engine.handle()->memoryManager;
     bool took = true;
-    for (const QV4::BlockAllocator *allocator :
-         {&manager->blockAllocator, &manager->icAllocator})
+    for (const QV4::BlockAllocator *allocator : slotAllocatorsOf(*manager))
         for (QV4::Chunk *chunk : allocator->chunks)
             took = madvise(chunk, QV4::Chunk::ChunkSize, MADV_PAGEOUT) == 0 && took;
     return took;
@@ -960,7 +1104,8 @@ bool lendsBack() {
 // enough, each of 1024, about 257 slots, freed before them, so the small
 // ones' chunks are swept last and their runs lie first in the free lists.
 // Then how many stores of 512 values, about 129 slots each, are made in
-// their place. Each array is followed by an object kept, so no two of its
+// their place. Each array is followed by a store of 256 values kept, large
+// enough to lie in the large items' chunks beside it, so no two of its
 // runs join and no chunk is emptied. The stores made fit no run of their
 // own bin, so this proves a request looks past a bin with nothing that fits
 // it, not that it passes 32 runs too small in its own.
@@ -981,8 +1126,8 @@ bool takesRunsThatFit() {
     const QJSValue pins = engine.evaluate(
         QStringLiteral("(() => { const pins = [new Array(%1), new Array(%2)]; const freed = []; "
                        "for (let i = 0; i < %1; i++) { freed.push(new Array(1024)); pins[0][i] = "
-                       "{}; } for (let i = 0; i < %2; i++) { freed.push(new Array(256)); "
-                       "pins[1][i] = {}; } return pins; })()")
+                       "new Array(256); } for (let i = 0; i < %2; i++) { freed.push(new "
+                       "Array(256)); pins[1][i] = new Array(256); } return pins; })()")
             .arg(LARGE_RUNS)
             .arg(SMALL_RUNS));
     const Weight freed = weighed(engine, heap);
@@ -1012,11 +1157,10 @@ bool takesRunsThatFit() {
 
 // How many small runs are freed, each a store of 76 values with room for
 // 100, 36 slots with its array on Qt 6.12, under the 63 of the large bins;
-// how many large, each of 1024 values, 260 slots; and how many small
-// stores of 24 values, 12 slots, are made after, a third of a small run
-// each, filling two thirds of the small runs, before as many large stores
-// as large runs were freed. Each freed array is followed by an object
-// kept, so no two runs join.
+// how many large, each two such stores side by side, 72 slots; and how
+// many small stores of 24 values, 12 slots, are made after, a third of a
+// small run each, filling two thirds of the small runs. Each freed run is
+// followed by an object kept, so no two join.
 constexpr int SPLIT_RUNS = 3000;
 constexpr int WHOLE_RUNS = 600;
 constexpr int THIRDS = 6000;
@@ -1043,81 +1187,96 @@ int slotsOf(int values) {
     return static_cast<int>(each / SLOT_BYTES + 0.5);
 }
 
+// How many slots the small items' allocator holds free in runs of the
+// large bins, those of 63 slots or more.
+std::size_t largeRunSlotsOf(const QJSEngine &engine) {
+    const QV4::BlockAllocator &allocator = engine.handle()->memoryManager->blockAllocator;
+    std::size_t free = 0;
+    for (std::size_t bin = QV4::BlockAllocator::NumExactBins; bin < QV4::BlockAllocator::NumBins;
+         ++bin)
+        for (const QV4::HeapItem *m = allocator.freeBins[bin]; m; m = m->freeData.next)
+            free += m->freeData.availableSlots;
+    return free;
+}
+
 // Whether small stores made with the collector held off split the small
-// free runs larger than them, and leave the large runs whole for the large
-// stores made next. A small store that found no run of its own size carved
-// a large run before splitting a small one, so the large stores took new
-// chunks while the small runs sat free. It holds only if the stores are
-// the sizes it's built on, the runs were freed and what was made is live,
-// so a Qt that sized them otherwise fails it rather than passing with
-// nothing tried.
+// free runs larger than them, and leave the large runs whole for what no
+// small run fits. A small store that found no run of its own size carved
+// a large run before splitting a small one, so what came after too large
+// for a small run took new chunks while the small runs sat free. The
+// large runs are read from the bins, since stores as large as they are
+// made in chunks of their own
+// (qtdeclarative-large-items-apart.patch) and none is left to ask for
+// them here. It holds only if the stores are the sizes it's built on, the
+// runs were freed and what was made is live, so a Qt that sized them
+// otherwise fails it rather than passing with nothing tried.
 bool leavesLargeRunsWhole() {
     const int small = slotsOf(76);
     const int third = slotsOf(24);
-    const int large = slotsOf(1024);
     const bool sized = small < LARGE_SLOTS && third > 0 && third * 3 <= small &&
-                       large >= LARGE_SLOTS;
+                       small * 2 >= LARGE_SLOTS;
     if (!sized) {
         std::fprintf(stderr,
                      "FAIL the stores leaving large runs whole are sized as it's built on: a "
-                     "small run of %d slots under %d, a third of %d in it, a large run of %d\n",
-                     small, LARGE_SLOTS, third, large);
+                     "small run of %d slots under %d, a third of %d in it, and two of them a "
+                     "large run\n",
+                     small, LARGE_SLOTS, third);
         return false;
     }
     QJSEngine engine;
     Heap heap(&engine);
     const QJSValue pins = engine.evaluate(
         QStringLiteral("(() => { const pins = [new Array(%1), new Array(%2)]; const freed = []; "
-                       "for (let i = 0; i < %1; i++) { freed.push(new Array(1024)); pins[0][i] = "
-                       "{}; } for (let i = 0; i < %2; i++) { freed.push(new Array(76)); "
-                       "pins[1][i] = {}; } return pins; })()")
+                       "for (let i = 0; i < %1; i++) { freed.push(new Array(76), new Array(76)); "
+                       "pins[0][i] = {}; } for (let i = 0; i < %2; i++) { freed.push(new "
+                       "Array(76)); pins[1][i] = {}; } return pins; })()")
             .arg(WHOLE_RUNS)
             .arg(SPLIT_RUNS));
     const Weight freed = weighed(engine, heap);
+    const std::size_t largeFreed = largeRunSlotsOf(engine);
     heap.leaveRoom(ROOM_MB);
     const QJSValue made = engine.evaluate(
-        QStringLiteral("(() => { const made = [new Array(%1), new Array(%2)]; for (let i = 0; "
-                       "i < %1; i++) { const each = new Array(24); each[0] = i; made[0][i] = "
-                       "each; } for (let i = 0; i < %2; i++) { const each = new Array(1024); "
-                       "each[0] = i; made[1][i] = each; } return made; })()")
-            .arg(THIRDS)
-            .arg(WHOLE_RUNS));
+        QStringLiteral("(() => { const made = new Array(%1); for (let i = 0; i < %1; i++) { "
+                       "const each = new Array(24); each[0] = i; made[i] = each; } return made; "
+                       "})()")
+            .arg(THIRDS));
+    const std::size_t largeLeft = largeRunSlotsOf(engine);
     const Weight after = weighed(engine, heap);
     const QJSValue read =
-        engine
-            .evaluate(QStringLiteral("(made) => made.every((stores) => stores.every((each, i) "
-                                     "=> each[0] === i))"))
+        engine.evaluate(QStringLiteral("(made) => made.every((each, i) => each[0] === i)"))
             .call({made});
     const double mb = SLOT_BYTES / (1024.0 * 1024.0);
     const double thirdsMB = THIRDS * third * mb;
-    const double madeMB = thirdsMB + WHOLE_RUNS * large * mb;
-    const double freedMB = (SPLIT_RUNS * small + WHOLE_RUNS * large) * mb;
+    const double freedMB = (SPLIT_RUNS + 2 * WHOLE_RUNS) * small * mb;
+    const std::size_t wholeSlots = static_cast<std::size_t>(WHOLE_RUNS) * 2 * small;
     const bool tried = !pins.isError() && !made.isError() &&
-                       freed.held - freed.live > freedMB / 2 &&
-                       after.live - freed.live > madeMB / 2;
+                       freed.held - freed.live > freedMB / 2 && largeFreed >= wholeSlots / 2 &&
+                       after.live - freed.live > thirdsMB / 2;
     const bool intact = read.toBool();
     const double grew = after.held - freed.held;
-    const bool whole = grew < thirdsMB / 4;
+    // A tenth of them may go to what the script itself makes.
+    const bool whole = grew < thirdsMB / 4 && largeLeft >= largeFreed - largeFreed / 10;
     // Said whether it holds or not, so a build's log shows how far it's
     // within its bound.
     std::fprintf(stderr,
-                 "heap_test: %.1f MB of small stores and %.1f MB of large ones made in freed "
-                 "runs took %.2f MB of new chunks, within %.2f MB\n",
-                 thirdsMB, madeMB - thirdsMB, grew, thirdsMB / 4);
+                 "heap_test: %.1f MB of small stores made in freed runs took %.2f MB of new "
+                 "chunks, within %.2f MB, and left %zu of %zu slots in large runs\n",
+                 thirdsMB, grew, thirdsMB / 4, largeLeft, largeFreed);
     if (!tried)
         std::fprintf(stderr,
                      "FAIL the runs leaving large runs whole were freed and what's made is "
-                     "live: live %.1f then %.1f MB, held %.1f then %.1f MB, %.1f MB freed\n",
-                     freed.live, after.live, freed.held, after.held, freedMB);
+                     "live: live %.1f then %.1f MB, held %.1f then %.1f MB, %.1f MB freed, "
+                     "%zu slots of it in large runs\n",
+                     freed.live, after.live, freed.held, after.held, freedMB, largeFreed);
     else if (!intact)
         std::fprintf(stderr, "FAIL the stores made in split runs read back as they were made\n");
     else if (!whole)
         std::fprintf(stderr,
                      "FAIL %.1f MB of small stores split the small free runs and leave the "
-                     "large whole for %.1f MB more: live %.1f then %.1f MB, held %.1f then "
-                     "%.1f MB, free %.1f then %.1f MB\n",
-                     thirdsMB, madeMB - thirdsMB, freed.live, after.live, freed.held, after.held,
-                     freed.free, after.free);
+                     "large whole: live %.1f then %.1f MB, held %.1f then %.1f MB, free %.1f "
+                     "then %.1f MB, %zu of %zu slots left in large runs\n",
+                     thirdsMB, freed.live, after.live, freed.held, after.held, freed.free,
+                     after.free, largeLeft, largeFreed);
     return tried && intact && whole;
 }
 
@@ -1130,6 +1289,14 @@ bool leavesLargeRunsWhole() {
 constexpr int HALF_FULL = 120000;
 constexpr int QUARTER_FULL = 120000;
 constexpr int FILLING = HALF_FULL / 2;
+// How many of those, the first made, are dropped rather than kept, more
+// than three for each chunk: where a chunk's end cuts a free run short
+// what's left is one or two objects long, in bins of its own size, which
+// a request takes before any longer run, whichever chunk it's in. Kept,
+// they'd hold every chunk a quarter full for good, as they did once the
+// large items no longer lay among them and nearly every chunk's end cut a
+// run.
+constexpr int CUT_SHORT = 2000;
 
 // Whether what's made after a sweep fills the fullest chunks first, so the
 // chunks using little are left to empty and be freed once what they keep
@@ -1165,9 +1332,10 @@ bool fillsTheFullestFirst() {
     heap.leaveRoom(ROOM_MB);
     const QJSValue made =
         engine
-            .evaluate(QStringLiteral("(kept) => { for (let i = 0; i < %1; i++) kept.made[i] = { "
-                                     "n: i }; }")
-                          .arg(FILLING))
+            .evaluate(QStringLiteral("(kept) => { for (let i = 0; i < %1; i++) { const each = "
+                                     "{ n: i }; if (i >= %2) kept.made[i] = each; } }")
+                          .arg(FILLING)
+                          .arg(CUT_SHORT))
             .call({kept});
     // Weighed before the quarter-kept go, which would take from live as much
     // again as half of what's made.
@@ -1178,12 +1346,16 @@ bool fillsTheFullestFirst() {
     const QJSValue read =
         engine
             .evaluate(QStringLiteral("(kept) => kept.made.every((each, i) => each.n === i) && "
+                                     "kept.made.length === %1 && kept.made[%2].n === %2 && "
                                      "kept.half.every((each, i) => each.n === (i / 3 | 0) * "
-                                     "6 + i % 3)"))
+                                     "6 + i % 3)")
+                          .arg(FILLING)
+                          .arg(CUT_SHORT))
             .call({kept});
-    // Each object takes the same slots, so what's made is to the quarter-full
-    // chunks as how many are made is to how many were made in them.
-    const double madeMB = quarterMB * FILLING / QUARTER_FULL;
+    // Each object takes the same slots, so what's made and kept is to the
+    // quarter-full chunks as how many are kept is to how many were made in
+    // them.
+    const double madeMB = quarterMB * (FILLING - CUT_SHORT) / QUARTER_FULL;
     const bool ran =
         !kept.isError() && !quartered.isError() && !made.isError() && !dropped.isError();
     if (!ran)
@@ -1236,10 +1408,11 @@ constexpr int LONG_RUN_STORES = 800;
 // first and none drained; no case that weighs what's made reaches the last.
 // It holds only if the last bin has runs of chunks using both more and
 // less, so a layout that left none there fails it rather than passing with
-// nothing tried. It walks the objects' allocator alone: the shapes'
-// allocator goes through the same sweep, so it proves nothing more, and a
-// fresh engine's few shapes rarely mix chunks of differing use, so walking
-// it would read as a check with nothing tried.
+// nothing tried. It walks the large items' allocator, which holds the
+// stores, alone: the small items' and the shapes' go through the same
+// sweep, so they prove nothing more, and a fresh engine's few of either
+// rarely mix chunks of differing use, so walking them would read as a
+// check with nothing tried.
 bool sortsEachBinFullestFirst() {
     QJSEngine engine;
     Heap heap(&engine);
@@ -1254,7 +1427,7 @@ bool sortsEachBinFullestFirst() {
             .arg(LONG_RUN_STORES / 8)
             .arg(LONG_RUN_STORES));
     engine.collectGarbage();
-    const QV4::BlockAllocator &allocator = engine.handle()->memoryManager->blockAllocator;
+    const QV4::BlockAllocator &allocator = engine.handle()->memoryManager->largeRunAllocator;
     bool ordered = true;
     std::size_t badBin = 0;
     uint badBefore = 0;
@@ -1318,19 +1491,21 @@ bool sortsEachBinFullestFirst() {
 constexpr int SORTED_STORES = 200;
 
 // Whether a sweep leaves empty the list it sorts the kept chunks by, in
-// both allocators, read straight after a collection that kept chunks
-// holding what's made. The list keeps its room from sweep to sweep, so one
-// left holding what it sorted holds chunks a later sweep may free, which
-// nothing reads now but the next change to the sweep could. It holds only
+// the large items' allocator and the shapes', read straight after a
+// collection that kept chunks holding what's made. The list keeps its
+// room from sweep to sweep, so one left holding what it sorted holds
+// chunks a later sweep may free, which nothing reads now but the next
+// change to the sweep could. It holds only
 // if each allocator's list has room for what its sweep kept, which only a
 // sort leaves, since it puts every chunk kept in the list and empties it
 // without giving back its room, so a Qt whose collection stopped sorting,
 // or sweeping, fails it rather than passing with nothing sorted. The
-// stores make the objects' allocator keep a few dozen chunks, more than a
-// fresh engine's own objects fill, so its list's room can only have grown
-// in this sweep, and a list left holding them shows plainly. The shapes'
-// allocator keeps at least the chunk of the engine's own shapes, and its
-// list, as the objects' is, must have room for every chunk its sweep kept.
+// stores make the large items' allocator keep a few dozen chunks, more
+// than a fresh engine's own large items fill, so its list's room can only
+// have grown in this sweep, and a list left holding them shows plainly.
+// The shapes' allocator keeps at least the chunk of the engine's own
+// shapes, and its list, as the large items' is, must have room for every
+// chunk its sweep kept.
 // Why it went untried is said apart: the stores' script failing, too few
 // chunks kept to try, or a list without room for what its sweep kept.
 bool emptiesTheSortList() {
@@ -1343,45 +1518,45 @@ bool emptiesTheSortList() {
             .arg(SORTED_STORES));
     engine.collectGarbage();
     const QV4::MemoryManager *manager = engine.handle()->memoryManager;
-    const QV4::BlockAllocator &objects = manager->blockAllocator;
+    const QV4::BlockAllocator &stores = manager->largeRunAllocator;
     const QV4::BlockAllocator &shapes = manager->icAllocator;
     // Seven stores to a chunk keep about 29 of them.
-    constexpr auto objectsFloor = static_cast<std::size_t>(SORTED_STORES / 10);
-    const bool enoughKept = objects.chunks.size() >= objectsFloor && !shapes.chunks.empty();
-    // Each list must have room for every chunk its sweep kept, the shapes' as the objects'.
-    const bool objectsRoom = objects.byUse.capacity() >= objects.chunks.size();
+    constexpr auto storesFloor = static_cast<std::size_t>(SORTED_STORES / 10);
+    const bool enoughKept = stores.chunks.size() >= storesFloor && !shapes.chunks.empty();
+    // Each list must have room for every chunk its sweep kept, the shapes' as the stores'.
+    const bool storesRoom = stores.byUse.capacity() >= stores.chunks.size();
     const bool shapesRoom = shapes.byUse.capacity() >= shapes.chunks.size();
-    const bool tried = !kept.isError() && enoughKept && objectsRoom && shapesRoom;
-    const bool emptied = objects.byUse.empty() && shapes.byUse.empty();
+    const bool tried = !kept.isError() && enoughKept && storesRoom && shapesRoom;
+    const bool emptied = stores.byUse.empty() && shapes.byUse.empty();
     const char *roomless = "both lists had";
-    if (objectsRoom)
+    if (storesRoom)
         roomless = "the shapes' list had";
     else if (shapesRoom)
-        roomless = "the objects' list had";
+        roomless = "the stores' list had";
     if (!tried && kept.isError())
         std::fprintf(stderr,
-                     "FAIL a sweep sorted the chunks it kept, the objects' few dozen and the "
+                     "FAIL a sweep sorted the chunks it kept, the stores' few dozen and the "
                      "shapes' one or more: the script making the stores failed, %s\n",
                      qPrintable(kept.toString()));
     else if (!tried && !enoughKept)
         std::fprintf(stderr,
-                     "FAIL a sweep sorted the chunks it kept, the objects' few dozen and the "
-                     "shapes' one or more: too few were kept to try, the objects' %zu against "
+                     "FAIL a sweep sorted the chunks it kept, the stores' few dozen and the "
+                     "shapes' one or more: too few were kept to try, the stores' %zu against "
                      "a floor of %zu and the shapes' %zu against 1\n",
-                     objects.chunks.size(), objectsFloor, shapes.chunks.size());
+                     stores.chunks.size(), storesFloor, shapes.chunks.size());
     else if (!tried)
         std::fprintf(stderr,
-                     "FAIL a sweep sorted the chunks it kept, the objects' few dozen and the "
-                     "shapes' one or more: %s too little room for the chunks kept, the objects' "
+                     "FAIL a sweep sorted the chunks it kept, the stores' few dozen and the "
+                     "shapes' one or more: %s too little room for the chunks kept, the stores' "
                      "list with room for %zu beside %zu chunks kept and the shapes' with room "
                      "for %zu beside %zu\n",
-                     roomless, objects.byUse.capacity(), objects.chunks.size(),
+                     roomless, stores.byUse.capacity(), stores.chunks.size(),
                      shapes.byUse.capacity(), shapes.chunks.size());
     else if (!emptied)
         std::fprintf(stderr,
-                     "FAIL a sweep leaves the list it sorts kept chunks by empty: the objects' "
+                     "FAIL a sweep leaves the list it sorts kept chunks by empty: the stores' "
                      "list held %zu beside %zu chunks kept, and the shapes' %zu beside %zu\n",
-                     objects.byUse.size(), objects.chunks.size(), shapes.byUse.size(),
+                     stores.byUse.size(), stores.chunks.size(), shapes.byUse.size(),
                      shapes.chunks.size());
     return tried && emptied;
 }
@@ -1510,7 +1685,7 @@ std::optional<Mapped> pagesMapped(const QV4::MemoryManager &manager) {
         }
         return true;
     };
-    for (const QV4::BlockAllocator *allocator : {&manager.blockAllocator, &manager.icAllocator})
+    for (const QV4::BlockAllocator *allocator : slotAllocatorsOf(manager))
         for (const QV4::Chunk *chunk : allocator->chunks)
             if (!count(chunk, QV4::Chunk::ChunkSize))
                 return std::nullopt;
@@ -1577,9 +1752,9 @@ bool residentCoversWhatsLive() {
     // chunk allocator makes too.
     int chunked = 0;
     int segmented = 0;
-    std::size_t over = (manager->blockAllocator.chunks.size() +
-                        manager->icAllocator.chunks.size()) *
-                       QV4::Chunk::HeaderSize;
+    std::size_t over = 0;
+    for (const QV4::BlockAllocator *allocator : slotAllocatorsOf(*manager))
+        over += allocator->chunks.size() * QV4::Chunk::HeaderSize;
     for (const auto &huge : manager->hugeItemAllocator.chunks) {
         if (huge.segment != nullptr) {
             ++segmented;
@@ -1680,14 +1855,20 @@ bool standsAsWeighed() {
     };
     const bool agrees =
         same("chunks") && same("collectsAt") && same("outside") && same("collectsOutsideAt");
+    // And of the room, what it was left and how much of it is made, which
+    // weigh() doesn't say.
+    const Made room = madeOf(heap);
+    const bool roomSaid = std::abs(room.room - SMALL_ROOM_MB) < SAME_MB && room.made >= 0 &&
+                          room.made < SMALL_ROOM_MB && room.inAll >= room.made;
     const QVariant collecting = stands.value(QStringLiteral("collecting"));
     const bool idle = collecting.typeId() == QMetaType::Bool && !collecting.toBool();
-    if (!agrees || !idle)
+    if (!agrees || !roomSaid || !idle)
         std::fprintf(stderr,
-                     "FAIL standing() says what weigh() does of the collector's limits, and no "
-                     "collection under way after one: chunks %.2f and %.2f MB, collecting at "
-                     "%.2f and %.2f MB, outside %.2f and %.2f MB collecting at %.2f and %.2f "
-                     "MB, collecting %s\n",
+                     "FAIL standing() says what weigh() does of the collector's limits, the "
+                     "room and what's made of it, and no collection under way after one: "
+                     "chunks %.2f and %.2f MB, collecting at %.2f and %.2f MB, outside %.2f "
+                     "and %.2f MB collecting at %.2f and %.2f MB, %.2f of a %.2f MB room made, "
+                     "%.2f MB in all, collecting %s\n",
                      stands.value(QStringLiteral("chunks")).toDouble(),
                      weighs.value(QStringLiteral("chunks")).toDouble(),
                      stands.value(QStringLiteral("collectsAt")).toDouble(),
@@ -1695,9 +1876,9 @@ bool standsAsWeighed() {
                      stands.value(QStringLiteral("outside")).toDouble(),
                      weighs.value(QStringLiteral("outside")).toDouble(),
                      stands.value(QStringLiteral("collectsOutsideAt")).toDouble(),
-                     weighs.value(QStringLiteral("collectsOutsideAt")).toDouble(),
-                     qPrintable(collecting.toString()));
-    return agrees && idle;
+                     weighs.value(QStringLiteral("collectsOutsideAt")).toDouble(), room.made,
+                     room.room, room.inAll, qPrintable(collecting.toString()));
+    return agrees && roomSaid && idle;
 }
 
 // So short a slice that a cycle stops after its first step, as one the
@@ -1808,13 +1989,11 @@ bool anyMarked(const QV4::MemoryManager *manager) {
         }
         return false;
     };
-    for (const QV4::Chunk *chunk : manager->blockAllocator.chunks) {
-        if (marked(chunk))
-            return true;
-    }
-    for (const QV4::Chunk *chunk : manager->icAllocator.chunks) {
-        if (marked(chunk))
-            return true;
+    for (const QV4::BlockAllocator *allocator : slotAllocatorsOf(*manager)) {
+        for (const QV4::Chunk *chunk : allocator->chunks) {
+            if (marked(chunk))
+                return true;
+        }
     }
     for (const auto &huge : manager->hugeItemAllocator.chunks) {
         if (marked(huge.chunk))
@@ -2615,11 +2794,13 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "FAIL a heap left %.0f MB of room, %d collections ago, starts "
                      "the collector as it makes far more in strings held outside it\n",
                      SMALLEST_ROOM_MB, COLLECTIONS_SINCE);
-    const bool reckoned = roomFollowsWhatsHeld();
-    const bool ownLimits = roomKeepsQtsOwnLimits();
+    const bool reckoned = roomIsWhatsMade();
+    const bool fullGrows = fullHeapGrowsByTheRoom();
     const bool burstPaced = pacesABurstPastTheRoom(0);
     const bool litterPaced = pacesABurstPastTheRoom(LITTER);
-    const bool capped = ceilingFollowsWhatsKept();
+    const bool level = heldFollowsWhatsLive();
+    const bool keptFree = keepsSlotsFree();
+    const bool apart = keepsLargeItemsApart();
     const bool follows = allocatorFollows(heap);
     const bool given = givesBack();
     const bool lent = lendsBack();
@@ -2643,7 +2824,8 @@ int main(int argc, char **argv) {
     const bool chained = followsAChain();
     return grows && falls && holds && scattered && bounded && timed && collects && roomy &&
                    roomyOutside && lasting && lastingOutside && stillCollectsOutside &&
-                   reckoned && ownLimits && burstPaced && litterPaced && capped && follows &&
+                   reckoned && fullGrows && burstPaced && litterPaced && level && keptFree &&
+                   apart && follows &&
                    given && lent && fits && whole && fullest && inOrder && emptied && census &&
                    covered && placed && stands && underWay && sliced && holdsIt && waitsItOut &&
                    stray && alone && aloneOutside && swept && chained

@@ -30,6 +30,7 @@ use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::launcher::{Follows, Launcher};
 use mycelium::hold::start::{Scope, Starter};
+use mycelium::kept::lines as kept_lines;
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
@@ -212,11 +213,17 @@ use attaching::Attaching;
 mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/opened_for.rs"]
+mod opened_for;
+use opened_for::{for_a_hands_key, opens_for_a_hand, unsaid};
 #[path = "main/piped.rs"]
 mod piped;
 #[path = "main/reader.rs"]
 mod reader;
+#[path = "main/unheld.rs"]
+mod unheld;
 use reader::{left, reader_left};
+use unheld::not_held;
 #[path = "main/refused.rs"]
 mod refused;
 
@@ -1249,17 +1256,17 @@ enum Action {
     ///
     /// What is said goes into the steer inbox of the session going by
     /// ADDRESS, on whichever machine it runs. The steer is read from
-    /// input, as the harness writes one: `{"text": "..."}`, words for the
-    /// session, with `"now": true` to say them in the turn under way, or
-    /// an `id` to open a talk whose replies come back. Or it does something,
+    /// input, as the harness writes one: `{"text": "..."}`, words for the session, with
+    /// `"now": true` to say them in the turn under way, `"no_turn": true` to ask no turn
+    /// for them, or an `id` to open a talk whose replies come back. Or it does something,
     /// as its `act`: pause, resume, stop or close; fill, putting its `text`
     /// in the prompt; park, saying when it was asked as `at` and nothing but
     /// who it is `from`; again, said as a park is, asking it to begin again on its own
-    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a
-    /// choice's `value`, or a want's words as `other`; laid, naming the `want` now at the
-    /// person's side; move, `to` attended, background or pi; or carry, `to` a machine. An
-    /// ordered-carry, an orchestrator's, says `why` and may name sessions going `with` it;
-    /// the node names who it is `by` from its own record, and takes it only from the
+    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a choice's
+    /// `value`, a want's words as `other`, or `"cleared": true` to clear a want; laid, naming the
+    /// `want` now at the person's side; move, `to` attended, background or pi; or carry, `to` a
+    /// machine. An ordered-carry, an orchestrator's, says `why` and may name sessions going `with`
+    /// it; the node names who it is `by` from its own record, and takes it only from the
     /// orchestrating session, on the machine both run on. A self-carry is a session's
     /// own, `to` a machine and saying `why`, taken only from it.
     #[command(after_help = "Example:\n  echo '{\"text\": \"ship it\"}' | mycelium steer HARBOR")]
@@ -2854,11 +2861,11 @@ fn sensed(socket: &Path, asked: SensedAsked, unasked: Option<&str>) -> io::Resul
     // it: one that answered at once would read as nothing having
     // moved, and a caller that waits again would ask on and on.
     let request = match asked.wait {
-        Some(within) => Request::SensedWithin {
+        Some(within) => Request::SensedWithin(mycelium::wire::SensedWithin {
             cell,
             after,
             within,
-        },
+        }),
         None => Request::Sensed { cell, after },
     };
     let reply = match answered(&mut client, &request) {
@@ -4258,7 +4265,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         )?),
         Tree::Holds => return hold::listed::told(realm, &held, Exit::Refused.code()),
         Tree::Held(id) => match hold::held(&held).into_iter().find(|one| one.id == id) {
-            Some(one) => print_line(&one),
+            Some(one) => print_line(&unheld::said(&held, &one)),
             None => Err(not_held(&held, &id)),
         },
         // Asked ahead of this where the socket's choosing is known
@@ -4368,41 +4375,6 @@ fn builders_of(socket: &Path) -> Option<Vec<Builder>> {
         Ok(Ok(Response::Builders(builders))) => Some(builders),
         _ => None,
     }
-}
-
-/// That nothing is held as `id` in `dir`: how it ended and the last its
-/// program showed when its holder kept them, else where to look for what
-/// is held.
-fn not_held(dir: &Path, id: &str) -> io::Error {
-    let said = match hold::outcome::read(dir, id) {
-        Err(error) => format!("nothing is held as {id}: it ended, but how can't be read: {error}"),
-        Ok(None) => format!("nothing is held as {id}; `mycelium holds` lists what is"),
-        // What a program typed in shows may hold what was typed.
-        Ok(Some(ended)) if ended.typed && ended.tail.is_empty() => format!(
-            "nothing is held as {id}: it {} at {}; what it showed isn't kept, as a key \
-             was typed in it",
-            ended.how(),
-            ended.at,
-        ),
-        Ok(Some(ended)) if ended.tail.is_empty() => format!(
-            "nothing is held as {id}: it {} at {}, showing nothing",
-            ended.how(),
-            ended.at,
-        ),
-        // One line, as every line said is, each of its words quoted.
-        Ok(Some(ended)) => format!(
-            "nothing is held as {id}: it {} at {}, its last words: {}",
-            ended.how(),
-            ended.at,
-            ended
-                .tail
-                .iter()
-                .map(|line| format!("{line:?}"))
-                .collect::<Vec<_>>()
-                .join(", "),
-        ),
-    };
-    io::Error::new(io::ErrorKind::NotFound, said)
 }
 
 /// `realm`, once it reads as one. A realm names a socket and goes into the
@@ -5838,7 +5810,16 @@ fn run_as_asked(
                 }
                 maker => maker,
             };
-            match through_here(&socket, &realm, this, (maker, &from), (&machine, &id)) {
+            let opened = through_here(&socket, &realm, this, (maker, &from), (&machine, &id));
+            let opened = match opened {
+                // A hand's key, on a machine none made.
+                Err(Unopened::Refused { kept, .. }) if opens_for_a_hand(way, copies, &kept) => {
+                    let keep = |why: &str| keep_refused(&state, &from, original, why);
+                    for_a_hands_key((&socket, this), &from, (&realm, &machine, &id), keep)
+                }
+                opened => opened,
+            };
+            match opened {
                 Ok(words) => join_through(&words),
                 // Told to its maker alone, as a hold that isn't there
                 // is to a key that attaches: no key asked what it may
@@ -5951,19 +5932,7 @@ fn through_here(
         // the node read them out for it.
         return opened_through(maker, from, None, (realm, machine, id));
     }
-    let stands = stands_of(socket, account).map_err(|(what, why)| {
-        let said = format!(
-            "this machine's node didn't say {what} ({why}), so no session on {machine} is \
-             opened through it now"
-        );
-        match cause_of(&why) {
-            Some(cause) => Unopened::Anothers {
-                said,
-                cause: cause.to_owned(),
-            },
-            None => Unopened::Missed(said),
-        }
-    })?;
+    let stands = stands_of(socket, account).map_err(|(what, why)| unsaid(machine, what, &why))?;
     opened_through(maker, from, Some(&stands), (realm, machine, id))
 }
 
@@ -6026,7 +5995,7 @@ fn maker_laid(places: &Places) -> Result<String, String> {
         .map_err(|error| {
             format!("the record of which machine made this one can't be read ({error})")
         })?
-        .ok_or("no machine is kept as the one that made this one")?;
+        .ok_or(opened_for::MADE_BY_NONE)?;
     // Read after the record, which is put in place after its mark.
     match places.maker_said_first() {
         Ok(false) => Ok(maker),
@@ -6701,7 +6670,8 @@ fn health(socket: &Path, held: bool, here: Here, realm: String) -> io::Result<()
 /// Prints what hindsight says of the placements kept over the last
 /// `hours`, judged by the balance kept beside them, or, given a file of
 /// weights to `replay`, what placing them again under those says, each
-/// machine judged by what the node read through `reads` guards now.
+/// machine judged by what the node read through `reads` guards now. A
+/// day's file whose lines name facts it doesn't say is said first.
 fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
     let PlacementsAsked {
         hours,
@@ -6723,16 +6693,19 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
         .checked_sub(jiff::SignedDuration::from_hours(i64::from(hours)))
         .map_err(io::Error::other)?;
     let since_day = since.to_zoned(now.time_zone().clone()).date();
-    let records: Vec<mycelium::placements::Record> =
-        kept_lines(&state.join("placements"), since_day)?
-            .into_iter()
-            .filter(|record: &mycelium::placements::Record| {
-                record
-                    .at
-                    .parse()
-                    .is_ok_and(|at: jiff::Timestamp| at >= since)
-            })
-            .collect();
+    let (records, lacking) = mycelium::placements::read(&state.join("placements"), since_day)?;
+    for file in &lacking {
+        tell!("mycelium: {file}");
+    }
+    let records: Vec<mycelium::placements::Record> = records
+        .into_iter()
+        .filter(|record: &mycelium::placements::Record| {
+            record
+                .at
+                .parse()
+                .is_ok_and(|at: jiff::Timestamp| at >= since)
+        })
+        .collect();
     let readings: Vec<mycelium::balance::Reading> = kept_lines(&state.join("balance"), since_day)?
         .into_iter()
         .filter(|reading: &mycelium::balance::Reading| {
@@ -6752,44 +6725,6 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
         }
         None => print_line(&mycelium::hindsight::judge(&records, &readings)),
     }
-}
-
-/// Every line of the day files in `folder` from `since` on that reads as
-/// a `T`, in day order; a folder not yet made holds none, and a line that
-/// doesn't read is passed over, as one cut short by a crash would be.
-fn kept_lines<T: serde::de::DeserializeOwned>(
-    folder: &Path,
-    since: jiff::civil::Date,
-) -> io::Result<Vec<T>> {
-    let entries = match std::fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
-    let mut days: Vec<(jiff::civil::Date, PathBuf)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            let day = path
-                .file_name()?
-                .to_str()?
-                .strip_suffix(".jsonl")?
-                .parse()
-                .ok()?;
-            Some((day, path))
-        })
-        .filter(|&(day, _)| day >= since)
-        .collect();
-    days.sort();
-    let mut lines = Vec::new();
-    for (_, path) in days {
-        let text = std::fs::read_to_string(path)?;
-        lines.extend(
-            text.lines()
-                .filter_map(|line| serde_json::from_str(line).ok()),
-        );
-    }
-    Ok(lines)
 }
 
 /// How long `swarm` waits on each of the node's answers, as `health` does.
@@ -8918,7 +8853,7 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
                     ended.at
                 ),
                 _ => format!("nothing is held as {id}; `mycelium holds` lists what is"),
-            },
+            } + &unheld::failed_start(dir, id),
         ),
     }
 }
@@ -10548,7 +10483,7 @@ fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<
         return print_line(own).map(|()| ExitCode::SUCCESS);
     }
     match hold::held(&dir).into_iter().find(|one| one.id == id) {
-        Some(one) => print_line(&one).map(|()| ExitCode::SUCCESS),
+        Some(one) => print_line(&unheld::said(&dir, &one)).map(|()| ExitCode::SUCCESS),
         None => Err(match (own, hold::outcome::read(&dir, id)) {
             (Some(own), Ok(None)) => io::Error::other(format!(
                 "{id} isn't read from here: this runs in {}, and a session on a room \

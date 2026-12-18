@@ -142,10 +142,13 @@ let
   );
   # His gallops as his code turns them: the four drawings `gallops` lists
   # and the four `rushes` lists in modules/margin-cat/MarginCatMail.js,
-  # each read from its one line there.
+  # and the same of his canter (`canters`, `lopes`), each read from its
+  # one line there.
   puppyGallops = map (list: listedIn ../margin-cat/MarginCatMail.js "    ${list}: \\[" "],") [
     "gallops"
     "rushes"
+    "canters"
+    "lopes"
   ];
   # With its bag on its back, or going on or coming off, the puppy may be
   # lit by as much more as the bag is: the bag is bigger than a letter
@@ -414,7 +417,7 @@ in
           sitting = "puppySettling";
           poses = [ ];
           inherit strides;
-          walkedFrom = "gallops and rushes in modules/margin-cat/MarginCatMail.js";
+          walkedFrom = "gallops, rushes, canters and lopes in modules/margin-cat/MarginCatMail.js";
           meant = "the margin's puppy, in one of its own poses";
           inherit (catShape) legs fore tail;
           within = 18;

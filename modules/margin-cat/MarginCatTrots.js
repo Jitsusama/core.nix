@@ -21,8 +21,9 @@ const TICK = 1000 / 60;
 // moves further than this between two drawings.
 const STEP = 2;
 const HOLDS = 4;
-// The frames each of those drawings is held as it hurries after her (near()).
-const BRISK = 2;
+// The frames each of those drawings is held as it hurries after her (near()): no
+// stride's drawing is shown under 50 ms, as none of hers is (E6N55C, 2026-12-18).
+const BRISK = 3;
 // How many of a trot's eight drawings there are, and the two a stop and a start are
 // counted from: it stops in the stride before the one its stand takes the place of
 // (Puppy.STOOD), so the stand is its next step, and sets off in the stride after it.
@@ -41,9 +42,14 @@ const LEAVES = (STOOD + 1) % STRIDES;
 // SLOWS to its trot. Nothing moves over two pixels a frame within FAR of the pile.
 // His laptop's top is 1,280 of her pixels, where no way is over five seconds at
 // that; his monitor's is 3,840 of them, finer ones, and a window across it would
-// keep him eleven. So past FURTHER it bolts, ten pixels a frame, which is under seven
-// of the laptop's to the eye, quickening over QUICKENS: six seconds from the end of
-// that widest top. At those paces it gallops (galloped()), in the four drawings the
+// keep him eleven. So past FURTHER it bolts, six pixels a frame over QUICKENS, and
+// on a long way races past that at eight, 480 a second and 24 pixels a drawing, its
+// fastest over the ground (E6N55C, 2026-12-18; at ten its drawings turned too slowly
+// for the ground under them, Joel, 2026-12-17: "way less care and attention than the
+// kitty in so many ways, timing, sizing, animation quality"; and at six all the way
+// it was no dog that races, Joel, 2026-12-16: "the puppy is not racing across the
+// screen"). A bound flies at its own pace, FLIES, pushed off into and eased out
+// of. At those paces it gallops (galloped()), in the four drawings the
 // theme has of it with its bag on, or with a letter in its jaws too.
 const NEAR = 12;
 const EASE = 16;
@@ -52,7 +58,9 @@ const SLOWS = 24;
 const FURTHER = 480;
 const QUICKENS = 42;
 const RUNS = Math.round((Runs.PACE * MarginCat.FINE * TICK) / Runs.MS);
-const BOLTS = 10;
+const BOLTS = 6;
+const RACES = 8;
+const FLIES = 10;
 // Her walk's pace in its pixels a frame, each `pixel` that many of the screen's: two
 // on his laptop's own screen and three on his desk's, where a pixel of its is two
 // thirds of one (Joel, 2026-12-15: "follow after the kitty"). It trails her at that,
@@ -76,8 +84,8 @@ const HURRIES = 64;
 // from where it faces, the same strides in the other order. It stops in ARRIVES, or
 // backing in LEAVES; going on, it strides from `first`. `brisk`, it hurries after her
 // (Joel, 2026-12-15: "follow after the kitty when I move windows"): the same steps,
-// each drawing held two frames and its first and last three, so it sets off and
-// stops a little slower than it goes, a pixel a frame between.
+// each drawing held three frames and its first and last four, so it sets off and
+// stops a little slower than it goes.
 function near(from, to, how) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
@@ -171,8 +179,8 @@ function far(from, to, how) {
         { frame: fast, drawing: gait.stride * MarginCat.FINE },
         clocked(Math.round((run + STEP * (how.glass ?? 1)) / 2)),
         clocked(run),
-        clocked(Math.round((run + bolt) / 2)),
-        clocked(bolt)
+        clocked(bolt),
+        clocked(Math.round(RACES * (how.glass ?? 1)))
     ].slice(0, 1 + (hurries?.most ?? reach.length)).map((pace, at, all) =>
         Object.assign({ to: at < all.length - 1 ? reach[at] : span }, pace));
     // The ground covered frame by frame from the near end out, each with how many
@@ -180,8 +188,12 @@ function far(from, to, how) {
     // share of ground is carried from one pace into the next, so none is held longer
     // where two paces meet, and the one cut short is the furthest off. Past FAR it
     // gallops: each drawing begun there is one of its gallop's, counted from the first
-    // (`gallop`), and one of its trot's begun short of FAR is shown out.
+    // (`gallop`), and one of its trot's begun short of FAR is shown out. Short of its
+    // bolt that's its `canter`, the same count in the drawings the theme has for the
+    // easier run (E6N55C, 2026-12-18: "the canter at 3 to 5, the gallop at 6"): a
+    // drawing with no frame of its at the bolt.
     const ground = [];
+    const bolted = [];
     let drawings = 0;
     let share = 0;
     let gone = close;
@@ -197,6 +209,7 @@ function far(from, to, how) {
             }
             const gallop = gallops !== null && drawings >= gallops ? drawings - gallops : null;
             ground.push({ size, drawings, gallop });
+            bolted[drawings] = bolted[drawings] || pace.frame >= bolt;
             gone += size;
             share += size / pace.drawing;
             if (share > 1 - 1e-9) {
@@ -214,6 +227,7 @@ function far(from, to, how) {
         for (const frame of ground.reverse()) {
             x += along * frame.size;
             steps.push({ x, stride: wrapped(joins - frame.drawings), frames: 1,
+                canter: !bolted[frame.drawings],
                 gallop: frame.gallop === null ? null : galloped(-1 - frame.gallop) });
         }
         return steps.concat(beside);
@@ -225,6 +239,7 @@ function far(from, to, how) {
     for (const frame of ground) {
         x += along * frame.size;
         steps.push({ x, stride: wrapped(joins + frame.drawings), frames: 1,
+            canter: !bolted[frame.drawings],
             gallop: frame.gallop === null ? null : galloped(frame.gallop) });
     }
     return beside.concat(steps);
@@ -345,7 +360,8 @@ function way(from, to, at) {
     const held = (frames, pose, x) => ({ ms: frames * TICK * (at.slowdown ?? 1), pose, x, y: 0,
         facing });
     const strides = steps.map(step => held(step.frames,
-        at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
+        at.gallops && (step.gallop ?? null) !== null
+            ? ((step.canter && at.canters) || at.gallops)[step.gallop]
             : at.gait[step.stride], step.x));
     const long = Math.abs(to - from) > 2 * NEAR;
     const sets = long && Boolean(at.sets) && !at.turned;
@@ -399,6 +415,73 @@ function aired(share, peak, frames) {
 // How long a way takes, in ms.
 function lasts(steps) {
     return steps.reduce((ms, step) => ms + step.ms, 0);
+}
+
+// The run `up` to where a jump leaves the ground (Follows.jumps), ending in a whole
+// drawing: one it had been in under TURNS frames of `tick` is the one before's, so none
+// flickers by as it takes off, and that last drawing is `calmed`, one it can leave the
+// ground from.
+function launched(up, calmed, tick) {
+    const out = up.slice();
+    const last = out.length - 1;
+    const begins = at => out.slice(0, at + 1).reduce((began, step, nth) =>
+        (step.pose === out[at].pose ? began : nth + 1), 0);
+    let from = last < 0 ? 0 : begins(last);
+    const short = from > 0 && lasts(out.slice(from)) < (TURNS - 0.5) * tick;
+    const pose = last < 0 ? null : out[short ? from - 1 : last].pose;
+    from = short ? begins(from - 1) : from;
+    for (let at = from; at <= last; at += 1) {
+        out[at] = Object.assign({}, out[at], { pose: calmed(pose) });
+    }
+    return out;
+}
+
+// The run `rest` from where a jump lands. From a long bound, landed at `land`, it
+// eases out of the pace it flew at (E6N55C, 2026-12-18: "ease 10, 8, 6 and on down
+// to his halt, no frame faster than the one before"): the ground of its first frame
+// goes to the two after, the first of them EASES of the glass's pixels where there's
+// that much, since the frame it landed in was whatever was left of a stride, a pixel
+// or five. And a drawing it lands in for under TURNS frames is the next one's.
+const EASES = 8;
+function alit(rest, land, how) {
+    let out = rest.slice();
+    const single = at => out[at].ms < 1.5 * how.tick;
+    if (land !== null && out.length > 3 && single(0) && single(1) && single(2)) {
+        out = out.slice(1);
+        const total = land - out[1].x;
+        const first = Math.max(Math.ceil(total / 2),
+            Math.min(Math.round(EASES * how.glass), total - (out[1].x - out[2].x)));
+        out[0] = Object.assign({}, out[0], { x: land - first });
+    }
+    const ends = out.findIndex(step => step.pose !== out[0].pose);
+    if (ends > 0 && lasts(out.slice(0, ends)) < (TURNS - 0.5) * how.tick) {
+        for (let at = 0; at < ends; at += 1) {
+            out[at] = Object.assign({}, out[at], { pose: out[ends].pose });
+        }
+    }
+    return out;
+}
+
+// Landed, its strides play as it eases (E6N55C, 2026-12-18: "legs turning the whole
+// way down to the stand"), where it had held its gather, as far as eleven frames, until
+// the next push of the gallop its `rest` counts back from its stop: the gather a
+// drawing's hold, then its four in turn, three frames or four each, up to such a push;
+// flat out (`how.gallops`) from its bolt up, upright (`how.canters`) short of it.
+function strode(rest, how) {
+    const [pushes, flies, lights, gathers] = how.gallops;
+    const starts = rest.map((_, at) => at).filter(at => at >= TURNS
+        && rest[at].pose === pushes && rest[at - 1].pose !== pushes);
+    const turns = starts.findIndex((to, nth) => to >= TURNS * (1 + GALLOPS * nth)
+        && to <= (TURNS + 1) * (1 + GALLOPS * nth));
+    const span = turns < 0 ? 0 : starts[turns];
+    const short = TURNS * ((TURNS + 1) * (1 + GALLOPS * turns) - span);
+    const first = at => at - (at < short ? at % TURNS : (at - short) % (TURNS + 1));
+    const drawn = at => (at < short ? at / TURNS : short / TURNS + (at - short) / (TURNS + 1));
+    const bolts = at => Math.abs(rest[at].x - rest[at - 1].x) > BOLTS * how.glass - 0.5;
+    const turned = at => [gathers, pushes, bolts(at) ? flies : how.canters[1], lights][
+        Math.round(drawn(at)) % GALLOPS];
+    return rest.map((step, at) => (at < span
+        ? Object.assign({}, step, { pose: first(at) > 0 ? turned(first(at)) : gathers }) : step));
 }
 
 // Where he is `t` ms into a way's `steps` (way()): his `pose`, `x`, `y` and `facing`,

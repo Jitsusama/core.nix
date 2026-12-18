@@ -163,6 +163,8 @@ export interface DayCount {
 	heldFirst: number;
 	/** Those of them whose answering run ended with no ask. */
 	wentOn: number;
+	/** Asks said again by the run a carry's landing began, which the aim is none of. */
+	saidAgain: number;
 	/** The kind of decision of those that went on. */
 	readonly wentOnByKind: Record<DecisionKind, number>;
 	readonly byHow: Record<AskHow, number>;
@@ -208,6 +210,7 @@ export function tally(
 			sentBackLines: 0,
 			heldFirst: 0,
 			wentOn: 0,
+			saidAgain: 0,
 			wentOnByKind: zeroes(KINDS),
 			byHow: zeroes(HOWS),
 			byOutcome: zeroes(OUTCOMES),
@@ -233,6 +236,10 @@ export function tally(
 		for (const line of read.sentBack) {
 			const row = days.get(dayOf(line.at));
 			if (row) row.sentBackLines += 1;
+		}
+		for (const at of read.saidAgain) {
+			const row = days.get(dayOf(at));
+			if (row) row.saidAgain += 1;
 		}
 		for (const held of read.heldFirst) {
 			const row = days.get(dayOf(held.at));
@@ -314,6 +321,7 @@ export function renderReport(days: readonly DayCount[]): string {
 			"Kinds of decision, held first and went on",
 			(day) => day.wentOnByKind,
 		),
+		`- Asks said again at a carry's landing: ${days.reduce((total, day) => total + day.saidAgain, 0)}`,
 	].join("\n")}\n`;
 }
 

@@ -11,9 +11,16 @@ pragma Singleton
 // without the daemon has nothing to say.
 //
 // The shell holds the daemon's socket from the moment it starts, as it
-// holds every daemon's (Daemon.qml), and watches parts always. That costs
-// the shut shell nothing beyond a change heard: the daemon reads on its
-// own and says only what changed, so nothing here polls.
+// holds every daemon's (Daemon.qml), and watches parts always, so home
+// is made from what's held. The daemon asks the parts' owners each
+// fifteen seconds only while a watch of the machines, as this one is,
+// is told at once, since asking them whoever watched cost it 39 to 47
+// CPU seconds an hour on a laptop at rest
+// (modules/system/src/serve/pace.rs, 2026-12-18). Nothing shows a
+// part while the launcher's card is down, so the watch is paced then
+// (`shutPace`) and the owners are left be, and asked again with no pace
+// as the card comes up, at which the daemon asks them at once where
+// what it holds is more than fifteen seconds old.
 import Quickshell
 import QtQuick
 
@@ -26,12 +33,17 @@ Singleton {
     // Whether the daemon is answering, so a part it hasn't said yet reads
     // as unsaid rather than as not read.
     readonly property bool heard: daemon.answeredThisWatch
+    // How often the watch is told what moved while the launcher's card is
+    // down, in milliseconds: as long as the daemon ever leaves its owners
+    // be, so the shut shell never has it ask them sooner.
+    readonly property int shutPace: 120000
 
     Daemon {
         id: daemon
 
         socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/system.sock`
         kind: ["summary", "part", "machine"]
+        watching: Launched.up ? ({}) : ({ every: root.shutPace })
         keptThroughGap: false
         onHeard: (changed, gone) => {
             const parts = {};

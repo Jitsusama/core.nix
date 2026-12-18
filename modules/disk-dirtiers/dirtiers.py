@@ -15,10 +15,12 @@ each dirtier's share of the whole, and no bytes.
 No task's write dirties a block of a filesystem's index, though, and on Btrfs, which copies
 each block of it before changing it, that is most of what the disk is sent. So index.bt
 counts beside it who made each block be copied, and where its counts are given the file
-says those too, under `index`: blocks copied by tree, cgroup and command, blocks copied
-again before their commit ended, data extents landed, syncs asked, and the tree blocks
-sent down by device, by sender, by whether the root cgroup was charged and by whether the
-write was a synced one, a commit's or a sync's, or the flusher's ahead of the commit.
+says those too, under `index`: blocks copied by tree, cgroup and command, the same blocks
+summed by tree alone and by maker alone (the list of every way the three met left a fifth
+of a laptop's copies among rows too small to name), blocks copied again before their
+commit ended, data extents landed, syncs asked, and the tree blocks sent down by device,
+by sender, by whether the root cgroup was charged and by whether the write was a synced
+one, a commit's or a sync's, or the flusher's ahead of the commit.
 
 dirtiers-as-root.sh runs it twice, as its unit's only work:
 
@@ -213,9 +215,16 @@ def indexed(said: str, names: dict[int, str]) -> dict[str, object]:
             case _:
                 # What is left of the shapes: the commits ended, a count of nothing else.
                 commits += int(count)
+    trees: Counter[tuple[object, ...]] = Counter()
+    makers: Counter[tuple[object, ...]] = Counter()
+    for (of, _, cgroup, command), blocks in copied.items():
+        trees[of,] += blocks
+        makers[cgroup, command] += blocks
     return {
         "commits": commits,
         "copied": most_first(copied, ("tree", "node", "cgroup", "command"), "blocks"),
+        "trees": most_first(trees, ("tree",), "blocks"),
+        "makers": most_first(makers, ("cgroup", "command"), "blocks"),
         "again": most_first(again, ("tree", "node"), "blocks"),
         "extents": most_first(extents, ("cgroup",), "extents"),
         "syncs": most_first(syncs, ("cgroup", "command"), "syncs"),

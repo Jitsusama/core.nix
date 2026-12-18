@@ -14,9 +14,9 @@
 .import "MarginCatTrots.js" as Trots
 
 // The longest its way in or out by the end on her other side may take, in
-// ms at the theme's pace: any longer, it takes the end on the pile's
-// side, which the ledge is laid to keep near (Letters.laid).
-const LONGEST = 5000;
+// ms at the theme's pace, raised with Comes.LONGEST: any longer, it takes
+// the end on the pile's side, which the ledge is laid to keep near.
+const LONGEST = 6000;
 
 // Letters going into the bag, a drawing at a time: where each of `lie`
 // that's still out begins, the top one first, down to none. The outermost
@@ -207,7 +207,7 @@ function bounds(to, end, near, paced) {
             facing: inward ? -end.out : end.out });
     });
     const posed = (steps, pose) => steps.map(step => Object.assign({}, step, { pose }));
-    const gallops = step => paced.gallops.indexOf(step.pose) >= 0;
+    const gallops = step => paced.gallops.concat(paced.canters).indexOf(step.pose) >= 0;
     const turn = Math.min(Trots.TURNS, Math.floor(run.length / 2));
     let flown = [];
     let ground = [];
@@ -323,12 +323,12 @@ function way(to, along, inward, bears) {
 }
 
 // The drawings it goes in with its bag on, as Trots.way takes them: its
-// trot, and its gallop far off, or those drawn with a letter in its jaws
-// too as it `bears` one; and the glass the script `to` plays on.
+// trot, its gallop far off and its canter short of that, or those with a
+// letter in its jaws too as it `bears` one; and the glass `to` plays on.
 function gaited(bears, to) {
-    const glass = to?.glass ?? 1;
-    return bears ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes, glass }
-        : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, glass };
+    const [gait, gallops, canters] = (bears ? ["bears", "rushes", "lopes"]
+        : ["posts", "gallops", "canters"]).map(named => Mail.DRAWN[named]);
+    return { gait, gallops, canters, glass: to?.glass ?? 1 };
 }
 
 // What a way from a stand to a stand is told beside its gait (Trots.way):

@@ -155,6 +155,8 @@ describe(
 			["a helper the tests share", "tests/support/machines.ts"],
 			["a file the lanes are set up by", "tests/setup/global.mts"],
 			["a reporter", "tests/reporters/slow.mjs"],
+			["a file of the library", "lib/thing.ts"],
+			["a file of an extension", "extensions/thing/tools.ts"],
 		])(
 			"runs them where both moved %s, by the list the repository keeps",
 			async (_kind, path) => {
@@ -172,8 +174,10 @@ describe(
 		);
 
 		it.each([
-			["a file of the source", "lib/thing.ts"],
 			["a script", "scripts/thing.sh"],
+			["a script's program", "scripts/thing.ts"],
+			["a page of the library", "lib/thing.page.js"],
+			["a module of the library run by its path", "lib/thing.mjs"],
 			["a fixture the tests read", "tests/fixtures/said.json"],
 			["a rule of the package", "tests/package/code/held.test.ts"],
 			["prose among the tests", "tests/README.md"],

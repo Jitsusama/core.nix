@@ -18,8 +18,8 @@
  * can lay a read-only bind after a writable one, so it closes what
  * holds code instead (fence.ts).
  *
- * The same holds for a folder a machine grants write to, as a World
- * node grants `/world` whatever folder a lane starts in.
+ * The same holds for a folder a machine grants write to, as a cloud
+ * machine grants its root folder whatever folder a lane starts in.
  *
  * Strict keeps only a bare repository so, as a room's own is: a working
  * clone's commits write its index, `HEAD` and lock files beside its
@@ -94,7 +94,7 @@ function ownedBy(git: string, own: string | undefined): boolean {
 	return own !== undefined && (git === own || git.startsWith(`${own}/`));
 }
 
-/** The folders of a bare repository a machine grants write to, as a World node does. */
+/** The folders of a bare repository a machine grants write to, as a cloud one does. */
 const GIT_PARTS = new Set(["objects", "refs", "reftable", "logs", "worktrees"]);
 
 /**

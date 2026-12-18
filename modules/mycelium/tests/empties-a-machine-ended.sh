@@ -26,9 +26,9 @@ one=$(session skiff kestrel Q-ONE)
 other=$(session tern kestrel Q-TWO)
 ungiven="gives nothing of Q-ONE to osprey: it ended, and this machine shares it no longer,"
 ungiven+=" so its carry is asked with no gift"
-by_list="its arrival's file: none comes of a quest this machine shares no longer,"
+by_list="its arrival's file: none comes of a hypha this machine shares no longer,"
 by_list+=" so it is read back by the list alone"
-unkept="of skiff's scratch no row is kept: its quest ended, which takes its scratch away"
+unkept="of skiff's scratch no row is kept: its hypha ended, which takes its scratch away"
 unkept+=" where it ended"
 
 # A quest that ended is given to no machine, and its session is
@@ -98,7 +98,7 @@ touch "$WORK/share-stopped.Q-ONE"
 run --all
 ends 0 "$case"
 ordered "share Q-ONE share Q-TWO carry Q-TWO" "$case"
-says "passes over skiff: its quest wasn't given to osprey" "$case"
+says "passes over skiff: its hypha wasn't given to osprey" "$case"
 never_says "its carry is asked with no gift" "$case"
 says "moved tern to osprey" "$case"
 

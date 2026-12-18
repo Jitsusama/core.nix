@@ -22296,7 +22296,7 @@ mod tests {
         // what this is about.
         let mut ended = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. } =
+            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan(_) =
                 request
             {
                 ended = Some(request);
@@ -41020,7 +41020,7 @@ mod tests {
         let ended = heard.into_iter().find(|request| {
             matches!(
                 request,
-                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. }
+                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan(_)
             )
         });
         (answers.remove(&2).expect("its end is answered"), ended)
@@ -43110,7 +43110,7 @@ mod tests {
                         return;
                     };
                     let source = match &asked {
-                        crate::wire::Request::MachineSenses { source, .. } => source.clone(),
+                        crate::wire::Request::MachineSenses(of) => of.source.clone(),
                         _ => String::new(),
                     };
                     let _ = heard.send(asked);
@@ -43256,14 +43256,14 @@ mod tests {
             );
             // Each word is named, so one the request gains is weighed
             // here; when the link opened is held by the test after.
-            let crate::wire::Request::MachineSenses {
+            let crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                 machine: named,
                 source,
                 units,
                 after,
                 ask,
                 ..
-            } = told(&mut sensing.asks).await
+            }) = told(&mut sensing.asks).await
             else {
                 panic!("{how:?}: skiff's node hears an ask of what a room senses");
             };
@@ -43311,11 +43311,10 @@ mod tests {
             says(&mut sensing.far, &[Frame::Senses(asked)]).await;
             let answers = started_for(&mut sensing.lines, &[1]).await;
             assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{how:?}: answered");
-            let crate::wire::Request::MachineSenses { fences: heard, .. } =
-                told(&mut sensing.asks).await
-            else {
+            let crate::wire::Request::MachineSenses(heard) = told(&mut sensing.asks).await else {
                 panic!("{how:?}: skiff's node hears an ask of what a room senses");
             };
+            let heard = heard.fences;
             let said = if handed {
                 fences.clone()
             } else {
@@ -43340,7 +43339,7 @@ mod tests {
         let answers = started_for(&mut sensing.lines, &[1]).await;
         assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{how:?}: answered");
         match told(&mut sensing.asks).await {
-            crate::wire::Request::MachineSenses { fences, .. } => fences,
+            crate::wire::Request::MachineSenses(of) => of.fences,
             _ => panic!("{how:?}: skiff's node hears an ask of what a room senses"),
         }
     }
@@ -43390,11 +43389,11 @@ mod tests {
             let mut sensing = skiff_sensing_for(How::Made, Some(Ok(sensed()))).await;
             for ask in [3, 9] {
                 says(&mut sensing.far, &[senses_asked(ask, "threads", &[SENSED])]).await;
-                let crate::wire::Request::MachineSenses {
+                let crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                     ask: numbered,
                     opened: at,
                     ..
-                } = told(&mut sensing.asks).await
+                }) = told(&mut sensing.asks).await
                 else {
                     panic!("link {link}: skiff's node hears an ask of what a room senses");
                 };
@@ -43494,11 +43493,10 @@ mod tests {
             assert_eq!(answers.get(&ask), Some(&refused), "ask {ask}");
         }
         assert_eq!(answers.get(&6), Some(&Ok(sensed())), "the most an ask may");
-        let crate::wire::Request::MachineSenses { units, .. } = told(&mut sensing.asks).await
-        else {
+        let crate::wire::Request::MachineSenses(of) = told(&mut sensing.asks).await else {
             panic!("skiff's node hears an ask of what a room senses");
         };
-        assert_eq!(units.len(), SENSES_MOST, "the one let, whole");
+        assert_eq!(of.units.len(), SENSES_MOST, "the one let, whole");
         assert!(sensing.asks.try_recv().is_err(), "and no other");
     }
 
@@ -43600,7 +43598,7 @@ mod tests {
         let (mut asks, mut hung_up) = senses_node(&socket, None);
         let (back, mut answered) = mpsc::unbounded_channel();
         let (_stop, stopped) = oneshot::channel();
-        let asked = crate::wire::Request::MachineSenses {
+        let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
             machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec![SENSED.to_owned()],
@@ -43608,7 +43606,7 @@ mod tests {
             ask: 4,
             opened: 0,
             fences: BTreeMap::new(),
-        };
+        });
         let within = Duration::from_millis(50);
         let node = (socket, "skiff".to_owned());
         tokio::spawn(sensed_by_node(
@@ -43661,7 +43659,7 @@ mod tests {
             let _node = senses_node(&socket, Some(said));
             let (back, mut answered) = mpsc::unbounded_channel();
             let (_stop, stopped) = oneshot::channel();
-            let asked = crate::wire::Request::MachineSenses {
+            let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                 machine: "tern".to_owned(),
                 source: "threads".to_owned(),
                 units: vec![SENSED.to_owned()],
@@ -43669,7 +43667,7 @@ mod tests {
                 ask: 4,
                 opened: 0,
                 fences: BTreeMap::new(),
-            };
+            });
             let node = (socket, "skiff".to_owned());
             tokio::spawn(sensed_by_node(node, asked, (4, back), PATIENCE, stopped));
             assert_eq!(told(&mut answered).await, (4, passed));

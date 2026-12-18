@@ -22,10 +22,13 @@
 //! session's machine out of reach, is answered there
 //! (`steer_asked/unreached.rs`). And what a steer asked there bears
 //! of the surface its client says asks it (`steer_asked/surfaced.rs`).
+//! And what a cleared answer bears and grants as it is told
+//! (`steer_asked/cleared.rs`).
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 
+mod cleared;
 mod no_steer;
 mod passed;
 mod surfaced;
@@ -60,7 +63,7 @@ fn persons_words() -> Value {
 /// What `skiff` answers as it is asked to tell `steer` to `address`,
 /// the ask saying `surface` asks it where it says one: the answer
 /// whole, as the line a client reads.
-async fn answered_telling(
+pub(super) async fn answered_telling(
     skiff: &Shared<Memory>,
     address: &str,
     surface: Option<&str>,

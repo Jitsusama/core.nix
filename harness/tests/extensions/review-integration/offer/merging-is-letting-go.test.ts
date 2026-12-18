@@ -162,6 +162,9 @@ function backend(outcome: {
 /** The line for the person a merge is asked with, where a case says none of its own. */
 const A_LINE = { person: "Panels cover what they're drawn over." };
 
+/** What every merge here says is known wrong: nothing, in the one word for it. */
+const NONE_WRONG = { wrong: "none" };
+
 /**
  * Attach 438, then merge it, and report what is left attached. The
  * merge says `asked`, which is a line for the person and nothing
@@ -190,7 +193,7 @@ async function attachThenMerge(
 	);
 	const merged = await offer.execute(
 		"merge",
-		{ action: "merge", change: "438", ...asked },
+		{ action: "merge", change: "438", ...NONE_WRONG, ...asked },
 		undefined,
 		undefined,
 		HEADLESS,

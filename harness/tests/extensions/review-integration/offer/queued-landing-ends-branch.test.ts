@@ -124,6 +124,7 @@ function queuedThen(after: () => void): Promise<unknown[]> {
 		await offer(stub, {
 			action: "merge",
 			person: "The bar keeps its branch.",
+			wrong: "none",
 			expectedHead: head,
 			repo: checkout,
 		});

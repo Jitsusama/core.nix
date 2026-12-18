@@ -144,6 +144,81 @@ in
       + "leaves a check to the merge's own tree only by such a line."
     ) (wrong == [ ]);
 
+  # No list here leaves unbuilt a check of mycelium's that runs test
+  # programs once its lints end: one a `run = ` line of
+  # mycelium/nix/checks.nix belongs to, named by the nearest `name = `
+  # line above it. The writers' gate runs no test program for a head that
+  # moves nothing compiled under the crate
+  # (mycelium/scripts/writers-gate-left.sh), so the programs that read a
+  # file by its path run for such a head in those checks alone, and the
+  # crate's own cases hold each of them to such a line
+  # (mycelium/scripts/protocol-pages-test.sh). One of those checks named
+  # first on a line of a list would let that head merge with its readers
+  # run by nothing. A file that shows no such check fails as well, since
+  # this would then pass by reading nothing.
+  no-check-left-unbuilt-runs-what-the-gate-leaves =
+    let
+      lines = lib.splitString "\n" (builtins.readFile ../../mycelium/nix/checks.nix);
+      called = line: builtins.match ''[[:space:]]*name = "([^"]+)";'' line;
+      runs = line: builtins.match ''[[:space:]]*run = ".*";'' line != null;
+      none = {
+        last = null;
+        running = [ ];
+      };
+      step =
+        so: line:
+        if called line != null then
+          so // { last = lib.head (called line); }
+        else if runs line && so.last != null then
+          so // { running = so.running ++ [ so.last ]; }
+        else
+          so;
+      read = lib.foldl' step none lines;
+      left = map (line: lib.head (names line)) (
+        lib.concatMap named [
+          ./left-to-the-gate.txt
+          ./left-to-the-merge.txt
+          ./left-to-the-net.txt
+        ]
+      );
+      wrong = lib.filter (name: lib.elem name left) read.running;
+    in
+    holds "no-check-left-unbuilt-runs-what-the-gate-leaves" (
+      if read.running == [ ] then
+        "mycelium/nix/checks.nix shows no check that runs test programs, by a line opening "
+        + "`run = ` under one opening `name = `, so nothing says which checks the writers' "
+        + "gate leaves a head's readers to: keep those two lines as this check reads them, "
+        + "or teach it the new shape."
+      else
+        "A list under tools/merge-net leaves ${lib.concatStringsSep ", " wrong} unbuilt before "
+        + "a merge, and mycelium/nix/checks.nix runs test programs there that the writers' "
+        + "gate runs for no head it lets off, so such a head would merge with none of them "
+        + "run: take the name off left-to-the-gate.txt, left-to-the-merge.txt and "
+        + "left-to-the-net.txt, or move those programs to a check no list leaves."
+    ) (read.running != [ ] && wrong == [ ]);
+
+  # Each line of tools-built-from.txt names a path the tree holds, a
+  # folder with its slash and a file without. `ready` matches a head's
+  # paths against the lines as they are written
+  # (tools/merge-net/src/ready/pull/tools.rs): a line that names
+  # nothing, as one for a file since moved would, or a folder written as
+  # a file, sends no head that moves the merge tools to the keeper of
+  # main, with no word.
+  every-path-the-merge-tools-are-built-from-exists =
+    let
+      path = line: ../.. + "/${lib.removeSuffix "/" line}";
+      folder = line: builtins.readFileType (path line) == "directory";
+      wrong = line: !(builtins.pathExists (path line)) || lib.hasSuffix "/" line != folder line;
+      gone = lib.filter wrong (named ./tools-built-from.txt);
+    in
+    holds "every-path-the-merge-tools-are-built-from-exists" (
+      "tools/merge-net/tools-built-from.txt names ${lib.concatStringsSep ", " gone}, and the "
+      + "tree holds no such path, or holds a folder where the line names a file or a file "
+      + "where it names a folder: write each line as the path lies in the tree, a folder "
+      + "with its slash, or take the line off, since merge-net ready sends to the keeper "
+      + "of main only a head that moves a path a line names."
+    ) (gone == [ ]);
+
   # A gate's first line names `nix run .#merge-net -- needs --touched` for
   # a machine whose own merge-net is older than the tree's and refuses the
   # option (NEEDS_BESIDE in tools/changed-checks/src/command.rs). That

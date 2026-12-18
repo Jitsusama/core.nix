@@ -146,6 +146,16 @@ describe("sessionReader", () => {
 		expect(asks[0]?.outcome).toBe("answered");
 	});
 
+	it("counts an ask said again at a landing, and raises none for it", () => {
+		const again: LogEvent = { is: "said-again", at: START + HOUR };
+		const landed = read([
+			reply(0, "Needs you: may I merge the change."),
+			again,
+		]);
+		expect(landed.saidAgain).toEqual([START + HOUR]);
+		expect(landed.asks).toHaveLength(1);
+	});
+
 	it("leaves out an ask the harness sent back to be settled first", () => {
 		const held: LogEvent = { is: "held-first", at: START };
 		const settled = read([

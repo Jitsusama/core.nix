@@ -34,6 +34,7 @@ import {
 	type MachineHidden,
 	machineHidden,
 } from "../fence/fence-hidden.ts";
+import { keptHomesSaid } from "../fence/fence-home.ts";
 import { byHomeName, otherHomeNames } from "../fence/fence-home-names.ts";
 import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
 import {
@@ -376,7 +377,7 @@ function fenceRefusal(
 				[named, sits, real, ends].some((path) => fenceRefusesWrite(path, each)),
 			)
 		) {
-			return `${SANDBOX_VARIABLE}=${FENCE} keeps the settings and startup files that run as the person, the checkouts under ~/src and ~/world, the work tool's trees but the session's own, the folders the person browses in the home folder but the one the session works in, and other hyphae's scratch and shared folders read-only, and the runtime folder out of reach: ${path} leads to ${real}, so ${toolName} didn't run. That keeps text a stranger wrote, which the session may have read, from changing the person's own files or another session's work, or writing code where the person's shell runs it later. Work in a tree the work tool cuts (\`work tree\`), change settings through core and a switch, and another hypha's files through its sessions.`;
+			return `${SANDBOX_VARIABLE}=${FENCE} keeps the settings and startup files that run as the person, the checkouts under ${keptHomesSaid(place.home)}, the work tool's trees but the session's own, the folders the person browses in the home folder but the one the session works in, and other hyphae's scratch and shared folders read-only, and the runtime folder out of reach: ${path} leads to ${real}, so ${toolName} didn't run. That keeps text a stranger wrote, which the session may have read, from changing the person's own files or another session's work, or writing code where the person's shell runs it later. Work in a tree the work tool cuts (\`work tree\`), change settings through core and a switch, and another hypha's files through its sessions.`;
 		}
 		// Where it leads counts by the name it leads to as well: the fence
 		// lists a hidden file's own place as its link spells it.

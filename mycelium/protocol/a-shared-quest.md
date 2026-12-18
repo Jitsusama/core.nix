@@ -2117,6 +2117,11 @@ A change found while hearing the other end is said at the next look:
   can't see. So once its own taking of the scratch has ended,
   whatever came of it, the node asks that account to take what is
   left, with `pi-carry shed`, by the quest's id and never a path.
+  The node's own taking closes nothing to that account. A folder it
+  makes writable so as to empty it gains its owner's bits and loses
+  none, so a scratch whose own folder is the node's, as one where a
+  link laid the first file is, stays open to the group by which that
+  account works in it.
   Whether its machine is such a one, the process that sweeps
   judges for itself, by whether another account than its own
   keeps the machine's folder of scratches: the end of a link

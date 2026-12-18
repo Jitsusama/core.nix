@@ -56,7 +56,7 @@ function gateFolder(path: string): void {
 	chmodSync(path, 0o755);
 }
 
-/** A walk of World's objects, fetching a branch, with `over` laid over it. */
+/** A walk of Wharf's objects, fetching a branch, with `over` laid over it. */
 const walk = (id: string, over: Partial<Job> = {}): Job =>
 	job(id, {
 		kind: WALK,
@@ -71,7 +71,7 @@ const long = startedAgo(RAMP_MS + 60_000);
 /** A machine calm enough for two walks at once. */
 const calm = { ...ROOMY, availableGib: 100, memoryFullMinute: 0 };
 
-describe("World's push gate's line of walks", () => {
+describe("Wharf's push gate's line of walks", () => {
 	it("reads who waits and who holds the turn from the tickets' names", () => {
 		// As queue.rs names them: `class.placed.pid`, and `held.` before it
 		// once it holds the turn, written under a leading dot first.
@@ -450,7 +450,7 @@ describe("World's push gate's line of walks", () => {
 	});
 });
 
-describe("the queue keeping World's push gate's line", () => {
+describe("the queue keeping Wharf's push gate's line", () => {
 	freshFolderEachTest();
 
 	/** Two walks running, their shells 201 and 202, and a third asking. */

@@ -18,7 +18,7 @@
 //   by going back. The same is kept of a done, in a map of its own
 //   beside the moment he said it, and the raising either word was given
 //   on beside it.
-// - A to-do back under his word is one of four (VV0WMB, 2026-12-17),
+// - A to-do back under his word is one of five (VV0WMB, 2026-12-17),
 //   which `letter` tells: (a) raised anew since his word, a new ask
 //   that rings once; (b) asking otherwise than he put it off on, which
 //   is drawn and counted and silent, since he chose Later and its
@@ -26,7 +26,11 @@
 //   is for moved to one that has come, which rings once as (a); (d)
 //   said done, asking otherwise since, and its time has come, a new
 //   ask that rings once, where one whose time is still to come, or
-//   that names none, is silent as (b). The
+//   that names none, is silent as (b); (e) said done, and its session
+//   turned that done back, which rings once for the first turning
+//   back its mark names: he believes it ended, and silence would hold
+//   that session on him unheard, where a done given again and turned
+//   back once more is a fault to cure, counted and not rung. The
 //   journal is told each once, by its letter, so they can be counted
 //   (`tended`), and one found the first time this is ever run, at the
 //   update that brought it, rings nothing: a pile of bells then would
@@ -160,7 +164,8 @@ const ASKED = { title: "its title", steps: "its steps", at: "its time",
 // Which return a to-do back under his word is, at `now`: "a", raised
 // anew; "c", put off and the time it is for moved to one that has
 // come; "d", said done, asking otherwise since, and the time it is for
-// has come; else "b".
+// has come; else "b". A turning back is weighed apart (tended), since
+// one that rings nothing pays no bell a changed ask is owed.
 function letter(item, now) {
     const back = item.back;
     if (back.anew) {
@@ -175,11 +180,63 @@ function letter(item, now) {
 
 // What tells one return of a to-do from another: which word of his it
 // is back under, its raising, what of its ask changed and the time it
-// is for.
-function token(item) {
+// is for (`plainToken`); and, for a done its session turned back, when
+// it first did, so one that waited otherwise and is then turned back is
+// another return. One with no turning is told as it was before any
+// was, so what was remembered then is still known.
+function plainToken(item) {
     const back = item.back;
-    return JSON.stringify([back.how, back.at, item.raisedAt ?? null, back.changed,
-        item.at ?? null]);
+    return [back.how, back.at, item.raisedAt ?? null, back.changed, item.at ?? null];
+}
+function token(item) {
+    const turned = item.back.turned ?? null;
+    return JSON.stringify(turned === null ? plainToken(item)
+        : plainToken(item).concat([turned.at]));
+}
+
+// How many turnings back are remembered, the newest: a to-do's stays
+// while its mark does, and one whose to-do is gone is never met again.
+const TURNS = 64;
+
+// The first turnings back remembered (`turned`, by to-do) with that of
+// the to-do `id`, `at`.
+function turnKept(turned, id, at) {
+    const others = Object.keys(turned).filter(one => one !== id);
+    const next = {};
+    for (const one of others.slice(Math.max(0, others.length - (TURNS - 1)))) {
+        next[one] = turned[one];
+    }
+    next[id] = at;
+    return next;
+}
+
+// Which turning back a return is, by the first its mark names
+// (`turned.at`) and those remembered: the "first" of that mark; one
+// more under it, turned back "again" after a done he gave since; or
+// "unread", where the mark names no time that can be read, which rings
+// nothing rather than ring unsure.
+function turnOf(remembered, id, turned) {
+    if (turned.at === null) {
+        return "unread";
+    }
+    return remembered[id] === turned.at ? "again" : "first";
+}
+
+// The journal's count of dones turned back, none yet.
+const NO_TURNS = { all: 0, owed: 0, again: 0, both: 0 };
+
+// The counts with one more, the `turn` it is, a bell `owed` it or not,
+// and whether that bell stands for a changed ask as well (`both`).
+function turnCounted(turns, turn, owed, both) {
+    return { all: turns.all + 1, owed: turns.owed + (owed ? 1 : 0),
+        again: turns.again + (turn === "again" ? 1 : 0), both: turns.both + (both ? 1 : 0) };
+}
+
+// The journal's line of the four, which is counted from it.
+function turnsLine(turns) {
+    return `dones turned back by their sessions: ${turns.all}; owed a bell: ${turns.owed};`
+        + ` turned back again: ${turns.again}; a turning and a changed ask rung as one:`
+        + ` ${turns.both}`;
 }
 
 // What an item said, whole, without whether he can do it now, which the
@@ -198,20 +255,34 @@ function steady(said) {
     return said;
 }
 
+// What the journal is told of the bell of a done turned back, by the
+// `turn` it is (turnOf).
+const TURN_RINGS = { first: "its first turning back, so it rings once",
+    again: "turned back before, so it rings nothing",
+    unread: "when it was first turned back can't be read, so it rings nothing" };
+
 // What the journal is told as a to-do comes back, the `which` of the
-// four it is and whether it rings; none does that is found the `first`
+// five it is and whether it rings; none does that is found the `first`
 // time ever. One that was back already, and is back otherwise now,
 // `still` waits: it is no return to count.
 function backLine(name, item, told) {
     const back = item.back;
     const rings = { a: "a new ask, so it rings once", b: "silent",
         c: "its time has come, so it rings once",
-        d: "its time has come, so it rings once" }[told.which];
+        d: "its time has come, so it rings once", e: TURN_RINGS[told.turn] }[told.which];
     const bell = told.first && told.which !== "b" ? "found at the update, so not rung" : rings;
     const waits = told.still ? "still waits" : "waits again";
     if (back.anew) {
         return `${name} ${waits}, raised anew since the person's ${wordSaid(back.how)} was`
             + ` given on it (${told.which}), ${bell}`;
+    }
+    // Its session turned his done back: how often, and never that
+    // session's why, which is its own words. One told by its changed
+    // ask says that ask.
+    if ((back.turned ?? null) !== null && (told.which === "e" || back.changed.length === 0)) {
+        const often = back.turned.times > 1 ? `, ${back.turned.times} times` : "";
+        return `${name} ${waits}, the person's done turned back by its session${often}`
+            + ` (${told.which}), ${bell}`;
     }
     const asks = back.changed.length === 0 ? "what it asked then can't be read"
         : back.changed.map(one => ASKED[one] ?? one).join(", ");
@@ -220,12 +291,13 @@ function backLine(name, item, told) {
 }
 
 // The word a return is back under, read out of what tells it apart
-// (`token`): which word, when he gave it, and the raising it is of;
-// null where that can't be read.
+// (`token`): which word, when he gave it, the raising it is of and the
+// turning back it was told with, undefined for none; null where that
+// can't be read.
 function under(kept) {
     try {
-        const [how, at, raised] = JSON.parse(kept.token);
-        return { how, at, raised };
+        const [how, at, raised, , , turned] = JSON.parse(kept.token);
+        return { how, at, raised, turned };
     } catch (_unread) {
         return null;
     }
@@ -291,8 +363,14 @@ function tended(memory, heard, now) {
     const { rows, held, whole } = heard;
     const wordOf = (id, far) => (far ? heard.words?.afar : heard.words?.home)?.[id];
     const first = typeof memory?.since !== "number";
-    const was = { back: memory?.back ?? {}, same: memory?.same ?? {} };
+    // What a shell from before this bell kept holds no count of
+    // turnings, which every one with it keeps from its first.
+    const older = !first && memory.turns === undefined;
+    const was = { back: memory?.back ?? {}, same: memory?.same ?? {},
+        turned: memory?.turned ?? {}, turns: memory?.turns ?? NO_TURNS };
     const next = { since: first ? now : memory.since, back: {}, same: {} };
+    let turned = was.turned;
+    let turns = was.turns;
     const unread = one => !(one.far ? whole.afar : whole.home);
     const lines = [];
     const drawn = {};
@@ -306,24 +384,51 @@ function tended(memory, heard, now) {
             next.back[row.id] = before;
             continue;
         }
-        const which = letter(row.item, now);
+        const mark = row.item.back.turned ?? null;
+        // Drawn back by a shell that told no turning apart, it was
+        // said then, in silence: the update that brings this bell
+        // rings for none that stood before it.
+        if (older && mark !== null && before?.token === JSON.stringify(plainToken(row.item))) {
+            next.back[row.id] = Object.assign({}, before, { token: token(row.item) });
+            turned = mark.at === null ? turned : turnKept(turned, row.id, mark.at);
+            continue;
+        }
+        const kept = before === undefined ? null : under(before);
         // Back under another word of his than before, he answered the
         // return remembered, and this is one more.
-        const answered = before !== undefined && under(before)?.at !== row.item.back.at;
+        const answered = before !== undefined && kept?.at !== row.item.back.at;
         // Raised anew once more under the same word, the raising
         // remembered is over and this is one more.
         const raisedAgain = before !== undefined && !answered && row.item.back.anew
-            && under(before)?.raised !== (row.item.raisedAt ?? null);
+            && kept?.raised !== (row.item.raisedAt ?? null);
         if (answered) {
             lines.push(leftLine(before, "until the person answered it", now));
         } else if (raisedAgain) {
             lines.push(leftLine(before, "until it was raised anew", now));
         }
         const still = before !== undefined && !answered && !raisedAgain;
+        // A turning is news where this return wasn't remembered with
+        // it. It is the return's kind where it is a first one, or
+        // where the ask is owed no bell of its own; else the ask is,
+        // and the turning is counted beside it.
+        const turn = mark !== null && (!still || kept?.turned !== mark.at)
+            ? turnOf(turned, row.id, mark) : null;
+        const plain = letter(row.item, now);
+        const which = turn !== null && (turn === "first" || plain === "b") ? "e" : plain;
+        const owed = !first && (which === "e" ? turn === "first" : which !== "b");
         next.back[row.id] = { token: token(row.item), letter: which,
             at: still && before.letter === "b" && which === "b" ? before.at : now,
-            name: row.name, far: row.far, owed: !first && which !== "b" };
-        lines.push(backLine(row.name, row.item, { which, first, still }));
+            name: row.name, far: row.far, owed };
+        lines.push(backLine(row.name, row.item, { which, first, still, turn }));
+        if (turn !== null) {
+            turned = mark.at === null ? turned : turnKept(turned, row.id, mark.at);
+            // One bell stands for both where the ask, changed and its
+            // time come, wasn't remembered so already.
+            const rang = which === "e" && owed;
+            turns = turnCounted(turns, turn, rang,
+                rang && plain === "d" && !(still && before.letter === "d"));
+            lines.push(turnsLine(turns));
+        }
     }
     for (const id of Object.keys(was.back).filter(one => next.back[one] === undefined)) {
         const before = was.back[id];
@@ -350,8 +455,19 @@ function tended(memory, heard, now) {
             next.same[id] = was.same[id];
         }
     }
-    const same = !first && alike(next.back, was.back) && alike(next.same, was.same);
+    // The count is kept from the first, which says a shell with this
+    // bell wrote it; the first turnings only once there is one.
+    Object.assign(next, Object.keys(turned).length > 0 ? { turned, turns } : { turns });
+    const same = !first && !older && alike(next.back, was.back) && alike(next.same, was.same)
+        && turned === was.turned && turns === was.turns;
     return { memory: same ? memory : next, lines };
+}
+
+// What the journal is told as the bell owed a return raised anew is let
+// go: its session's own ask to him was the one notice of that raising.
+function unrungLine(name) {
+    return `${name}, back (a), rings nothing after all: that session's ask, which the`
+        + " person has had, was that raising's one notice";
 }
 
 // Whether a bell is owed the to-do `id` for the return `item` is.

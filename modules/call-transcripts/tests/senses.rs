@@ -196,15 +196,15 @@ fn each_wanted_unit_is_said_from_the_daemons_calls_and_no_word_of_one() {
         lines(&output),
         [
             json!({"unit": "calls/desk/calls", "fields": {
-                "underway": 1, "latest": "1797422400.000",
+                "underway": 1, "latest": "1797422400.000", "sort": "meet",
                 "ended": "2026-12-16T12:30:00Z", "summed": "1797422400.000",
             }}),
             json!({"unit": "calls/desk/calls/1797422400.000", "fields": {
-                "state": "summed", "starts": "2026-12-16T12:00:00Z",
+                "state": "summed", "sort": "meet", "starts": "2026-12-16T12:00:00Z",
                 "ends": "2026-12-16T12:30:00Z",
             }}),
             json!({"unit": "calls/desk/calls/1797426000.000", "fields": {
-                "state": "on", "starts": "2026-12-16T13:00:00Z",
+                "state": "on", "sort": "meet", "starts": "2026-12-16T13:00:00Z",
             }}),
             json!({"unit": "calls/desk/calls/1.000", "fields": {"state": "gone"}}),
         ]

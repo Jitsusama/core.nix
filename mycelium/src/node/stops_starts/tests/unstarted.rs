@@ -12,6 +12,7 @@ use tokio::time::Instant;
 
 use super::acts::{line, may, osprey, skiff_beside_osprey};
 use super::empties::looks;
+use super::needs::{at_once, lists};
 use super::read;
 use super::starts::stopped_since;
 use crate::balance::{Act, Load, Verdict};
@@ -311,5 +312,139 @@ async fn a_machine_kept_up_for_another_reason_says_nothing_of_a_start() {
             {"machine": "osprey", "sessions": 0, "why": "stopped", "start": "due"},
             {"machine": "skiff", "sessions": 0, "why": "own"},
         ])
+    );
+}
+
+// A listing that takes no machine up would have had the node start
+// every stopped machine it may for nothing: of twenty-four listed,
+// three it started that no list names are all that may stand so,
+// and a start they hold back says so in the look's line.
+#[test]
+fn a_start_the_unlisted_hold_back_says_so() {
+    let mut hands = Hands::default();
+    hands.starting.lists = Some(8);
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack = Some(Box::new(at_once(6, 24)));
+    let need = &mut hands.starting.need;
+    assert_eq!(need.read(short.pack.as_deref()), 0, "one reading alone");
+    assert_eq!(need.read(short.pack.as_deref()), 6, "two together");
+    let began = Instant::now();
+    let starts = |machine: &str| {
+        let asks = &hands.starting.asks;
+        assert!(asks.begin(machine, began), "{machine} is asked");
+        asks.for_lists(machine);
+        asks.end(machine, began, true);
+    };
+    let stops = line(true, Act::Stop, Some("gull"));
+    let order = names(&["osprey", "heron", "wren"]);
+    let says = |others: &[crate::facts::Machine]| -> Vec<_> {
+        let held = Held::of(&short, &hands, others, began + SETTLES_WITHIN);
+        (order.iter())
+            .map(|machine| held.holds(machine, &stops, &order))
+            .collect()
+    };
+    starts("kestrel");
+    starts("tern");
+    assert_eq!(
+        says(&[]),
+        vec![
+            (Start::Due, None),
+            (Start::Another, Some("osprey".to_owned())),
+            (Start::Another, Some("osprey".to_owned())),
+        ],
+        "six wanted and two unlisted of twenty-four: one more may stand so"
+    );
+    starts("plover");
+    assert_eq!(
+        says(&[]),
+        vec![(Start::Unlisted, None); 3],
+        "three unlisted: none more, ten minutes on and for an hour"
+    );
+    assert_eq!(
+        says(&[lists(&["kestrel", "plover", "tern"])]),
+        vec![(Start::Due, None); 3],
+        "a list names the three: three more may stand unlisted"
+    );
+    assert_eq!(
+        serde_json::to_value(Start::Unlisted).ok(),
+        Some(json!("unlisted")),
+        "as the look's line words it"
+    );
+}
+
+// A machine started for the lists that a look stopped again, no
+// list having named it, is the mark of a listing that takes no
+// machine up. Let go as it stops, it would make way for the next
+// start, and the node would hold a tenth of those listed up idle
+// for as long as the word stayed short: it is held its hour.
+#[test]
+fn a_machine_started_for_the_lists_and_stopped_again_is_held_its_hour() {
+    let mut hands = Hands::default();
+    hands.starting.lists = Some(8);
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack = Some(Box::new(at_once(6, 4)));
+    let need = &mut hands.starting.need;
+    assert_eq!(need.read(short.pack.as_deref()), 0, "one reading alone");
+    assert_eq!(need.read(short.pack.as_deref()), 6, "two together");
+    let began = Instant::now();
+    let asks = &hands.starting.asks;
+    assert!(asks.begin("kestrel", began), "kestrel is asked");
+    asks.for_lists("kestrel");
+    asks.end("kestrel", began, true);
+    let mut stopped = osprey(Some(0), 0, 0);
+    "kestrel".clone_into(&mut stopped.name);
+    stopped.state = crate::facts::Readiness::Stopped;
+    let held = Held::of(&short, &hands, &[stopped], began + SETTLES_WITHIN);
+    let stops = line(true, Act::Stop, Some("gull"));
+    assert_eq!(
+        held.holds("osprey", &stops, &names(&["osprey"])),
+        (Start::Unlisted, None),
+        "of four listed one may stand unlisted, and kestrel, stopped again, is that one still"
+    );
+}
+
+// Root's file says how many machines may stand started for the
+// lists at a time, the brake inside that: one started for them
+// counts until it reads stopped again, listed or not, and a start
+// that most holds back says so in the look's line.
+#[test]
+fn a_start_roots_most_for_the_lists_holds_back_says_so() {
+    let mut hands = Hands::default();
+    hands.starting.lists = Some(2);
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack = Some(Box::new(at_once(6, 40)));
+    let need = &mut hands.starting.need;
+    assert_eq!(need.read(short.pack.as_deref()), 0, "one reading alone");
+    assert_eq!(need.read(short.pack.as_deref()), 6, "two together");
+    let began = Instant::now();
+    for machine in ["kestrel", "tern"] {
+        let asks = &hands.starting.asks;
+        assert!(asks.begin(machine, began), "{machine} is asked");
+        asks.for_lists(machine);
+        asks.end(machine, began, true);
+    }
+    let stops = line(true, Act::Stop, Some("gull"));
+    let says = |others: &[crate::facts::Machine]| {
+        let held = Held::of(&short, &hands, others, began + SETTLES_WITHIN);
+        held.holds("osprey", &stops, &names(&["osprey"]))
+    };
+    let listed = lists(&["kestrel", "tern"]);
+    assert_eq!(
+        says(std::slice::from_ref(&listed)),
+        (Start::ListsMost, None),
+        "the two root lets stand are up, each named by a list: none more"
+    );
+    let mut stopped = osprey(Some(0), 0, 0);
+    "tern".clone_into(&mut stopped.name);
+    stopped.state = crate::facts::Readiness::Stopped;
+    assert_eq!(
+        says(&[listed, stopped]),
+        (Start::Due, None),
+        "tern reads stopped again: one more may stand"
+    );
+    assert_eq!(
+        serde_json::to_value(Start::ListsMost).ok(),
+        Some(json!("lists-most")),
+        "as the look's line words it"
     );
 }

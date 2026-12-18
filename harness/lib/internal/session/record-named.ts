@@ -241,8 +241,10 @@ export interface RecordNamer {
 	/**
 	 * Its runtime ended, for a quit or for a runtime with a namer of
 	 * its own, as a reload, a resume or a fork makes one: what is still
-	 * being asked here names nothing. Only the ask under way is let go,
-	 * so a pi that stays after all is asked of at its next run's end.
+	 * being asked here names nothing. The ask under way is let go, and
+	 * one waiting behind it with it, since both were asked of the
+	 * runtime that ended; a pi that stays after all is asked of at its
+	 * next run's end.
 	 */
 	left(): void;
 	/** What its hold was named was taken back, and it stays. */
@@ -415,6 +417,9 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		ended: ask,
 		left() {
 			ends += 1;
+			// One waiting behind the ask under way was asked of the runtime
+			// that ended too.
+			again = false;
 		},
 		takenBack(session) {
 			if (pi?.session !== session) return;
