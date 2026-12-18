@@ -34,6 +34,7 @@ pub(crate) mod misread;
 mod own_node;
 mod reached;
 mod runs_beside;
+mod runs_listed;
 mod sources;
 mod stopped;
 mod stops_and_starts;
@@ -53,6 +54,7 @@ pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
 pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
+pub use runs_listed::RunsListed;
 pub use sources::Sources;
 #[cfg(test)]
 pub(crate) use sources::find_at;
@@ -687,6 +689,14 @@ pub struct Machine {
         deserialize_with = "unplaced::heard"
     )]
     pub unplaced: Option<Box<Unplaced>>,
+    /// The machines its placer lists to place runs on and the one
+    /// it lets go, as the placer's file says them ([`RunsListed`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "runs_listed::heard"
+    )]
+    pub runs_listed: Option<Box<RunsListed>>,
     /// Whether its node's build reads a hypha's id under `HYPH`
     /// ([`TakesHyph`]): its node's word alone, none once put back.
     #[serde(
@@ -1194,6 +1204,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         unplaced: Unplaced::read(sources, now),
+        runs_listed: RunsListed::read(sources, now),
         takes_hyph: sources.takes_hyph,
         misread: Vec::new(),
     }
@@ -1935,8 +1946,9 @@ mod tests {
     // That its node stops and starts machines, and which node acts.
     mod judges_which_node_acts;
     mod says_it_stops_and_starts;
-    // The runs its placer holds, sent to no door yet, and those its
-    // node turned away.
+    // The machines its placer lists, the runs that placer holds,
+    // sent to no door yet, and those its node turned away.
+    mod says_the_runs_listed;
     mod says_what_it_holds_unplaced;
     mod says_what_waited;
 
