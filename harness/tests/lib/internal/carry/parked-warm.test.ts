@@ -62,13 +62,13 @@ function landing() {
 	const top = folder(made, "warm");
 	const handover = join(top, "handover");
 	mkdirSync(handover);
-	const asked: string[] = [];
+	const asked: (string | null)[] = [];
 	return {
 		handover,
 		warming: join(top, "state", "warming"),
 		pending: join(top, "state", "warming-pending"),
 		now: NOW,
-		looks: (drawsOn: string) => {
+		looks: (drawsOn: string | null) => {
 			asked.push(drawsOn);
 			return drawsOn === "team-budget";
 		},
@@ -172,8 +172,45 @@ describe("a parked session's cache carry, laid where it lands", () => {
 
 	// A machine's default budget has no name another machine can hold
 	// its own against: two defaults are one budget only between two
-	// worker machines of one maker, which no word of the node's yet
-	// tells a landing, so a default is never taken for the one here.
+	// worker machines of one maker, which only this machine's node can
+	// say, so a default is never taken for the one here on a pack's word.
+	it("lays a carry that names its machine's default where its node says the two are one maker's, and one here looks", () => {
+		const at = landing();
+		writeFileSync(join(at.handover, WARM), asItLay(carry({ drawsOn: null })));
+
+		const laid = layWarm({
+			...at,
+			looks: (drawsOn) => drawsOn === null,
+			leftBeside: true,
+			session: SESSION,
+			parked: { warm },
+		});
+
+		expect(laid).toEqual({ kind: "laid", carry: true, warms: 0 });
+		expect(readWarmingCarry(at.warming, SESSION)?.drawsOn).toBeNull();
+	});
+
+	it("lays no carry that names its machine's default where none here draws on this machine's", () => {
+		const at = landing();
+		writeFileSync(join(at.handover, WARM), asItLay(carry({ drawsOn: null })));
+
+		const laid = layWarm({
+			...at,
+			leftBeside: true,
+			session: SESSION,
+			parked: { warm },
+		});
+
+		expect(laid).toEqual({
+			kind: "laid",
+			carry: false,
+			unwarmed: "none here draws on it",
+			warms: 0,
+		});
+		expect(at.asked, "the default was asked of, by no name").toEqual([null]);
+		expect(readWarmingCarry(at.warming, SESSION)).toBeNull();
+	});
+
 	it.each<[string, Partial<WarmingCarry>, string]>([
 		[
 			"the default of the machine it left",

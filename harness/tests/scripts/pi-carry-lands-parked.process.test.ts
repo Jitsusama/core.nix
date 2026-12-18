@@ -78,12 +78,17 @@ const warmingOf = (home: string): string =>
 const BUDGET = "team-budget";
 
 /**
- * Where the live sessions of a machine that draw on {@link BUDGET} say
- * they look for parked neighbours to warm (lib/internal/cache/
- * neighbours.ts).
+ * Where the live sessions of a machine that draw on `drawsOn`, its
+ * default where that is null, say they look for parked neighbours to
+ * warm (lib/internal/cache/neighbours.ts).
  */
-const lookersOf = (home: string): string =>
-	join(stateOf(home), "compaction-workflow", "warming-neighbours", BUDGET);
+const lookersOf = (home: string, drawsOn: string | null = BUDGET): string =>
+	join(
+		stateOf(home),
+		"compaction-workflow",
+		"warming-neighbours",
+		drawsOn ?? "_default",
+	);
 
 /** The cache carry the session left with, warmed twice while it was parked. */
 const CARRY: WarmingCarry = {
@@ -101,13 +106,14 @@ const CARRY: WarmingCarry = {
 /**
  * A session packed where it lay parked on the machine it leaves, its
  * log keeping the presence it last said there and its cache carry
- * beside it; and the machine it arrives on, where a live session draws
- * on the same budget and looks, with a stand-in `pi` first
+ * beside it, drawing on `drawsOn`; and the machine it arrives on,
+ * where a live session draws on the budget of that name, or on that
+ * machine's default, and looks, with a stand-in `pi` first
  * on its path that writes the words it was started with, the folder
  * it was started in, what `PI_SANDBOX` it was given and the hypha it
  * was told to load, and ends {@link PI_ENDED}.
  */
-async function packedParked() {
+async function packedParked(drawsOn: string | null = BUDGET) {
 	const { cache, from, to } = await leavingAndArriving(made, QUEST, SESSION);
 	const tree = join(from.home, "src", "app");
 	const log = join(from.home, ".pi", "agent", "sessions", "--src-app--", LOG);
@@ -146,7 +152,7 @@ async function packedParked() {
 		},
 		parkOf(from.home),
 	);
-	writeWarmingCarry(warmingOf(from.home), CARRY);
+	writeWarmingCarry(warmingOf(from.home), { ...CARRY, drawsOn });
 	const packed = await piCarry(
 		from.env,
 		QUEST,
@@ -165,8 +171,9 @@ async function packedParked() {
 		`#!/bin/sh\nprintf '%s\\n' "$@" > "${started}"\nprintf '%s\\n' "$(pwd -P)" "\${PI_SANDBOX-unset}" "\${QUEST_WORKFLOW_AUTOLOAD_ID-unset}" > "${started}-in"\nexit ${PI_ENDED}\n`,
 	);
 	chmodSync(join(bin, "pi"), 0o755);
-	mkdirSync(lookersOf(to.home), { recursive: true });
-	writeFileSync(join(lookersOf(to.home), "01a19111-a-live-neighbour"), "");
+	const lookers = lookersOf(to.home, drawsOn);
+	mkdirSync(lookers, { recursive: true });
+	writeFileSync(join(lookers, "01a19111-a-live-neighbour"), "");
 	const env = { ...to.env, PATH: `${bin}:${to.env.PATH}` };
 	/** The words the stand-in pi was started with, or nothing where it never was. */
 	const piStartedWith = (): string[] | undefined =>
@@ -259,14 +266,23 @@ const HELD = {
 	},
 };
 
-/** A node that takes each ask of a landing but those `refusing` names. */
+/**
+ * A node that takes each ask of a landing but those `refusing` names,
+ * saying `more` of the hold with what it was started with.
+ */
 const nodeTaking =
-	(refusing: Record<string, string> = {}): Answer =>
+	(
+		refusing: Record<string, string> = {},
+		more: Record<string, unknown> = {},
+	): Answer =>
 	(asked) => {
 		const [ask = ""] = Object.keys(asked);
 		const refused = refusing[ask];
 		if (refused !== undefined) return [JSON.stringify({ Err: refused })];
-		if (ask === "HeldOwn") return [JSON.stringify(HELD)];
+		if (ask === "HeldOwn") {
+			const held = { ...HELD.Ok.HeldOwn, ...more };
+			return [JSON.stringify({ Ok: { HeldOwn: held } })];
+		}
 		if (ask === "Presence") return ['{"Ok":"Present"}'];
 		if (ask === "AgainOwn") return ['{"Ok":{"Named":{"held":"hold-7"}}}'];
 		if (ask === "UnnameOwn") return ['{"Ok":{"Unnamed":{"held":"hold-7"}}}'];
@@ -389,6 +405,41 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 			parked: true,
 			carry: false,
 			warm: "none here draws on it",
+		});
+		expect(readWarmingCarry(warmingOf(one.home), SESSION)).toBeNull();
+	});
+
+	// Two machines' defaults are one budget only between two worker
+	// machines of one maker, which the landing takes from its node alone.
+	it("lays a carry drawn on its machine's default where its node says the machine it left is a worker beside this one", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await packedParked(null);
+		await node(nodeTaking({}, { left_beside: true }));
+
+		const ran = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
+
+		expect(ran.code, ran.stderr).toBe(PARKED_EXIT);
+		expect(ran.lines.at(-1)).toMatchObject({ parked: true, carry: true });
+		expect(
+			readWarmingCarry(warmingOf(one.home), SESSION)?.drawsOn,
+			"a neighbour on this machine's default warms it on",
+		).toBeNull();
+	});
+
+	it("lays no carry drawn on its machine's default where its node doesn't say so, whatever looks here", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await packedParked(null);
+		await node(nodeTaking());
+
+		const ran = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
+
+		expect(ran.code, ran.stderr).toBe(PARKED_EXIT);
+		expect(ran.lines.at(-1)).toMatchObject({
+			parked: true,
+			carry: false,
+			warm: "not one maker's rooms",
 		});
 		expect(readWarmingCarry(warmingOf(one.home), SESSION)).toBeNull();
 	});

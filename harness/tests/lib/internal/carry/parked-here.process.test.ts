@@ -122,7 +122,7 @@ describe("a parked arrival that doesn't park", () => {
 		expect(one.said).toEqual([line]);
 		expect(
 			JSON.parse(readFileSync(landedRecordOf(one.scratch, SESSION), "utf8")),
-		).toEqual({ at: expect.any(String), from: "osprey", ...line });
+		).toEqual({ at: expect.any(String), ...line });
 	});
 
 	it("starts it in the folder it arrived in, told its hypha, under the fence it left under", async () => {

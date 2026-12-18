@@ -37,6 +37,35 @@ describe("what a parked landing asks of its node", () => {
 	useStandInNode();
 	const socket = () => join(dir, "worker.sock");
 
+	// Its node alone knows which machine a hold's arrival left and who
+	// made the two: it says so by one key, only where it is so.
+	it("reads that the machine its hold left is a worker beside this one only where its node says true", async () => {
+		const held = (more: Record<string, unknown>) =>
+			JSON.stringify({
+				Ok: { HeldOwn: { id: "hold-7", command: ["pi-carry"], ...more } },
+			});
+		const answers = [
+			held({ left_beside: true }),
+			held({}),
+			held({ left_beside: false }),
+			held({ left_beside: "true" }),
+		];
+		await node(() => [answers.shift() ?? '{"Err":"asked too often"}']);
+		const asks = nodeAsksAt(socket());
+
+		expect(await asks.held()).toEqual({
+			ok: true,
+			command: ["pi-carry"],
+			leftBeside: true,
+		});
+		for (const what of ["left out", "false", "a word"]) {
+			expect(await asks.held(), what).toEqual({
+				ok: true,
+				command: ["pi-carry"],
+			});
+		}
+	});
+
 	it("says the session's presence and leaves that connection open", async () => {
 		const heard = await node((asked) =>
 			"Presence" in asked ? ['{"Ok":"Present"}'] : [],

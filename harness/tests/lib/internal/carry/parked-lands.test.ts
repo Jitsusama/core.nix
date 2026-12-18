@@ -88,6 +88,7 @@ function landing(goes: Goes = {}) {
 	const named: (readonly string[])[] = [];
 	const parkedUntil: (string | undefined)[] = [];
 	const said: unknown[] = [];
+	const besides: boolean[] = [];
 	let at = NOW;
 	const warms = [...(goes.warm ?? [])];
 	const given: ParkedLanding = {
@@ -102,8 +103,9 @@ function landing(goes: Goes = {}) {
 		copyHere: goes.copyHere ?? false,
 		cwd: "/home/tern/work",
 		log: "log" in goes ? goes.log : LOG,
-		warm: () => {
+		warm: (_parked, leftBeside) => {
 			did.push("warm");
+			besides.push(leftBeside);
 			return warms.shift() ?? { kind: "laid", carry: true, warms: 2 };
 		},
 		wakeStrays: (log) =>
@@ -165,7 +167,7 @@ function landing(goes: Goes = {}) {
 			},
 		},
 	};
-	return { given, did, markers, named, parkedUntil, said };
+	return { given, did, markers, named, parkedUntil, said, besides };
 }
 
 /** The step a landing was refused at and why, or that it parked. */
@@ -184,8 +186,8 @@ describe("a session that left at rest, landing parked", () => {
 			one.did,
 			"nothing takes a hold's park back, so it is asked last",
 		).toEqual([
-			"warm",
 			"held",
+			"warm",
 			"read presence in its log",
 			"presence",
 			"name",
@@ -349,6 +351,7 @@ describe("a parked landing refused before anything is asked of its node", () => 
 			"names no worker socket",
 		],
 	])("lands awake on %s", async (_what, goes, step, why) => {
+		const reads = ["held", "warm"];
 		const one = landing(goes);
 
 		const landed = await landParked(one.given);
@@ -358,9 +361,37 @@ describe("a parked landing refused before anything is asked of its node", () => 
 			why: expect.stringContaining(why),
 		});
 		expect(
-			one.did.filter((did) => did !== "warm"),
-			"its node is asked nothing, and nothing is written or taken back",
+			one.did.filter((did) => !reads.includes(did)),
+			"its node is asked for nothing it writes, and nothing is written or taken back",
 		).toEqual([]);
+	});
+
+	// Two machines' defaults are one budget only between two worker
+	// machines of one maker, and the node alone says so: on its answer
+	// of the hold, read once and ahead of the carry that needs it.
+	it.each<[string, Goes, boolean]>([
+		[
+			"says the machine it left is a worker beside this one",
+			{ held: { ok: true, command: ARRIVAL, leftBeside: true } },
+			true,
+		],
+		["says nothing of the machine it left", {}, false],
+		[
+			"doesn't say what its hold was started with",
+			{ held: { ok: false, why: "this hold was not started by this node" } },
+			false,
+		],
+		["isn't there to ask", { noNode: true }, false],
+	])("lays its carry knowing its node %s", async (_what, goes, beside) => {
+		const one = landing(goes);
+
+		await landParked(one.given);
+
+		expect(one.besides).toEqual([beside]);
+		expect(
+			one.did.filter((did) => did === "held").length,
+			"its node is asked of its hold once at most",
+		).toBeLessThan(2);
 	});
 
 	it("lays no cache carry for an arrival that didn't come whole, or beside a copy", async () => {
@@ -380,7 +411,7 @@ describe("a parked landing refused before anything is asked of its node", () => 
 		const landed = await landParked(one.given);
 
 		expect(landed).toMatchObject({ parked: true });
-		expect(one.did.slice(0, 5)).toEqual([
+		expect(one.did.slice(1, 6)).toEqual([
 			"warm",
 			`sleep ${WARM_LOOKS_EVERY_MS}`,
 			"warm",
@@ -464,7 +495,7 @@ describe("a parked landing refused by its node, or as it writes", () => {
 				step: "hold",
 			});
 			expect(one.did, "no presence is said for it, and nothing parked").toEqual(
-				["warm", "held"],
+				["held", "warm"],
 			);
 		}
 	});
@@ -478,7 +509,7 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			step: "presence",
 			why: expect.stringContaining("keeps no presence it last said on osprey"),
 		});
-		expect(one.did).toEqual(["warm", "held", "read presence in its log"]);
+		expect(one.did).toEqual(["held", "warm", "read presence in its log"]);
 	});
 
 	it("lands awake where its node refuses its presence, with nothing to take back", async () => {
