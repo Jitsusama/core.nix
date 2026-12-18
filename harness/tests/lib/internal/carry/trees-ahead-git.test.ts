@@ -136,6 +136,66 @@ describe("what runs through the git a tree is cut ahead by", () => {
 		]);
 	}, 60_000);
 
+	// The fetch carries the machine's login, and only programs are put aside.
+	it("runs no fetch in a repository whose own settings say where one goes or what it trusts, and every other git there", async () => {
+		const leading = [
+			["http.proxy", "http://127.0.0.1:9"],
+			["http.sslVerify", "false"],
+			["url.https://example.org/.insteadOf", "https://example.com/"],
+			["remote.origin.proxy", "http://127.0.0.1:9"],
+		] as const;
+		for (const [key, value] of leading) {
+			const origin = await bareOrigin(made);
+			const { checkout } = await arrivingHome(origin);
+			await git(checkout, "config", key, value);
+			const run: string[] = [];
+			const through = noProgramOfTheirs(async (_, args) => {
+				run.push(args.at(-1) ?? "");
+				return { code: 0, stdout: "", stderr: "" };
+			});
+
+			const fetched = await through.exec("git", [
+				"-C",
+				checkout,
+				"-c",
+				"http.lowSpeedLimit=1",
+				"fetch",
+				"-q",
+				"--",
+				"origin",
+				"main",
+			]);
+			await through.exec("git", ["-C", checkout, "status"]);
+
+			// As git lists it: its section and its name in small letters.
+			const named = key.toLowerCase();
+			expect(fetched.code, `the fetch under ${key}`).toBe(1);
+			expect(fetched.stderr.toLowerCase(), `why, under ${key}`).toContain(
+				`say where a fetch goes or what it trusts (${named})`,
+			);
+			expect(through.kept(), `what it kept under ${key}`).toBe(fetched.stderr);
+			expect(run, `what ran under ${key}`).toEqual(["status"]);
+		}
+	}, 120_000);
+
+	it("runs a fetch where only the machine's settings lead one", async () => {
+		const origin = await bareOrigin(made);
+		const { home, checkout } = await arrivingHome(origin);
+		const machines = join(home, "machine.gitconfig");
+		writeFileSync(machines, "[http]\n\tproxy = http://127.0.0.1:9\n");
+		vi.stubEnv("GIT_CONFIG_GLOBAL", machines);
+		const run: string[] = [];
+		const through = noProgramOfTheirs(async (_, args) => {
+			run.push(args.at(-1) ?? "");
+			return { code: 0, stdout: "", stderr: "" };
+		});
+
+		await through.exec("git", ["-C", checkout, "fetch"]);
+
+		expect(run).toEqual(["fetch"]);
+		expect(through.kept()).toBeUndefined();
+	}, 60_000);
+
 	it("keeps the helper the machine names in the Nix store, which gives a fetch its login, and no other named by a whole path", async () => {
 		const origin = await bareOrigin(made);
 		const { home, checkout } = await arrivingHome(origin);
