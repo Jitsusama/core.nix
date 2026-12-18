@@ -4,7 +4,8 @@
 # runs the same process on, and a frozen program ends with its hold however
 # the hold ends, its holder killed first included. The holder's own cases
 # choose what to do over a stand-in; only a running system has a user
-# manager that delegates a scope to the holder, a control group to freeze
+# manager that delegates a scope to the holder and says so when the holder
+# asks it, which the manager of an account marks nowhere, a control group to freeze
 # and a kernel to stop the processes in it, which is why this is a VM test.
 # No node runs: the test says to the holder's socket the frame its node
 # would. The tests are frozen-hold-vm-test.py, which pytest runs inside the
@@ -23,8 +24,6 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     };
     environment.systemPackages = [
       self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default
-      # getfattr, to read the mark a manager leaves on a scope it delegates.
-      pkgs.attr
       pkgs.jq
       pkgs.socat
     ];

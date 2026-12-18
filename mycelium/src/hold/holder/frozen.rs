@@ -22,9 +22,9 @@
 //! is what was to start as it froze ([`Freezing::thawed`]).
 //!
 //! A holder freezes only in a scope of its own that its service
-//! manager delegated to it, and says so in its record's `honours`
-//! ([`FREEZE`]): moving processes below a scope that isn't delegated
-//! is a write the manager may undo. No process ever runs in the
+//! manager says it delegated to it ([`super::delegated`]), and says so
+//! in its record's `honours` ([`FREEZE`]): moving processes below a
+//! scope that isn't delegated is a write the manager may undo. No process ever runs in the
 //! control group below: it is frozen while empty, then filled, and
 //! emptied to thaw.
 
@@ -380,7 +380,7 @@ fn freezer(record: &Path, id: &str) -> Option<Arc<dyn Freezer>> {
         return Some(stood);
     }
     let _ = record;
-    scope::own(id)
+    scope::own(id).filter(|_| super::delegated::by_its_manager(id))
 }
 
 /// What a hold's record says of freezing.
@@ -524,6 +524,7 @@ mod scope {
     //! A hold's scope as the kernel shows it: the control group its
     //! holder runs in, and the one below it that holds what is frozen.
 
+    use super::super::delegated::named;
     use super::{
         Arc, CHILD, Duration, Freezer, Instant, Path, PathBuf, SystemTime, WITHIN, fs, io,
     };
@@ -551,21 +552,12 @@ mod scope {
         below.then(|| Path::new(MOUNTED).join(group))
     }
 
-    /// The name of the scope a service manager runs the hold `id` in.
-    fn named(id: &str) -> String {
-        format!("mycelium-pi-{id}.scope")
-    }
-
     /// The freezer of this process, the holder of `id`: none where it
-    /// runs in no scope of that hold's own, or one its service manager
-    /// didn't delegate, which the manager marks on the group.
+    /// runs in no scope of that hold's own.
     pub(super) fn own(id: &str) -> Option<Arc<dyn Freezer>> {
         let dir = group_of("self")?;
         let its_own = dir.file_name()? == named(id).as_str();
-        let mut said = [0_u8; 8];
-        let delegated = rustix::fs::getxattr(&dir, "user.delegate", &mut said[..])
-            .is_ok_and(|length| said.get(..length) == Some(b"1".as_slice()));
-        (its_own && delegated).then(|| Arc::new(Scope { dir }) as Arc<dyn Freezer>)
+        its_own.then(|| Arc::new(Scope { dir }) as Arc<dyn Freezer>)
     }
 
     /// The group below the scope of the hold `id` that the process

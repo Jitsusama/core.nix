@@ -32,6 +32,7 @@ use super::{
     Joined, PATIENCE, WINDOW, holding_sh, journal_under, journalled, listed_parked, socket,
 };
 
+use super::super::delegated;
 use super::super::frozen::{self, Freezer};
 
 /// The freeze's code as main holds it: none. The calls the cases
@@ -266,6 +267,56 @@ async fn a_holder_says_it_freezes_only_where_it_can() {
         refused.ends_with("so park instead"),
         "wanted: a refusal that ends on what to do in its place: {refused}"
     );
+}
+
+#[test]
+fn a_holds_own_scope_is_what_its_manager_is_asked_of() {
+    let asked = delegated::asks("76e07a39");
+    let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
+    // The unit's name as D-Bus names it: `-` is `_2d` and `.` is `_2e`.
+    let object = "/org/freedesktop/systemd1/unit/mycelium_2dpi_2d76e07a39_2escope";
+    assert_eq!(
+        asked.get(3..),
+        Some(
+            [
+                "get-property",
+                "org.freedesktop.systemd1",
+                object,
+                "org.freedesktop.systemd1.Scope",
+                "Delegate",
+            ]
+            .as_slice()
+        ),
+        "wanted: the scope of the hold's own asked whether it is delegated"
+    );
+    assert!(
+        asked.contains(&"--user"),
+        "wanted: the account's own manager asked, which makes the scope: {asked:?}"
+    );
+    assert!(
+        asked.contains(&"--timeout=2"),
+        "wanted: a manager that doesn't answer waited for no longer than two seconds: {asked:?}"
+    );
+}
+
+#[test]
+fn a_scope_is_delegated_only_where_its_manager_says_so() {
+    assert!(
+        delegated::says(br#"{"type":"b","data":true}"#),
+        "wanted: the manager's yes read as one"
+    );
+    for no in [
+        br#"{"type":"b","data":false}"#.as_slice(),
+        br#"{"type":"s","data":"true"}"#,
+        b"Failed to get property Delegate: Unknown object",
+        b"",
+    ] {
+        assert!(
+            !delegated::says(no),
+            "wanted: anything but the manager's yes read as a no: {}",
+            String::from_utf8_lossy(no)
+        );
+    }
 }
 
 #[tokio::test]

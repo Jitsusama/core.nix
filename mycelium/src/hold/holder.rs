@@ -7,6 +7,7 @@
 
 mod began;
 pub mod claimed;
+mod delegated;
 mod falls_back;
 pub mod frozen;
 mod proxy;

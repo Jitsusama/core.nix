@@ -105,10 +105,11 @@ def hold(machine: BaseMachine) -> Hold:
 
 def test_a_holder_in_a_delegated_scope_says_it_freezes(hold: Hold) -> None:
     """The record says the holder goes by a freeze, in a scope its manager handed it."""
+    unit = f"mycelium-pi-{hold.id}.scope"
+    said = own(hold.machine, f"systemctl --user show {unit} -p Delegate --value").strip()
+    assert said == "yes", f"the account's manager says the scope isn't delegated: {said!r}"
     record = hold.record()
     assert "freeze" in record.get("honours", []), f"the holder says no freeze: {record}"
-    marked = hold.machine.succeed(f"getfattr --only-values -n user.delegate {hold.group}")
-    assert marked.strip() == "1", f"the scope isn't delegated: {marked!r}"
 
 
 def test_a_program_not_marked_parked_runs_on(hold: Hold) -> None:

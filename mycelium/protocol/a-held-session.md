@@ -1544,18 +1544,20 @@ place of quitting, so its wake starts nothing. Its node asks its
 holder, by a frame on the holder's socket (tag 4, below), and only a
 holder whose record says `"freeze"` among its `honours`: one that
 runs in a scope of the hold's own, `mycelium-pi-<id>.scope`, which
-its service manager delegated to it, as the manager marks on the
-scope's control group (`user.delegate`). A holder anywhere else
+its service manager delegated to it, as the manager answers its
+holder when asked the scope's `Delegate` over D-Bus, two seconds at
+most. A holder anywhere else, or one whose manager doesn't say so,
 writes no such word and is never asked. The holder freezes only
 while its program runs and `<id>.parked` stands: it makes a control
 group named `frozen` below the scope, freezes that group while it is
 empty, moves every process of the scope but itself into it, and
 waits, two seconds at most, until the kernel says all of them are
-stopped (`frozen 1`). No process ever runs in that group. It then
-answers `Frozen` as the last line on the node's connection and closes
-it; where it froze nothing it leaves nothing stopped and answers why
-in a line that ends `park instead`, or `park first` where the mark
-didn't stand, and the program quits to park as it would have.
+stopped (`frozen 1`). No process ever runs in that group. Once they
+are, it answers `Frozen` as the last line on the node's connection
+and closes it; where it froze nothing it leaves nothing stopped and
+answers why in a line that ends `park instead`, or `park first` where
+the mark didn't stand, and the program quits to park as it would
+have.
 
 A frozen hold is a parked hold, to every reader. Its record says
 `parked` and no `pid`, its journal is told nothing, since no run has
@@ -1563,8 +1565,8 @@ ended, the mark is taken away as after any run, and everything that
 wakes a parked program wakes it. What differs is one key of the
 record, `frozen_pid`, and the holder's log, which says
 `hold <id> is parked with its program frozen where it stands`. At a
-wake the holder takes its turn as for any start, and then, in place
-of starting the command, moves the processes back into the scope,
+wake the holder takes its turn as for any start and, in place of
+starting the command, moves the processes back into the scope,
 where they run again, removes the `frozen` group, tells the program
 its size anew and says `hold <id>'s frozen program is thawed`. It
 thaws only where what the wake would start is what a wake would have

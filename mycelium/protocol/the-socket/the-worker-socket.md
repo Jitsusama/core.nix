@@ -864,7 +864,7 @@ the program and answers `{"Ok": "Frozen"}` only once it is frozen:
 the asker is stopped with the rest of its hold, so it reads the
 answer as it runs again, and any end of that read but a refusal says
 it was frozen and has thawed. An asker that gives up on the answer
-hangs up before it does anything else, and then quits to park: the
+hangs up before it does anything else, and quits to park after: the
 node ends a program it had frozen after its asker hung up, which it
 knows by the answer it can't write, so the hold is parked as that
 quit would have left it. The node keeps the presence that stood

@@ -19,11 +19,15 @@ The parts of `../holder.rs` kept apart from it:
   session, parking only where that fails too. A start that leaves
   it parked is said in the journal once, with the folder and the
   system's error.
+- `delegated.rs`: whether a hold's scope is one its service manager
+  delegated to its holder, asked of the account's manager over
+  D-Bus, which marks no such scope's control group as the system's
+  does; one that doesn't answer is read as a no.
 - `frozen.rs`: a parked program frozen where it stands in place of
   quit, and thawed at its wake: the frame its node asks it by and
   what the holder answers; the control group below the hold's own
   scope its processes stand stopped in, made only where the service
-  manager delegated that scope; the record's word that the holder
+  manager says it delegated that scope (`delegated.rs`); the record's word that the holder
   freezes and the key that names what is frozen; the wake that lets
   the same program run again, only where it would start what was to
   start as it froze; and each end of a frozen program, which leaves
