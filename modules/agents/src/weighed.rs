@@ -122,6 +122,45 @@ pub fn stand_alone(fields: &[String]) -> bool {
     any && all
 }
 
+/// Whether `fields`, those one answer of the sessions moved by, each
+/// say only what is told at a pace ([`paced`]) or whether a session
+/// works or listens ([`stands`]): an answer that brings no session,
+/// takes none away and moves none in or out of reach (turns.rs's
+/// `reach`). Nothing the weighing reads of every session reads one of
+/// those fields: who can be joined (joels.rs's `joined_still`), who
+/// is in reach (ride.rs's `reached_still`), which kept to reopen
+/// ended (shut.rs's `ended`) and what the sessions ask (sources.rs's
+/// `keep_wants`). So such an answer is taken in with none of them
+/// read again ([`Spared`]).
+#[must_use]
+pub fn lightly(fields: &[String]) -> bool {
+    fields.iter().all(|field| paced(field) || stands(field))
+}
+
+/// What the weighing spared reading of every session, for answers of
+/// theirs that moved none but by how it does ([`lightly`]), and owes
+/// yet. On the laptop at rest the sessions answered 50 times in a
+/// quiet minute, and the weighing, which read every session held for
+/// each of those at each answer, took 453 of the loop's 2000 ms
+/// (journal, 2026-12-18).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Spared {
+    /// Whether more was heard since the sessions were last read whole
+    /// than answers of theirs that moved them lightly: something
+    /// beside them that moved, a time come due, or the node's word
+    /// that it took an answer of his. The sessions' next answer is
+    /// then read whole, and what they ask kept, however it moved.
+    pub owed: bool,
+    /// Whether what the sessions ask was left unkept at a turn that
+    /// moved them lightly. It is kept before the next making of any
+    /// kind, so none serves an ask older than its turn.
+    pub behind: bool,
+    /// When the sessions last answered lightly, in milliseconds since
+    /// 1970: until then each in reach was heard so, which is stamped
+    /// before the next answer read whole is taken in.
+    pub reached_to: Option<i64>,
+}
+
 /// What is heard beside the sessions that brings no record but a row
 /// or one told at once (served.rs's `LIGHT`): which windows are open,
 /// on which workspaces and screens, and how the teams are shaped.

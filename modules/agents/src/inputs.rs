@@ -333,6 +333,9 @@ pub struct Inputs {
     /// they work or listen, in the turn being weighed (sources.rs's
     /// `heard_all`), which its weighing takes; none in any other.
     pub folds_before: Option<Vec<String>>,
+    /// What the weighing spared reading of every session and owes yet
+    /// (weighed.rs's `Spared`).
+    pub spared: crate::weighed::Spared,
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.
