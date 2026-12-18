@@ -301,7 +301,7 @@ describe("a scratch that left in parts, on the machine its session left", () => 
 
 		const { ran, lines } = await asked(at, from);
 
-		expect(ran).toBe(true);
+		expect(ran, "a carry lay there").toBe(true);
 		expect(lines, "no line: nothing is left to say of").toEqual([]);
 	});
 
@@ -311,7 +311,7 @@ describe("a scratch that left in parts, on the machine its session left", () => 
 			ctimeMs: stood.ctimeMs + 1,
 		});
 
-		expect(standsAsRead(stood, stood)).toBe(true);
+		expect(standsAsRead(stood, stood), "as it was read").toBe(true);
 		expect(
 			standsAsRead(stood, since),
 			"written in place, its time set back",
