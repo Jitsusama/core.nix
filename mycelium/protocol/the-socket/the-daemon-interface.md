@@ -1800,9 +1800,19 @@ A watch sends what
 changed by key, with only the fields that differ, a dropped one as null;
 nothing while nothing changes; and no sooner than a second after its
 last send, so a reader too slow for it is sent the latest rather than a
-backlog. Every watch of a kind shares one reading of its records each
-second, so while they change steadily a change may reach a watch up to
-two seconds after it was made; a lone change still goes within a second.
+backlog. Every watch of a kind shares one reading of its records, made
+no sooner after the reading before it than a second or 1,500 times the
+processor time the middle one of the kind's last three readings took,
+whichever is longer, and four seconds at the most; a kind a watcher
+waits on before it acts, as an end of a link waits on `leaves` before
+it sends a line, rests a second and no longer, whatever its readings
+take. Once its kind's rest is over, a watch asks at the moment the
+daemon's watches next ask, a second later at the most. So while a kind
+changes steadily a change may reach a watch up to two seconds after it
+was made, or up to a second longer than its kind rests where that is
+longer, five seconds at the most; a lone change goes within a second
+once the kind's rest is over. A watch's first answer is its kind's
+newest reading, which may be as old as the kind rests.
 A watch asked `when` some fields move, as a shut launcher asks for a
 session's `told`, sends only the records whose change moves one of
 them, and those brought or taken, each with all that moved in it since
