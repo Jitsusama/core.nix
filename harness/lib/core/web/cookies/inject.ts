@@ -15,7 +15,10 @@ import { KeyringSetupNeeded, StaleKeyError } from "./setup.ts";
  * without them. A key that is stale or not yet read from the keyring
  * is reported instead, since setup fixes it. A pi with no sealed
  * folder to copy Chrome's cookie file into reads none, so sets none
- * (`../sealed.ts`), unless it names one of its own, `into`.
+ * (`../sealed.ts`), unless it names one of its own, `into`. None is
+ * set for a page this machine itself serves, whose server may take a
+ * cookie as proof that the browser is the person's own
+ * (`./this-machine.ts`).
  */
 export async function injectCookies(
 	page: Page,

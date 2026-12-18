@@ -45,6 +45,12 @@ export interface SharedBrowserState {
 	heldFor?: Browser;
 	/** Cookies one-off reads carry between their contexts, per launch. */
 	jar?: CookieJar;
+	/**
+	 * That the jar was begun by a harness that copies none of the
+	 * person's cookies for a page this machine serves
+	 * (`../cookies/this-machine.ts`).
+	 */
+	jarOfThisRule?: true;
 	lifecycleInstalled?: boolean;
 	idle?: IdleCloser;
 }
@@ -107,8 +113,17 @@ export async function getBrowser(): Promise<Browser> {
 	// Wait out an in-flight teardown so we never hand back a browser that
 	// is closing, nor race a relaunch against its profile removal.
 	if (state.closing) await state.closing;
-	if (state.browser?.connected && keepsToThePipe(state.browser))
+	if (state.browser?.connected && keepsToThePipe(state.browser)) {
+		// A jar an older harness filled outlives a reload on this
+		// process-global, and may hold a cookie of the person's it
+		// copied for a page of this machine. It is begun anew once, so
+		// no read after the reload is seeded with one.
+		if (!state.jarOfThisRule) {
+			state.jar = new CookieJar();
+			state.jarOfThisRule = true;
+		}
 		return state.browser;
+	}
 	// A browser that exists but has disconnected is stale: retire it (and
 	// its still-running process) before launching a replacement. So is one
 	// an older harness launched with a DevTools port, which outlives a
@@ -122,6 +137,7 @@ export async function getBrowser(): Promise<Browser> {
 		// A fresh profile has none of the old one's cookies, so the
 		// reads that share them start again too.
 		state.jar = new CookieJar();
+		state.jarOfThisRule = true;
 		idleCloser().touch();
 		return state.browser;
 	} finally {

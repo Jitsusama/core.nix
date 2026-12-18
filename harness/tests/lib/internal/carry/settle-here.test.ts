@@ -5,9 +5,14 @@
  * known to be the node's it lets nothing go and says the names.
  */
 
+import { readdirSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SettleLine } from "../../../../lib/internal/carry/settle.ts";
+import {
+	arrivalUnderWay,
+	arrivesApart,
+} from "../../../../lib/internal/carry/settle-arrive-apart.ts";
 import { settledHere } from "../../../../lib/internal/carry/settle-here.ts";
 import { exec, folder, lies, removeAll } from "./support/machines.ts";
 import { carriedAway, SESSION, worktreeIn } from "./support/settling.ts";
@@ -16,6 +21,8 @@ const made: string[] = [];
 afterEach(() => removeAll(made));
 
 const HYPHA = "QEST-20261116-A";
+/** Long enough ago that no mark of then stands. */
+const LONG_AGO = new Date(Date.now() - 600_000);
 
 /** Where a machine of these tests reads its names, and its hostname. */
 const READ = {
@@ -43,6 +50,31 @@ async function carriedUnder(under: string) {
 	};
 	return { asked, tree, lines };
 }
+
+describe("a let-go asked while an arrival of the same session is under way here", () => {
+	it("lets no tree go and says why, then settles once that arrival's mark stands no more", async () => {
+		const { asked, tree, lines } = await carriedUnder("kestrel");
+		const dir = join(folder(made, "state"), "apart");
+		const here = { ...asked, names: { ...READ, kept: "kestrel" }, apart: dir };
+		const arrival = await arrivesApart({ dir, hypha: HYPHA, session: SESSION });
+
+		const during = await settledHere(here);
+		const stood = lies(tree);
+		const said = lines.splice(0);
+		if ("ends" in arrival) arrival.ends();
+		for (const name of readdirSync(dir)) {
+			utimesSync(join(dir, name), LONG_AGO, LONG_AGO);
+		}
+		const after = await settledHere(here);
+
+		expect(during, "its code while the arrival was under way").toBe(1);
+		expect(said).toEqual([{ kind: "failed", why: arrivalUnderWay(SESSION) }]);
+		expect(stood, "the tree while the arrival was under way").toBe("there");
+		expect(after, "its code once the arrival's mark stood no more").toBe(0);
+		expect(lines.at(-1)).toEqual({ kind: "settled", session: SESSION, let: 1 });
+		expect(lies(tree), "the tree once it settled").toBe("gone");
+	});
+});
 
 describe("a let-go where the hostname isn't the node's name", () => {
 	it("settles by the done file under the name the machine keeps for its node", async () => {

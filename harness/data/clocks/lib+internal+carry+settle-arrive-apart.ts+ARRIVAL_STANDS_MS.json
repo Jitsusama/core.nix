@@ -1,0 +1,7 @@
+{
+	"name": "ARRIVAL_STANDS_MS",
+	"where": "lib/internal/carry/settle-arrive-apart.ts",
+	"number": 60,
+	"unit": "s",
+	"why": "How long an arrival's mark stands from its last freshening, which is from the arrival's own end where it ended: a settle sees only a pi that runs the session, and the pi is up seconds after `pi-carry arrive` ends (2.6 s measured on a cloud room on 18 December), so a minute keeps a settle off the trees until the session's own record does."
+}

@@ -45,11 +45,17 @@ const GATE = readFileSync(
 );
 /**
  * A stand-in that writes its words and the two folders it was named,
- * says what the case has it say, stays as long as the case has it
- * stay, and ends as told.
+ * and beside them the cores it was told to evaluate checks on, or
+ * `untold`; says what the case has it say, stays as long as the case
+ * has it stay, and ends as told.
  */
 const tool = (name: string): string =>
-	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nsleep "\${FAKE_STAYS:-0}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
+	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\necho "\${CHANGED_CHECKS_CORES:-untold}" >> "$FAKE_SAID/${name}-cores"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nsleep "\${FAKE_STAYS:-0}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
+/**
+ * nproc's stand-in: the cores the case says the run is held to, and
+ * nothing where it says none, as on a machine that can't say.
+ */
+const NPROC = `#!/usr/bin/env bash\necho "\${FAKE_CORES:-}"\n`;
 /** merge-net's stand-in, whose ready says and ends as the case has each ask. */
 const NET = readFileSync(join(import.meta.dirname, "net-stand-in.sh"), "utf8");
 /** ready's no of a head no his-side reader has read yet, in merge-net's words. */
@@ -89,6 +95,7 @@ async function machine(more: Record<string, string> = {}) {
 		...more,
 	});
 	program(on.bin, "nix", NIX);
+	program(on.bin, "nproc", NPROC);
 	program(on.bin, "nix-offload", tool("nix-offload"));
 	program(on.bin, "merge-net", NET);
 	return on;
@@ -119,6 +126,8 @@ async function ran(on: Road, head: string, given: NodeJS.ProcessEnv = {}) {
 		steps: read(join(on.run, "out", "steps.txt")),
 		said: read(join(on.run, "out", "said.txt")),
 		checks: lines("nix-offload"),
+		gateCores: lines("gate-cores"),
+		checksCores: lines("nix-offload-cores"),
 		asked: lines("merge-net").filter((line) => line.startsWith("ready ")),
 	};
 }
@@ -311,6 +320,51 @@ describe("a run reading the waiting lists before a lane begins", SLOW, () => {
 		expect(done.steps).not.toContain("lists ");
 	});
 });
+
+// A door holds a run to the cores it asked, and the kernel stalls all
+// of it once its processes take more. On 18 December 2026 the gate's
+// lanes and the checks' evaluations each sized themselves to the
+// whole of a run's 32: about seventy threads stood ready to run, and
+// one host case timed out on gate after gate.
+describe(
+	"a run's cores, between the gate and the checks beside it",
+	SLOW,
+	() => {
+		it.each([
+			["32", "24", "8"],
+			["48", "36", "12"],
+			["64", "48", "16"],
+			["3", "untold", "untold"],
+			[undefined, "untold", "untold"],
+		])(
+			"held to %s, tells the gate %s of them and the checks %s",
+			async (cores, gate, checks) => {
+				const on = await machine();
+				const head = await pushed(on, MINE);
+				const done = await ran(on, head, {
+					...(cores === undefined ? {} : { FAKE_CORES: cores }),
+				});
+				expect(done.first).toMatch(/^GREEN/);
+				expect(done.gateCores).toEqual([gate]);
+				expect(done.checksCores).toEqual([checks]);
+			},
+		);
+
+		// A gate run again begins once the checks have ended.
+		it("tells a gate run again nothing, the cores being all its own by then", async () => {
+			const on = await machine();
+			const head = await pushed(on, MINE);
+			const done = await ran(on, head, {
+				FAKE_CORES: "48",
+				FAKE_GATE_ENDS_1: "96",
+				FAKE_GATE_DOES_1: lands(on, "a.txt"),
+			});
+			expect(done.first).toMatch(/^GREEN/);
+			expect(done.gateCores).toEqual(["36", "untold"]);
+			expect(done.checksCores).toEqual(["12"]);
+		});
+	},
+);
 
 describe("a run main moves under", SLOW, () => {
 	it("gates again on main as it then is where a gate judged nothing", async () => {
