@@ -1,0 +1,105 @@
+//! Who a machine says started a lane a worker beside relayed to it:
+//! the cell its book's line keeps as asking, said in its listing and
+//! to its links where a key proved the relay, and weighed by nothing.
+
+use super::beside::a_machine;
+use super::counted::{newest_booked, sent_to_tern};
+use super::relayed_asker::{SKIFFS_CELL, ends_and_shows};
+use super::*;
+use crate::node::starts::Kept;
+
+/// The hold tern's own session runs in, as [`a_machine`] makes it.
+const HELD: &str = "5e551011";
+
+/// The session of the lane stood in that hold, and its address.
+const LANE: (&str, &str) = ("01b2", "LANE01");
+
+/// Tern, made in `far`, once skiff relayed `start` to it as `proven`
+/// says, asked by that link's own end, with the session the start
+/// says asked it listed on skiff: the line the relay left in tern's
+/// book, as `kept` leaves it, is kept as the start of [`HELD`], and
+/// the lane's session stands there, in that hold.
+async fn tern_taking(
+    far: &Path,
+    start: &Start,
+    proven: bool,
+    kept: impl FnOnce(&mut Kept),
+) -> Shared<Memory> {
+    let (mut tern, _given, _cut) = a_machine(far, "tern");
+    ends_and_shows(&mut tern, far, start);
+    // It names a folder, so held strict it may still begin.
+    let folder = far.join("worker").join("src");
+    fs::create_dir_all(&folder).expect("a folder of the sessions'");
+    let named = Start {
+        folder: Some(folder),
+        ..start.clone()
+    };
+    let began = tern.relayed_over("skiff", named, proven).await;
+    assert!(
+        matches!(began, Ok(Response::Started(_))),
+        "wanted skiff's lane begun on tern: {began:?}"
+    );
+    let mut line: Kept = serde_json::from_value(newest_booked(far)).expect("a line of the book's");
+    kept(&mut line);
+    let admitted = tern.starts.admit(line).expect("it may start");
+    tern.starts
+        .keep(admitted, Ok(("tern".to_owned(), HELD.to_owned())), 0);
+    let mut standing = presence(LANE.0, LANE.1);
+    standing["owner"] = json!({"pid": P4242});
+    tern.store.start_here(LANE.0, standing, true);
+    tern.read_sessions();
+    tern
+}
+
+/// Who `tern` says started the lane in [`HELD`]: as its listing names
+/// the lane's session, and as it answers a link's end that asks.
+fn said_started(tern: &Shared<Memory>) -> (Option<String>, Value) {
+    let sessions = tern.lock().state.sessions();
+    let lane = sessions.iter().find(|one| one.id == LANE.0);
+    let lane = lane.expect("the lane's session is listed");
+    assert_eq!(
+        (lane.machine.as_str(), lane.held.as_deref()),
+        ("tern", Some(HELD)),
+        "wanted the lane's session listed in the relay's hold"
+    );
+    let answered = tern.started_by(vec![HELD.to_owned()]);
+    (
+        lane.started_by.clone(),
+        serde_json::to_value(answered).expect("an answer"),
+    )
+}
+
+// A cell that sprouts a lane on a worker beside its own is named its
+// starter by its own machine's book alone. The machine the lane began
+// on counted it toward no cell, so its listing and its links said
+// nobody started it, and every machine but the asker's read the lane
+// as nobody's: of 188 session cells of 17 December 2026 read on one
+// worker, 96 named no starter. That machine's line keeps the cell
+// its sibling's node proved asked, so it says that cell: in its
+// listing and to a link's end that asks. Nothing weighs the word:
+// the book names no starter of the hold, so no end, no reopening and
+// no limit goes by it.
+#[tokio::test]
+async fn a_machine_says_the_cell_a_worker_beside_relayed_a_lane_for_as_its_starter() {
+    let start = sent_to_tern().await;
+    let far = tempfile::tempdir().expect("a temporary folder");
+
+    let tern = tern_taking(far.path(), &start, true, |_| {}).await;
+
+    let (listed, answered) = said_started(&tern);
+    assert_eq!(
+        listed.as_deref(),
+        Some(SKIFFS_CELL),
+        "wanted the lane listed as started by the cell skiff's node said asked"
+    );
+    assert_eq!(
+        answered,
+        json!({"StartedBy": {HELD: SKIFFS_CELL}}),
+        "wanted a link's end answered that cell as the hold's starter"
+    );
+    assert_eq!(
+        tern.starts.starters().of("tern", HELD),
+        None,
+        "wanted the book to name no starter of it, so nothing weighs the word"
+    );
+}

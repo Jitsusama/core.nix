@@ -556,3 +556,49 @@ async fn a_machine_keeps_who_asked_a_start_that_hands_no_seed_as_its_makers_node
         "kept as its maker's node said, with no hash of a seed"
     );
 }
+
+/// Where the newest line of the book of starts in `dir` says its
+/// start landed: the machine and the hold.
+fn landed_last(dir: &Path) -> (String, String) {
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
+    let line: Value =
+        serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line");
+    let said = |key: &str| line[key].as_str().expect("where it landed").to_owned();
+    (said("machine"), said("held"))
+}
+
+/// What `link` answers an end of a link that asks who started `held`.
+fn started_by_said(link: &Shared<Memory>, held: &str) -> Value {
+    serde_json::to_value(link.started_by(vec![held.to_owned()])).expect("an answer")
+}
+
+// A cell at home that starts a session on a cloud machine is named
+// its starter by home's book alone: the machine it began on books its
+// maker's relay as the person's and named no starter, so each machine
+// but home read the session as started by nobody (two such sessions
+// of 17 December 2026, each asked by a cell on the person's laptop).
+// Its line keeps the cell its maker's node said asked, so it says
+// that cell as the hold's starter to a link's end that asks, and its
+// book still names none, so nothing weighs the word.
+#[tokio::test]
+async fn a_machine_says_the_cell_its_makers_node_says_asked_a_start_as_its_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    let by_a_cell = json!({"by": {"cell": "OSPREY"}, "at": ASKED_AT, "words": "0a".repeat(32)});
+    let said = saying_asked(&declaring_none(&fenced), &by_a_cell);
+
+    let began = relayed_as(&link, dir.path(), (MAKER, true, true), said).await;
+
+    assert_eq!(began, Ok("FENCED=fence"), "its maker's relay begins");
+    let (machine, held) = landed_last(dir.path());
+    assert_eq!(
+        started_by_said(&link, &held),
+        json!({"StartedBy": {held.as_str(): "OSPREY"}}),
+        "wanted a link's end answered the cell its maker's node said asked"
+    );
+    assert_eq!(
+        link.starts.starters().of(&machine, &held),
+        None,
+        "wanted the book to name no starter of the person's line"
+    );
+}
