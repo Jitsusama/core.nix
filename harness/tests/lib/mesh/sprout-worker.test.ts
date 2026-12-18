@@ -382,6 +382,7 @@ describe("a worker's sprouting", () => {
 			ok: false,
 			reason:
 				"name the folder as a path within the repository on skiff, since a machine beside this one takes no ~ and no path from its root",
+			nothingAsked: true,
 		});
 		expect(asked).toEqual([]);
 	});

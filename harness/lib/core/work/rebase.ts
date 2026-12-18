@@ -63,7 +63,7 @@ import { type LeftAlone, leftAlone, looseIn } from "./untracked.ts";
 /**
  * The flag every replay passes so git skips its search of the base for
  * commits that already carry the branch's patches. That search reads
- * every commit the base gained since the branch left it: in World, on 21
+ * every commit the base gained since the branch left it: in a heavy checkout, on 21
  * November, a two-commit rebase read 83 GB over 16 minutes before its
  * first pick, and with this flag it reached it in seconds.
  *

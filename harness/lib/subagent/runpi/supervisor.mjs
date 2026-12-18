@@ -328,40 +328,24 @@ async function launch(given) {
 	// stranger, so a reaper declines to kill it: the safe way to be wrong.
 	childStartedAt = Date.now();
 
-	// Ahead of the writes below: a command that isn't there says so on
-	// the next tick, and an "error" with no listener yet would take this
-	// supervisor down rather than run the reviewer here. It waits for
-	// those writes, so a reviewer started here doesn't write the same
-	// files beside them.
+	// Every listener, ahead of the writes at the end: a command that
+	// isn't there says so on the next tick, and a reviewer gone inside
+	// those writes was never seen ending, so its run sat to its wall
+	// clock. Each waits for them, so no end and no line of the
+	// reviewer's writes the same files beside them.
 	/** @type {() => void} */
 	let wrote = () => undefined;
 	const written = new Promise((resolve) => {
 		wrote = () => resolve(undefined);
 	});
+	stdoutTask = stdoutTask.then(() => written);
+	stderrTask = stderrTask.then(() => written);
 	self.once("error", async (error) => {
 		await written;
 		if (child !== self || (await fellBack(error.message))) return;
 		warnings.push(`Supervisor failed to spawn reviewer: ${error.message}`);
 		await finish("failed", 1);
 	});
-
-	emit({
-		type: "started",
-		runId: request.runId,
-		reviewerId: request.reviewerId,
-		pid: self.pid ?? 0,
-		pgid: self.pid ?? undefined,
-	});
-	try {
-		await writeJsonAtomic(request.paths.leasePath, lease("running"));
-		await writeJsonAtomic(
-			request.paths.progressPath,
-			progress("running", "spawned reviewer"),
-		);
-	} finally {
-		wrote();
-	}
-
 	// A room child replaced by a local one may still have bytes in its
 	// pipes; they belong to nobody's run now.
 	self.stdout?.on("data", (chunk) => {
@@ -374,8 +358,7 @@ async function launch(given) {
 		stderrTask = stderrTask.then(() => handleStderr(chunk));
 	});
 	self.once("close", async (code) => {
-		// A spawn that failed closes too, a few turns after its "error";
-		// it waits for the same writes before anything starts here.
+		// A spawn that failed closes too, a few turns after its "error".
 		await written;
 		if (settled || child !== self) return;
 		// A room that ended cleanly having said nothing ran no review either.
@@ -425,6 +408,7 @@ async function launch(given) {
 		if (reportTimer !== null) clearTimeout(reportTimer);
 		reportTimer = null;
 		const grace = setTimeout(async () => {
+			await written;
 			if (settled || child !== self) return;
 			if (await fellBack(`it ended ${code}`)) return;
 			warnings.push(
@@ -438,6 +422,22 @@ async function launch(given) {
 		}, STDIO_GRACE_MS);
 		grace.unref?.();
 	});
+	emit({
+		type: "started",
+		runId: request.runId,
+		reviewerId: request.reviewerId,
+		pid: self.pid ?? 0,
+		pgid: self.pid ?? undefined,
+	});
+	try {
+		await writeJsonAtomic(request.paths.leasePath, lease("running"));
+		await writeJsonAtomic(
+			request.paths.progressPath,
+			progress("running", "spawned reviewer"),
+		);
+	} finally {
+		wrote();
+	}
 }
 
 /**

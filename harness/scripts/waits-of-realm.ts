@@ -8,7 +8,8 @@
  * (`counts-shared.ts`). This asks each machine its node lists as
  * ready for the day's file, by a run of `cat` there in the one form
  * a session on a worker machine may ask a run in, reads its own
- * machine's file where it lies, and says the
+ * machine's file where it lies (asked first as a light read, which
+ * a busy machine and one still being made ready take), and says the
  * machines side by side and their sum: the waits that day on a named
  * cell or machine for an act any cell could safely do, the hours
  * sessions stood in them, and the same for the acts one place must
@@ -20,8 +21,11 @@
  * What a machine answers is read as a stranger's: its section, its
  * day and every value are held to what such a count may hold
  * (`notHeld`), and an answer that fails is said as unread, with why,
- * never passed on. Questions are in no sum: one put on the mesh is
- * heard on every machine, so each machine's count holds it.
+ * never passed on. A machine that gave no file is said by what kept
+ * it back (`whyNone`): it keeps none of the day, it had no room for
+ * the read in time, or its node takes no such run. Questions are in
+ * no sum: one put on the mesh is heard on every machine, so each
+ * machine's count holds it.
  *
  * Node runs it as it stands, stripping the types:
  *
@@ -303,51 +307,126 @@ function ownFile(day: string, section: string): string | undefined {
 	}
 }
 
-/** What asks a machine for its file of a day, answering nothing where it gave none. */
+/** Why a machine asked for its file gave none, in fixed words. */
+export interface NoFile {
+	readonly none: string;
+}
+
+/** A machine keeps no file of the day. */
+const KEEPS_NONE = "it keeps no file of the day";
+
+/** A run on a machine ended for no cause this knows. */
+const NOT_READ = "its file could not be read there";
+
+/** A machine gave no file, and what asked it can't say why. */
+const GAVE_NONE = "it gave no file of the day, or no answer";
+
+/**
+ * What asks a machine for its file of a day: the file's text, why it
+ * gave none, or nothing where the asker can't say why.
+ */
 export type AskMachine = (
 	machine: string,
 	day: string,
-) => Promise<string | undefined>;
+) => Promise<string | NoFile | undefined>;
+
+/**
+ * Why a run of `cat` on another machine gave no file, from how it
+ * ended (`timedOut`, where it was stopped at the wait's end) and
+ * what it wrote to its error stream, `said`: a machine whose
+ * launcher says the run waits its turn had no room for it. The
+ * reason is of fixed words: nothing the machine or its node wrote is
+ * passed on.
+ */
+export function whyNone(timedOut: boolean, said: string): string {
+	const within = `inside ${ASKED_WITHIN_MS / 1000} s`;
+	if (timedOut) {
+		return /: waits: /.test(said)
+			? `it had no room for the read ${within}`
+			: `it gave no answer ${within}`;
+	}
+	if (/\bNo such file or directory\b/.test(said)) return KEEPS_NONE;
+	if (/\brefuses: being emptied\b/.test(said)) {
+		return "it is being emptied and takes no run";
+	}
+	if (/\btolerates stepping\b/.test(said)) {
+		return "it takes only a run that tolerates stepping, and took none from here";
+	}
+	if (/\bnowhere:/.test(said)) return "its node placed no run on it";
+	return NOT_READ;
+}
+
+/**
+ * The words that ask a read as one core's work, on a machine that is
+ * stepping too: a read of one file is no heavy run, and it changes
+ * nothing on a machine still being made ready.
+ */
+const LIGHT = ["--need", "cores=1", "--tolerate", "stepping"];
+
+/**
+ * What a machine gave when asked through `run`, first as a light
+ * read and, where that ended for no cause this knows, again in the
+ * one form every node takes: a node from before a worker could say
+ * a run's cores or what it tolerates refuses the light words, each
+ * in words of its own.
+ */
+export async function lightFirst(
+	run: (more: readonly string[]) => Promise<string | NoFile>,
+): Promise<string | NoFile> {
+	const light = await run(LIGHT);
+	return typeof light !== "string" && light.none === NOT_READ ? run([]) : light;
+}
 
 /**
  * What `machine` answers when asked for its file of `day` for the
- * count `section`, or nothing. This machine is asked nothing: no run
- * names the machine it is asked from.
+ * count `section`, or why it gave none: a run of `cat` there, asked
+ * as a light read first (`lightFirst`). This machine is asked
+ * nothing: no run names the machine it is asked from.
  */
 export function fileAsked(
 	machine: string,
 	day: string,
 	section: string,
-): Promise<string | undefined> {
-	if (machine === hostname()) return Promise.resolve(ownFile(day, section));
+): Promise<string | NoFile> {
+	if (machine === hostname()) {
+		return Promise.resolve(ownFile(day, section) ?? { none: KEEPS_NONE });
+	}
 	const file = `${COUNTS_IN_HOME}/${day}/${section}.json`;
-	return new Promise((resolve) => {
-		execFile(
-			"mycelium",
-			[
-				"run",
-				"--need",
-				`machine=${machine}`,
-				"--",
-				"sh",
-				"-c",
-				`cat "$HOME/${file}"`,
-			],
-			{
-				encoding: "utf8",
-				maxBuffer: ANSWER_MOST_BYTES,
-				timeout: ASKED_WITHIN_MS,
-			},
-			(failed, out) => resolve(failed ? undefined : out),
-		);
-	});
+	return lightFirst(
+		(more) =>
+			new Promise((resolve) => {
+				execFile(
+					"mycelium",
+					[
+						"run",
+						"--need",
+						`machine=${machine}`,
+						...more,
+						"--",
+						"sh",
+						"-c",
+						`cat "$HOME/${file}"`,
+					],
+					{
+						encoding: "utf8",
+						maxBuffer: ANSWER_MOST_BYTES,
+						timeout: ASKED_WITHIN_MS,
+					},
+					(failed, out, said) =>
+						resolve(
+							failed ? { none: whyNone(failed.killed === true, said) } : out,
+						),
+				);
+			}),
+	);
 }
 
 /**
  * Each of `machines`' day of the count `section`, a few asked at
  * once through `ask`, in the order they were given, each answer
- * read by `read`. A machine that answers nothing keeps no file of
- * the day, refused the run or had no room for it in time.
+ * read by `read`. A machine that gave no file is said unread by the
+ * asker's own reason, or by one that covers every cause where the
+ * asker gave none.
  */
 export async function readEach<Day>(
 	machines: readonly string[],
@@ -363,9 +442,9 @@ export async function readEach<Day>(
 			const [at, machine] = next;
 			const answer = await ask(machine, day);
 			const gave =
-				answer === undefined
-					? "it gave no file of the day, or no answer"
-					: read(answer, day);
+				typeof answer === "string"
+					? read(answer, day)
+					: (answer?.none ?? GAVE_NONE);
 			reads[at] =
 				typeof gave === "string"
 					? { machine, unread: gave }

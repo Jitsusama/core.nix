@@ -102,6 +102,8 @@ export interface AskParams extends TargetParams {
 	/** Who asked for the round, when another session did, and by when. */
 	owed?: { asker: string; question?: string; promised?: string };
 	who?: Record<string, ParticipantOverride>;
+	/** The roster's reviewers a council or a start asks, leaving out the rest. */
+	only?: string[];
 }
 
 /**

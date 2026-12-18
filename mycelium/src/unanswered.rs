@@ -591,7 +591,7 @@ mod tests {
             pid: None,
             hosted: false,
             invite: None,
-            rest: serde_json::Map::new(),
+            rest: crate::record::Rest::default(),
         }
     }
 
@@ -721,9 +721,7 @@ mod tests {
     fn a_proposal_answers_nothing_though_an_answer_to_it_does() {
         let asked = said("q", "KESTRL", &["@SKIFF1", "@SKIFF2"], Intent::Question, 0);
         let mut proposal = re(said("p", "SKIFF1", &["@KESTRL"], Intent::Fyi, 1), "q");
-        proposal
-            .rest
-            .insert("proposes".to_owned(), Value::Bool(true));
+        proposal.rest = std::iter::once(("proposes".to_owned(), Value::Bool(true))).collect();
         let both = vec!["SKIFF1".to_owned(), "SKIFF2".to_owned()];
         assert_eq!(
             waiting(&heard(&[asked.clone(), proposal.clone()]), alone),
@@ -766,9 +764,7 @@ mod tests {
                 ends_hold,
                 ..re(said("p", from, &["#machine"], Intent::Fyi, 1), "h")
             };
-            message
-                .rest
-                .insert("proposes".to_owned(), Value::Bool(true));
+            message.rest = std::iter::once(("proposes".to_owned(), Value::Bool(true))).collect();
             message
         };
         assert_eq!(

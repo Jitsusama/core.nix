@@ -299,6 +299,26 @@ inside the harness's fence writes both through its GitHub door, which
 carries that one status (`tools/merge-net/src/ready/stamped.rs`,
 `modules/pi/github-door/src/judge.rs`).
 
+A yes for a head that moves what the merge tools are built from is
+followed by one more line, on every machine: the keeper of main merges
+such a head and rebuilds the tools at the merge, so its writer sends
+the keeper the head whole by a question and does not merge it. A merge
+by another hand leaves the merge-net and the changed-checks of the
+machine that merges behind main until they are rebuilt, and the
+keeper's line asks `ready` of nothing meanwhile. The line refuses
+nothing: the yes, its status and the answer kept stand as they are.
+What the tools are built from is `tools/merge-net/tools-built-from.txt`,
+a file or a folder a line, which is what the two packages cut their
+source from, read from origin's main and never the head's tree; the
+keeper's check of whether the tools stand behind main reads the same
+file. The lists the tools read from the tree as they run are left off
+it, `tools/merge-net/his-side.txt` and the quarantine's entries among
+them. A main that keeps no list says nothing, and a list git can't
+read is said after the yes, with whom to ask
+(`tools/merge-net/src/ready/pull/tools.rs`). What that gives up:
+nothing holds the list to the packages but the head that changes one,
+and a writer who merges past the line is stopped by nothing.
+
 A later ask of a head whose status is a yes that names its main reads
 that main back, and keeps the yes with nothing built or weighed where
 main has since moved no path the head moves, or only pages among them
@@ -358,9 +378,16 @@ A head that adds a script to one of those gates adds it to that list.
 What that gives up: the status is taken at its word, and any login that
 may push can write one, so a yes written with no ask stands here too.
 The checks that judge the whole tree are not built, as they are at every
-merge a head is weighed for: a held count whose room other merges took
-since the yes is crossed by the head that stands on it, and the net says
-so after. A page a program reads by a path the search can't see, one
+merge a head is weighed for, but for one. Where main has moved since the
+yes, the check of held counts is built alone at what the head lands as on
+main as it is (`tools/merge-net/src/ready/merged/held/recount.rs`): a
+count over its figure there that the head raises over what main alone
+counts lets the yes go, with the figures said, and the head is weighed and
+told its rise and the room. A count over by main's lines alone is main's
+own red and the yes stands. Where that count can't be made, on a machine
+that builds no check or with a nix that doesn't end, the yes stands and
+the line says so: a held count crossed then is said by the net after. A
+page a program reads by a path the search can't see, one
 built from parts or a folder read whole, lands joined and unread until
 main's own run, and one revert cures it.
 Main's other moves are asked nothing unless they judge, a lock or the

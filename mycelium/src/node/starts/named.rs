@@ -182,7 +182,9 @@ impl Starters {
 /// relayed the start and is that machine's node's word, so this
 /// answers who is said and nothing else: it lists no cell's holds
 /// and is no [`Starters`], which alone say whose end, return or
-/// count a hold is.
+/// count a hold is. A carry's line keeps the cell said as the
+/// starter its session leaves with, and the start that lands that
+/// session names it among the [`Starters`] of the book it lands in.
 #[derive(Debug, Clone, Default)]
 pub struct Said(pub(super) Starters);
 

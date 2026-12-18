@@ -119,7 +119,8 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	host: Type.Optional(
 		Type.String({
-			description: "inoculate: attended or background, in the shared pi host.",
+			description:
+				"inoculate: attended or background, in this machine's shared pi host; takes no other machine.",
 		}),
 	),
 	nesting: Type.Optional(

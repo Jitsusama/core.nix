@@ -3,7 +3,7 @@
  * its turn.
  *
  * A clock that ends a command which will never finish should not end one
- * that is only queued. A push to World waits at the push gate's hook,
+ * that is only queued. A push to a heavy checkout waits at its gate's hook,
  * for as long as half an hour, while another push runs, and a clock
  * counting that wait stopped queued pushes before their turn came. So a
  * command that names a turn is read as it speaks: from the line saying
@@ -56,7 +56,7 @@ export interface Turn {
 	goes: readonly string[];
 	/** The longest its waits, all together, may hold the run's clock. */
 	longestMs: number;
-	/** What holds the turn, as a person knows it, as `World's push gate`. */
+	/** What holds the turn, as a person knows it, as `a heavy checkout's push gate`. */
 	keeper?: string;
 }
 

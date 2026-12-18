@@ -183,6 +183,8 @@ def test_each_tree_and_quest_is_counted_in_what_only_it_holds_and_what_it_shares
     assert held(said, "through a link")["own_bytes"] == 0, said
     linked = "/home/joel/linked is reached through a link"
     assert any(linked in note for note in said["count_notes"]), said
+    # So the count kept says it met less than it was asked of, to a reader that sums by part.
+    laid_out.succeed(f"jq -e 'any(.[]; .walked_of == null and .whole == false)' {KEPT}")
     # Two classes reach the file, each by a name of its own, which only a look at it shows.
     assert held(said, "A file twice")["own_bytes"] == 0, said
     twice = "/home/joel/lone is the root of more than one class"
@@ -735,6 +737,9 @@ def test_a_disk_mounted_read_only_is_counted_as_it_last_committed_and_says_so(
     # The last of the module: from here on a second disk's count is kept beside /home's.
     with second_disk(laid_out, "loop,ro") as at:
         said = json.loads(laid_out.succeed(f"{GUARD} account --count --json {at}"))
+        # The count kept says it met less than it was asked of, as its note says why.
+        noted = '.notes | any(contains("read-only as it was counted"))'
+        laid_out.succeed(f"jq -e 'any(.[]; .whole == false and ({noted}))' {KEPT}")
     assert held(said, "in no class")["own_bytes"] == 4 * MIB, said
     assert any("read-only as it was counted" in note for note in said["count_notes"]), said
     # A disk that can be written carries no such note.

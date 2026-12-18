@@ -10,10 +10,6 @@
  * and a guard's panel follows that signal.
  */
 
-import {
-	type AgentToolResult,
-	createEventBus,
-} from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
@@ -23,21 +19,21 @@ import {
 } from "../../../lib/guardian/unanswered.ts";
 import { resetAway } from "../../../lib/internal/away/state.ts";
 import { sessionWants, waitedOn } from "../../../lib/internal/session/wants.ts";
-import { runOrHandOff } from "../../../lib/jobs/hand-off.ts";
-import { announceJobHost, jobStopReason } from "../../../lib/jobs/index.ts";
+import { jobStopReason } from "../../../lib/jobs/index.ts";
 import { until } from "../../support/until.ts";
 import { declareApproval } from "../guardian/declared-approval.ts";
+import {
+	disposers,
+	said,
+	scriptHandedOff,
+	stoppableHost,
+} from "./support/calls.ts";
 
 const GUARD = "t-job-panel";
 const TITLE = "Send message to #ops";
 
-/** The conversation calling: one per test process, as each pi has its own. */
-const SESSION = `test-${process.pid}`;
-
 /** How long a stop gets to reach the work. */
 const WITHIN_MS = 2_000;
-
-const disposers: (() => void)[] = [];
 
 beforeEach(() => {
 	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
@@ -46,7 +42,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	for (const dispose of disposers.splice(0)) dispose();
 	vi.unstubAllEnvs();
 	setGuardReportSink(undefined);
 	resetUnanswered();
@@ -63,56 +58,25 @@ const rowStands = (): boolean => sessionWants().stands?.("approval") === true;
  * what the guard told the script's call.
  */
 async function scriptAsking(afterMs = 10) {
-	const bus = createEventBus();
-	const jobs: AbortController[] = [];
-	disposers.push(
-		announceJobHost(bus, {
-			start() {
-				const controller = new AbortController();
-				jobs.push(controller);
-				return {
-					id: `j${jobs.length}`,
-					signal: controller.signal,
-					finish: () => {},
-					onDelivered: () => {},
-					withdraw: () => false,
-				};
-			},
-		}),
-	);
+	const { bus, jobs } = stoppableHost();
 	const call = new AbortController();
 	const told: unknown[] = [];
-	disposers.push(() => {
-		call.abort();
-		for (const job of jobs) job.abort(jobStopReason("agent"));
-	});
-	await runOrHandOff({
-		kind: "codemode",
-		label: "a script",
-		noun: "background script",
-		stopping: (jobId) => `Stop it with ${jobId}.`,
-		filePrefix: "pi-test",
-		session: SESSION,
-		nested: false,
-		signal: call.signal,
-		onUpdate: undefined,
-		bus,
-		afterMs,
-		run: async (): Promise<AgentToolResult<undefined>> => {
-			const approval = approvalUnder(GUARD, TITLE, () => "hi");
-			if (approval.kind !== "ask") throw new Error(`it ${approval.kind}`);
-			told.push(
-				await approval.asked((closer) => {
-					closer.shown?.();
-					const shown = new Promise<null>((resolve) => {
-						closer.signal.addEventListener("abort", () => resolve(null));
-					});
-					return waitedOn("approval", TITLE, shown, sessionWants(), 0);
-				}),
-			);
-			return { content: [{ type: "text", text: "done" }], details: undefined };
-		},
-	});
+	disposers.push(() => call.abort());
+	const work = async () => {
+		const approval = approvalUnder(GUARD, TITLE, () => "hi");
+		if (approval.kind !== "ask") throw new Error(`it ${approval.kind}`);
+		told.push(
+			await approval.asked((closer) => {
+				closer.shown?.();
+				const shown = new Promise<null>((resolve) => {
+					closer.signal.addEventListener("abort", () => resolve(null));
+				});
+				return waitedOn("approval", TITLE, shown, sessionWants(), 0);
+			}),
+		);
+		return said("done");
+	};
+	await scriptHandedOff(bus, work, afterMs, call.signal);
 	return { jobs, call, told };
 }
 

@@ -312,12 +312,18 @@ const PSEUDO: Readonly<Record<string, string>> = {
 	"(root)": "native code",
 };
 
+/** The folder a harness built whole keeps its built extensions under. */
+const BUILT = "built";
+
 /**
  * Whose code a frame runs, read from its file. `root` is the harness's
  * top folder, this one's by default; under an install's `versions`, the
  * install's `current` and its other versions are the harness's too,
  * since pi loads the extensions through `current`, which a later
- * install moves on while the host runs.
+ * install moves on while the host runs. A harness built whole keeps
+ * its extensions built under `built`: an extension's own built file
+ * is the extension's there, and the files they share, each holding
+ * many modules, are the harness's built code as one.
  */
 export function ownerOf(frame: Frame, root: string = HARNESS): string {
 	const pseudo = PSEUDO[frame.functionName];
@@ -331,7 +337,10 @@ export function ownerOf(frame: Frame, root: string = HARNESS): string {
 	if (modules >= 0 && (modules === 0 || within[modules - 1] === sep))
 		return packageOf(within.slice(modules));
 	if (inHarness === undefined) return "other";
-	const [top, next] = inHarness.split(sep);
+	const parts = inHarness.split(sep);
+	const [top, next] = parts[0] === BUILT ? parts.slice(1) : parts;
+	if (parts[0] === BUILT && !(top === "extensions" && parts.length > 3))
+		return `the harness's ${BUILT}`;
 	if ((top === "extensions" || top === "packs") && next !== undefined)
 		return next;
 	return `the harness's ${top}`;
