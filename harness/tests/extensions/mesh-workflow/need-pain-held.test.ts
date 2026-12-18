@@ -118,14 +118,14 @@ describe("a need carrying a pain's key", () => {
 		});
 	});
 
-	it("says how to read the hypha where no cell is on it", async () => {
+	it("says how to read the hypha where no cell is on it, and the way on where it found another cause", async () => {
 		hypha(GATE, `A need started this session. Its words: a pain (${KEY}).`);
 
 		const { said, started } = await puttingThePain();
 
 		expect(said).toMatch(
 			new RegExp(
-				`holds ${KEY} already, and no live cell is on it\\. hypha show with ${GATE} reads how it stands\\.$`,
+				`holds ${KEY} already, and no live cell is on it\\. hypha show with ${GATE} reads how it stands; where that is not the cause on this machine, put the need again in words of what happened here, leaving ${KEY} out, and it goes its way\\.$`,
 			),
 		);
 		expect(started, "a cell was asked of the node").toBe(false);
