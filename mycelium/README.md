@@ -1114,6 +1114,39 @@ The harness mesh's messages and presence, carried between machines:
   neither go down, and both may ask; a node armed to stop the same
   machine may ask its provider to stop it too; and a machine so
   stopped comes back only by a node armed to start it.
+  A machine a keeper lists to place runs on ends by its keeper's
+  word and by no look, since the realm's pack says one fewer of
+  none while the realm is short. Root's file may hold one line
+  more, `released PATH`, a path from the root, which names where
+  that word lies; `released` alone on a line is a machine's line
+  as any, two such lines are a file not taken, and a node from
+  before this takes a file that holds one as not taken. Where the
+  file names the node's own machine and that place, the node
+  reads the file and the place each 30 s, whether or not it
+  looks; a file that names no place has it read nothing more and
+  weigh nothing. Its keeper released it where a plain file lies
+  there, opened past no link, of 4,096 bytes at the most, whose
+  first line reads `released MACHINE` with the node's own
+  machine: the node reads nothing else of it and holds it to no
+  owner, and who laid the word, how old it is and whether its
+  keeper lists the machine again are root's to judge as it reads
+  the request.
+  Once the word has lain as it is and nothing has been on the
+  machine for 300 s together, weighed as at a look, the node
+  keeps a line in a day's file beside its request, in
+  `stops-itself/` of its state folder, the line a look's asking
+  keeps with `"released": true`, and after that lays the request,
+  whose why reads `its keeper released it and nothing is on it`.
+  Anything on the machine, a word gone and a word that reads
+  otherwise each begin the 300 s again, and so does a node that
+  begins again, since the count is in memory alone; its keeper
+  takes a release back by taking the word away. It asks again no
+  sooner than twenty minutes on, and its log says once, as each
+  changes, where the word lies, that its keeper released it, why
+  a word isn't taken, that it is gone and what keeps the machine
+  up. Known of it: whoever may write where the word lies can
+  have the node ask, and no more than ask; and the node asks
+  between 300 and 330 s after the word, by its 30 s.
   A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
