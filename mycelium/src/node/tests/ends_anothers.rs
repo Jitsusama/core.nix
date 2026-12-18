@@ -214,7 +214,7 @@ async fn a_starter_of_a_hold_here_two_sessions_claim_is_told_the_book_cant_say_w
         "the book names KESTRL its starter, and can't say of which session"
     );
     assert!(stands(&held, holder, program), "so the hold stands");
-    let claimed = "KESTRL asked to end \"e0d4\", refused: 2 sessions there claim it \
+    let claimed = "KESTRL asked to end \"e0d4\", refused: 2 sessions claim it \
                    (\"s-harbour\", \"s-twin\"), so this node's book can't say which of them it \
                    started";
     let said = crate::lines::said();

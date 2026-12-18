@@ -665,9 +665,8 @@ async fn an_ordered_carrys_arrival_names_no_starter_where_its_line_kept_none() {
     let ended = tokio::time::timeout(PATIENCE, ending).await;
     let refused = ended.expect("it is answered").expect_err("nothing ends");
     let told = format!(
-        "This node's book says {held} was started on tern, and names no starter of it: tell \
-         its session to end its own, or end the hypha, whose end ends its holds; the person \
-         ends it too"
+        "This node's book says {held} was started on tern, and names no starter of it: end \
+         the hypha, whose end ends its holds; the person ends it too"
     );
     assert_eq!(refused, told, "its end is refused, naming no starter");
 }
@@ -929,7 +928,7 @@ async fn an_arrival_worded_past_its_carrys_line_names_no_starter() {
             .expect("its end is answered")
             .expect_err("nothing ends");
         assert!(
-            refused.contains(": tell its session to end its own, or end the hypha"),
+            refused.contains(": end the hypha, whose end ends its holds; the person ends"),
             "{cell}'s end is refused here and sent nowhere: {refused}"
         );
     }

@@ -30623,13 +30623,14 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let carried = standing_as(
+        let mut carried = standing_as(
             "s-kestrel",
             "STAND1",
             P7006,
             &["#orchestration/ospht4"],
             "QEST-20261120-KESTRL",
         );
+        carried["addresses"] = json!(["STAND1", "KESTRL"]);
         let (_node, held, _holder, _program) =
             kestrels_start_held(&store, &socket, &[carried], false).await;
 
