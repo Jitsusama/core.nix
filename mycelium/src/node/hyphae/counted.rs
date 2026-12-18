@@ -1,52 +1,194 @@
 //! How many reads a node answered from a copy while the machine it
 //! hangs from gave no answer, by the machine whose copy each was,
 //! and how many it refused for want of one, by why.
+//!
+//! A node with a folder of its own keeps the count in a file there,
+//! with when it began, so the count outlasts the node: the first
+//! time that machine is out of reach is its own proof, and a node
+//! begins again each time a newer build is laid, so a count in
+//! memory is gone before anyone reads it. A node with no folder
+//! counts in memory, from when it began, and says no time.
+//!
+//! The file is written whole at each count, off the node's thread,
+//! made beside itself and renamed, for the node's account alone,
+//! and is not synced: a machine that stops may lose the last of
+//! what was counted. Writes take turns, and each writes what is
+//! counted as its turn comes, so the file never says less than one
+//! written before it. A file that says no count has the count
+//! begin anew, and one that can't be written is said on the node's
+//! log once, the count going on in memory.
+//!
+//! A machine is named as a link names it, and the file outlasts
+//! each machine the node ever read from: so no more than
+//! [`MOST_NAMED`] names are counted under, and the rest as one.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::fs;
+use std::io::{self, Write as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::NoCopy;
 
-/// What is counted: reads by the machine whose copy each was, and
-/// refusals by why.
-type Counts = (BTreeMap<String, u64>, BTreeMap<&'static str, u64>);
+/// The most names reads are counted under, and refusals: a machine
+/// the node hangs from and the machines beside it are fewer, and
+/// the whys fewer still.
+const MOST_NAMED: usize = 64;
+
+/// The name a read is counted under where [`MOST_NAMED`] others are.
+const OTHERS: &str = "other machines";
+
+/// The longest file a count is read from, in bytes: more than
+/// [`MOST_NAMED`] names and their counts come to, twice over.
+const LONGEST: u64 = 64 * 1024;
+
+/// What is counted, as the list says it and as its file holds it.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Counts {
+    /// When the first of it was counted, where a file keeps it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    since: Option<String>,
+    /// Reads answered from a copy, by the machine whose it was.
+    read: BTreeMap<String, u64>,
+    /// Reads refused for want of one, by why.
+    refused: BTreeMap<String, u64>,
+}
+
+/// The count the file `file` holds; none where there is no such
+/// file, and where it says no count, with why.
+fn held(file: &Path) -> Result<Option<Counts>, String> {
+    let long = match fs::metadata(file) {
+        Ok(file) => file.len(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    if long > LONGEST {
+        return Err(format!("it is {long} bytes, and no count is so long"));
+    }
+    let said = fs::read(file).map_err(|error| error.to_string())?;
+    let mut counts: Counts = serde_json::from_slice(&said).map_err(|error| error.to_string())?;
+    for counted in [&mut counts.read, &mut counts.refused] {
+        while counted.len() > MOST_NAMED + 1 {
+            counted.pop_last();
+        }
+    }
+    Ok(Some(counts))
+}
+
+/// Writes `said` as the file `file`, in place of what it held: made
+/// beside it and renamed, for the account that writes alone, its
+/// folder made so where there is none.
+fn written(file: &Path, said: &[u8]) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        let mut private = fs::DirBuilder::new();
+        private.recursive(true).mode(0o700).create(folder)?;
+    }
+    let laying = file.with_extension("laying");
+    let mut alone = fs::OpenOptions::new();
+    let alone = alone.write(true).create(true).truncate(true).mode(0o600);
+    alone.open(&laying)?.write_all(said)?;
+    fs::rename(&laying, file)
+}
+
+/// Counts one more under `name`, or under [`OTHERS`] where
+/// [`MOST_NAMED`] names are counted under and `name` is none of
+/// them.
+fn one_more(counted: &mut BTreeMap<String, u64>, name: &str) {
+    let known = counted.contains_key(name) || counted.len() < MOST_NAMED;
+    let under = if known { name } else { OTHERS };
+    let count = counted.entry(under.to_owned()).or_default();
+    *count = count.saturating_add(1);
+}
 
 /// The count of what a node read from a copy and refused for want
 /// of one.
 #[derive(Default)]
 pub(in crate::node) struct Counted {
     /// What is counted.
-    counts: Mutex<Counts>,
+    counts: Arc<Mutex<Counts>>,
+    /// The file that keeps it, where one does.
+    file: Option<Arc<Path>>,
+    /// The turn a write of the file takes.
+    turn: Arc<Mutex<()>>,
+    /// Whether the log was told the file can't be written.
+    unwritten: AtomicBool,
 }
 
 impl Counted {
-    /// The count a node keeps in `file`, or in memory where it has
-    /// none.
-    pub(in crate::node) fn at(_file: Option<PathBuf>) -> Self {
-        Self::default()
+    /// The count a node keeps in `file`, counted on from what the
+    /// file holds, or in memory where it has none. The file is read
+    /// here, once as the node first counts, and is short.
+    pub(in crate::node) fn at(file: Option<PathBuf>) -> Self {
+        let counts = file.as_deref().and_then(|file| {
+            let held = held(file);
+            if let Err(why) = &held {
+                let at = file.display();
+                said!("the count of copies read begins anew, {at} saying none: {why}");
+            }
+            held.ok().flatten()
+        });
+        Self {
+            counts: Arc::new(Mutex::new(counts.unwrap_or_default())),
+            file: file.map(Arc::from),
+            ..Self::default()
+        }
     }
 
     /// Counts a read answered from the copy `from` holds.
     pub(in crate::node) async fn read(&self, from: &str) {
-        *self.counts().0.entry(from.to_owned()).or_default() += 1;
+        one_more(&mut self.counts().read, from);
+        self.kept().await;
     }
 
     /// Counts a read refused for want of a copy, and `why`.
     pub(in crate::node) async fn refused(&self, why: NoCopy) {
-        *self.counts().1.entry(why.said()).or_default() += 1;
+        one_more(&mut self.counts().refused, why.said());
+        self.kept().await;
+    }
+
+    /// Has what is counted written to its file, where it has one,
+    /// with when the first of it was counted, before whoever was
+    /// counted is answered.
+    async fn kept(&self) {
+        let Some(file) = self.file.clone() else {
+            return;
+        };
+        let (counts, turn) = (Arc::clone(&self.counts), Arc::clone(&self.turn));
+        let at = Arc::clone(&file);
+        let laid = tokio::task::spawn_blocking(move || {
+            let _turn = turn.lock().unwrap_or_else(PoisonError::into_inner);
+            let said = {
+                let mut counts = counts.lock().unwrap_or_else(PoisonError::into_inner);
+                let now = || jiff::Timestamp::now().to_string();
+                counts.since.get_or_insert_with(now);
+                serde_json::to_vec(&*counts).map_err(io::Error::other)
+            };
+            said.and_then(|said| written(&at, &said))
+        });
+        // A write that stopped wrote nothing, and the next writes all.
+        if let Ok(Err(error)) = laid.await
+            && !self.unwritten.swap(true, Ordering::Relaxed)
+        {
+            let at = file.display();
+            said!("the count of copies read isn't kept in {at}: {error}");
+        }
     }
 
     /// The counts as the list says them, `{"read", "refused"}`, each
-    /// count by its machine or its why; none where nothing is counted.
+    /// count by its machine or its why, and `since` where a file
+    /// keeps them; none where nothing is counted.
     pub(in crate::node) fn said(&self) -> Option<Value> {
         let counts = self.counts();
-        if counts.0.is_empty() && counts.1.is_empty() {
+        if counts.read.is_empty() && counts.refused.is_empty() {
             return None;
         }
-        Some(json!({"read": counts.0, "refused": counts.1}))
+        serde_json::to_value(&*counts).ok()
     }
 
     /// What is counted, whatever a thread that held it came to.

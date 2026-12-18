@@ -19,7 +19,10 @@ What `../hyphae.rs` keeps apart from itself:
   machine answered whole is kept as it is answered
   (`../../hyphae/kept.rs`), and a record, a document, a view or a
   need's words are read of it, when and ahead of which machines, and
-  said as a copy with this machine's name.
+  said as a copy with this machine's name. A record or a document
+  read so is counted, and one refused with none kept and no link to
+  that machine; where the count is kept, so it outlasts the node
+  (`../../hyphae/counted.rs`), is said here.
 - `machines.rs`: the asks a quest's read makes of other machines
   over this node's links. The machine a node hangs from, where it
   hangs from one, and the machines beside it: in what order and for

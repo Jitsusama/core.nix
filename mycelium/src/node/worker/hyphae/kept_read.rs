@@ -21,6 +21,8 @@ use std::future::Future;
 use std::sync::Arc;
 
 use super::super::super::Shared;
+use super::super::super::hyphae::NoCopy;
+use super::super::super::hyphae::counted::Counted;
 use super::super::super::hyphae::kept::Keep;
 use super::view_of_a_copy::COPY_AFTER;
 use crate::link::starts::chemosense::Sought;
@@ -29,6 +31,39 @@ use crate::wire::{Document, Hypha, Kept, OneSaid};
 
 /// The key a quest's record is known by, less its id.
 const KEYED: &str = "hypha:";
+
+/// The file under the node's own folder that keeps its count of
+/// the reads it answered from a copy and refused for want of one.
+const COUNTED: &str = "copies-read.json";
+
+/// How many reads this node answered from a copy and refused for
+/// want of one, kept under its own folder where it has one, so the
+/// count outlasts the node, and in memory where it has none.
+pub(super) fn counts<S: Store>(shared: &Shared<S>) -> &Counted {
+    let file = || Some(shared.shares.as_ref()?.state.join(COUNTED));
+    shared.hyphae.copies.counted(file)
+}
+
+/// The answer `copy`, read of what this node kept, counted as a
+/// read answered from this machine's copy.
+async fn counted<S: Store>(shared: &Shared<S>, copy: (String, Hypha)) -> (String, Hypha) {
+    counts(shared).read(&copy.0).await;
+    copy
+}
+
+/// What came of asking, `said`, where this node kept nothing of
+/// what was asked for: counted as refused for want of a copy where
+/// it is a refusal and no link reaches `lender`.
+async fn uncopied<S: Store>(
+    shared: &Shared<S>,
+    lender: &str,
+    said: Result<(String, Hypha), String>,
+) -> Result<(String, Hypha), String> {
+    if said.is_err() && !reached(shared, lender) {
+        counts(shared).refused(NoCopy::NoneKept).await;
+    }
+    said
+}
 
 /// What this node keeps of the quests it read from the machine it
 /// hangs from; none where it hangs from none or has no folder of
@@ -121,7 +156,9 @@ pub(super) async fn chemosensed<S: Store>(shared: &Shared<S>, sought: &Sought) -
 /// link reaching it any more. Whatever comes of `asking` inside
 /// that wait while a link reaches `lender` stands, a refusal among
 /// it; and where nothing is kept, `asking` is waited on to its end
-/// as it always was.
+/// as it always was. A read of what was kept is counted, and so is
+/// one refused with nothing kept and no link reaching `lender`
+/// ([`counts`]).
 pub(super) async fn ahead<S: Store>(
     shared: &Shared<S>,
     lender: &str,
@@ -133,8 +170,8 @@ pub(super) async fn ahead<S: Store>(
     }
     if !reached(shared, lender) {
         return match kept(shared, by, quest, document).await {
-            Some(copy) => Ok(copy),
-            None => asking.await,
+            Some(copy) => Ok(counted(shared, copy).await),
+            None => uncopied(shared, lender, asking.await).await,
         };
     }
     tokio::pin!(asking);
@@ -143,13 +180,16 @@ pub(super) async fn ahead<S: Store>(
         said = &mut asking => said,
         () = tokio::time::sleep(COPY_AFTER) => {
             return match kept(shared, by, quest, document).await {
-                Some(copy) => Ok(copy),
-                None => asking.await,
+                Some(copy) => Ok(counted(shared, copy).await),
+                None => uncopied(shared, lender, asking.await).await,
             };
         }
     };
-    match said {
-        Err(why) if !reached(shared, lender) => kept(shared, by, quest, document).await.ok_or(why),
-        said => said,
+    if said.is_ok() || reached(shared, lender) {
+        return said;
+    }
+    match kept(shared, by, quest, document).await {
+        Some(copy) => Ok(counted(shared, copy).await),
+        None => uncopied(shared, lender, said).await,
     }
 }
