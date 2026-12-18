@@ -23,7 +23,7 @@ use std::fs;
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rustix::fs::FlockOperation;
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,7 @@ use super::version::Version;
 mod apart;
 mod bound;
 mod heard;
+mod held_back;
 mod lies;
 pub mod part;
 mod read;
@@ -47,6 +48,9 @@ pub mod stretches;
 mod tried;
 mod workers;
 
+#[cfg(test)]
+pub(crate) use held_back::unwritten_for_here;
+use held_back::{HELD_BACK_MOST, Stood, unwritten};
 #[cfg(test)]
 pub use part::copied_here;
 use part::{Columns, Part, copy_of};
@@ -965,14 +969,15 @@ impl Held {
     }
 
     /// Keeps the ledger as [`Self::keep`] does, for a change made only
-    /// of what a worker was sent or says it holds, which comes once a
-    /// file a worker: it is kept as read at once, so this process
+    /// of what a worker says it holds, or with [`Self::keep_sent_soon`]
+    /// of a copy sent it, each once a file a worker: it is kept as read
+    /// at once, so this process
     /// reads it from then on, and its file is written soon and not
     /// now. On 7 December a node wrote one quest's ledger of 4.9 MB
     /// whole for each such change, 80 MB a second to a person's disk,
     /// forty workers each asking for 900 files. It is written by the
     /// next keep of any kind, by whoever holds it once it has stood
-    /// unwritten [`UNWRITTEN_FOR`] ([`write_held_back`]), by each
+    /// unwritten as long as it may ([`held_back::Stood`]), by each
     /// link's look from then on ([`Ledgers::write_due`]), as a link
     /// ends ([`Ledgers::write_as_a_link_ends`]), and as a node stops
     /// ([`Ledgers::write_unwritten`]). A process that dies
@@ -1000,100 +1005,8 @@ impl Held {
     /// When whether a person stopped its quest can't be read, or the
     /// ledger's file can't be looked at and it can't be written.
     pub fn keep_soon(&self, again: impl Fn(&mut Ledger) + Send + Sync + 'static) -> io::Result<()> {
-        if self.stopped()? {
-            return Ok(());
-        }
-        let held_back = (unwritten().get(&self.path)).map(|(since, _, held)| (*since, held.len()));
-        let Ok(metadata) = fs::metadata(&self.path) else {
-            return self.keep_anew();
-        };
-        let due = held_back.is_some_and(|(since, held)| {
-            since.elapsed() >= unwritten_for() || held == HELD_BACK_MOST
-        });
-        if due {
-            let Err(error) = self.keep_anew() else {
-                return Ok(());
-            };
-            said!(
-                "{} isn't written yet, and is tried again: {error}",
-                self.path.display()
-            );
-            tried_later(&self.path);
-        }
-        let ledger = Arc::new(self.ledger.clone());
-        read_before().insert(
-            self.path.clone(),
-            (Stamp::of(&metadata), Arc::clone(&ledger)),
-        );
-        let mut held_back = unwritten();
-        let (_, kept, changes) = held_back
-            .entry(self.path.clone())
-            .or_insert_with(|| (Instant::now(), Arc::clone(&ledger), Vec::new()));
-        *kept = ledger;
-        // One past the most is held only of a write that failed
-        // at the most, and tells a change after it that the write
-        // was tried: none past it is held.
-        if changes.len() <= HELD_BACK_MOST {
-            changes.push(Arc::new(again));
-        }
-        Ok(())
+        self.held_back(Arc::new(again), false)
     }
-}
-
-/// How many changes a ledger holds back to be made again
-/// ([`Held::keep_soon`]) before the next is written with them all;
-/// one more where that write fails, and none past it.
-const HELD_BACK_MOST: usize = 1024;
-
-/// How long a ledger changed only by what a worker was sent or says
-/// it holds may stay unwritten ([`Held::keep_soon`]).
-const UNWRITTEN_FOR: Duration = Duration::from_millis(250);
-
-/// The ledgers this process changed and has yet to write
-/// ([`Held::keep_soon`]), by path: since when, the ledger, which is
-/// the one kept as read, and what makes again each change it holds
-/// that its file doesn't, up to one past [`HELD_BACK_MOST`].
-static UNWRITTEN: LazyLock<Mutex<Unwritten>> = LazyLock::new(Mutex::default);
-
-/// Each ledger held back unwritten, by its path.
-type Unwritten = HashMap<PathBuf, (Instant, Arc<Ledger>, Vec<Again>)>;
-
-/// A change kept soon ([`Held::keep_soon`]): what makes it again in
-/// a ledger given it.
-type Again = Arc<dyn Fn(&mut Ledger) + Send + Sync>;
-
-/// The ledgers held back unwritten, whatever a holder that panicked
-/// left: each entry is put whole.
-fn unwritten() -> std::sync::MutexGuard<'static, Unwritten> {
-    UNWRITTEN.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-#[cfg(test)]
-thread_local! {
-    /// How long a test has its own thread leave a ledger unwritten
-    /// ([`unwritten_for_here`]).
-    static UNWRITTEN_FOR_HERE: std::cell::Cell<Option<Duration>> =
-        const { std::cell::Cell::new(None) };
-}
-
-/// Has the thread that calls it leave a ledger unwritten for `wait`
-/// and no longer, so a test of that wait ends in a moment.
-#[cfg(test)]
-pub(crate) fn unwritten_for_here(wait: Duration) {
-    UNWRITTEN_FOR_HERE.set(Some(wait));
-}
-
-/// How long this thread leaves a ledger unwritten: [`UNWRITTEN_FOR`].
-#[cfg(not(test))]
-const fn unwritten_for() -> Duration {
-    UNWRITTEN_FOR
-}
-
-/// How long this thread leaves a ledger unwritten: [`UNWRITTEN_FOR`],
-/// but what a test asked of its own thread.
-#[cfg(test)]
-fn unwritten_for() -> Duration {
-    UNWRITTEN_FOR_HERE.get().unwrap_or(UNWRITTEN_FOR)
 }
 
 /// Writes the ledger at `path`, read as `ledger` by a caller that
@@ -1130,7 +1043,7 @@ fn write_held_back(path: &Path, ledger: &mut Arc<Ledger>, whenever: bool) -> io:
         );
         return Ok(());
     }
-    if !theirs && !whenever && since.elapsed() < unwritten_for() {
+    if !theirs && !whenever && !since.is_due() {
         return Ok(());
     }
     if !ledger.above && marked(&path.with_extension("unshared")) {
@@ -1688,7 +1601,7 @@ impl Ledgers {
     /// `whenever` it was held back, holding it as any holder does:
     /// it `waits` for one another holds, or leaves that one be.
     fn write_held(&self, whenever: bool, waits: bool) {
-        let due = |since: &Instant| whenever || since.elapsed() >= unwritten_for();
+        let due = |since: &Stood| whenever || since.is_due();
         let held_back: Vec<PathBuf> = (unwritten().iter())
             .filter(|(path, (since, _, _))| path.starts_with(&self.folder) && due(since))
             .map(|(path, _)| path.clone())
@@ -1779,6 +1692,8 @@ pub fn is_quest(id: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use super::*;
 
     mod cut_by;

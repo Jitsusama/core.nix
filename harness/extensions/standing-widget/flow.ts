@@ -53,6 +53,7 @@ import { startedItself } from "../../lib/internal/reload/started-again.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
 import { isParkAsk, PARK_ASK } from "../../lib/internal/session/park.ts";
 import { questAddress, sessionAddress } from "../../lib/mesh/address.ts";
+import { reachKept } from "../../lib/mesh/code-run.ts";
 import {
 	type FlowLine,
 	type FlowSigns,
@@ -66,7 +67,11 @@ import {
 	stretchNow,
 	takeTurn,
 } from "../../lib/mesh/own-flow.ts";
-import { ownMission, ownRecordCounted } from "../../lib/mesh/own-record.ts";
+import {
+	ownMission,
+	ownRecordCounted,
+	type ReachKept,
+} from "../../lib/mesh/own-record.ts";
 import { readAtWake, takeWoken } from "../../lib/mesh/own-wake.ts";
 import {
 	isUnansweredSaid,
@@ -102,6 +107,13 @@ export interface FlowPlaces extends ReadingPlaces {
 	 * left out, nobody is named.
 	 */
 	starter?(): Promise<string | undefined>;
+	/**
+	 * What its hypha's landings are held against (lib/mesh/code-run.ts),
+	 * so that one merged and on no machine of the person's counts as
+	 * open, as the seal counts it; left out, or answering nothing, none
+	 * is counted so.
+	 */
+	reach?(): Promise<ReachKept | undefined>;
 }
 
 /** The part of pi's bus asking needs. */
@@ -247,10 +259,11 @@ export async function flowAtRest(
 		early = askOwnFlow(bus, at.session, recorded);
 		if (early?.askerEnded !== true) return undefined;
 	}
-	const { open } = ownRecordCounted(record, quest, {
-		unanswered: [],
-		waits: 0,
-	});
+	// Asked only here, where a reading is about to be said: a node that
+	// can't be asked leaves the count as it is without one.
+	const reach = await places.reach?.().catch(() => undefined);
+	const quiet = { unanswered: [], waits: 0 };
+	const { open } = ownRecordCounted(record, quest, quiet, reach);
 	const named = recorded ?? (await places.starter?.());
 	const mesh = early ?? askOwnFlow(bus, at.session, named);
 	if (mesh === undefined || mesh.paused) return undefined;
@@ -327,7 +340,7 @@ export function flowWatch(
 		looking = true;
 		try {
 			const starter = () => starterOf(workerSocket());
-			const places = { ...reading, flow, starter };
+			const places = { ...reading, flow, starter, reach: () => reachKept() };
 			const told = await flowAtRest(places, pi.events, {
 				session: ctx.sessionManager.getSessionId(),
 				entries: ctx.sessionManager.getBranch(),

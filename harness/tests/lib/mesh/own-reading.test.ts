@@ -412,7 +412,23 @@ describe("a reading's line in the record", () => {
 			unanswered: 1,
 			spent_7d: null,
 			not_known: 2,
+			mission_at: "2026-12-13T21:40:00.000Z",
 		});
+	});
+
+	it("keeps the time its mission was stated at, and none where no mission is stated or its time is no date's", () => {
+		const statedAt = (at: number) =>
+			readingLine(
+				{ ...SAMPLE, mission: { at, by: "cell", end: "condition" } },
+				said,
+			)?.mission_at;
+
+		expect(statedAt(Date.parse("2026-12-17T09:39:29.371Z"))).toBe(
+			"2026-12-17T09:39:29.371Z",
+		);
+		expect(readingLine(BARE, said)?.mission_at, "none stated").toBeNull();
+		expect(statedAt(Number.NaN), "no time").toBeNull();
+		expect(statedAt(9e15), "past every date").toBeNull();
 	});
 
 	it("keeps what the hypha spent in seven days as dollars to the cent, and nothing where none is known", () => {
@@ -544,6 +560,21 @@ describe("a reading's line in the record", () => {
 		}
 	});
 
+	it("reads back when the mission was stated where the line kept a time, and none from a line that kept none or something else", () => {
+		const line = readingLine(SAMPLE, said);
+		const { mission_at: _none, ...older } = line;
+		const unsaid = { ...line, mission_at: null };
+
+		expect(readingLineFrom(line)?.mission_at).toBe("2026-12-13T21:40:00.000Z");
+		expect(readingLineFrom(older), "a line of before").toEqual(unsaid);
+		for (const kept of ["13 Dec", "2026-12-13T21:40:00+01:00", 0, {}]) {
+			expect(
+				readingLineFrom({ ...line, mission_at: kept }),
+				JSON.stringify(kept),
+			).toEqual(unsaid);
+		}
+	});
+
 	it("says a mission not stated as unstated, at an idle look as idle", () => {
 		const line = readingLine(BARE, { ...said, when: "idle" });
 
@@ -585,6 +616,19 @@ describe("a reading's line in the record", () => {
 				readingLine({ ...SAMPLE, spent: { here: 9, said: 0 } }, later),
 			),
 			"what it spent, which moves with every turn",
+		).toBe(false);
+		expect(
+			countsMoved(
+				before,
+				readingLine(
+					{
+						...SAMPLE,
+						mission: { at: said.at, by: "cell", end: "condition" },
+					},
+					later,
+				),
+			),
+			"a mission stated anew that moved no count",
 		).toBe(false);
 	});
 

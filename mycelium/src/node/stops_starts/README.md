@@ -19,7 +19,7 @@ What `../stops_starts.rs` keeps in files of their own:
   emptied at a time, which later look begins the emptying, once
   the machine says no heavy run in hand, what the node's record
   says of it, and when the cordon comes off; and that a machine
-  its watch would stop where it stands is cordoned three minutes
+  its watch would stop where it stands is cordoned three looks
   before its stop is asked.
 - `empties.rs`: how an armed node empties a machine it cordons:
   the second file of root's that says which program moves a

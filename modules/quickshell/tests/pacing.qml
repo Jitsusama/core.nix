@@ -2530,6 +2530,26 @@ QtObject {
             + " | ; before it followed its loop held it in 1 turn of 38 ms"
             + " | ; before it followed no turn held its loop"
             + " | ; its loop's turns no longer kept | ");
+        // His opening into capture of 17 Dec 2026 was heard 390 ms after its chord,
+        // the only one of two days heard past 19, the shell silent seven minutes
+        // before it, and no line said whether its loop was held or the chord was
+        // late reaching it. A chord heard late says the same of its wait.
+        const lateChord = "was heard";
+        check(failures, "a chord heard late says what its loop ran before it was heard, by"
+            + " name and by its turns; unnamed, its turns alone; with no turn, that; one"
+            + " heard within 16 ms nothing, with nothing asked",
+            [DrawerSaid.beforeIt(lateChord, { from: 1000, to: 1050 },
+                () => ({ turns: [[1003, 1041], [1044, 1049]], since: 0 }), lately),
+                DrawerSaid.beforeIt(lateChord, { from: 1000, to: 1050 },
+                    () => ({ turns: [[1003, 1041]], since: 0 }), () => []),
+                DrawerSaid.beforeIt(lateChord, { from: 1000, to: 1050 },
+                    () => ({ turns: [], since: 0 }), () => []),
+                DrawerSaid.beforeIt(lateChord, { from: 1000, to: 1015.9 }, unasked,
+                    unasked)].join(" | "),
+            `; the 50 ms before it was heard ran into ${telling} 36, 14 unnamed; its loop `
+            + `held it in 2 turns of 38, 5 ms, the longest running ${telling} 36, 2 unnamed`
+            + " | ; before it was heard its loop held it in 1 turn of 38 ms"
+            + " | ; before it was heard no turn held its loop | ");
         check(failures, "and its line says so after how it came",
             Presented.drawerSaid(Object.assign({ before: "; before it followed no turn held"
                 + " its loop" }, drawer)).endsWith("frame's start, the frame after; before"
@@ -2628,6 +2648,11 @@ QtObject {
                 + " thread); }",
             "came, before: DrawerSaid.before(from, began, () => root.loopHeld(from, began),"
                 + " Hearing.latelyRan) } : null;",
+            "function chordLate(at) { const late = Math.round(Date.now() - at);"
+                + " const heard = KeyTimes.now();"
+                + " const meanwhile = DrawerSaid.beforeIt(\"was heard\",",
+            "{ from: heard - late, to: heard }, () => loopHeld(heard - late, heard),"
+                + " Hearing.latelyRan); if (meanwhile !== \"\")",
             "const ended = KeyTimes.now(); Hearing.ranLately(() =>"
                 + " `${source.settings.name} changing`, started, ended);"];
         check(failures, "the launcher's source takes a drawer's wait as these read",

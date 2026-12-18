@@ -79,13 +79,25 @@ say `barred by` and after how many repositories, which is the figure to watch.
 - A Mac reads that log itself each morning at 07:39. Where the last three nights the
   job ran ended with none finished, it says `git upkeep: no finished run in the last 3
   nights it ran` as an error in the Mac's own log, which `health` shows under
-  `git-upkeep`, and says so again each morning until a night finishes. A night a sleep
-  passed by counts for nothing, so a Mac asleep through its nights says nothing.
-  `~/Library/Logs/git-upkeep-unkept.log` holds each morning's count, a line a day,
-  and nothing trims it.
-- A known wrong: a Mac whose agent never starts at all is read by nothing, since no
-  night is logged for the reader to count. And the line speaks only for the roots
-  this job is given: a repository another job keeps is that job's to speak for.
+  `git-upkeep`. It says so on the morning after each such night and on no other: a
+  night a sleep passed by counts for nothing, so a Mac asleep through its nights says
+  nothing, and says nothing again of nights it has already told of. A night the
+  starter refused, as for a bar that is no program, is one that didn't finish.
+- Where the log is there and can't be read, being a link, a folder or closed to the
+  account, the reader says `git upkeep: the log of its nights can't be read` the same
+  way. `~/Library/Logs/git-upkeep-unkept.log` holds each morning's count, a line a
+  day, and nothing trims it.
+- Known wrongs, each read by nothing yet. A Mac whose agent never starts at all, or
+  whose job stops running after it failed, logs no night, so the reader goes quiet the
+  next morning. A log that is gone reads as no night yet. A night whose opening
+  holds a date that can't be read is taken as long past, so three such say nothing.
+  A night still waiting when a Mac wakes over four hours after it opened is read as
+  unfinished that morning, though it then says it was passed by. Whoever can write
+  the log decides what the reader finds in it: the fixed words keep a stranger's text
+  out of the Mac's log, and nothing keeps a forged night out of the count. A night
+  that finished kept what it could, which a lock, a link or a root that is gone may
+  have made little: the night's own line says which. And the line speaks only for the
+  roots this job is given: a repository another job keeps is that job's to speak for.
 
 ## Files
 

@@ -63,6 +63,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"yours-to-settle",
 		"not-understood",
 		"taken-back",
+		"carried",
 		"unanswered",
 		"open",
 		// How an ask reached him.
@@ -151,6 +152,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"heard",
 		"alone",
 		"said",
+		"said-by-program",
 		"askers",
 		"most-in-an-hour",
 		"news",
@@ -172,6 +174,11 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"lane-idle",
 		"stands-as",
 		"landing-note",
+		"passed-on",
+		"stall",
+		"disk-watch",
+		"program-to-cell",
+		"asked-of-you",
 		"other-line",
 	],
 	"waits-on-one": [

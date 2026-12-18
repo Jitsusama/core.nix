@@ -46,14 +46,41 @@ pub struct Day {
 /// each screen's keys read in one band on 224 or more (15 to 22 ms on
 /// the panel, 35 to 46 on the monitor) and out of it on 26 and 116,
 /// with the panel's share past the bar at 8% on 138 against 0.4 to
-/// 6.3%. A daemon's changes have none: their middle read 15 ms on 244
-/// and 35 on 379 where 84 read 41, moving with which places changed (a
-/// wifi change took 22 to 111 ms, the machine's 15 to 31).
+/// 6.3%. A daemon's changes have none, being held to no days (`UNHELD`).
 const LEAST: &[(&str, u32)] = &[
     ("launcher.drawers.presented", 150),
     ("launcher.keys.late", 150),
     ("launcher.keys.presented", 150),
 ];
+
+/// The figures held to no days, whatever they stand on, each with why
+/// as a day's record says it. Over the eleven days to 17 December a
+/// daemon's changes read 15 ms on 244 and 35 on 379 where 84 read 41,
+/// moving with which places changed: an agents change took 19.5 to 43
+/// ms and a wifi change 22 to 111, and a place changed 150 times on
+/// five of some 150 days of a place, so neither a least nor a place's
+/// own days part a slow day from a day of other places.
+const UNHELD: &[(&str, &str)] = &[(
+    "launcher.changes.presented",
+    "it moves with which places changed",
+)];
+
+/// Whether `key` is `figure`'s, or a screen's of it.
+fn is_or_is_a_screens(key: &str, figure: &str) -> bool {
+    key.strip_prefix(figure)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(".on."))
+}
+
+/// Why the figure at `key` is held to no days, where it is: such a
+/// figure is said and held to its bar, where it has one, and is neither
+/// worse nor better than other days.
+#[must_use]
+pub fn unheld(key: &str) -> Option<&'static str> {
+    let (_, why) = UNHELD
+        .iter()
+        .find(|(figure, _)| is_or_is_a_screens(key, figure))?;
+    Some(why)
+}
 
 impl Day {
     /// How many the figure at `key` stands on and the least it may, where
@@ -63,10 +90,9 @@ impl Day {
     /// kept before counts were, which is judged as it always was.
     #[must_use]
     pub fn thin(&self, key: &str) -> Option<(u32, u32)> {
-        let on_a_screen = |rest: &str| rest.is_empty() || rest.starts_with(".on.");
         let (_, least) = LEAST
             .iter()
-            .find(|(figure, _)| key.strip_prefix(figure).is_some_and(on_a_screen))?;
+            .find(|(figure, _)| is_or_is_a_screens(key, figure))?;
         let count = *self.counted.get(key)?;
         (count < *least).then_some((count, *least))
     }
@@ -349,6 +375,8 @@ const MEASURES: &[Measure] = &[
         bar: Some(50.0),
         floor: 5.0,
     },
+    // A daemon's changes, the day's and each screen's, are held to no
+    // days (`UNHELD`): the day's to its bar, and a screen's only said.
     Measure {
         key: "launcher.changes.presented.on.*",
         axis: "responsiveness",

@@ -136,8 +136,8 @@ impl<'de> Deserialize<'de> for StartsCarried {
     }
 }
 
-/// Whether the launcher a room declares for its fence makes a
-/// carry's arrival a session where a room beside asks it. Said as
+/// Whether the launcher a machine declares for its fence makes a
+/// carry's arrival a session where a machine beside asks it. Said as
 /// `true`; nothing is said of one where it doesn't.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ArrivesFenced {
@@ -164,7 +164,7 @@ impl Serialize for ArrivesFenced {
 }
 
 /// Said in no shape but `true`: a word this build doesn't read, as a
-/// later build may write, says none, since read as said it is a seat
+/// later build may write, says none, since read as said it is a session
 /// carried to where it ends and starts nowhere; and all else the
 /// machine declares is still read.
 impl<'de> Deserialize<'de> for ArrivesFenced {
@@ -275,10 +275,10 @@ pub struct Declared {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub takes_carries: bool,
     /// Whether, where a provider's link lent it, a carried session
-    /// starts there: its launcher makes a carry's arrival a session, as
-    /// a room's does once it reads one. A lent machine saying nothing is
-    /// carried none, since a session carried there would end where it
-    /// ran and start nowhere.
+    /// starts there: its launcher makes a carry's arrival a session, as an
+    /// agents' machine's does once it reads one. A lent machine saying
+    /// nothing is carried none, since a session carried there would end
+    /// where it ran and start nowhere.
     #[serde(default, skip_serializing_if = "StartsCarried::is_none")]
     pub starts_carried: StartsCarried,
     /// Whether the launcher it declares for a fence makes a carry's
@@ -829,9 +829,9 @@ pub struct Doors {
     /// run (`launcher`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runs: Vec<String>,
-    /// The words a command a room beside asked is put after to run in
+    /// The words a command a machine beside asked is put after to run in
     /// this fence there, held to all `runs` is, so its launcher is
-    /// told what it runs and refuses what no room beside starts; none
+    /// told what it runs and refuses what no machine beside starts; none
     /// where such a run goes through `runs` as every other does
     /// (`launcher_beside`). Words given as none at all are words, and
     /// unfit ones.
@@ -2908,9 +2908,9 @@ mod tests {
         );
     }
 
-    // A probe's name is what keeps its network the person's own, and a
-    // room reaching a guarded one a worker, so one of a later build's kind
-    // keeps its name and is written on as it was said.
+    // A probe's name is what keeps its network the person's own, and an
+    // agents' machine reaching a guarded one a worker, so one of a later
+    // build's kind keeps its name and is written on as it was said.
     #[test]
     fn a_probe_of_a_kind_unknown_here_is_kept_as_it_was_said() {
         let said = serde_json::json!({"probes": {

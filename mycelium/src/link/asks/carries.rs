@@ -108,7 +108,7 @@ impl<S: Store> End<S> {
     /// Tells the machine this end made of the carries this machine's
     /// node asks of another's still that go to it, and of each only
     /// what an arrival there is held to ([`arriving_there`]): by them
-    /// that machine starts a sibling room's arrival
+    /// that machine starts a sibling machine's arrival
     /// ([`Self::answer_arrival`]). It tells only where they differ
     /// from what it last told over this link, so it says nothing
     /// while none goes there and tells of none once those it told
@@ -263,18 +263,17 @@ impl<S: Store> End<S> {
     /// booked where this machine's node says, with the carry, that
     /// it would refuse a start in the agent fence as it stands
     /// (`back`): this end starts each arrival in that fence at least
-    /// ([`Self::answer_back`]), and the room's look ahead weighs an
+    /// ([`Self::answer_back`]), and the machine's look ahead weighs an
     /// arrival only as the arrival declares it. Nor is it asked of a
-    /// machine this node made for the person, no worker by its way
-    /// in, unless this machine has said it declares itself no
-    /// worker, or its end judges none: one that declares itself a
-    /// worker weighs what that machine asks as a worker's whenever
-    /// that machine declares itself one too, and the arrival is
-    /// weighed minutes after the ask, by what the two declare then;
-    /// one that has yet to say can't tell which it will be, and is
-    /// to be asked again in a moment. What each refusal gives the
-    /// person: no session is told, and each runs on where it is. A
-    /// room lifts its own refusal of the carry back on this end's
+    /// machine this node made for the person, no worker by its way in,
+    /// unless this machine has said it declares itself no worker, or its
+    /// end judges none: one that declares itself a worker weighs what that
+    /// machine asks as a worker's whenever that machine declares itself one
+    /// too, and the arrival is weighed minutes after the ask, by what the
+    /// two declare then; one that has yet to say can't tell which it will
+    /// be, and is to be asked again in a moment. What each refusal gives
+    /// the person: no session is told, and each runs on where it is. A
+    /// machine lifts its own refusal of the carry back on this end's
     /// `homes` ([`Hello::homes`]), so for a carry this end asks of a
     /// machine its node made, these hold it while this link stands,
     /// and what this machine's node kept of the ask on disk holds
@@ -442,32 +441,29 @@ impl<S: Store> End<S> {
     /// again lets the session under a second name. The quest's own
     /// trees arrive with no session, so their mark as the person's
     /// carry is struck. A session's mark as the
-    /// person's carry goes on as the room said it, though no key
-    /// proved the room: this end's own ask listed the session, from
-    /// its node's own record, and by reading the node, run at no
-    /// home, a machine that keeps no maker then notes the session's
-    /// cell, so it arrives as the cell it was, its address there an
-    /// alias of it. Which cell that is a file in the room's handover
-    /// says, which the room's sessions can write: one a session here
-    /// that has not ended goes by stands as none, and the node's log
-    /// says which cell each carried session stands as. One that
-    /// declares no fence is handed on declaring
-    /// the agent fence, a session's and the quest's own trees' alike:
-    /// a machine a person works on starts a link's relay as the
-    /// person's, in the fence it declares and no other, and an agent
-    /// on the room wrote the handover the arrival reads and the
-    /// session takes up. One that declares a fence keeps it. What
-    /// that fence holds is the node's: by reading it, a node that
-    /// holds its fences runs the whole arrival within the fence's
-    /// launcher, and one whose pi fences itself lays none, so there
-    /// the arrival's steps before pi read that handover as the
-    /// node's own account and only pi is fenced. The room's look
-    /// ahead weighed the arrival as it declared it, before this
-    /// raised it, so the carry is asked only where this machine's
-    /// node said it would start one in the agent fence as it stood
-    /// then ([`Self::asks_no_carry_back`]); one that can't by the
-    /// time the arrival comes refuses it here, its session ended on
-    /// the room.
+    /// person's carry goes on as the machine said it, though no key proved
+    /// the machine: this end's own ask listed the session, from its node's
+    /// own record, and by reading the node, run at no home, a machine that
+    /// keeps no maker then notes the session's cell, so it arrives as the
+    /// cell it was, its address there an alias of it. Which cell that is a
+    /// file in the machine's handover says, which the machine's sessions
+    /// can write: one a session here that has not ended goes by stands as
+    /// none, and the node's log says which cell each carried session stands
+    /// as. One that declares no fence is handed on declaring the agent
+    /// fence, a session's and the quest's own trees' alike: a machine a
+    /// person works on starts a link's relay as the person's, in the fence
+    /// it declares and no other, and an agent on the machine wrote the
+    /// handover the arrival reads and the session takes up. One that
+    /// declares a fence keeps it. What that fence holds is the node's: by
+    /// reading it, a node that holds its fences runs the whole arrival
+    /// within the fence's launcher, and one whose pi fences itself lays
+    /// none, so there the arrival's steps before pi read that handover as
+    /// the node's own account and only pi is fenced. The machine's look
+    /// ahead weighed the arrival as it declared it, before this raised it,
+    /// so the carry is asked only where this machine's node said it would
+    /// start one in the agent fence as it stood then
+    /// ([`Self::asks_no_carry_back`]); one that can't by the time the
+    /// arrival comes refuses it here, its session ended on the machine.
     ///
     /// [`CarryingBack::let_under`]: crate::link::asks::asked_back::CarryingBack::let_under
     pub(in crate::link) fn answer_back(&mut self, ask: u64, mut start: Start) {
@@ -526,10 +522,10 @@ impl<S: Store> End<S> {
     }
 
     /// Takes out of `told`, the carries the end that made this machine
-    /// told it, each of `asked`'s quest from the room at the other end
-    /// that was ordered no later than this machine last took that
-    /// quest back from that room ([`Places::taken_back`]), and answers
-    /// when that was, as it was read, for the mark to be made against
+    /// told it, each of `asked`'s quest from the machine at the other end
+    /// that was ordered no later than this machine last took that quest
+    /// back from that machine ([`Places::taken_back`]), and answers when
+    /// that was, as it was read, for the mark to be made against
     /// ([`Places::take_for_a_carry_as_judged`]), and why none of those
     /// lets the arrival, where any was taken out: when the newest of
     /// them was ordered and when the quest was taken back, the first
@@ -577,20 +573,19 @@ impl<S: Store> End<S> {
     /// tell and takes, as it puts them to its own node, that a link
     /// proved them ([`crate::carry::through::for_a_link`]): the word
     /// by which a node that takes no asker for the person may tell
-    /// this carry from an agent's. A sibling room is refused the
-    /// carry before this, as any worker is, unless its hello says
-    /// its way in releases this machine and that word stands, which
-    /// it doesn't where the record names another ([`weighed`]), and
-    /// the far end of a line this node dialled as one no key proved;
-    /// any other machine a key proved carries as before, with no such
-    /// word, a sibling whose word stands among them. A carry back to
-    /// the machine that made this one is refused before the node is
-    /// asked anything ([`Self::starts_nowhere_back`]). A record
-    /// of the maker that can't be read, or that names none, vouches
-    /// for none. Where none is kept as a link opens, the first end
-    /// a key proved to say it made this machine is kept, a room
-    /// beside this one as readily as its maker, which writing the
-    /// record as the machine is made closes.
+    /// this carry from an agent's. A sibling machine is refused the carry
+    /// before this, as any worker is, unless its hello says its way in
+    /// releases this machine and that word stands, which it doesn't where
+    /// the record names another ([`weighed`]), and the far end of a line
+    /// this node dialled as one no key proved; any other machine a key
+    /// proved carries as before, with no such word, a sibling whose word
+    /// stands among them. A carry back to the machine that made this one is
+    /// refused before the node is asked anything
+    /// ([`Self::starts_nowhere_back`]). A record of the maker that can't be
+    /// read, or that names none, vouches for none. Where none is kept as a
+    /// link opens, the first end a key proved to say it made this machine
+    /// is kept, a machine beside this one as readily as its maker, which
+    /// writing the record as the machine is made closes.
     ///
     /// One that says who `asked` it in the person's place is no
     /// person's carry, and is handed to this machine's node whole
@@ -661,25 +656,23 @@ impl<S: Store> End<S> {
         });
     }
 
-    /// Hands this machine's node the carry of `quest`'s one seat here
-    /// to `to` that a program on the other end's machine `asked`,
-    /// away from the link's own work: one ask
-    /// ([`crate::wire::Request::CarryAsked`]) naming the other end
-    /// as the machine that asks, which the node judges for itself
-    /// and answers once its seat is told or refused. This end runs
-    /// no step of such a carry. What it gives: a program on the
-    /// machine that made the rooms moves a seat between two of them
-    /// with nothing of the person's hand.
+    /// Hands this machine's node the carry of `quest`'s one session here to
+    /// `to` that a program on the other end's machine `asked`, away from
+    /// the link's own work: one ask ([`crate::wire::Request::CarryAsked`])
+    /// naming the other end as the machine that asks, which the node judges
+    /// for itself and answers once its session is told or refused. This end
+    /// runs no step of such a carry. What it gives: a program on the
+    /// machine that made two machines moves a session between them with
+    /// nothing of the person's hand.
     ///
     /// Taken only from the machine kept as the one that made this
     /// one, over a link a key a hand pinned proved
     /// ([`Self::vouches_for_its_maker`]), with that test's window,
     /// and never said with `checked`: no node both saw the person
     /// ask and asks for a program, so one that says both is refused
-    /// whole, not carried as either. A sibling room and any other
-    /// worker is refused the frame before this, as it is refused the
-    /// person's carry. Each refusal is answered before the node is
-    /// asked anything.
+    /// whole, not carried as either. A sibling machine and any other worker
+    /// is refused the frame before this, as it is refused the person's
+    /// carry. Each refusal is answered before the node is asked anything.
     fn carry_asked(
         &self,
         ask: u64,

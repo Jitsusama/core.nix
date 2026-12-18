@@ -1788,7 +1788,7 @@ describe("a message that names no group", () => {
 			.get("mesh_send")
 			?.execute("call-2", { intent: "fyi", text: "Going to lunch." });
 		expect(said?.content[0]?.text).toContain(
-			"It named no group, so it goes to #quest/5gv2ah/7m6jkg:",
+			"It named no group, so it goes to #hypha/5gv2ah/7m6jkg:",
 		);
 	});
 

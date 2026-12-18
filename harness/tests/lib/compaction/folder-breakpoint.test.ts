@@ -148,6 +148,29 @@ describe("a request left as it is", () => {
 		expect(withFolderBreakpoint(withFolderBreakpoint(request))).toBeUndefined();
 	});
 
+	it("is one that holds an answer, though it has room for the marker", () => {
+		const [begin] = request.messages;
+		const later = {
+			...request,
+			messages: [
+				{ role: "user", content: [{ type: "text", text: "begin" }] },
+				{
+					role: "assistant",
+					content: [
+						{ type: "thinking", thinking: "how to begin", signature: "s" },
+						{ type: "text", text: "begun" },
+					],
+				},
+				begin,
+			],
+		};
+
+		expect(JSON.stringify(later).split('"ttl"'), "three markers").toHaveLength(
+			4,
+		);
+		expect(withFolderBreakpoint(later)).toBeUndefined();
+	});
+
 	it("is one whose standing text marks nothing, names no folder or is no text", () => {
 		const [block] = request.system;
 		const unmarked = {

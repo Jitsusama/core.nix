@@ -2,11 +2,11 @@
 //! machine's quests once for them all: its ledger, the quests named
 //! above it and whether it keeps its documents home are the same
 //! whichever machine is asked of, and the READMEs and ledgers read
-//! over for each machine were most of what a node with many rooms
-//! read. Each mark is asked of the disk once for the look too, a
-//! machine's own marks listed once among them. The judgement is made
-//! for each pair, each pair is answered as it is asked alone, and
-//! nothing read, a read that failed among it, outlives the look.
+//! over for each machine were most of what a node with many machines read.
+//! Each mark is asked of the disk once for the look too, a machine's own
+//! marks listed once among them. The judgement is made for each pair, each
+//! pair is answered as it is asked alone, and nothing read, a read that
+//! failed among it, outlives the look.
 
 use super::*;
 

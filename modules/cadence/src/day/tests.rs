@@ -136,6 +136,23 @@ fn a_figure_is_thin_by_its_own_count_under_its_least() {
 }
 
 #[test]
+fn a_daemons_changes_and_each_screens_are_held_to_no_days() {
+    let why = Some("it moves with which places changed");
+    assert_eq!(
+        [
+            "launcher.changes.presented",
+            "launcher.changes.presented.on.DP-4@60Hz",
+            "launcher.changes.presented.late",
+            "launcher.keys.presented",
+            "launcher.drawers.presented.on.DP-4@60Hz",
+        ]
+        .map(unheld),
+        [why, why, None, None, None],
+        "a daemon's changes or a screen's weren't held to no days, or another figure was"
+    );
+}
+
+#[test]
 fn crashes_are_counted_by_program() {
     let json = r#"[{"time":1,"exe":"/nix/store/x-tex/bin/tex"},
         {"time":2,"exe":"/a/b/biome"},{"time":3,"exe":"/c/biome"},{"time":4}]"#;

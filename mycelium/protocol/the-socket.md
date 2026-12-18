@@ -2975,6 +2975,33 @@ node starts from then on: a session already held keeps the words it
 was started with, a kit since refused among them, until it ends, and
 one held by an older node keeps the folder it was started with.
 
+A session the node holds within a launcher its machine declares has
+its holder told where that launcher is declared, beside the
+launcher's words (`holder --within-follows`): the file, the accounts
+that may write it, the fence it is declared for and how many of the
+words are the launcher's. The holder reads the launcher there as each
+start of its program begins, the first too, held to all the node
+holds one to, and starts the program within it in place of the words
+its hold was begun with. So a machine laid anew is one whose held
+sessions start within its launcher from their next start on, and with
+it whatever that launcher names, the pi and the tools among them,
+with no hold ended. The words after the launcher's, which cut or
+enter the session's tree, and its login shell stay as the hold was
+begun with them. The node's log says a start within another launcher
+than the last: `` hold 1a2b3c4d starts its program within the
+launcher ``, the file, `` declares now, ``, that launcher's words,
+`` , where its last start ran within `` or `` , where its node began
+it within ``, before any start, and the words before. Where the
+launcher can't be read as a start begins, that start runs within the
+one its last start ran within, or the one its node began it within
+before any, and the log says so and why, once until the launcher
+reads again; each start asks for it again, and nothing is parked or
+ended for it. A pi that fences its own commands, and a hold from a
+terminal, run within no launcher a machine declares and are told
+nothing to follow. A holder is the build that began its hold, so a
+hold that a node from before this began keeps the launcher it began
+within until that hold ends.
+
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
 `memory_available` in bytes, `pressure` (`cpu`, `memory` and `io`, the
@@ -7255,11 +7282,15 @@ so a start relayed and booked on two machines is told once, and an
 owner named on a third machine is not told. It tells each cell in one
 finding from `mycelium@<machine>`, listing at most 20 lanes, each by
 its address, machine, held id and idle minutes, and counting the
-rest, with how to end one: `mycelium holds <held> end` for a lane on
+rest, with how to end one: `mycelium holds <held> end`, told to the
+cell its `started_by` names, for a lane on
 the node's own machine or one its book started on the lane's machine,
 which ends a start for its starter only where its own book took it as
 relayed from there. Any other lane's line says it ends only itself, and
-the cell is told to ask it to run `mycelium holds self end`. A lane on
+the cell is told to ask it to run `mycelium holds self end`; so does
+every lane's line in what its `owner` is told, where that is another
+cell than its starter, since a node ends a hold by its id for its
+starter and for no other session. A lane on
 another machine whose presence names, as its hold, an id a holder
 could have that a record or a socket among the node's own held
 sessions bears, or names such an id while that folder can't be looked
@@ -8739,7 +8770,7 @@ A `"Started"` says `no_starter`, as `true`, only where the book of
 the node that counted the start names no starter of it: an agent
 asked it of that node, no session is proved to have asked, and it
 brings no session that left a starter behind. No cell's later ask
-ends such a hold: its own session, its orchestrator or the person
+ends such a hold: its own session or the person
 does. The key is left out where the book names a starter and where
 the person asked. A machine a start is relayed to leaves it out of
 its own answer, and the node that counted the start says it by its
@@ -8747,7 +8778,7 @@ own book, whatever that machine said. A node from before the key
 says nothing of it. `mycelium sprout` says it after where the
 session began and ahead of any words that join it: `; no session
 is proved to have asked for it, so it has no starter: its own
-session, its orchestrator or the person ends it`; with `-o json` it
+session or the person ends it`; with `-o json` it
 prints the key as the node said it. `mycelium start` prints the
 answer as the node said it and says no sentence of it. Two starts
 are not told: an ask under a name another ask began is answered as

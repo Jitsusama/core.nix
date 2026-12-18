@@ -27,10 +27,10 @@ impl<S: Store> End<S> {
     }
 
     /// Refuses the brake an end weighed as a worker asked as `ask`,
-    /// a room beside this one among them, as all else such an end
-    /// asks is refused, and says so in this end's log as each brake
-    /// refused is: the node is asked nothing, so no other log holds
-    /// that a room tried to lay or lift this one's mark.
+    /// a machine beside this one among them, as all else such an end asks
+    /// is refused, and says so in this end's log as each brake refused is:
+    /// the node is asked nothing, so no other log holds that a machine
+    /// tried to lay or lift this one's mark.
     pub(super) fn brake_refused(&self, ask: u64, lift: bool) -> Refused {
         let why = self.does_nothing("lays and lifts no mark for");
         let (here, other) = (&self.here, &self.other);
@@ -46,12 +46,11 @@ impl<S: Store> End<S> {
     /// answers what stands after. It is handed on only where the
     /// link's key proved the other end and this machine's record
     /// names that machine as the one that made it
-    /// ([`Self::vouches_for_its_maker`]): a room beside this one, a
-    /// key proved or not, lays no mark here, nor does an end that only
-    /// says which machine it is, nor one whose key a way passed on
-    /// to this machine pinned, whatever name it is under. The node
-    /// judges again who hands it the word. Each refusal is said in
-    /// this end's own words and
+    /// ([`Self::vouches_for_its_maker`]): a machine beside this one, a key
+    /// proved or not, lays no mark here, nor does an end that only says
+    /// which machine it is, nor one whose key a way passed on to this
+    /// machine pinned, whatever name it is under. The node judges again who
+    /// hands it the word. Each refusal is said in this end's own words and
     /// names nothing the asker chose but its machine.
     pub(super) fn stays(&self, ask: u64, lift: bool) {
         let word = word(lift);

@@ -63,11 +63,10 @@ const WEIGHED_WITHIN: Duration = Duration::from_secs(10);
 /// start's files waits on the same clock, as a steer does.
 pub const QUEST_ANSWERED_WITHIN: Duration = Duration::from_secs(90);
 
-/// How long what a room asked to be told of a source has to be
-/// answered, from when it is sent: as long as the answering
-/// machine's end waits on its own node, which is the hour that node
-/// may hold it until something moves and a minute, and one minute
-/// more for the crossing.
+/// How long what a machine asked to be told of a source has to be answered,
+/// from when it is sent: as long as the answering machine's end waits on
+/// its own node, which is the hour that node may hold it until something
+/// moves and a minute, and one minute more for the crossing.
 pub const SENSES_ANSWERED_WITHIN: Duration =
     super::SENSES_WITHIN.saturating_add(Duration::from_secs(60));
 
@@ -299,9 +298,9 @@ pub(super) enum Asked {
         by: String,
         reader: Reader,
     },
-    /// Tell this machine, a room, what `units` hold of the outside
-    /// `source` that machine reads, after the count `after`, each at
-    /// the fence `fences` says its cell runs in here.
+    /// Tell this machine, an agents' machine, what `units` hold of the
+    /// outside `source` that machine reads, after the count `after`, each
+    /// at the fence `fences` says its cell runs in here.
     Senses {
         source: String,
         units: Vec<String>,
@@ -415,15 +414,15 @@ const DIAL_LOOKED_EVERY: Duration = Duration::from_millis(100);
 /// after its link went, and one whose link stands a moment each time
 /// is dialled every minute: this is past two such waits, with 28
 /// seconds over for the dials between them, which is enough where
-/// those fail fast. A room's node that starts again on a new build,
-/// or a link that drops and is dialled anew, is so back within it,
-/// and its place among the machines an end names first
-/// ([`crate::share::exchange::Exchange::linked_by`]) isn't given to
-/// one that answers nothing and then taken back; and a node that
-/// stops, its links going one by one, names to no room the fewer it
-/// had left. It is counted from when the link went, by the node, so
-/// a link made or dialled anew meanwhile counts the machine the
-/// same; a node that starts again knows of none that went before.
+/// those fail fast. A machine's node that starts again on a new build, or a
+/// link that drops and is dialled anew, is so back within it, and its place
+/// among the machines an end names first
+/// ([`crate::share::exchange::Exchange::linked_by`]) isn't given to one
+/// that answers nothing and then taken back; and a node that stops, its
+/// links going one by one, names to no machine the fewer it had left. It is
+/// counted from when the link went, by the node, so a link made or dialled
+/// anew meanwhile counts the machine the same; a node that starts again
+/// knows of none that went before.
 pub const LINKED_STAYS: Duration = Duration::from_secs(150);
 
 /// The links this machine's node asks starts through, by the machine
@@ -886,7 +885,7 @@ impl Asks {
     /// it now, answering how that ended there. Unlike any other ask
     /// that names a machine, it dials none: a machine whose link the
     /// node lets rest has nothing on it for a stop to hold, a stop
-    /// for every room would otherwise dial every room at rest at
+    /// for every machine would otherwise dial every machine at rest at
     /// once, and what asks holds the stop and asks again. This
     /// machine's node judges nothing of what crosses: `machine` hears
     /// only the machine that made it, over a link its key proved.
@@ -907,13 +906,13 @@ impl Asks {
         })
     }
 
-    /// Asks `machine`, a room this machine made, to stop, resume or
-    /// list its agents' starts as `act` says, through the link that
-    /// reaches it now, waiting [`ANSWERED_WITHIN`] for how that
-    /// ended. As a stop's record is asked kept ([`Self::stops`]), it
-    /// dials no machine at rest and waits for no link: a machine at
-    /// rest runs no agent to start anything, and whoever asks sees
-    /// it unreached and asks again. Asked once, of no second link.
+    /// Asks `machine`, a machine this machine made, to stop, resume or list
+    /// its agents' starts as `act` says, through the link that reaches it
+    /// now, waiting [`ANSWERED_WITHIN`] for how that ended. As a stop's
+    /// record is asked kept ([`Self::stops`]), it dials no machine at rest
+    /// and waits for no link: a machine at rest runs no agent to start
+    /// anything, and whoever asks sees it unreached and asks again. Asked
+    /// once, of no second link.
     ///
     /// # Errors
     ///
@@ -995,7 +994,7 @@ impl Asks {
 
     /// Asks `machine` to take the build `take` names as [`Self::take`]
     /// does, saying that this machine's node proved it by its own
-    /// health and passes it on ([`crate::take::passed`]), which a room
+    /// health and passes it on ([`crate::take::passed`]), which a machine
     /// beside this one takes a build from this one by.
     ///
     /// # Errors
@@ -1034,12 +1033,12 @@ impl Asks {
         self.send(machine, asked, None).await
     }
 
-    /// Asks `machine`, a room this machine made, to carry its one
-    /// seat of `quest` to the room `to` for `asked`, a program on
-    /// this machine and its reason, through the link reaching it:
-    /// never as the person's, so `checked` goes unsaid, and answered
-    /// once that room's node has told its seat or refused. It is
-    /// asked once: nothing here asks it again.
+    /// Asks `machine`, a machine this machine made, to carry its one
+    /// session of `quest` to the machine `to` for `asked`, a program on
+    /// this machine and its reason, through the link reaching it: never as
+    /// the person's, so `checked` goes unsaid, and answered once that
+    /// machine's node has told its session or refused. It is asked once:
+    /// nothing here asks it again.
     ///
     /// # Errors
     ///
@@ -1237,17 +1236,16 @@ fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Repl
 }
 
 impl Asks {
-    /// Asks `machine`, the one that made this room, what `units` hold
-    /// of the outside `source` it reads, after the count `after`, each
-    /// at the fence `fences` says its cell runs in here, through the
-    /// link reaching it, answering as that end does, or why no answer
-    /// came. The fences are this node's word, which that end takes
-    /// only of a room its own make booked. That end holds the ask
-    /// until something moved, so once sent it is waited on for
-    /// [`SENSES_ANSWERED_WITHIN`]. Only an answer to what a room
-    /// senses, of no more lines and no more units shut than that end
-    /// passes on of its own node's, is taken: the other end chooses
-    /// what it says, and the node's asker reads it as what moved.
+    /// Asks `machine`, the one that made this machine, what `units` hold of
+    /// the outside `source` it reads, after the count `after`, each at the
+    /// fence `fences` says its cell runs in here, through the link reaching
+    /// it, answering as that end does, or why no answer came. The fences
+    /// are this node's word, which that end takes only of a machine its own
+    /// make booked. That end holds the ask until something moved, so once
+    /// sent it is waited on for [`SENSES_ANSWERED_WITHIN`]. Only an answer
+    /// to what a machine senses, of no more lines and no more units shut
+    /// than that end passes on of its own node's, is taken: the other end
+    /// chooses what it says, and the node's asker reads it as what moved.
     ///
     /// Each ask first waits its turn ([`Self::sensed_in_turn`]): a
     /// machine is asked of a source no sooner than
@@ -1265,9 +1263,9 @@ impl Asks {
     /// standing. The turn is the
     /// first's to wake, in no order, and one already waiting isn't
     /// woken as a wait is cut short: it is made for the one asker a
-    /// source a node keeps, `units` being its room's whole cover.
-    /// Nothing here holds `machine` to the one that made this room,
-    /// or `source` to a source's word: both are the caller's to keep.
+    /// source a node keeps, `units` being its machine's whole cover.
+    /// Nothing here holds `machine` to the one that made this machine, or
+    /// `source` to a source's word: both are the caller's to keep.
     pub async fn senses(
         &self,
         machine: &str,
@@ -1752,9 +1750,9 @@ impl Asks {
 
     /// Stands in, for a test, for a link the node keeps reaching
     /// `machine`: what this answers is the first run asked of it,
-    /// answered as begun and ended at once, as what the room's end
-    /// would be sent. The link goes once it takes one, or once another
-    /// takes the node's asks of `machine` in its place.
+    /// answered as begun and ended at once, as what the machine's end would
+    /// be sent. The link goes once it takes one, or once another takes the
+    /// node's asks of `machine` in its place.
     #[cfg(test)]
     pub(crate) fn taking_a_run(&self, machine: &str) -> oneshot::Receiver<Run> {
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
@@ -1998,11 +1996,11 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
 }
 
 /// Hands the carry `asked`, which a program on the machine that made
-/// this one asks of its seat ([`Request::CarryAsked`]), to this
-/// machine's node at `node`, which judges for itself who hands it,
-/// and answers as it does. A node that couldn't be reached told no
-/// seat. One that was asked and went before it answered may have
-/// told its seat, so that is said as unknown.
+/// this one asks of its session ([`Request::CarryAsked`]), to this
+/// machine's node at `node`, which judges for itself who hands it, and
+/// answers as it does. A node that couldn't be reached told no session. One
+/// that was asked and went before it answered may have told its session, so
+/// that is said as unknown.
 pub(super) async fn carry_asked(node: PathBuf, asked: CarryAsked) -> Reply {
     let put = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&node).map_err(|error| (false, error))?;
@@ -2193,8 +2191,8 @@ pub(super) async fn starts_of(
 /// restarting, since the machine's `taken` fact says how it ended either
 /// way. The node is told too whether `from`'s node `passed` the build
 /// on, as the end handing it heard that of any end but the machine
-/// that made this one, and what that end knows of whether a room
-/// beside this one vouched for it ([`crate::take::Passed`]).
+/// that made this one, and what that end knows of whether a machine beside
+/// this one vouched for it ([`crate::take::Passed`]).
 pub(super) async fn take(
     node: PathBuf,
     (here, from): (String, String),
@@ -2766,7 +2764,7 @@ mod tests {
         );
     }
 
-    /// What kestrel answers a room of what it senses, in `lines` lines.
+    /// What kestrel answers a machine of what it senses, in `lines` lines.
     fn sensed(lines: usize) -> Response {
         Response::MachineSensed {
             lines: vec![serde_json::json!({"unit": "threads/harbour/channels/1"}); lines],
@@ -2775,8 +2773,8 @@ mod tests {
         }
     }
 
-    /// What kestrel answers a room that moves nothing on but that
-    /// `unit` is shut.
+    /// What kestrel answers a machine that moves nothing on but that `unit`
+    /// is shut.
     fn shutting(unit: &str) -> Response {
         Response::MachineSensed {
             lines: Vec::new(),

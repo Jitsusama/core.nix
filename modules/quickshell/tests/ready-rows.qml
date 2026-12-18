@@ -255,6 +255,15 @@ QtObject {
         Expect.same("a record wrapped as a row gives its row", Ready.rowOf(held.a), held.a.row);
         Expect.same("a summary beside the rows gives none", Ready.rowOf(held["summary:quests"]),
             null);
+        // An answer of his that reached nobody rides the agents daemon's listing under
+        // a kind of its own with no `row` (ruled 2026-12-17), so a place that is told
+        // one, a shell from before it among them, makes no row of it.
+        const ungiven = { key: "answer-ungiven:agents:GONEA:question@1:1",
+            kind: "answer-ungiven", address: "GONEA", answeredAt: 1, letGoAt: 2,
+            ask: { key: "want:agents:GONEA", kind: "want", title: "Ended" } };
+        Expect.same("an answer that reached nobody gives no row and is placed nowhere",
+            [Ready.rowOf(ungiven), Ready.placed([], Object.assign({ [ungiven.key]: ungiven },
+                held), [ungiven.key, "a"], [])], [null, ["a"]]);
         let keys = Ready.placed([], held, ["c", "summary:quests", "a", "b"], []);
         Expect.same("a whole answer is placed by order, and only its rows", keys,
             ["a", "b", "c"]);

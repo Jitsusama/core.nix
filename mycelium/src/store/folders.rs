@@ -10090,8 +10090,8 @@ mod tests {
         );
     }
 
-    // A session may take away the record a link put, but the room gate asks
-    // the link's mark, which stays.
+    // A session may take away the record a link put, but the worker gate
+    // asks the link's mark, which stays.
     #[test]
     fn a_worker_stays_one_though_its_record_is_removed() {
         // Followup 544(4): a worker by its link's put stays one with its record gone.
