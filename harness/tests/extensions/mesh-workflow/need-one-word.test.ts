@@ -10,18 +10,17 @@
  * tokens.
  */
 
-import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
 import { needRead } from "../../../extensions/mesh-workflow/tools/need.ts";
 import type { NeedStarted } from "../../../extensions/mesh-workflow/tools/need-start.ts";
-import { folderTransport } from "../../../lib/mesh/transport.ts";
-import { fixture, peer, startSession } from "./support/mesh.ts";
+import { peer, startSession } from "./support/mesh.ts";
 import {
 	asker,
 	askingNeed,
 	expectLostToNobody,
 	keptNeedFile,
+	sentTo,
 	tiedTo,
 } from "./support/need.ts";
 import { closeNodes, node } from "./support/node.ts";
@@ -49,13 +48,6 @@ const GATES = {
 /** What the asker is told of the cell one word alone would have woken. */
 const passedBy = (cells: number) =>
 	`${RESTED} works on gate alone of it, a word ${cells} cells work on, so it was passed by and not woken`;
-
-/** Whom the one message the session wrote went to. */
-function sentTo(): unknown {
-	const transport = folderTransport(join(fixture.paths.mesh, "messages"));
-	const [id] = transport.ids();
-	return id && transport.read(id)?.to;
-}
 
 /**
  * The session's tools beside the rested cell, tied to the asker and
@@ -204,7 +196,6 @@ describe("a need every cell found for takes by one word many work on", () => {
 			session: `session-${address}`,
 			addresses: [address],
 			groups: [],
-			joined: [],
 			worksOn: "",
 			owns: [],
 			busy: false,
