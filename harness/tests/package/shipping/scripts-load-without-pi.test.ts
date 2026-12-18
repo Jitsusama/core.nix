@@ -140,6 +140,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
 	"scripts/own-pain.ts": () => import("../../../scripts/own-pain.ts"),
+	"scripts/strains-of-realm.ts": () =>
+		import("../../../scripts/strains-of-realm.ts"),
 	"scripts/talk-sorted.ts": () => import("../../../scripts/talk-sorted.ts"),
 	"scripts/hyphae-standing.ts": () =>
 		import("../../../scripts/hyphae-standing.ts"),
