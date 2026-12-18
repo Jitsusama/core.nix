@@ -27,6 +27,9 @@ than fewer, longer ones.
   as a session's last part lands.
 - `forking.rs`: what `mycelium fork` takes, and the fork it asks
   the node for.
+- `sensing.rs`: `mycelium sensed` and `mycelium senseable`, what a
+  cell is told of what it senses and what may be sensed on this
+  machine, each asked of the node's own socket or the worker socket.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'

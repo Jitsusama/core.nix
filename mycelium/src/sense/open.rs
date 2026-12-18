@@ -193,6 +193,25 @@ impl Open {
         nearest.map(|(row, _)| row)
     }
 
+    /// Each unit the table names that is open to a cell whose
+    /// strictest fence is `fence`, or every unit it names where no
+    /// fence is given, as for the person; in the table's order, its
+    /// `open` list, then `fenced`, then `unfenced`, each once. These
+    /// are the rows such a cell may sense at or beneath, which a
+    /// refusal already names to it one at a time ([`Self::nearest`]).
+    #[must_use]
+    pub fn rows(&self, fence: Option<Kind>) -> Vec<&Unit> {
+        let mut rows: Vec<&Unit> = Vec::new();
+        let open = (self.units.iter())
+            .filter(|(strictest, _)| fence.is_none_or(|fence| fence <= *strictest));
+        for (_, row) in open {
+            if !rows.contains(&row) {
+                rows.push(row);
+            }
+        }
+        rows
+    }
+
     /// Whether the table opens no unit, whatever sources it says: a
     /// source said opens nothing, so every sense under it is shut.
     #[must_use]

@@ -12,7 +12,7 @@
 
 use super::{
     bidding, bulk_sent, carried, dial_turn, end_refused, ended, made_said, marks, recall, regrown,
-    turns,
+    sensed, turns,
 };
 use crate::wire::{Reply, Request};
 
@@ -98,6 +98,7 @@ fn kept(asked: &Request) -> Reply {
         Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
         Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
         Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
+        Request::Senseable(_) => Err(sensed::senseable::ANSWERED_BY.into()),
         // An ask given no arm, which a case of `tests/sources` fails on.
         _ => Err(BEFORE.to_owned()),
     }

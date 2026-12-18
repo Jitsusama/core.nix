@@ -334,6 +334,7 @@ async fn serve_session<S: Store>(
         Ok(Asked::Sense { senses, after }) => {
             sensed::sense((senses, after), &shared, client, (lines, writing)).await;
         }
+        Ok(Asked::Senseable(asked)) => sensed::senseable(&asked, &shared, client, writing).await,
         Ok(Asked::Lend(asked)) => lend::answer(&shared, client, &asked, writing).await,
         Ok(Asked::StartsOf(asked)) => starts_of::answer(&shared, client, asked, writing).await,
         Ok(
@@ -459,7 +460,8 @@ impl<S: Store> Present<'_, S> {
                         | Asked::ReceptorSays(_)
                         | Asked::Sensed(_)
                         | Asked::SensedWithin(_)
-                        | Asked::Sense { .. },
+                        | Asked::Sense { .. }
+                        | Asked::Senseable(_),
                     ) => Err("what cells sense is asked on a connection of its own".to_owned()),
                     Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
                         Err("a seat's carry of itself or its share opens a connection".to_owned())
