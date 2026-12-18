@@ -14,7 +14,10 @@
 //! ([`unread`]), so one its reader refuses stays its maker's to read.
 //!
 //! One ask at a time a source, each unit at the strictest fence of
-//! the cells here that sense it, as this node judged them. That end
+//! the cells here that sense it, as this node judged them. What that
+//! end answers is told no cell held stricter than the fence it was
+//! asked for, which waits on an answer at its own
+//! ([`super::sensed::Tray::told_by_maker`]). That end
 //! holds an ask until something moves, and the link paces one ask of
 //! a source a minute after the last; an ask that fails is asked again
 //! after a wait of its own, drawn from half to the whole of a minute
@@ -22,7 +25,10 @@
 //! asked ever more slowly. A source cells here sense nothing of any
 //! more is asked of once of none of its units, so that end lets go
 //! of what it kept for this machine then, not once its ask lapses. As
-//! what cells sense here moves, or a receptor here comes or goes or
+//! what cells sense here moves, or the fence a unit is asked at
+//! does, as where a stricter cell comes to sense what a looser one
+//! senses ([`super::sensing::Sensing::asked_moves`]), or a receptor
+//! here comes or goes or
 //! comes to read other units than it did, judged as it says how it
 //! stands, each source's ask is made again from the count 0, so a cell that
 //! comes to sense a unit is told what it holds; one made again while
@@ -66,6 +72,7 @@ use tokio::time::Instant;
 
 use super::Shared;
 use super::sensing::{LONGEST_WHY, ToMaker, cut};
+use crate::declared::Kind;
 use crate::sense::{Unit, kept};
 use crate::store::Store;
 use crate::wire::Response;
@@ -99,7 +106,8 @@ struct Asking {
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Asks the machine that made this one to read what cells here
     /// sense, a task a source, until the node ends; each made again
-    /// as what it is asked of moves, and as a unit of its source
+    /// as what it is asked of moves, a unit or the fence one is asked
+    /// at ([`super::sensing::Sensing::asked_moves`]), and as a unit of its source
     /// comes to be asked of again though its ask reads the same
     /// ([`super::sensing::Sensing::asked_again`]), since the task
     /// stopped asking of it as it was said to be shut: as its time
@@ -109,6 +117,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// is asked.
     pub(super) async fn read_through_maker(self) {
         let mut told = self.sensing.told();
+        let mut moved = self.sensing.asked_moves();
         let mut receptors = self.said.receptors.subscribe();
         let mut links = Some(self.asks.taken_moved());
         let mut linked = self.makers_link();
@@ -160,6 +169,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 () = until(self.sensing.shut_asked_again_at()) => again = true,
                 () = self.sensing.shut_said_again() => again = true,
                 gone = told.changed() => if gone.is_err() { break },
+                gone = moved.changed() => if gone.is_err() { break },
                 gone = receptors.changed() => if gone.is_err() { break },
                 gone = taken(&mut links) => {
                     if gone {
@@ -287,7 +297,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                         );
                         self.said.sessions_said();
                     }
-                    match self.take_from_maker(&source, lines).await {
+                    match self.take_from_maker(&source, lines, &fences).await {
                         Ok(()) => {
                             if failed > 0 {
                                 said!(
@@ -353,15 +363,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Takes `lines`, what the machine that made this one read of
     /// `source` for it, as [`super::sensed::Tray::found`] does but as
     /// no reading made here ([`super::sensed::Tray::told_by_maker`]),
-    /// on a thread of its own, telling each cell fed.
-    async fn take_from_maker(&self, source: &str, lines: Vec<Value>) -> Result<(), String> {
+    /// on a thread of its own, telling each cell fed: none held
+    /// stricter than the fence `asked` says a line's unit, or one
+    /// above it, was asked at and answered.
+    async fn take_from_maker(
+        &self,
+        source: &str,
+        lines: Vec<Value>,
+        asked: &BTreeMap<String, Kind>,
+    ) -> Result<(), String> {
         if lines.is_empty() {
             return Ok(());
         }
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
-        let of = source.to_owned();
-        let taking = move || sensing.tray.told_by_maker(&of, &lines, now);
+        let (of, asked) = (source.to_owned(), asked.clone());
+        let taking = move || sensing.tray.told_by_maker(&of, &lines, now, &asked);
         let found = tokio::task::spawn_blocking(taking)
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;

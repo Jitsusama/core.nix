@@ -36,6 +36,7 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   rewritten, the folder it lies in watched, with no restart.
 - `to_maker.rs`: what a machine asks the machine that made it to read
   for it, each unit at the strictest fence of the cells that sense
-  it.
+  it, and the telling as a unit or its fence moves, so the ask is
+  made again.
 - `tests/`: cases of `../sensing.rs`'s tests kept apart from it, each a
   module of them that reads their helpers.

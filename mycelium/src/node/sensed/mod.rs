@@ -126,6 +126,11 @@ struct Kept {
     /// milliseconds since the epoch: none where only the machine that
     /// made this one has since the node began.
     here: Option<i64>,
+    /// How far it is told, by fence ([`fenced`]): to cells held no
+    /// stricter than this, the fence the machine that made this one
+    /// was asked of it for, and to every cell that senses it where
+    /// none, a reading made on this machine having said it.
+    told_to: fenced::Bound,
     /// Whether nothing here sensed it at some time since a receptor
     /// last said it, so it is told to nothing new until one says it
     /// again ([`unsensed`]).
@@ -176,6 +181,8 @@ struct Held {
     /// Each sense's record, by the session its cell is kept by and the
     /// id its want goes by.
     records: BTreeMap<(String, String), Record>,
+    /// The fence each cell is held to, as its senses last stood.
+    fences: fenced::Fences,
     /// What rested of the records a node before this one held, each
     /// until its sense is said again or it has waited long enough.
     again: again::Again,
@@ -348,6 +355,7 @@ impl Tray {
             units,
             unjudged,
             records,
+            fences,
             again,
             aside,
             gone,
@@ -357,6 +365,7 @@ impl Tray {
             ..
         } = &mut *held;
         machines.let_go();
+        *fences = fenced::Fences::of(cells);
         *unrested |= let_go(units, now) | again.let_go(now);
         gone.lapse(now);
         let before = (*seq, records.len(), again.len());
@@ -369,7 +378,7 @@ impl Tray {
             let from = (cell.rolled_from.as_deref()).filter(|from| !cells.contains_key(*from));
             for wanted in &cell.taken {
                 let key = (session.clone(), wanted.id.clone());
-                let (cell, sense) = (&cell.address, &wanted.sense);
+                let (cell, sense, fence) = (&cell.address, &wanted.sense, cell.fence);
                 let stands = (records.get(&key)).is_some_and(|it| aside::stands(it, cell, sense));
                 if !stands {
                     // What nothing sensed until this sense came is
@@ -404,7 +413,8 @@ impl Tray {
                     });
                     *seq += 1;
                     let newly = || {
-                        let record = Record::taken(cell, sense, units, *seq, &at, &named);
+                        let kept = (&*units, fence);
+                        let record = Record::taken(cell, sense, kept, *seq, &at, &named);
                         let since = record.marked_since(before.as_ref());
                         since.marked_past(units, reached)
                     };
@@ -682,6 +692,7 @@ mod again;
 mod answer;
 mod aside;
 mod asked;
+mod fenced;
 mod found;
 mod here;
 mod kept_said;

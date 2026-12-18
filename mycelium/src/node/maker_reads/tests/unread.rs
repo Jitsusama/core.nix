@@ -236,7 +236,8 @@ async fn a_unit_only_the_maker_told_is_asked_of_the_maker_still() {
     senses(&skiff, &[READ, REFUSED]);
     reader_says(&skiff, READ).await;
     receptor_stands(&skiff, State::Reading, 0);
-    let told = skiff.take_from_maker("changes", vec![line(REFUSED)]);
+    let asked = BTreeMap::from([(REFUSED.to_owned(), Kind::Strict)]);
+    let told = skiff.take_from_maker("changes", vec![line(REFUSED)], &asked);
     told.await.expect("what wren read is taken");
     assert_eq!(
         asked_of_wren(&skiff),

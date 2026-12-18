@@ -621,6 +621,9 @@ pub(super) struct Sensing {
     /// Where what that machine shut rests, kept through a start, and
     /// what last rested there.
     shut_rests: shut_rests::Rests,
+    /// What is asked of the maker, as a gathering last told it
+    /// ([`Self::asked_moves`]).
+    asked: watch::Sender<BTreeMap<String, ToMaker>>,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
     sensed_last: Mutex<BTreeSet<(String, String)>>,
@@ -887,6 +890,7 @@ impl Sensing {
             refused_last: Mutex::default(),
             shut_said: Notify::new(),
             shut_rests: shut_rests::Rests::default(),
+            asked: watch::Sender::new(BTreeMap::new()),
             sensed_last: Mutex::default(),
             rousings: Rousings::default(),
         }
@@ -1259,6 +1263,7 @@ impl Sensing {
         lines.extend(held.look_said(&on_look, self.pace, now));
         drop(held);
         self.tell(changed || machines_moved, counted || machines_moved);
+        self.tell_asked();
         lines
     }
 
