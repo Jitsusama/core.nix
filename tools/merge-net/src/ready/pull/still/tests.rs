@@ -313,6 +313,47 @@ fn a_kept_yes_says_both_mains_and_the_pages_and_one_let_go_says_why() {
     );
 }
 
+// As on 18 December: a yes said where the head landed at the figure
+// of repeated lines was found kept 59 seconds on, main having taken
+// nine more by other merges in no path of the head's, and nothing
+// counted again.
+#[test]
+fn a_yes_kept_past_a_move_of_main_is_counted_again_and_let_go_where_the_head_crosses() {
+    const AT: &str = "fedcba9876543210fedcba9876543210fedcba98";
+    const IS: &str = "aaaabbbbccccddddeeeeffff0000111122223333";
+    let past = Past {
+        at: AT.to_owned(),
+        pages: vec![],
+        files: names(&["modules/b.nix"]),
+    };
+    let asked = std::cell::Cell::new(0);
+    let by = |main: &str, says: fn(String) -> Counted| {
+        recounted(&past, "head", main, &|commit, main| {
+            asked.set(asked.get() + 1);
+            says(format!("{commit} at {main}"))
+        })
+    };
+    let got = [
+        by(AT, Counted::Crossed),
+        by(IS, Counted::Crossed),
+        by(IS, Counted::Stands),
+    ];
+    assert_eq!(
+        (got, asked.get()),
+        (
+            [
+                Ok(None),
+                Err(format!("head at {IS}")),
+                Ok(Some(format!("head at {IS}"))),
+            ],
+            2
+        ),
+        "the held counts weren't made again for a kept yes exactly where main had moved \
+         since it was said, the head let go for a count it crosses and what a count that \
+         stands says said with the yes"
+    );
+}
+
 #[test]
 fn a_kept_yes_is_let_go_where_main_has_since_moved_one_of_merge_nets_own_lists() {
     let list = "a list merge-net judges a head by";

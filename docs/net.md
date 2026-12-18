@@ -378,9 +378,16 @@ A head that adds a script to one of those gates adds it to that list.
 What that gives up: the status is taken at its word, and any login that
 may push can write one, so a yes written with no ask stands here too.
 The checks that judge the whole tree are not built, as they are at every
-merge a head is weighed for: a held count whose room other merges took
-since the yes is crossed by the head that stands on it, and the net says
-so after. A page a program reads by a path the search can't see, one
+merge a head is weighed for, but for one. Where main has moved since the
+yes, the check of held counts is built alone at what the head lands as on
+main as it is (`tools/merge-net/src/ready/merged/held/recount.rs`): a
+count over its figure there that the head raises over what main alone
+counts lets the yes go, with the figures said, and the head is weighed and
+told its rise and the room. A count over by main's lines alone is main's
+own red and the yes stands. Where that count can't be made, on a machine
+that builds no check or with a nix that doesn't end, the yes stands and
+the line says so: a held count crossed then is said by the net after. A
+page a program reads by a path the search can't see, one
 built from parts or a folder read whole, lands joined and unread until
 main's own run, and one revert cures it.
 Main's other moves are asked nothing unless they judge, a lock or the
