@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
-import { unheardText } from "../../../extensions/mesh-workflow/tools/unheard.ts";
+import { unheardRead } from "../../../extensions/mesh-workflow/tools/unheard.ts";
 import type { Chemosensed } from "../../../lib/mesh/chemosense.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 
@@ -24,7 +24,20 @@ afterEach(() => {
 	rmSync(hyphae, { recursive: true, force: true });
 });
 
-type Looking = Parameters<typeof unheardText>[0];
+type Looking = Parameters<typeof unheardRead>[0];
+
+/**
+ * All a sender is told of the homes no presence holds: what is said of
+ * each written to and kept, then why the rest are left out.
+ */
+async function unheardText(
+	at: Looking,
+	silent: readonly string[],
+	present: readonly Presence[],
+): Promise<string> {
+	const { unendedNotes, unheardSaid } = await unheardRead(at, silent, present);
+	return [...unendedNotes, ...(unheardSaid ? [unheardSaid] : [])].join(" And ");
+}
 
 /** A session with no hypha's record of the address on its machine. */
 function looking(over: Partial<Looking> = {}): Looking {
@@ -94,10 +107,14 @@ const presentOn = (quest: string, address: string): Presence => ({
 	at: "2026-12-17T09:00:00.000Z",
 });
 
+/** What a sender is told of a line written to a cell no record says ended. */
+const KEPT =
+	"No record says its cell ended, so this is written and kept rather than refused: a node holds a line an hour for an address no session answers to, and sends it on where one comes to answer to it. mesh_read says when ZQ7K2M has it, and what can't wait has another way.";
+
 const NOBODY =
 	"no session in this realm goes by ZQ7K2M, there or ended. Realms are kept apart, so a session in another realm can't be reached from here, and a mistyped address reaches nobody. mesh_groups lists who is here; tell the person in your reply what it was for if it is meant for another realm.";
 
-describe("why a send leaves out an address no presence holds", () => {
+describe("what a send is told of an address no presence holds", () => {
 	it("says the hypha the node names where this machine keeps no record of it", async () => {
 		const asked: (readonly string[])[] = [];
 		const at = looking({
@@ -111,7 +128,7 @@ describe("why a send leaves out an address no presence holds", () => {
 
 		expect(asked).toEqual([["zq7k2m"]]);
 		expect(said).toBe(
-			"no session goes by ZQ7K2M, and no record here names the machine it was on. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is kept on osprey with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+			`no session goes by ZQ7K2M, and no record here names the machine it was on. ${KEPT} Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is kept on osprey with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.`,
 		);
 	});
 
@@ -205,7 +222,7 @@ describe("why a send leaves out an address no presence holds", () => {
 
 		expect(asked).toEqual(["osprey"]);
 		expect(said).toContain(
-			"osprey, the machine ZQ7K2M was last on, is stopped, and no session here goes by ZQ7K2M. No hypha's record here is its own:",
+			`osprey, the machine ZQ7K2M was last on, is stopped, and no session here goes by ZQ7K2M. ${KEPT} No hypha's record here is its own:`,
 		);
 	});
 
@@ -231,9 +248,7 @@ describe("why a send leaves out an address no presence holds", () => {
 			expect(said).toContain(
 				"ZQ7K2M is being carried from kestrel to osprey, since ",
 			);
-			expect(said).toContain(
-				"Send it again once mesh_groups lists ZQ7K2M on osprey.",
-			);
+			expect(said).toContain(`osprey tells of it once it lands there. ${KEPT}`);
 		});
 
 		// A presence is another session's words: what it names as a
@@ -272,7 +287,7 @@ describe("why a send leaves out an address no presence holds", () => {
 		});
 
 		expect(await unheardText(at, ["@ZQ7K2M"], [])).toContain(
-			"no session goes by ZQ7K2M, and no record here names the machine it was on. No hypha's record here is its own:",
+			`no session goes by ZQ7K2M, and no record here names the machine it was on. ${KEPT} No hypha's record here is its own:`,
 		);
 	});
 
@@ -333,7 +348,7 @@ describe("why a send leaves out an address no presence holds", () => {
 		});
 
 		expect(await unheardText(at, ["@ZQ7K2M"], [])).toContain(
-			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why: its cell ended, or osprey is stopped or out of reach.",
+			`osprey, the machine ZQ7K2M was last on, tells of no session by that address here. ${KEPT}`,
 		);
 	});
 });

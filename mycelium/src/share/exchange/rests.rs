@@ -512,6 +512,11 @@ impl Exchange {
     /// ([`Self::says_still`]). Where it can, what the table told
     /// is read no more.
     fn stirred_at(&mut self, at: Instant) -> Option<Stirred> {
+        // An ahead file bound to the other end since this link last
+        // looked is found whole: no look need have named its hypha.
+        if self.ahead_bound_anew() {
+            return None;
+        }
         let stood = self.rest.stood.filter(|_| !self.rest.stirred)?;
         let mut stirred = self.awaited(at)?;
         stirred.hyphae.extend(self.rest.heard.iter().cloned());
@@ -565,6 +570,7 @@ impl Exchange {
             || self.places.given(&self.other, id)
             || self.places.began(&self.other, id)
             || self.says_record_beside(id)
+            || self.names_ahead(id)
     }
 
     /// What this link asked, owes or put off that waits on a look

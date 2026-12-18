@@ -1,8 +1,9 @@
 //! What the to-do daemon serves in version 1 of the shell's daemon
 //! interface (RSCH-20261029-0E8050, "Daemons: One Interface"), which
-//! daemon-serve speaks for every daemon: its kinds, and its three asks of
-//! its own, Joel's word on a to-do and on a look, and the launcher's
-//! word that it drew a row (acts.rs answers them).
+//! daemon-serve speaks for every daemon: its kinds, and its four asks of
+//! its own, Joel's word on a to-do and on a look, the launcher's word
+//! that it drew a row (acts.rs answers them), and a surface's word
+//! that a to-do's rising was noticed (rose.rs answers it).
 
 use daemon_serve::asks::Domain;
 use serde_json::Value;
@@ -99,10 +100,61 @@ pub fn drawn_of(said: &Value) -> Option<Drawn> {
     })
 }
 
+/// A surface's word that it noticed a to-do's rising, by a notice it
+/// gave or one it withheld: the to-do's identity, and the rising's
+/// token as that to-do's record gives it (`rose.at`). One said in no
+/// words is kept as empty, which no to-do and no rising bears, so the
+/// word is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Noticed {
+    pub item: String,
+    pub at: String,
+}
+
+/// The rising noticed an ask says, if it's one:
+/// `{"ask": "noticed", "item", "at"}`. What else it says, as the `of`
+/// and `said` a row drawn is said with, is not read: the token alone
+/// names the rising.
+pub fn noticed_of(said: &Value) -> Option<Noticed> {
+    (said["ask"] == "noticed").then(|| {
+        let field = |name: &str| said[name].as_str().unwrap_or("").to_owned();
+        Noticed {
+            item: field("item"),
+            at: field("at"),
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_rising_said_noticed_is_read_as_its_item_and_the_risings_token() {
+        assert_eq!(
+            noticed_of(&json!({"id": 9, "ask": "noticed", "item": "Q:a",
+                "of": "SKIFF1/s-skiff", "said": "2 [\"A\"]", "at": "2026-12-18T11:00:00Z"})),
+            Some(Noticed {
+                item: "Q:a".to_owned(),
+                at: "2026-12-18T11:00:00Z".to_owned(),
+            }),
+            "a surface's word that it noticed a rising, whatever else it says"
+        );
+        assert_eq!(
+            noticed_of(&json!({"id": 9, "ask": "noticed", "item": 7})),
+            Some(Noticed {
+                item: String::new(),
+                at: String::new(),
+            }),
+            "its to-do or its token said in no words is kept as empty"
+        );
+        assert_eq!(
+            noticed_of(&json!({"id": 9, "ask": "drawn", "item": "Q:a"})),
+            None,
+            "a row drawn is no rising noticed"
+        );
+    }
 
     #[test]
     fn a_row_said_drawn_is_read_as_its_item_who_says_it_and_what_it_shows() {

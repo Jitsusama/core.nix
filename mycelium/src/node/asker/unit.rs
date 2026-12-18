@@ -8,6 +8,7 @@
 use std::fs;
 use std::path::Path;
 
+pub(super) mod agents_job;
 pub(in crate::node) mod job;
 pub(in crate::node::asker) mod launchd;
 

@@ -1294,19 +1294,17 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
         quiet: &quiet,
     };
     let mut whole = drawer::drawer(cell.session, false, words, &known);
-    // What he asked and its answer lead, as today's rows have them,
-    // and one he hasn't read is named for a stay to read (`reads`).
+    // What he asked and its answer lead, as today's rows have them.
     if let Some(answer) = realm.answer(address) {
         let sessions: Vec<Session> = realm.cells().iter().map(|cell| cell.session).collect();
         let called = |name: &str| session::called(&sessions, name);
         let facts = answered::facts(answer, &words.names, &called);
-        let unread = (!answer.read).then_some(answer.talk.as_str());
-        drawer::talked(&mut whole, facts, unread);
+        drawer::talked(&mut whole, facts);
     } else if let Some(waits) = realm.waiting(address) {
         // One still on its way leads the same, with how far it's come.
         let (parts, stages) = (&words.talk_parts, &words.talk_stages);
         let facts = answered::waiting_facts(waits, &words.names, parts, stages);
-        drawer::talked(&mut whole, facts, None);
+        drawer::talked(&mut whole, facts);
     }
     let mut drawn = whole["drawer"].take();
     for part in ["facts", "nerd"] {

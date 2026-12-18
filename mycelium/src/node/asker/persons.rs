@@ -17,6 +17,12 @@
 //! process of the account can write a unit the manager then reads as
 //! declared.
 //!
+//! On a Mac one more is refused so: a process in a job its first
+//! process has left ([`Told::Outlived`]), as what a session left
+//! behind is and as the person's own shell is once its terminal
+//! program has quit. Its refusal says that, and what is read as the
+//! person's, since the person may be the one who reads it.
+//!
 //! So one word is taken of less than that telling: that the person
 //! typed a sprout's words where it was asked, which a session reads
 //! as the person's own say. It is taken only of an asker in a login
@@ -25,6 +31,7 @@
 
 use std::fs;
 
+use super::told::{OUTLIVED, READ_AS_THE_PERSONS};
 use super::{Processes, Told, unit};
 
 /// How a refusal of what only the person's own login `does` ends
@@ -81,6 +88,11 @@ pub fn persons_own_or_agents(
             None => Ok(()),
         },
         Told::Agent(unit) => Err((an_agents(&unit, does), true)),
+        // An agent's for all its job tells, so it is kept as one's.
+        Told::Outlived => Err((
+            format!("{OUTLIVED} and can't {does}: {READ_AS_THE_PERSONS}"),
+            true,
+        )),
         Told::Untold | Told::Unasked => Err((
             format!("nothing could be read of the process that asks, {only}"),
             false,
@@ -149,6 +161,13 @@ pub(super) fn commanded(pid: i32, processes: &Processes) -> Option<String> {
     let run = procs.parent()?.join("run");
     unit::started_by_a_command(&run, user, unit).then(|| unit.to_owned())
 }
+
+/// Why an asker is an agent's where it runs in a job its first
+/// process has left, as a Mac's kernel tells it, in words a refusal
+/// can end with: the person's own shell reads so too.
+pub(super) const OUTLIVED_ITS_JOB: &str = "it outlived the program that started its job, as a \
+                                           shell does whose terminal program quit: a new \
+                                           terminal window is read as the person's own";
 
 /// What a refusal of what only the person's own login does ends on
 /// where a service a command started asks it: what its asker can do.

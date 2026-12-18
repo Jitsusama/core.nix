@@ -35,6 +35,12 @@ in its own `tests`, under `tests/`, and:
   machine's kept word alone: what one says to the other, what it
   takes, what it turns away, and what it holds back from its
   maker until the maker says it.
+- `bound_ahead.rs`: a session's ahead file crossing between two
+  workers the same machine made on the mark the node of the worker
+  the session leaves lays beside it: what binds it to one worker,
+  the one file said and sent by it, the word of its own that
+  worker takes it by, what it keeps of it until that word stands,
+  and what takes the mark away.
 - `carried_beside.rs`: a session on a quest given to a worker on the
   word of the worker beside it that carried one there, both made by
   this machine: given only of a quest the worker that tells was

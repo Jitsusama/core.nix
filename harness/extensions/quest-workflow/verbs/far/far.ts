@@ -66,11 +66,12 @@
  * hypha's record alone, with no document, and says what the record
  * gives. `locate` answers the hypha with where it is kept.
  * `ancestors` answers the hypha the record names above it, and the
- * chain above that where this machine's files hold it. `sessions` and
- * `expand` read what only the keeping machine's files say, the
- * sessions a README lists and the hyphae whose records name it above
- * them, so they are refused in words that say which machine keeps the
- * hypha, where its node named one, and the call that reads it. A
+ * chain above that where this machine's files hold it. `sessions`
+ * answers the cells the mesh shows extending the hypha, each by its
+ * address (cells.ts). `expand` reads what only the keeping machine's
+ * files say, the hyphae whose records name it above them, so it is
+ * refused in words that say which machine keeps the hypha, where its
+ * node named one, and the call that reads it. A
  * record's title is said inside marks, as that machine's word. Of
  * the verbs that write only a close asks, to say where the hypha is
  * kept (close.ts); each other keeps its own refusal.
@@ -117,6 +118,7 @@ import {
 	type QuestToolParams,
 	refuse,
 } from "../shared.ts";
+import { type CellSeen, extending, farSessions } from "./cells.ts";
 
 /** Asks a node for a quest's record, and one document's text beside it. */
 export type FarAsk = (
@@ -149,16 +151,12 @@ export function placeSaid(): "room" | "machine" {
 		: "room";
 }
 
-/** Reads the hyphae the mesh's cells say they extend, by long id. */
-export type FarPresent = () => Promise<readonly string[]>;
+/** Reads the mesh's cells: the hypha each says it extends, and how it is reached. */
+export type FarPresent = () => Promise<readonly CellSeen[]>;
 
 /** The realm's mesh as this machine holds it, read off the thread. */
-const onMesh: FarPresent = async () => {
-	const present = await createPresences(
-		join(stateDir("mesh-workflow"), "presence"),
-	).listed();
-	return present.flatMap(({ quest }) => (quest === undefined ? [] : [quest]));
-};
+export const onMesh: FarPresent = () =>
+	createPresences(join(stateDir("mesh-workflow"), "presence")).listed();
 
 /** `here`, the machine's own refusal, with `more` said after it. */
 function saidAfter(here: QuestResult, more: string): QuestResult {
@@ -241,8 +239,8 @@ async function endingIn(
 ): Promise<string[]> {
 	const shown = tagged(state).get(tag);
 	if (shown !== undefined) return [shown];
-	const extended = (await present()).filter(
-		(id) => isQuestId(id) && tagOf(id) === tag,
+	const extended = (await present()).flatMap(({ quest: id }) =>
+		id !== undefined && isQuestId(id) && tagOf(id) === tag ? [id] : [],
 	);
 	return [...new Set(extended)].sort();
 }
@@ -387,6 +385,7 @@ interface Far {
 	readonly params: QuestToolParams;
 	readonly here: QuestResult;
 	readonly ask: FarAsk;
+	readonly present: FarPresent;
 	readonly signal: AbortSignal | undefined;
 	readonly id: string;
 	/** What the call named beneath the hypha `id`, after a slash. */
@@ -434,7 +433,7 @@ const ofLongId =
 		const cut = reads === undefined ? undefined : beneath(given);
 		const id = await longIdOf(state, cut?.hypha ?? given, here, finding);
 		if (typeof id !== "string") return id;
-		const far = { state, params, here, ask, signal, id };
+		const far = { state, params, here, ask, present, signal, id };
 		return read(cut === undefined ? far : { ...far, below: cut.below });
 	};
 
@@ -661,12 +660,6 @@ export function loadFar(
 	);
 }
 
-/** The verbs refused of a far hypha, and what each can't list here. */
-const NOT_LISTED: Readonly<Record<string, string>> = {
-	sessions: "its sessions aren't listed here",
-	expand: "the hyphae under it aren't listed here",
-};
-
 /** A hypha's record as a node gave it, and the machine it named. */
 type Read = Extract<Hypha, { readonly record: unknown }>;
 
@@ -715,12 +708,13 @@ function traced(
 /**
  * What `sessions`, `expand` or `ancestors` comes to for the hypha
  * `params.id` names, which this machine's files hold no record of and
- * `here` refused: the node's record of it said as the verb can, or the
- * node's own no. A tag is read as `show` reads one. It answers `here`
- * where the id is no hypha's or the node is one from before the ask.
+ * `here` refused: the node's record of it said as the verb can, with
+ * the cells the mesh shows on it for `sessions`, or the node's own
+ * no. A tag is read as `show` reads one. It answers `here` where the
+ * id is no hypha's or the node is one from before the ask.
  */
 export const readFar = ofLongId(async (far) => {
-	const { state, params, here, ask, signal, id } = far;
+	const { state, params, here, ask, present, signal, id } = far;
 	if (!isQuestId(id)) return here;
 	const heard = await ask(id, undefined, signal);
 	if (!("record" in heard)) return failed(id, heard) ?? here;
@@ -728,8 +722,13 @@ export const readFar = ofLongId(async (far) => {
 	if (params.action === "ancestors") return traced(state, id, heard);
 	const { title } = heard.record;
 	const place = placeSaid();
+	if (params.action === "sessions") {
+		const cells = extending(await present(), id);
+		signal?.throwIfAborted();
+		return farSessions({ id, title, from: heard.from, place }, cells);
+	}
 	return refuse(
-		`${id}${title ? ` («${title}»)` : ""} is ${keptOn(heard.from)}, and this ${place}'s files hold no record of it, so ${NOT_LISTED[params.action] ?? "it isn't read here"}. \`hypha show ${id}\` reads its record and its README through this ${place}'s node.`,
+		`${id}${title ? ` («${title}»)` : ""} is ${keptOn(heard.from)}, and this ${place}'s files hold no record of it, so the hyphae under it aren't listed here. \`hypha show ${id}\` reads its record and its README through this ${place}'s node.`,
 	);
 });
 

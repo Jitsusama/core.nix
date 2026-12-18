@@ -35,6 +35,17 @@ without being led out of it.
   session's own state folder before a write replaces it unread, for
   `unread-write-interceptor`; a session keeps its newest 32, and a
   folder untouched for 14 days goes.
+- **`least-used.ts`**: the pass that keeps a cache of compiled code
+  bounded, by a rule the cache gives it: what nothing read or wrote
+  for the rule's time goes, then the least lately used past the
+  rule's most, sparing what was used within its spare; only plain
+  files the rule names, in the folder and, where the rule says so,
+  the folders one level down, each of which goes once nothing is
+  left in it. It follows and removes no link, holds the folder so one
+  pass runs at a time (unheld only where the file system has no room
+  for the hold, when the pass is most owed), stamps what it took and
+  left, and says it in one line. The temporary folder's cache and the runtime folder's go
+  by it (`fence/temp-code-aging.ts`, `fence/compile-cache-sweep.ts`).
 - **`move-file.ts`**: a file or a link moved whole, by rename, or by a
   copy renamed in beside its new place where a rename can't cross, as
   from outside a btrfs subvolume into it, so a carry's staging reaches a

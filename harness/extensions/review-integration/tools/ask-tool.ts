@@ -55,7 +55,7 @@ const ASK_PARAMETERS = Type.Object({
 	change: Type.Optional(
 		Type.String({
 			description:
-				"Reference to a hosted change: URL, short form or number. Omit to use the attached change.",
+				"Reference to a hosted change: URL, short form, or a number alone, read in the checkout repo names or the session stands in. Omit to use the attached change.",
 		}),
 	),
 	base: Type.Optional(
