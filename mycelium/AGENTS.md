@@ -53,12 +53,10 @@ says what crosses between machines and how clients speak to a node.
   finding is a row for its writer's next head and holds nothing.
   Asked of the lead before a push: a refusal taken away and a new
   line of `tests/old-words-kept.txt`. Asked of the words desk before
-  a push, once a head and in one question: a new name on the wire,
-  and a sentence with no standing twin. Every other sentence its
-  writer shapes as its twin, and a ruling cell's term gives its own
-  words. A line that says a push, a merge, a run's end or a green
-  names the lead and the words desk never, and by address only a
-  cell whose work it changes.
+  a push: a new sentence a model or the person reads, and a new name
+  on the wire that the node reads or says. A line that says a
+  push, a merge, a run's end or a green names the lead never, and by
+  address only a cell whose work it changes.
 - No row is put off to a day the person did not pass in. A known
   wrong in a landing line says «mended now in HEAD», «waits on X»,
   a need's id or «dropped».
