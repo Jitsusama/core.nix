@@ -4373,9 +4373,13 @@ Scope {
         // Going elsewhere keeps Return's own word, where it takes him.
         // Return going in says open, on the find and in normal alike, as
         // oil's Return opens a folder, it being the one way in: stepping in
-        // has one word wherever it's done (1JQ9TO, 2026-11-05).
+        // has one word wherever it's done (1JQ9TO, 2026-11-05). But on a
+        // menu of For You's, which says in, as dd's and ss's refusals there
+        // end, so the foot tells a menu, which no key clears or saves, from
+        // an entry, which Return opens (O3RDTN's design, 2026-12-18).
+        const menu = ForYouClears.menuWithin(held.map(step => step.row), choice);
         const more = leadsElsewhere(choice) ? returnSaid(choice)
-            : ((Words.field.hints ?? {}).open ?? "");
+            : ((Words.field.hints ?? {})[menu ? "in" : "open"] ?? "");
         const stepping = stepsIn(choice) || stepsThing(choice);
         // Normal names its keys by letter and lowercase verb, from the
         // table that does them (the vi-paradigm spec's foot): - up, :

@@ -64,6 +64,20 @@ function heldByPanel(presence, kind, since) {
     return !(Number.isFinite(ran) && Number.isFinite(asked) && asked < ran);
 }
 
+// Whether a row is met inside For You, `trail` the rows stepped into to
+// reach it, outermost first: For You's own row, or one a step into it led to.
+function within(trail, row) {
+    return row.key === FOR_YOU || trail.some(step => step.key === FOR_YOU);
+}
+
+// Whether a row is a menu of For You's: its own row or a holder inside it,
+// which dd and ss refuse as no entry (refusal). The foot at rest tells one
+// from an entry by Return's word, "in" where an entry's is "open", as those
+// refusals end. A holder a search finds outside For You is none.
+function menuWithin(trail, row) {
+    return within(trail, row) && menu(row);
+}
+
 // Which refusal one row gives, by its name among the words (frame.json's
 // operators.unended), or "" where it gives none. A row met with no step
 // into For You, as a search finds one, gives only the one it says itself
@@ -72,7 +86,7 @@ function heldByPanel(presence, kind, since) {
 // and an act gives the entry's only where dd on the entry's own line
 // would end it.
 function refusal(trail, row, ends) {
-    if (row.key !== FOR_YOU && !trail.some(step => step.key === FOR_YOU)) {
+    if (!within(trail, row)) {
         return row.unended ?? "";
     }
     if (menu(row)) {
