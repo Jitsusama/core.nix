@@ -137,15 +137,21 @@ impl<S: Store> Shared<S> {
 
 impl Handing {
     /// Runs `words`, the act's, with its folder named to them
-    /// ([`HANDS`]), handing what they say to `ran` as they say it.
+    /// ([`HANDS`]) and fed `pieces` where its ask came with input,
+    /// handing what they say to `ran` as they say it.
     /// Where they end well the file their last line names is taken
     /// as a send before `ran` is told so; where it can't be, `ran`
     /// is told why in place of how they ended. However it ends
     /// short of a send taken, the folder goes with this.
-    pub(in crate::node) async fn ran(self, words: Vec<String>, ran: mpsc::Sender<Ran>) {
+    pub(in crate::node) async fn ran(
+        self,
+        words: Vec<String>,
+        pieces: Option<run::fed::Pieces>,
+        ran: mpsc::Sender<Ran>,
+    ) {
         let (within, mut said) = mpsc::channel(run::BACKLOG);
         let given = (HANDS, self.left.path().to_owned());
-        tokio::spawn(run::declared(words, Some(given), within));
+        tokio::spawn(run::fed::declared(words, Some(given), pieces, within));
         let mut last = Last::default();
         let ended = loop {
             let next = tokio::select! {

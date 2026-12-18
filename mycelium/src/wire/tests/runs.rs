@@ -459,3 +459,43 @@ fn an_act_says_the_word_it_is_asked_with_only_where_one_is_said() {
         "an act asked with none writes no such key"
     );
 }
+
+// An act may be fed its asker's input, which its machine's row holds
+// to so many bytes. The ask says how many follow, beside the act's
+// name, and between nodes the run says them as a fed run does, naming
+// no command: the road a fed run takes carries it, and no node from
+// before reads a new name.
+#[test]
+fn an_act_says_how_many_bytes_it_is_fed_and_its_run_says_them_as_a_fed_run_does() {
+    let asked = r#"{"Act":{"name":"posts-a-note","on":"kestrel","fed":8}}"#;
+    let request = serde_json::from_str::<Request>(asked).expect("an act saying its input reads");
+    assert_eq!(
+        serde_json::to_string(&request).expect("it writes"),
+        asked,
+        "an act asked with input writes how many bytes follow as said"
+    );
+    let Request::Act(act) = request else {
+        panic!("an act is read as one");
+    };
+    let run = serde_json::to_value(act.run()).expect("its run writes");
+    assert_eq!(
+        run["fed"],
+        serde_json::json!({"command": [], "bytes": 8}),
+        "between nodes it is a fed run that names no command: {run}"
+    );
+    assert_eq!(
+        run["command"],
+        serde_json::json!([]),
+        "and none of its own: {run}"
+    );
+    assert_eq!(run["act"]["name"], "posts-a-note", "saying its act: {run}");
+    let plain = r#"{"Act":{"name":"wake-watcher","on":"kestrel"}}"#;
+    let Request::Act(act) = serde_json::from_str::<Request>(plain).expect("an act reads") else {
+        panic!("an act is read as one");
+    };
+    let run = serde_json::to_value(act.run()).expect("its run writes");
+    assert!(
+        run.get("fed").is_none(),
+        "an act asked with no input is a run that says none: {run}"
+    );
+}
