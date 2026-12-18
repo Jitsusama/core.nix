@@ -347,6 +347,9 @@ fn there_command(bin: &Path, offload: &Path, state: &Path) -> Command {
         // No file of root's, so every builder is vouched for, as on a
         // machine without nix-offload-lines, wherever the tests run.
         .env("NIX_OFFLOAD_VOUCHED", state.join("no-lent"))
+        // No door of root's, so this machine's root is never asked to
+        // bring a stand-in's paths into its store.
+        .env("NIX_OFFLOAD_BRING", state.join("no-bring"))
         // A Mac's room is read twice without the minute between.
         .env("NIX_OFFLOAD_MAC_SETTLE", "0")
         .envs(no_vm_builders(state))
@@ -1621,6 +1624,194 @@ fn a_checked_copy_back_that_fails_waits_for_the_builder_to_sign() {
         ),
         "{ran:?}"
     );
+}
+
+/// Root's door standing in `folder`, answering each asking in turn with
+/// the next of `answers`, and every asking after them with the last: its
+/// socket, and the lines it was asked.
+fn roots_door(
+    folder: &Path,
+    answers: &[&str],
+) -> (PathBuf, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use std::io::{BufRead, Write};
+    let socket = folder.join("bring.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let answers: Vec<String> = answers.iter().map(|&answer| answer.to_owned()).collect();
+    let heard = std::sync::Arc::clone(&asked);
+    std::thread::spawn(move || {
+        for (asking, turn) in listener.incoming().flatten().zip(0..) {
+            let mut line = String::new();
+            let mut reading = std::io::BufReader::new(&asking);
+            reading.read_line(&mut line).unwrap();
+            heard.lock().unwrap().push(line.trim_end().to_owned());
+            let answer = answers.get(turn).or(answers.last()).unwrap();
+            let _ = (&asking).write_all(answer.as_bytes());
+        }
+    });
+    (socket, asked)
+}
+
+/// Every word the stand-in nix was given that copies into this store.
+fn copies_into_this_store(folder: &Path) -> Vec<String> {
+    fs::read_to_string(folder.join("nix-calls"))
+        .unwrap_or_default()
+        .lines()
+        .filter(|call| call.contains("--from"))
+        .map(str::to_owned)
+        .collect()
+}
+
+// Where the machine names no key and root's door stands, root brings back
+// what a lent builder built, over its own link to the builder: the
+// account's Nix copies nothing, so Nix here trusts neither the account
+// nor a key the builders hold. Root is told the lender and the host key
+// the store pins, never the store.
+#[test]
+fn with_no_key_named_root_brings_back_what_a_lent_builder_built() {
+    let folder = tempfile::tempdir().unwrap();
+    let offload = folder.path().join("lenders").join("nix-offload");
+    fs::create_dir_all(&offload).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    stand_ins(folder.path(), 0);
+    fs::write(folder.path().join("says"), "/nix/store/aaaa-a\n").unwrap();
+    let (door, asked) = roots_door(folder.path(), &["said: copying path aaaa-a\nok\n"]);
+    let ran = there_command(folder.path(), &offload, folder.path())
+        .args(["-L", "github:o/r/abc", "checks.x.a", "--print-out-paths"])
+        .env("NIX_OFFLOAD_BRING", &door)
+        .output()
+        .unwrap();
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "/nix/store/aaaa-a\n");
+    let asked: Vec<serde_json::Value> = asked
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        asked,
+        [serde_json::json!({
+            "lender": "nix-offload",
+            "hostKey": "ssh-ed25519 AAAA",
+            "paths": ["/nix/store/aaaa-a"],
+            "port": null,
+        })]
+    );
+    assert_eq!(
+        copies_into_this_store(folder.path()),
+        [""; 0],
+        "the account's own Nix copied what root brings"
+    );
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains("copying path aaaa-a\n"),
+        "root's copy wasn't passed on: {ran:?}"
+    );
+}
+
+// What root refuses to bring never comes by the account's own copy
+// instead: unchecked, that would be the very road root's door closes.
+#[test]
+fn what_root_refuses_to_bring_never_comes_by_the_accounts_own_copy() {
+    let folder = tempfile::tempdir().unwrap();
+    let offload = folder.path().join("lenders").join("nix-offload");
+    fs::create_dir_all(&offload).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    stand_ins(folder.path(), 0);
+    fs::write(folder.path().join("says"), "/nix/store/aaaa-a\n").unwrap();
+    let refusal = "refused: root doesn't vouch for a builder of nix-offload's with that host key";
+    let (door, asked) = roots_door(folder.path(), &[&format!("{refusal}\n")]);
+    let ran = there_command(folder.path(), &offload, folder.path())
+        .args(["-L", "github:o/r/abc", "checks.x.a", "--print-out-paths"])
+        .env("NIX_OFFLOAD_BRING", &door)
+        .output()
+        .unwrap();
+    assert_eq!(ran.status.code(), Some(1), "{ran:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stdout),
+        "",
+        "a path this store lacks was printed"
+    );
+    assert_eq!(asked.lock().unwrap().len(), 3, "asked once a try");
+    assert_eq!(
+        copies_into_this_store(folder.path()),
+        [""; 0],
+        "the account's own Nix copied what root refused"
+    );
+    assert!(
+        String::from_utf8_lossy(&ran.stderr).contains(&format!(
+            "nix-offload: root didn't bring back what was built: {refusal}\n"
+        )),
+        "{ran:?}"
+    );
+}
+
+// A machine that names the keys its builders sign with trusts them, so
+// what comes back is checked by the account's own Nix and root isn't
+// asked, door or no door.
+#[test]
+fn where_keys_are_named_the_copy_is_the_accounts_and_checked() {
+    let folder = tempfile::tempdir().unwrap();
+    let offload = folder.path().join("lenders").join("nix-offload");
+    fs::create_dir_all(&offload).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    fs::write(offload.join("builder-keys"), "builders-1:AAAA\n").unwrap();
+    stand_ins(folder.path(), 0);
+    fs::write(folder.path().join("says"), "/nix/store/aaaa-a\n").unwrap();
+    let (door, asked) = roots_door(folder.path(), &["ok\n"]);
+    let ran = there_command(folder.path(), &offload, folder.path())
+        .args(["-L", "github:o/r/abc", "checks.x.a", "--print-out-paths"])
+        .env("NIX_OFFLOAD_BRING", &door)
+        .output()
+        .unwrap();
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(
+        copies_into_this_store(folder.path()),
+        [format!("copy --from {} /nix/store/aaaa-a", STORE.trim())]
+    );
+    assert_eq!(
+        asked.lock().unwrap().len(),
+        0,
+        "root was asked all the same"
+    );
+}
+
+// A builder that handed over is reached only through its own way, by
+// root's link as by the account's: root is asked again with the way's
+// port, and holds ssh there to the same host key.
+#[test]
+fn what_root_cant_bring_by_the_shared_port_it_is_asked_for_through_the_builders_way() {
+    let folder = tempfile::tempdir().unwrap();
+    let offload = folder.path().join("lenders").join("nix-offload");
+    fs::create_dir_all(offload.join("ways.d")).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    let way = offload
+        .join("ways.d")
+        .join(format!("lend-0.{}", std::process::id()));
+    fs::write(&way, "127.0.0.1:4242\n").unwrap();
+    let held = fs::File::open(&way).unwrap();
+    held.lock().unwrap();
+    stand_ins(folder.path(), 0);
+    fs::write(folder.path().join("says"), "/nix/store/aaaa-a\n").unwrap();
+    let (door, asked) = roots_door(
+        folder.path(),
+        &["failed: root's copy ended with exit status: 1\n", "ok\n"],
+    );
+    let ran = there_command(folder.path(), &offload, folder.path())
+        .args(["-L", "github:o/r/abc", "checks.x.a", "--print-out-paths"])
+        .env("NIX_OFFLOAD_BRING", &door)
+        .output()
+        .unwrap();
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "/nix/store/aaaa-a\n");
+    let ports: Vec<serde_json::Value> = asked
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap()["port"].clone())
+        .collect();
+    assert_eq!(ports, [serde_json::Value::Null, serde_json::json!(4242)]);
+    assert_eq!(copies_into_this_store(folder.path()), [""; 0]);
 }
 
 // The builder's log and errors go on to the caller as they come, so a

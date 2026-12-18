@@ -61,8 +61,8 @@ export interface KeptWant {
 	readonly parts?: WantParts;
 	/**
 	 * When a line of its person's came for it, as an ISO time, where
-	 * the reply to that line has not ended yet: the run under way
-	 * settles it, so a session starting takes the mark off.
+	 * no reply has settled that line yet: only a reply does, so the
+	 * mark stands through a run stopped and a start of its session.
 	 */
 	readonly writtenTo?: string;
 	/**
@@ -176,9 +176,8 @@ function keptFrom(data: unknown): KeptWant | undefined {
 	if (!isKept(kind)) return undefined;
 	if (typeof said !== "string" || typeof since !== "string") return undefined;
 	if (Number.isNaN(Date.parse(since))) return undefined;
-	// Only a question is asked again: a block that ends is over.
-	const firstSince =
-		kind === "question" ? firstSinceOf(data.firstSince, since) : undefined;
+	// Each is asked again by the reply to a line written to it.
+	const firstSince = firstSinceOf(data.firstSince, since);
 	// Only a question is put whole: a block says what it is in its line.
 	const parts = kind === "question" ? partsOf(data.parts) : undefined;
 	// A question and a block each stand through a line written to it.

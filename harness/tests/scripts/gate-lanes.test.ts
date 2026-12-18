@@ -156,14 +156,16 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		const answered = await judged(on, LENT_GATE, sha);
 
 		expect(answered.code, answered.said).toBe(0);
-		for (const [lane, count] of [
-			["unit", 4],
-			["rest", 4],
-			["host", 4],
+		// The rest's line says too what it left to a test:host that
+		// started beside it (gate-lanes-left.test.ts).
+		for (const [lane, count, more] of [
+			["unit", 4, ""],
+			["rest", 4, ", \\d+ files left to test:host: .+"],
+			["host", 4, ""],
 		])
 			expect(answered.said).toMatch(
 				new RegExp(
-					`^lent-check-gate: lane ${lane}, ${count} at once: ended 0 in \\d+ s, load \\S+$`,
+					`^lent-check-gate: lane ${lane}, ${count} at once: ended 0 in \\d+ s, load [^\\s,]+${more}$`,
 					"m",
 				),
 			);
@@ -486,7 +488,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		).toBeLessThan(40_000);
 		expect(answered.said).toContain("tsc: lib/broken-rest.ts is wrong");
 		expect(answered.said).toMatch(
-			/^lent-check-gate: lane rest, 4 at once: ended 3 in \d+ s, load \S+$/m,
+			/^lent-check-gate: lane rest, 4 at once: ended 3 in \d+ s, load [^\s,]+, \d+ files left to test:host: .+$/m,
 		);
 		expect(answered.said).toMatch(
 			/^lent-check-gate: lane unit, 4 at once: stopped after \d+ s, since lane rest had failed$/m,

@@ -25,8 +25,19 @@ net home devices               # a line for each device: is, now, set to, read
 net home devices --json        # net.home/1, every device with its controls
 net home devices NAME          # one in full: its controls, then what it says
 net home devices NAME --json   # net.home-device/1
-net home devices NAME read     # a thermostat or a lock asked this second
+net home devices NAME read     # a thermostat, lock or Apple TV asked this second
+net home devices NAME read history  # a lock's own log: when, what, how, who
 ```
+
+An Apple TV's `read` says whether it's awake and what it plays: the
+title, episode, genre, app, and how far through, playing or paused
+(`net.now-playing/1`); an app that says nothing of it reads as nothing
+playing. Its screen doesn't change.
+
+A lock's history is its own log, newest first and by its own clock: each
+lock or unlock asked, by code, fingerprint or Bluetooth and by whom, and
+each turn by hand or by itself (`net.lock-history/1`). It answers who
+opened the door and when, even while nothing of net's listened.
 
 A NAME is the device's name in any case, one of its addresses, or its id.
 A name nobody has is refused with how many devices are on now.
@@ -62,6 +73,8 @@ net home devices NAME press volume-up   # a key on its remote
 net home devices NAME apps              # a TV's apps, the one on screen first
 net home devices NAME apps open Netflix # one comes on screen
 net home devices NAME lock              # a door lock's bolt thrown
+net home devices NAME set auto-lock 30  # it locks by itself after 30 s, or off
+net home devices NAME set beeps off     # its beeps, on or off
 ```
 
 Every act answers with what the device says after it, and `--json` says
@@ -71,7 +84,7 @@ with why and what to try; read it rather than trying another road.
 What a session does and doesn't do here:
 
 - **Tell the person first** before any act they would see or hear: a
-  TV's power, a key, an app, a thermostat's change, a lock's beeps. Say
+  TV's power, a key, an app, a thermostat's change, a lock's settings. Say
   what you'll do and why, then do it. Reading changes nothing and needs
   no telling.
 - **Locking is safe**, the direction that keeps the house shut, and may
@@ -102,9 +115,10 @@ system's Bluetooth, so its typed acts go to net's daemon on its socket,
 as a launcher row's do, and answer `net.asked/1` (the device, the ask and
 `done`). The daemon takes a thermostat's settings, a TV's power and its
 remote's keys but power, a TV's app opened or closed, and a lock's bolt,
-whose unlock it refuses a session's command as the command line does.
-A live `read`, a pairing, forgetting one, a lock's code and a TV's apps
-listed are refused there with why; `home devices NAME` still says the
+whose unlock it refuses a session's command as the command line does,
+and refuses any asker inside a sandbox, whatever it carries.
+A live `read`, a lock's history or settings, a pairing, forgetting one,
+a lock's code and a TV's apps listed are refused there with why; `home devices NAME` still says the
 last reading.
 
 This works only where the machine lets net's socket and record through

@@ -31,13 +31,14 @@ fn left_unwhole(dir: &Path) -> PathBuf {
     dir.join("left-unwhole.jsonl")
 }
 
-/// The session each line of that file names, in the file's order;
-/// none where there is no file.
-fn written_down(dir: &Path) -> Vec<String> {
+/// The session each line of that file names that `of` takes, in the
+/// file's order; none where there is no file.
+fn sessions_written(dir: &Path, of: impl Fn(&Value) -> bool) -> Vec<String> {
     // No file is no carry written down.
     let text = fs::read_to_string(left_unwhole(dir)).unwrap_or_default();
     (text.lines())
         .map(|line| serde_json::from_str::<Value>(line).expect("a line is JSON"))
+        .filter(of)
         .map(|line| {
             line["session"]
                 .as_str()
@@ -45,6 +46,35 @@ fn written_down(dir: &Path) -> Vec<String> {
                 .to_owned()
         })
         .collect()
+}
+
+/// The session each line of that file names.
+fn written_down(dir: &Path) -> Vec<String> {
+    sessions_written(dir, |_| true)
+}
+
+/// The session of each line of that file that is marked back.
+fn marked_back(dir: &Path) -> Vec<String> {
+    sessions_written(dir, |line| line.get("back_at").is_some())
+}
+
+/// Has `machine` see `session`, one of its own, ended.
+fn ended_here(machine: &Shared<Memory>, session: &str) {
+    let at = jiff::Timestamp::now().to_string();
+    let ended = json!({"session": session, "addresses": ["HARBOR"], "groups": [],
+                       "busy": false, "quest": HARBOUR, "at": at});
+    machine.store.start_here(session, ended, false);
+    machine.read_sessions();
+}
+
+/// Writes the done file `session` leaves in skiff's handover, in the
+/// scratch under `dir`, as it quits to be carried.
+fn wrote_done_file(dir: &Path, session: &str) {
+    let handover = dir.join("scratch").join(HARBOUR).join("handover");
+    fs::create_dir_all(handover.join("skiff")).expect("its handover");
+    let done = json!({"session": session, "at": jiff::Timestamp::now().to_string()});
+    let file = handover.join("skiff").join(format!("{session}.done.json"));
+    fs::write(file, done.to_string()).expect("its done file");
 }
 
 /// Skiff as [`skiff_settling`] makes it in `dir`, having carried
@@ -143,14 +173,7 @@ async fn only_a_session_that_left_a_machine_is_counted_there() {
         "and a carry from another machine is no leaving of this one"
     );
     carried(&machine, "s-quay", ("skiff", MAKER), MINUTE);
-    let handover = dir.path().join("scratch").join(HARBOUR).join("handover");
-    fs::create_dir_all(handover.join("skiff")).expect("its handover");
-    let done = json!({"session": "s-quay", "at": jiff::Timestamp::now().to_string()});
-    fs::write(
-        handover.join("skiff").join("s-quay.done.json"),
-        done.to_string(),
-    )
-    .expect("its done file");
+    wrote_done_file(dir.path(), "s-quay");
     assert_eq!(
         machine.counts_carried_unwhole(),
         Some(1),
@@ -361,5 +384,145 @@ async fn a_carry_past_those_written_down_is_counted_beside_them() {
     assert!(
         !written.iter().any(|session| session == "s-harbour"),
         "and the one past them is written nowhere"
+    );
+}
+
+// A session that came back and ended where it left reads, at any
+// one count, as one that left: ended here, running nowhere. What
+// tells it apart is that it was seen running here after its carry.
+// So its carry is marked back in the file and counted no more,
+// though the session ends here and the node starts afresh, until
+// the session is seen running on another machine.
+#[tokio::test]
+async fn a_carry_whose_session_came_back_and_ended_here_is_counted_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = skiff_left_a_week_ago(dir.path(), LACKS_TWO);
+    assert_eq!(machine.counts_carried_unwhole(), Some(1), "it is counted");
+    assert!(marked_back(dir.path()).is_empty(), "and not marked back");
+    seen_on(&machine, "s-harbour", "skiff");
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(0),
+        "seen running here again, it isn't"
+    );
+    assert_eq!(
+        marked_back(dir.path()),
+        ["s-harbour"],
+        "and its line says it came back"
+    );
+    ended_here(&machine, "s-harbour");
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(0),
+        "ended here after, it is counted no more"
+    );
+    let afresh = skiff_settling(dir.path(), LACKS_TWO);
+    assert_eq!(
+        afresh.counts_carried_unwhole(),
+        Some(0),
+        "nor by a node started afresh, which reads the mark"
+    );
+    seen_on(&afresh, "s-harbour", MAKER);
+    assert_eq!(
+        afresh.counts_carried_unwhole(),
+        Some(1),
+        "seen running on another machine, it is counted again"
+    );
+    assert!(marked_back(dir.path()).is_empty(), "its mark taken off");
+    assert_eq!(written_down(dir.path()), ["s-harbour"], "its line kept");
+}
+
+// Only a mark that reads takes a carry out of the count: a line
+// with none, and one whose mark is no time said in words, are
+// counted.
+#[tokio::test]
+async fn a_carry_is_out_of_the_count_only_by_a_mark_that_reads() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let at = jiff::Timestamp::now().to_string();
+    let lines = [
+        json!({"carry": "s-quay:then", "session": "s-quay", "at": at, "back_at": at}),
+        json!({"carry": "s-wren:then", "session": "s-wren", "at": at}),
+        json!({"carry": "s-tern:then", "session": "s-tern", "at": at, "back_at": 7}),
+        json!({"carry": "s-heron:then", "session": "s-heron", "at": at, "back_at": ""}),
+    ];
+    let written = lines.map(|line| format!("{line}\n")).concat();
+    fs::write(left_unwhole(dir.path()), written).expect("the carries written down");
+    let machine = skiff_settling(dir.path(), LACKS_TWO);
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(3),
+        "the one marked back is out of the count, and the three not marked are in it"
+    );
+}
+
+// A carry whose own line the node still reads is marked back only
+// as any carry is judged back: its session runs here and wrote its
+// done file here since the carry was ordered. One that runs here
+// and wrote none is counted on.
+#[tokio::test]
+async fn a_carry_still_read_is_marked_back_only_as_any_carry_is_judged_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut machine = skiff_settling(dir.path(), LACKS_TWO);
+    machine.scratch = Some(dir.path().join("scratch"));
+    carried(&machine, "s-harbour", ("skiff", MAKER), MINUTE);
+    seen_on(&machine, "s-harbour", MAKER);
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(1),
+        "seen where its carry named, it left"
+    );
+    seen_on(&machine, "s-harbour", "skiff");
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(1),
+        "running here with no done file written since, it isn't judged back"
+    );
+    assert!(marked_back(dir.path()).is_empty(), "nor marked");
+    wrote_done_file(dir.path(), "s-harbour");
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(0),
+        "its done file written here since, it stands back and isn't counted"
+    );
+    assert_eq!(marked_back(dir.path()), ["s-harbour"], "and is marked");
+    ended_here(&machine, "s-harbour");
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(0),
+        "nor once it has ended here"
+    );
+}
+
+// Where the file holds all it keeps, a carry marked back gives way
+// to one found left, which is written down in its place.
+#[tokio::test]
+async fn a_carry_marked_back_gives_way_to_one_found_left_where_the_file_is_full() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let at = jiff::Timestamp::now().to_string();
+    let line = |one: usize| {
+        let session = format!("s-{one}");
+        let mut line = json!({"carry": format!("{session}:then"), "session": session, "at": at});
+        if one == 7 {
+            line["back_at"] = json!(at);
+        }
+        line.to_string()
+    };
+    let full: Vec<String> = (0..256).map(line).collect();
+    fs::write(left_unwhole(dir.path()), full.join("\n") + "\n").expect("a full file");
+    let machine = skiff_left_by_harbour(dir.path(), LACKS_TWO);
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(256),
+        "the 255 not marked and the one found left"
+    );
+    let written = written_down(dir.path());
+    assert_eq!(written.len(), 256, "the file keeps as many");
+    assert!(
+        written.iter().any(|session| session == "s-harbour"),
+        "the one found left is written down"
+    );
+    assert!(
+        !written.iter().any(|session| session == "s-7"),
+        "in the place of the one marked back"
     );
 }
