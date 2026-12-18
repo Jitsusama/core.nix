@@ -138,6 +138,8 @@ in
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "a-kept-answer-that-was-used-is-a-row-of-its-own" { } ''
       cp ${../tests/answers-passed.qml} answers-passed.qml
       cp ${../launcher/AnswersPassed.js} AnswersPassed.js
