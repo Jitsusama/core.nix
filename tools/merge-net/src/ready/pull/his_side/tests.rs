@@ -9,6 +9,7 @@ use super::*;
 use crate::tests::{git_in, scratch};
 
 mod carried;
+mod owed;
 
 /// The list the cases' main holds: a file named whole, a folder, and
 /// a file whose line its owner hasn't read.
@@ -499,32 +500,6 @@ fn a_line_still_marked_as_to_come_is_said_once_the_head_holds_its_file() {
         ],
         "a head that brings the file a line marks as still to come wasn't asked its read \
          or wasn't told the mark can be struck; or a head that doesn't hold it was told"
-    );
-}
-
-// A writer learns a read is owed from `needs`, while the gate runs,
-// and not from ready's refusal after it (council 000072, F29).
-#[test]
-fn needs_is_told_a_read_is_owed_of_a_head_that_moves_a_listed_file() {
-    let (repo, main) = sided("his-side-owed");
-    let moves = cut(&repo, ("topic", &main), &["side/whole.rs"], "moved\n");
-    let beside = cut(&repo, ("aside", &main), &["other.rs"], "moved\n");
-    let rows = [&moves, &beside].map(|head| owed(&repo, head, &main));
-    fs::remove_dir_all(&repo).unwrap();
-    assert_eq!(
-        rows,
-        [
-            Some(format!(
-                "his-side: merge-net ready will say no yes of {} until a his-side reader \
-                 has read it: it moves 1 file of tools/merge-net/his-side.txt, where a \
-                 change can reach the person (side/whole.rs); ask one to read {moves} \
-                 now; {READER}",
-                short(&moves)
-            )),
-            None,
-        ],
-        "a head that moves a listed file wasn't said to owe a read, with its file and \
-         how a reader is asked; or one that moves none was"
     );
 }
 

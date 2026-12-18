@@ -14,16 +14,26 @@ import { resolve } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { FolderBudget } from "../../../lib/budget/host.ts";
 import { sessionEnv } from "../../../lib/core/session/index.ts";
+import { onRoom } from "../../../lib/internal/away/room.ts";
+import {
+	type Begun,
+	begunAs,
+	sayBegun,
+} from "../../../lib/internal/fence/fence-begun.ts";
 import {
 	type DeclaredFence,
 	declarationSaid,
 	declarationSettled,
 	type FenceDeclaration,
 	isDeclaredFence,
+	noneAsked,
 } from "../../../lib/internal/fence/fence-declaration.ts";
 import { machineHidden } from "../../../lib/internal/fence/fence-hidden.ts";
 import { declaredSandbox } from "../../../lib/internal/fence/fence-lifted.ts";
-import { STAGE_VARIABLE } from "../../../lib/internal/fence/fence-stage.ts";
+import {
+	STAGE_VARIABLE,
+	unlistForStage,
+} from "../../../lib/internal/fence/fence-stage.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import {
@@ -127,6 +137,7 @@ import {
 	refusedAway,
 	refusedInside,
 	runsPi,
+	spawnDefaulted,
 	spawnFence,
 	spawnFenced,
 	stagedById,
@@ -150,6 +161,57 @@ interface SpawnSaid {
 	noCloud?: { readonly why: string; readonly machine: string };
 	/** The cloud machine the node chose for a spawn that named nothing. */
 	cloud?: string;
+	/** Whether it declared the fence by default, as a fresh pi at home does. */
+	defaulted?: boolean;
+	/** Its starter's why for no fence, and whether it was kept beside it. */
+	none?: { readonly why: string; readonly kept: boolean };
+}
+
+/**
+ * List how a start was begun (fence-begun.ts), answering whether it
+ * was: one that can't be listed still starts, a default with no way
+ * back said and a none with no why beside it.
+ */
+function listedBegun(key: string, begun: Begun): boolean {
+	try {
+		sayBegun(key, begun);
+		return true;
+	} catch {
+		// Unlisted, it starts as it would have: the answer says so.
+		return false;
+	}
+}
+
+/**
+ * Take `session` off the fence's listing where the default at home
+ * listed it by its id, as a start through the launcher is, so it
+ * starts with none once its starter says so. One the stage itself
+ * listed stays listed: none is no word against the stage.
+ */
+function unlistedDefault(session: string): void {
+	if (begunAs(session)?.fence !== "default") return;
+	try {
+		unlistForStage(session);
+	} catch {
+		// Still listed, it stays fenced: the census says so beside its why.
+	}
+}
+
+/**
+ * A spawn's answer saying what the default at home means for it, or
+ * what became of its starter's word for none.
+ */
+function withBegun(result: QuestResult, said: SpawnSaid): QuestResult {
+	if (!result.ok) return result;
+	const kept = said.none?.kept
+		? "kept beside the session, where `pi-fence census` says it"
+		: "which couldn't be kept beside the session";
+	const more = said.none
+		? `Its starter's word is fence none: "${said.none.why}", ${kept}. A session of it that already runs keeps its fence until it next starts, as when it parks and is woken.`
+		: said.defaulted
+			? "The fence is the default for a fresh session an agent starts on the person's own machine: where its work needs what the fence refuses there, which most work that can only live on that machine does, begin it again with fence none and a reason, which keeps its session and log: expected, no fault."
+			: undefined;
+	return more ? { ...result, message: `${result.message} ${more}` } : result;
 }
 
 /**
@@ -168,10 +230,13 @@ export async function spawn(
 		withPlaced(
 			withModel(
 				withLeftIdle(
-					withFence(
-						await spawnNaming(state, ctx, params, said, signing),
-						said.fence,
-						said.handed,
+					withBegun(
+						withFence(
+							await spawnNaming(state, ctx, params, said, signing),
+							said.fence,
+							said.handed,
+						),
+						said,
 					),
 					said.leftIdle,
 					said.planned === true,
@@ -434,8 +499,16 @@ async function spawnNaming(
 	const inside = insideSandbox(parent);
 	const outside = refusedInside(inside, params.command);
 	if (outside !== undefined) return refuse(outside);
+	// Its starter's word for no fence, with its why, which a fresh pi an
+	// agent starts on the person's own machine otherwise never starts with.
+	const none = noneAsked(params.fence, {
+		why: params.reason,
+		quest: fm._extra?.fence,
+		inside,
+	});
+	if (none && !none.ok) return refuse(none.refusal);
 	const declared = spawnFence({
-		fence: params.fence,
+		fence: none ? undefined : params.fence,
 		quest: fm._extra?.fence,
 		parent,
 	});
@@ -559,6 +632,15 @@ async function spawnNaming(
 	// writer. A command of the caller's own resumes nothing.
 	const resuming =
 		resume && "id" in resume && !params.command?.trim() ? resume.id : undefined;
+	// None is listed before anything starts: under the session it takes
+	// up, which lifts its fence as it next starts, else under the hypha a
+	// fresh one loads.
+	if (none && !params.dryRun) {
+		const begun = { fence: "none", why: none.why, by: askingCell } as const;
+		if (resuming) unlistedDefault(resuming);
+		const kept = listedBegun(resuming ?? questIdForSpawn, begun);
+		said.none = { why: none.why, kept };
+	}
 	const hold = resuming ? await hostHold(resuming) : undefined;
 	if (resuming && hold)
 		return reachedInHost(resuming, hold, {
@@ -602,21 +684,30 @@ async function spawnNaming(
 	const { command: asks, dryRun } = params; // a reopen isn't staged
 	const stage = { questId: questIdForSpawn, resuming, command: asks, dryRun };
 	const staged = stagedSpawn(stage);
-	const started = spawnFenced(
-		fence,
-		{
-			...stage,
-			listed: staged !== undefined,
-			held: heldOn !== undefined,
-			here: machine === undefined || isThisMachine(machine),
-		},
-		process.platform,
-		inside,
-	);
+	// A fresh pi an agent starts on the person's own machine declares the
+	// fence, unless its starter said none; a room's launcher fences its
+	// own, and a reopen keeps what it began with.
+	const starting = {
+		...stage,
+		listed: staged !== undefined,
+		held: heldOn !== undefined,
+		here: landsHere,
+	};
+	const undefaulted = fence;
+	if (!none) fence = spawnDefaulted(fence, starting, onRoom(parent));
+	const defaulted = fence !== undefaulted;
+	const started = spawnFenced(fence, starting, process.platform, inside);
 	fence = started.claim;
 	said.fence = fence;
 	const { sandbox } = started;
 	if (sandbox) said.handed = sandbox;
+	if (defaulted && sandbox === "fence") {
+		said.defaulted = true;
+		// Listed under its hypha until it stands, so a refusal inside it
+		// ends on who started it and how it is begun again with none.
+		if (!params.dryRun)
+			listedBegun(questIdForSpawn, { fence: "default", by: askingCell });
+	}
 	// Strict neither runs a command nor lets pi read in home, nor in a
 	// folder lying in or holding what the fence hides, so a strict pi here
 	// whose folder nobody named opens in its quest's workspace instead of
@@ -930,7 +1021,9 @@ async function spawnNaming(
 		cwd,
 		questId: questIdForSpawn,
 		named: Boolean(params.terminal?.trim() || asked || params.nesting?.trim()),
-		sandboxed: sandbox !== undefined,
+		// A default fence still goes by the launcher, which carries only an
+		// id: the session is listed for the fence by that id, below.
+		sandboxed: sandbox !== undefined && !said.defaulted,
 		...(asking ? { fromSessionId: asking } : {}),
 		place: handedPlaceFor(questIdForSpawn, index),
 	});
@@ -942,6 +1035,12 @@ async function spawnNaming(
 	if (staged) env[STAGE_VARIABLE] = staged;
 	Object.assign(env, declaredSandbox(sandbox), realmChosen);
 	if (staged && forLauncher?.fresh) stagedById(forLauncher.id, stage);
+	// The launcher hands on no environment, so a session it starts fenced
+	// by default is listed by its id, for the fence and for its way back.
+	if (said.defaulted && forLauncher?.fresh && !params.dryRun) {
+		stagedById(forLauncher.id, stage);
+		listedBegun(forLauncher.id, { fence: "default", by: askingCell });
+	}
 	// The command is typed into a login shell the terminal opens, so the
 	// person's startup files put the right pi on PATH; handed to the
 	// terminal directly it would run without them.
