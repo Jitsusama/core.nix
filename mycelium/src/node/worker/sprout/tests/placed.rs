@@ -282,12 +282,15 @@ async fn a_lane_naming_nothing_that_asks_for_the_strict_fence_is_placed_nowhere(
 // A lane's asker made a sprout and no start, so a refusal that ends
 // on the start naming a folder sends it to a call it never made, in
 // words no sprout takes. Refused its sessions' home, a lane is told
-// the sprout that names the folder it begins in.
+// the sprout that names the folder it begins in. Skiff runs its
+// sessions as another account and declares no program that makes a
+// lane's own folder, so a strict lane has nowhere but that home.
 #[tokio::test]
 async fn a_lane_refused_its_sessions_home_is_told_the_sprout_that_names_a_folder() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, given, _) = skiff_beside_machines(dir.path());
     at_home_and_full(&mut skiff, dir.path());
+    made_there::runs_apart(&mut skiff, None);
     let asked = json!({"words": ["plan the trip"], "fence": "strict"});
     let refused = match sprouts(&skiff, asked).await {
         Ok(sprouted) => panic!(

@@ -15,6 +15,7 @@ use std::process::{Command, Stdio};
 
 use super::beside::{a_machine, sprouts};
 use super::*;
+use crate::declared::Kind;
 
 /// Has `machine` run its sessions as another account than this node's,
 /// and, where `own` is given, declare it beside its way to cut a tree
@@ -253,6 +254,39 @@ async fn a_node_whose_own_account_runs_its_sessions_makes_the_folder_itself() {
         !words.iter().any(|word| Path::new(word) == own),
         "and its launcher's words name no program to make one: {words:?}"
     );
+}
+
+/// Has the hold `5e551011` of `machine` be one its node said it
+/// started strict, so a lane it sprouts is strict.
+fn holds_strict(machine: &Shared<Memory>) {
+    let said = machine.held.join("5e551011.fenced");
+    fs::remove_file(said).expect("its fence is said no more");
+    crate::hold::say_fenced(&machine.held, "5e551011", Kind::Strict).expect("said strict");
+}
+
+// Where the machine declares no program that makes a lane's own
+// folder, nothing stands between a strict lane and its sessions'
+// home, which its fence won't let it write, so it is refused that
+// home, with nothing started.
+#[tokio::test]
+async fn a_strict_lane_no_program_makes_a_folder_for_is_refused_its_sessions_home() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
+    runs_apart(&mut machine, None);
+    holds_strict(&machine);
+    let asked = json!({"words": ["plan the trip"], "folder": "none"});
+    let refused = match sprouts(&machine, asked).await {
+        Ok(started) => panic!(
+            "a strict lane with no folder made for it begins nowhere: it began in {}",
+            started.folder.display()
+        ),
+        Err(why) => why,
+    };
+    assert!(
+        refused.contains("skiff would begin this start at home"),
+        "it is refused its sessions' home, which its fence won't let it write: {refused}"
+    );
+    assert!(!given.exists(), "and nothing is started on skiff");
 }
 
 // The asker of such a lane is answered the folder its launcher makes
