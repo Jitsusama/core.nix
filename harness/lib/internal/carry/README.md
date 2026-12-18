@@ -261,6 +261,11 @@ found under the name the machine's node goes by where its hostname
 is another, `settle-recorded.ts` for that settle with the record of
 how its session left written as it ends, and the one line said of
 it),
+a machine asked, before a session quits where it runs, what its
+arrival would refuse of that session's trees (`lands.ts`,
+`lands-here.ts` for the ask by this machine's own home, records,
+room and fence, and `stands-there.ts` for what an arrival and that
+ask both read of a tree's place before anything is written there),
 an ended hypha's scratch taken away where its node couldn't empty it
 (`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
 owner closed to itself),

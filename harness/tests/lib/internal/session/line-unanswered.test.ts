@@ -4,7 +4,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { newestLineUnanswered } from "../../../../lib/internal/session/line-unanswered.ts";
+import {
+	lineWordOf,
+	newestLineUnanswered,
+} from "../../../../lib/internal/session/line-unanswered.ts";
 
 /** A line the person typed, as a log keeps it. */
 const typed = (text: string) => ({
@@ -74,5 +77,23 @@ describe("the newest line the person typed in a session", () => {
 
 	it("is none where they typed no line", () => {
 		expect(unanswered([said("stop")]), "no line of theirs").toBe(false);
+	});
+});
+
+describe("the one word a log says of the person's lines", () => {
+	it("is never where it holds no line of theirs", () => {
+		expect(lineWordOf([said("stop")], [], false)).toBe("never");
+	});
+
+	it("is answered where their newest line has a finished reply", () => {
+		const log = [typed("mend the far gate"), said("stop")];
+
+		expect(lineWordOf(log, [], false)).toBe("answered");
+	});
+
+	it("is unanswered where it has none", () => {
+		const log = [typed("mend the far gate"), said("error")];
+
+		expect(lineWordOf(log, [], false)).toBe("unanswered");
 	});
 });
