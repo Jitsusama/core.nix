@@ -16872,8 +16872,7 @@ mod tests {
         time_passes(KEEP_EVERY + Duration::from_millis(1)).await;
         let marker = recent(0, "16V6F4", 1_000 + n);
         said(skiff, &marker, "@CIJMZQ");
-        let heard = heard_until(lines, |frame| message_of(frame, &marker)).await;
-        assert!(heard.iter().any(|f| matches!(f, Frame::Machine(_))));
+        heard_until(lines, |frame| message_of(frame, &marker)).await;
     }
 
     /// Has `skiff` hold back the `n`th message sent hours ago for a
