@@ -2184,7 +2184,9 @@ The first two end on what a session can do: ask the machine's keeper
 to start its nix daemon. The time is when the net first saw a run end
 so, not when the daemon stopped. Where `nix store info` answers at
 once, the line was said of another store or the daemon is back, and
-nothing is said of an outage. A run sent to another machine that ends
+nothing is said of an outage. A run still waiting when another run's
+ask found nix back, whose own next ask finds it away again, begins
+the next outage and says so. A run sent to another machine that ends
 there on any of the store's three ways isn't counted where the plan
 counts failures there: the net's log says "the nix store on" that
 machine, why, and "so it built nothing", and the run is made here. A

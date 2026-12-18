@@ -124,20 +124,26 @@ impl Away {
     /// needs the run, saying when the machine stopped answering, that
     /// it has for long, and when it answers again, each once for all
     /// the runs that wait. A store that answers at once is waited for
-    /// by no one.
+    /// by no one. Where another run's ask ended the outage and this
+    /// run's next finds nix away again, it begins the next outage, so
+    /// no run waits on one that was never said.
     pub fn rested(&self, run: &Run<'_>, asking: &Asking<'_>) {
-        if (asking.answers)() {
-            self.answered(asking);
-            return;
-        }
-        self.joined(run, asking);
-        while !(asking.dropped)() {
-            (asking.wait)(ASKS_EVERY);
+        let mut waiting = false;
+        loop {
             if (asking.answers)() {
                 self.answered(asking);
                 return;
             }
-            self.lasted(asking);
+            if waiting && self.outage().is_some() {
+                self.lasted(asking);
+            } else {
+                self.joined(run, asking);
+                waiting = true;
+            }
+            if (asking.dropped)() {
+                return;
+            }
+            (asking.wait)(ASKS_EVERY);
         }
     }
 
@@ -381,6 +387,61 @@ mod tests {
             ),
             "an outage wasn't said once as it began and once as it ended, with its times \
              and its runs, or a run didn't wait for nix's answer and no longer"
+        );
+    }
+
+    #[test]
+    fn a_run_waiting_past_an_outage_another_runs_ask_ended_begins_the_next_one() {
+        let away = Away::new();
+        // The first run's asks find nix away, away again and back; at
+        // its first wait a second run ends so and finds nix answering,
+        // as a daemon that comes back for a moment would have it.
+        let first = Stood::new(&[false, false, true], u64::MAX);
+        let second = Stood::new(&[true], u64::MAX);
+        let said = RefCell::new(Vec::new());
+        let answers = || first.answers.borrow_mut().remove(0);
+        let wait = |seconds: u64| {
+            if first.waits.get() == 0 {
+                second.now.set(first.now.get() + 5);
+                second.rested(&away, "edd3ee3584b4d581c9252695d5ac60b74fb946b7");
+                said.borrow_mut().extend(second.said.take());
+            }
+            first.waits.set(first.waits.get() + 1);
+            first.now.set(first.now.get() + seconds);
+        };
+        away.rested(
+            &Run {
+                line: REFUSED,
+                commit: "9df20423cb5bf3185e860aeda7f8a6f43acfc75a",
+                log: Path::new("logs/a-check-1.log"),
+            },
+            &Asking {
+                answers: &answers,
+                dropped: &|| false,
+                wait: &wait,
+                now: &|| first.now.get(),
+                say: &|what| said.borrow_mut().push(what.to_owned()),
+            },
+        );
+        // Each line up to its first colon that ends a clause.
+        let opened = |line: &String| {
+            line.split_once(": ")
+                .map_or_else(|| line.clone(), |(opening, _)| opening.to_owned())
+        };
+        let said: Vec<String> = said.take().iter().map(opened).collect();
+        assert_eq!(
+            (said, first.waits.get()),
+            (
+                vec![
+                    "this machine can't ask nix, seen since 14:47:41Z".to_owned(),
+                    "this machine asks nix again".to_owned(),
+                    "this machine can't ask nix, seen since 14:47:56Z".to_owned(),
+                    "this machine asks nix again".to_owned(),
+                ],
+                2,
+            ),
+            "a run that waited on past an outage another run's ask had ended waited on \
+             one nothing said, or didn't wait for nix's answer"
         );
     }
 

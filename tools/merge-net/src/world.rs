@@ -4176,7 +4176,7 @@ error: Cannot build '/nix/store/lvq948h202w1y515cz4g89fjgynya8d5-system-0.1.0.dr
         });
         assert!(written, "the sleep's pid was written");
         let mut clock = Clock::new(&log, Instant::now());
-        assert_eq!(ended(child, &mut clock, "c", &log, &|| true), None);
+        assert_eq!(ended(child, &mut clock, "c", &log, &|| true, &|_| {}), None);
         let sleep = fs::read_to_string(&pid).unwrap();
         let state = || fs::read_to_string(format!("/proc/{}/stat", sleep.trim())).ok();
         let stopped = (0..1500).any(|_| {
