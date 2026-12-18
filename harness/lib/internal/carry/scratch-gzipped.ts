@@ -138,14 +138,18 @@ function lengthIn(head: Buffer): number | undefined {
 
 /**
  * Gzips the file at `from` into a new file at `to`, a member for
- * each {@link MEMBER_HOLDS} of it; answers the bytes written. Thrown
- * where either can't be opened, read or written: what stands at `to`
- * then is the caller's to take away.
+ * each {@link MEMBER_HOLDS} of it, made with the mode `from` has,
+ * so whoever may read the one may read the other: a machine's node
+ * may run as another account of a handover's group, and its share
+ * passes over a file it may not read. Answers the bytes written.
+ * Thrown where either can't be opened, read or written: what stands
+ * at `to` then is the caller's to take away.
  */
 export async function gzipFile(from: string, to: string): Promise<number> {
 	const source = await open(from, constants.O_RDONLY | constants.O_NOFOLLOW);
 	try {
-		const target = await open(to, WRITE_NEW, 0o600);
+		const { mode } = await source.stat();
+		const target = await open(to, WRITE_NEW, mode & 0o777);
 		try {
 			const piece = Buffer.alloc(MEMBER_HOLDS);
 			let wrote = 0;

@@ -132,6 +132,18 @@ function gone(copy: string): void {
 }
 
 /**
+ * Whether anything stands at `path`: so too where it can't be looked
+ * at, which its opening then says why.
+ */
+function there(path: string): boolean {
+	try {
+		return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+	} catch {
+		return true;
+	}
+}
+
+/**
  * Lays the archive `laying` names as scratch-laid.ts's `layScratch`
  * does, unzipped first where it crossed gzipped. One that isn't
  * there is said as `layScratch` says one; one that is there and
@@ -147,9 +159,8 @@ export function layCrossed(laying: Laying): ScratchLaid {
 		randomUUID(),
 		plainNameOf(name),
 	);
-	if (lstatSync(laying.archive, { throwIfNoEntry: false }) === undefined) {
+	if (!there(laying.archive))
 		return layScratch({ ...laying, archive: nowhere });
-	}
 	const unlaid = (why: string) =>
 		layScratch({
 			...laying,

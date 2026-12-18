@@ -265,7 +265,8 @@ export async function packedWhole(
 		await rm(join(into, crosses), { force: true }).catch(() => undefined);
 		return packed;
 	}
-	await rm(join(into, name));
+	// Unplaced, the plain one goes with the folder it was packed in.
+	await rm(join(into, name), { force: true }).catch(() => undefined);
 	return { said: { ...packed.said, file: crosses }, placed: [crosses] };
 }
 
