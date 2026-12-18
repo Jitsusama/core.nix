@@ -74,6 +74,22 @@ async fn a_lane_parked_in_its_hold_is_asked_for_its_own_words() {
     assert!(!skiff.held.join("e0d4.json").exists(), "and the hold ended");
 }
 
+// No message wakes a session that parked paused, so a question to
+// it buys no word and its wait would be for nothing.
+#[tokio::test]
+async fn a_lane_that_parked_paused_is_asked_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let paused = json!({"state": "parked", "paused": true});
+    let (skiff, _let_go) = holding(dir.path(), &store, &paused, false);
+
+    let ended = skiff.end_start("e0d4", "wren", "HARBOR").await;
+
+    assert!(ended.is_ok(), "its starter's end is taken: {ended:?}");
+    assert_eq!(asked(&store), 0, "nothing would wake it to answer");
+    assert!(!skiff.held.join("e0d4.json").exists(), "and the hold ended");
+}
+
 // A session whose hypha has ended was asked for its own words as
 // that ended: asked again by the node it pays a turn for words it
 // gave.
