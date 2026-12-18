@@ -12,6 +12,9 @@
 //! most. A copy sent that stands alone takes a line of the journal
 //! to itself by that, one line in twenty-eight on a node in use,
 //! too few for a longer wait to be worth what dies with a node.
+//! One word is kept at once, with all held back before it: the
+//! one that leaves a worker holding the last file of a hypha just
+//! given it, which a share waits on (the exchange's `caught_up`).
 
 use std::collections::HashMap;
 use std::fs;

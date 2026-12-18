@@ -1,0 +1,7 @@
+{
+	"name": "USED_LATELY_MS",
+	"where": "lib/internal/fence/compile-cache-sweep.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How lately an entry of node's compile cache in the runtime folder was read or written for no pass to take it, however far past its most the cache stands. An hour, as the temporary folder's cache keeps, so what a live node is writing stays; the cache may then stand over its most by what an hour took in, about 375 MB on the busiest machine counted."
+}

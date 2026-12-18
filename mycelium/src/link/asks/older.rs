@@ -119,6 +119,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::Weigh { .. } => (said.weighs, weigh::CANNOT),
         Asked::Stands { .. } => (said.stands, stands::CANNOT),
         Asked::Uses { .. } => (said.uses, crate::wire::uses::AN_OLDER_END_CANNOT),
+        Asked::JoinBack(_) => (said.joins_back, crate::wire::join_back::AN_OLDER_END_CANNOT),
         Asked::Sessions => (said.sessions, sessions_here::CANNOT),
         Asked::Settle { .. } => (said.settles, settle::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
@@ -226,6 +227,7 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Weigh { .. }
         | Asked::Stands { .. }
         | Asked::Uses { .. }
+        | Asked::JoinBack(_)
         | Asked::Sessions
         // Its refusal ends on what its asker does, in its own words.
         | Asked::Settle { .. }

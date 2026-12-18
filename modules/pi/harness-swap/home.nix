@@ -15,6 +15,16 @@
 # machine's swaps wait on is the machine's to add to the same guard, in
 # `jitsusama.pi-packages.guards`: the lists join.
 #
+# On such a machine most swaps waited for its person to leave, since
+# most change host code: at 10:32Z on 18 December one stood 53 merges
+# behind. So there the hosts hold their own restart on the same mark
+# (away.sh again, as a probe of `jitsusama.pi.hostRestartWaitsWhile`),
+# and a swap that changes host code restarts nothing its person meets:
+# it goes in at once, each conversation follows it, and each host
+# restarts once its person has left. Only a swap onto a version that
+# says its conversations can't run in the host before it (the harness's
+# host/generation) still waits, as every such swap did.
+#
 # Linux alone, where the hosts are units of systemd's, and only where
 # pi-packages installs the harness: a machine that takes its harness
 # some other way has no swap of it to guard. A Mac's swaps go unasked,
@@ -52,6 +62,12 @@ let
     pkgs.gnused
   ];
   away = script "away" [ ];
+  # The same answer for a host's own restart, asked by the link the
+  # system keeps to it (../host-calls.nix says why a link): a change to
+  # away.sh would otherwise move every host's unit, and restart them.
+  someoneIsHere = pkgs.writeShellScriptBin "someone-is-at-the-machine" ''
+    exec ${lib.getExe pkgs.bash} ${./someone-is-at-the-machine.sh} ${away} "$@"
+  '';
   held = script "held" [ ];
   read = import ./read.nix { inherit lib pkgs; };
 in
@@ -66,6 +82,12 @@ in
         and how long it must have said it. Such a swap then waits out a
         call too. Left null, it waits on neither, which is right only
         for a machine nobody sits at.
+
+        Where it is said the hosts wait on the mark too, before they
+        restart onto other code, so a swap that changes their code goes
+        in with its person there and restarts nothing until they leave.
+        Only a swap onto a version of another host generation still
+        waits on the mark and the call itself.
       '';
       type = lib.types.nullOr (
         lib.types.submodule {
@@ -126,6 +148,21 @@ in
   };
 
   config = lib.mkIf (swapped && hosts != { }) {
+    # A restart for the heap isn't held: a host whose heap runs short
+    # drains itself until it restarts, and would stay drained for as
+    # long as its person sat there.
+    jitsusama.pi.hostRestartWaitsWhile = lib.optional (cfg.away != null) {
+      command = [
+        "${linked}/${someoneIsHere.meta.mainProgram}"
+        cfg.away.mark
+        cfg.away.says
+        (toString cfg.away.seconds)
+      ];
+      why = "someone is at the machine";
+      holds = "code";
+    };
+    home.packages = lib.optional (cfg.away != null) someoneIsHere;
+
     assertions = [
       {
         # Without a pace the only update is a switch's own, when its
@@ -139,7 +176,9 @@ in
       restarts = [
         "${restartsHosts}"
         (lib.getExe packages.node)
-      ];
+      ]
+      # The hosts hold their own restart for their person here.
+      ++ lib.optional (cfg.away != null) "hosts-wait";
       waitsWhile = [
         {
           command = [

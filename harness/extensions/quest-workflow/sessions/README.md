@@ -50,10 +50,15 @@ of every session is here.
   the logs of the sessions its record lists, without the lines
   that only answered what a session asked them, which its Journey
   names as it closes.
+- `own-line-word.ts`: a session says its own word of the lines the
+  person typed in it (never, answered, unanswered) beside the README
+  of each hypha that lists it, as the word changes: what a close on
+  a machine that lacks its log reads in the log's place.
 - `held-as-theirs.ts`: the words a held close says of why the hypha
   is read as the person's, and what a hypha that stays open with
   no row is told: one nobody is named for, and one they may have
-  written in a session of whose log this machine can't read.
+  written in a session of whose log this machine can't read, with
+  the machines that list that session, to ask the close on.
 - `held-by-id.ts`: a hypha closed by id, from a session that doesn't
   have it loaded, is held for their word as a close by its own
   session is, and not closed where another session holds its row.

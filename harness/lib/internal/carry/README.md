@@ -135,9 +135,11 @@ at every hypha's handover and at what is staged, and
 carry, which whoever would stop the machine asks,
 `left-record.ts` for the one record a machine keeps of a session
 that left it, beside its done file (`<session>.left.json`): where it
-went, what its landing says it holds, what stayed here that is
-needed, and each thing that keeps it from being whole elsewhere, by
-name, which `pi-carry left` says of a session gone,
+went, what its landing says it holds, what its landing counted of a
+scratch sent ahead where that is what the done file says left, what
+stayed here that is needed, and each thing that keeps it from being
+whole elsewhere, by name, which `pi-carry left` says of a session
+gone,
 `left-own-handover.ts` for what lies under a scratch's own
 `handover` that no carry takes, which that record names,
 `start-folder.ts` for whether a carry would bring the checkout a
@@ -261,6 +263,11 @@ found under the name the machine's node goes by where its hostname
 is another, `settle-recorded.ts` for that settle with the record of
 how its session left written as it ends, and the one line said of
 it),
+a machine asked, before a session quits where it runs, what its
+arrival would refuse of that session's trees (`lands.ts`,
+`lands-here.ts` for the ask by this machine's own home, records,
+room and fence, and `stands-there.ts` for what an arrival and that
+ask both read of a tree's place before anything is written there),
 an ended hypha's scratch taken away where its node couldn't empty it
 (`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
 owner closed to itself),

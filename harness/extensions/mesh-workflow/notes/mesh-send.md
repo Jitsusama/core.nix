@@ -28,18 +28,25 @@ cell's is said as it stands, not as one nobody goes by: its hypha's
 record in the hyphae's folder on this machine, or one this
 machine's node names for the tag inside the three seconds a
 lost need's refusal waits on the records, or the node's
-record that a session by it went from a linked machine. It
-is left out or refused all the same, and nothing is written
-to be held, since a cell whose machine is only out of reach
-is written to as any peer is while its presence is kept
-here, and past that nothing says a session will read it.
-Its words say what stands: the machine the node's record
+record that a session by it went from a linked machine.
+One machine's not telling of an address is not its cell's
+end, so such a cell is written to and said as kept unless a
+record says it ended: its session said its end, or its
+hypha is sealed. A node holds a line an hour for an address
+no session answers to and sends it on where one comes to
+answer to it; the send says that, that `mesh_read` says
+when the cell has it, and the way below for what can't
+wait. A cell a record says ended is left out or refused.
+Until 18 December 2026 every such cell was, and five sends
+from one session were refused that day to five live cells
+whose presences its machine's node had let go as its link
+changed hands. Either way its words say what stands: the machine the node's record
 says it went from, or else the one its hypha's newest
 session ran on, said as that since it may be another
 cell's; that the machine is out of reach or stopped as the
 node's `Machines` says, or that its cell ended, where the
-hypha is sealed or the machine it went from is ready, or
-either where no node says, said as that no record says why.
+hypha is sealed, or only that the machine tells of no such
+session, where it is ready or no node says.
 Where the node's record of the going keeps the session's last
 presence, an end the session said is told with its time, over
 how the machine stands, and a link that dropped with no end
@@ -55,8 +62,7 @@ from), or else the one the node says started its session.
 One the node let go while its work
 was being carried to another machine is said as that
 instead, for an hour from when the carry began: carried
-from which machine to which and since when, to be sent
-again once `mesh_groups` lists it there; past the hour,
+from which machine to which and since when; past the hour,
 only that it left in a carry and no machine has told of it
 since. A tag no record knows is refused as
 an address nobody in this realm goes by.
@@ -64,19 +70,13 @@ An answer to an asker the node let go, held to the two
 minutes above, goes by the same reading
 (`send-gone-asker.ts`). Where the asker's session shows
 a presence under another address, its own id's or one its last
-presence listed, the answer goes there and says so. Where the
-node's record holds no end of the session and its machine is
-out of reach or stopped, as `Machines` says or as the mark the
-node laid when the link dropped says, and its hypha isn't
-sealed, the answer is written and kept, not refused: a node
-holds a line for an address until a session says that address
-again, and the line stands here for the week it is kept. It
-is said as kept and unread, and counts as the question
-answered. An asker that ended, is in a carry, or of which no
-record says which is refused in the words above. A plain send
-to such a cell is refused as before, whatever became of it.
+presence listed, the answer goes there and says so. Where no
+record says the asker's cell ended, the answer is written and
+kept as a plain send to such a cell is, and counts as the
+question answered. An asker a record says ended is refused in
+the words above.
 A finding of its own, one that answers and replaces nothing,
-refused for one such cell alone takes that way by itself: it
+refused for one ended cell alone takes that way by itself: it
 is written to each other cell showing a presence on the
 hypha, or with none is put to `need`, about the hypha's title
 where its record gives one and else about the finding's own

@@ -66,6 +66,7 @@ keyed, and costs its ask that word alone.
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"StandsOn": {"machine", "sessions"}}` | `{"Stands": {session: stands}}`, how each session named stands on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine as above; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"UsesOn": {"machine", "sessions"}}` | `{"Uses": {session: uses}}`, what each session named uses on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine from its own holds; a session its machine says no `uses` of is left out, and it is refused in words that open with the machine's name (the daemon interface, below) |
+| `{"JoinBack": {"machine", "held", "token", "from"?}}` | `{"JoiningBack": {"from"}}`: a stream is being started from the machine `from` to the window that waits by `token`, for the session held as `held` on `machine`. A window says the first three and its node asks `machine` over the link that machine dialled; the end of a link this node dialled says `from` too, the machine the window waits on, and this node starts the stream itself (the daemon interface, below) |
 | `{"SessionsOn": {"machine"}}` | `{"SessionsOn": [session]}`, each of `machine`'s own sessions as its own node says them, 512 at most: who it is, how it stands, kinds and instants, none of its words, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine itself; `{"SessionsOn": "older"}` where a build on the way to that machine is from before this ask, so it was asked nothing; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"Fared": {"machine", "lines": [[id, fare]], "made", "stuck"?}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim, or on a Mac isn't judged the person's. `stuck` is what that end heard `machine` say each of its sessions is stuck on, `{session: word}`, all of them in each word: `{}` says none is, a word without the key says nothing of them, and one past a bound is read as without it, the lines noted all the same (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
@@ -104,6 +105,7 @@ keyed, and costs its ask that word alone.
 | `{"Arrange": {"host", "author", "repository", "paths", "mode", "state", "by", "surface"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at"}}`, what the person arranges with `author` for `repository` on `host`, as the node keeps it, asked by a surface it proves ([Arrangements](the-socket/arrangements.md#arrangements)) |
 | `{"Arranged": {"from", "arrangement"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at", "from"}}`, the arrangement the node then holds for that author and repository, `from` only on one a link brought, asked by a link's end in the node's own process of one the machine at its other end told it ([Arrangements](the-socket/arrangements.md#arrangements)); where `arrangement` holds the one key `bearing` it is the realm's bearing, answered `{"Bearing": {"text", "sha256", "at", "from"}}`, the bearing the node then holds ([A Realm's Bearing](the-socket/a-realms-bearing.md#a-realms-bearing)) |
 | `{"LayBearing": {"text"}}` | `{"Bearing": {"text", "sha256", "at"}}`, the realm's bearing as the node keeps it, the person's standing words to every session of the realm, laid whole at a node no machine made by the person's own login or an agent shown unfenced ([A Realm's Bearing](the-socket/a-realms-bearing.md#a-realms-bearing)) |
+| `{"LowerFence": {"session", "why"}}` | `{"FenceLowered": {"session", "lowered"?}}`, a session seen in the agent fence by mistake returned to none, while it stands nowhere here, by the person's own login or an agent shown unfenced, with `lowered` the lowering as the node keeps it, `{"was", "at", "by", "asker"?, "asker_session"?, "why"}`, left out of a session it never saw in a fence ([A Fence Lowered](the-socket/a-fence-lowered.md#a-fence-lowered)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
@@ -149,7 +151,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -795,6 +797,10 @@ can't read a `Settle`, and to one that doesn't the node answers that
 ask itself as `<machine>'s link here is from before this ask, so
 <machine> was asked nothing and let no tree go; ask again once that
 link is made afresh`.
+A link says `joins_back` as it connects too, since one from before
+it can't read a `JoinBack`, and to one that doesn't the node answers
+that ask itself as `<machine>'s link here is too old to carry an ask
+to join a window back`.
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
@@ -1465,6 +1471,33 @@ of its own and kept a minute, and a list asked inside it says that
 reading again. The list that finds none so young has the next made
 and waits a quarter of a second for it at the most: one that takes
 longer is said by a later list, and the last is said until then.
+
+The kernel counts nothing of a scope's network, so `uses` says of it
+what the machine's firewall counted, where the machine has it count:
+`traffic`, as `{"since", "received", "sent", "received_here",
+"sent_here"}`. The four counts are whole numbers of bytes, of IP
+packets: what the scope's sockets received and sent on links that
+leave the machine, and, apart, on links that never leave it, as
+loopback is, where a session's model calls go to a relay on its own
+machine. A kind the scope has none of is 0. They run from `since`,
+an RFC 3339 time to the second, the scope's first packet the firewall
+counted: that is the scope's own beginning where the firewall's table
+stood before it, and later where the table was made afresh under it,
+so a rate is made of the counts and their own `since`, never the
+hold's. The machine writes every standing control group's counts to
+one file each half minute (`/run/slice-tally/counters.json`, by the
+group's path), and the node reads that file as it reads the scope's
+own, when the reading is made, and keeps no count of its own. Where
+it says no `traffic` it says `traffic_unsaid`, why, in one word, and
+never a nought in a count's place: `uncounted`, the machine writes no
+such file, as one whose firewall counts nothing; `unread`, the file,
+or what it holds of this scope, is in no shape the node knows;
+`stale`, the file was written over two minutes before the reading,
+so its writer has stopped; `unseen`, the file holds no count of this
+scope, which had sent and received nothing when the file was last
+written. Not counted: a packet with no socket on the
+machine, as one forwarded for a container is. A node from before this
+says neither key, and a reader from before this drops both.
 
 A
 held session of this machine's has as its `window` the latest window

@@ -630,16 +630,6 @@
 # the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
 # disk-account-vm-test.py, where a read-only disk's count is read from
 # the file it kept, and no more, so the room main had stays what it was.
-# A cell he left is read by a line he types in its own window, by when
-# its session says he last wrote, and the foot says what Return on its
-# row does: that the shell follows its file as another writes it, that
-# For You lists the cell again and that the time a session's record
-# says reads it show only with a real shell, its file and that record;
-# what a stay records and says is in the shell's unit cases. VM tests'
-# lines are held 26 higher, at 52209: what
-# jitsusama/typed-line-reads-left-cell adds to the one file
-# tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
-# more, so the room main had stays what it was.
 # On 18 December 83 crates' packages, which said each its own source
 # cut, took it from one builder, modules/crate-source, and a fleet's
 # activity phrases went to the one place that says them, so main counted
@@ -647,6 +637,28 @@
 # the hour. Repeated lines are held at 36600 from that day: under what
 # main was held at, and with room over what it counts, since a yes
 # weighed before a figure lands can still merge without counting again.
+# A machine's firewall counts what each agent's session sends and
+# receives by the control group of each packet's socket, and what that
+# rests on is the kernel's and systemd's doing, which the reader's case
+# over a stand-in nft can't show: nftables matching a socket's group
+# four and five deep under a real account's manager, on a real link and
+# on loopback apart; the reader's unit, shown no control groups where
+# nft looks and holding one capability, writing a file another account
+# reads; a real nft taking an ended unit's elements out; and the last
+# file left to that account once the table is gone. VM tests' lines are
+# held 110 higher, at 52293, the one file
+# tests/vm/network/slice-tally-vm-test.py and no more, so the room main
+# had stays what it was.
+# A cell he left is read by a line he types in its own window, by when
+# its session says he last wrote, and the foot says what Return on its
+# row does: that the shell follows its file as another writes it, that
+# For You lists the cell again and that the time a session's record
+# says reads it show only with a real shell, its file and that record;
+# what a stay records and says is in the shell's unit cases. VM tests'
+# lines are held 26 higher, at 52319: what
+# jitsusama/typed-line-reads-left-cell adds to the one file
+# tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
+# more, so the room main had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -663,7 +675,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52209;
+    vm-test-lines = 52319;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

@@ -51,6 +51,13 @@ pub enum Response {
     /// What each session asked of uses, by its id; one its machine
     /// says none of is left out ([`super::Request::UsesOn`]).
     Uses(BTreeMap<String, crate::hold::uses::Uses>),
+    /// That a window is being joined back by a stream from `from`,
+    /// the one machine it takes a stream of
+    /// ([`super::Request::JoinBack`]).
+    JoiningBack {
+        /// The machine the stream comes from.
+        from: String,
+    },
     /// A machine's own sessions, as its node says them to another
     /// machine's ([`super::Request::SessionsOn`]).
     SessionsOn(OwnSessions),
@@ -220,6 +227,9 @@ pub enum Response {
     Arrangement(Box<crate::record::arrangement::Arrangement>),
     /// The bearing the node keeps ([`super::Request::LayBearing`]), summed.
     Bearing(Box<Bearing>),
+    /// The session whose fence was asked lowered, and the lowering
+    /// the node keeps of it ([`super::Request::LowerFence`]).
+    FenceLowered(Box<super::FenceLowered>),
     /// The machines named for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.

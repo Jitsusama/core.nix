@@ -92,10 +92,11 @@ Item {
     // Whether the tile it's drawn on is no longer hers, so her screen is
     // asked for every tile (`scouts`), and the row's fall while its
     // ground is gone (Grounds.falls), with how the ledge stood then;
-    // and whether she was borne by her window the turn before (rides()).
+    // and, where she was borne by her window the turn before (rides()),
+    // the lead the row had of her as that ride began (Grounds.borne).
     property bool astray: false
     property var fall: null
-    property bool bore: false
+    property var bore: null
     // The way she was last going across the screen (Letters.trails), the
     // side she came to her seat from, and the side she left the ledge's top
     // by, null while she's on it yet (Letters.went): the puppy comes in by
@@ -371,7 +372,8 @@ Item {
     }
 
     // Her own window moves with her on it: the row goes where it goes,
-    // drawn at her place for as long as she's borne (Grounds.borne), on
+    // drawn as far from her as it lay for as long as she's borne, at
+    // her place where she rode from her seat (Grounds.borne), on
     // her window's tile from then; what the puppy was about plays on,
     // and nothing is settled until her ride is done. Whether it is so:
     // set down, the row is set down with her, to the pixel, and for good
@@ -382,8 +384,8 @@ Item {
     function rides(settles: bool): bool {
         const hers = up && lies !== null && tailed === "" && fall === null
             && (perch === null || Grounds.afoot(stands));
-        const to = Grounds.borne(doing, hers, bore);
-        bore = to !== null && (doing.borne === true || !settles);
+        const to = Grounds.borne(doing, hers, bore, drawnAt);
+        bore = to !== null && (doing.borne === true || !settles) ? { lead: to.lead } : null;
         if (to === null)
             return false;
         if (to.x !== drawnAt.x)
@@ -617,7 +619,8 @@ Item {
             Object.assign(laidOn({ x: bent.x, y: bent.y }), { column: bent.column }),
             stands.puppy?.set === "laden" ? stands.puppy
                 : stands.puppy && { x: Mail.OVER, faces: -1 },
-            { tiles: bent.tiles, perch: perch ?? drawnOn }) : null;
+            { tiles: bent.tiles, perch: perch ?? drawnOn,
+                floor: Grounds.floor(across, height) }) : null;
         const hops = found ?? (there && leapt?.to === Waits.named(bent)
             && !(set.here && finds) ? leapt.hops : null);
         leapt = hops === null ? null : { to: Waits.named(bent), hops };
@@ -633,7 +636,8 @@ Item {
         const lands = hops !== null && (set.here || Waits.landed(now.place, bent, wide));
         const along = behind !== null ? `${tailed} trails` : heads === null && hops === null ? null
             : drawnAt === null || !Letters.there(drawnAt, to) ? "sets"
-            : Waits.named(to) + (hops === null || lands ? "" : " waits");
+            : Waits.named(to) + (hops === null || lands ? ""
+                : hops.legs[0].falls ? " waits to drop" : " waits");
         const chase = along === null || along === "sets" ? null : Object.assign({
             her: now.place ? ahead(now.place) : 0, pace: Trots.hers(lies.pixel),
             left: now.bound ? to.left - (Date.now() - heard.at) : 0
