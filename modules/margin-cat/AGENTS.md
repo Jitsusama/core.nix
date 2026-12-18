@@ -711,7 +711,7 @@ it was four, each stride drawn and then a step on, and in every one
 her feet move and so does something above them, her head, her
 back or her tail, which the theme's check holds (`modules/theme/pose-rules.nix`,
 the walk's `whole` rule). Where she stops to turn or think she stands on all
-four paws rather than in mid-stride. After the keys she walks however far it
+four paws. After the keys she walks however far it
 is, an amble near and a trot far, 60 cells a second at the most, under four of
 her lengths; a gallop is only for what she chases, her butterfly and her dash,
 at 120, and its four drawings are held to the same rule as her walk's
