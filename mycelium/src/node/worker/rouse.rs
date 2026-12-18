@@ -72,7 +72,13 @@
 //! word and those sessions under one hold of them: a look that went
 //! by a whole reading's word and a short one's sessions would read
 //! a session left out as gone, and drop what it is owed.
+//!
+//! A hold its node claimed for a carry is passed over by every look
+//! ([`claimed`]): no wake is written for it and nothing is settled,
+//! so what its session is owed stays owed until the claim is lifted
+//! or the session has gone with its carry.
 
+pub(super) mod claimed;
 mod read;
 mod record;
 mod session_judged;
