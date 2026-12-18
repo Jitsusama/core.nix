@@ -8,8 +8,38 @@
 //! took out stays out, and the entries are ordered newest first again,
 //! the other end's new ones above this end's on the same day. An end
 //! that may only add, as a worker is, takes none of this end's out.
+//!
+//! The harness now keeps a quest's journey as a file for each day and
+//! machine, `attachments/journey/YYYY-MM-DD-from-MACHINE.md` in its
+//! record, which only the sessions on that machine add to
+//! ([`day_kept_by`]).
 
 use std::collections::HashSet;
+
+/// The machine whose sessions keep the journal of one day at `path` of
+/// a quest's record: one under `attachments/journey/` named exactly a
+/// date as `YYYY-MM-DD`, `-from-`, the machine's name whole and `.md`.
+/// None in a folder under the journey's is one, and none for a machine
+/// whose name would name a folder.
+#[must_use]
+pub fn day_kept_by(path: &str) -> Option<&str> {
+    let name = path.strip_prefix("attachments/journey/")?;
+    let (day, machine) = name.strip_suffix(".md")?.split_once("-from-")?;
+    let dated = day.len() == 10
+        && day.bytes().enumerate().all(|(at, byte)| match at {
+            4 | 7 => byte == b'-',
+            _ => byte.is_ascii_digit(),
+        });
+    (dated && !machine.is_empty() && !machine.contains('/')).then_some(machine)
+}
+
+/// Whether file `key` of a quest is the journal a session on `worker`
+/// keeps of one day ([`day_kept_by`]), under its record. No name that
+/// only begins or ends as that does is one.
+#[must_use]
+pub fn own_day(key: &str, worker: &str) -> bool {
+    key.strip_prefix("record/").and_then(day_kept_by) == Some(worker)
+}
 
 /// The journey both ends' changes make, from `ours` and `theirs` and the
 /// last version both had, `base`; with no `base`, the union of the two.

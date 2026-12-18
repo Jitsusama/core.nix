@@ -74,6 +74,12 @@ pub fn theirs_beside(path: &str, machine: &str) -> String {
     format!("{path}.from-{machine}")
 }
 
+/// Whether `shared` is a quest's journey, the one file of its record.
+#[must_use]
+pub fn is_journey(shared: &Shared) -> bool {
+    shared.place == Place::Record && shared.path == "JOURNEY.md"
+}
+
 fn merge_for(shared: &Shared) -> Option<Merge> {
     match (shared.place, shared.path.as_str()) {
         (Place::Record, "JOURNEY.md") => Some(Merge::Journey),
