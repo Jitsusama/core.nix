@@ -20,6 +20,7 @@
  * program at the person's own machine reads a draft (`wire.ts`).
  */
 
+import { createHash } from "node:crypto";
 import {
 	mkdirSync,
 	readdirSync,
@@ -143,6 +144,19 @@ export function keptWritten(post: KeptPost): string {
 		draft: JSON.parse(draftWritten(post.draft)),
 		kept: post.kept,
 	});
+}
+
+/**
+ * What a session writes in its own log of a review it kept: a digest
+ * of the pull it goes on and its words as they cross. The book is a
+ * folder any process of the account can write, so a file there under
+ * a session's name is taken as that session's only where its own log
+ * holds the file's id with this digest.
+ */
+export function keptDigest(post: Pick<KeptPost, "page" | "draft">): string {
+	return createHash("sha256")
+		.update(JSON.stringify([post.page, draftWritten(post.draft)]))
+		.digest("hex");
 }
 
 /** The book kept in the folder `dir`, made by the write that first needs it. */

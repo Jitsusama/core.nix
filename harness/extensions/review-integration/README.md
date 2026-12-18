@@ -930,7 +930,11 @@ judge gave, with the file the review's words were set aside in
 (`to-home/ended/`). The same failure in the same words three
 times running ends it as a refusal. A session that starts again
 takes up what it kept, a move carries the review in the session's
-log, and stopping its job takes it back. A session that never
+log, and stopping its job takes it back. What a session kept is
+what its own log says it kept: the keep writes an entry there with
+the file's id and a digest of the pull and the review's words, and
+a start takes up no file under its name that the log does not hold
+so, since any process of the account can write the book's folder. A session that never
 starts again leaves its review in the book, asked by nobody.
 
 A review that is refused at the first round leaves the draft

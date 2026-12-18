@@ -25,7 +25,9 @@ says and writes it.
   began no post, its answer was cut, or it could not post. What ends
   it without a post is that machine's judge, or the same failure in
   the same words three times running; its file is then set aside in
-  `to-home/ended/`, where its words can still be read.
+  `to-home/ended/`, where its words can still be read. It gives the
+  digest a session's log holds of a review it kept, by which a start
+  tells its own file from one another process laid under its name.
 - **`wire.ts`**: the draft and the answer as they cross, each read
   whole or not at all, and how each program ends.
 - **`judge.ts`**: the rule the person's machine judges a post by,

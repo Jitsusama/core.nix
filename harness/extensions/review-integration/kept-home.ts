@@ -17,7 +17,10 @@
  * that starts again takes up each review it kept, a move within the
  * machine or to another carries the review whole in the session's
  * log, and one that ends its job by hand has the review set aside
- * where its words can still be read. A session that never starts
+ * where its words can still be read. A start takes up only what the
+ * session's own log says it kept, by the file's id and a digest of
+ * its words, since the book is a folder any process of the account
+ * can write and a file there says nothing of who laid it. A session that never starts
  * again leaves its review in the book, asked by nobody: what holds an
  * ask past its session is its machine's node, which this hands to
  * where the node takes one.
@@ -40,6 +43,7 @@ import {
 	type KeptEnded,
 	type KeptPost,
 	keptBook,
+	keptDigest,
 	keptFrom,
 	keptUntilEnded,
 	keptWritten,
@@ -53,6 +57,7 @@ import {
 	type Posted,
 } from "../../lib/core/review/posting/posted.ts";
 import { processGlobal } from "../../lib/internal/process/process-global.ts";
+import { isRecord } from "../../lib/internal/record.ts";
 import { SANDBOX_VARIABLE } from "../../lib/internal/sandbox/sandbox.ts";
 import { homeRoad } from "../../lib/internal/web/home.ts";
 import {
@@ -77,6 +82,14 @@ export interface KeepingHome {
 	readonly posts: PostsHome;
 	/** The session that asks, by its id. */
 	readonly session: string;
+	/**
+	 * Write in the session's own log that it kept `post`.
+	 *
+	 * @throws Where the log can't be written, and nothing is kept then.
+	 */
+	notes(post: KeptPost): void;
+	/** Whether the session's own log says it kept `post`, words and all. */
+	noted(post: KeptPost): boolean;
 	/** Told of a review that machine posted, to write it down as posted. */
 	landed(post: KeptPost, posted: HomePosted): void;
 	/** Wait between rounds; a test's waits as its case says. */
@@ -311,9 +324,15 @@ export function keepsHome(
 		// A session that can't say which it is could never take it up again.
 		let held = post.session !== "";
 		try {
-			if (held) here.book.keep(post);
+			if (held) {
+				// The log first: a file its log does not name is taken up by
+				// no start, and a line naming no file costs nothing.
+				here.notes(post);
+				here.book.keep(post);
+			}
 		} catch {
-			// A book that can't be written keeps nothing: asked as before.
+			// A log or a book that can't be written keeps nothing: asked
+			// as before.
 			held = false;
 		}
 		try {
@@ -338,11 +357,17 @@ export function keepsHome(
 /**
  * Take up each review the session of `here` kept that nothing in
  * this process is asking for: how many were taken up.
+ *
+ * A file under the session's name that its own log does not say it
+ * kept, or whose words are not those kept, is left where it lies:
+ * any process of the account can write the book, and a review asked
+ * for in this session's standing is one this session wrote.
  */
 export function resumeKept(here: KeepingHome): number {
 	let taken = 0;
 	for (const post of here.book.held()) {
 		if (post.session !== here.session || asking.has(post.id)) continue;
+		if (!here.noted(post)) continue;
 		if (hosted(post, here)) taken += 1;
 	}
 	return taken;
@@ -389,6 +414,21 @@ export function postsHome(env: NodeJS.ProcessEnv = process.env): PostsHome {
 	};
 }
 
+/** The session-log entry a kept review is noted under. */
+export const KEPT_ENTRY = "review-kept-for-home";
+
+/** Whether `entry` of a session's log notes the review `id` under `digest`. */
+function notes(entry: unknown, id: string, digest: string): boolean {
+	return (
+		isRecord(entry) &&
+		entry.type === "custom" &&
+		entry.customType === KEPT_ENTRY &&
+		isRecord(entry.data) &&
+		entry.data.id === id &&
+		entry.data.digest === digest
+	);
+}
+
 /** What a keeper reads of the session it keeps for. */
 type SessionOf = Pick<
 	ExtensionContext["sessionManager"],
@@ -416,6 +456,19 @@ export function keepingFor(
 			} catch {
 				// The session it was made in was replaced: it names none.
 				return "";
+			}
+		},
+		notes: (post) =>
+			pi.appendEntry(KEPT_ENTRY, { id: post.id, digest: keptDigest(post) }),
+		noted: (post) => {
+			const digest = keptDigest(post);
+			try {
+				return (session()?.getEntries() ?? []).some((entry) =>
+					notes(entry, post.id, digest),
+				);
+			} catch {
+				// A log that can't be read says nothing was kept.
+				return false;
 			}
 		},
 		landed: (post, posted) => {
