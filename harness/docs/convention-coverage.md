@@ -500,6 +500,15 @@ is followed by judgment, not by a regex.
   `extensions/subagent-workflow/fleet-settings.ts` and
   `extensions/review-integration/tools/ask-roster.ts`. Which persona
   each job takes stays ⚪.
+
+  🟢 A council or a start asks only the reviewers its `only`
+  names, the rule `review-guide` states: an `only` that names
+  nobody or an id the roster's reviewers lack, one passed to
+  another action, and a `who` entry that sets nothing or names
+  somebody `only` left out are each refused before anybody is
+  asked, in `lib/core/review/ask/roster.ts` and
+  `extensions/review-integration/tools/ask-roster.ts`. Whether a
+  change is small enough for a thin round stays ⚪.
 - **Project-local guides**: `extension-dev-guide`, under
   `.pi/skills/`, for working on this package. Its rules for
   trying a change live (reload onto the tree, end the turn, try

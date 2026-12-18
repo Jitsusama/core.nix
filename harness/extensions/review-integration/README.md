@@ -1823,6 +1823,19 @@ out at dispatch, so a reviewer never silently falls back to pi's
 round that would ask more than `maxReviewers` reviewers, eight by
 default, is refused with the count and how to raise it.
 
+A council or a background round asks every reviewer its roster has
+unless the call's `only` names the ones to ask, by id. The rest are
+left out of that round alone: its record keeps them as `notAsked`
+beside the participants it asked, and its answer and the listing of
+rounds name both. The cap counts those asked. `only` is refused, with
+nobody asked, when it names nobody or an id the roster's reviewers
+lack, and on every action but `council` and `start`; a judge is asked
+as the roster has it. `who` changes how a participant is asked and
+leaves nobody out, so an entry of it that sets nothing is refused,
+naming `only`, as is one for somebody `only` left out. Until `only`
+came, twice a call meant a round of two by naming two reviewers in
+`who` with nothing to change, and paid for the four its roster had.
+
 A machine that should run no rounds of its own says so in
 `notHere` under `ask`, as words naming where rounds run. A council,
 stack round or critique asked there whose reviewers would run on that
