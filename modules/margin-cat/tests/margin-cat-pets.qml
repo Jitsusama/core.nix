@@ -292,12 +292,13 @@ QtObject {
         expect("over the windows held and falling, then by its landing, then its seat",
             [MarginCat.inFront({ holds: true, seat: tiled }),
                 MarginCat.inFront({ falls: true, landed: tiled }),
+                MarginCat.inFront({ rowFalls: true, seat: tiled }),
                 MarginCat.inFront({ landed: tiled, seat: floating }),
                 MarginCat.inFront({ landed: floating, seat: tiled }),
                 MarginCat.inFront({ landed: null, seat: floating }),
                 MarginCat.inFront({ seat: floating, leaving: true }),
                 MarginCat.inFront({ seat: tiled, leaving: true, aboard: true })],
-            [true, true, false, true, true, false, true]);
+            [true, true, true, false, true, true, false, true]);
         expect("its scruffed drawing hangs whole, as wide as it sits",
             [Drawings.poses.scruffed?.length, Drawings.poses.scruffed?.every(row =>
                 row.length === Drawings.poses.sitting.length)],

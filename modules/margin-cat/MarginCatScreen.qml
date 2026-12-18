@@ -977,8 +977,7 @@ PanelWindow {
         columnsHeard();
         const began = Tiles.slideBegan([scrollHeard, Tiles.heardOf(columnHeard, carrier)],
             now, slideMs);
-        const behind = MarginCat.behindTold(frameMs, "slide", began === null ? null
-            : now - began);
+        const behind = MarginCat.behindTold(frameMs, began === null ? null : now - began);
         carry = Carried.rides(carry, place, to, { at: now - behind, spring });
         lag = MarginCat.lags(carry.from, now - carry.at, spring);
         place = to;
@@ -1158,9 +1157,6 @@ PanelWindow {
             // Gone too where the window over it has grown over it first.
             on: heard.on,
             ahead: MarginCat.behind(frameMs, "resize"),
-            // As far into a window's growth over it as niri says it is.
-            grows: MarginCat.behindTold(frameMs, "resize",
-                Tiles.animating(Niri.windows, space?.id, "Resize")),
             frame: frameMs
         }, setOff));
         goingTo = wanted;
@@ -2410,10 +2406,13 @@ PanelWindow {
         return window.scene.shared || Niri.overview ? null : tile(sat);
     }
     // Over them too on each leg of a walk aboard a floating window, onto
-    // it, along it or off it, from that leg's first drawing to its end.
+    // it, along it or off it, from that leg's first drawing to its end;
+    // and as she falls from a row closed under her, and as long as the row
+    // beside her falls, in front of the window niri grows into the place.
     readonly property bool above: MarginCat.inFront({
         holds: holding,
         falls: going?.kind === "drop" && (stepped === null || stepped.beat === "falls"),
+        rowFalls: ledge.fall !== null,
         landed: landedOn,
         seat: seatedOn,
         leaving: departing,

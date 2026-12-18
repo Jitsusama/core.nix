@@ -42,24 +42,11 @@ function before(saw, held, seat) {
         ? saw : held;
 }
 
-// How long before niri last told of it a motion of `kind` began on a
-// workspace's windows, in ms, the longest where several are under way, null
-// for none: niri's own word, as its tile_animation
-// (modules/niri/tiled-positions.patch), so a fall a window grows down over
-// goes with that window's edge ("Resize"), and a cat a scroll carries with
-// its window ("ViewMove").
-function animating(windows, workspaceId, kind) {
-    const began = Object.values(windows)
-        .filter(one => one.workspace_id === workspaceId
-            && one.layout?.tile_animation === kind
-            && typeof one.layout?.tile_animation_began_ms_ago === "number")
-        .map(one => one.layout.tile_animation_began_ms_ago);
-    return began.length ? Math.max(...began) : null;
-}
-
 // What niri last said of a motion of `kind` on a workspace's windows: each
 // window whose layout tells of one, how long before that layout went out
-// it began, in ms, and the layout that said it.
+// it began, in ms, and the layout that said it: niri's own word, as its
+// tile_animation (modules/niri/tiled-positions.patch), so a cat a scroll
+// carries goes with its window ("ViewMove").
 function told(windows, workspaceId, kind) {
     return Object.values(windows)
         .filter(one => one.workspace_id === workspaceId && one.layout?.tile_animation === kind
