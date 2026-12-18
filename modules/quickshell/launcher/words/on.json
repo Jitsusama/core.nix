@@ -512,6 +512,10 @@
         "changedAfter": "changed since your word {clock} \u00b7 needs your answer",
         "changedAfterThere": "changed since your word {clock} \u00b7 answer in its window",
         "changedAfterWhole": "asks something else since your word in its session, {clock}",
+        "askedAgain": "asked again {clock} after your answer",
+        "askedAgainThere": "asked again {clock} after your answer \u00b7 in its window",
+        "askedAgainWhole": "after your answer reached its session, {clock}",
+        "askedAgainUngiven": "{said} \u00b7 asked again {clock}",
         "wordsLaid": "what you typed before is laid in",
         "wordsLaidEarlier": "what you typed for its earlier request is laid in",
         "wordsKeptOnRow": "your words are kept on its row in For You \u00b7 {why}",
@@ -681,6 +685,11 @@
       "id": "on:waiting:changedAfter",
       "in": "on:waiting",
       "name": "Changed"
+    },
+    {
+      "id": "on:waiting:askedAgain",
+      "in": "on:waiting",
+      "name": "Asked Again"
     },
     {
       "id": "on:waiting:answeredWords",
@@ -961,7 +970,9 @@
         "chooses": "I'd choose: {part}.",
         "answered": "You answered {part}, {clock} \u00b7 it asks again.",
         "answeredOwn": "You answered \u201c{part}\u201d, {clock} \u00b7 it asks again.",
-        "changedAfter": "It asks something else since your word there, {clock}."
+        "changedAfter": "It asks something else since your word there, {clock}.",
+        "askedAgain": "It asks again after your answer, {clock}.",
+        "askedAgainUngiven": "It asks again, {clock}."
       },
       "empty": "Nothing needs you."
     },

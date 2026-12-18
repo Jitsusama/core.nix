@@ -2,6 +2,7 @@
 // own JavaScript engine, the one the shell runs it in. The
 // `super-n-opens-the-next-letter` check copies
 // modules/quickshell/launcher/Letters.js and Order.js, which it imports,
+// and AskChanged.js and AskedAgain.js, which a letter's last lines are read by,
 // beside this file and runs `qml -platform offscreen letters.qml`. Each case
 // is one of E6N55C's rulings of 2026-12-15 on Joel's words of the day before:
 // what a thing wants of him sets its kind, never where it came from; his
@@ -14,6 +15,7 @@
 // stands and since when, and nothing a letter doesn't have.
 import QtQuick
 import "AskChanged.js" as AskChanged
+import "AskedAgain.js" as AskedAgain
 import "Letters.js" as Letters
 
 QtObject {
@@ -180,9 +182,88 @@ QtObject {
                 changed(null)],
             [[{ said: "It asks something else since your word there, 11:57.", hung: false,
                 apart: true, kept: true }], [], [], []]);
+        askedAgain(failures);
         check(failures, "an ask he has answered is none of the pile, though it's asked still",
             names(Letters.pile([{ is: "a", asks: true, answered: true }, { is: "b", asks: true },
                 { is: "c", asks: true, answered: false }])), "b c");
+    }
+
+    // An ask its session raised anew after a word of his ended the one before says that
+    // it is asked again, from its want's own fields: a question or a block that says
+    // when it first stood, earlier than its start, and bears no mark that he has
+    // written to it since. A yes of his is asked for once (his words, 2026-12-18), so
+    // one truly raised again must say so, or it reads as his answer lost.
+    function askedAgain(failures) {
+        const first = "1970-01-01T00:00:00.003Z";
+        const since = "1970-01-01T00:00:00.007Z";
+        const want = fields => Object.assign({ wants: "question", since, firstSince: first },
+            fields);
+        const clock = at => `11:5${at % 10}`;
+        const side = one => AskedAgain.said(one, "asked again {clock} after your answer",
+            clock);
+        check(failures, "a question or a block that first stood before its start, with no "
+            + "mark that he wrote to it since, says it is asked again and when it was, a "
+            + "mark of an answer that is no time and says no why being no mark",
+            [side(want({})), side(want({ wants: "blocked" })), side(want({ writtenTo: "" })),
+                side(want({ writtenTo: null })), side(want({ answeredAt: "soon" })),
+                side(want({ answerRefused: "  " }))],
+            Array(6).fill("asked again 11:57 after your answer"));
+        check(failures, "one that says no first standing, or none earlier than its start, "
+            + "says today's words, as does one that is no time, an approval, whose session "
+            + "was cut off and no word of his behind it, one he has written to since, which "
+            + "is answered, one raised changed, which says that, one the daemon marks as "
+            + "bearing an answer of his that reached no session, which says that and "
+            + "is no answer its session took, and no want at all",
+            [side({ wants: "question", since }), side(want({ firstSince: since })),
+                side(want({ firstSince: "1970-01-01T00:00:00.009Z" })),
+                side(want({ firstSince: "an hour ago" })), side(want({ firstSince: 3 })),
+                side(want({ since: "just now" })), side(want({ wants: "approval" })),
+                side(want({ wants: "look" })), side(want({ wants: undefined })),
+                side(want({ writtenTo: "1970-01-01T00:00:00.008Z" })),
+                side(want({ changedAfterPersonsWord: "1970-01-01T00:00:00.005Z" })),
+                side(want({ answeredAt: 5 })),
+                side(want({ answeredAt: 5, answerRefused: "its session ended" })),
+                side(want({ answerRefused: "its session ended" })),
+                side(null), side(undefined)],
+            Array(16).fill(""));
+        check(failures, "and nothing where it has no words for it",
+            AskedAgain.said(want({}), undefined, clock), "");
+        // An answer of his the daemon let go, never given, reached nobody, so nothing says
+        // the ask is raised again after it: what the row says of that answer leads, and
+        // that it is asked again, and when, follows (DM2UB0's ruling, 2026-12-18).
+        const ungiven = want({ answeredAt: 5, answerRefused: "its session ended" });
+        const led = "your answer could not be given: its session ended";
+        const after = (one, said) => AskedAgain.after(one, "{said} \u00b7 asked again {clock}",
+            clock, said);
+        check(failures, "one raised again bearing the mark of an answer that reached no "
+            + "session says that first and then that it is asked again, and its moment "
+            + "alone; what a row says of any other ask stands as it was, and has no moment",
+            [after(ungiven, led), AskedAgain.when(ungiven, clock),
+                after(want({ answeredAt: 5 }), "answered 11:50"), after(ungiven, ""),
+                after(want({}), led), after(null, led),
+                after({ wants: "question", since, answeredAt: 5 }, led),
+                after(want({ wants: "approval", answeredAt: 5 }), led),
+                AskedAgain.after(ungiven, undefined, clock, led),
+                AskedAgain.when(want({}), clock), AskedAgain.when(null, clock),
+                AskedAgain.when(want({ wants: "approval", answeredAt: 5 }), clock)],
+            [`${led} \u00b7 asked again 11:57`, "11:57", "answered 11:50 \u00b7 asked again 11:57",
+                "", led, led, led, led, led, "", "", ""]);
+        const tells = { askedAgain: "It asks again after your answer, {clock}.",
+            askedAgainUngiven: "It asks again, {clock}." };
+        const answered = [{ said: "You answered Yes, 11:50 \u00b7 it asks again." }];
+        check(failures, "its letter says so last and apart, as one raised changed does; one "
+            + "that says what he answered says that alone, one never asked again nothing, "
+            + "and one whose answer reached no session that it asks again, of no answer",
+            [AskedAgain.line(want({}), tells, clock), AskedAgain.line(want({}), tells, clock, []),
+                AskedAgain.line(want({}), tells, clock, answered),
+                AskedAgain.line({ wants: "question", since }, tells, clock),
+                AskedAgain.line(ungiven, tells, clock),
+                AskedAgain.line(ungiven, tells, clock, answered)],
+            [[{ said: "It asks again after your answer, 11:57.", hung: false, apart: true,
+                kept: true }], [{ said: "It asks again after your answer, 11:57.",
+                hung: false, apart: true, kept: true }], [], [],
+                [{ said: "It asks again, 11:57.", hung: false, apart: true, kept: true }],
+                []]);
     }
 
     function stillness(failures) {

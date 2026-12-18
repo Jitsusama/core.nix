@@ -17,6 +17,7 @@ import qs
 import QtQuick
 import "Ago.js" as Ago
 import "AskChanged.js" as AskChanged
+import "AskedAgain.js" as AskedAgain
 import "ForYouAsks.js" as ForYouAsks
 import "Letters.js" as Letters
 import "TalkAnswers.js" as TalkAnswers
@@ -270,11 +271,17 @@ QtObject {
             const agreed = asked.first === true && Letters.goesWith(asked.want,
                 Words.of("on:waiting:goWith").tells?.yes) !== null;
             const listed = agreed ? Object.assign({}, parts, { recommended: "" }) : parts;
+            // What he answered where its session took that and asks the very ask again,
+            // and else that its session raised it again after a word of his ended the
+            // one before, as its want's own fields say (AskedAgain.js).
+            const answered = Letters.againSaid(answeredBefore(thing), tells,
+                now.forYouSaid(Date.now()).clock);
             return { triggered: asked.title, is: asked.line,
                 holds: String(parts.holdsUp || asked.title),
                 led, labelled: Letters.labelled(served ? null : listed, tells)
-                    .concat(Letters.againSaid(answeredBefore(thing), tells,
-                        now.forYouSaid(Date.now()).clock))
+                    .concat(answered)
+                    .concat(AskedAgain.line(asked.want, tells,
+                        now.forYouSaid(Date.now()).clock, answered))
                     .concat(AskChanged.line(asked.want, tells,
                         now.forYouSaid(Date.now()).clock)),
                 since: thing.since };

@@ -7517,6 +7517,7 @@ ShellRoot {
         nextLetterOpens(toDo);
         answeredLetterGoes();
         answeredAskStandsUncounted(forYou);
+        askRaisedAgainSaysSo(forYou);
         letterHeadFits();
         everyAskHasAWayOut(forYou, toDo);
         heldKindRowsListAnew(lookAt);
@@ -9348,6 +9349,115 @@ ShellRoot {
                 [1, 1, 1, "needs your answer \u00b7 1 choice"]]);
         Sessions.wanting = stood;
         agents.answeredTo = {};
+        agents.wants = {};
+        agents.asked = {};
+    }
+
+    // An ask its session raised anew after a word of his ended the one before says that it
+    // is asked again, and when, from its want's own fields as the agents daemon serves
+    // them: a question or a block that says when it first stood (`firstSince`) and bears
+    // no mark that he wrote to it since (`writtenTo`). A yes of his is asked for once (his
+    // words, 2026-12-18), so one truly raised again says so, at its row's side, in its
+    // drawer and on its letter, or it reads as his answer lost (Y2YBTS's ruling, that
+    // day). It is his to answer as any ask, counted in all that needs him and in the
+    // pile. An answer of his kept for the want before, which goes by another id, is no
+    // answer to this one: its row never says answered and waiting for its session. One
+    // that says no first standing says today's words, as an approval that says one does,
+    // its session cut off with no word of his; one he has written to since says nothing
+    // of being asked again. One bearing the daemon's mark of an answer of his that could
+    // not be given says that first and then that it is asked again, of no answer: that
+    // answer reached nobody, so the word that ended the ask before was another of his.
+    function askRaisedAgainSaysSo(forYou) {
+        const stood = Sessions.wanting;
+        const pile = now.letters;
+        const counts = () => [now.needsNow, now.toDoCount, ForYouHolds.asks];
+        Sessions.wanting = [];
+        const bare = counts();
+        const first = "2026-11-12T07:00:00.000Z";
+        const since = "2026-11-12T07:25:00.000Z";
+        const clock = now.forYouSaid(Date.now()).clock(Date.parse(since));
+        const asks = kind => [{ address: "WANTJ", title: "Session J",
+            presence: { session: "s-WANTJ", addresses: ["WANTJ"],
+                wants: { kind, since, said: "Push it?" } } }];
+        const choices = { want: "question@3", own: true,
+            choices: [{ value: "yes", label: "Yes", description: "", recommended: true }] };
+        const served = fields => {
+            agents.wants = { WANTJ: Object.assign({ wants: "question", since,
+                answers: choices }, fields) };
+        };
+        const row = () => forYou().find(one => one.key === "on:waiting:want:WANTJ");
+        const says = () => counts().map((count, at) => count - bare[at]).concat(
+            [row()?.side ?? "no row"]);
+        const letter = () => {
+            const thing = pile.things().filter(one => one.from === "session")
+                .find(one => one.item.cell().address === "WANTJ");
+            return thing === undefined ? "no letter"
+                : (pile.saysOf(thing).labelled ?? []).map(line => line.said);
+        };
+        Sessions.wanting = asks("question");
+        agents.asked = { WANTJ: "Push it?" };
+        served({});
+        const plain = [says(), letter()];
+        served({ firstSince: first });
+        const again = [says(), letter()];
+        const facts = (row()?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        same("an ask raised again after his answer says so and when, at its side, in its "
+            + "drawer and on its letter, and is counted and in the pile as any ask; one "
+            + "that says no first standing says today's words",
+            [plain, again, facts.slice(-2)],
+            [[[1, 1, 1, "needs your answer \u00b7 1 choice"], []],
+                [[1, 1, 1, `asked again ${clock} after your answer`],
+                    [`It asks again after your answer, ${clock}.`]],
+                [["Asked Again", `after your answer reached its session, ${clock}`],
+                    ["Session", "Session J"]]]);
+        // His answer to the want before, put and kept under that want's id.
+        agents.answeredTo = { WANTJ: [{ want: "question@2", at: "2026-11-12T07:20:00.000Z",
+            words: "Yes", stage: "answered" }] };
+        same("an answer kept for the want before is none to the ask raised again: its row "
+            + "says it is asked again, never answered and waiting, and it is counted",
+            [says(), pile.answered("WANTJ")],
+            [[1, 1, 1, `asked again ${clock} after your answer`], false]);
+        agents.answeredTo = {};
+        served({ firstSince: first, wants: "approval" });
+        const gate = says();
+        served({ firstSince: first, writtenTo: "2026-11-12T07:30:00.000Z" });
+        const written = row()?.side ?? "no row";
+        served({ firstSince: first,
+            changedAfterPersonsWord: "2026-11-12T07:24:00.000Z" });
+        const changed = row()?.side ?? "no row";
+        same("an approval that says when it first stood says today's words, no word of "
+            + "his being behind it; one he has written to since, and one raised changed, "
+            + "say nothing of being asked again",
+            [gate, written.startsWith("asked again"), changed.startsWith("asked again")],
+            [[1, 1, 1, "needs your answer \u00b7 1 choice"], false, false]);
+        // An answer of his the daemon let go, never given, reached no session whatever
+        // its session did after: the ask raised again says that first, as the daemon
+        // marks it, then that it is asked again and when, and nowhere that it is asked
+        // after his answer or that his answer reached its session (MJ1XJC's read and
+        // DM2UB0's ruling, 2026-12-18).
+        served({ firstSince: first, answeredAt: Date.parse("2026-11-12T07:10:00.000Z"),
+            answerRefused: "its session ended", answerRefusedBy: "ended" });
+        same("one raised again that bears the daemon's mark of an answer of his that could "
+            + "not be given says that at its side and then that it is asked again, its "
+            + "drawer and its letter saying when, of no answer",
+            [says(), (row()?.drawer().facts ?? []).map(one => [one.label, one.value])
+                .filter(one => one[0] === "Asked Again"), letter()],
+            [[1, 1, 1, "your answer could not be given: its session ended \u00b7 asked again "
+                + clock], [["Asked Again", clock]], [`It asks again, ${clock}.`]]);
+        // One that serves no answers is answered in its window, and says so after it; one
+        // ended blocked only waits, and says that it is asked again in place of nothing.
+        agents.wants = { WANTJ: { wants: "question", since, firstSince: first } };
+        const there = says();
+        Sessions.wanting = asks("blocked");
+        agents.wants = { WANTJ: { wants: "blocked", since, firstSince: first } };
+        const blocked = says();
+        agents.wants = { WANTJ: { wants: "blocked", since } };
+        same("one answered in its window says it is asked again and where it is answered; "
+            + "a block raised again says it too, and one never raised again does not",
+            [there, blocked, (row()?.side ?? "no row").startsWith("asked again")],
+            [[1, 1, 1, `asked again ${clock} after your answer \u00b7 in its window`],
+                [1, 1, 1, `asked again ${clock} after your answer`], false]);
+        Sessions.wanting = stood;
         agents.wants = {};
         agents.asked = {};
     }

@@ -64,8 +64,11 @@
 //! why (`let_go.rs`), and where he gave it in words the ask bears
 //! them back, from memory alone (`let_words.rs`). A mark laid there
 //! by another hand makes a row say he answered before, and grants
-//! nothing. The page an answer in his words was pressed on is held
-//! with it, in memory and in what the manager is handed, so the
+//! nothing. The mark of an answer that went with a daemon ends
+//! where its session raises the ask again after a word of his ended
+//! it (`again.rs`); that of one let go stands there, with its why
+//! and his words. The page an answer in his words was pressed on is
+//! held with it, in memory and in what the manager is handed, so the
 //! answer is handed as a page's past a start too (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
@@ -116,6 +119,9 @@ mod passed;
 
 // A keep that holds no ask of his, declared apart for the same reason.
 mod apart;
+
+// What ends as an ask is raised again after a word of his, apart too.
+mod again;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -1264,10 +1270,14 @@ impl Kept {
     /// made is a record of its own under an address. One answer for an
     /// address is in the node's hands at a time, the first's before
     /// any beside it: the next goes at the next making of the rows,
-    /// which wakes for none. Gives the journal's lines of each answer
-    /// let go.
+    /// which wakes for none. Before any of it, a mark that his answer
+    /// went with the daemon that held it is taken off the ask the
+    /// record is the raising again of, after a word of his ended it
+    /// (again.rs), so it goes with no ask from there. Gives the
+    /// journal's lines of each answer let go and each mark taken off.
     fn asked(&mut self, record: &Value, now_ms: i64) -> Vec<String> {
         let (address, id) = (address(record), id(record));
+        let mut lines = self.asked_again(record);
         let owed = self.asks.iter().find(|one| {
             one.address == address
                 && (one.owed() || one.lost_at.is_some())
@@ -1286,7 +1296,6 @@ impl Kept {
             .asks
             .iter()
             .position(|one| one.address == address && self::id(&one.record) == kept);
-        let mut lines = Vec::new();
         let first = if let Some(at) = at {
             lines.extend(self.asks[at].said_from_hold(record, now_ms));
             let reached = self.asks[at].reached_as(record);

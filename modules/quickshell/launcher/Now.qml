@@ -28,6 +28,7 @@ import "../When.js" as When
 import "Ago.js" as Ago
 import "AnswersUngiven.js" as AnswersUngiven
 import "AskChanged.js" as AskChanged
+import "AskedAgain.js" as AskedAgain
 import "AskLife.js" as AskLife
 import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
@@ -3826,15 +3827,18 @@ Provider {
                 Sessions.wantKnown(session.address));
         const put = askAnswered(session.address);
         const afar = ForYouAsks.livesOn(want);
+        // Whether its session raised it again after a word of his ended the one before,
+        // as the want's own fields say (askedAgainSaid).
+        const again = askedAgainSaid(want);
         wantsNow[session.address] = session;
         return keptAlike(wantsKept, session.address,
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
                 Sessions.notReached(session), before.whole, before.words,
                 before.wordsCut, before.sameAsk, JSON.stringify(before.turned), put,
-                before.changed.whole, afar],
+                before.changed.whole, afar, again.whole],
             () => madeWantRow(made, session, asked, resting, answers, undefined, before, put,
-                afar));
+                afar, again));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
     // inbox, the session asking it still, or he has written to it, by Super+N's pile's
@@ -3875,16 +3879,19 @@ Provider {
         const asked = String(one.said || session.title);
         const resting = Sessions.parkedAs(session.address);
         const key = ForYouAsks.besideKey(session.address, one);
+        // Raised again after a word of his, it says so as its session's first does.
+        const again = askedAgainSaid(one);
         const answers = (one.answers ?? null) === null ? null
             : Object.assign({}, one.answers, { says: TalkAnswers.asksOf(one) });
         const seconds = Number(one.seconds ?? 0);
         wantsNow[session.address] = session;
         return keptAlike(besidesKept, key,
             [made, asked, resting, session.title, one.known, JSON.stringify(answers),
-                one.whole, seconds, one.changedAfterPersonsWord],
+                one.whole, seconds, one.changedAfterPersonsWord, again.whole],
             () => madeWantRow(made, session, asked, resting, answers, { key, known: one.known,
                 note: asked, whole: TalkAnswers.whole(one), seconds },
-                gaveBefore({ changedAfterPersonsWord: one.changedAfterPersonsWord })));
+                gaveBefore({ changedAfterPersonsWord: one.changedAfterPersonsWord }),
+                undefined, undefined, again));
     }
     readonly property var besidesKept: keeper()
     // Each session wanting Joel as For You last read it, which a kept
@@ -3899,14 +3906,18 @@ Provider {
     // given and not "", is when he answered the session's first ask before, the answer
     // lost with the daemon that held it (answerRow). `afar`, where given and not "", is
     // the machine its session lives on, one this machine only hears of (wantRow).
-    function madeWantRow(made, madeFrom, asked, resting, answers, beside, before, put, afar) {
+    // `again`, where given, is what the row says of being raised again after a word of
+    // his ended the ask before (askedAgainSaid), each "" for one that wasn't.
+    function madeWantRow(made, madeFrom, asked, resting, answers, beside, before, put, afar,
+        again) {
         const seconds = beside ? beside.seconds : Sessions.notReached(madeFrom);
         if (seconds > 0)
             return notReachedRow(made, madeFrom, seconds, beside);
         const far = String(afar ?? "") !== "";
+        const raised = again ?? askedAgainSaid(null);
         if (answers !== null)
             return answerRow(made, madeFrom, asked, resting, answers, beside,
-                before ?? gaveBefore(null), put === true, far);
+                before ?? gaveBefore(null), put === true, far, raised);
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         // The ask this row shows, which Put It Off names (wantRow remakes
@@ -3984,12 +3995,14 @@ Provider {
             run: () => provider.launcher?.enter(row)
         }, there ? {
             // One that only waits, as one ended blocked, says nothing of an answer.
-            side: changed.there
+            // Raised again after a word of his, it says that where it changed nothing.
+            side: changed.there || raised.there
                 || (asking(madeFrom) ? waitingSaid("answerThere", {}) : made.side),
             verb: Words.verb("verb:on:waiting:go"),
             stays: false,
             run: goes
-        } : changed.side !== "" ? { side: changed.side } : {},
+        } : changed.side !== "" ? { side: changed.side }
+        : raised.side !== "" ? { side: raised.side } : {},
         beside ? { note: beside.note } : {}));
         return row;
     }
@@ -4108,7 +4121,12 @@ Provider {
     // session is one this machine only hears of (wantRow): its answers, Go To, its cell
     // and Put It Off are all it gives, and the node's own line is what the foot says of
     // a pick another machine's node turned back, which ends on where he answers instead.
-    function answerRow(made, madeFrom, asked, resting, answers, beside, before, put, far) {
+    // `raised` is what it says of being raised again after a word of his ended the ask
+    // before (askedAgainSaid): at its side in place of what it takes, where nothing else
+    // is said there of an answer of his, after what is said there of an answer that
+    // reached no session, and in its drawer.
+    function answerRow(made, madeFrom, asked, resting, answers, beside, before, put, far,
+        raised) {
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         const known = beside?.known ?? Sessions.wantKnown(address);
@@ -4215,7 +4233,8 @@ Provider {
             // One he has answered, the node having put it, says so and that its session
             // is yet to take it, in place of how many answers it has (askAnswered).
             side: put ? said.answeredWaiting ?? ""
-                : before.side || before.changed.side || (count === 0 ? said.answerOwn ?? ""
+                : raised.after(before.side) || before.changed.side || raised.side
+                || (count === 0 ? said.answerOwn ?? ""
                 : count === 1 ? said.answerOne ?? ""
                 : filledIn(said.answer ?? "", { count: String(count) })),
             // Its question whole as its body where the want says more than its short line,
@@ -4236,6 +4255,7 @@ Provider {
                         answers.own || before.here === true ? typedFact(before) : [],
                         before.changed.whole === "" ? []
                             : [fact("changedAfter", before.changed.whole)],
+                        raised.whole === "" ? [] : [fact("askedAgain", raised.whole)],
                         [fact("session", madeFrom.title)])
                 };
             },
@@ -4470,6 +4490,31 @@ Provider {
     // drawer's line say them.
     function typedBefore(before) {
         return before.words.replace(/\s+/g, " ").trim();
+    }
+    // What a want says of being one its session raised anew, asking the same again,
+    // after a word of his ended the one before: a question or a block that says when it
+    // first stood and bears no mark that he wrote to it since, as the agents daemon
+    // serves it (AskedAgain.js). His answer met the want before, which went by another
+    // id, so nothing kept for that one says he answered this one, and said bare it read
+    // as his answer lost: one truly raised again says that it is again (Y2YBTS's ruling,
+    // 2026-12-18, on his words that a yes of his is asked for once). At its `side`, at
+    // the side of one answered in its window alone (`there`) and `whole` in its drawer,
+    // the moment it was raised again said as For You says every moment. Each is "" where
+    // the want is no such ask, as nearly every want is.
+    //
+    // One that bears the daemon's mark of an answer of his that reached no session
+    // (gaveBefore) was never raised after that answer, which nobody got: `side` and
+    // `there` are "" for it, `after` gives what its row says of that answer followed by
+    // that it is asked again and when, and `whole` is that moment alone (DM2UB0's
+    // ruling, 2026-12-18). For any other, `after` gives what it was given.
+    function askedAgainSaid(record) {
+        const said = Words.of("on:waiting").said ?? {};
+        const clock = forYouSaid(Date.now()).clock;
+        return { side: AskedAgain.said(record, said.askedAgain, clock),
+            there: AskedAgain.said(record, said.askedAgainThere, clock),
+            whole: AskedAgain.said(record, said.askedAgainWhole, clock)
+                || AskedAgain.when(record, clock),
+            after: led => AskedAgain.after(record, said.askedAgainUngiven, clock, led) };
     }
     // The row that sends his words of an answer let go again as they are, first
     // inside the ask they were given to (answerRow's and unheardRow's), under `key`,
