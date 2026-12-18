@@ -1707,12 +1707,14 @@ LEFT_ROW = '"on:waiting:started:SPROUT"'
 
 def typed_line_reads(desktop: Desktop, left: str, began: str, since: str) -> None:
     """Hold SPROUT's cell again as `left` had it, then type a line in its own window."""
-    desktop.as_account(
-        f'for kept in {SHELL_KEEPS}; do printf %s {shlex.quote(left)} >"$kept"; done'
-    )
-    # For You holds it again once the shell has followed its file.
+    put = f'for kept in {SHELL_KEEPS}; do printf %s {shlex.quote(left)} >"$kept"; done'
+    desktop.as_account(put)
+    # For You holds it again once the shell has followed its file, which it does a change
+    # late: what it reads as the file changes is the text from before (StartsLeft.qml's
+    # followed, whose reload has read nothing yet), so the file is written once more.
     desktop.machine.send_key("meta_l-n")
     desktop.launcher_ready()
+    desktop.as_account(put)
     desktop.step_into("Might Interest You")
     desktop.step_into("To Look At")
     desktop.launcher_until(lambda shown: any(row.startswith("SPROUT") for row in shown["rows"]))
