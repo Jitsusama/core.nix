@@ -62,7 +62,7 @@ Lays prints a line where it read an archive or said one home, and
 none where it had nothing to do.
 
 Usage:
-  pi-carry QUEST --to MACHINE
+  pi-carry QUEST --to MACHINE [--session ID --parked [--hypha]]
   pi-carry arrive QUEST --from MACHINE --session ID
       [--by ADDRESS --why REASON] [--say where,fence]
   pi-carry where QUEST --from MACHINE --session ID
@@ -85,7 +85,12 @@ Usage:
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
-           holds into the hypha's handover, on the machine it leaves
+           holds into the hypha's handover, on the machine it leaves;
+           with --session and --parked, asked by a node, pack only
+           the session named, where it lies parked and with no pi
+           started, so that it lands parked: it exits 1, nothing
+           written, where the session isn't parked or can't go so;
+           --hypha takes the rest of the hypha's work with it
   arrive   put one session's trees in place and place its file, on
            the machine it goes to; --by and --why tell it who
            carried it and why; --say has one that came whole

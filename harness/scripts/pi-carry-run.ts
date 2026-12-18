@@ -181,6 +181,7 @@ import {
 	UNTIL_SEEN,
 } from "../lib/internal/carry/older-logs.ts";
 import { carriedBy, tellCarried } from "../lib/internal/carry/ordered.ts";
+import { parkedAsked } from "../lib/internal/carry/pack-parked-asked.ts";
 import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
 import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
@@ -209,7 +210,6 @@ import { questsRootHere } from "../lib/internal/quest/workspace/record-of.ts";
 import { questWorkspacesRoot } from "../lib/internal/quest/workspace/workspace-root.ts";
 import { roomShared } from "../lib/internal/room/place.ts";
 import { rostersRead } from "../lib/internal/session/host-holds.ts";
-import { isParked } from "../lib/internal/session/park.ts";
 import { treeRecordDir } from "../lib/internal/work-records.ts";
 import { logHeld } from "../lib/memory/held-log.ts";
 import { memoryDbPath, openMemoryStore } from "../lib/memory/index.ts";
@@ -254,6 +254,8 @@ const asked = (() => {
 				landed: { type: "string" },
 				whole: { type: "boolean" },
 				dropped: { type: "boolean" },
+				parked: { type: "boolean" },
+				hypha: { type: "boolean" },
 				say: { type: "string", multiple: true },
 			},
 		});
@@ -261,7 +263,10 @@ const asked = (() => {
 		return refuse(messageOf(error));
 	}
 })();
-const { say: saying, whole: wholePass, dropped, ...values } = asked.values;
+const { say: saying, whole: wholePass, dropped, ...said } = asked.values;
+const { parked: _parked, hypha: _hypha, ...values } = said;
+// First of all: a form that passed either word over would start the pi it was said to spare.
+const asParked = parkedAsked(asked.positionals, said, refuse);
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",
@@ -755,11 +760,11 @@ const here = questHere(
 	},
 	{
 		runs: runsHere,
-		parked: (session) => isParked(session),
+		parked: (session) => asParked.held(session),
 		hosts: rostersRead,
 	},
 );
-const whole = await carryRest({
+const whole = await asParked.packs(carryRest)({
 	exec,
 	into: handoverOf(workspaces, quest, thisMachine()),
 	home,

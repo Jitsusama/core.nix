@@ -36,6 +36,7 @@
  * goes once the carry stands where the carry only drops it.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import {
 	lstatSync,
@@ -80,6 +81,29 @@ const RECORD = ".carry.json";
  * and undo it.
  */
 const live = processGlobal("pi.carry.staging.live", () => new Set<string>());
+
+/**
+ * The folder the carries of the work in hand stage in, where it isn't
+ * the one beside the scratches ({@link stagingWithin}).
+ */
+const within = new AsyncLocalStorage<string>();
+
+/**
+ * Runs `work` with each carry it makes staged in `root` and not
+ * beside the quest scratches. That folder is kept out of a fenced
+ * command's reach so nothing a session runs can change what a carry
+ * has staged, which also keeps out a carry that is itself such a
+ * command: a parked session packed by a run in its own fence
+ * (pack-parked.ts). It names a folder of its hypha's own scratch, where
+ * what is staged is as far from the hypha's other commands as the
+ * handover it is placed in, which they can write already.
+ */
+export function stagingWithin<T>(
+	root: string,
+	work: () => Promise<T>,
+): Promise<T> {
+	return within.run(root, work);
+}
 
 /** A carry's staging folder, and how what is staged there is placed. */
 export interface Stage {
@@ -152,7 +176,7 @@ export async function staged<T>(
 	owner: string,
 	work: (stage: Stage) => Promise<T>,
 ): Promise<T> {
-	const tmp = stagingMade(stagingOf(into));
+	const tmp = stagingMade(within.getStore() ?? stagingOf(into));
 	unlinked(into);
 	sweep(tmp, into);
 	const folder = mkdtempSync(join(tmp, STAGING));
