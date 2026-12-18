@@ -213,11 +213,12 @@ export interface TreeBroker {
 	 * another session holds it, only our share goes and nothing moves;
 	 * a move that throws keeps the record and our hold, except one that
 	 * throws StuckAside, whose tree has left its path: both go, and the
-	 * StuckAside is thrown, whatever fails after it.
+	 * StuckAside is thrown, whatever fails after it. A move may take the
+	 * tree away itself, once what it held is kept elsewhere.
 	 */
 	setAside(
 		held: HeldTree,
-		move: (path: string) => void,
+		move: (path: string) => void | Promise<void>,
 	): Promise<ReleaseOutcome>;
 	/**
 	 * Every tree held, this session's first and then any left behind by an
@@ -428,7 +429,7 @@ export function createTreeBroker(
 	 */
 	const moveAside = async (
 		held: HeldTree,
-		move: (path: string) => void,
+		move: (path: string) => void | Promise<void>,
 	): Promise<ReleaseOutcome> => {
 		const at = trees.findIndex((tree) => tree.path === held.path);
 		const ours = at >= 0 ? trees.splice(at, 1) : [];
@@ -436,7 +437,7 @@ export function createTreeBroker(
 		let stuck: StuckAside | undefined;
 		const take = async (): Promise<void> => {
 			try {
-				move(held.path);
+				await move(held.path);
 			} catch (error) {
 				if (!(error instanceof StuckAside)) throw error;
 				stuck = error;

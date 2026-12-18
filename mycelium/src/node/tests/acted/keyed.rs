@@ -31,6 +31,9 @@ use super::typed_within::{
 use super::*;
 
 mod on_a_mac;
+// Kept apart for this file's length: the portal's words read as one
+// line by an act whose row counts its runs for a line.
+mod one_line;
 
 /// The portal's process, as the stand-in kernel names it.
 const PORTAL: i32 = 62;

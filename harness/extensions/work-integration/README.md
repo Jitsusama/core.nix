@@ -78,7 +78,25 @@ purpose, that then cuts the tree; a key that spells no remote is
 refused with that call and a checkout to name. On 17 December five
 such asks on one cloud machine were each told nothing was known of
 where the repository lived, with a checkout of it one folder down
-(`lib/core/work/kept-checkout.ts`).
+(`lib/core/work/kept-checkout.ts`). The checkout that refusal asks
+for is one under a home of repositories that stands, each named.
+
+Before a `tree` or `snapshot` checks anything out it asks what
+pi's git asks of a tree (`lib/internal/sandbox/cut-asked.ts`,
+given to the git provider in `broker.ts`): whether that git would
+run in the tree once cut, from the checkout named and the folder
+the tree would lie in. Where it would not, nothing is cut, and the
+refusal says the machine, why, and the way that works there. For
+a session in no sandbox that is `hypha tree-add` with the checkout
+as its cwd, which cuts outside the work tool's folder; for a
+sandboxed one it is a checkout under a home of repositories, since
+`hypha tree-add`'s git is refused there too. On 18 December a
+session told to name a checkout named a room's bare store, and a
+whole worktree of 50 GB was cut from it in which `record` was then
+refused; its release could only set the tree aside whole. One cut
+is let by: a snapshot from the store of commits another machine
+fetched, which is read as files and which nothing else gives the
+machine. Pi's git still reads no such snapshot.
 
 Asked for a branch the tree is already on, as `tree` made it, from a
 remote's branch, `branch` moves it up to the fresh start by a fast
@@ -2011,6 +2029,25 @@ was said as «Released» too: it is now said as that, with `stands`
 in its details, while the folder stands. Left as they are: the
 sweep's own releases, which take a provider's answer as the tree
 gone.
+
+A release asked of a tree that holds uncommitted work was refused
+in the words that guard a repoint, which offered a commit, a stash
+or another tree and no way to give the tree back: on 18 December
+five sessions in a day were each refused so. The work is now put
+aside whole first, as a sweep puts an ended tree's
+(`tools/release-aside.ts`): one commit under `refs/pi-aside/` in
+the tree's repository, noted for the sweep that takes it when its
+days are up, and then the tree goes. The answer says the ref, the
+repository, the days it is kept and the git command that says how
+the tree is brought back; its details carry `aside` and `asideIn`.
+Only a worktree the tool's own git cut goes so, under the record's
+lock, which is held while git stages the work. Another provider's
+tree stands, as does one whose work can't be put aside (a rebase
+part way, a submodule, too many untracked bytes): the refusal says
+a release was asked, why the tree stands, and `record` then `push`
+then the release again. Where the work is kept and git then can't
+take the folder away, the tree stands held with that work staged,
+and the refusal says the commit and the removal to run.
 
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of

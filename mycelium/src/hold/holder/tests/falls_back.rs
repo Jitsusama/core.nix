@@ -10,13 +10,11 @@
 //! to keeping the program it tried and never the words, and to
 //! parking as before where falling back would begin something new.
 //!
-//! A hold whose folder was gone took a new harness, and four wakes
-//! after it, began no program at any of them and said nothing in
-//! the journal, whose only lines of it were its runs' ends: the
-//! session was down for hours and why was read nowhere. The last
-//! cases hold a holder to saying a start that fails in the journal,
-//! once, with what it tried, where and the system's error, and once
-//! more only where it would read otherwise.
+//! The last cases hold a holder to saying a start that fails in the
+//! journal, once, with what it tried, where and the system's error,
+//! and once more only where it would read otherwise; and the entry
+//! to its form where the system gives no number, and to standard
+//! error where the journal won't take it.
 
 use std::fs;
 use std::os::unix::net::UnixDatagram;
@@ -27,6 +25,7 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 use super::super::super::environment::Given;
+use super::super::super::journal::{Journal, StartFailed};
 use super::super::super::outcome::unstarted::{self, AsHeld, Failed, Named};
 use super::super::super::{name_next, wake, watch};
 use super::super::{Ending, Holding, Timed};
@@ -393,13 +392,13 @@ async fn journalled_at_least(journal: &UnixDatagram, count: usize) -> Vec<String
     said
 }
 
-// The moment that left a session down unread: its program quit to
-// start again at once, as one taking a new harness does, and the
-// folder it starts in was gone. The journal holds the start that
-// failed beside the run's end, with the folder and the system's own
-// error, the folder's name kept to its line. A wake that fails the
-// same way says nothing more, one whose error is another says once
-// more, and a start that succeeds says nothing.
+// A program quits to start again at once, as one taking a new
+// harness does, and the folder it starts in is gone. The journal
+// holds the start that failed beside the run's end, with the
+// folder and the system's own error, the folder's name kept to its
+// line. A wake that fails the same way says nothing more, one whose
+// error is another says once more, and a start that succeeds says
+// nothing.
 #[tokio::test]
 async fn a_program_that_quit_to_start_again_whose_folder_is_gone_journals_why_once() {
     let root = tempfile::tempdir().expect("a temporary folder");
@@ -594,4 +593,57 @@ async fn a_hold_whose_held_command_cant_start_either_journals_both_tries_in_one_
         "wanted: both tries in the one entry"
     );
     assert!(!holder.is_finished(), "the holder keeps the session");
+}
+
+/// A start of `pi` in `/work` that failed for hold `id`, the system
+/// saying `error` of it and giving the number `errno`, if any.
+fn failing(id: &str, error: &str, errno: Option<i32>) -> StartFailed {
+    StartFailed {
+        id: id.to_owned(),
+        realm: "harbour".to_owned(),
+        folder: "/work".to_owned(),
+        program: "pi".to_owned(),
+        error: error.to_owned(),
+        errno,
+        failed: Failed::Program,
+        as_held: None,
+    }
+}
+
+// The system gives no number for some failures. The entry's error
+// is the words kept of the failure, and it holds no field for a
+// number, each other field as with one.
+#[test]
+fn a_failed_start_the_system_numbers_none_is_journalled_with_no_errno() {
+    let entry = failing("trial1", "the terminal took no child", None).entry();
+    assert!(
+        entry.starts_with(
+            "MESSAGE=held trial1 in harbour: pi couldn't start in /work: the terminal took \
+             no child, so it is parked until a key or a message tries again\nPRIORITY=3\n"
+        ),
+        "wanted: the words kept as its error: {entry:?}"
+    );
+    assert!(
+        entry.ends_with("MYCELIUM_PARKED=unstarted\nMYCELIUM_FAILED=program\n"),
+        "wanted: which failed as its last field: {entry:?}"
+    );
+    assert!(!entry.contains("ERRNO"), "wanted: no number: {entry:?}");
+}
+
+// A journal that won't take the entry leaves standard error, which
+// is told the entry's line and none of its fields.
+#[test]
+fn a_failed_start_its_journal_wont_take_is_said_on_standard_error() {
+    let root = tempfile::tempdir().expect("a temporary folder");
+    let unheard = SystemJournal::at(&root.path().join("no-journal"));
+    let unfound = "No such file or directory (os error 2)";
+    unheard.start_failed(&failing("trial7", unfound, Some(2)));
+    assert_eq!(
+        crate::lines::said_holding("trial7"),
+        [
+            "mycelium: held trial7 in harbour: pi couldn't start in /work: No such file or \
+             directory (os error 2), so it is parked until a key or a message tries again"
+        ],
+        "wanted: its line alone, where the journal can't be told"
+    );
 }
