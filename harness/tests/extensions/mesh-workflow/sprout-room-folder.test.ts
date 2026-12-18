@@ -113,7 +113,9 @@ describe("a folder a room's node refuses", () => {
 			expect(said(answer)).toContain(
 				"a lane begins in a folder within its asker's tree, named with --in",
 			);
-			expect(said(answer)).toContain("same words, folder and machine");
+			expect(said(answer)).toContain(
+				"same words, folder, machine and tolerates",
+			);
 			expect(said(answer)).not.toMatch(INSTEAD);
 		}
 	});

@@ -666,7 +666,7 @@ describe("mesh_sprout", () => {
 		const answer = await sproutFrom({ words: "tea" }, "/", "42P0R4", run);
 		expect(answer.details).toEqual({ mayLand: true, name: NAME });
 		expect(said(answer)).toMatch(
-			/^The sprout may have started; .*, so ask again under its name, sprout-\d+-[0-9a-f]{8}, which joins the start if it began and begins no second\. To ask again, call mesh_sprout with the same words, folder and machine, and name: "sprout-\d+-[0-9a-f]{8}"\.$/u,
+			/^The sprout may have started; .*, so ask again under its name, sprout-\d+-[0-9a-f]{8}, which joins the start if it began and begins no second\. To ask again, call mesh_sprout with the same words, folder, machine and tolerates, and name: "sprout-\d+-[0-9a-f]{8}"\.$/u,
 		);
 		expect(said(answer)).not.toMatch(/Nothing was sprouted/u);
 	});
