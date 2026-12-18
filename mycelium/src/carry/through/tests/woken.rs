@@ -172,7 +172,7 @@ fn waited(
     drop(woke());
     hands.wait_afresh();
     let names = (QUEST, "skiff", "tern");
-    let parks = answered(hands, names, (&arrived, None), &mut |_| {}).ok();
+    let parks = answered(hands, names, (&arrived, None), &mut |_, _| {}).ok();
     (parks, woke(), asked.try_iter().collect())
 }
 
