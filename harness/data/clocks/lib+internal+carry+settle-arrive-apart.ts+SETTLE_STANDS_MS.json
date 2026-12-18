@@ -1,0 +1,7 @@
+{
+	"name": "SETTLE_STANDS_MS",
+	"where": "lib/internal/carry/settle-arrive-apart.ts",
+	"number": 15,
+	"unit": "s",
+	"why": "How long a settle's mark may go unfreshened before an arrival of the same session reads it as one a killed settle left and goes on: as long as a laying's claim stands (scratch-lay-claim.ts STALE_MS), seven freshenings missed, so an arrival waits a quarter of a minute at most on a settle that died."
+}

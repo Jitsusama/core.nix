@@ -1,0 +1,7 @@
+{
+	"name": "PAUSE_MS",
+	"where": "lib/internal/carry/settle-arrive-apart.ts",
+	"number": 100,
+	"unit": "ms",
+	"why": "How long an arrival waits between looks at a settle's mark: a look is one listing of a small folder, and a move is counted in seconds, so the arrival goes on within a tenth of a second of the settle's end."
+}
