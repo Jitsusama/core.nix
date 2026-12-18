@@ -1938,6 +1938,7 @@ mod tests {
     // The machines its placer lists, the runs that placer holds,
     // sent to no door yet, and those its node turned away.
     mod says_the_runs_listed;
+    mod says_what_holds_its_disks;
     mod says_what_it_holds_unplaced;
     mod says_what_waited;
 
