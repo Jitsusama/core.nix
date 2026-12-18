@@ -179,3 +179,18 @@ async fn a_process_that_is_not_the_portal_is_refused_keyed_on_a_mac() {
         refused_keeping_nothing(&skiff, &answer, words::TAKEN, of).await;
     }
 }
+
+// A Mac's kernel is read by a call no header of its own promises,
+// so an update can leave it telling nothing of any process, the
+// node's own among them. Its node then proves no program of an
+// asker and takes the word from nobody, the installed portal too,
+// saying that its kernel names none.
+#[tokio::test]
+async fn a_mac_whose_kernel_tells_nothing_of_a_process_takes_keyed_from_nobody() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let (skiff, _) = skiff_on_a_mac(&dir, &[(PORTAL, "portal")]);
+    let answer = said(&asked_on_a_mac(&skiff, PORTAL), &keyed(ASKER, WORKER)).await;
+    let why = words::naming(words::KEYED_NO_PROGRAMS, 0, "skiff");
+    refused_keeping_nothing(&skiff, &answer, &why, "a Mac whose kernel tells nothing").await;
+}
