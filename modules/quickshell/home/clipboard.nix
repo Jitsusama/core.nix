@@ -8,4 +8,8 @@
   "Pasting.js"
   "Picker.qml"
   "Picking.js"
+  # The sign of a copy a session makes, asked of the shell by a node's act.
+  "CopySign.qml"
+  "CopySign.js"
+  "CopySignLine.qml"
 ]
