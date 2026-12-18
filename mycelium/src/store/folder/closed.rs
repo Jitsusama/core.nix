@@ -19,6 +19,11 @@
 //! mark, reading it as it stands ([`Folder::stands_within`]) and keeping a
 //! copy of what it takes ([`Folder::keep`]); nothing here vouches for
 //! a file read so.
+//!
+//! Whoever closes a folder may have the names of its copies kept in
+//! memory ([`Folder::named_by`]): each copy written or taken away
+//! through the folder is then told to what keeps them, and a listing
+//! reads them from there where they stand ([`Copied`]).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -31,6 +36,7 @@ use std::time::SystemTime;
 use rustix::fs::{AtFlags, Mode, RenameFlags};
 use rustix::io::Errno;
 
+use super::copied::{Copied, STAGED};
 use super::{Folder, Kind, whole, wide};
 
 /// What closes a folder other accounts may write in.
@@ -46,6 +52,9 @@ pub(super) struct Closing {
     /// write in place is taken as another's: only once no end here
     /// writes one so, which whoever closes the folder says.
     strict: bool,
+    /// What keeps the names of the copies in memory, where whoever
+    /// closes the folder has them kept.
+    names: Option<Arc<Copied>>,
 }
 
 /// That a file in a closed folder is none this account vouches for.
@@ -131,8 +140,20 @@ impl Folder {
             own,
             marked,
             strict: false,
+            names: None,
         };
         Self(self.0, Some(closing))
+    }
+
+    /// This closed folder, with the names of its copies kept by
+    /// `names` where any is given: each copy written or taken away
+    /// through it is told there, and its copies are named from there
+    /// while what is kept stands ([`Self::copies_held`]). One that
+    /// nothing closes is left as it is.
+    #[must_use]
+    pub fn named_by(self, names: Option<Arc<Copied>>) -> Self {
+        let closing = self.1.map(|closing| Closing { names, ..closing });
+        Self(self.0, closing)
     }
 
     /// This closed folder, at its strictest where `strict`: a file of
@@ -152,7 +173,8 @@ impl Folder {
         Ok(match &self.1 {
             Some(closing) => folder
                 .closed_by(Arc::clone(&closing.own), closing.marked)
-                .strictest(closing.strict),
+                .strictest(closing.strict)
+                .named_by(closing.names.clone()),
             None => folder,
         })
     }
@@ -173,17 +195,40 @@ impl Folder {
         self.1.as_ref().map(|closing| &*closing.own)
     }
 
-    /// The name of each file written here that a copy is kept of; none
-    /// where nothing closes the folder. A write left staged is none.
+    /// The name of each file written here that a copy is kept of, as
+    /// their folder lists them now; none where nothing closes the
+    /// folder. A write left staged is none.
     pub fn copies(&self) -> io::Result<Vec<String>> {
         let Some(own) = self.copied() else {
             return Ok(Vec::new());
         };
         let copies = own.names()?.into_iter();
         Ok(copies
-            .filter(|(name, kind)| *kind == Kind::File && !name.ends_with(".mycelium.tmp"))
+            .filter(|(name, kind)| *kind == Kind::File && !name.ends_with(STAGED))
             .map(|(name, _)| name)
             .collect())
+    }
+
+    /// Those names ([`Self::copies`]), from what is kept of them in
+    /// memory where that stands, and else listed, which is then kept
+    /// where a watch hears the copies' folder ([`Copied::names`]).
+    pub fn copies_held(&self) -> io::Result<Arc<BTreeSet<String>>> {
+        let names = self.1.as_ref().and_then(|closing| closing.names.as_ref());
+        match names {
+            Some(names) => names.names(tokio::time::Instant::now(), || self.copies()),
+            None => Ok(Arc::new(self.copies()?.into_iter().collect())),
+        }
+    }
+
+    /// Tells what keeps the names of the copies, where anything
+    /// does, that the copy of `name` was written or taken away, by
+    /// whether one stands now.
+    pub(super) fn told(&self, name: &str) {
+        if let Some(closing) = &self.1
+            && let Some(names) = &closing.names
+        {
+            names.tells(name, || closing.own.holds(name));
+        }
     }
 
     /// What the copy kept of `name` holds, whatever stands here under
@@ -239,6 +284,7 @@ impl Folder {
         };
         // Renamed, the staged name is gone already.
         own.unstaged(&staged);
+        self.told(name);
         match placed {
             Ok(()) => Ok(true),
             Err(Errno::EXIST) => Ok(false),
@@ -373,7 +419,9 @@ impl Folder {
     /// the name as it is: for a copy that reads as none of its kind,
     /// as one cut short as it was written does.
     pub fn unkeep(&self, name: &str) -> io::Result<()> {
-        self.copied().map_or(Ok(()), |own| own.remove(name))
+        let gone = self.copied().map_or(Ok(()), |own| own.remove(name));
+        self.told(name);
+        gone
     }
 
     /// What the plain file `name` standing in this very folder holds,
@@ -395,23 +443,37 @@ impl Folder {
         whole(file, name).map(Some)
     }
 
-    /// `names`, this folder's listing, with each copy kept: a plain
-    /// file of its name, whatever stands here under it or doesn't.
+    /// `names`, what stands in this very folder, with each copy
+    /// kept: a plain file of its name, whatever stands here under it
+    /// or doesn't. Of the copies nothing stands here under, only
+    /// those `wanted` says are named.
     pub(super) fn with_copies(
         &self,
         mut names: Vec<(String, Kind)>,
+        wanted: impl Fn(&str) -> bool,
     ) -> io::Result<Vec<(String, Kind)>> {
-        let mut copies: BTreeSet<String> = self.copies()?.into_iter().collect();
-        if copies.is_empty() {
+        if !self.closed() {
             return Ok(names);
         }
+        let copies = self.copies_held()?;
+        let mut standing = BTreeSet::new();
         for (name, kind) in &mut names {
-            if copies.remove(name.as_str()) {
+            if let Some(copy) = copies.get(name.as_str()) {
                 *kind = Kind::File;
+                standing.insert(copy);
             }
         }
-        names.extend(copies.into_iter().map(|copy| (copy, Kind::File)));
+        let unseen = (copies.iter()).filter(|copy| !standing.contains(copy) && wanted(copy));
+        names.extend(unseen.map(|copy| (copy.clone(), Kind::File)));
         Ok(names)
+    }
+
+    /// Each name in this folder and what it is, as [`Self::names`]
+    /// gives them, but for the copies nothing stands here under: of
+    /// those, only each `wanted` says is named, so a reader that
+    /// takes few of them is handed few.
+    pub fn names_where(&self, wanted: impl Fn(&str) -> bool) -> io::Result<Vec<(String, Kind)>> {
+        self.with_copies(self.standing()?, wanted)
     }
 
     /// Writes `bytes` as `name` in this closed folder and as its copy
@@ -447,8 +509,12 @@ impl Folder {
                 return Err(uncopied(name, &error));
             }
         };
-        self.placed(&staged, name)
-            .inspect_err(|_| own.put_back(name, before))
+        let placed = self.placed(&staged, name);
+        if placed.is_err() {
+            own.put_back(name, before);
+        }
+        self.told(name);
+        placed
     }
 
     /// Puts `before`, the file `name` in this folder as it stood, back
