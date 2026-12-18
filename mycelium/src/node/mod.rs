@@ -15524,13 +15524,9 @@ impl<S: Store> Shared<S> {
                     ender = format!("{address}, whose start it is");
                 }
             }
-            let id = held.to_owned();
-            // Who asked is kept beside how the hold ends.
-            let ends = move || end_asked(&folder, &id, &asker, own);
-            let ending = tokio::task::spawn_blocking(ends)
-                .await
-                .map_err(|error| format!("its end stopped: {error}"))?
-                .map_err(|error| format!("{held} didn't end: {error}"))?;
+            // Who asked is kept beside how the hold ends, and its
+            // starter's end asks its session for its own words first.
+            let ending = self.ended_asked(folder, held, asker, own).await?;
             said!("ended {held}, held here, for {ender}");
             return Ok(Response::Ended {
                 machine: self.machine.clone(),
