@@ -12975,7 +12975,25 @@ only from a declaration reached through folders and links root owns
 and no one else may write, each followed as written, with any part
 within the Nix store taken as the store's, and only where its first
 word is in the Nix store; a link the account owns, even one into the
-store, seals nothing. The person's run goes as the person. Once it
+store, seals nothing. The person's run goes through no launcher
+where the machine's sessions run as its node's own account, and so
+as the person. Where the node is given a worker account other than
+its own (`--worker-uid`, The Worker Socket), its own account is no
+session's, so the person's run goes through the `runs` the machine
+declares for its unfenced sessions (`fence.none`), taken as any
+fence's are, which run it as that account with no fence about it. It
+reads that account's home as an agent's `"Run"` there does, is
+refused a folder that account can't enter in the same words, and
+goes through the shell that reads no profile, as the person's run
+sent to a worker machine as an agent's does, since its sessions
+write that home. Where the machine declares no such words, or words
+that aren't taken, the run is refused, nothing run, rather than run
+as the node's account: `` tern runs the person's command only as its
+sessions' account, and declares no way to run it as its unfenced
+sessions run, so nothing ran; ask it from a session there, and say
+the lack here as a finding ``; the log says once why the words
+weren't taken. A node from before this runs it as its own account.
+Once it
 runs, the node answers `{"Running": {"machine"}}`, then a `Ran` a line:
 `{"Out": base64}` and `{"Err": base64}` as it writes them, at most 64
 KiB each, then `{"Exited": code}`, 128 and the signal where one ended
