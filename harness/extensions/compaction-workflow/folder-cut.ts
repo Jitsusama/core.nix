@@ -11,7 +11,9 @@
  * whole. Nothing else is kept: the log is what a
  * restart, a park, a carry to another machine and a rolled log all
  * bring back, and a branch that leads away from the entry holds no
- * answer made under the cut.
+ * answer made under the cut. The entry holds nothing but its name: it
+ * is read only for being there, and a time in it made two runs of one
+ * conversation differ, which the host's parity with pi is told by.
  *
  * Only the session's own turns keep to it, told apart by `context`,
  * which pi fires before each agent-loop call and before nothing else.
@@ -54,7 +56,7 @@ export function registerFolderCut(pi: ExtensionAPI): void {
 		if (cut === undefined) return undefined;
 		const born = bornCut(ctx.sessionManager);
 		if (first === undefined) return born ? cut : undefined;
-		if (!born) pi.appendEntry(BORN_CUT_ENTRY, { at: Date.now() });
+		if (!born) pi.appendEntry(BORN_CUT_ENTRY);
 		return first;
 	});
 }

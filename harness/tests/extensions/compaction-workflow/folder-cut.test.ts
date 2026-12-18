@@ -172,6 +172,14 @@ describe("a session whose first request went cut", () => {
 		]);
 	});
 
+	it("says nothing in it that two runs of one conversation would differ in, such as the time", () => {
+		const log: Entry[] = [];
+
+		processOn(log, "born-cut-says-no-time").turn(first());
+
+		expect(log.map((entry) => entry.data)).toEqual([undefined]);
+	});
+
 	it("is cut in a new process that reads its log: after a restart, a park or a carry to another machine", () => {
 		const log: Entry[] = [];
 		processOn(log, "born-cut-restarts").turn(first());
