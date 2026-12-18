@@ -13,8 +13,10 @@ A tool past one file keeps its name as the others' opening word:
 `sense.ts` is `mesh_sense`, and `sense-words.ts` (what it says),
 `sense-judged.ts` (a want's first judgement), `sense-carried.ts`
 (what a wait carries through a move or a start), `sense-cut.ts`
-(a wait its node stopped answering) and `sense-refused.ts` (a want
-refused for now, kept until its unit is open) are its parts. The
+(a wait its node stopped answering), `sense-refused.ts` (a want
+refused for now, kept until its unit is open) and `sense-sources.ts`
+(what the machine's node says may be sensed there, read before a
+want is said) are its parts. The
 same holds of `end`, `need`, `recall`, `send`, whose
 `send-gone-asker.ts` is what becomes of an answer to an asker a
 node let go and `send-known-lately.ts` the addresses written to

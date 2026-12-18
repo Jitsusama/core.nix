@@ -32,7 +32,12 @@ pub struct Holding {
 /// What the shaped queues in `tc -s -j qdisc show dev` hold now, or none
 /// without a CAKE.
 pub fn holding(json: &str) -> Option<Holding> {
-    let all = shaping(json)?;
+    counts(&serde_json::from_str::<Vec<Value>>(json).ok()?).map(|(held, _)| held)
+}
+
+/// Count drops separately too: TCP retransmissions exclude marks.
+pub fn counts(queues: &[Value]) -> Option<(Holding, u64)> {
+    let all = shaping(queues)?;
     let n = |q: &Value, key: &str| q[key].as_u64().unwrap_or(0);
     let marks = |q: &Value| {
         q["tins"].as_array().map_or_else(
@@ -40,22 +45,27 @@ pub fn holding(json: &str) -> Option<Holding> {
             |tins| tins.iter().map(|t| n(t, "ecn_mark")).sum(),
         )
     };
-    Some(all.iter().fold(Holding::default(), |was, q| {
+    let mut drops = 0;
+    let held = all.fold(Holding::default(), |was, q| {
+        let lost = dropped(q);
+        drops += lost;
         let behind = q["parent"] == crate::lanes::AGENTS_CLASS;
         Holding {
             held: was.held + n(q, "backlog"),
             before_the_vpn: was.before_the_vpn + if behind { 0 } else { n(q, "backlog") },
-            lost: was.lost + dropped(q) + marks(q),
+            lost: was.lost + lost + marks(q),
             agents_sent: was.agents_sent + if behind { n(q, "bytes") } else { 0 },
         }
-    }))
+    });
+    Some((held, drops))
 }
 
 /// The packets the shaped queues in `tc -s -j qdisc show dev` have
 /// dropped, marks aside: what TCP sends again of these never crossed the
 /// link.
+#[cfg(test)]
 pub fn drops(json: &str) -> Option<u64> {
-    shaping(json).map(|all| all.iter().map(dropped).sum())
+    counts(&serde_json::from_str::<Vec<Value>>(json).ok()?).map(|(_, drops)| drops)
 }
 
 /// What a queue dropped of its flows. CAKE's count takes in the ACKs its

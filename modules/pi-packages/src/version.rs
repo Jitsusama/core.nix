@@ -646,23 +646,24 @@ fn manifest_of(dir: &Path) -> Option<Value> {
     serde_json::from_str(&text).ok()
 }
 
-/// Point `current` at the version in `folder`, a commit or a rebuild's
-/// name, by renaming a new link over it, so a reader finds the old
-/// version or the new and never neither, and start the clock on the
-/// version it left.
+/// Point `current` at `target`, the link's own words (`versions` and a
+/// version's folder, or for a swap turned back what the link said
+/// before it), by renaming a new link over it, so a reader finds the
+/// old version or the new and never neither, and start the clock on
+/// the version it left.
 ///
 /// # Errors
 ///
 /// Says which link could not be made or moved.
-pub fn swap(place: &Place, folder: &str, now: SystemTime) -> Result<(), String> {
+pub fn swap(place: &Place, target: &Path, now: SystemTime) -> Result<(), String> {
     let left = place.current_folder();
     let staged = place.dir.join(".current.new");
     let _ = fs::remove_file(&staged);
-    symlink(Path::new("versions").join(folder), &staged)
-        .map_err(|error| format!("{}: {error}", staged.display()))?;
+    symlink(target, &staged).map_err(|error| format!("{}: {error}", staged.display()))?;
     fs::rename(&staged, place.current())
         .map_err(|error| format!("{}: {error}", place.current().display()))?;
-    if let Some(left) = left.filter(|left| left != folder) {
+    let folder = target.file_name().and_then(|name| name.to_str());
+    if let Some(left) = left.filter(|left| Some(left.as_str()) != folder) {
         retire(place, &left, now)?;
     }
     Ok(())

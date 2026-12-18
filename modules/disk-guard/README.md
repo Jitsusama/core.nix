@@ -1766,7 +1766,37 @@ name.
   times as long as the last Nix run took, refused or timed out included,
   so deleting takes at most a fifth of the store's time, a rest a
   restart forgets at the cost of one delete; a batch temporary roots
-  hold whole runs no Nix and earns none. Nor does a delete begin short
+  hold whole runs no Nix and earns none. A healthy store gathers
+  besides: once a pass on its disk has had Nix delete something, which
+  is when Nix reads its links folder, and has left nothing it was
+  offered, what the routine is offered waits an hour from the pass's end
+  and goes in one delete, kept meanwhile as for the rest and journalled
+  in the rest's words, since a healthy disk wants no room and the rest
+  alone let a delete of seconds bring the next within the minute, five
+  such passes in one hour on 18 December, each reading the links
+  folder. A pass whose deletes took nothing begins no such hour, most
+  being a delete Nix refused, which read no links; nor does a pass that
+  left some it was offered, a batch kept for the rest or for a writer
+  of Nix's database, what it gave way with unjudged, or what it never
+  came to as its length cut it, and such a pass that deleted ends an
+  hour under way, as an ask's within one may, so garbage of more than
+  a batch, 8 GiB, goes a batch a rest as it did, an hour between them
+  saving no read and keeping the disk fuller. A pass that reached its
+  target was offered no more than it took, and begins the hour. Of the
+  passes offered Nix's garbage,
+  upkeep and the garbage's own are the routine; a reach and an
+  account's ask wait on the rest alone. Only a store's disk healthy now
+  gathers: measured in any other band it ends the gathering at once,
+  between passes too, and a restart forgets it. Nor does a store
+  within 10 GiB of Nix's own `min-free` gather, healthy or not, since
+  under that floor Nix collects by itself and every build waits behind
+  it. Known and left: the
+  hour and the rest are both kept by the wall clock, so a clock set
+  back holds Nix's deletes short of nearly full as far as it moved, or
+  until a restart; and the journal gives a batch the hour keeps the
+  rest's reason, so it says neither which of the two held it nor when
+  the hour ends. Nor
+  does a delete begin short
   of nearly full while another process holds Nix's database for
   writing, as the kernel answers for a write lock on byte 120 of
   `db/db.sqlite-shm` beside the temp roots, since that writer, a build

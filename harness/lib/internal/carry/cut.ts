@@ -29,6 +29,8 @@ export interface Cut {
 	readonly checkout: string;
 	/** Where its branch stood in the checkout before, or none where it wasn't. */
 	readonly before: string | undefined;
+	/** Set where it stood cut ahead of its carry (trees-ahead-mark.ts). */
+	readonly ahead?: true;
 }
 
 /**
@@ -71,10 +73,8 @@ export async function cutFrom(
 	path: string,
 	branch: string,
 ): Promise<Cut | { readonly why: string }> {
-	const stood = await whereStands(exec, checkout, branch);
-	if ("why" in stood) {
-		return { why: `git couldn't read ${branch} in ${checkout}: ${stood.why}` };
-	}
+	const stood = await cutStanding(exec, checkout, branch);
+	if ("why" in stood) return stood;
 	const cut = await exec("git", [
 		`--git-dir=${checkout}`,
 		"worktree",
@@ -89,7 +89,24 @@ export async function cutFrom(
 			why: `git couldn't cut it from ${checkout}: ${cut.stderr.trim()}`,
 		};
 	}
-	return { checkout, before: stood.at };
+	return stood;
+}
+
+/**
+ * A tree that stands as a worktree of the checkout whose git folder
+ * is `checkout`, on no branch, as the cut it is: noting where
+ * `branch` stands there before it is settled; or why that can't be
+ * read.
+ */
+export async function cutStanding(
+	exec: Exec,
+	checkout: string,
+	branch: string,
+): Promise<Cut | { readonly why: string }> {
+	const stood = await whereStands(exec, checkout, branch);
+	return "why" in stood
+		? { why: `git couldn't read ${branch} in ${checkout}: ${stood.why}` }
+		: { checkout, before: stood.at };
 }
 
 /**

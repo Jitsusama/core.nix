@@ -356,6 +356,52 @@ Where it stops:
 - A session started under no role is not sorted into one by what it
   did.
 
+### The Role a Session Was Moved To
+
+A session started on a role other than `build` may be moved up to
+what `build` runs on at a compaction, once (`model-roles-workflow`,
+A Move up at a Compaction), and its log says so in an entry,
+`moved-on-drift`, stamped as it is written. A pass keeps the move on
+the session's row as `sessions.moved_role` and `sessions.moved_at`,
+and spend by role books each turn stamped at or after `moved_at` to
+`moved_role`, and the turns before it to the role the session was
+started under (`keepMoves` in [`roles.ts`](roles.ts)):
+
+- **Read on, not from the head.** The entry lies wherever the log
+  stood at the move. After the roles are kept, a pass reads the log
+  of each session started under a role other than `build`, whose row
+  holds no move, from where the pass before stopped to its last whole
+  line, and keeps how far that is as `sessions.moves_read`. Only a
+  line that holds the entry's name is read as an entry.
+- **A bounded amount a pass, newest first.** A pass reads 16 MiB of
+  such logs at most, to the end of the line that takes it there, and
+  the next reads on: the first pass of a harness that keeps moves
+  meets every such log unread. It reads the newest logs first, by
+  the names their sessions' starts gave them, so a move made today
+  is kept ahead of the logs from before moves were read. A log with
+  nothing added since it was read is not opened, the session's own
+  work is let in between two logs, and a pass that is stopped reads
+  no further and keeps what it had read.
+- **Once.** A row that holds a move keeps it and its log is read for
+  no other, as a session is moved once.
+- **A log that continues a moved one's says the same move.** A roll
+  keeps the entry as it was written, ahead of the fresh log's own
+  turns, so those are all booked to `moved_role`.
+
+Where it stops:
+
+- The turn that wrote the summary which named the kind is stamped
+  before the move and stays under the role the session was started
+  under.
+- Turns rolled into a row a day are stamped at that day's noon, so
+  the day of a move older than sixty days is split at noon and not at
+  the move.
+- A ledger written anew by a harness from before this loses its
+  moves and how far each log was read. Both are read again from the
+  logs still on disk, from their tops.
+- A session whose log is gone before a pass read its move stays
+  under the role it was started under.
+
 ### Keeping It Current
 
 The `spend` tool indexes before it answers, but readers outside pi (the
@@ -900,7 +946,8 @@ defines for itself:
 
 A role is not a column of these: join `sessions` on `session_id` and
 read its `role`, the empty string for a session started under none
-and null where no log was read for it.
+and null where no log was read for it. A turn stamped at or after its
+session's `moved_at` is booked to `moved_role` instead.
 
 The query runs on a read-only connection, so it cannot change the
 ledger whatever it says. An answer past 5,000 rows is refused rather
@@ -975,7 +1022,8 @@ dependency, and it is DuckDB doing the retrospecting either way.
   `carried.ts` keeps where each pass stopped in a log, over
   `lib/ledger/carry.ts`, which writes a scan's state as JSON.
 - `roles.ts`: the role each session was started under, read from the
-  head of its log once a pass has read the logs.
+  head of its log once a pass has read the logs, and the role one was
+  moved up to, read on from where the pass before stopped.
 - `report.ts`: pure formatting, tested without loading pi.
 - `grouping.ts`: what the tool groups by and the word each is said
   by: the ledger keeps a hypha under `quest`, the tool's `by` says

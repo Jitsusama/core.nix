@@ -10,18 +10,15 @@
 rustPlatform.buildRustPackage rec {
   pname = "local-sites";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [
       ./tests/serve.rs
       ./tests/serve
+    ];
+    beside = [
       ../daemon-serve/Cargo.toml
-      ../daemon-serve/src
       ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
     ];
   };
   sourceRoot = "${src.name}/local-sites";

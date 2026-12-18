@@ -567,6 +567,10 @@ pub fn tins(json: &str) -> Vec<Tin> {
     let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
         return Vec::new();
     };
+    tins_in(&all)
+}
+
+pub fn tins_in(all: &[Value]) -> Vec<Tin> {
     let cakes: Vec<&Value> = all.iter().filter(|q| q["kind"] == "cake").collect();
     let Some(main) = cakes
         .iter()
@@ -674,22 +678,20 @@ pub fn best_dropped(read: &[String]) -> Option<u64> {
 /// The queues in `tc -s -j qdisc show dev` that hold what's shaped: each
 /// CAKE, and the VPN's lane's `fq_codel`, but not the local class's, or
 /// none without a CAKE. What they hold is src/held.rs's to read.
-pub fn shaping(json: &str) -> Option<Vec<Value>> {
-    let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
-        return None;
-    };
+pub fn shaping(all: &[Value]) -> Option<impl Iterator<Item = &Value>> {
     all.iter().any(|q| q["kind"] == "cake").then(|| {
-        all.into_iter()
+        all.iter()
             .filter(|q| q["kind"] == "cake" || (q["kind"] == "fq_codel" && q["parent"] != "1:1"))
-            .collect()
     })
 }
 
 /// The bytes the shaped queues in `tc -s -j qdisc show dev` have sent,
 /// which is what the connection carried: traffic to this network's own
 /// machines goes to a class of its own and never reaches them.
+#[cfg(test)]
 pub fn shaped_bytes(json: &str) -> Option<u64> {
-    shaping(json).map(|all| all.iter().filter_map(|q| q["bytes"].as_u64()).sum())
+    let queues = serde_json::from_str::<Vec<Value>>(json).ok()?;
+    crate::classes::sent::in_queues(&queues).map(|sent| sent.all)
 }
 
 /// What the nodes' CAKE, under their class in `tc -s -j qdisc show dev`,

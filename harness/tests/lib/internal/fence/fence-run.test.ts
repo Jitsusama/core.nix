@@ -1116,8 +1116,8 @@ function onPath(program: string): boolean {
  * The account's user manager starts a unit as the person, outside every
  * fence, for whatever reaches its bus or its private socket. This runs
  * the manager's own program through the agent fence as pi-fence lays it
- * on this machine, in the account's own home and against its login's
- * runtime folder, never the run's own, wherever a manager starts a unit
+ * on this machine, over the home the suite gives a test and against
+ * the login's runtime folder, never the run's own, wherever a manager starts a unit
  * for this account outside the fence: a fence that let it through would
  * start `true` as a unit, and nothing worse. With `--wait` the program
  * goes by the session bus, and without it by the manager's private
@@ -1140,7 +1140,7 @@ describe.skipIf(!onPath("systemd-run") || !fenceLaid())(
 
 		/**
 		 * Runs `words` through the agent fence, under a pi with `env`, or
-		 * nothing where pi-fence refuses to lay one on this machine's home.
+		 * nothing where pi-fence refuses to lay one over the test's home.
 		 */
 		const fencedRun = (words: readonly string[], env: NodeJS.ProcessEnv) => {
 			const made = fenceRunText(

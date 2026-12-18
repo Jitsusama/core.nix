@@ -22,6 +22,7 @@ args@{
 import ./host-checks.nix args
 // import ./hosted-pi-checks.nix args
 // import ./harness-settings-checks.nix args
+// import ./harness-swap/checks.nix args
 // import ./timers/checks.nix args
 // import ./timers/compressed-logs-checks.nix args
 // import ./journal-pain/checks.nix args

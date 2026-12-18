@@ -48,7 +48,7 @@ const ASK_PARAMETERS = Type.Object({
 			],
 			{
 				description:
-					"What to do. council: ask the whole roster and wait; start: the same in the background, finished with collect; stop: end a started round, keeping what was written. judge: consolidate the latest council; critique: the roster pushes back on the judge. audit: judge each unresolved inbound thread. stack: the whole stack at once. runs (the default): the rounds so far. collect: finish a round from what its reviewers left on disk. retry: ask one participant again. release: free an id to mean another model.",
+					"What to do. council: ask the roster's reviewers, all of them unless only names some, and wait; start: the same in the background, finished with collect; stop: end a started round, keeping what was written. judge: consolidate the latest council; critique: the roster pushes back on the judge. audit: judge each unresolved inbound thread. stack: the whole stack at once. runs (the default): the rounds so far. collect: finish a round from what its reviewers left on disk. retry: ask one participant again. release: free an id to mean another model.",
 			},
 		),
 	),
@@ -121,6 +121,12 @@ const ASK_PARAMETERS = Type.Object({
 			},
 		),
 	),
+	only: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"For council and start: the ids of the roster's reviewers this round asks, leaving out the rest, e.g. ['correctness-and-tests', 'security-attacker'] for a thin round of two; action roster lists the ids. Refused when it names nobody or an id the roster's reviewers lack, and on any other action.",
+		}),
+	),
 	// Last, and deliberately after every other parameter: the gate
 	// that checks the actions offered against the actions handled
 	// reads the file from the action union to the next parameter, so
@@ -175,7 +181,7 @@ const ASK_PARAMETERS = Type.Object({
 			}),
 			{
 				description:
-					"Settings for this round only, by participant id, overriding the roster; action roster shows who it has. Not accepted on a retry.",
+					"Settings for this round only, by participant id, overriding the roster; action roster shows who it has. It changes settings and leaves nobody out, so an entry that sets nothing is refused: only names who is asked. Not accepted on a retry.",
 			},
 		),
 	),
@@ -214,7 +220,7 @@ export function registerAskTool(pi: ExtensionAPI): void {
 		exposure: "deferred",
 		label: "Review Ask",
 		description:
-			"Put a change to other models and keep what they say: a council of reviewers reading it independently, a judge consolidating what they found, the rounds already run, and a retry of one participant whose run failed. Produces findings; read them with review_see findings and decide them with review_draft decide.",
+			"Put a change to other models and keep what they say: a council of reviewers reading it independently, a judge consolidating what they found, the rounds already run, and a retry of one participant whose run failed. A council asks every reviewer its roster has unless only names the ones to ask. Produces findings; read them with review_see findings and decide them with review_draft decide.",
 		promptSnippet:
 			"Ask other models about a change: a council, a judge over it, the rounds so far, or a retry of one participant.",
 		promptGuidelines: [
@@ -226,6 +232,7 @@ export function registerAskTool(pi: ExtensionAPI): void {
 			"A round reads a snapshot pinned to the commit under review. When none can be cut it reads the checkout only if that checkout is at the commit, and otherwise refuses, naming what to fetch or which checkout to pass as repo: a round against the wrong commit or the wrong repository returns findings that read plausibly and are about other code. Only when the provider reports no commit does the answer carry a caveat naming what was read instead: pass that on.",
 			"Reading findings is review_see findings and deciding them is review_draft decide. This tool only produces them.",
 			"A round runs on one model and gets its spread from personas, never from other models. A model in who other than the one that participant runs on without it is refused, unless the person asked for that model by name.",
+			"A council or a start asks every reviewer on its roster, and each one costs a reviewer's run. For a thinner round pass only with the ids of the reviewers to ask; who changes how a participant is asked and leaves nobody out.",
 		],
 		parameters: ASK_PARAMETERS,
 

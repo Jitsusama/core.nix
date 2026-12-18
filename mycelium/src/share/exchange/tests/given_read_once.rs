@@ -3,12 +3,14 @@
 //! where its stamp moved, or where it was read too soon after its
 //! last change to be sure of. And a link's look asks the disk of
 //! a mark at all only once the table of what moved under its
-//! state heard that mark's folder move.
+//! state heard that mark's folder move, and of a hypha's ledger
+//! only once it heard that ledger move.
 
 use super::super::super::moved::{MOST, Moved};
 use super::super::rests::{WHOLE_EVERY, ahead_here, whole_here};
 use super::rests::{linked_to, rested};
 use super::*;
+use crate::stand_in::ledgers::{kept_by_another, on_disk};
 use crate::store::folders::plain::{LISTED, OPENED};
 use crate::store::folders::rows::tests::{aged, asked, settled};
 
@@ -353,6 +355,33 @@ fn a_look_asks_the_disk_of_a_persons_stop_again_only_once_its_table_heard_it_mov
     assert!(
         !skiff.places.ledgers().shares(QUEST),
         "told that the mark moved, the next look ends the share the stop left"
+    );
+}
+
+// Each hypha a look serves was asked of the disk for its ledger,
+// at each whole look of each link. An end another process keeps
+// in one, which a look that reads it forgets where the README
+// says the hypha is live, stands for any change of a ledger.
+#[test]
+fn a_whole_look_reads_a_ledger_another_process_kept_only_once_its_table_heard_it() {
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    let mut near = linked_to(&skiff, &kestrel);
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    let state = &skiff.places.state;
+    kept_by_another(state, QUEST, |ledger| {
+        ledger.ended_by = Some("heron".to_owned());
+    });
+    whole_look(&mut near);
+    assert!(
+        on_disk(state, QUEST).ended_by.is_some(),
+        "told of no ledger that moved, a whole look asks the disk of none"
+    );
+    let ledger = format!("{QUEST}.json");
+    near.rest.moved.hear(&state.join("shared").join(ledger));
+    whole_look(&mut near);
+    assert!(
+        on_disk(state, QUEST).ended_by.is_none(),
+        "told that the ledger moved, the next look reads it and forgets the end"
     );
 }
 

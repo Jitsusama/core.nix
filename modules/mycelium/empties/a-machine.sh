@@ -217,7 +217,7 @@ OPTIONS
                      and under 60 each is asked once
   --at-once CARRIES  how many carries are out at once, 1
                      to 16; 4 unless said
-  --arrivals FOLDER  where each quest's scratch folder is
+  --arrivals FOLDER  where each hypha's scratch folder is
                      kept here, whose arrival files say a
                      session came whole; with none, the
                      list of sessions alone is read
