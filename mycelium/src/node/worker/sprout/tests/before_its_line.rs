@@ -10,10 +10,6 @@ use super::sprouted_own::answers_each;
 use super::*;
 use crate::node::Shared;
 
-/// How long a case waits for a holder to be begun before failing.
-/// The wait ends the moment one is.
-const PATIENCE: Duration = Duration::from_secs(30);
-
 /// A starter for `dir` whose holder keeps the words it was given to
 /// hold in the file answered second, as the stand-in holder does,
 /// and says it holds only once the file answered last stands. It
@@ -39,19 +35,17 @@ fn a_holder_that_waits(dir: &Path) -> (Starter, PathBuf, PathBuf) {
 }
 
 /// The id the holder that keeps its words in `given` was told to
-/// hold by, once one was begun.
+/// hold by, once one was begun. It looks until one is and holds
+/// the wait to no time of its own: its caller waits on the sprout
+/// beside it, which ends whether or not a holder is begun, the
+/// holder giving up its own wait after five seconds.
 async fn minted(given: &Path) -> String {
-    let began = Instant::now();
     loop {
         let words = fs::read_to_string(given).unwrap_or_default();
         let mut after = words.lines().skip_while(|word| *word != "--id");
         if let Some(id) = after.nth(1) {
             return id.to_owned();
         }
-        assert!(
-            began.elapsed() < PATIENCE,
-            "no holder was begun within {PATIENCE:?}, having been given {words:?}"
-        );
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
 }
