@@ -10,12 +10,17 @@ use serde_json::json;
 
 use super::*;
 use crate::balance::{Act, HELD_FROM, MEASURES, Pack, Verdict};
-use crate::facts::{Heard, Machine, Sources, measure};
+use crate::facts::{HEARD_WITHIN, Heard, Machine, Sources, measure};
 
 // What an armed node does by its look.
 mod acts;
 // And the file that arms it.
 mod armed;
+// And what it believes of the machines' own words, by the file
+// of root's that names the placers, and of its own links file.
+mod believes;
+mod borne;
+mod listed_by;
 // And how it cordons a machine before it empties it.
 mod cordons;
 // And how it has a machine it started dialled at once.

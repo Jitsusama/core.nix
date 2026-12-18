@@ -341,6 +341,8 @@ pub(super) struct Starting {
     /// Whether the last look's reading asked at once for what the
     /// placers' lists lack: that look starts none itself.
     pub(super) at_once: bool,
+    /// What the node believes of the machines' own words.
+    pub(super) believes: super::believes::Believes,
 }
 
 impl Starting {
