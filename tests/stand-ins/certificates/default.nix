@@ -5,9 +5,8 @@
 # nothing in it is drawn by chance.
 { pkgs }:
 let
-  armoured = import ../armoured.nix;
-  key =
-    name: base64: pkgs.writeText "${name}-key.pem" (armoured "PRIVATE KEY" (builtins.readFile base64));
+  whole = import ../armoured.nix "PRIVATE KEY";
+  key = name: base64: pkgs.writeText "${name}-key.pem" (whole (builtins.readFile base64));
 in
 pkgs.runCommandLocal "stand-in-certificates" { } ''
   mkdir $out
