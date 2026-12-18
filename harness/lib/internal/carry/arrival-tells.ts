@@ -3,7 +3,9 @@
  * tree the session left here before is kept, or a folder that isn't
  * its own was left (earlier-tree.ts), and which trees the work tool's
  * records don't name it on (arrival-holds.ts), and which came without
- * some of their other local branches (arrive-branches.ts). Each is said whether
+ * some of their other local branches (arrive-branches.ts), and which
+ * had a branch here give way to the one that came back, with the ref
+ * its commit is kept under (left-here.ts). Each is said whether
  * or not the arrival was whole, since a tree put aside stays so and an
  * arrival started again finds the carried one in its place and says
  * nothing of it. One teller tells both, so the arrival's script holds
@@ -34,25 +36,28 @@
 import { namedOn, tellUnheld } from "./arrival-holds.ts";
 import { tellBranches } from "./arrive-branches.ts";
 import { tellEarlier } from "./earlier-tree.ts";
+import { tellGaveWay } from "./left-here.ts";
 import { messageOf } from "./message.ts";
 
 /** One line an arrival said, as much of it as the tellings read. */
 type Said = Parameters<typeof tellEarlier>[2][number] &
 	Parameters<typeof tellUnheld>[2][number] &
-	Parameters<typeof tellBranches>[2][number];
+	Parameters<typeof tellBranches>[2][number] &
+	Parameters<typeof tellGaveWay>[2][number];
 
 /** What tells a session of its trees as its arrival goes. */
 export interface TreeTeller {
 	/**
-	 * Tells the session of the folder `line` says was moved, at once;
-	 * answers the steer's file name, or nothing where it says none or
-	 * the telling failed.
+	 * Tells the session of the folder `line` says was moved, or the
+	 * branch it says gave way, at once; answers the steer's file name,
+	 * or nothing where it says neither or the telling failed.
 	 */
 	said(line: Said): string | undefined;
 	/**
 	 * Tells what is left to tell once the arrival has `said` its last
-	 * line: each folder moved that wasn't told of as it was said, and
-	 * the trees the records don't name the session on by now. Answers
+	 * line: each folder moved and each branch that gave way that wasn't
+	 * told of as it was said, and the trees the records don't name the
+	 * session on by now. Answers
 	 * the steers' file names.
 	 */
 	ended(said: readonly Said[]): readonly string[];
@@ -92,10 +97,31 @@ export function treeTeller(
 			return undefined;
 		}
 	};
+	/** The trees whose branch the session was told gave way, by place. */
+	const gave = new Set<string | undefined>();
+	const gaveWay = (said: readonly Said[]): string | undefined => {
+		const lines = said.filter((line) => !gave.has(line.path));
+		try {
+			const name = tellGaveWay(root, session, lines);
+			for (const line of lines) {
+				if (line.gaveWay !== undefined) gave.add(line.path);
+			}
+			return name;
+		} catch (error) {
+			// As above: each ref stands, and its tree's line names it.
+			warn(
+				`couldn't tell the session which branches here gave way to the ones it came back with: ${messageOf(error)}`,
+			);
+			return undefined;
+		}
+	};
 	return {
-		said: (line) => earlier([line]),
+		// A branch that gave way is told as its tree comes too: an arrival
+		// stopped later finds the tree as carried and has nothing to say.
+		said: (line) =>
+			[earlier([line]), gaveWay([line])].find((name) => name !== undefined),
 		ended(said) {
-			const names = [earlier(said)];
+			const names = [earlier(said), gaveWay(said)];
 			try {
 				names.push(tellUnheld(root, session, said, namedOn(records, session)));
 			} catch (error) {

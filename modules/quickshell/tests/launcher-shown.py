@@ -61,6 +61,7 @@ OTHER_SENSE = {
     "drive:file": "a file on one of Google Drive's shared drives, as Google names them",
     "drive:place:drives": "Google Drive's shared drives, as Google names them, not disks",
     "verb:drive:open": "opening in Google Drive, as Google names its file store",
+    "verb:agent:talk:sendOn": "a line of his typed in a session's Talk, not a connection",
     "file-chooser:lines": "how many lines of text a picked file holds, not a connection",
     "heat:critical": "the temperature a part's sensor calls critical, not a disk's band",
     "home:app": "an app on the television, as its maker names them, not a program of Joel's",

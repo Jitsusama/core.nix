@@ -4,7 +4,7 @@
 //! A record held back for a secret is never committed, so by the commit
 //! alone it is new at every run and was scanned again each hour: 60 of
 //! them on a laptop on 18 December 2026, the memory dump among them, about
-//! 10 MB that took gitleaks 6 s of processor a run on a like dump. Two
+//! 10 MB that took gitleaks 6 s of processor a run on a like dump. Three
 //! things are kept, for the gitleaks and the rules that said them
 //! (`secrets::scanner`); under another gitleaks or other rules nothing
 //! kept counts, and everything new is scanned as it was.
@@ -12,6 +12,9 @@
 //! - The records found flagged, each by its blob and backup path. One
 //!   still at that blob is flagged without being scanned, until a person
 //!   clears that version by hand.
+//! - The records no scan is proven to have read (secrets.rs), kept the
+//!   same way: held back as a flagged one is, and for as long, they would
+//!   be given to a scan that can't read them every hour.
 //! - The memory dump by statement. A dump is a statement a fact, in the
 //!   order of their ids, and differs each hour by the facts the hour
 //!   added, so each statement is kept by its hash with whether it was
@@ -26,17 +29,17 @@
 //! fact's text holds line breaks and a key runs over several.
 //!
 //! A statement is kept as passed only where a scan proved it read it and
-//! found nothing in it (`Laid::said`), since a pass kept is never looked
-//! at again. The text a scan is given ends in a line of the run's own
-//! that gitleaks' rules flag: found at the line the run wrote it on, it
-//! says gitleaks read the file to its end and counted its lines as the
-//! run does, where it passes over, saying nothing, a file whose first
-//! bytes read as an archive, which a fact's own text can make them. And
-//! where a scan finds something, the statements it left unflagged are
-//! scanned once more without the flagged ones and must come back with
-//! the run's line alone, so a finding laid to the wrong statement passes
-//! nothing. A scan that proves less keeps nothing, and the dump is
-//! scanned whole as it was before any of this (backup).
+//! found nothing in it, since a pass kept is never looked at again. A
+//! scan proves it read a text as it does any record's (secrets.rs), where
+//! gitleaks passes over, saying nothing, a file whose first bytes read as
+//! an archive, which a fact's own text can make them; and it proves
+//! nothing where something it found lies over no statement
+//! (`Laid::said`). And where a scan finds something, the statements it
+//! left unflagged are scanned once more without the flagged ones and
+//! must be read and come back with nothing found, so a finding laid to
+//! the wrong statement passes nothing. A scan that proves less keeps
+//! nothing, and the dump is scanned whole as it was before any of this
+//! (backup).
 //!
 //! Losing the file costs one run that scans every held record and the
 //! whole dump.
@@ -56,20 +59,18 @@ use crate::repository::Repository;
 const SCANNED: &str = "scanned";
 
 /// What the file is, so one written in another shape is read as none.
-const SCHEMA: &str = "quest-backup.scanned/1";
+const SCHEMA: &str = "quest-backup.scanned/2";
 
 /// What scans by one gitleaks and one set of rules have said.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Scanned {
-    /// The records found flagged, as blob and backup path.
-    flagged: BTreeSet<(String, String)>,
+    /// The records found flagged.
+    flagged: Versions,
+    /// The records no scan is proven to have read.
+    unread: Versions,
     /// Whether each statement of the memory dump was flagged, by its hash.
     statements: BTreeMap<String, bool>,
 }
-
-/// The rule of ours (gitleaks.toml) that flags the line a scan's text
-/// ends in.
-pub const PROOF_RULE: &str = "quest-backup-read-this-far";
 
 /// A memory dump as a scan takes it: the statements no scan has read and
 /// every statement's hash.
@@ -85,19 +86,19 @@ pub struct Dump {
 /// Statements of a dump laid out as the text a scan is given.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Laid {
-    /// The statements, a line break after each as the dump has them, and
-    /// then the line that proves the scan read them.
+    /// The statements, a line break after each as the dump has them.
     pub text: Vec<u8>,
     /// Each statement's first and last line in that text, the first line
     /// being 1, and its hash.
     lines: Vec<(u64, u64, String)>,
-    /// The line the proof is on, the text's last.
-    proof: u64,
 }
 
 /// Something a scan found in a laid text: the rule that found it, and the
 /// first and last line it runs over.
 pub type Found<'a> = (&'a str, u64, u64);
+
+/// Versions of records, each as blob and backup path.
+pub type Versions = BTreeSet<(String, String)>;
 
 impl Dump {
     /// The statements no scan has read, less those named by hash, as the
@@ -106,8 +107,8 @@ impl Dump {
         let mut laid = Laid {
             text: Vec::new(),
             lines: Vec::new(),
-            proof: 1,
         };
+        let mut first = 1;
         for (hash, statement) in &self.unscanned {
             if less.contains(hash) {
                 continue;
@@ -115,18 +116,11 @@ impl Dump {
             laid.text.extend_from_slice(statement.as_bytes());
             laid.text.push(b'\n');
             let breaks = statement.bytes().filter(|byte| *byte == b'\n').count();
-            let last = laid.proof + u64::try_from(breaks).unwrap_or(u64::MAX - laid.proof);
-            laid.lines.push((laid.proof, last, hash.clone()));
-            laid.proof = last + 1;
+            let last = first + u64::try_from(breaks).unwrap_or(u64::MAX - first);
+            laid.lines.push((first, last, hash.clone()));
+            first = last + 1;
         }
-        if laid.lines.is_empty() {
-            return None;
-        }
-        // A count of the statements after the rule's name, for the rule
-        // to match: the source holds no line that reads as a proof.
-        let proof = format!("-- {PROOF_RULE} {:016x}\n", laid.lines.len());
-        laid.text.extend_from_slice(proof.as_bytes());
-        Some(laid)
+        (!laid.lines.is_empty()).then_some(laid)
     }
 }
 
@@ -136,20 +130,12 @@ impl Laid {
         self.lines.len()
     }
 
-    /// The statements a scan of the text flagged, by hash, given what it
-    /// found; None where the scan proves nothing of them. It proves
-    /// nothing where it didn't find the proof on the proof's line, since
-    /// it then read less than the text or counted its lines otherwise,
-    /// and where something it found lies over no statement.
+    /// The statements a scan that read the text flagged, by hash, given
+    /// what it found; None where the scan proves nothing of them, as it
+    /// does where something it found lies over no statement.
     pub fn said(&self, found: &[Found]) -> Option<BTreeSet<String>> {
-        let is_proof = |(rule, first, last): &Found| {
-            *rule == PROOF_RULE && *first == self.proof && *last == self.proof
-        };
-        if !found.iter().any(is_proof) {
-            return None;
-        }
         let mut flagged = BTreeSet::new();
-        for (_, first, last) in found.iter().filter(|finding| !is_proof(finding)) {
+        for (_, first, last) in found {
             let over: Vec<&String> = self
                 .lines
                 .iter()
@@ -184,11 +170,17 @@ impl Scanned {
         self.flagged.contains(&(blob.to_owned(), path.to_owned()))
     }
 
-    /// Take these for the records found flagged, as blob and backup path:
-    /// every one a run holds back, and no other, so one that changed or
-    /// was cleared is forgotten.
-    pub fn flag(&mut self, flagged: BTreeSet<(String, String)>) {
+    /// Whether no scan was proven to have read the record at this blob.
+    pub fn unread(&self, blob: &str, path: &str) -> bool {
+        self.unread.contains(&(blob.to_owned(), path.to_owned()))
+    }
+
+    /// Take these for the records found flagged and those no scan read:
+    /// every one a run holds back for the scan, and no other, so one that
+    /// changed or was cleared is forgotten.
+    pub fn hold(&mut self, flagged: Versions, unread: Versions) {
         self.flagged = flagged;
+        self.unread = unread;
     }
 
     /// A dump of these statements as a scan takes it.
@@ -232,15 +224,17 @@ impl Scanned {
         let Some(scanner) = scanner else {
             return Ok(());
         };
-        let flagged: Vec<Value> = self
-            .flagged
-            .iter()
-            .map(|(blob, path)| json!([blob, path]))
-            .collect();
+        let versions = |versions: &Versions| -> Vec<Value> {
+            versions
+                .iter()
+                .map(|(blob, path)| json!([blob, path]))
+                .collect()
+        };
         let written = json!({
             "schema": SCHEMA,
             "by": scanner,
-            "flagged": flagged,
+            "flagged": versions(&self.flagged),
+            "unread": versions(&self.unread),
             "statements": self.statements,
         })
         .to_string();
@@ -272,17 +266,18 @@ fn read_back(kept: &Value, scanner: &str) -> Option<Scanned> {
     if said("schema") != Some(SCHEMA) || said("by") != Some(scanner) {
         return None;
     }
-    let flagged = kept
-        .get("flagged")?
-        .as_array()?
-        .iter()
-        .map(|record| {
-            let [blob, path] = record.as_array()?.as_slice() else {
-                return None;
-            };
-            Some((blob.as_str()?.to_owned(), path.as_str()?.to_owned()))
-        })
-        .collect::<Option<_>>()?;
+    let versions = |key: &str| {
+        kept.get(key)?
+            .as_array()?
+            .iter()
+            .map(|record| {
+                let [blob, path] = record.as_array()?.as_slice() else {
+                    return None;
+                };
+                Some((blob.as_str()?.to_owned(), path.as_str()?.to_owned()))
+            })
+            .collect::<Option<Versions>>()
+    };
     let statements = kept
         .get("statements")?
         .as_object()?
@@ -290,7 +285,8 @@ fn read_back(kept: &Value, scanner: &str) -> Option<Scanned> {
         .map(|(hash, flagged)| Some((hash.clone(), flagged.as_bool()?)))
         .collect::<Option<_>>()?;
     Some(Scanned {
-        flagged,
+        flagged: versions("flagged")?,
+        unread: versions("unread")?,
         statements,
     })
 }
@@ -310,19 +306,11 @@ mod tests {
         BTreeSet::new()
     }
 
-    /// The text a scan would be given of a dump's unread statements, less
-    /// its last line, the proof.
+    /// The text a scan would be given of a dump's unread statements.
     fn unread(dump: &Dump) -> String {
-        let Some(laid) = dump.laid(&none()) else {
-            return String::new();
-        };
-        let text = String::from_utf8(laid.text).unwrap();
-        let (statements, proof) = text.trim_end().rsplit_once('\n').unwrap();
-        assert!(
-            proof.starts_with("-- quest-backup-read-this-far "),
-            "{proof}"
-        );
-        format!("{statements}\n")
+        dump.laid(&none())
+            .map(|laid| String::from_utf8(laid.text).unwrap())
+            .unwrap_or_default()
     }
 
     #[test]
@@ -347,11 +335,10 @@ mod tests {
         let dump = scanned.dump(&all);
         let laid = dump.laid(&none()).unwrap();
 
-        // Line 4 is the third statement, the second being two lines long,
-        // and line 6 the proof.
+        // Line 4 is the third statement, the second being two lines long.
         let flagged = laid
-            .said(&[("a-rule", 4, 4), (PROOF_RULE, 6, 6)])
-            .expect("a scan that found the proof proved nothing");
+            .said(&[("a-rule", 4, 4)])
+            .expect("a finding over a statement proved nothing");
         assert_eq!(flagged, BTreeSet::from([hash_of("three;")]));
         assert!(scanned.judge(&dump, &flagged), "a finding held nothing");
 
@@ -379,7 +366,7 @@ mod tests {
             .laid(&none())
             .unwrap();
 
-        let flagged = laid.said(&[(PROOF_RULE, 4, 4), ("a-rule", 1, 2)]);
+        let flagged = laid.said(&[("a-rule", 1, 2)]);
 
         assert_eq!(
             flagged,
@@ -388,36 +375,24 @@ mod tests {
     }
 
     #[test]
-    fn test_a_scan_that_did_not_find_the_proof_on_its_line_proves_nothing() {
+    fn test_a_finding_that_lies_over_no_statement_proves_nothing() {
         let scanned = Scanned::default();
         let laid = scanned
             .dump(&statements(&["one;", "two\nlines;"]))
             .laid(&none())
             .unwrap();
 
-        assert_eq!(laid.said(&[]), None, "a scan that found nothing at all");
-        assert_eq!(laid.said(&[("a-rule", 1, 1)]), None, "no proof found");
-        for astray in [(PROOF_RULE, 3, 3), (PROOF_RULE, 5, 5), (PROOF_RULE, 3, 4)] {
-            assert_eq!(laid.said(&[astray]), None, "the proof at {astray:?}");
+        assert_eq!(laid.said(&[]), Some(none()), "a scan that found nothing");
+        // The statements end on line 3: line 0 is a finding that names no
+        // line, or one in what the scan laid ahead of the text.
+        for astray in [("a-rule", 9, 9), ("a-rule", 4, 4), ("a-rule", 0, 0)] {
+            let said = laid.said(&[("a-rule", 1, 1), astray]);
+            assert_eq!(said, None, "{astray:?}");
         }
-        assert_eq!(laid.said(&[("a-rule", 4, 4)]), None, "another rule there");
-        assert_eq!(laid.said(&[(PROOF_RULE, 4, 4)]), Some(none()));
-    }
-
-    #[test]
-    fn test_a_finding_that_lies_over_no_statement_proves_nothing() {
-        let scanned = Scanned::default();
-        let laid = scanned
-            .dump(&statements(&["one;", "two;"]))
-            .laid(&none())
-            .unwrap();
-
-        for astray in [("a-rule", 9, 9), ("a-rule", 3, 3), (PROOF_RULE, 1, 1)] {
-            let said = laid.said(&[(PROOF_RULE, 3, 3), astray]);
-            let (_, first, last) = astray;
-            let over_a_statement = first <= 2 && last >= 1;
-            assert_eq!(said.is_some(), over_a_statement, "{astray:?}");
-        }
+        assert_eq!(
+            laid.said(&[("a-rule", 3, 9)]),
+            Some(BTreeSet::from([hash_of("two\nlines;")]))
+        );
     }
 
     #[test]
@@ -432,12 +407,11 @@ mod tests {
         assert_eq!(rest.statements(), 2);
         assert_eq!(
             String::from_utf8(rest.text.clone()).unwrap(),
-            format!("one;\nthree;\n-- quest-backup-read-this-far {:016x}\n", 2)
+            "one;\nthree;\n"
         );
-        // The third statement is now on the second line, the proof on the
-        // third.
+        // The third statement is now on the second line.
         assert_eq!(
-            rest.said(&[("a-rule", 2, 2), (PROOF_RULE, 3, 3)]),
+            rest.said(&[("a-rule", 2, 2)]),
             Some(BTreeSet::from([hash_of("three;")]))
         );
         let every = ["one;", "two\nlines;", "three;"].map(hash_of);
@@ -449,7 +423,11 @@ mod tests {
         let folder = Scratch::new().unwrap();
         let repository = Repository::new(folder.path(), &Tools::default());
         let mut scanned = Scanned::default();
-        scanned.flag([("1".repeat(40), "quests/a".to_owned())].into());
+        let blob = "1".repeat(40);
+        scanned.hold(
+            [(blob.clone(), "quests/a".to_owned())].into(),
+            [(blob.clone(), "quests/c".to_owned())].into(),
+        );
         let dump = scanned.dump(&statements(&["one;", "two;"]));
         scanned.judge(&dump, &BTreeSet::from([hash_of("two;")]));
 
@@ -457,9 +435,14 @@ mod tests {
 
         let kept = Scanned::kept_in(&repository, Some("one gitleaks"));
         assert_eq!(kept, scanned);
-        let blob = "1".repeat(40);
         assert!(kept.flagged(&blob, "quests/a"), "the flagged record");
         assert!(!kept.flagged(&blob, "quests/b"), "the blob at another path");
+        assert!(kept.unread(&blob, "quests/c"), "the unread record");
+        assert!(
+            !kept.unread(&blob, "quests/a"),
+            "a flagged record as unread"
+        );
+        assert!(!kept.flagged(&blob, "quests/c"), "an unread one as flagged");
         assert_eq!(
             Scanned::kept_in(&repository, Some("another")),
             Scanned::default()
@@ -472,7 +455,10 @@ mod tests {
         let folder = Scratch::new().unwrap();
         let repository = Repository::new(folder.path(), &Tools::default());
         let mut scanned = Scanned::default();
-        scanned.flag([("1".repeat(40), "quests/a".to_owned())].into());
+        scanned.hold(
+            [("1".repeat(40), "quests/a".to_owned())].into(),
+            Versions::new(),
+        );
 
         scanned.keep(&repository, None).unwrap();
 
@@ -484,7 +470,10 @@ mod tests {
         let folder = Scratch::new().unwrap();
         let repository = Repository::new(folder.path(), &Tools::default());
         let mut scanned = Scanned::default();
-        scanned.flag([("1".repeat(40), "quests/a".to_owned())].into());
+        scanned.hold(
+            [("1".repeat(40), "quests/a".to_owned())].into(),
+            Versions::new(),
+        );
         scanned.keep(&repository, Some("one gitleaks")).unwrap();
         let kept = fs::read_to_string(folder.join(SCANNED)).unwrap();
 

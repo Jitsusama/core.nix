@@ -43,6 +43,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/ask-sensor.ts": () => import("../../../scripts/ask-sensor.ts"),
 	"scripts/ask-session.ts": () => import("../../../scripts/ask-session.ts"),
 	"scripts/ask-words.ts": () => import("../../../scripts/ask-words.ts"),
+	"scripts/asks-of-cells.ts": () => import("../../../scripts/asks-of-cells.ts"),
 	"scripts/asks-of-realm.ts": () => import("../../../scripts/asks-of-realm.ts"),
 	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
@@ -95,6 +96,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/pi-branch-push-at-home.ts"),
 	"scripts/pi-commit-carry-at-home.ts": () =>
 		import("../../../scripts/pi-commit-carry-at-home.ts"),
+	"scripts/pi-carry-run.ts": () => import("../../../scripts/pi-carry-run.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
 	"scripts/pi-cloud-judge.ts": () =>
 		import("../../../scripts/pi-cloud-judge.ts"),

@@ -46,6 +46,26 @@ import { isRecord } from "../lib/internal/record.ts";
  * named here is written nowhere, whatever it holds.
  */
 const SHARED: Readonly<Record<string, readonly string[]>> = {
+	"asks-of-cells": [
+		// Its columns: a day's lines of the person's, those that ask a cell
+		// where it stands, what holds it or what it is for, the cells asked
+		// and the files of the record that could not be read; then each
+		// cell asked.
+		"kind",
+		"day",
+		"said",
+		"asking",
+		"status",
+		"stall",
+		"purpose",
+		"cells",
+		"passed-over",
+		"cell",
+		// A line said to a session with no hypha, and a cell under an
+		// address of other than six characters.
+		"no-hypha",
+		"another cell",
+	],
 	"asks-reached": [
 		// Its columns: a day's asks, those a cell could have settled, the
 		// person's lines saying he should not have been asked, and the asks

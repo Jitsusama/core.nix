@@ -8,3 +8,5 @@ What `../book_said.rs` keeps apart from itself:
   the machine they ended on; and the book itself as the node hands
   it to the links it keeps in its own process, which ask at no
   socket.
+- `started_on.rs`: the holds on other machines that the book names
+  a cell as beginning, as the node says them to the end of a link.

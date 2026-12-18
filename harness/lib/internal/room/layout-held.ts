@@ -18,6 +18,7 @@ interface HeldLayout {
 	readonly store: string;
 	readonly repositories: readonly (readonly string[])[];
 	readonly machines?: string;
+	readonly link?: readonly string[];
 }
 
 /** What a suite holds: its layout and the home folder read as it. */

@@ -136,23 +136,13 @@ let
   '';
 
   # A certificate authority the machine trusts, standing in for the real
-  # ones, and a certificate from it for Lantern's HTTPS pages.
-  certificates = pkgs.runCommand "stand-in-certificates" { nativeBuildInputs = [ pkgs.openssl ]; } ''
-    mkdir $out
-    cd $out
-    key="-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
-    openssl req -x509 $key -days 3650 -subj /CN=Stand-in -keyout authority.key -out authority.pem \
-      -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign
-    openssl req $key -subj /CN=api.lantern -keyout page.key -out page.csr
-    printf '%s\n' subjectAltName=DNS:api.lantern,DNS:secure-check.test \
-      extendedKeyUsage=serverAuth > page.ext
-    openssl x509 -req -in page.csr -CA authority.pem -CAkey authority.key -CAcreateserial \
-      -days 3650 -extfile page.ext -out page.pem
-    openssl req $key -subj /CN=radius.office.test -keyout radius.key -out radius.csr
-    printf '%s\n' subjectAltName=DNS:radius.office.test extendedKeyUsage=serverAuth > radius.ext
-    openssl x509 -req -in radius.csr -CA authority.pem -CAkey authority.key -CAcreateserial \
-      -days 3650 -extfile radius.ext -out radius.pem
-  '';
+  # ones, and the certificates from it for Lantern's HTTPS pages and the
+  # Office's server: files kept in the tree (tests/stand-ins/certificates),
+  # never made as the test builds, since the machine's trusted bundle holds
+  # the authority's text and the servers read its path, and two builders
+  # each making their own gave a machine a bundle from one and servers from
+  # the other.
+  certificates = ../../stand-ins/certificates;
 
   # The Office asks for an account, as a workplace's network does, and its
   # server proves itself with a certificate naming radius.office.test.
@@ -171,7 +161,7 @@ let
     ''}
     ca_cert=${certificates}/authority.pem
     server_cert=${certificates}/radius.pem
-    private_key=${certificates}/radius.key
+    private_key=${certificates}/radius-key.pem
   '';
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {

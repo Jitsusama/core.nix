@@ -19,6 +19,10 @@ import { citeListing } from "../../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../../lib/core/result/location.ts";
 import type { HeldTree, TreeBroker } from "../../../lib/core/work/broker.ts";
 import {
+	FolderStands,
+	folderStands,
+} from "../../../lib/core/work/folder-stands.ts";
+import {
 	blocksRepoint,
 	type WorkHistory,
 } from "../../../lib/core/work/history.ts";
@@ -59,6 +63,7 @@ import { sweepLockPath } from "../sweep.ts";
 import { useSigns } from "../use-signs.ts";
 import { BEGUN_IN_PROVIDER, begunInStays } from "./begun-in.ts";
 import { CLAIMED_PROVIDER, carriedThere } from "./held.ts";
+import { heldByAnotherRemoval, leftStanding } from "./release-stands.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
 /**
@@ -278,7 +283,14 @@ export async function releaseTree(
 	if (blocked) {
 		return refuse(`${GLYPH.refused} ${blocked}`);
 	}
-	const gone = await broker.release(found, signal ? { signal } : {});
+	const gone = await broker
+		.release(found, signal ? { signal } : {})
+		.catch((error: unknown) => {
+			if (error instanceof FolderStands) return error;
+			throw error;
+		});
+	// The folder is what says a tree went, never its provider's answer.
+	if (gone instanceof FolderStands) return leftStanding(found, gone);
 	if (gone.kind === "no-provider") {
 		// Said as a refusal because nothing happened. This used to
 		// report success, leaving a tree on disk, tracked by git, with
@@ -299,6 +311,9 @@ export async function releaseTree(
 			`${GLYPH.named} Released ${found.identity.key} for this session only: its record names ${gone.kept} other ${holders} not seen to have ended, so nothing was removed: its folder at ${displayPath(found.path)}, its record and its provider's entry for it, as git's worktree list, all stand. It is no longer held here.`,
 			{ ok: true, released: found.identity.key, kept: gone.kept },
 		);
+	}
+	if (gone.unasked && folderStands(found.path)) {
+		return heldByAnotherRemoval(found);
 	}
 	return say(`${GLYPH.named} Released ${found.identity.key}.`, {
 		ok: true,

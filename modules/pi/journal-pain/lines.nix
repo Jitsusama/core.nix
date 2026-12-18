@@ -119,10 +119,7 @@
     # Known wrong: one link that goes down and stays down says one line
     # and is never sore, so it is told to nobody. It is not counted at
     # its one line because every way is one pain here, which a first
-    # line would quiet for a week on a machine that dials fifty, and
-    # because the node counts the time a way was left undialled on
-    # purpose, so a machine stopped and started again can say the line
-    # at its first failed dial.
+    # line would quiet for a week on a machine that dials fifty.
     program = "mycelium";
     comm = "mycelium";
     unit = "mycelium";
@@ -164,5 +161,38 @@
     holds = [ "stood on no row of his list, of " ];
     kind = "failed";
     words = "An ask the agents daemon served stood on no row of the person's list";
+  }
+  {
+    # A bell that was held, as while a call was on, rang at a later
+    # raising of its ask, said by the shell once for each such raising
+    # with nothing after the words. Before this the standing watch
+    # alone heard a bell ring late. It is met, not counted, so five in
+    # a day are sore.
+    program = "bell";
+    comm = ".quickshell-wra";
+    unit = "quickshell";
+    slice = "session";
+    said = ../../quickshell/WantMoves.js;
+    logged = "  INFO qml: ";
+    opens = "sessions: own pain: ";
+    holds = [ "A held bell rang at a later raising" ];
+    kind = "failed";
+    words = "A held bell rang at a later raising";
+  }
+  {
+    # An ask whose sum had gone by the bell rang again because its
+    # session raised it under another want, said by the shell once for
+    # each such raising. It is a pain of its own beside the held bell,
+    # since its cause is a session's restart and not a hold.
+    program = "bell";
+    comm = ".quickshell-wra";
+    unit = "quickshell";
+    slice = "session";
+    said = ../../quickshell/WantMoves.js;
+    logged = "  INFO qml: ";
+    opens = "sessions: own pain: ";
+    holds = [ "An ask the person had heard rang again under another want" ];
+    kind = "failed";
+    words = "An ask the person had heard rang again under another want";
   }
 ]

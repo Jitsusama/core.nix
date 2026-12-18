@@ -12,12 +12,16 @@ use super::*;
 
 // Kept apart for this file's length: an act a worker this machine
 // dialled asks, an act refused, one whose machine declares how far
-// apart its runs are held, and one it declares for named hyphae.
+// apart its runs are held, one it declares for named hyphae, one it
+// declares as taking a word, and one it declares for a session the
+// person wrote to.
 mod dialled;
 mod handed;
 mod held_apart;
 mod hyphae;
 mod refused;
+mod takes_word;
+mod typed_within;
 
 /// Where `name` is found on the path, as the store holds it.
 pub(super) fn stored(name: &str) -> String {
@@ -630,6 +634,7 @@ fn act_as_a_run(name: &str, machine: &str) -> Run {
     let act = crate::wire::Act {
         name: name.to_owned(),
         on: machine.to_owned(),
+        with: None,
     };
     act.run()
 }
@@ -664,6 +669,7 @@ async fn an_act_crosses_a_link_as_its_name_and_its_machine_and_nothing_else_its_
     said.act = Some(Box::new(crate::wire::Acting {
         name: "says-so".to_owned(),
         asker: Some("T3RN22".to_owned()),
+        with: None,
     }));
     said.quest = Some("QEST-20261115-HARBOR".to_owned());
     said.asked_by = Some(By::Person);

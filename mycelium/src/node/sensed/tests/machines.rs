@@ -69,7 +69,7 @@ pub(super) fn asks_as(
     units: &[&str],
     after: u64,
 ) -> Reply {
-    shared.answer(Request::MachineSenses {
+    shared.answer(Request::MachineSenses(crate::wire::MachineSenses {
         machine: machine.to_owned(),
         source: source.to_owned(),
         units: units.iter().map(|unit| (*unit).to_owned()).collect(),
@@ -77,7 +77,7 @@ pub(super) fn asks_as(
         ask: 0,
         opened: 0,
         fences: BTreeMap::new(),
-    })
+    }))
 }
 
 /// The lines, the count and the units shut of what `shared` answers

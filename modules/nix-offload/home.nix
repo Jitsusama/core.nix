@@ -552,7 +552,7 @@ in
       description = ''
         The mycelium machine `nix-offload ask` has gate this machine's
         commits, for a machine with no way to the builders of its own, such
-        as a Mac. It needs nothing else here: the quest is shared and the
+        as a Mac. It needs nothing else here: the hypha is shared and the
         gate started through mycelium, and the machine named answers with
         its own nix-offload.
       '';
@@ -632,10 +632,62 @@ in
         and `nix-offload there --here-when-idle` builds nothing here. Only
         what a caller types still builds here, saying so: `there --here`, and
         cargo with `NIX_OFFLOAD_CARGO=here`, for a build that must touch this
-        machine's hardware. Null leaves the machine one that builds here what
+        machine's hardware, which ends saying the processor seconds it took
+        and leaves a line in the state folder's
+        `nix-offload/typed-here.jsonl`. Null leaves the machine one that builds here what
         no builder takes: on 18 December 2026 that was every agent's cargo on
         a machine whose lender had been taken away, 495 processor seconds in
         an hour beside the person's work. Never set beside `buildsItself`.
+      '';
+    };
+
+    holdsSessions = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            unless = lib.mkOption {
+              type = lib.types.listOf lib.types.path;
+              default = [ ];
+              example = [ "/run/kept-for-runs" ];
+              description = ''
+                Marks, each the path of a file whose being there says the
+                machine holds no session now, as whatever fills a machine with
+                sessions or keeps it for runs alone lays one: while any is there
+                the machine's runs are its own again. Name only paths the
+                sessions' account can't write, since a session that could lay one
+                would free the machine. None for a machine that always holds
+                sessions.
+              '';
+            };
+            says = lib.mkOption {
+              type = lib.types.strMatching "[^\n]*";
+              default = "";
+              example = "push its commit and ask the machines kept for runs";
+              description = ''
+                What a run turned away is told to do instead, which the machine
+                names since no code knows where else its runs go: a clause that
+                stands alone, said last. Empty tells it to push its commit and run
+                it on a machine that holds none.
+              '';
+            };
+          };
+        }
+      );
+      default = null;
+      example = { };
+      description = ''
+        Set on a machine that holds sessions, each at work for a person, as
+        one in the cloud does though nobody sits at it: where it builds for
+        itself (`buildsItself`), `nix-offload there --changed` then evaluates
+        nothing there, whatever the run asks, and ends as a run nothing took,
+        saying that the machine holds sessions and what `says`, until a
+        mark `unless` names is there; and
+        `changed-checks --here` evaluates nothing there either. A pass kept
+        for the commit is still said again. On a machine that sends its runs
+        away it changes nothing. Null leaves the machine one whose
+        changed-checks runs evaluate beside whatever it holds, four at once:
+        on 18 December 2026 two of them took a machine holding 74 sessions to
+        a load of 99.5, at 15.8 and 19.9 processors.
       '';
     };
 
@@ -698,6 +750,19 @@ in
         through = if cfg.sendsAway.through == null then null else toString cfg.sendsAway.through;
         inherit (cfg.sendsAway) says;
       };
+    })
+    # Platform-free and JSON, as `sends-away` is (offload/src/changed/sessions.rs
+    # reads it).
+    (lib.mkIf (cfg.holdsSessions != null) {
+      home.packages = [ offload ];
+      xdg.configFile."nix-offload/holds-sessions".text =
+        let
+          inherit (cfg.holdsSessions) unless says;
+        in
+        builtins.toJSON {
+          unless = map toString unless;
+          inherit says;
+        };
     })
     (lib.mkIf (cfg.lendsAtMost != null) {
       assertions = [

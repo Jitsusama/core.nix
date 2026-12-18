@@ -920,8 +920,8 @@ QtObject {
             Thread.workingSpent({ collected: 60, thread: askedClocks.thread },
                 workedClocks).collecting, 0);
         // Read once the room is left, so outside has the room or more and
-        // the chunks the room, or more under Qt's own limit, or, as here,
-        // less, their cap holding them nearer.
+        // the chunks what the last sweep left in use with the room and the
+        // slots kept free.
         const stoodAtAsk = { chunks: 300.4, collectsAt: 321.6, outside: 27.2,
             collectsOutsideAt: 59.2, collecting: false };
         check(failures, "a stall the collector ran in says where the heap stood at the ask",
@@ -944,34 +944,31 @@ QtObject {
             Collector.standingSaid(0.4, stoodAtAsk), "");
         check(failures, "nor does one with no standing read",
             Collector.standingSaid(30, null) + Collector.standingSaid(30, {}), "");
-        // Past the rooms, what the sweeps kept since set the collector.
-        const stoodPastRooms = Object.assign({}, stoodAtAsk,
-            { roomsCapAt: 310.2, collectsBy: "kept" });
-        check(failures, "a stall says where the rooms cap the chunks and what set the collector",
-            Collector.standingSaid(30, stoodPastRooms),
-            "; at the ask, chunks 300 of 322 MB (the rooms 310 MB, set by the rooms and what"
-            + " the sweeps kept since) and outside 27 of 59 MB");
-        check(failures, "Qt's own limit is said by its name",
-            Collector.limitSaid(Object.assign({}, stoodPastRooms, { collectsBy: "sweep" })),
-            " (the rooms 310 MB, set by Qt's own limit)");
-        check(failures, "as are the room and the rooms",
-            Collector.limitSaid(Object.assign({}, stoodPastRooms, { collectsBy: "room" }))
-            + Collector.limitSaid(Object.assign({}, stoodPastRooms, { collectsBy: "rooms" })),
-            " (the rooms 310 MB, set by the room past what they held)"
-            + " (the rooms 310 MB, set by the rooms)");
+        // The room is counted in what's made, so the chunks against their
+        // limit alone don't say how near a collection is: a miss collects
+        // only once the room is made too, and slots kept free start one
+        // before that (heap.h's leaveRoom and keepFree).
+        const stoodInRoom = Object.assign({}, stoodAtAsk,
+            { room: 32, made: 11.6, collectsEarlyIn: -1 });
+        check(failures, "a stall says how much of the room was made",
+            Collector.standingSaid(30, stoodInRoom),
+            "; at the ask, chunks 300 of 322 MB (12 of the 32 MB room made) and outside 27 of"
+            + " 59 MB");
+        check(failures, "and how much more starts a collection early, where slots are kept free",
+            Collector.limitSaid(Object.assign({}, stoodInRoom, { collectsEarlyIn: 9.4 })),
+            " (12 of the 32 MB room made, collecting early in 9 MB)");
+        check(failures, "one about to start early says so, not that none will",
+            Collector.limitSaid(Object.assign({}, stoodInRoom, { collectsEarlyIn: 0 })),
+            " (12 of the 32 MB room made, collecting early in 0 MB)");
         check(failures, "a heap with no room asked says so, not that it has none left",
-            Collector.limitSaid({ roomsCapAt: -1, collectsBy: "sweep" }),
-            " (no room asked, set by Qt's own limit)");
-        check(failures, "a limit it doesn't know is left unsaid, the cap kept",
-            Collector.limitSaid({ roomsCapAt: 310.2, collectsBy: "later" }),
-            " (the rooms 310 MB)");
-        check(failures, "as is a name every object has, not one of the limits",
-            Collector.limitSaid({ roomsCapAt: 310.2, collectsBy: "constructor" }),
-            " (the rooms 310 MB)");
-        check(failures, "and a cap that isn't a number says nothing",
-            Collector.limitSaid({ roomsCapAt: NaN, collectsBy: "kept" })
-            + Collector.limitSaid({ roomsCapAt: "310", collectsBy: "kept" })
-            + Collector.limitSaid(null), "");
+            Collector.limitSaid({ room: -1, made: 3, collectsEarlyIn: -1 }),
+            " (no room asked)");
+        check(failures, "a room with nothing said of what's made says none made",
+            Collector.limitSaid({ room: 32 }), " (0 of the 32 MB room made)");
+        check(failures, "and a room that isn't a number says nothing",
+            Collector.limitSaid({ room: NaN, made: 3 })
+            + Collector.limitSaid({ room: "32", made: 3 })
+            + Collector.limitSaid(stoodAtAsk) + Collector.limitSaid(null), "");
         check(failures, "a tick without a count keeps the last",
             Pacing.feltTicked(Pacing.feltBegun(0, { collected: 5 }), 16, pace).collected, 5);
         stallBegan(failures, stoodAtAsk);
@@ -1004,6 +1001,17 @@ QtObject {
             + " a collection under way");
         check(failures, "a stall begun at the ask says nothing over what the ask's reading says",
             said(30, kept([[true, near], [false, after]]).stall), "");
+        // The room is counted in what's made, so a stall begun with the
+        // chunks and outside where the ask left them, and more of the room
+        // made, isn't the ask's reading.
+        const asked = Object.assign({}, stoodAtAsk, { room: 32, made: 0, collectsEarlyIn: 30.2 });
+        const made = Object.assign({}, asked, { made: 28.3, collectsEarlyIn: 1.9 });
+        check(failures, "a stall says how much of the room was made as it began",
+            Collector.beganSaid(30, made, asked),
+            "; as the stall began, chunks 300 of 322 MB (28 of the 32 MB room made, collecting"
+            + " early in 2 MB) and outside 27 of 59 MB");
+        check(failures, "and nothing where as much was made as at the ask",
+            Collector.beganSaid(30, Object.assign({}, asked), asked), "");
         check(failures, "nor does a stall the collector didn't run in",
             said(0.4, one.stall), "");
         check(failures, "nor an opening that never stalled, or one with no reading",
@@ -1017,17 +1025,36 @@ QtObject {
     // none did once these came (2026-11-28).
     function idling(failures) {
         check(failures, "a launcher quiet 700 ms with chunks grown 8 MB collects",
-            Collector.idleCollectionDue(5700, 5000, 48, 40), true);
+            Collector.idleCollectionDue(5700, 5000, { chunks: 48 }, 40), true);
         check(failures, "one heard from in the last 700 ms waits, however far they've grown",
-            Collector.idleCollectionDue(5699, 5000, 90, 40), false);
+            Collector.idleCollectionDue(5699, 5000, { chunks: 90 }, 40), false);
         check(failures, "one quiet long since waits until its chunks have grown 8 MB",
-            Collector.idleCollectionDue(60000, 5000, 47.9, 40), false);
+            Collector.idleCollectionDue(60000, 5000, { chunks: 47.9 }, 40), false);
         check(failures, "and chunks gone down since the room was left never collect",
-            Collector.idleCollectionDue(60000, 5000, 30, 40), false);
+            Collector.idleCollectionDue(60000, 5000, { chunks: 30 }, 40), false);
+        // A heap keeping slots free starts a collection early, in whatever
+        // makes the megabyte that leaves too few, and an opening fills
+        // those slots before its chunks grow (heap.h's keepFree).
+        check(failures, "one quiet whose heap would collect early within 8 MB collects first",
+            Collector.idleCollectionDue(5700, 5000, { chunks: 40, collectsEarlyIn: 7.9 }, 40),
+            true);
+        check(failures, "as one about to does",
+            Collector.idleCollectionDue(5700, 5000, { chunks: 40, collectsEarlyIn: 0 }, 40),
+            true);
+        check(failures, "one with 8 MB or more to make before that waits for its chunks",
+            Collector.idleCollectionDue(60000, 5000, { chunks: 47.9, collectsEarlyIn: 8 }, 40),
+            false);
+        check(failures, "as does one whose heap starts none early",
+            Collector.idleCollectionDue(60000, 5000, { chunks: 47.9, collectsEarlyIn: -1 }, 40),
+            false);
+        check(failures, "and one heard from in the last 700 ms waits, however near it is",
+            Collector.idleCollectionDue(5699, 5000, { chunks: 40, collectsEarlyIn: 0 }, 40),
+            false);
         // The chord that opens it reaches niri, not the shell, so the last
         // key the shell heard may be minutes before the first typed after it.
         check(failures, "one shown in the last 700 ms waits, however long since the last key",
-            Collector.idleCollectionDue(60699, Collector.idleQuietFrom(5000, 60000), 90, 40),
+            Collector.idleCollectionDue(60699, Collector.idleQuietFrom(5000, 60000),
+                { chunks: 90 }, 40),
             false);
         check(failures, "as one heard from since it was shown waits from what it heard",
             Collector.idleQuietFrom(61000, 60000), 61000);
@@ -1041,13 +1068,15 @@ QtObject {
         check(failures, "and one a closing finished says so",
             Collector.idleCollectedSaid(Object.assign({}, cycle, { finishedBy: "its closing" }))
                 .endsWith(" or its showing, finished by its closing"), true);
-        check(failures, "the time shut says the collector's share of it and the chunks",
-            Collector.shutSaid({ at: 100000, collected: 812.4, chunks: 201.4 }, 2020000,
-                1044.3, 207.6),
+        check(failures, "the time shut says the collector's share of it, the chunks and"
+            + " what was made",
+            Collector.shutSaid({ at: 100000, collected: 812.4, chunks: 201.4, made: 5120.3 },
+                { at: 2020000, collected: 1044.3, chunks: 207.6, made: 5263.1 }),
             "launcher: shut 32 min, the collector 232 ms of it, chunks 201 MB at the"
-            + " closing and 208 at the ask");
+            + " closing and 208 at the ask, 143 MB made");
         check(failures, "and nothing is said before the first closing",
-            Collector.shutSaid(null, 2020000, 1044.3, 207.6), "");
+            Collector.shutSaid(null, { at: 2020000, collected: 1044.3, chunks: 207.6,
+                made: 5263.1 }), "");
         // A key pressed into one collected all at once waited all of it
         // before it was heard, and its share, counted from its hearing, was
         // none (#7457's council, 2026-11-28).

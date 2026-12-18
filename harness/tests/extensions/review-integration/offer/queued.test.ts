@@ -158,13 +158,10 @@ describe("a change sent to a queue", () => {
 		expect(queuedHere()).toEqual([]);
 	});
 
-	it("says the merge's own words of what undoes it, where it gave some", async () => {
+	it("says the merge's own words of what undoes it and what is known wrong, where it gave some", async () => {
 		const told = bus();
-		noteQueued(
-			change("7"),
-			{ person: "Nothing to try.", undo: "put the setting back" },
-			NOW,
-		);
+		const said = { undo: "put the setting back", wrong: "no machine ran it" };
+		noteQueued(change("7"), { person: "Nothing to try.", ...said }, NOW);
 
 		await settleQueued(
 			reading({
@@ -183,7 +180,7 @@ describe("a change sent to a queue", () => {
 		expect(told.said).toEqual([
 			{
 				event: SESSION_LANDED,
-				data: expect.objectContaining({ undo: "put the setting back" }),
+				data: expect.objectContaining(said),
 			},
 		]);
 	});
