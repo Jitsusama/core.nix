@@ -1,6 +1,6 @@
 //! Quests' words, as the launcher's vocabulary says them
 //! (modules/quickshell/launcher/words/launcher.json, the `quests` thing's
-//! `said`),
+//! `said`, and its `tells`, the sentences a row reads),
 //! read rather than written again here, so the summary says what the
 //! launcher would and a word changes in one place (Y2YBTS, 2026-11-11).
 
@@ -27,7 +27,8 @@ impl Words {
         let things = vocabulary["things"].as_array().into_iter().flatten();
         let said = things
             .filter(|thing| thing["id"] == THING)
-            .filter_map(|thing| thing["said"].as_object())
+            .flat_map(|thing| [&thing["said"], &thing["tells"]])
+            .filter_map(Value::as_object)
             .flatten()
             .filter_map(|(key, word)| Some((key.clone(), word.as_str()?.to_owned())))
             .collect();
@@ -103,10 +104,16 @@ mod tests {
     fn quests_words_come_from_the_vocabulary() {
         let words = Words::from_vocabulary(
             r#"{"things": [{"id": "agents", "said": {"open": "no"}},
-                {"id": "quests", "said": {"open": "{open} open", "nested": {"no": "no"}}}]}"#,
+                {"id": "quests", "said": {"open": "{open} open", "nested": {"no": "no"}},
+                 "tells": {"reads-now": "Now: {words}."}}]}"#,
         )
         .expect("the vocabulary reads");
         assert_eq!(words.fill("open", &[("open", "3")]), "3 open");
+        assert_eq!(
+            words.fill("reads-now", &[("words", "building")]),
+            "Now: building.",
+            "a sentence a row reads is a word of Quests' too"
+        );
         assert_eq!(
             words.fill("open", &[]),
             "{open} open",

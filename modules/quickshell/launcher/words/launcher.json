@@ -185,9 +185,6 @@
         "stands-waiting": "waiting {time}",
         "stands-waiting-undated": "waiting",
         "stands-parked": "parked",
-        "reads-waiting": "Waiting on: {words}",
-        "reads-now": "Now: {words}",
-        "reads-landed": "Landed: {words}",
         "unsearched": "open hyphae only: Hyphae isn't answering",
         "moved-landed": "landed: {words}",
         "moved-landed-more": "landed: {words}, and {more} more",
@@ -198,6 +195,11 @@
         "moved-taken": "taken on: {words}",
         "moved-taken-more": "taken on: {words}, and {more} more",
         "moved-next": "next due {time}"
+      },
+      "tells": {
+        "reads-waiting": "Waiting on: {words}.",
+        "reads-now": "Now: {words}.",
+        "reads-landed": "Landed: {words}."
       }
     },
     {

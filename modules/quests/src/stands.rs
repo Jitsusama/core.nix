@@ -122,10 +122,13 @@ impl Stands {
 
 /// A sentence's words with its stop, so the next reads apart from it.
 fn sentence(words: &str) -> String {
-    if words.ends_with(['.', '!', '?', '\u{2026}']) {
-        words.to_owned()
-    } else {
-        format!("{words}.")
+    const ENDS: [char; 4] = ['.', '!', '?', '\u{2026}'];
+    // A line that ends itself, filled into words that end with a stop.
+    let ended = words.strip_suffix('.').filter(|rest| rest.ends_with(ENDS));
+    match ended {
+        Some(ended) => ended.to_owned(),
+        None if words.ends_with(ENDS) => words.to_owned(),
+        None => format!("{words}."),
     }
 }
 
@@ -199,9 +202,9 @@ mod tests {
 
     fn words() -> Words {
         Words::of(&[
-            ("reads-waiting", "Waiting on: {words}"),
-            ("reads-now", "Now: {words}"),
-            ("reads-landed", "Landed: {words}"),
+            ("reads-waiting", "Waiting on: {words}."),
+            ("reads-now", "Now: {words}."),
+            ("reads-landed", "Landed: {words}."),
             ("stands-waiting", "waiting {time}"),
             ("stands-waiting-undated", "waiting"),
             ("stands-parked", "parked"),
