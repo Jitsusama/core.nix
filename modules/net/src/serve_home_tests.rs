@@ -8,7 +8,7 @@ use super::*;
 use daemon_serve::asks::Ask;
 
 use crate::homekit::thermostat::{self, Mode, Running, Sensor, Writes};
-use crate::model::{Role, ScreenApp, Thermostat};
+use crate::model::{Lock, Role, ScreenApp, Thermostat};
 
 const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
 
@@ -721,6 +721,76 @@ fn with_television(network: &mut Network, change: impl FnOnce(&mut Television)) 
 }
 
 /// The TV `id` as served now, where it's served.
+/// The made-up house's one lock, read a minute before the golden
+/// record's thermostat, its bolt `bolt`.
+fn front_door(bolt: &str) -> Lock {
+    Lock {
+        id: "mac:02:00:00:00:00:0a".to_owned(),
+        name: "Front Door".to_owned(),
+        answering: true,
+        read_at: Some(READ_AT - 60),
+        bolt: Some(bolt.to_owned()),
+        battery: Some("high".to_owned()),
+        mode: Some("normal".to_owned()),
+        muted: Some(false),
+        auto_lock_s: None,
+        reason: None,
+    }
+}
+
+/// The golden record with its front door locked.
+fn locked() -> Network {
+    Network {
+        locks: vec![front_door("locked")],
+        ..golden()
+    }
+}
+
+/// The bolt served now of the lock `id`, as its record tells it.
+fn bolt_now(served: &Served, id: &str) -> Option<Value> {
+    let key = format!("lock:{id}");
+    let records = served_now(served);
+    let record = records.iter().find(|record| record["key"] == key.as_str());
+    record.map(|record| record["bolt"].clone())
+}
+
+#[test]
+fn a_lock_as_its_act_left_it_is_served_at_once_by_the_id_the_house_knows() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&locked());
+    let id = "mac:02:00:00:00:00:0a";
+    let kept = Lock {
+        id: "mac:02:00:00:00:00:0A".to_owned(),
+        read_at: Some(READ_AT),
+        ..front_door("unlocked")
+    };
+    served.mended(id, Mend::Lock(Box::new(kept)));
+    assert_eq!(
+        bolt_now(&served, id),
+        Some(json!("unlocked")),
+        "the lock wasn't served as its act left it, by the id the house knows it by"
+    );
+    served.network(&locked());
+    assert_eq!(
+        bolt_now(&served, id),
+        Some(json!("locked")),
+        "a lock's act was held over a round, which reads its file anew"
+    );
+}
+
+#[test]
+fn a_lock_the_house_no_longer_holds_isnt_put_back() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let id = "mac:02:00:00:00:00:0a";
+    served.mended(id, Mend::Lock(Box::new(front_door("unlocked"))));
+    assert_eq!(
+        bolt_now(&served, id),
+        None,
+        "a lock the house doesn't hold was served"
+    );
+}
+
 fn television_now(served: &Served, id: &str) -> Option<Television> {
     served
         .house()
@@ -729,15 +799,18 @@ fn television_now(served: &Served, id: &str) -> Option<Television> {
 }
 
 /// The house page's made-up house (home-site/tests/house.json) holds its
-/// thermostat, its TV and its console away as net tells them: each read
-/// into net's own and told again is as written, so a field net doesn't
-/// serve, or says otherwise, fails here rather than on the page live.
+/// thermostat, its TV, its printer, its console away and its locks as net
+/// tells them: each read into net's own and told again is as written, so a
+/// field net doesn't serve, or says otherwise, fails here rather than on
+/// the page live.
 #[test]
 fn the_house_pages_made_up_devices_are_told_as_net_tells_them() {
     let page: Value = serde_json::from_str(include_str!("../home-site/tests/house.json"))
         .expect("the page's house reads");
     let mut blocks = 0;
-    for device in page["devices"].as_array().expect("its devices") {
+    let devices = page["devices"].as_array().expect("its devices");
+    let others = page["others"].as_array().expect("its printer and box");
+    for device in devices.iter().chain(others) {
         if let Some(said) = device.get("thermostat") {
             let parsed: crate::model::Thermostat =
                 serde_json::from_value(said.clone()).expect("net reads the thermostat");
@@ -750,8 +823,28 @@ fn the_house_pages_made_up_devices_are_told_as_net_tells_them() {
             assert_eq!(&json!(parsed), said, "net tells the TV otherwise");
             blocks += 1;
         }
+        if let Some(said) = device.get("printer") {
+            let parsed: crate::model::Printer =
+                serde_json::from_value(said.clone()).expect("net reads the printer");
+            assert_eq!(&json!(parsed), said, "net tells the printer otherwise");
+            blocks += 1;
+        }
     }
-    assert_eq!(blocks, 2, "the page's house holds a thermostat and a TV");
+    assert_eq!(
+        blocks, 3,
+        "the page's house holds a thermostat, a TV and a printer"
+    );
+    let locks = page["locks"].as_array().expect("its locks");
+    assert!(!locks.is_empty(), "the page's house holds no lock");
+    for written in locks {
+        let parsed: Lock = serde_json::from_value(written.clone()).expect("net reads the lock");
+        let key = written["key"].as_str().expect("its key");
+        assert_eq!(
+            &record("lock", key, &parsed),
+            written,
+            "net tells it otherwise"
+        );
+    }
     for written in page["away"].as_array().expect("its consoles away") {
         let parsed: crate::model::Offline =
             serde_json::from_value(written.clone()).expect("net reads the console away");
