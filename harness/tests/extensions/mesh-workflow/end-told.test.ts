@@ -253,6 +253,27 @@ describe("the first answer a session's own end gives", () => {
 		]);
 	});
 
+	it("counts no hold again that the close of its hypha counted first", async () => {
+		const asked: string[] = [];
+		const { own, seen } = cell({
+			reading: REWRITTEN,
+			title: "Calm Water",
+			whose: async () => ({ whose: "person", serves: false, held: "line" }),
+			counted: (line) => {
+				asked.push(line);
+				return true;
+			},
+		});
+
+		await ownEnd(own, {});
+
+		expect(asked).toEqual([
+			"Its cell SKIFF1 is held for an unanswered line of the person's: «Calm Water».",
+		]);
+		expect(seen.journal).toEqual([]);
+		expect(toldTheirs(dir, SESSION, QUEST)?.held).toBe("line");
+	});
+
 	it("holds a hypha split from a cell its node does not name, and counts it by its case", async () => {
 		const { own, seen } = cell({
 			reading: REWRITTEN,
