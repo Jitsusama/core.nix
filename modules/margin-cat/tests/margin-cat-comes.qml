@@ -336,6 +336,8 @@ QtObject {
             [14, 14, 8, 6, 0]);
         const ran = came.to.slice(air.length, air.length + 40).map(on => on.stands.puppy);
         const strides = ran.slice(1).map((on, nth) => ran[nth].x - on.x);
+        expect("TMP in", [strides.slice(0, 30).join(" "), ran.slice(0, 31).map(on =>
+            on.pose.replace(/^puppy(Posting|Bolting|Rushing|Bearing)/, "")).join(" ")], []);
         expect("he lands into his gallop with no drawing held, and eases along her top from "
             + "the pace he flew at: no frame a stop, none faster than the one before",
             [ran.some(on => on.pose.includes("Landing")), ran[0].x < 304, strides[0],
@@ -350,6 +352,12 @@ QtObject {
         const aloft = flown(went);
         const before = went.filter(on => on.beat === "goes").map(on => on.stands.puppy.x)
             .filter(x => x <= aloft[0].x);
+        const outs = went.filter(on => on.beat === "goes").map(on => on.stands.puppy);
+        const lift = outs.findIndex(on => aired.test(on.pose));
+        expect("TMP out", [outs.slice(Math.max(1, lift - 30), lift + 2).map((on, nth) =>
+            on.x - outs[Math.max(1, lift - 30) + nth - 1].x).join(" "),
+            outs.slice(Math.max(0, lift - 30), lift + 2).map(on => on.pose.replace(
+                /^puppy(Posting|Bolting|Rushing|Bearing)/, "")).join(" ")], []);
         expect("out is its mirror: at his bolt by her top's end, off it in a small rise, "
             + "then falling away to go out over the edge 100 pixels under her top's level, "
             + "42 frames from where his stride left him, never up to the screen's top",
