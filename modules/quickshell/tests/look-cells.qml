@@ -1267,6 +1267,39 @@ QtObject {
         expect("nor does one taking his words settle by being seen",
             LookStands.seenSettles(listed([seat("ROOM01", [said({ choices: [],
                 words: true })])]).waiting[0]), false);
+        // A page naming a place of the launcher's own stays a page of that place, as its
+        // session's want read (LookPlaces.js), so its row goes to the place inside the
+        // launcher: before, only a page on the web stayed one, so once its want was
+        // gone, as when its session started again, the look led to its session's window
+        // or, asking nothing, was no row at all (V668RG, 2026-12-18).
+        const placed = more => {
+            const split = listed([seat("ROOM01", [said(Object.assign({ kind: "page", asks: false,
+                choices: [], copy: undefined, target: "mycelium:footprint" }, more))])]);
+            return split.waiting.concat(split.reading).map(each => [each.kind, each.target,
+                each.place ?? null, LookPlaces.goesTo(each, LookStands.stood(each))]);
+        };
+        const links = ["mycelium:", "mycelium:health", "mycelium:footprint",
+            "mycelium:footprint/node", "mycelium:cell/TIDE01/page",
+            "mycelium:quest/QEST-20261218-ABCDEF", "mycelium:budget/claude.fable_5"];
+        expect("a page a presence says that names a place of the launcher's is a look of that "
+            + "place, its row going to it inside the launcher, each of the seven",
+            links.map(link => placed({ target: link })),
+            links.map(link => [["page", link, link.slice("mycelium:".length), true]]));
+        const toItsSession = [["terminal", "ROOM01", null, false]];
+        expect("never one of another kind, nor a place written any way but its plainest, nor "
+            + "a link that names no place a look may: each leads to its session as before",
+            [placed({ kind: "pr" }), placed({ kind: "diff" }), placed({ kind: "terminal" }),
+                placed({ target: "mycelium:footprint " }), placed({ target: " mycelium:health" }),
+                placed({ target: "mycelium:Health" }), placed({ target: "mycelium:cell/TIDE01" }),
+                placed({ target: "mycelium:sprout" })],
+            [toItsSession, toItsSession, toItsSession, toItsSession, toItsSession, toItsSession,
+                toItsSession, toItsSession]);
+        expect("nor does a file of the looks folder that says a place go inside by saying "
+            + "so: only a want's and a presence's do",
+            [LookPlaces.goesTo({ kind: "page", place: "health", target: "mycelium:health",
+                file: "h.json" }, LookStands.stood({ file: "h.json" })),
+                LookPlaces.goesTo({ kind: "terminal", place: "health", target: "ROOM01",
+                    file: "presence:ROOM01:p" }, true)], [false, false]);
         const led = target => listed([seat("ROOM01", [said({ kind: "page", target: target })])])
             .waiting.map(each => [each.kind, each.target]);
         expect("a page not on the web, or at an address that reads as another host than it "
