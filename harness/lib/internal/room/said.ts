@@ -1,8 +1,8 @@
 /**
  * A cloud machine's layout said on one line, for what reports a
  * machine's config: its root, the bare repository that marks it, how
- * many further folders of repositories it tells and the opening its
- * machines' names have. Untold, or unread for a reason, it says the
+ * many further folders of repositories it tells, the path its trees
+ * are reached by from a home and the opening its machines' names have. Untold, or unread for a reason, it says the
  * layout held before a config could tell one
  * (`layout-told-before.ts`), since that is what the machine then
  * goes by.
@@ -35,9 +35,17 @@ function named(machines: string | undefined): string {
 		: `a cloud machine known by a name that opens ${machines}`;
 }
 
+/** How a layout's trees are reached from a home, in words. */
+function reached(link: readonly string[] | undefined): string {
+	return link === undefined
+		? "its trees reached from no home"
+		: `its trees reached from a home by ~/${link.join("/")}`;
+}
+
 /** A layout in words. */
-function where({ root, store, repositories, machines }: RoomTold): string {
-	return `under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories, and ${named(machines)}`;
+function where(layout: RoomTold): string {
+	const { root, store, repositories, machines, link } = layout;
+	return `under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories, ${reached(link)}, and ${named(machines)}`;
 }
 
 /** Whether a link stands at `path`; no where nothing does or it can't be read. */

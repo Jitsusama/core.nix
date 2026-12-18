@@ -97,6 +97,18 @@ fn refused<'a>(
     ))
 }
 
+/// What refuses a sprout at the own socket of the node on `here`
+/// that asks a gift of the hypha it names: a gift is a worker
+/// machine's to make for a lane it begins beside it, on its own
+/// word, and this socket makes none, so it starts nothing where
+/// one was asked. It ends on the ask that starts here.
+pub(super) fn gives_none(here: &str) -> String {
+    format!(
+        "{here} gives no hypha on a sprout at its own socket, so nothing was started: ask \
+         again without `give`, and its session is told the hypha all the same"
+    )
+}
+
 /// The hypha the new pi that `command` opens is told to load, where
 /// it is a harness's held spawn and no sprout's own command, and
 /// the word is one a hypha's id is written as.
@@ -125,7 +137,7 @@ impl<S: Store> Shared<S> {
     /// within the hour. It is judged by the word alone, before who
     /// asks is read, so another asker's ask under the same word is
     /// left to the start too, which begins it.
-    fn name_held(&self, under: Option<&str>) -> bool {
+    pub(in crate::node) fn name_held(&self, under: Option<&str>) -> bool {
         let Some(said) = under else {
             return false;
         };

@@ -561,6 +561,27 @@ describe("the fence a quest's spawns declare", () => {
 		}
 	});
 
+	// The risk desk, 18 December: none said first, the hypha's fence
+	// after, and the none left listed lifted the fence the second start
+	// declared.
+	it("takes a none an earlier start left off its hypha once a start says none no more", async () => {
+		const { id, run } = await quest("Alpha");
+		succeeded(
+			await run({
+				action: "spawn-tab",
+				id,
+				fence: "none",
+				reason: "it drives the desktop",
+			}),
+		);
+		expect(begunAs(id)?.fence, "the first is listed none").toBe("none");
+		await run({ action: "need-add", fence: "fence" });
+
+		succeeded(await run({ action: "spawn-tab", id }));
+
+		expect(begunAs(id), "the none is taken off").toBeUndefined();
+	});
+
 	it("refuses none said with no why, starting nothing", async () => {
 		const { id, run } = await quest("Alpha");
 

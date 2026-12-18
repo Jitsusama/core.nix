@@ -8,7 +8,7 @@
 //! could not know: a start answered as begun may run a session, so
 //! its node starts none again on a guess. Only the node of the
 //! machine the arrival was asked of can say that no hold there names
-//! the session, none of it waits and none was ever present, so the
+//! the session, none of it waits and none was present since, so the
 //! machine it left asks that node over its link
 //! ([`super::Frame::Unbegun`]), and this end hands the ask to its own
 //! node, which answers from what it holds.

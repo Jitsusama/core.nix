@@ -3,8 +3,9 @@
  * for arriving to clone from, hardlinking its objects, rather than taking
  * every object from the origin again.
  *
- * World's trees on a Mac stand as `~/world/trees/<name>/src`, worktrees
- * of `~/world/git`, and a carried World tree cloned from Delta alone
+ * A heavy checkout's trees on a person's machine stand each as a
+ * folder's `src` beside one another, worktrees of one repository
+ * above them, and a carried tree of one cloned from its host alone
  * received nothing in forty minutes on 23 November while its sibling
  * trees already held nearly every object. So the twin is looked for beside where the
  * tree goes: among the folders in its parent, its grandparent and the

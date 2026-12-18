@@ -41,6 +41,22 @@ const HYPHA_VARIABLE = "QUEST_WORKFLOW_AUTOLOAD_ID";
 /** A session's or a hypha's id: a word that names one file and no folder. */
 const KEY = /^[A-Za-z0-9][A-Za-z0-9-]{5,63}$/;
 
+/**
+ * How long a hypha's listing speaks for a pi started to load it: the
+ * start it was written for stands within seconds, or within minutes
+ * where it waits its turn to begin. Past that it is another start's,
+ * left by a pi that never settled it, and says nothing of this one, so
+ * a none said once lifts no fence declared for a later start.
+ */
+const HYPHA_LISTING_MS = 15 * 60 * 1000;
+
+/**
+ * How far ahead of now a listing's time may read and still be this
+ * start's: what two clocks' drift comes to, and no more, since one dated
+ * far ahead would otherwise speak until that day.
+ */
+const AHEAD_MS = 60 * 1000;
+
 /** The most of a why that is kept, in characters. */
 const WHY_MOST = 400;
 
@@ -96,10 +112,20 @@ export function sayBegun(
 	renameSync(writing, path);
 }
 
-/** How the start `key` names was begun, or nothing where none is listed. */
+/** Take the listing `key` names off, where there is one. */
+export function unsayBegun(key: string, folder: string = begunFolder()): void {
+	if (KEY.test(key)) rmSync(join(folder, `${key}.json`), { force: true });
+}
+
+/**
+ * How the start `key` names was begun, or nothing where none is listed.
+ * Given `fresh`, a hypha's listing is read only where it was said
+ * within `HYPHA_LISTING_MS` before then.
+ */
 export function begunAs(
 	key: string | undefined,
 	folder: string = begunFolder(),
+	fresh?: Date,
 ): Begun | undefined {
 	if (!key || !KEY.test(key)) return undefined;
 	let read: unknown;
@@ -111,7 +137,15 @@ export function begunAs(
 	}
 	if (typeof read !== "object" || read === null) return undefined;
 	const said: Record<string, unknown> = { ...read };
-	const { fence, why, by } = said;
+	const { fence, why, by, at } = said;
+	const since =
+		fresh === undefined
+			? 0
+			: fresh.getTime() -
+				(typeof at === "string" ? Date.parse(at) : Number.NaN);
+	// One with no time it can be read by is as stale as an old one, and
+	// so is one dated ahead of now.
+	if (!(since <= HYPHA_LISTING_MS && since >= -AHEAD_MS)) return undefined;
 	const from = typeof by === "string" && by.trim() ? { by: by.trim() } : {};
 	if (fence === "default") return { fence, ...from };
 	return fence === "none" && typeof why === "string" && why.trim()
@@ -128,10 +162,11 @@ export function begunHere(
 	env: NodeJS.ProcessEnv = process.env,
 	argv: readonly string[] = process.argv,
 	folder: string = begunFolder(),
+	now: Date = new Date(),
 ): Begun | undefined {
 	return (
 		begunAs(startedSession(env, argv), folder) ??
-		begunAs(env[HYPHA_VARIABLE]?.trim(), folder)
+		begunAs(env[HYPHA_VARIABLE]?.trim(), folder, now)
 	);
 }
 
@@ -139,7 +174,8 @@ export function begunHere(
  * List `session` as the start listed under the hypha this pi was
  * started to load was, once it stands, and take that listing off, so
  * the next start on the hypha says its own. A session already listed
- * keeps its word. Answers whether it listed it.
+ * keeps its word, and a listing too old to be this start's is taken off
+ * unread. Answers whether it listed it.
  */
 export function settleBegun(
 	env: NodeJS.ProcessEnv,
@@ -148,12 +184,12 @@ export function settleBegun(
 	now: Date = new Date(),
 ): boolean {
 	const hypha = env[HYPHA_VARIABLE]?.trim();
-	const begun = begunAs(hypha, folder);
-	if (!hypha || begun === undefined || !KEY.test(session)) return false;
+	if (!hypha || !KEY.test(session)) return false;
+	const begun = begunAs(hypha, folder, now);
 	const listed = begunAs(session, folder) !== undefined;
-	if (!listed) sayBegun(session, begun, folder, now);
-	rmSync(join(folder, `${hypha}.json`), { force: true });
-	return !listed;
+	if (begun !== undefined && !listed) sayBegun(session, begun, folder, now);
+	unsayBegun(hypha, folder);
+	return begun !== undefined && !listed;
 }
 
 /**
@@ -161,19 +197,25 @@ export function settleBegun(
  * a starter whose work needs one of them says none. The package names
  * no place's hosts, so the work's own services are said by their role.
  * Every session sends it on every turn, in two tools' words: keep it
- * to the list.
+ * to the list. The last is the node's refusal and not the fence's: a
+ * machine's table of senses may open a change or a Slack channel to
+ * unfenced cells alone.
  */
 export const FENCED_AT_HOME =
-	"The agent fence on the person's own machine refuses: user manager units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), the node's verbs by sockets kept out, desktop and browser, home devices' sockets, secret asks.";
+	"The agent fence on the person's own machine refuses: user units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), node verbs by kept-out sockets, desktop, browser, home devices, secret asks, senses on changes and Slack.";
 
 /**
  * What a refusal ends on in a session begun fenced by default: who
- * started it, and how that cell begins it again with none.
+ * started it, and how that cell begins it again with none. It says
+ * what that doesn't bring back too: the node keeps the strictest fence
+ * it ever saw a session in and judges a sense by it, so what it
+ * refuses a fenced session stays refused to this one, whose commands
+ * alone run free; a fresh session with none is the way to those.
  */
 export function wayBack(begun: Begun | undefined): string | undefined {
 	if (begun?.fence !== "default") return undefined;
 	const starter = begun.by
 		? `its starter, ${begun.by}, by address (mesh_send, intent question)`
 		: "the cell that started it, by address (mesh_send, intent question)";
-	return `pi: this session was begun in the agent fence by default, as each fresh session an agent starts on the person's own machine is. Where its work can't be done inside the fence, ask ${starter} to begin it again with none: \`hypha inoculate\` with this hypha's id, fence none and the reason. That keeps this session and its log, and it runs with no fence from its next start.`;
+	return `pi: this session was begun in the agent fence by default, as each fresh session an agent starts on the person's own machine is. Where its work can't be done inside the fence, ask ${starter} to begin it again with none: \`hypha inoculate\` with this hypha's id, fence none and the reason. That keeps this session and its log, and its commands run with no fence from its next start. What this machine's node refuses a session it has once seen fenced, as senses on a change or a Slack channel, stays refused to this session: for those, ask for a fresh session with none in its place.`;
 }

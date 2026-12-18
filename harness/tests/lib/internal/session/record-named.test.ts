@@ -23,7 +23,7 @@ import {
 } from "../../../../lib/internal/session/record-named.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
-import { until } from "../../../support/until.ts";
+import { quietFor, until } from "../../../support/until.ts";
 
 const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
 const CARRIES_ON = ["pi", "--session", SESSION];
@@ -58,9 +58,17 @@ function onWorker(env: NodeJS.ProcessEnv = {}): HeldPi {
  * A namer whose node's hold was started with `first`, and what it
  * heard; its launcher's words are read from `saysAt` where one is
  * given. Its node says the hold's own session only once `heard.own`
- * is set, as a node from before that word never does.
+ * is set, as a node from before that word never does. A start made
+ * again comes back as itself unless `astray` says otherwise.
  */
-function namerOf(first: readonly string[], refuses?: string, saysAt?: string) {
+function namerOf(
+	first: readonly string[],
+	refuses?: string,
+	saysAt?: string,
+	astray: (
+		pi: HeldPi,
+	) => string | undefined | Promise<string | undefined> = () => undefined,
+) {
 	const heard = {
 		named: [] as (readonly string[])[],
 		unnamed: [] as Unnamed[],
@@ -71,7 +79,7 @@ function namerOf(first: readonly string[], refuses?: string, saysAt?: string) {
 	};
 	const namer = recordNamer({
 		say: (unnamed) => heard.unnamed.push(unnamed),
-		astray: () => undefined,
+		astray,
 		...(saysAt === undefined ? {} : { saysAt }),
 		now: () => heard.at,
 		held: async () => {
@@ -248,6 +256,144 @@ describe("a pi on a worker machine", () => {
 		expect(heard.unnamed.map((one) => one.why)).toEqual([
 			"its node wouldn't name it: no fence said",
 		]);
+	});
+
+	it("waits at its start for no answer on whether it would stray, and names once one came", async () => {
+		let answer: (why: string | undefined) => void = () => {};
+		const { namer, heard } = namerOf(
+			CARRIES_ON,
+			undefined,
+			undefined,
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+
+		namer.runs(onWorker());
+		const before = { held: heard.held, named: heard.named.length };
+		answer(undefined);
+		await until("it is named", () => heard.named.length === 1);
+
+		expect(before).toEqual({ held: 0, named: 0 });
+		expect(heard.unnamed).toEqual([]);
+	});
+
+	it.each([
+		["it would stray", "its record lies where no start reads it"],
+		["it would not", undefined],
+	])(
+		"neither names nor refuses a session it left while it was asked whether that one would stray, answered that %s",
+		async (_what, stale) => {
+			const answers: ((why: string | undefined) => void)[] = [];
+			const { namer, heard } = namerOf(
+				CARRIES_ON,
+				undefined,
+				undefined,
+				() =>
+					new Promise((resolve) => {
+						answers.push(resolve);
+					}),
+			);
+			const next = join(dir, "2026-12-16_next.jsonl");
+			writeFileSync(next, "{}\n");
+			heard.own = "next";
+
+			namer.runs(onWorker());
+			namer.runs({ ...onWorker(), session: "next", sessionFile: next });
+			answers[0]?.(stale);
+			await until(
+				"it is asked of the one it runs now",
+				() => answers.length > 1,
+			);
+			answers[1]?.(undefined);
+			await until("it is named", () => heard.named.length === 1);
+
+			expect(heard.named).toEqual([
+				["pi", "--session", "next", "--model", "kestrel/large"],
+			]);
+			expect(heard.unnamed).toEqual([]);
+			expect(heard.held).toBe(1);
+		},
+	);
+
+	it("names nothing where its runtime ended while its node was asked what its hold starts with", async () => {
+		let answer: (command: readonly string[]) => void = () => {};
+		const named: (readonly string[])[] = [];
+		let asked = 0;
+		const namer = recordNamer({
+			say: () => {},
+			astray: () => undefined,
+			held: () =>
+				new Promise((resolve) => {
+					asked += 1;
+					answer = (command) => resolve({ ok: true, command });
+				}),
+			name: async (_socket, command) => {
+				named.push(command);
+				return { ok: true, held: "h1" };
+			},
+		});
+
+		namer.runs(onWorker());
+		await until("its node is asked", () => asked === 1);
+		namer.left();
+		answer(CARRIES_ON);
+		await quietFor(20);
+
+		expect(named).toEqual([]);
+	});
+
+	it("names nothing by an ask that waited behind the one its runtime's end let go", async () => {
+		let answer: (why: string | undefined) => void = () => {};
+		const { namer, heard } = namerOf(
+			CARRIES_ON,
+			undefined,
+			undefined,
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+
+		namer.runs(onWorker());
+		// A run's end while the first is still asked waits behind it.
+		namer.ended();
+		namer.left();
+		answer(undefined);
+		await quietFor(20);
+		answer(undefined);
+		await quietFor(20);
+
+		expect({ named: heard.named, held: heard.held }).toEqual({
+			named: [],
+			held: 0,
+		});
+	});
+
+	it("names nothing of an ask its runtime's end let go, and is asked again at its next run's end where it stayed", async () => {
+		let answer: (why: string | undefined) => void = () => {};
+		const { namer, heard } = namerOf(
+			CARRIES_ON,
+			undefined,
+			undefined,
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+
+		namer.runs(onWorker());
+		namer.left();
+		answer(undefined);
+		await quietFor(20);
+		const letGo = { named: [...heard.named], held: heard.held };
+		namer.ended();
+		answer(undefined);
+		await until("it is named", () => heard.named.length === 1);
+
+		expect(letGo).toEqual({ named: [], held: 0 });
+		expect(heard.unnamed).toEqual([]);
 	});
 
 	it("takes its naming back as it goes on to a conversation with no record", async () => {

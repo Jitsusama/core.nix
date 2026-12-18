@@ -4,8 +4,10 @@
  * A session's own strict command is given a network namespace by
  * bubblewrap laid around landrun (`strict-network.test.ts`). pi-fence's
  * strict run already lays a root with bubblewrap, so that root is the
- * one given the namespace, and its Landlock is told of no network and
- * of no worker socket, as the session's is.
+ * one given the namespace, which holds a loopback and nothing else.
+ * Its Landlock lets TCP through inside it, so the run serves and dials
+ * itself, and is told of no worker socket and no name lookups' socket,
+ * as the session's is: each leads out of the namespace.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -86,11 +88,16 @@ describe("pi-fence's strict run and the network", () => {
 		expect(root).not.toContain("--unshare-net");
 	});
 
-	it("gives its root a network of its own where the grants close it, and tells Landlock of none", () => {
+	it("gives its root a network of its own where the grants close it, and lets TCP through inside it", () => {
 		const { text, root } = run(CLOSED);
 
 		expect(root).toContain("--unshare-net");
-		expect(text).not.toContain("--unrestricted-network");
+		expect(text).toContain("--unrestricted-network");
+	});
+
+	it("is let through to name lookups' socket only where the network is open", () => {
+		expect(run(OPEN).text).toContain("/run/nscd/socket");
+		expect(run(CLOSED).text).not.toContain("/run/nscd");
 	});
 
 	it("is let through to the worker socket where the network is open", () => {

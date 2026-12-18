@@ -42,7 +42,7 @@ function cell(closed: string[]): OwnEnding {
 		open: undefined,
 		web: [],
 		mayBeTheirs: async () => undefined,
-		showsNoAsk: async () => false,
+		whose: async () => ({ whose: "person", serves: false }),
 		dir,
 		now: () => NOW,
 		messagesSince: () => [],

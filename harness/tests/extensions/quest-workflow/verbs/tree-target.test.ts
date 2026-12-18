@@ -65,7 +65,7 @@ interface Recorder {
 	expanded: Array<{ path: string; zone: string }>;
 }
 
-/** A provider that touches no disk and records what it was asked. */
+/** A provider that records what it was asked, and takes a tree's folder. */
 function recordingProvider(): Recorder {
 	const seen: Recorder = { pruned: [], expanded: [] };
 	const provider: TreeProvider & {
@@ -77,6 +77,7 @@ function recordingProvider(): Recorder {
 		create: async () => ({ path: "", providerId: "recording" }),
 		release: async ({ path }) => {
 			seen.pruned.push(path);
+			rmSync(path, { recursive: true, force: true });
 		},
 		expand: async (input) => {
 			seen.expanded.push(input);
@@ -264,7 +265,7 @@ async function questRecordedOn(
 	return state;
 }
 
-/** A provider that does `releasing` with each release it is asked for. */
+/** A provider that does `releasing` with each release, then takes the folder. */
 function releasingProvider(
 	releasing: (input: ReleaseTreeInput) => void,
 ): ReleaseTreeInput[] {
@@ -277,6 +278,7 @@ function releasingProvider(
 		release: async (input) => {
 			asked.push(input);
 			releasing(input);
+			rmSync(input.path, { recursive: true, force: true });
 		},
 	});
 	return asked;

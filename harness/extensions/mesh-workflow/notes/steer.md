@@ -65,6 +65,9 @@ before it reads the words alone. Once the first look at a
 start's inboxes has ended, that is said on the bus too, for
 whoever waited on it.
 
+Words can ask no turn at all:
+[Words That Ask No Turn](#words-that-ask-no-turn).
+
 A steer that also carries an `id` (letters, digits, `.`, `-`
 and `_`, at most 64) opens a talk: what became of it goes, one
 JSON line per change with its `at`, into
@@ -251,6 +254,62 @@ leaves away mode on: the session marks the stop as from outside its
 window (`stoppingFromOutside` in `lib/internal/away/state.ts`), so
 it is not taken for the person pressing Escape.
 
+## Words That Ask No Turn
+
+A steer of words with no act that says `"no_turn": true` only tells
+its session something, as the launcher telling it that the person
+put its ask off. A talk for that is a wake, and its cost, on a cell
+at rest, and nobody waits on an answer. So such words are handed over
+with no turn of their own, idle or in a run, paused or not, and the
+session's next model call reads them, as it reads a mesh fyi
+([`peer/no-turn.ts`](../peer/no-turn.ts)).
+
+- **Whose they are**: the machine's, whomever the file claims. A
+  file signed by the person or by nobody is read as the machine's,
+  and one a cell signed stays that cell's. They come under the
+  harness's header, which says they ask no turn, so they are no line
+  the person typed: the node is not asked to vouch them, nothing is
+  said on the bus as the person's talk, no pause of theirs lifts, no
+  move is called off, no absence of theirs ends and no close is held
+  for them as a line unanswered. Saying it only takes away, so it is
+  believed of any writer.
+- **Only as true, only on words**: any other value says nothing and
+  the words are a talk. Beside an act the field says nothing and the
+  act is taken as it was. Beside `"now": true` the words still ask no
+  turn.
+- **Kept until read**: handed over, they are a message of the
+  harness's in the session's log (`mesh-word`), so a session that
+  starts again before any call has read them still holds them.
+- **Heard, once**: the first call's answer that ends without an
+  error or a stop has read every such word written before it. Each
+  gets one `mesh-word-heard` entry in the log, with the steer's
+  `file` and the `id` it gave, so what a session was told is counted
+  from its own side, whichever start of it read the words. A steer
+  that gave an `id` has its talk say `delivered` as it is taken and
+  `heard` then; no reply is owed, so none is said, and `heard` is
+  that talk's last word.
+- **A parked session sleeps on**: no running session's look and no
+  holder in this package wakes it for such words
+  ([`lib/mesh/parked.ts`](../../../lib/mesh/parked.ts)). They wait in
+  its inbox and are handed over at the start something else brings.
+
+Known and kept:
+
+- A harness from before the field reads the words alone, as a talk:
+  they start a turn there, and wake a parked session.
+- A node passes on only the fields it knows. One from before
+  `no_turn` drops it without a word, so through such a node the words
+  ask a turn as any steer's do, and its own holder wakes a parked
+  session for them.
+- What a parking session tells a holder outside this package of its
+  steers says nothing of these words, so keeping such a session
+  asleep for them is that holder's own reading of the file.
+- Words handed into a run are held by pi until that turn's results
+  are in, so a process killed inside that turn loses them.
+- A session that takes nothing, as one being carried, is handed
+  none: its log is leaving. A talk the steer opened says `failed`
+  with why.
+
 ## Whose a Steer Is
 
 A steer's file says whom it claims, never who wrote it: anything
@@ -378,3 +437,53 @@ file bears is believed for this one word, since saying it only takes
 away. Known and kept: a steer read by its name whose file names no
 surface reads as his own line, a page's among them where the words
 reached the inbox unmarked.
+
+## An Answer Kept Before It Was Handed On
+
+The person can answer an ask while its session can't be reached: its
+node is off, or it is parked. The machine's daemon keeps the answer
+and hands it on once the session can take it, and the steer's `at` is
+that handing. So a kept answer read as a line typed the second it
+arrived, and one kept for hours would be acted on as fresh. It is
+their word of the second they gave it, for what the ask showed them
+then ([`lib/mesh/steer-kept.ts`](../../../lib/mesh/steer-kept.ts)).
+
+Only the daemon's kept handing lays the word,
+`"kept": {"given", "since", "hash"}`, on a steer that claims the
+person: `given` is the second the answer was given, as an ISO time;
+`since` the `since` of the ask their row showed; `hash` the daemon's
+sum of what that ask said, which the harness reads past. `since` and
+`hash` are left out where the keep has none. A steer with no `kept`,
+or whose `given` reads as no time, reads as it did before the word,
+and so does one that reached its session no more than ten seconds
+after it was given: that is a steer handed at once, give or take two
+machines' clocks.
+
+Past that, their frame says so after who asks: that they gave the
+answer at that second, how long before it reached the session and at
+which second it did, the ask it answered by when that ask began, and
+that it is their word of that second and no line typed now, to weigh
+as any yes of that age. Both seconds are in the line the session's
+log keeps. The frame still opens as it did, so whatever reads whose a
+line is reads it as theirs: a page's where a page said it, a
+program's where it opens with the harness's header.
+
+The daemon judges whether an ask changed, by its sum, and hands on no
+answer to one that did. So where the `since` the steer names is not
+the one in its `want`'s id, the ask was said again in the same words,
+as a session that started again says it: the frame says that as a
+fact, with both seconds, and that it is still their answer. The
+harness makes no sum and refuses nothing for a moved `since`.
+
+A pick reaches its ask alone, with no line of theirs to frame. Where
+an ask took a kept answer so, a panel's or a gate's pick or an answer
+to a look, the session is handed a message of the harness's with no
+turn of its own, which says the same seconds and to stop where what
+the answer acts on has moved since
+([`peer/steer-kept-told.ts`](../peer/steer-kept-told.ts)). Known and
+kept: it follows the ask's result and is not that result, so what a
+gate held has run by the time it is read. A node from before the word
+drops it from the steers it relays, and the frame then stays as it
+was. Nothing else of a steer moves: its `at`, the order it is taken
+in, what its talk and the bus say of it, and every row, count and
+bell are as they were.

@@ -128,7 +128,10 @@ fn is_steer(path: &Path) -> bool {
 
 impl Wakes {
     /// Whether the steer `body` wakes the program. One that isn't a JSON
-    /// object, as the mesh sets aside, doesn't.
+    /// object, as the mesh sets aside, doesn't. Nor do words that ask
+    /// no turn ([`crate::steer::ask_no_turn`]), whatever the rule says
+    /// of words: a rule has no word for them, and they lie in the inbox
+    /// until something else wakes the program.
     fn wake(&self, body: &[u8]) -> bool {
         let Ok(serde_json::Value::Object(steer)) = serde_json::from_slice(body) else {
             return false;
@@ -138,7 +141,7 @@ impl Wakes {
             .and_then(serde_json::Value::as_str)
             .map_or("", str::trim);
         match steer.get("act").and_then(serde_json::Value::as_str) {
-            None => self.talk && !text.is_empty(),
+            None => self.talk && !text.is_empty() && !crate::steer::ask_no_turn(&steer),
             Some("resume") if !text.is_empty() => self.resume_with_words,
             Some(act) => self.acts.iter().any(|one| one == act),
         }
@@ -291,6 +294,44 @@ mod tests {
         ] {
             assert_eq!(rule.wake(steer.as_bytes()), wakes, "{steer}");
         }
+    }
+
+    #[test]
+    fn words_that_ask_no_turn_wake_no_parked_program_whatever_its_rule_says() {
+        let written: Wakes = serde_json::from_str(RULE).expect("the rule reads");
+        let said = Steers::said_for(Vec::new()).wakes;
+        for (rule, whose) in [(&written, "a parking pi's"), (&said, "a node's")] {
+            for (steer, wakes) in [
+                (r#"{"text":"the build is green","no_turn":true}"#, false),
+                (r#"{"text":"stop that","now":true,"no_turn":true}"#, false),
+                (r#"{"text":"the build is green"}"#, true),
+                (r#"{"text":"the build is green","no_turn":false}"#, true),
+                (r#"{"text":"the build is green","no_turn":"true"}"#, true),
+                (r#"{"text":"the build is green","no_turn":1}"#, true),
+                (r#"{"act":"close","no_turn":true}"#, true),
+                (r#"{"act":"resume","text":"carry on","no_turn":true}"#, true),
+                (r#"{"act":"pause","no_turn":true}"#, false),
+            ] {
+                assert_eq!(
+                    rule.wake(steer.as_bytes()),
+                    wakes,
+                    "whether {steer} wakes by {whose} rule"
+                );
+            }
+        }
+        let dir = tempfile::tempdir().expect("a folder");
+        let steers = steers(&[dir.path()]);
+        lands(
+            dir.path(),
+            "1-a.json",
+            r#"{"text":"the build is green","no_turn":true}"#,
+        );
+        assert!(
+            !steers.waiting(),
+            "words that ask no turn lie in the inbox and wake nothing"
+        );
+        lands(dir.path(), "2-b.json", r#"{"text":"are you there?"}"#);
+        assert!(steers.waiting(), "plain words beside them wake it");
     }
 
     #[test]

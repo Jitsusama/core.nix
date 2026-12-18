@@ -60,7 +60,7 @@ fn persons_words() -> Value {
 /// What `skiff` answers as it is asked to tell `steer` to `address`,
 /// the ask saying `surface` asks it where it says one: the answer
 /// whole, as the line a client reads.
-async fn answered_telling(
+pub(super) async fn answered_telling(
     skiff: &Shared<Memory>,
     address: &str,
     surface: Option<&str>,

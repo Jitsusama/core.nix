@@ -35,6 +35,14 @@ use std::time::Duration;
 /// stop until a person acts.
 pub const NEEDS_HOLD: &str = "switching would change";
 
+/// Where a refusal's words turn from what is so to what whoever asked
+/// does next, so what the follower tells on a desktop stops there
+/// (`crate::tell`): a notice has nowhere to do it, and the log keeps the
+/// refusal whole. A wait for a hold's first, any other's second, which
+/// every refusal of a system built elsewhere that says how to ask holds;
+/// the cases under tests/ give each to a notice as the daemon said it.
+pub const THEN_DOES: [&str; 2] = [", which waits for a hold", "; ask "];
+
 /// How a refusal of a system built elsewhere for the system or the ask
 /// itself opens (its key, its machine, its commits, what the ask names),
 /// rather than for being busy, a pause, a hold, a held change or a system
@@ -411,7 +419,9 @@ fn switch_built(
     };
     let (Some(system), Some(own)) = (at.get(SYSTEM), at.get(OWN)) else {
         return not_taken(format!(
-            "an ask naming a {SYSTEM} names main's own commit it was built at too, as {OWN}"
+            "the ask names a {SYSTEM} without main's own commit it was built at{}naming \
+             that too, as {OWN}",
+            THEN_DOES[1]
         ));
     };
     let held_for = match at.get(HELD_FOR).map(|word| word.parse::<u64>()) {
@@ -419,7 +429,9 @@ fn switch_built(
         Some(Ok(seconds)) => Duration::from_secs(seconds),
         Some(Err(_)) => {
             return not_taken(format!(
-                "an ask naming {HELD_FOR} names whole seconds the system was held for"
+                "the ask's {HELD_FOR} isn't a count of seconds{}naming whole seconds the \
+                 system was held for",
+                THEN_DOES[1]
             ));
         }
     };
@@ -428,8 +440,9 @@ fn switch_built(
         .find(|name| *name != SYSTEM && *name != OWN && *name != HELD_FOR)
     {
         return not_taken(format!(
-            "an ask naming a {SYSTEM} names no other input, as {name}: what a system built \
-             elsewhere was built with isn't judged, so nothing else is taken from the ask"
+            "what a system built elsewhere was built with isn't judged, so nothing else is \
+             taken from its ask{}so that it names no other input, as {name}",
+            THEN_DOES[1]
         ));
     }
     let system = std::path::Path::new(system);
@@ -447,13 +460,17 @@ fn switch_built(
     }
     if system::waits_on_its_boot_check(config, system) {
         return not_taken(format!(
-            "{} changes what boots, whose check reads main's flake, so it's built here; \
-             ask without a {SYSTEM}",
-            system.display()
+            "{} changes what boots, whose check reads main's flake, so it's built here{}\
+             without a {SYSTEM}",
+            system.display(),
+            THEN_DOES[1]
         ));
     }
     if let Some(why) = held(config, system, granted) {
-        let why = format!("{why}; ask again with the grant, naming the {SYSTEM} again");
+        let why = format!(
+            "{why}{}again with the grant, naming the {SYSTEM} again",
+            THEN_DOES[1]
+        );
         return Line::Refused { commit: last, why };
     }
     let said = match judge_built(config, system, own, &floor, tell) {
@@ -1311,9 +1328,9 @@ fn held(config: &Config, built: &std::path::Path, granted: bool) -> Option<Strin
         return None;
     }
     Some(format!(
-        "{NEEDS_HOLD} {}, which waits for a hold: once the machine's work is held, make {} \
-         and ask again",
+        "{NEEDS_HOLD} {}{}: once the machine's work is held, make {} and ask again",
         changes.join(", "),
+        THEN_DOES[0],
         holds.given.display()
     ))
 }

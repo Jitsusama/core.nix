@@ -697,6 +697,7 @@ mod resting;
 mod retaken;
 mod rolled;
 mod source;
+mod staying;
 #[cfg(test)]
 mod tests;
 mod tied;

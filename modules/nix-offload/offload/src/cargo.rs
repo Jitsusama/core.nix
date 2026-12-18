@@ -238,10 +238,18 @@ pub fn cargo(arguments: &[String], lenders: [&Path; 2]) -> Result<(), Failure> {
     };
     let what = subcommand(words).map_or("", |(_, subcommand)| subcommand);
     if env::var_os("NIX_OFFLOAD_CARGO").is_some_and(|value| value == "here") {
-        if let Some(said) = said_here(words) {
-            eprintln!("nix-offload: {said}");
-        }
-        return Err(as_asked(real, words));
+        let Some(said) = said_here(words) else {
+            return Err(as_asked(real, words));
+        };
+        eprintln!("nix-offload: {said}");
+        // What it took is counted only where the machine sends its
+        // builds away, the one place a build typed for here is a way
+        // round (`cargo/typed.rs`).
+        return if crate::sends_away().is_some() {
+            typed::cargo(real, words, what)
+        } else {
+            Err(as_asked(real, words))
+        };
     }
     if let Some(away) = crate::sends_away() {
         return handed::cargo(real, words, &away, lenders);
@@ -537,6 +545,7 @@ fn committed(folder: &Path, scratch: &Path) -> bool {
 }
 
 mod handed;
+mod typed;
 
 #[cfg(test)]
 mod tests;

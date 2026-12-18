@@ -1,10 +1,13 @@
-//! The node's answer to a request a flow may refuse, which
-//! `../wire.rs` keeps apart from itself for its length.
+//! The node's answer to one request, and to a request a flow may
+//! refuse, which `../wire.rs` keeps apart from itself for its length.
 
 use serde::{Deserialize, Serialize};
 
-use super::{Reply, Response};
+use super::Response;
 use crate::flow::Refusal;
+
+/// The node's answer to one request.
+pub type Reply = Result<Response, String>;
 
 /// The node's answer to a request that may be refused by a flow: a
 /// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells

@@ -50,13 +50,16 @@ const within = (path: string, folder: string) =>
 // pi reads the commands a push runs from its folder in the config home,
 // git outside the fence its settings from its own, and nix the plugins
 // it loads from its own, so a command that could write any of them runs
-// as the person later.
+// as the person later. And the machine's declaration lies in the node's
+// folder there, which says how a session an agent starts is fenced
+// (18 December): a command that could write it would say it for the
+// machine.
 describe("finding what the fence keeps of the config home", () => {
 	let base: string;
 	let home: string;
-	/** pi's folder, git's and nix's in `whole`. */
+	/** pi's folder, git's, nix's and the node's in `whole`. */
 	const each = (whole: string) =>
-		["pi", "git", "nix"].map((name) => join(whole, name));
+		["pi", "git", "nix", "mycelium"].map((name) => join(whole, name));
 	beforeAll(() => {
 		base = realpathSync(mkdtempSync(join(tmpdir(), "ch-")));
 		home = join(base, "home");
@@ -64,7 +67,7 @@ describe("finding what the fence keeps of the config home", () => {
 	});
 	afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-	it("is pi's folder, git's and nix's in the folder XDG_CONFIG_HOME names, made where missing", () => {
+	it("is pi's folder, git's, nix's and the node's in the folder XDG_CONFIG_HOME names, made where missing", () => {
 		const named = join(base, "elsewhere", "settings");
 		expect(existsSync(named), "the folder was there already").toBe(false);
 		expect(keptConfigHome(home, RUNTIME, { XDG_CONFIG_HOME: named })).toEqual(
@@ -93,6 +96,7 @@ describe("finding what the fence keeps of the config home", () => {
 		symlinkSync(real, join(whole, "pi"));
 		symlinkSync(real, join(whole, "git"));
 		symlinkSync(real, join(whole, "nix"));
+		symlinkSync(real, join(whole, "mycelium"));
 		expect(keptConfigHome(home, RUNTIME, { XDG_CONFIG_HOME: whole })).toEqual([
 			real,
 		]);
@@ -135,6 +139,7 @@ describe("finding what the fence keeps of the config home", () => {
 		symlinkSync(dirname(runtime), join(whole, "git"));
 		expect(keptConfigHome(home, runtime, { XDG_CONFIG_HOME: whole })).toEqual([
 			join(whole, "nix"),
+			join(whole, "mycelium"),
 		]);
 	});
 

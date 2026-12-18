@@ -178,6 +178,8 @@ LANDINGS = [
         "ref": "core.nix#2138",
         "what": CLOSING,
         "person": TRY,
+        # Said as one to try: a landing that says no kind asks nothing.
+        "noticeKind": "interest",
     },
 ]
 # The three lines the paused session pins above its input, as the harness says them into its
@@ -5280,6 +5282,11 @@ def unreached_answers_laid() -> None:
     UNREACHED.write_text(json.dumps({"answers": entries}))
 
 
+def unreached_kept() -> list[Json]:
+    """Give the answers that reached nobody as the daemon's file keeps them now."""
+    return cast("list[Json]", json.loads(UNREACHED.read_text())["answers"])
+
+
 def in_to_read_holding(shell: Shell, title: str) -> None:
     """Open the launcher in To Read, under Might Interest You, once it holds the row `title`."""
     in_interest(shell)
@@ -8263,6 +8270,8 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
         "ref": "core.nix#6051",
         "what": "A Step Keeps Its Landing",
         "person": f"{trying} It stays.",
+        # Said as one to try: said after the daemon started, one of no kind asks nothing.
+        "noticeKind": "interest",
     }
     lay("TRYSTP", "Trying Quest", {"state": "listening", "busy": False, "landings": [landing]})
     try:
@@ -9157,6 +9166,37 @@ def turned_back(inbox: Path, steer: Json, why: str) -> None:
     said.write_text(json.dumps({"stage": "failed", "why": why, "at": at}) + "\n")
 
 
+def turned_back_is_read_and_cleared(shell: Shell, address: str, title: str, chose: str) -> None:
+    """Read the answer `address` turned back, its ask gone, as a row to read, and clear it.
+
+    The daemon keeps it as an answer that reached nobody, by the sentence a turning back is
+    said in and no word of its kind. Its row, by the ask's `title`, says what he `chose`,
+    which the daemon was told as the node took the answer, and his Return clears it there.
+    """
+    ours = [one for one in unreached_kept() if one["address"] == address]
+    whys = [(one.get("answerRefused"), one.get("answerRefusedBy")) for one in ours]
+    assert whys == [("its session turned the answer back", None)], (
+        f"the daemon keeps his answer turned back as {ours}"
+    )
+    in_to_read_holding(shell, title)
+    row = rested_on_unreached(shell, title, "it reached nobody", "Why It Reached Nobody")
+    side = str(row["side"]).replace("\xa0", " ")
+    assert side == f"you answered {chose} \u00b7 it reached nobody", (
+        f"his answer turned back says {side!r} at its side"
+    )
+    assert row["verb"] == "clear", f"Return on his answer turned back says {row['verb']!r}"
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: all(
+            one["gone"]
+            for name, one in zip(shown["rows"], shown["things"], strict=False)
+            if name == title
+        )
+    )
+    kept = [one["address"] for one in unreached_kept()]
+    assert address not in kept, f"the daemon still keeps {kept} once his was cleared"
+
+
 def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_be(
     shell: Shell,
 ) -> None:
@@ -9173,7 +9213,8 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
     order, a session reading his answer after it stopped asking, and the daemon said
     nothing of it unless the node's word of the talk and of the session reached it in one
     waking, which no case can arrange: it keeps the talk of an ask that left and reads
-    it after (modules/agents/src/wants/kept/turned/parted.rs).
+    it after (modules/agents/src/wants/kept/turned/parted.rs). No ask is left to bear that
+    one, so it is a row to read that says what he chose, and his Return clears it.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
@@ -9228,6 +9269,9 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
             "agents: TURNER turned back an answer of the person's to an ask it asks no more: "
             "20 letters of why"
         )
+        # No ask is left to bear that, so it stands to read as one that reached nobody.
+        shell.close_launcher()
+        turned_back_is_read_and_cleared(shell, "TURNER", "Turning Quest", "Right")
     finally:
         (PRESENCE / "turner.json").unlink(missing_ok=True)
         # Each steer and receipt too, as the cases above take theirs back.
@@ -9280,6 +9324,11 @@ def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
 
     Said in place is the rows where they stood and the cursor on its row. The seam's pace is
     a second and a round trip; the case gives it five, on a builder shared with other checks.
+
+    What's found is waited for as it was laid, roomy: a cell laid anew under a name the case
+    before filled is found as that case left it until its new record is heard. On a builder
+    at load it was found reading the 84% of the case before, and the case failed on what it
+    had not yet done (core#15027's road, 18 December).
     """
     today = datetime.now().astimezone().date().isoformat()
     roomy = {**FULL, "day": today, "context": {"used": 100000, "limit": 1000000}}
@@ -9298,6 +9347,7 @@ def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
             lambda shown: (
                 shown["typed"] == "ebbing"
                 and sorted(shown["rows"]) == ["Ebbing Quest", "Ebbing Tide"]
+                and not fills(shown)
             )
         )
         shell.down_to("Ebbing Tide")

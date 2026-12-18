@@ -44,7 +44,11 @@
 # name and sum are signed here, and neither the keeper nor a restore
 # takes a copy whose signature or sum is wrong. What the keeper says it
 # holds is set against this machine's own list at every ask, so a copy
-# changed or gone there fails `check` here.
+# changed or gone there fails `check` here. A machine that lost that
+# list, as one installed anew on another drive, counts none of what the
+# keeper holds, and those are then the only copies there are: it makes
+# none, so the keeper removes none, and `check` fails until the copies
+# are restored from or set aside by hand.
 #
 # serve ends 0 when it answered, 1 when something is wrong and 64 when
 # asked in words it doesn't take; check ends 1 while something is wrong.
@@ -315,6 +319,18 @@ check_kept() {
   rm -f "${state}/wrong-kept"
 }
 
+# Stops where the keeper holds copies and this machine counts none: its
+# list was lost, and a copy made now would have the keeper remove the
+# only ones that hold what was here before.
+check_lost() {
+  local held
+  held=$(grep -c '^have ' "${work}/holds" || true)
+  if [[ ! -s ${kept} ]] && ((held > 0)); then
+    wrong lost "${keeper} holds ${held} copies and this machine counts none of them: its list was lost, as on a machine installed anew, and those are the only copies of what was here before. Nothing is made, so nothing there is removed, until they are restored from or set aside there by hand"
+  fi
+  rm -f "${state}/wrong-lost"
+}
+
 owed() {
   local now newest_at full_name full_at kind name why
   # What the keeper says it holds, no more of it than a list is long, and
@@ -325,6 +341,7 @@ owed() {
     exit 64
   fi
   count_pending
+  check_lost
   check_kept
   now=$(date +%s)
   echo "${now}" >"${state}/asked"

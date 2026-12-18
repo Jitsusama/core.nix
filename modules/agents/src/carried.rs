@@ -27,6 +27,24 @@
 //! mycelium's closest that day were 52 s apart.
 //! Where any of it can't be told, nothing is held back, as before.
 //!
+//! The harness is a folder of core's now, `harness/`, installed from the
+//! last of main's first parents to move it, so a merge of core's that
+//! moved that folder runs in his sessions only once the install holds
+//! it, whatever the system's core is: on 18 December a switch raised two
+//! commands into To Try that no session on the laptop had (VV0WMB,
+//! 4b0fd8ea). A landing of core's so waits for whichever of the two its
+//! merge moved files of, the harness's folder, anything else, or both,
+//! as git says the merge's files past its first parent. The install's
+//! merges are read in core's clone, not in its mirror, so an install cut
+//! from another history holds none of them. Where the install or the
+//! files can't be read, a merge the system holds is not let through on
+//! that alone (DM2UB0, c98b3c51): it is `untold`, held back and counted,
+//! and weighed again at the next read. So is every landing of core's
+//! while the clone doesn't hold the core the system followed, as just
+//! after a switch that ran ahead of a fetch. Only a machine that can't
+//! say which core its system runs, or keeps no clone of core's to read
+//! it in, still holds nothing of core's back.
+//!
 //! When each of core's merges reached the machine is told by the
 //! switches the integration record lists, a line a switch with when and
 //! the core it ran (`{"at", "revs": {"core"}}`), in the order they ran:
@@ -80,6 +98,49 @@ pub struct Carried {
     /// When the arrival that brought each merge happened, in ms, by its
     /// repository's name and its number, where that's told.
     since: HashMap<&'static str, HashMap<u64, i64>>,
+    /// Whether the system's merges are unread only for now: it says
+    /// which core it followed and keeps a clone of core's, which doesn't
+    /// hold that core yet.
+    unfetched: bool,
+    /// Core's merges the harness installed holds, where that harness is
+    /// cut from core's history, as it is since the harness became a
+    /// folder of core's.
+    installed: Option<HashSet<u64>>,
+    /// What each of core's merges moved, by its number, where read.
+    moved: HashMap<u64, Moved>,
+}
+
+/// How a landing of core's stands with what runs here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stands {
+    /// Whatever its merge moved runs.
+    Carried,
+    /// Something its merge moved doesn't run yet, or nothing holds it.
+    Waits,
+    /// The system or the install holds it, but whether that is all its
+    /// merge moved can't be read.
+    Untold,
+}
+
+/// What a landing of core's is held off To Try for, where that isn't
+/// only the system's switch: such a one rose with the switch before
+/// the daemon weighed the install, so its rising is a return
+/// (`back_to_try.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lacks {
+    /// The system carries its merge, and the harness installed doesn't
+    /// hold what that moved of the harness.
+    Install,
+    /// Whether it is carried can't be read.
+    Reading,
+}
+
+/// What one of core's merges moved past its first parent: files under
+/// the harness's folder, and files anywhere else.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct Moved {
+    harness: bool,
+    rest: bool,
 }
 
 /// Where what runs is said: update-to-main's last answer, the core the
@@ -127,13 +188,24 @@ impl Carried {
             ),
             _ => (None, None),
         };
-        let harness = said.harness.and_then(|folder| {
+        let install = said.harness.and_then(|folder| {
             let commit = installed(&fs::read_link(folder.join("current")).ok()?)?;
-            let mirror = folder.join("mirror.git");
-            at_commit(&MERGES, &mirror, &commit, || {
-                first_parents(through, &mirror, &commit)
+            Some((folder.join("mirror.git"), commit))
+        });
+        let harness = install.as_ref().and_then(|(mirror, commit)| {
+            at_commit(&MERGES, mirror, commit, || {
+                first_parents(through, mirror, commit)
             })
         });
+        let install = install.as_ref().map(|(_, commit)| commit.as_str());
+        let (installed, moved) = match (said.clone, &running) {
+            (Some(clone), Some(core)) => of_cores(through, clone, core, install),
+            _ => (None, HashMap::new()),
+        };
+        let cloned = said
+            .clone
+            .is_some_and(|clone| clone.join("objects").is_dir());
+        let unfetched = core.is_none() && running.is_some() && cloned;
         let mut since = HashMap::new();
         if let (Some(clone), Some(switches)) = (said.clone, said.switches) {
             // A stray byte costs its line, never the record.
@@ -148,24 +220,74 @@ impl Carried {
             harness,
             mycelium,
             since,
+            unfetched,
+            installed,
+            moved,
+        }
+    }
+
+    /// How core's merge `number` stands here. With the system's merges
+    /// unread it is untold where the clone is only behind (`unfetched`),
+    /// and else carried, nothing of core's being held back, as before.
+    /// With them read, one that
+    /// neither the system nor the install holds waits; one both hold is
+    /// carried; and one that only one of them holds goes by what its
+    /// merge moved: carried where that one holds all of it, waiting
+    /// where the other is known to lack some, and untold where its
+    /// files, or the install its files need, can't be read.
+    fn stands(&self, number: u64) -> Stands {
+        let Some(core) = &self.core else {
+            return if self.unfetched {
+                Stands::Untold
+            } else {
+                Stands::Carried
+            };
+        };
+        let in_core = core.contains(&number);
+        let in_harness = self.installed.as_ref().map(|held| held.contains(&number));
+        if in_core && in_harness == Some(true) {
+            return Stands::Carried;
+        }
+        if !in_core && in_harness != Some(true) {
+            return Stands::Waits;
+        }
+        let Some(moved) = self.moved.get(&number) else {
+            return Stands::Untold;
+        };
+        // One of the two holds it: whether that is enough, and whether
+        // the other is known to lack it. The system alone is enough for
+        // a merge that moved nothing of the harness's, and the install
+        // alone for one that moved the harness's files and no others.
+        let (enough, other_lacks) = if in_core {
+            (!moved.harness, in_harness.is_some())
+        } else {
+            (moved.harness && !moved.rest, true)
+        };
+        match (enough, other_lacks) {
+            (true, _) => Stands::Carried,
+            (false, true) => Stands::Waits,
+            (false, false) => Stands::Untold,
         }
     }
 
     /// When the switch that brought landing `one` happened, in ms: one of
     /// core's the machine is known to carry, where that's told. With what
     /// runs unknown, a merge a switch back took away would keep its date.
-    /// Only core's are dated.
+    /// Only core's are dated, and one the install carried ahead of the
+    /// system says no date, since the install's swaps aren't told.
     pub fn since(&self, one: &Value) -> Option<i64> {
         let (name, number) = numbered(one);
         let number = number?;
         let at = self.since.get(name)?.get(&number).copied()?;
-        self.core.as_ref()?.contains(&number).then_some(at)
+        let carried = self.core.as_ref()?.contains(&number);
+        (carried && self.stands(number) == Stands::Carried).then_some(at)
     }
 
-    /// Whether landing `one` is on the running system: one of core's or
-    /// the harness's once its merge is carried, one of mycelium's once its
-    /// pin is surely past it, and any other, or any where that can't be
-    /// told, as it lands.
+    /// Whether landing `one` is on the running system: one of core's once
+    /// whatever its merge moved runs (`stands`), one of the harness's own
+    /// repository once its install holds its merge, one of mycelium's once
+    /// its pin is surely past it, and any other as it lands. One of the
+    /// harness's or mycelium's that can't be told is let through.
     pub fn carries(&self, one: &Value) -> bool {
         let (name, number) = numbered(one);
         let holds = |merged: &Option<HashSet<u64>>| match (merged, number) {
@@ -173,7 +295,7 @@ impl Carried {
             _ => true,
         };
         match name {
-            "core.nix" => holds(&self.core),
+            "core.nix" => number.is_none_or(|number| self.stands(number) == Stands::Carried),
             "agentic-harness.pi" => holds(&self.harness),
             "mycelium" => match (self.mycelium, clock::ms_of(&one["at"]), number) {
                 (Some(pin), Some(at), Some(_)) => at - RECORDED_WITHIN <= pin,
@@ -183,11 +305,67 @@ impl Carried {
         }
     }
 
-    /// One carrying exactly `merged` of core's, for a test.
+    /// Whether landing `one` is held back only because what would say
+    /// it is carried can't be read.
+    pub fn untold(&self, one: &Value) -> bool {
+        let (name, number) = numbered(one);
+        name == "core.nix" && number.is_some_and(|number| self.stands(number) == Stands::Untold)
+    }
+
+    /// Whether anything is told of the system's core: that it is read,
+    /// or that its clone is only behind. Where nothing is, as on a
+    /// machine that follows none or where what says it can't be read,
+    /// nothing of core's is held back.
+    pub fn says_core(&self) -> bool {
+        self.core.is_some() || self.unfetched
+    }
+
+    /// What landing `one` is held off To Try for, where it is held and
+    /// not only waiting for the system's switch.
+    pub fn lacks(&self, one: &Value) -> Option<Lacks> {
+        let (name, number) = numbered(one);
+        let number = number.filter(|_| name == "core.nix")?;
+        let in_core = || {
+            self.core
+                .as_ref()
+                .is_some_and(|core| core.contains(&number))
+        };
+        match self.stands(number) {
+            Stands::Untold => Some(Lacks::Reading),
+            Stands::Waits if in_core() => Some(Lacks::Install),
+            Stands::Waits | Stands::Carried => None,
+        }
+    }
+
+    /// One whose system and harness both carry exactly `merged` of
+    /// core's, for a test.
     #[cfg(test)]
     pub fn of(merged: &[u64]) -> Self {
         Self {
             core: Some(merged.iter().copied().collect()),
+            installed: Some(merged.iter().copied().collect()),
+            ..Self::default()
+        }
+    }
+
+    /// One whose system carries exactly `merged` of core's, those among
+    /// `harness` having moved the harness alone, and which tells no
+    /// harness installed, for a test.
+    #[cfg(test)]
+    pub fn uninstalled(merged: &[u64], harness: &[u64]) -> Self {
+        let moved = |number: &u64| {
+            let harness = harness.contains(number);
+            (
+                *number,
+                Moved {
+                    harness,
+                    rest: !harness,
+                },
+            )
+        };
+        Self {
+            core: Some(merged.iter().copied().collect()),
+            moved: merged.iter().map(moved).collect(),
             ..Self::default()
         }
     }
@@ -198,6 +376,7 @@ impl Carried {
     pub fn arrived(number: u64, at: i64) -> Self {
         Self {
             core: Some(HashSet::from([number])),
+            installed: Some(HashSet::from([number])),
             since: HashMap::from([("core.nix", HashMap::from([(number, at)]))]),
             ..Self::default()
         }
@@ -234,6 +413,96 @@ static MERGES: AtCommit<HashSet<u64>> = OnceLock::new();
 
 /// When the mycelium each of core's commits pins was made, as last read.
 static PINS: AtCommit<i64> = OnceLock::new();
+
+/// The merges of core's the harness installed holds, as last read in
+/// core's clone: apart from `MERGES`, which keeps one commit a folder,
+/// and the clone's there is the system's.
+static INSTALLED: AtCommit<HashSet<u64>> = OnceLock::new();
+
+/// What the merges up to the system's core moved, and what those past
+/// it up to the install's commit did, as last read in core's clone.
+static MOVED: AtCommit<HashMap<u64, Moved>> = OnceLock::new();
+static MOVED_AHEAD: AtCommit<HashMap<u64, Moved>> = OnceLock::new();
+
+/// How many of the latest first parents are asked what they moved, so a
+/// read stays bounded: 2,500 of main's reached back 2.7 days on 18
+/// December and took git 0.28 s, and a landing waits in To Try one day.
+/// An older merge's files go unread, and it is untold where they matter.
+const MOVES_READ: &str = "2000";
+
+/// The harness's folder in core's tree.
+const HARNESS: &str = "harness/";
+
+/// Of core's merges, read in its clone at `folder`: those the harness
+/// installed at `install` holds, none where that commit isn't core's or
+/// isn't fetched yet, and what each of the latest up to the system's
+/// `core`, and each past it up to the install, moved.
+fn of_cores(
+    through: &Path,
+    folder: &Path,
+    core: &str,
+    install: Option<&str>,
+) -> (Option<HashSet<u64>>, HashMap<u64, Moved>) {
+    let installed = install.and_then(|commit| {
+        at_commit(&INSTALLED, folder, commit, || {
+            first_parents(through, folder, commit)
+        })
+    });
+    let read = |kept, span: &str| {
+        at_commit(kept, folder, span, || moves(through, folder, span)).unwrap_or_default()
+    };
+    let mut moved = read(&MOVED, core);
+    // Only where the install is read, so its commit is surely core's.
+    if let Some(commit) = install.filter(|commit| installed.is_some() && *commit != core) {
+        moved.extend(read(&MOVED_AHEAD, &format!("{core}..{commit}")));
+    }
+    (installed, moved)
+}
+
+/// What each merge among the latest first parents of `span`, a commit
+/// or a range, moved past its first parent in the history at `folder`,
+/// where git says them, read by way of `through` (`git`).
+fn moves(through: &Path, folder: &Path, span: &str) -> Option<HashMap<u64, Moved>> {
+    let log = git(
+        through,
+        folder,
+        &[
+            "log",
+            "--first-parent",
+            "--diff-merges=first-parent",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            "--format=%x01%s",
+            "-n",
+            MOVES_READ,
+            span,
+        ],
+    );
+    log.map(|log| moved(&log))
+}
+
+/// What each merge in `log` moved, by its number: `log` as git writes
+/// it for `moves`, each commit opening on a byte of 1, then its subject
+/// and the names of the files it moved, a byte of 0 after each, the
+/// first name after a line break. A file is the harness's by its path
+/// under the harness's folder, so a folder only named like it isn't.
+fn moved(log: &str) -> HashMap<u64, Moved> {
+    let one = |commit: &str| {
+        let mut said = commit.split('\0');
+        let number = merged(said.next()?).into_iter().next()?;
+        let mut moved = Moved::default();
+        for name in said.map(|name| name.trim_start_matches('\n')) {
+            if name.starts_with(HARNESS) {
+                moved.harness = true;
+            } else if !name.is_empty() {
+                moved.rest = true;
+            }
+        }
+        Some((number, moved))
+    };
+    log.split('\u{1}').filter_map(one).collect()
+}
 
 /// What `read` says of `commit` in the history at `folder`, kept from
 /// the last time it was said there, since a commit's history and files
@@ -869,6 +1138,7 @@ mod tests {
     fn a_landing_says_since_when_the_machine_has_had_its_merge() {
         let carried = Carried {
             core: Some(HashSet::from([4177, 4178])),
+            installed: Some(HashSet::from([4177, 4178])),
             since: HashMap::from([("core.nix", HashMap::from([(4177, 200)]))]),
             ..Carried::default()
         };
@@ -1037,6 +1307,257 @@ mod tests {
             rolled_back.since(&landing("Jitsusama/core.nix", 10)),
             None,
             "nor is any date told while the record's last switch isn't what runs"
+        );
+    }
+
+    /// A repository begun in `folder`, with one commit saying `subject`:
+    /// the commit.
+    fn begun(folder: &Path, subject: &str) -> String {
+        fs::create_dir_all(folder).expect("a repository's folder");
+        git_here(folder, &["init", "-q", "-b", "main"]);
+        git_here(folder, &["commit", "-q", "--allow-empty", "-m", subject]);
+        git_here(folder, &["rev-parse", "HEAD"])
+    }
+
+    /// A change merged in `repo` as main merges one, a branch's commit
+    /// and a merge of it, whose files are those it moved past its first
+    /// parent: the merge.
+    fn merged_here(repo: &Path, number: u64, files: &[&str]) -> String {
+        let branch = format!("b{number}");
+        git_here(repo, &["checkout", "-q", "-b", &branch]);
+        for file in files {
+            let file = repo.join(file);
+            fs::create_dir_all(file.parent().expect("a folder")).expect("its folder");
+            fs::write(file, number.to_string()).expect("a file");
+        }
+        git_here(repo, &["add", "-A"]);
+        git_here(repo, &["commit", "-q", "-m", "work"]);
+        git_here(repo, &["checkout", "-q", "main"]);
+        let subject = format!("Merge pull request #{number} from x/{branch}");
+        git_here(repo, &["merge", "-q", "--no-ff", "-m", &subject, &branch]);
+        git_here(repo, &["rev-parse", "HEAD"])
+    }
+
+    /// Which of core's #9 to #14 `machine` carries, and which it holds
+    /// back only for what it couldn't read.
+    fn of_nine_to_fourteen(machine: &Carried) -> (Vec<u64>, Vec<u64>) {
+        let of = |holds: &dyn Fn(&Value) -> bool| -> Vec<u64> {
+            (9..=14).filter(|number| holds(&cores(*number))).collect()
+        };
+        (
+            of(&|one| machine.carries(one)),
+            of(&|one| machine.untold(one)),
+        )
+    }
+
+    /// A landing of core's merge `number`.
+    fn cores(number: u64) -> Value {
+        json!({"repo": "Jitsusama/core.nix", "ref": format!("core.nix#{number}")})
+    }
+
+    // A landing held off though the system carries it may have stood in
+    // To Try before the install was weighed; one waiting for its switch
+    // never did (DM2UB0, 67d08adf: returns are counted, arrivals not).
+    #[test]
+    fn a_landing_held_off_says_what_it_lacks_unless_it_only_waits_for_its_switch() {
+        let harness = Moved {
+            harness: true,
+            rest: false,
+        };
+        let behind = Carried {
+            core: Some(HashSet::from([1, 2])),
+            installed: Some(HashSet::from([1])),
+            moved: HashMap::from([(2, harness)]),
+            ..Carried::default()
+        };
+        let unread = Carried::uninstalled(&[1, 2], &[2]);
+        let lacks = |machine: &Carried| -> Vec<Option<Lacks>> {
+            (1..=3)
+                .map(|number| machine.lacks(&cores(number)))
+                .collect()
+        };
+        assert_eq!(
+            lacks(&behind),
+            vec![None, Some(Lacks::Install), None],
+            "with the install behind the system: #1, which both hold, lacks nothing; #2, \
+             which moved the harness, lacks the install; #3, which no switch brought, only \
+             waits"
+        );
+        assert_eq!(
+            lacks(&unread),
+            vec![None, Some(Lacks::Reading), None],
+            "with no install told: #2, which moved the harness, lacks a reading"
+        );
+        assert_eq!(
+            behind.lacks(&json!({"repo": "Jitsusama/tide", "ref": "tide#2"})),
+            None,
+            "a landing of another repository's is said to lack something of core's"
+        );
+    }
+
+    // At 01:53Z on 18 December 2026 a switch brought core 2b6abd50ab03,
+    // and #14532 "Type /needs …" and #14520 "Type /guards …", each of
+    // which moved files under harness/ alone, rose into To Try, though
+    // the harness the laptop's sessions ran was cut from 366ccb2f, before
+    // either: he was told to type two commands no session there had.
+    #[test]
+    fn a_landing_of_cores_waits_for_whichever_of_the_system_and_the_harness_its_merge_moved() {
+        let folder = std::env::temp_dir().join(format!("agents-moved-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let repo = folder.join("core");
+        begun(&repo, "init");
+        let nine = merged_here(&repo, 9, &["modules/nine"]);
+        let ten = merged_here(&repo, 10, &["harness/ten", "harness/lib/ten"]);
+        merged_here(&repo, 11, &["modules/eleven"]);
+        merged_here(&repo, 12, &["harness/twelve", "modules/twelve"]);
+        let thirteen = merged_here(&repo, 13, &["harness/thirteen"]);
+        let fourteen = merged_here(&repo, 14, &["harnessed/fourteen"]);
+        // Another repository's commit, as a harness not of core's is cut from.
+        let apart = folder.join("apart");
+        let elsewhere = begun(&apart, "Merge pull request #13 from y/z");
+
+        let switches = folder.join("switches.jsonl");
+        let line = |at: i64, core: &str| json!({"at": at, "revs": {"core": core}}).to_string();
+        fs::write(
+            &switches,
+            format!("{}\n{}\n", line(1_000, &nine), line(2_000, &fourteen)),
+        )
+        .expect("the switches");
+        let clone = repo.join(".git");
+        let answer = folder.join("last.json");
+        // What a machine carries whose system followed `core` and whose
+        // harness is installed at `harness` out of the history at `mirror`.
+        let read = |core: &str, harness: Option<(&Path, &str)>| {
+            fs::write(
+                &answer,
+                json!({"step": "done", "followed": {"core": core}}).to_string(),
+            )
+            .expect("an answer");
+            let install = folder.join("harness");
+            let _ = fs::remove_dir_all(&install);
+            if let Some((mirror, commit)) = harness {
+                fs::create_dir_all(&install).expect("its folder");
+                std::os::unix::fs::symlink(mirror, install.join("mirror.git")).expect("a mirror");
+                std::os::unix::fs::symlink(format!("versions/{commit}"), install.join("current"))
+                    .expect("its current");
+            }
+            Carried::read(Said {
+                switched: Some(&answer),
+                kept: &folder.join("kept.json"),
+                clone: Some(&clone),
+                harness: harness.is_some().then_some(install.as_path()),
+                switches: Some(&switches),
+            })
+        };
+        let carried = of_nine_to_fourteen;
+
+        let system_ahead = read(&fourteen, Some((&clone, &ten)));
+        let harness_ahead = read(&nine, Some((&clone, &thirteen)));
+        let no_install = read(&fourteen, None);
+        let not_cores = read(&fourteen, Some((&apart.join(".git"), &elsewhere)));
+        fs::remove_file(&answer).expect("the answer gone");
+        let follows_none = Carried::read(Said {
+            switched: None,
+            kept: &folder.join("none-kept.json"),
+            clone: Some(&clone),
+            harness: None,
+            switches: None,
+        });
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
+
+        assert_eq!(
+            carried(&system_ahead),
+            (vec![9, 10, 11, 14], vec![]),
+            "with the system at #14 and the harness at #10: #12, which moved both, and #13, \
+             which moved the harness alone, wait for the harness, read and not untold; #14 \
+             moved a folder only named like it"
+        );
+        assert_eq!(
+            carried(&harness_ahead),
+            (vec![9, 10, 13], vec![]),
+            "with the system at #9 and the harness at #13: what moved the harness alone is \
+             carried as the harness holds it, and #11 and #12 wait for the switch"
+        );
+        assert_eq!(
+            (
+                system_ahead.since(&cores(11)),
+                system_ahead.since(&cores(13))
+            ),
+            (Some(2_000), None),
+            "one the machine carries says since when, and one waiting for the harness says \
+             no time it has been on the machine since"
+        );
+        for (machine, why) in [
+            (&no_install, "no harness is installed here"),
+            (
+                &not_cores,
+                "the harness installed isn't cut from core's history",
+            ),
+        ] {
+            assert_eq!(
+                carried(machine),
+                (vec![9, 11, 14], vec![10, 12, 13]),
+                "{why}: what moved nothing of the harness's goes by the system's core, and \
+                 what moved any of it is held back as untold, not let through"
+            );
+        }
+        assert_eq!(
+            carried(&follows_none),
+            (vec![9, 10, 11, 12, 13, 14], vec![]),
+            "a machine that says no core it followed follows no switch: nothing waits there, \
+             as before"
+        );
+    }
+
+    // DM2UB0, d62f0b4b: no landing rises where what would hold it is
+    // unread. A switch may follow a core the clone hasn't fetched yet,
+    // and letting all of core's through then raised what it didn't bring.
+    #[test]
+    fn a_followed_core_its_clone_cant_read_holds_cores_landings_as_untold() {
+        let folder = std::env::temp_dir().join(format!("agents-unread-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let repo = folder.join("core");
+        begun(&repo, "init");
+        let nine = merged_here(&repo, 9, &["modules/nine"]);
+        let elsewhere = begun(&folder.join("apart"), "Merge pull request #9 from y/z");
+        let answer = folder.join("last.json");
+        let read = |core: &str, clone: &Path| {
+            fs::write(
+                &answer,
+                json!({"step": "done", "followed": {"core": core}}).to_string(),
+            )
+            .expect("an answer");
+            Carried::read(Said {
+                switched: Some(&answer),
+                kept: &folder.join("kept.json"),
+                clone: Some(clone),
+                harness: None,
+                switches: None,
+            })
+        };
+        let clone = repo.join(".git");
+        let read_whole = read(&nine, &clone);
+        let unfetched = read(&elsewhere, &clone);
+        let no_clone = read(&nine, &folder.join("none.git"));
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
+
+        let stands = |machine: &Carried| (machine.carries(&cores(9)), machine.untold(&cores(9)));
+        assert_eq!(
+            stands(&read_whole),
+            (true, false),
+            "a core the clone holds doesn't carry the merge it holds"
+        );
+        assert_eq!(
+            stands(&unfetched),
+            (false, true),
+            "a core followed that its clone doesn't hold yet let core's landing through \
+             unread, where it is to be held back as untold until the clone is fetched"
+        );
+        assert_eq!(
+            stands(&no_clone),
+            (true, false),
+            "a machine that keeps no clone of core's can tell nothing of it, and holds \
+             nothing back, as before"
         );
     }
 
@@ -1256,16 +1777,18 @@ mod tests {
         };
         let number = |n: u64| json!({"repo": "Jitsusama/core.nix", "ref": format!("core.nix#{n}")});
         // No commit merges #12, so a read that knows its history holds it
-        // back, and one that can't say lets it through.
+        // back, and so does one of a commit the clone doesn't hold yet,
+        // as untold.
         let (eleventh, twelfth) = (number(11), number(12));
 
         assert!(
             !read(&ten).carries(&eleventh),
             "a commit before a merge doesn't carry it"
         );
+        let unfetched = read(&eleven);
         assert!(
-            read(&eleven).carries(&twelfth),
-            "a commit not yet fetched can't say, so holds nothing back"
+            !unfetched.carries(&twelfth) && unfetched.untold(&twelfth),
+            "a commit not yet fetched can't say, so what it may hold isn't held back as untold"
         );
         fetch();
         let fetched = read(&eleven);
