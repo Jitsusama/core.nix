@@ -361,7 +361,11 @@ describe("a session carried back to a machine it left", () => {
 
 		const { trees } = await arrives(here, away.from);
 
-		expect(trees).toMatchObject([stays(/the done file .* names no tree/)]);
+		expect(trees).toMatchObject([
+			stays(
+				/names no tree there that is on that branch, at the commit it stands at, with nothing uncommitted/,
+			),
+		]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
 	});
 
@@ -536,6 +540,26 @@ describe("a session carried back to a machine it left", () => {
 			keptAs(madeHere),
 		]);
 	});
+
+	it("keeps the commit under a ref of the day it gives way on, where the one an arrival of an earlier day kept has spent days of its own", async () => {
+		const { away, here, tree, madeHere, back } = await wentAndWoundBack();
+		const lock = join(tree, ".git", "index.lock");
+		writeFileSync(lock, "");
+		await arrives(here, away.from);
+		unlinkSync(lock);
+		const later = `refs/pi-aside/20261220T053000Z-left-${madeHere.slice(0, 12)}`;
+
+		const again = await arrives(here, away.from, {
+			aside: { notes: here.notes, now: () => NOW + 2 * 24 * 3_600_000 },
+		});
+
+		expect(again.trees).toMatchObject([{ did: "fetched", gaveWay: later }]);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(back);
+		expect(await git(tree, "rev-parse", later)).toBe(madeHere);
+		expect(await keptRefs(tree), "the earlier one stands its own days").toEqual(
+			[keptAs(madeHere), later],
+		);
+	});
 });
 
 describe("a branch asked to give way", () => {
@@ -602,7 +626,9 @@ describe("telling a session its branch gave way", () => {
 			inboxOf(root, sessionAddress(SESSION)),
 			"1",
 		).steers;
-		expect(steer?.text).toContain("held 7 trees");
+		expect(steer?.text).toContain(
+			"This machine held 7 trees of this session's",
+		);
 		expect(steer?.text).toContain("app-5");
 		expect(steer?.text).not.toContain("app-6");
 		expect(steer?.text).toContain("And 2 more trees likewise");
