@@ -22,6 +22,7 @@ import { setTimeout as later } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import { arrivalHomeOf } from "../../lib/internal/carry/arrival-home.ts";
 import { recordRead } from "../../lib/internal/carry/arrival-record.ts";
+import { laysLate } from "../../lib/internal/carry/scratch-late.ts";
 import { cameWithout } from "../lib/internal/carry/support/came-without.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import { linesOf, machineIn, piCarrySaid } from "./support/carry-machines.ts";
@@ -38,8 +39,9 @@ afterEach(() => removeAll(made));
 async function cameOn() {
 	const cache = folder(made, "cache");
 	const { env } = machineIn(made, "skiff", cache);
+	const workspaces = join(cache, "pi", "agentic-harness.pi", "quest-workspace");
 	const one = await cameWithout({
-		workspaces: join(cache, "pi", "agentic-harness.pi", "quest-workspace"),
+		workspaces,
 		left: join(folder(made, "left"), QUEST),
 		held: folder(made, "held"),
 		session: SESSION,
@@ -48,7 +50,7 @@ async function cameOn() {
 	});
 	const lays = (room = false, args = ["--session", SESSION]) =>
 		piCarrySaid({ ...env, ...(room ? ROOM : {}) }, "lays", ...args);
-	return { ...one, lays };
+	return { ...one, workspaces, lays };
 }
 
 /** What `pi-carry lays` says last, aside, where it ends in 75 or 1. */
@@ -101,6 +103,24 @@ describe("pi-carry lays", () => {
 		expect(Buffer.byteLength(lastOf(tried.stderr))).toBeLessThan(240);
 	});
 
+	// A hand that asks sees a file under the archive's name, and the
+	// sizes were only in the arrival's record.
+	it("exits 75 where a file of another size holds the archive's name, its last line aside saying both sizes in under 240 bytes", async () => {
+		const one = await cameOn();
+		one.lands();
+		const bytes = statSync(one.archive).size;
+		writeFileSync(one.archive, Buffer.alloc(512));
+
+		const asked = await one.lays();
+
+		expect(asked.code, asked.stderr).toBe(75);
+		expect(lastOf(asked.stderr)).toBe(
+			`pi-carry: lays ${SESSION}: the file under its archive's name holds 512 bytes where its done file gives ${bytes}, so nothing was laid; the archive is laid once it lands at that size`,
+		);
+		expect(Buffer.byteLength(lastOf(asked.stderr))).toBeLessThan(240);
+		expect(statSync(one.archive).size, "the file, left as it lay").toBe(512);
+	});
+
 	it("exits 0 with nothing said where no arrival of the session is recorded here", async () => {
 		const one = await cameOn();
 
@@ -146,6 +166,11 @@ describe("pi-carry lays", () => {
 		const bytes = statSync(took.archive).size;
 		const kept = await cameOn();
 		kept.lands();
+		// Laid while it is the size its done file gives: a file of another
+		// size is no archive to lay (archive-stands.test.ts), and what takes
+		// one away then finds it grown.
+		const { workspaces } = kept;
+		laysLate({ workspaces, session: SESSION, now: Date.now(), room: false });
 		appendFileSync(kept.archive, Buffer.alloc(512));
 
 		const taken = await took.lays();
@@ -165,7 +190,6 @@ describe("pi-carry lays", () => {
 		});
 		expect(stays.code, stays.stderr).toBe(0);
 		expect(linesOf(stays.stdout)).toEqual([
-			{ kind: "scratch", session: SESSION, laid: true, files: 1, bytes: 4 },
 			{ kind: "archive", session: SESSION, taken: false, why },
 		]);
 		expect(existsSync(kept.archive), "the archive it keeps").toBe(true);

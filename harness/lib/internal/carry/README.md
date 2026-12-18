@@ -248,7 +248,7 @@ begins, and
 what stayed and is needed, so the machine left is kept until it is,
 `archive-stands.ts` for whether a file under the archive's name is
 the archive, by the size its done file gives it, and for the
-archive that holds no file, which no arrival waits for,
+archive that holds nothing, which no arrival waits for,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
 `scratch-held.ts` for that archive held against the scratch, file by

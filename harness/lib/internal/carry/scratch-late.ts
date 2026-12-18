@@ -95,6 +95,7 @@ import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { count as counted } from "../../ui/count.ts";
 import { isRecord } from "../record.ts";
+import { awaitedSaid } from "./archive-stands.ts";
 import { type Arrived, newestArrival } from "./arrival-from.ts";
 import { carryOf } from "./arrival-holds.ts";
 import { CLOCKS_DIFFER_MS, sayArrivalHome } from "./arrival-home.ts";
@@ -404,8 +405,11 @@ export function layLanded(
 export type Lays =
 	| { readonly did: "read"; readonly late: LaidLate }
 	| { readonly did: "home"; readonly unsaid: readonly string[] }
-	/** What its record lacks hasn't all landed, so nothing was read. */
-	| { readonly did: "awaits" };
+	/**
+	 * What its record lacks hasn't all landed, so nothing was read;
+	 * `stands` says so of a file of another size under its name.
+	 */
+	| { readonly did: "awaits"; readonly stands?: string };
 
 /**
  * What `pi-carry lays` does for `session`, by its newest arrival
@@ -435,7 +439,9 @@ export function laysLate(at: {
 	const awaited = awaitedBy(newest, workspaces, session, true);
 	if (awaited === undefined) return undefined;
 	const late = layLanded(awaited, session, at);
-	return late ? { did: "read", late } : { did: "awaits" };
+	if (late) return { did: "read", late };
+	const stands = awaitedSaid(awaited.archive, awaited.bytes);
+	return { did: "awaits", ...(stands === undefined ? {} : { stands }) };
 }
 
 /** How `pi-carry lays` is asked. */
@@ -510,7 +516,8 @@ export function laysAsked(
 		? `its scratch was read and not laid whole; arrivals/${session}.json says what stayed`
 		: failed
 			? "something of it couldn't be written or said home, as the lines before this say"
-			: "what its scratch lacks hasn't all landed yet, so nothing was laid";
+			: ((did?.did === "awaits" ? did.stands : undefined) ??
+				"what its scratch lacks hasn't all landed yet, so nothing was laid");
 	for (const line of lines) process.stdout.write(`${JSON.stringify(line)}\n`);
 	for (const why of unsaid) process.stderr.write(`pi-carry: ${why}\n`);
 	if (failed || awaits) {

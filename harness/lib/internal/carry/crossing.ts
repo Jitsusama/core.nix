@@ -113,24 +113,28 @@ export function crossingTakes(bytes: number): number {
 	return Math.min(bytes, MOST_SHARED_BYTES) * SLOWEST_MS_A_BYTE;
 }
 
+/** Each file `handover` names beside it for its session and its trees. */
+function ownIn(handover: Handover): string[] {
+	return [
+		...(handover.sessionFile === undefined ? [] : [handover.sessionFile]),
+		...handover.trees.flatMap(treeFiles),
+	];
+}
+
 /**
  * Each file `handover` names beside it: its session's, its trees',
  * and the archive of its quest's scratch.
  */
 export function namedIn(handover: Handover): string[] {
 	const archive = archiveNamedIn(handover);
-	return [
-		...(handover.sessionFile === undefined ? [] : [handover.sessionFile]),
-		...handover.trees.flatMap(treeFiles),
-		...(archive === undefined ? [] : [archive]),
-	];
+	return [...ownIn(handover), ...(archive === undefined ? [] : [archive])];
 }
 
 /**
  * Each file `handover` names that isn't in `from`, its handover
  * folder, by name. The archive of its scratch is one of them while
  * no file stands under its name at the size its done file gives it
- * (archive-stands.ts), but for one its done file says holds no
+ * (archive-stands.ts), but for one that holds nothing by its done
  * file, and one an earlier arrival's record says was laid whole and
  * then taken away (scratch-taken.ts): an arrival waits for neither,
  * no more than for a file that is there. A name its done file gives
@@ -138,13 +142,10 @@ export function namedIn(handover: Handover): string[] {
  */
 export function lackingIn(handover: Handover, from: string): string[] {
 	const archive = archiveNamedIn(handover);
-	const stops = namedIn(handover).slice(
-		0,
-		archive === undefined ? undefined : -1,
-	);
-	const lacking = stops.filter((name) => !existsSync(join(from, name)));
+	const own = ownIn(handover);
+	const lacking = own.filter((name) => !existsSync(join(from, name)));
 	if (archive === undefined) return lacking;
-	if (stops.includes(archive)) {
+	if (own.includes(archive)) {
 		return existsSync(join(from, archive)) ? lacking : [...lacking, archive];
 	}
 	const spared =
