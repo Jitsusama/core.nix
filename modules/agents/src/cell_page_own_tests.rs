@@ -637,32 +637,31 @@ fn a_row_and_a_drawer_say_no_floor_where_the_cells_page_says_none() {
         realm["spend"]["sessionsOver"]["s-skif01"] =
             json!({"today": {"dollars": 0.004, "said": ""}});
     });
+    // Each is named here and listed by reference: a realm's inputs are
+    // too large to stand six to an array.
+    let over = using("s-skif01", counted(now));
+    let unused = using("s-skif01", uncounted(now + 60_000));
+    let older = using("s-skif01", older);
     for (why, inputs) in [
         (
             "a day the watch read and says under a cent of, whose page says none",
-            under,
+            &under,
         ),
-        ("a day that ended at now", using("s-skif01", counted(now))),
-        (
-            "a harness that has counted no call",
-            using("s-skif01", uncounted(now + 60_000)),
-        ),
-        (
-            "an older harness whose day isn't today",
-            using("s-skif01", older),
-        ),
-        ("a shared screen", shared),
+        ("a day that ended at now", &over),
+        ("a harness that has counted no call", &unused),
+        ("an older harness whose day isn't today", &older),
+        ("a shared screen", &shared),
         (
             "a cell the watch is trusted to have left out, whose page says none",
-            vouched,
+            &vouched,
         ),
     ] {
         assert_eq!(
             (
-                amounts(&inputs, COSTLIEST, "SKIF01"),
-                ends(&inputs, COSTLIEST, "SKIF01"),
+                amounts(inputs, COSTLIEST, "SKIF01"),
+                ends(inputs, COSTLIEST, "SKIF01"),
                 inputs.knowing(clock_of(now), |known| (known.spent)("s-skif01")),
-                served(&inputs, "SKIF01"),
+                served(inputs, "SKIF01"),
             ),
             (
                 [None, None, None],
