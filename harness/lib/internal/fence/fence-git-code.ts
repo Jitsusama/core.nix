@@ -19,6 +19,17 @@ export const GIT_CODE = ["config", "config.worktree", "hooks", "info"] as const;
  * `commondir` that sends git to settings elsewhere, or a submodule's
  * git folder under `modules`.
  */
+export const GIT_WRITTEN = [
+	"objects",
+	"refs",
+	// Where a repository keeps its refs as tables, a commit writes them
+	// here rather than in `refs`.
+	"reftable",
+	"logs",
+	"lfs",
+	"rr-cache",
+] as const;
+
 /**
  * What in a worktree's own git folder, under its repository's
  * `worktrees`, sends git to another folder or holds settings of the
@@ -29,15 +40,4 @@ export const WORKTREE_LINKS = [
 	"commondir",
 	"gitdir",
 	"config.worktree",
-] as const;
-
-export const GIT_WRITTEN = [
-	"objects",
-	"refs",
-	// Where a repository keeps its refs as tables, a commit writes them
-	// here rather than in `refs`.
-	"reftable",
-	"logs",
-	"lfs",
-	"rr-cache",
 ] as const;

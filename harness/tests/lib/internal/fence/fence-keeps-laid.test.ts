@@ -8,6 +8,7 @@
  * bubblewrap, each thing it is refused among it.
  */
 
+import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -328,7 +329,17 @@ describe.skipIf(bwrap === undefined)(
 		});
 
 		// What a read-only top costs, each shown so none is met by surprise:
-		// git writes a file of the top by a new `.lock` renamed over it.
+		// git writes a file of the top by a new `.lock` renamed over it. Each
+		// is run once, since some leave their work half done, and held to
+		// the fence's own refusal, so none passes for a git that failed
+		// another way.
+		const REFUSAL = /Read-only file system|Device or resource busy/;
+		const ended = (script: string) =>
+			spawnSync(
+				bwrap ?? "bwrap",
+				["--unshare-user", ...fenceArgs(fenced), "sh", "-c", asGit(script)],
+				{ encoding: "utf8" },
+			);
 		it.each([
 			["a fetch run in the store itself", "store", "fetch -q REMOTE main"],
 			[
@@ -338,6 +349,12 @@ describe.skipIf(bwrap === undefined)(
 			],
 			["packing refs", "mine", "pack-refs --all"],
 			["deleting a packed branch", "mine", "branch -D packed"],
+			["deleting a branch that isn't packed", "mine", "branch -D loose"],
+			[
+				"moving a worktree that was there",
+				"mine",
+				"worktree move TREES/third TREES/moved",
+			],
 			[
 				"removing a worktree that was there",
 				"mine",
@@ -350,8 +367,12 @@ describe.skipIf(bwrap === undefined)(
 					: where === "store"
 						? at.store
 						: at.clone;
-			const git = asked.replace("REMOTE", at.remote).replace("TREES", at.trees);
-			expect(ran(`git -C ${folder} ${git}`)).toBe("refused");
+			const git = asked
+				.replace("REMOTE", at.remote)
+				.replaceAll("TREES", at.trees);
+			const { status, stderr } = ended(`git -C ${folder} ${git}`);
+			expect(stderr).toMatch(REFUSAL);
+			expect(status).not.toBe(0);
 		});
 	},
 );

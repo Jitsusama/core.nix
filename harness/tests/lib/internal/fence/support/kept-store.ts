@@ -1,8 +1,9 @@
 /**
  * A store real git made, for the fence's cases that run git through a
  * real bubblewrap in a git folder a machine keeps: a bare store with
- * two worktrees and a packed branch, the remote it fetches from, a
- * commit ahead of it, and a clone whose main checkout commits.
+ * three worktrees, a packed branch and one that isn't, the remote it
+ * fetches from, a commit ahead of it, and a clone whose main checkout
+ * commits.
  */
 
 import { spawnSync } from "node:child_process";
@@ -10,13 +11,13 @@ import { join } from "node:path";
 
 /** Where each part of a laid store is. */
 export interface KeptStore {
-	/** The bare store, with a packed branch `packed`. */
+	/** The bare store, with a packed branch `packed` and a loose one, `loose`. */
 	readonly store: string;
 	/** The store's remote, a commit ahead of it on `main`. */
 	readonly remote: string;
 	/** A clone of the remote, whose git folder is its `.git`. */
 	readonly clone: string;
-	/** The folder the store's worktrees `mine` and `other` are cut in. */
+	/** The folder the store's worktrees `mine`, `other` and `third` are cut in. */
 	readonly trees: string;
 }
 
@@ -49,6 +50,8 @@ export function laidStore(base: string): KeptStore {
 		`git clone -q --bare ${at.remote} ${at.store}`,
 		`git -C ${at.store} branch packed main`,
 		`git -C ${at.store} pack-refs --all`,
+		`git -C ${at.store} branch loose main`,
+		`git -C ${at.store} worktree add -q -b third ${at.trees}/third main`,
 		`git -C ${at.store} worktree add -q -b mine ${at.trees}/mine main`,
 		`git -C ${at.store} worktree add -q -b other ${at.trees}/other main`,
 		`git -C ${at.clone} commit -q --allow-empty -m second`,

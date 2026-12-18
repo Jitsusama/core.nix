@@ -27,28 +27,44 @@
  * - A commit in the store's own main checkout, and a fetch run in the
  *   store itself, fail. Run them from a worktree, whose own git folder
  *   holds its `HEAD`, `index` and `FETCH_HEAD`.
- * - `git pack-refs`, deleting a packed branch or tag, pruning a packed
- *   ref and a fetch that moves the store's shallow line fail, and are
- *   told the route (`fence-git-route.ts`): the work tool, whose git pi
- *   runs in its own process, outside the fence of each command. A commit
- *   to a branch that is packed passes, with git's error for the
- *   `packed-refs.lock` it couldn't make on stderr.
+ * - Deleting any branch or tag, packed or not, `git pack-refs` and a
+ *   fetch that prunes a ref fail, since git takes `packed-refs.lock`
+ *   for each, and are told the route (`fence-git-route.ts`): the work
+ *   tool, whose git pi runs in its own process, outside the fence of
+ *   each command. A fetch that moves the store's shallow line fails
+ *   too, and is told none. A commit to a branch that is packed passes,
+ *   with git's error for that lock on stderr.
+ * - No fenced git tidies a kept store: `git gc`, `git pack-refs` and
+ *   `git worktree prune` fail. A fetch that sets off git's own gc
+ *   still ends 0, with gc's failure on `gc.pid.lock` said, so the
+ *   store's upkeep is for git outside.
  * - `git worktree remove` of a worktree that was there when the
  *   command began takes the tree's files and then fails on its git
  *   folder, whose links are mounts, leaving an entry a `git worktree
- *   prune` outside clears. A tree is given back through the work tool
- *   instead. One the same command made is its to remove.
+ *   prune` outside clears. `git worktree move` of one moves the tree
+ *   and then fails to write its `gitdir`, leaving a tree its store
+ *   no longer finds until a `git worktree repair` outside. A tree is
+ *   given back through the work tool instead. One the same command
+ *   made is its to remove or move.
  * - `git lfs` and `git rerere` in a store that holds no `lfs` or
  *   `rr-cache` yet fail to make one (`MADE_AT_NEED`).
+ * - A store holding more worktrees than `MOST_WORKTREES` has its
+ *   `worktrees` read-only whole, so no git writes in any tree of it:
+ *   bubblewrap takes only so many arguments, and a command could else
+ *   make entries until no fence on the machine was laid.
  *
  * Where a node starts a whole pi inside one fence (`fence-run.ts`), the
  * work tool's git runs inside it too and is refused the same: its
  * fetch in a kept store's own top, its packing of refs, and the giving
  * back of a tree that was there before that pi began.
  *
- * Not closed: a worktree a command makes is the command's, links and
- * all, until the next fence is laid, and so is a tree's own `.git`
- * file; an entry of `worktrees` that is a link can't be bound over.
+ * Not closed: a worktree made after a fence is laid, by its command
+ * or by anyone outside, has its links writable in that fence for as
+ * long as it lives, which is a whole pi's life where a node starts one
+ * inside; so is a tree's own `.git` file, and the git folders of
+ * submodules a worktree keeps under its own `modules`. An entry of
+ * `worktrees` that is a link can't be bound over. A `commondir` that
+ * was in a top before the fence kept it is bound as it is, unsaid.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -59,6 +75,13 @@ import { below, closes, mountsOf } from "./fence-pins.ts";
 
 /** Where a repository keeps its worktrees' own git folders. */
 const WORKTREES = "worktrees";
+
+/**
+ * The most worktrees a kept git folder's links are bound for, a dozen
+ * arguments each, well inside the 9,000 bubblewrap takes
+ * (`BWRAP_MOST_ARGS`) beside the rest of a fence.
+ */
+export const MOST_WORKTREES = 500;
 
 /** bubblewrap's arguments binding `path` over itself under `flag`. */
 const bound = (flag: string, path: string) => [flag, path, path];
@@ -95,9 +118,16 @@ function ownFolders(worktrees: string, disk: Disk): string[] {
  * what sends git elsewhere read-only, or the whole of one git didn't
  * finish. A finished one is pinned here, bound over itself before its
  * links, rather than left to `pinnedAbove`, which would search every
- * mount for each: 70 worktrees then cost a command 70 ms. A folder the last mount of `laid` to hold it already closes
- * is left as that keeps it, which is no wider: a repository home's, or
- * a bare repository's beneath the working folder.
+ * mount for each: 70 worktrees then cost a command 70 ms.
+ *
+ * A folder the last mount of `laid` to hold it already closes, a
+ * repository home's or a bare repository's beneath the working folder,
+ * keeps its top as that laid it, which is no wider. That layer binds
+ * `worktrees`, or a worktree's own git folder in it, back writable
+ * where the machine grants it, so each one `laid` leaves writable has
+ * its links kept all the same, and one it leaves closed is left so,
+ * since a pin would open it. Past `MOST_WORKTREES`, `worktrees` is
+ * read-only whole instead.
  */
 export function keptGitArgs(
 	gitFolders: readonly string[],
@@ -105,31 +135,41 @@ export function keptGitArgs(
 	laid: readonly string[],
 ): string[] {
 	const mounts = mountsOf(laid);
-	const closedBefore = (git: string) => {
+	const closedBefore = (path: string) => {
 		const holder = mounts
-			.filter(({ to }) => to !== undefined && (to === git || below(git, to)))
+			.filter(({ to }) => to !== undefined && (to === path || below(path, to)))
 			.at(-1);
 		return holder !== undefined && closes(holder);
 	};
+	const linksOf = (own: string) =>
+		finished(own, disk)
+			? [
+					...bound("--bind", own),
+					...WORKTREE_LINKS.map((name) => join(own, name))
+						.filter((path) => disk.kind(path) === "file")
+						.flatMap((path) => bound("--ro-bind", path)),
+				]
+			: bound("--ro-bind", own);
 	return gitFolders
-		.filter((git) => disk.kind(git) === "folder" && !closedBefore(git))
-		.flatMap((git) => [
-			...bound("--ro-bind", git),
-			...[...GIT_WRITTEN, WORKTREES]
-				.map((name) => join(git, name))
-				.filter((path) => disk.kind(path) === "folder")
-				.flatMap((path) => bound("--bind", path)),
-			...ownFolders(join(git, WORKTREES), disk).flatMap((own) =>
-				finished(own, disk)
-					? [
-							...bound("--bind", own),
-							...WORKTREE_LINKS.map((name) => join(own, name))
-								.filter((path) => disk.kind(path) === "file")
-								.flatMap((path) => bound("--ro-bind", path)),
-						]
-					: bound("--ro-bind", own),
-			),
-		]);
+		.filter((git) => disk.kind(git) === "folder")
+		.flatMap((git) => {
+			const worktrees = join(git, WORKTREES);
+			const owns = ownFolders(worktrees, disk);
+			const few = owns.length <= MOST_WORKTREES;
+			if (closedBefore(git)) {
+				const open = owns.filter((own) => !closedBefore(own));
+				if (open.length === 0) return [];
+				return few ? open.flatMap(linksOf) : bound("--ro-bind", worktrees);
+			}
+			return [
+				...bound("--ro-bind", git),
+				...[...GIT_WRITTEN, ...(few ? [WORKTREES] : [])]
+					.map((name) => join(git, name))
+					.filter((path) => disk.kind(path) === "folder")
+					.flatMap((path) => bound("--bind", path)),
+				...(few ? owns.flatMap(linksOf) : []),
+			];
+		});
 }
 
 /**
@@ -176,8 +216,11 @@ export function worktreesMadeFirst(git: string): void {
 /**
  * Whether pi's own file tools are refused a write to `path` for the
  * kept git folder `git`, there yet or not: the folder itself, all in
- * its top but what the fence binds back writable, and in its
- * `worktrees` what sends each tree's git elsewhere.
+ * its top but its objects, refs and logs, and in its `worktrees` what
+ * sends each tree's git elsewhere. Narrower than the fence in a
+ * store's `reftable`, `lfs` and `rr-cache`, which a command writes
+ * only where they are there: these tools ask nothing of the disk, and
+ * could else make one the fence refuses a command.
  */
 export function keptGitRefusesWrite(path: string, git: string): boolean {
 	if (path === git) return true;
@@ -187,5 +230,5 @@ export function keptGitRefusesWrite(path: string, git: string): boolean {
 		names.includes(name);
 	return part === WORKTREES
 		? among(WORKTREE_LINKS, link)
-		: !among(GIT_WRITTEN, part);
+		: !among(["objects", "refs", "logs"], part);
 }

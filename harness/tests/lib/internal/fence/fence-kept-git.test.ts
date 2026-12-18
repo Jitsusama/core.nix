@@ -22,6 +22,7 @@ import {
 import {
 	keptGitArgs,
 	keptGitRefusesWrite,
+	MOST_WORKTREES,
 	worktreesMadeFirst,
 } from "../../../../lib/internal/fence/fence-kept-git.ts";
 import { mountsOf } from "../../../../lib/internal/fence/fence-pins.ts";
@@ -137,6 +138,63 @@ describe("what the fence lays in a kept git folder", () => {
 		expect(keptGitArgs([STORE], disk, closed)).toEqual([]);
 	});
 
+	// A repository home's layer closes the top and binds `worktrees` back
+	// where the machine grants it: the links in it are then a command's.
+	it("keeps the links of one an earlier mount closed with its worktrees open", () => {
+		const granted = ["--ro-bind", STORE, STORE, "--bind", TREES, TREES];
+		expect(laid(keptGitArgs([STORE], disk, granted))).toEqual([
+			`--bind ${TREES}/mine`,
+			`--ro-bind ${TREES}/mine/commondir`,
+			`--ro-bind ${TREES}/mine/gitdir`,
+			`--ro-bind ${TREES}/mine/config.worktree`,
+			`--bind ${TREES}/bare`,
+			`--ro-bind ${TREES}/bare/commondir`,
+			`--ro-bind ${TREES}/bare/gitdir`,
+			`--ro-bind ${TREES}/begun`,
+		]);
+	});
+
+	it("keeps the links of the one worktree an earlier mount opened, and opens no other", () => {
+		const one = [
+			"--ro-bind",
+			STORE,
+			STORE,
+			"--bind",
+			`${TREES}/mine`,
+			`${TREES}/mine`,
+		];
+		expect(laid(keptGitArgs([STORE], disk, one))).toEqual([
+			`--bind ${TREES}/mine`,
+			`--ro-bind ${TREES}/mine/commondir`,
+			`--ro-bind ${TREES}/mine/gitdir`,
+			`--ro-bind ${TREES}/mine/config.worktree`,
+		]);
+	});
+
+	describe("with more worktrees than bubblewrap's arguments have room for", () => {
+		const many = diskOf([
+			`${STORE}/objects/`,
+			...Array.from({ length: MOST_WORKTREES + 1 }, (_, at) => [
+				`${TREES}/tree-${at}/commondir`,
+				`${TREES}/tree-${at}/gitdir`,
+			]).flat(),
+		]);
+
+		it("leaves its worktrees read-only with the top, binding none of them", () => {
+			expect(laid(keptGitArgs([STORE], many, []))).toEqual([
+				`--ro-bind ${STORE}`,
+				`--bind ${STORE}/objects`,
+			]);
+		});
+
+		it("closes the worktrees an earlier mount opened, whole", () => {
+			const granted = ["--ro-bind", STORE, STORE, "--bind", TREES, TREES];
+			expect(laid(keptGitArgs([STORE], many, granted))).toEqual([
+				`--ro-bind ${TREES}`,
+			]);
+		});
+	});
+
 	it("lays one a writable bind opened again after it was closed", () => {
 		const opened = ["--ro-bind", "/srv", "/srv", "--bind", STORE, STORE];
 		expect(laid(keptGitArgs([STORE], disk, opened))[0]).toBe(
@@ -241,6 +299,9 @@ describe("what pi's own file tools are refused in a kept git folder", () => {
 		`${STORE}/HEAD`,
 		`${STORE}/packed-refs.lock`,
 		`${STORE}/modules/sub/config`,
+		`${STORE}/lfs/objects/ab`,
+		`${STORE}/rr-cache/ab/preimage`,
+		`${STORE}/reftable/tables.list`,
 		`${TREES}/mine/commondir`,
 		`${TREES}/mine/gitdir`,
 		`${TREES}/mine/config.worktree`,
