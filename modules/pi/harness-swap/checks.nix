@@ -58,6 +58,14 @@ let
   # this, or null.
   waitsFor =
     home: words: lib.findFirst (check: lib.hasInfix words check.why) null (guardOf home).waitsWhile;
+  # What a host's own restart waits on for someone at the machine, as
+  # its unit names it to the host, or null.
+  launch = import ../host-launch.nix { inherit lib; };
+  hostWaitsFor =
+    home:
+    lib.findFirst (probe: probe."while" == "someone is at the machine") null (
+      builtins.fromJSON (launch.restartWaitsOn home)
+    );
 in
 onLinux {
   # An account with pi hosts guards its harness: whether a swap restarts
@@ -66,8 +74,11 @@ onLinux {
   # the machine says stops a commit, the shell's mark and a call are
   # asked only of a swap that restarts and only where the machine names
   # the mark, and the reading after is given every host's unit and its
-  # own seconds, with room past them before it is stopped. An account
-  # with no hosts has nothing a swap restarts, so guards none.
+  # own seconds, with room past them before it is stopped. Where the
+  # machine names the mark its hosts wait on it too, before a restart
+  # onto other code alone, asked by the link the system keeps, and the
+  # guard is told they do. An account with no hosts has nothing a swap
+  # restarts, so guards none.
   where-pi-is-hosted-the-harness-is-guarded =
     let
       unsat = hosted { };
@@ -77,10 +88,27 @@ onLinux {
       plain = account workstation;
     in
     holds "where-pi-is-hosted-the-harness-is-guarded"
-      "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, with the ref the machine says stops a commit and no other, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; an account with no hosts guards its harness; or one that waits on the shell's mark is built with no pace between switches."
+      "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, with the ref the machine says stops a commit and no other, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; its hosts don't wait on the mark the machine names before a restart onto other code, wait on it for their heap too, wait on one where the machine names none, or the guard isn't told which; an account with no hosts guards its harness; or one that waits on the shell's mark is built with no pace between switches."
       (
-        lib.length guard.restarts == 2
-        && lib.elemAt guard.restarts 1 == lib.getExe sat.jitsusama.pi-packages.node
+        guard.restarts == [
+          (lib.head guard.restarts)
+          (lib.getExe sat.jitsusama.pi-packages.node)
+          "hosts-wait"
+        ]
+        && lib.length (guardOf unsat).restarts == 2
+        &&
+          hostWaitsFor sat == {
+            "while" = "someone is at the machine";
+            run = [
+              "/etc/profiles/per-user/someone/bin/someone-is-at-the-machine"
+              "shell-away"
+              "away"
+              "60"
+            ];
+            holds = "code";
+          }
+        && hostWaitsFor unsat == null
+        && lib.any (package: lib.getName package == "someone-is-at-the-machine") sat.home.packages
         && held != null
         && !held.restarting
         && lib.elemAt held.command 1 == "/home/someone/.local/state/pi/harness-holds"
