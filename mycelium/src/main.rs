@@ -165,7 +165,7 @@ mod laying;
 #[path = "main/regrowing.rs"]
 mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
-use mycelium::node::glimpse::Daemon;
+use mycelium::node::{glimpse::Daemon, stops_starts};
 use running::{DIDNT_RUN, Went, run_where_taken};
 #[path = "main/keeper.rs"]
 mod keeper;
@@ -2121,11 +2121,11 @@ impl Node {
     }
 
     /// The machines to keep linked with: those it dials, and those its
-    /// `--vias-file` and `--ssh-file` name as they are read again.
-    fn discovery(&self) -> Filed {
+    /// `--vias-file`, its own file under `state` and `--ssh-file` name.
+    fn linked(&self, state: &Path) -> Filed {
         Filed {
             listed: self.dials(),
-            file: self.vias_file.iter().cloned().collect(),
+            file: stops_starts::followed(self.vias_file.as_ref(), state),
             ssh_file: (!self.ssh_file.is_empty()).then(|| SshFile {
                 files: self.ssh_file.clone(),
                 options: self.options.clone(),
@@ -4746,7 +4746,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let (holds_kept, builders, copies) = (holds_kept_said(&node), node.builders(), node.copies());
     queue_unlooked_said(queue_record.is_none());
     let (socket, former) = node_sockets(&realm, named);
-    let (discovery, serves, demand) = (node.discovery(), node.serves(&machine)?, node.demand()?);
+    let (discovery, serves, demand) = (node.linked(&state), node.serves(&machine)?, node.demand()?);
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
     let mut here = node.here;

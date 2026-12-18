@@ -812,7 +812,29 @@ The harness mesh's messages and presence, carried between machines:
   and is weighed. Its end is a line of the day's file, as
   `{"at": "2026-12-16T09:00:00Z", "machine": "skiff", "word":
   "armed", "start": "osprey", "ended": "started"}`: `ended` is
-  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. How
+  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
+  machine made beside the book that its provider started is
+  dialled by the node itself as the start ends, where it waited
+  on whoever writes the node's `--vias-file`: the node keeps the
+  way to it, its provider's program and the place the arming
+  file says, as a line of the file `started` of that folder, a
+  file as `--vias-file` names one, under a note of the machine
+  and the second (`# osprey 1797565921`), and it follows that
+  file beside `--vias-file`, the two read as one: a line both
+  name is dialled once, and its link ends once neither names
+  it. A line is written as a start ends well and at no other
+  time. It goes at the look that finds its machine in the file
+  `stopped`, or read stopped on a word its way in said after
+  the line's second, or named by the arming file no longer, or
+  held by the book: so a machine a hand stops stays dialled
+  until its record reads stopped, and a line goes up to a look
+  after its machine did. A look writes the file only where a
+  line goes, and the file keeps 128 machines at the most, the
+  first started let go past that. The file is followed only
+  where the folder is there as the node begins, so a node that
+  has kept no look yet follows it from its next start; and
+  until its first line is laid the node's log says once that
+  it can't be read, as of any such file that isn't there. How
   long each stop and each start it asked took, a start's through
   to the machine's first run or session, is a line of its
   timings, which `mycelium timings` reads. A

@@ -5566,7 +5566,12 @@ Three seams shape a link:
   owned by a user other than the node's or root, or that its group
   or anyone may write, or that isn't a plain file, is refused, since
   each line names a program
-  the node runs; root may own it, as Nix's store does), for a machine
+  the node runs; root may own it, as Nix's store does; a node that
+  keeps its looks at what it would stop or start follows beside it
+  the file `started` of that folder, which it writes itself as its
+  provider starts a machine for it, the two read as one, so a line
+  both name is dialled once and its link ends once neither names
+  it), for a machine
   SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
   input and output to `mycelium link` on that machine, let in there by
