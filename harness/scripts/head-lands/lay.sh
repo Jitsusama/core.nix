@@ -43,8 +43,8 @@
 # folder where main moved it meanwhile, gates again by itself, twice
 # at most, where main moved past what a gate judged, and asks the
 # repository's own gate, whose yes is written on the head where the
-# host shows it (laid-run.sh says each step). This waits for the run's end
-# and prints what it left, ending 0 on a yes.
+# host shows it (laid-run.sh says each step). This waits for the run's
+# end and prints what it left, ending 0 on a yes.
 #
 # The writer then merges its own head: `review_offer merge` with the
 # head's whole id as expectedHead, which finds the yes standing and
@@ -59,18 +59,31 @@
 # small letters or digits) names another run of the same head, for a
 # head a machine failed or one main moved past after its yes.
 #
-# Settings, each a machine's or a test's to say: HEAD_LANDS_ROAD, the
-# run road's folder, which holds inbox/ and ended/; HEAD_LANDS_CARRIED,
-# where a run's out comes back, a folder a run; HEAD_LANDS_FROM, the
-# commit laid-run.sh is read from in place of origin's main, for the head
+# Where the road lies and what a run machine keeps are the machine's
+# to say, and nothing here names either. A machine with a run road
+# says both in one file, ~/.config/head-lands/machine.sh (under
+# XDG_CONFIG_HOME where that is set): bash a run of its road begins
+# with, written into each run laid after its settings, with two lines
+# among its comments that this reads,
+#
+#   # road FOLDER      the road's folder, which holds inbox/ and ended/
+#   # carried FOLDER   where a run's out comes back, a folder a run
+#
+# Where no line says the second, the road's own word of a run's end
+# is read for where its out came back.
+#
+# Settings, each a machine's or a test's to say: HEAD_LANDS_MACHINE,
+# that file by another path; HEAD_LANDS_ROAD and HEAD_LANDS_CARRIED,
+# which stand over its two lines; HEAD_LANDS_FROM, the commit
+# laid-run.sh is read from in place of origin's main, for the head
 # that changes it; HEAD_LANDS_WAIT, the seconds it waits for the run's
 # end, three hours where unsaid; HEAD_LANDS_CORES, what the run asks
 # of the road, 48 where unsaid.
 #
 # It ends 0 on a yes; 1 where the run ended with none, having printed
 # why; 3 where the wait ran out, the run still going; 64 for words of
-# no form; 65 for a head it refuses to lay; 69 where the machine has
-# no run road or the checkout no such origin.
+# no form; 65 for a head it refuses to lay; 69 where the machine
+# names no run road or the checkout no such origin.
 
 PROGRAM=harness/scripts/head-lands/laid-run.sh
 
@@ -135,11 +148,12 @@ lay() {
     echo "# asker $a"
     echo "export HEAD_SHA=$h BRANCH=$b"
     [[ $runtime != /nix/store/* ]] || echo "export HGATE_RUNTIME=$runtime"
+    [[ ! -r $machine ]] || cat "$machine"
     echo "$text"
   } > "$laying/$tag/run.sh"
   if ! bash -n "$laying/$tag/run.sh"; then
     rm -rf "$laying"
-    refused 69 "$from's $PROGRAM is no program bash reads, so nothing was laid"
+    refused 69 "$from's $PROGRAM under this machine's settings is no program bash reads, so nothing was laid"
   fi
   # Moved in whole, so the road takes a folder or none.
   if ! mv "$laying/$tag" "$road/inbox/$tag"; then
@@ -153,7 +167,7 @@ lay() {
 # Waits for the end of the run `$tag`, prints what it left and ends
 # as it ended.
 await() {
-  local ended=$road/ended/$tag out=$carried/$tag/out
+  local ended=$road/ended/$tag out came
   local until=$((EPOCHSECONDS + secs)) first='' word=''
   until [[ -s $ended ]]; do
     if [[ $EPOCHSECONDS -ge $until ]]; then
@@ -164,6 +178,12 @@ await() {
   done
   echo "head-lands: $tag ended"
   plain < "$ended"
+  out=$carried/$tag/out
+  if [[ -z $carried ]]; then
+    # The road's second line of an end says where the out came back.
+    came=$(awk 'NR == 2 { for (i = 1; i < NF; i++) if ($i == "at" && $(i + 1) ~ /^\//) { print $(i + 1); exit } }' "$ended") || came=
+    out=$came/out
+  fi
   if [[ -r $out/result.txt ]]; then
     plain < "$out/result.txt" | tail -n 80
     read -r word < "$out/result.txt" || true
@@ -186,9 +206,14 @@ main() {
   set -uo pipefail
   unset GIT_DIR GIT_WORK_TREE
   local a=${1-} h=${2-} b=${3-} n=${4-}
-  local road=${HEAD_LANDS_ROAD:-/world/kept-runs/ask-sh}
-  local carried=${HEAD_LANDS_CARRIED:-/world/carried-in/ask-sh}
+  local machine=${HEAD_LANDS_MACHINE:-${XDG_CONFIG_HOME:-${HOME-}/.config}/head-lands/machine.sh}
+  local road=${HEAD_LANDS_ROAD:-} carried=${HEAD_LANDS_CARRIED:-}
   local secs=${HEAD_LANDS_WAIT:-10800} cores=${HEAD_LANDS_CORES:-48}
+  if [[ -r $machine ]]; then
+    [[ -n $road ]] || road=$(awk '$1 == "#" && $2 == "road" { print $3; exit }' "$machine") || road=
+    [[ -n $carried ]] ||
+      carried=$(awk '$1 == "#" && $2 == "carried" { print $3; exit }' "$machine") || carried=
+  fi
 
   # Each digit and letter named: a range takes more in some locales.
   [[ ${#a} -ge 6 && ${#a} -le 8 && $a != *[!0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ]* ]] ||
@@ -201,11 +226,13 @@ main() {
     refused 64 "the fourth word, which names another run of the same head, is at most four small letters or digits, not '$n'"
   [[ -n $secs && $secs != *[!0123456789]* && -n $cores && $cores != *[!0123456789]* ]] ||
     refused 64 "HEAD_LANDS_WAIT and HEAD_LANDS_CORES are each a count, not '$secs' and '$cores'"
+  [[ -n $road ]] ||
+    refused 69 "this machine names no run road, in HEAD_LANDS_ROAD or a '# road' line of $machine, so nothing was laid: run this from a session on a machine that has one"
   [[ -d $road/inbox ]] ||
-    refused 69 "this machine has no run road at $road (no inbox there), so nothing was laid: run this on a machine that has one, or name the road in HEAD_LANDS_ROAD"
+    refused 69 "this machine has no run road at $road (no inbox there), so nothing was laid: run this from a session on a machine that has one"
 
   local tag=${a,,}-hl${n}-${h:0:8}
-  if [[ -e $road/inbox/$tag || -e $carried/$tag || -e $road/ended/$tag ]]; then
+  if [[ -e $road/inbox/$tag || -e $road/ended/$tag || (-n $carried && -e $carried/$tag) ]]; then
     echo "head-lands: the run $tag was laid before, so nothing is laid and this waits for it"
   else
     lay

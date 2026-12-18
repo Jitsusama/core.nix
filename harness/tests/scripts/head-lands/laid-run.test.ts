@@ -30,9 +30,12 @@ const GATE = readFileSync(
 	join(import.meta.dirname, "gate-stand-in.sh"),
 	"utf8",
 );
-/** A stand-in that writes its words and the two folders it was named, and ends as told. */
+/**
+ * A stand-in that writes its words and the two folders it was named,
+ * says what the case has it say, and ends as told.
+ */
 const tool = (name: string): string =>
-	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\n[ "$1" = needs ] && exit 0\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
+	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
 /** nix's stand-in, which builds nothing, so the machine's own tools run. */
 const NIX = "#!/usr/bin/env bash\nexit 1\n";
 /** What a landing under the package does on a clone of its own, as a gate's run that main moves under. */
@@ -61,9 +64,6 @@ async function ran(on: Road, head: string, given: NodeJS.ProcessEnv = {}) {
 		HEAD_SHA: head,
 		BRANCH: "work",
 		HEAD_LANDS_ORIGIN: `file://${on.bare}`,
-		// None of the machine's own tools ahead of the stand-ins.
-		HEAD_LANDS_TOOLS: "",
-		NIX_REMOTE: "unix:///nowhere",
 		FAKE_SAID: said,
 		...given,
 	});
@@ -101,9 +101,14 @@ describe("a head's one run", SLOW, () => {
 	it("ends RED on the checks, having waited for the gate, and asks ready nothing", async () => {
 		const on = await machine();
 		const head = await pushed(on, MINE);
-		const done = await ran(on, head, { FAKE_NIX_OFFLOAD: "1" });
-		expect(done.first).toMatch(/^RED: the checks the change moved failed/);
-		expect(done.first).toContain("the harness's gate passed");
+		const done = await ran(on, head, {
+			FAKE_NIX_OFFLOAD: "1",
+			FAKE_SAYS:
+				"error: Cannot build '/nix/store/0m0bvxnffm5m33wm319ajk2hkxbiwrhn-every-folder-says.drv'.",
+		});
+		expect(done.first).toBe(
+			"RED: the checks the change moved failed (two rc=1: every-folder-says ); the harness's gate passed",
+		);
 		expect(done.code).toBe(1);
 		expect(done.gates).toHaveLength(1);
 		expect(done.asked).toEqual([]);

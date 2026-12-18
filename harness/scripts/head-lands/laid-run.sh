@@ -51,9 +51,10 @@
 #
 # Settings beside those, each a machine's or a test's to say:
 # HEAD_LANDS_ORIGIN, the repository; HEAD_LANDS_PACKAGE, its folder
-# the harness's gate judges, `harness` where unsaid; HEAD_LANDS_TOOLS,
-# the folders of tools put ahead of the path, a colon between them,
-# which an empty word leaves at none.
+# the harness's gate judges, `harness` where unsaid. What a run
+# machine keeps (its tools' folders, its store's door, its account's
+# git settings) is said by the machine that lays the run, in lines
+# lay.sh writes ahead of this text, and nothing here names any.
 set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE
 export TZ=UTC
@@ -69,19 +70,6 @@ out=$here/out
 mkdir -p "$out" || exit 1
 : > "$out/steps.txt"
 host=$(hostname 2> /dev/null) || host=unread
-# What a run machine of this road keeps, each taken only where it
-# stands: the tools ahead of the system's, the store's door for an
-# account that isn't trusted, and the account's git settings.
-IFS=: read -r -a ahead <<< "${HEAD_LANDS_TOOLS-/nix/var/nix/profiles/per-user/worker/tools/bin:/world/home/bin}"
-for tools in "${ahead[@]}"; do
-  [[ -z $tools || ! -d $tools ]] || PATH=$tools:$PATH
-done
-export PATH
-[[ ! -S /run/nix-untrusted/worker.sock ]] ||
-  export NIX_REMOTE=${NIX_REMOTE:-unix:///run/nix-untrusted/worker.sock}
-for settings in /world/trees/.room/gitconfig /etc/worker-gitconfig; do
-  [[ -n ${GIT_CONFIG_GLOBAL:-} || ! -f $settings ]] || export GIT_CONFIG_GLOBAL=$settings
-done
 
 # A line of the steps, with the time it was said.
 said() {
@@ -220,12 +208,16 @@ while [[ $gated == 96 && $gates -lt $GATES ]]; do
   gate "$gates" "$gate_main"
   gated=$?
 done
+# The checks the log of the change's checks says couldn't be built,
+# by their names on one line, into `failed`.
+failed=$(grep -ao "Cannot build '[^']*'" "$out/two.log" 2> /dev/null |
+  sed -e "s/'$//" -e 's/\.drv$//' -e 's/^.*\/[0-9a-z]*-//' | sort -u | tr '\n' ' ' | plain) || failed=
 if [[ $two != 0 && $gated != 0 ]]; then
   stopped "$gates"
-  ended RED "the checks the change moved failed (two rc=$two) and so did the gate (rc=$gated) $why" two.log "gate$gates/result.txt"
+  ended RED "the checks the change moved failed (two rc=$two: ${failed:-out/two.log names them}) and so did the gate (rc=$gated) $why" two.log "gate$gates/result.txt"
 fi
 [[ $two == 0 ]] ||
-  ended RED "the checks the change moved failed (two rc=$two), which out/two.log names; the harness's gate passed" two.log
+  ended RED "the checks the change moved failed (two rc=$two: ${failed:-out/two.log names them}); the harness's gate passed" two.log
 [[ $gated == 0 ]] || gate_failed ""
 
 step needs merge-net needs || ended RED "merge-net needs refused the head" needs.log

@@ -176,9 +176,9 @@ holds both programs. The writer does what the program's end says:
   is, and the line printed says the step that mends it.
 - **It ends 3**: the wait ran out with the run still going. The same
   words again wait on the same run, and lay nothing.
-- **It ends 69**: the machine has no run road, or origin couldn't be
-  read. A writer on a machine with no road runs it from a session on
-  one that has one.
+- **It ends 69**: the machine names no run road, or origin couldn't
+  be read. A writer on a machine with no road runs it from a session
+  on one that has one.
 
 A pass of `pnpm check` in the writer's tree is not the gate's pass,
 and a merge without the yes is refused. The program gates only what

@@ -228,9 +228,7 @@ a guard, a token's reach, an ask of the person's, a disk sweep or
 a post in the person's name tells or asks its holder first:
 [`docs/before-the-gate.md`](./docs/before-the-gate.md).
 It says how a head lands too: its writer runs one program at the
-pushed head, which gates it on a run machine and asks the
-repository's gate, and merges its own change at that gate's yes,
-asking no cell.
+pushed head and merges at its yes, asking no cell.
 
 ## Bindings
 

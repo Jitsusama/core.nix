@@ -7,7 +7,12 @@
  * holds a stand-in for the run.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { git } from "../../support/git-fixture.ts";
@@ -113,6 +118,45 @@ describe("a writer's lay of its own head", SLOW, () => {
 		expect(runLaid(on, head)).toContain("echo a run the head brings");
 	});
 
+	it("takes the road from the machine's own file, and lays that file's lines ahead of the run", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const says = `# road ${on.road}\n# carried ${on.carried}\nexport MACHINE_KEEPS=tools\n`;
+		mkdirSync(join(on.state, ".config", "head-lands"), { recursive: true });
+		writeFileSync(
+			join(on.state, ".config", "head-lands", "machine.sh"),
+			says,
+		);
+		const unsaid = { HEAD_LANDS_ROAD: "", HEAD_LANDS_CARRIED: "" };
+		const ended = await lay(on, head, { env: unsaid });
+		expect(ended.code).toBe(3);
+		expect(runLaid(on, head)).toBe(
+			`# needs pi-host-runtime\n# cores 48\n# asker ${WRITER}\nexport HEAD_SHA=${head} BRANCH=work\n${says}${RUN_TEXT}`,
+		);
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		const again = await lay(on, head, {
+			env: { ...unsaid, HEAD_LANDS_WAIT: "30" },
+		});
+		expect(again.out).toContain("GREEN: ready's yes is written");
+		expect(again.code).toBe(0);
+	});
+
+	it("reads where a run's out came back from the road's word of its end, where no setting says", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const env = { HEAD_LANDS_CARRIED: "", HEAD_LANDS_WAIT: "30" };
+		const came = join(on.carried, "elsewhere");
+		mkdirSync(join(came, "out"), { recursive: true });
+		writeFileSync(join(came, "out", "result.txt"), "GREEN: said there\n");
+		writeFileSync(
+			join(on.road, "ended", tagOf(head)),
+			`rc=0 END now began then\nout: carried whole, files 3 at ${came} on a-machine 00:00:00Z\n`,
+		);
+		const ended = await lay(on, head, { env });
+		expect(ended.out).toContain("GREEN: said there");
+		expect(ended.code).toBe(0);
+	});
+
 	it("lays no run bash can't read", async () => {
 		const on = await withRoad({ [RUN_ON_MAIN]: "echo 'cut short\n" });
 		const head = await pushed(on, MINE);
@@ -188,6 +232,9 @@ describe("a head the lay refuses, laying nothing", SLOW, () => {
 		const noRoad = await lay(on, head, { env: { HEAD_LANDS_ROAD: on.state } });
 		expect(noRoad.code).toBe(69);
 		expect(noRoad.err).toContain("has no run road");
+		const unnamed = await lay(on, head, { env: { HEAD_LANDS_ROAD: "" } });
+		expect(unnamed.code).toBe(69);
+		expect(unnamed.err).toContain("names no run road");
 		expect(readdirSync(on.state)).not.toContain("inbox");
 	});
 });

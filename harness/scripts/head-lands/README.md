@@ -36,8 +36,13 @@ git fetch -q origin main &&
   bash -s -- ADDRESS HEAD_SHA BRANCH
 ```
 
-Each machine fact has a setting with the road's own default, said at
-the head of each program: where the run road and what it sends back
-lie, how long to wait, how many cores to ask for, and the repository.
+Neither program names a machine. A machine with a run road says where
+it lies, and what a run on its run machines begins with, in one file
+of its own, `~/.config/head-lands/machine.sh`: bash that `lay.sh`
+writes into each run ahead of the program, with a `# road FOLDER`
+line and a `# carried FOLDER` line among its comments. On a machine
+with no such file `lay.sh` ends 69 and lays nothing. The head of each
+program says its other settings: how long to wait, how many cores to
+ask for, and the repository.
 
 [lands]: ../../docs/before-the-gate.md#how-a-head-lands
