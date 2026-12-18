@@ -7,9 +7,9 @@
 
 import {
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	readdirSync,
-	statSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -338,13 +338,13 @@ describe("an arrival asked while a settle of its session is under way", () => {
 		utimesSync(mark, MINUTES_AGO, MINUTES_AGO);
 
 		if ("ends" in arrival) arrival.ends();
-		const ended = statSync(mark).mtimeMs;
+		const ended = lstatSync(mark).mtimeMs;
 		await later(150);
 
 		expect(Date.now() - ended, "milliseconds since its end").toBeLessThan(
 			5_000,
 		);
-		expect(statSync(mark).mtimeMs, "its time once nothing freshens it").toBe(
+		expect(lstatSync(mark).mtimeMs, "its time once nothing freshens it").toBe(
 			ended,
 		);
 	});
