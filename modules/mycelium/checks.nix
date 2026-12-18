@@ -1398,7 +1398,7 @@ onLinux {
   # machine, where it shuts every unit. And no line of the word alone,
   # of a unit deeper than a name, of another road's word, of a state
   # the table doesn't list, of words where the code or the time
-  # belongs or of a field beside the three is taken, the node still
+  # belongs or holding none of the three is taken, the node still
   # taking a sound line after.
   mycelium-says-the-runs-as-the-locked-node-takes-them =
     let
@@ -1459,7 +1459,7 @@ onLinux {
         (one (passed // { state = "planted words"; }))
         (one (passed // { code = "planted words"; }))
         (one (passed // { ended = "planted words"; }))
-        (one (passed // { out = "planted-words"; }))
+        (one { out = "planted-words"; })
       ];
     };
 
