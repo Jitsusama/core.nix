@@ -365,8 +365,10 @@ of it can then be told whole; and where the node's `weighs` names
 what its own build reads none of, saying which words those are.
 
 `Rests` answers which of those machines the node would let its link
-with rest, as `{"says", "weighs", "machines"}`: the judgement alone,
-said so it is read before any link rests by it. `machines` names each
+with rest, as `{"says", "weighs", "machines", "link_looks"}`: the
+judgement, said so it is read before any link rests by it, and beside
+it, weighing nothing of it, how many looks each link made. `machines`
+names each
 by `machine`, in the order of their names, with `keeps`, what keeps
 its link, by these names in this order: `lasting`, it is no worker of
 the node's, and nothing else is weighed of it; `sessions`, the node
@@ -417,7 +419,38 @@ or program there nothing reads its copy; a carry asked back of the
 machine, a lend that goes through it, a program its node holds parked
 and the machine's own load are not weighed yet, so no node is to be
 started letting links rest until they are. `says` is the whole in
-one line, which names what is not weighed yet. The reply is made apart
+one line, which names what is not weighed yet. `link_looks` says, by
+the name of each of those machines and, under it, by a name of what a
+look was, how many looks the node's own link with that machine made at
+the hyphae the node shares, since the node started: `rested`, a look
+that found nothing stirred and asked nothing of the disk; `narrow`, one
+that looked at the hyphae something named and no other; and `whole`,
+one that looked at every hypha the link serves. Each whole look is
+counted once more by what made it whole, the first of these it meets:
+`by_bound`, a file ahead was bound to the other end since the last look;
+`by_unstood`, no whole look of the link had stood, as at its first, or
+its last look failed; `by_word`, the other end said a word that names no
+hypha, or named more than 64 since the last look; `by_waits`, something
+waits on the link that is no one hypha's; `by_reach`, the machines the
+node's links reach changed; `by_watch`, a watch couldn't say what moved;
+`by_gifts_elsewhere`, marks of who was given what moved, each a gift to
+another machine than the one the count is under; `by_mark`, a mark
+moved that is no such gift, one to that machine or of another kind;
+`by_unsaid`, a hypha named is one the link has stopped saying; and
+`by_floor`, none of those, but a minute had passed since the link's
+last whole look. `read_marks` counts the whole looks that read the
+marks of who was given what. A name no look was counted under is left
+out, a machine whose link made no look is left out, and `link_looks`
+itself where no look was counted, as at a node that shares nothing.
+The counts are kept in memory alone, of the machines the node's own
+process links: a link made anew counts on under its machine's name,
+what was counted of a machine the answer names none of is forgotten as
+it is asked, a node started again counts from nothing, and nothing of
+them is written or logged. The names under a machine are open, so a
+reader keeps one it doesn't know, and `link_looks` is read whole or not
+at all: one that is no object holding an object of counts for each
+machine reads as not said, and the rest of the answer as it stands.
+The reply is made apart
 from the node's one thread. `mycelium rests` prints it, and fails,
 printing no machine, as `mycelium business` does: where the node
 refuses the word, where the answer names nothing in `weighs`, where

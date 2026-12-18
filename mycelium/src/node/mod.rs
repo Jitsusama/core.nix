@@ -13638,7 +13638,7 @@ impl<S: Store> Shared<S> {
     /// no link rests by it. Read one after another, as
     /// [`Self::business`] reads its own.
     fn rests(&self) -> crate::wire::Rests {
-        self.rests_at(jiff::Timestamp::now())
+        rests::looked(self.rests_at(jiff::Timestamp::now()), self.shares.as_ref())
     }
 
     /// The machines the carries this node asks of other nodes, and

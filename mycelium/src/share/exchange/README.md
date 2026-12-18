@@ -182,7 +182,8 @@ in its own `tests`, under `tests/`, and:
   And what wakes a link for a look ahead of its pace: a gift to
   its other end, the coming due of a ledger that a word it heard
   left held back, and, for one link of the node, a folder of
-  ledgers or of marks made.
+  ledgers or of marks made. `rests/` holds the count of each
+  link's looks, by what each was and what made a whole one whole.
 - `said_over.rs`: the version this end says its copy of a file
   over, to a worker holding a count of its own that no ledger here
   takes: kept as the worker says it holds this end's copy, and kept

@@ -51,6 +51,11 @@
 //! table nothing is found by no look until one of its machine's
 //! moves.
 //!
+//! Each look is counted, in memory alone, as what it was and, where
+//! it was whole, by the road that made it so ([`counted`]): what a
+//! node's links spend on whole looks is then read by road, where
+//! the log says nothing of a look.
+//!
 //! [`Watch::stirred`]: super::super::watch::Watch::stirred
 
 use std::collections::BTreeSet;
@@ -67,6 +72,8 @@ use super::took_said::TookSaid;
 use super::{Above, Exchange, Say, renamed};
 
 mod counted;
+
+use counted::{Looked, Road};
 
 /// How long a link goes between two whole looks at the most, so a
 /// change no table was told of is found within it.
@@ -319,18 +326,24 @@ impl Exchange {
         let woken = std::mem::take(&mut self.rest.wake.woke);
         let due = (self.rest.whole_at).is_none_or(|whole| at.duration_since(whole) >= WHOLE_EVERY);
         let stirred = self.stirred_at(at);
-        let rests = (stirred.as_ref()).is_some_and(|stirred| stirred.hyphae.is_empty());
-        if let Some(stirred) = stirred.filter(|_| !due) {
-            // One woken ahead of the link's pace is none of the
-            // looks its pace counts, or the marks were read oftener.
-            if !woken {
-                self.rest.looks.rested();
+        let rests = (stirred.as_ref()).is_ok_and(|stirred| stirred.hyphae.is_empty());
+        let by = match stirred {
+            Ok(stirred) if !due => {
+                // One woken ahead of the link's pace is none of the
+                // looks its pace counts, or the marks were read oftener.
+                if !woken {
+                    self.rest.looks.rested();
+                }
+                if rests && !stirred.owed {
+                    self.counts_look(Looked::Rest);
+                    return Ok(Vec::new());
+                }
+                self.counts_look(Looked::Narrow);
+                return self.looks_narrow(&stirred.hyphae);
             }
-            if rests && !stirred.owed {
-                return Ok(Vec::new());
-            }
-            return self.looks_narrow(&stirred.hyphae);
-        }
+            Ok(_) => Road::Floor,
+            Err(road) => road,
+        };
         let stood = self.rest.moved.count();
         self.rest.linked = self.linked.as_ref().map(|linked| linked());
         self.rest.stirred = false;
@@ -338,7 +351,10 @@ impl Exchange {
         #[cfg(test)]
         WHOLE.with(|whole| whole.set(whole.get() + 1));
         self.rest.looks.woken(woken);
+        let read = self.rest.looks.read();
         let looked = self.look_whole();
+        let read = self.rest.looks.read() != read;
+        self.counts_look(Looked::Whole { by, read });
         self.rest.looks.woken(false);
         self.rest.whole_at = Some(now());
         self.rest.stood = looked.is_ok().then_some(stood);
@@ -346,6 +362,12 @@ impl Exchange {
             self.says_missed(says);
         }
         looked
+    }
+
+    /// Counts the look now made, of this link, as what it `looked`
+    /// ([`counted`]).
+    fn counts_look(&self, looked: Looked) {
+        counted::count(&self.places.state, &self.other, looked);
     }
 
     /// Looks at the hyphae in `stirred` alone, each as a whole look
@@ -527,37 +549,54 @@ impl Exchange {
     /// mark moved, and where one of the hyphae named is not one
     /// this link said at its last look and serves still
     /// ([`Self::says_still`]). Where it can, what the table told
-    /// is read no more.
-    fn stirred_at(&mut self, at: Instant) -> Option<Stirred> {
+    /// is read no more; where it can't, the road that has the look
+    /// whole is said, the first it meets, and of marks moved
+    /// whether each was a gift to another machine than the other
+    /// end's ([`Road`]).
+    fn stirred_at(&mut self, at: Instant) -> Result<Stirred, Road> {
         // An ahead file bound to the other end since this link last
         // looked is found whole: no look need have named its hypha.
         if self.ahead_bound_anew() {
-            return None;
+            return Err(Road::Bound);
         }
-        let stood = self.rest.stood.filter(|_| !self.rest.stirred)?;
-        let mut stirred = self.awaited(at)?;
+        let stood = self.rest.stood.ok_or(Road::Unstood)?;
+        if self.rest.stirred {
+            return Err(Road::Word);
+        }
+        let mut stirred = self.awaited(at).ok_or(Road::Waits)?;
         stirred.hyphae.extend(self.rest.heard.iter().cloned());
         let linked = self.linked.as_ref().map(|linked| linked());
         if linked != self.rest.linked {
-            return None;
+            return Err(Road::Reach);
         }
-        stirred.hyphae.extend(self.watch.stirred()?);
+        let watched = self.watch.stirred().ok_or(Road::Watch)?;
+        stirred.hyphae.extend(watched);
         let unwritten = self.places.ledgers().unwritten_here();
-        let (moved, now) = self.rest.moved.since(stood)?;
+        let (moved, now) = self.rest.moved.since(stood).ok_or(Road::Watch)?;
         let held = unwritten.into_iter().map(What::Ledger);
+        let mut mark = None;
         for what in moved.into_iter().chain(held) {
-            let minded = self.minds(&what);
+            // Once a mark moved the look is whole: no ledger is asked of.
+            let minded = mark.is_none() && self.minds(&what);
             match what {
-                What::Ledger(id) if minded => stirred.hyphae.insert(id),
-                What::Ledger(_) => false,
-                What::Gift(_) | What::Anything => return None,
-            };
+                What::Ledger(id) if minded => {
+                    stirred.hyphae.insert(id);
+                }
+                What::Ledger(_) => {}
+                What::Gift(to) if to != self.other => {
+                    mark.get_or_insert(Road::GiftsElsewhere);
+                }
+                What::Gift(_) | What::Anything => mark = Some(Road::Mark),
+            }
+        }
+        if let Some(road) = mark {
+            return Err(road);
         }
         if !stirred.hyphae.iter().all(|id| self.says_still(id)) {
-            return None;
+            return Err(Road::Unsaid);
         }
         self.rest.stood = Some(now);
-        Some(stirred)
+        Ok(stirred)
     }
 
     /// Whether quest `id` is one this link said at its last look
