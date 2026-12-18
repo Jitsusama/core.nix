@@ -356,11 +356,13 @@ QtObject {
         const back = found(packed("tall", 896, { side: -1 }), "under", 420, glass);
         expect("up to the next column's top he goes round by the edge both reach, in along "
             + "the top over his own and over the gap to hers; down to another column's "
-            + "lower row he hops yet",
+            + "lower row the same, out over the gap and along the top over hers, where "
+            + "he fell a window's height down the gap between them",
             [across.side, across.puppy.lifted, kinds(across), across.legs[2].gaps,
-                kinds(back).indexOf("leaves")],
+                back.side, back.puppy.lifted, kinds(back), back.legs[1].gaps],
             [-1, -434, ["leaves", "out", "runs"], [{ from: 320, to: 352 },
-                { from: 1024, to: 1056 }], -1]);
+                { from: 1024, to: 1056 }], -1, 434, ["leaves", "out", "runs"],
+                [{ from: -300, to: -268 }, { from: 404, to: 436 }]]);
         const low = found(packed("floor", 650, { side: 1 }), "loneOver", 650, [tiles.loneOver]);
         const grounded = packed("floor", 650, { side: 1 });
         const walled = Comes.rounds(grounded.lies, laidOn("midOver", 650, {}),
@@ -426,7 +428,8 @@ QtObject {
             [[43, 224], [40, 43], [43, 612], [43, 612]]);
     }
 
-    // To the next column's lower window and back up: forward all the way.
+    // To the next column's lower window and back up where no edge serves both
+    // tops (Hops.heads; rounds() holds the way round): forward all the way.
     function crosses(expect) {
         const all = frames(shown(packed("tall", 896, { side: -1 }), "under", 420, {}));
         const air = all.filter(on => on.up !== 434 && on.up !== 0);
