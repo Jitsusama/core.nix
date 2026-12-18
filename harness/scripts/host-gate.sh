@@ -31,6 +31,14 @@
 # once the suite took about 20 minutes of a room on 4 December, and
 # with sixteen about nine of a room of 88 cores on 9 December, so a
 # room's `review.merge.gates` entry names its time.
+#
+# Before any of that it holds the host generation (host/generation). A
+# running host keeps its own code while its conversations follow the
+# install, for hours on a machine whose hosts wait for their person to
+# leave, and only that number tells a swap that the version built needs
+# its host at once. So a change to the seam between the two, the files
+# `seam` names below, is refused until the number is higher than
+# main's, saying which file and what to raise it to.
 set -euo pipefail
 
 # The changed paths are read whole with mapfile -d, which came in bash 4.4;
@@ -147,6 +155,37 @@ for path in ${changed[@]+"${changed[@]}"}; do
     touched+=("$path")
   fi
 done
+
+# The seam between a host and the conversations it holds, which run on
+# the install's version while the host keeps the one it started with:
+# what an extension asks of its host, and what a window or a child of
+# another version says to it over its socket. A change to one may leave
+# a conversation of the version built asking a host of the version
+# before for what it doesn't answer, and nothing else tells a swap so
+# (core's modules/pi/harness-swap/restarts-hosts.sh). The number is
+# held to main's, not the base's: two heads that each raise it by one
+# from the same base would land as one generation holding two changes.
+seam='^(lib/core/session/host\.ts|host/service/(protocol|child-requests|child-watch)\.ts)$'
+crossed=()
+for path in ${changed[@]+"${changed[@]}"}; do
+  if [[ $path =~ $seam ]]; then crossed+=("$path"); fi
+done
+if [[ ${#crossed[@]} != 0 ]]; then
+  # The number a commit names, or nothing where it names none.
+  generation_at() {
+    local named
+    named=$(stored show "$1:host/generation" 2> /dev/null) || named=
+    [[ $named =~ ^[0-9]+$ ]] || named=
+    printf '%s' "$named"
+  }
+  was=$(generation_at "$main_id")
+  now=$(generation_at "$head_id")
+  if [[ -z $now ]] || { [[ -n $was ]] && ((now <= was)); }; then
+    echo "host-gate: $sha changes $(printf '%q' "${crossed[0]}" | shown), part of the seam between a host and the conversations it holds, and host/generation names ${now:-no number} where main names ${was:-none}." >&2
+    echo "A host keeps its own code for hours while its conversations follow the install, and only that number makes a swap wait for the host to restart with it. Raise host/generation to $((${was:-0} + 1)) in the same change, then merge again; a change every older host still answers costs one swap that waits." >&2
+    exit 1
+  fi
+fi
 
 # The patterns above name folders, and a host's program reaches past
 # them: on 5 December it loaded 205 modules they don't match, among them
