@@ -167,8 +167,8 @@ says and `MarginCatLedge.qml` draws by); the letters and the bag stay
 within it. The drop and the spring are the theme's own drawings, with
 the bag on or with a letter in its jaws too: legs out, legs down for the
 ground, squashed onto it, gathered, sprung. A drop makes a coming for
-one letter 8.0 seconds wherever she sits on her top, and with the
-longest fall 8.5, its letter lying still by 4.7 and 5.2; over the edge
+one letter 8.4 seconds wherever she sits on her top, and with the
+longest fall 8.9, its letter lying still by 5.2 and 5.6; over the edge
 it's the old trot's time and at most a fifth of a second more. No
 coming's news is over 8.5 seconds: from the far end of a
 wide top the trot ran to 9.2, and there it drops in now.
