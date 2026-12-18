@@ -1351,7 +1351,15 @@ impl Inputs {
                 return self.behind_ignored(path);
             }
             let unread = self.left_unread.take().is_some();
-            Arrangement::read(path).is_some_and(|kept| took(&mut self.arrangement, kept)) || unread
+            let read =
+                Arrangement::read(path).is_some_and(|kept| took(&mut self.arrangement, kept));
+            // Read otherwise than memory held it, it's no longer as the
+            // last keep left it, so the next works the places out over it
+            // though nothing else a keep reads moved (arranged_from.rs).
+            if read {
+                self.arranged = None;
+            }
+            read || unread
         } else if path == paths.kept_places {
             // As with the arrangement: while their write has failed,
             // memory holds what the shell said last and the file doesn't,
@@ -4703,6 +4711,53 @@ pub(crate) mod tests {
         elsewhere.write(&paths.kept_places).expect("written");
         inputs.hear(Heard::Files(vec![paths.kept_places.clone()]), &paths);
         assert_eq!(inputs.kept_places, elsewhere, "heard as it lands");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // A keep is skipped while nothing it reads has moved since one that
+    // changed nothing (arranged_from.rs), which the file read back
+    // otherwise is no longer: the places stayed as another hand wrote
+    // them until a window moved.
+    #[test]
+    fn places_written_by_another_hand_are_worked_out_over_once_still() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-rest-elsewhere-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs {
+            boot: "this-one".into(),
+            ..Inputs::default()
+        };
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:o", "standing": "running", "here": true,
+             "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": 2,
+                "app_id": "pi-session.2"},
+             "presence": {"addresses": ["O"], "session": "s-o"}}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:2", "id": 2, "pid": 4, "opened": "pi-session.2"}
+        ]}));
+        let (mut still, start) = (Still::default(), Instant::now());
+        // Whether what's kept reads otherwise once windows that moved
+        // `after` seconds on have been still.
+        let mut moved = Vec::new();
+        let mut rested = |inputs: &mut Inputs, moved: &mut Vec<bool>, after: u64| {
+            still.moved(start + Duration::from_secs(after));
+            let still_at = start + Duration::from_secs(after) + arrangement::STILL;
+            moved.push(inputs.keep_when_still(&mut still, &paths, still_at));
+        };
+        rested(&mut inputs, &mut moved, 0);
+        rested(&mut inputs, &mut moved, 10);
+        let kept = inputs.arrangement.clone();
+        let elsewhere = Arrangement::of(&json!({"v": 1, "boots": {"this-one": {}}}));
+        elsewhere.write(&paths.arrangement).expect("written");
+        moved.push(inputs.hear(Heard::Files(vec![paths.arrangement.clone()]), &paths));
+        rested(&mut inputs, &mut moved, 20);
+        assert_eq!(
+            (moved, inputs.arrangement == kept, elsewhere == kept),
+            (vec![true, false, true, true], true, false),
+            "kept, at rest where kept, read as another hand wrote it, kept over that"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 
