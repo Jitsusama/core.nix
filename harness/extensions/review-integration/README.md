@@ -561,9 +561,9 @@ yeses he typed after it took nothing. So a word of assent with
 a letter typed more than once ("yees", "yesss"), one left out
 ("definitly") or two neighbours changed round ("yse") is that
 word. A slip that is a word of its own is none ("approve" is
-an order, "up" is no "yup"), nor is one that says no, nor a
-word two slips away. Only the words that assent alone are read
-so: a saying ("go ahead") is read as it is spelled.
+an order, "up" is no "yup"), nor is a word two slips away,
+and no slip of one says no. Only the words that assent alone
+are read so: a saying ("go ahead") is read as it is spelled.
 
 Our council and our security desk read the first cut the same
 day. Its yes answered all that had been held in twelve hours,

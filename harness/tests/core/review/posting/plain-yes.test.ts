@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	ASSENTS,
 	saysPlainNo,
 	saysPlainYes,
 	takesItsOwnYes,
@@ -108,24 +109,6 @@ function slipsOf(word: string): string[] {
 	return [...slips];
 }
 
-/** The words that assent by themselves. */
-const ASSENTS = [
-	"yes",
-	"yep",
-	"yeah",
-	"yup",
-	"ok",
-	"okay",
-	"sure",
-	"alright",
-	"absolutely",
-	"definitely",
-	"approved",
-	"confirmed",
-	"granted",
-	"proceed",
-];
-
 /** The slips that are words of their own, and so no yes. */
 const OWN_WORDS = [
 	"up",
@@ -194,6 +177,10 @@ describe("a yes with a slip of the fingers", () => {
 		"eyse",
 		"yae",
 		"aprovd",
+		// A letter left out and another typed again are two.
+		"proceddd",
+		"aprovveed",
+		"yss",
 		// Another letter in a letter's place is no slip.
 		"nes",
 		"yew",

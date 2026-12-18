@@ -28,7 +28,7 @@
  * yeses he typed after it took nothing. So a word that is one of
  * those with a letter typed again, one left out or two neighbours
  * changed round is that word ({@link meant}), unless it is a word of
- * its own or says no: "approve" is an order and no "approved". A
+ * its own: "approve" is an order and no "approved". A
  * letter in another's place is no such slip, since most words one
  * letter from a yes are words ("yet", "yen", "sore"). A saying is
  * read as it is spelled, since its words are ordinary ones and a
@@ -58,7 +58,7 @@ const PLAIN_YES = new RegExp(
 );
 
 /** Each word that assents by itself. */
-const WORDS: readonly string[] = WORD.split("|");
+export const ASSENTS: readonly string[] = WORD.split("|");
 
 /** The fewest letters a word has for one left out or changed round to be read. */
 const SLIP_FEWEST = 3;
@@ -71,8 +71,15 @@ const OWN_WORD: ReadonlySet<string> = new Set(
 	"up|sue|suer|approve|ranted|grated|alight|aright|oaky".split("|"),
 );
 
-/** `word` with each run of one letter typed once. */
-const typedOnce = (word: string) => word.replace(/(.)\1+/g, "$1");
+/** Each word of assent with any of its letters typed more than once. */
+const TYPED_AGAIN: readonly (readonly [string, RegExp])[] = ASSENTS.map(
+	(word) => [
+		word,
+		new RegExp(
+			`^${word.replace(/(.)\1*/g, (run, letter) => `${letter}{${run.length},}`)}$`,
+		),
+	],
+);
 
 /** Whether `typed` is `word` with one letter left out, or two neighbours changed round. */
 function slipOf(typed: string, word: string): boolean {
@@ -91,19 +98,16 @@ function slipOf(typed: string, word: string): boolean {
  * slip of one kind: letters typed more than once ("yees", "yesss"),
  * or one left out ("definitly"), or two neighbours changed round
  * ("yse"). Anything else is `typed` as it stands: a word of assent
- * itself, a word of its own, one that says no, a word with another
- * letter in a letter's place ("yet"), and one two slips from a word.
+ * itself, a word of its own, a word with another letter in a letter's
+ * place ("yet"), and one two slips from a word, as a letter left out
+ * and another typed again ("proceddd").
  */
-function meant(typed: string): string {
-	if (WORDS.includes(typed) || OWN_WORD.has(typed)) return typed;
-	if (OPENS_NO.test(typed) || HOLDS_NO.test(typed)) return typed;
-	const once = typedOnce(typed);
+export function meant(typed: string): string {
+	if (ASSENTS.includes(typed) || OWN_WORD.has(typed)) return typed;
 	return (
-		WORDS.find(
-			(word) =>
-				(typed.length > word.length && once === typedOnce(word)) ||
-				slipOf(typed, word),
-		) ?? typed
+		TYPED_AGAIN.find(([, again]) => again.test(typed))?.[0] ??
+		ASSENTS.find((word) => slipOf(typed, word)) ??
+		typed
 	);
 }
 
