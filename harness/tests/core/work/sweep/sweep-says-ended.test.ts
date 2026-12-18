@@ -2,7 +2,7 @@
  * What the sweep tells another provider of a tree's sessions, at its
  * judging and at its release: that they ended for good, only by the
  * word it puts a claimed tree's work aside by, read again as the tree
- * is about to go. World's provider puts a tree's uncommitted work
+ * is about to go. Wharf's provider puts a tree's uncommitted work
  * aside to free it on that word alone. And what becomes of a release
  * so told that fails, saying the tree stands or not.
  */
@@ -254,7 +254,7 @@ describe("an ended tree another provider cut", () => {
 		});
 	});
 
-	// World files one tree under two keys, and a session that joined
+	// Wharf files one tree under two keys, and a session that joined
 	// it is written on the one it asked under.
 	it("is kept, its release never asked, where a session only its twin record names runs again since its judging", async () => {
 		const setup = await setUp();

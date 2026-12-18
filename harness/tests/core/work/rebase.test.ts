@@ -76,7 +76,7 @@ describe("replaying a branch", () => {
 	});
 
 	it("asks git to reapply cherry-picks rather than match the base's patches", async () => {
-		// On 21 November a World rebase of two commits read 83 GB over 16
+		// On 21 November a Wharf rebase of two commits read 83 GB over 16
 		// minutes before it started, matching patches against every commit
 		// main had gained. With this flag it reached its first pick in
 		// seconds; what then becomes of a landed commit is in rebase-live.

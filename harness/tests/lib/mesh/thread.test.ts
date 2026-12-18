@@ -337,6 +337,17 @@ describe("an id as written", () => {
 		expect(idNamed(" aaaaaaaa ", ids)).toBe("1-WCJQSG-7-aaaaaaaa");
 	});
 
+	it("names one whose id names its hearers by its eight hex digits, or by all of its last part", () => {
+		const named = "4-WCJQSG-7-LUQ49Et4U90K6tdddddddd";
+		const all = [...ids, named];
+
+		expect(idNamed("dddddddd", all)).toBe(named);
+		// What a session on an older harness is shown, and writes back.
+		expect(idNamed("LUQ49Et4U90K6tdddddddd", all)).toBe(named);
+		expect(idNamed(named, all)).toBe(named);
+		expect(idNamed("4U90K6tdddddddd", all), "part of it").toBeUndefined();
+	});
+
 	it("names nothing it does not match exactly once", () => {
 		expect(idNamed("cccccccc", ids)).toBeUndefined();
 		expect(idNamed("", ids)).toBeUndefined();

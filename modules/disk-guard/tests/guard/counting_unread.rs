@@ -45,6 +45,7 @@ fn declared() -> BTreeMap<String, Class> {
                 each: true,
                 made_by: "a case".to_owned(),
                 what_for: "showing".to_owned(),
+                part: String::new(),
             };
             (name.to_owned(), class)
         })

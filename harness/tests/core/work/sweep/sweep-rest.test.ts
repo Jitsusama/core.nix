@@ -95,14 +95,14 @@ it("stands down only a host whose providers the sweep outside all judged", () =>
 
 	expect(
 		sweptOutsideSince(lock, NOW + 1000, GIT_AND_WORLD),
-		"a host with World's provider, after a sweep that judged only git's",
+		"a host with Wharf's provider, after a sweep that judged only git's",
 	).toBeUndefined();
 
 	markSweptOutside(lock, NOW, GIT_AND_WORLD);
 
 	expect(
 		sweptOutsideSince(lock, NOW + 1000, GIT_AND_WORLD),
-		"the same host, once a sweep judged World's trees too",
+		"the same host, once a sweep judged Wharf's trees too",
 	).toBeDefined();
 	expect(
 		sweptOutsideSince(lock, NOW + 1000, GIT),
@@ -284,7 +284,7 @@ it("leaves a session sweeping that has a provider the sweeper doesn't load", () 
 
 	expect(
 		sweeperHereSince(lock, NOW + 1000, GIT_AND_WORLD),
-		"a session with World's provider, beside a sweeper with git's alone",
+		"a session with Wharf's provider, beside a sweeper with git's alone",
 	).toBeUndefined();
 
 	markSweeperHere(lock, NOW, GIT_AND_WORLD);

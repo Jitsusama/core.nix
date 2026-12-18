@@ -146,7 +146,7 @@ describe("replaying a stack", () => {
 		// The boundary is the recorded base, and it is what stops the branch
 		// being handed its parent's commits a second time.
 		// Each asks git to reapply cherry-picks too, so a step with no
-		// boundary never matches the parent's patches, which in World cost a
+		// boundary never matches the parent's patches, which in Wharf cost a
 		// two-commit rebase 83 GB of reads.
 		expect(replays(calls)).toEqual([
 			`-C ${TREE} rebase --reapply-cherry-picks --onto main trunk1`,

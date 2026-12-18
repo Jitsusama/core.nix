@@ -95,6 +95,7 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
          file's: {:?}",
         counted.notes
     );
+    assert!(counted.whole, "and it met all it was asked of");
 }
 
 // A Linux machine's stat says nothing of which files share bytes, which
@@ -190,6 +191,10 @@ fn this_machine_s_walk_goes_through_no_link() {
          one; or a link beneath a root, to a folder or a file, was gone through \
          or said as something unread: {:?}",
         counted.notes
+    );
+    assert!(
+        !counted.whole,
+        "with two roots unread it met less than asked"
     );
     let none = BTreeMap::new();
     let classless = walked(&opened(&dir), &dir, &none);
