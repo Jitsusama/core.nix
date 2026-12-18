@@ -13,9 +13,10 @@ pragma Singleton
 // The shell holds the daemon's socket from the moment it starts, as it
 // holds every daemon's (Daemon.qml), and watches parts always, so home
 // is made from what's held. The daemon asks the parts' owners each
-// fifteen seconds only while a watch is told at once, since asking them
-// whoever watched cost it 39 to 47 CPU seconds an hour on a laptop at
-// rest (modules/system/src/serve/pace.rs, 2026-12-18). Nothing shows a
+// fifteen seconds only while a watch of the machines, as this one is,
+// is told at once, since asking them whoever watched cost it 39 to 47
+// CPU seconds an hour on a laptop at rest
+// (modules/system/src/serve/pace.rs, 2026-12-18). Nothing shows a
 // part while the launcher's card is down, so the watch is paced then
 // (`shutPace`) and the owners are left be, and asked again with no pace
 // as the card comes up, at which the daemon asks them at once where

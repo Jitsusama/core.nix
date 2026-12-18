@@ -20,10 +20,15 @@
 //! because a node is started from a build of its own, which no switch
 //! moves, so a node from before this would hold the owners to every
 //! pace until its next start.
+//!
+//! The clock the paces are counted on stops while the machine sleeps,
+//! so what's held is aged by the wall's clock too, looked at each pace:
+//! a laptop woken from a sleep longer than the rest has the owners asked
+//! within a pace of waking, as it had when they were asked every pace.
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use daemon_serve::serve::Shared;
 use serde_json::Value;
@@ -31,7 +36,7 @@ use serde_json::Value;
 /// The kinds only a view watches: a machine and a builder are drawn, in
 /// the launcher's Machine and on the system page, where the summary and
 /// the parts are also carried as words.
-const VIEWED: [&str; 2] = ["machine", "builder"];
+pub(super) const VIEWED: [&str; 2] = ["machine", "builder"];
 
 /// How often the owners are asked while a view is told at once. The
 /// four together answer in about a tenth of a second, and a machine's
@@ -53,6 +58,10 @@ const REST: Duration = Duration::from_secs(120);
 /// the tenth of a second they take, and under a pace, so asking ahead
 /// never asks twice.
 const AHEAD: Duration = Duration::from_secs(2);
+
+// `due` holds an ask between a pace and the rest after the last, which
+// has no meaning, and panics, where the pace is the longer.
+const _: () = assert!(PACE.as_millis() <= REST.as_millis() && AHEAD.as_millis() < PACE.as_millis());
 
 /// The paces the owners are asked at.
 pub struct Paces {
@@ -85,11 +94,21 @@ impl Paces {
     }
 }
 
+/// How long the machine slept since a read `awake` ago by the clock that
+/// stops in a sleep, where the wall's clock says it was `on_the_wall`
+/// ago: none where the wall's was set back past the read, which says
+/// nothing of a sleep.
+fn slept(awake: Duration, on_the_wall: Option<Duration>) -> Duration {
+    on_the_wall.unwrap_or_default().saturating_sub(awake)
+}
+
 /// Holds what `read` answers in `shared`, read again as the paces say,
-/// for as long as the daemon runs.
+/// for as long as the daemon runs. `wall` is the wall's clock, which
+/// goes on through a sleep.
 pub fn follow(
     shared: &Arc<Shared>,
     paces: &Paces,
+    wall: impl Fn() -> SystemTime,
     mut read: impl FnMut() -> (Vec<Value>, Value),
 ) -> ! {
     // One stir kept is enough: each is only a reason to look again at
@@ -106,7 +125,7 @@ pub fn follow(
     loop {
         let (records, sources) = read();
         shared.change(records, sources);
-        let answered = Instant::now();
+        let (answered, on_the_wall) = (Instant::now(), wall());
         loop {
             // A paced view holding nothing back is owed the next ask's
             // answer from the last, so it's told a pace after that one
@@ -114,14 +133,25 @@ pub fn follow(
             let viewed = |kind: &str, _: Option<&str>| VIEWED.contains(&kind);
             let told_in = shared.told_in(viewed, Some(answered));
             let now = Instant::now();
-            let due = paces.due(answered, told_in, now);
+            // What's held is as old as the wall says where the machine
+            // slept since, and is asked again now where that can't be
+            // counted back.
+            let on_the_wall = wall().duration_since(on_the_wall).ok();
+            let slept = slept(now - answered, on_the_wall);
+            let Some(read) = answered.checked_sub(slept) else {
+                break;
+            };
+            let due = paces.due(read, told_in, now);
             if due <= now {
                 break;
             }
             // Shared keeps both stirs for as long as it's held, which is
-            // as long as this runs, so the wait ends stirred or due.
-            if stirred.recv_timeout(due - now) == Err(RecvTimeoutError::Disconnected) {
-                std::thread::sleep(due - now);
+            // as long as this runs, so the wait ends stirred or due. It
+            // ends each pace too, to see a sleep: the wait is counted on
+            // the clock that stops in one.
+            let wait = (due - now).min(paces.looked);
+            if stirred.recv_timeout(wait) == Err(RecvTimeoutError::Disconnected) {
+                std::thread::sleep(wait);
             }
         }
     }
@@ -130,7 +160,7 @@ pub fn follow(
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
     use std::thread;
 
     use daemon_client::{Client, until};
@@ -142,7 +172,7 @@ mod tests {
 
     const SYSTEM: Domain = Domain {
         name: "system",
-        kinds: &["summary", "machine"],
+        kinds: &["summary", "part", "machine", "builder"],
         sole: &["summary"],
         named_only: &[],
     };
@@ -166,8 +196,18 @@ mod tests {
     /// and how many times the owners were asked. Each answer's summary
     /// says which ask it was and when, in milliseconds since `began`,
     /// so each moves the record, as the daemon's own says when it was
-    /// read.
+    /// read. The client is handed back once the first answer is held, so
+    /// no case takes the telling of it for one it brought on.
     fn followed(name: &str, paces: Paces) -> (Client, Arc<AtomicUsize>, Instant, Folder) {
+        followed_on(name, paces, SystemTime::now)
+    }
+
+    /// The same, on a wall's clock of the case's own.
+    fn followed_on(
+        name: &str,
+        paces: Paces,
+        wall: impl Fn() -> SystemTime + Send + 'static,
+    ) -> (Client, Arc<AtomicUsize>, Instant, Folder) {
         let folder =
             std::env::temp_dir().join(format!("system-pace-{name}-{}", std::process::id()));
         let socket = folder.join("system.sock");
@@ -178,14 +218,23 @@ mod tests {
         let began = Instant::now();
         let counting = Arc::clone(&asked);
         thread::spawn(move || {
-            follow(&shared, &paces, || {
+            follow(&shared, &paces, wall, || {
                 let ask = counting.fetch_add(1, Ordering::SeqCst) + 1;
                 let at = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
                 let summary = json!({"key": "summary", "kind": "summary", "ask": ask, "at": at});
                 (vec![summary], json!({}))
             })
         });
-        (Client::connect(&socket), asked, began, Folder(folder))
+        let mut client = Client::connect(&socket);
+        let held = std::cell::RefCell::new(&mut client);
+        until("the first answer was never held", || {
+            let listed = json!({"id": "held", "ask": "list", "kind": "summary"});
+            let listed = held.borrow_mut().ask(&listed);
+            listed["records"]
+                .as_array()
+                .is_some_and(|held| !held.is_empty())
+        });
+        (client, asked, began, Folder(folder))
     }
 
     fn asks(asked: &AtomicUsize) -> usize {
@@ -270,6 +319,45 @@ mod tests {
     }
 
     #[test]
+    fn a_sleep_is_how_far_the_walls_clock_ran_ahead_and_never_less_than_none() {
+        let slept = [
+            slept(ms(5_000), Some(ms(3_605_000))),
+            slept(ms(5_000), Some(ms(3_000))),
+            slept(ms(5_000), None),
+        ];
+        assert_eq!(
+            slept,
+            [ms(3_600_000), ms(0), ms(0)],
+            "an hour's sleep; none where the wall's clock ran behind; and none where \
+             it was set back past the read"
+        );
+    }
+
+    // A laptop's lid shut for longer than the rest: the clock the paces
+    // are counted on stood still, so by it the owners aren't due, and
+    // what's held is from before the sleep.
+    #[test]
+    fn a_sleep_past_the_rest_has_the_owners_asked_as_the_machine_wakes() {
+        let paces = Paces {
+            looked: ms(20),
+            rest: HOUR,
+            ahead: ms(0),
+        };
+        let slept = Arc::new(AtomicU64::new(0));
+        let ahead = Arc::clone(&slept);
+        let wall = move || SystemTime::now() + Duration::from_secs(ahead.load(Ordering::SeqCst));
+        let (_client, asked, _began, _folder) = followed_on("slept", paces, wall);
+        left_be(&asked, "with nobody watching and no sleep");
+        let before = asks(&asked);
+        slept.store(2 * 3600, Ordering::SeqCst);
+        until(
+            "the owners were never asked after a sleep past the rest",
+            || asks(&asked) > before,
+        );
+        left_be(&asked, "once asked after the sleep");
+    }
+
+    #[test]
     fn the_owners_are_left_be_while_every_view_is_paced() {
         let paces = Paces {
             looked: ms(20),
@@ -292,7 +380,7 @@ mod tests {
             ahead: ms(0),
         };
         let (mut node, asked, _began, folder) = followed("words", paces);
-        node.ask(&json!({"id": 1, "ask": "watch", "kind": "summary"}));
+        node.ask(&json!({"id": 1, "ask": "watch", "kind": ["summary", "part"]}));
         left_be(&asked, "with only the words watched");
         let before = asks(&asked);
         let mut launcher = Client::connect(&folder.0.join("system.sock"));
@@ -358,12 +446,12 @@ mod tests {
     #[test]
     fn a_paced_view_is_told_what_was_read_just_ahead_of_its_telling() {
         let paces = Paces {
-            looked: ms(600),
+            looked: ms(300),
             rest: HOUR,
-            ahead: ms(400),
+            ahead: ms(1_200),
         };
         let (mut shut, asked, began, folder) = followed("ahead", paces);
-        shut.ask(&view(Some(2_000)));
+        shut.ask(&view(Some(2_500)));
         let mut page = Client::connect(&folder.0.join("system.sock"));
         page.ask(&json!({"id": 1, "ask": "watch", "kind": "machine"}));
         let opened = asks(&asked);
@@ -375,10 +463,14 @@ mod tests {
             let told = shut.changed("summary");
             let heard = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
             let read = told["at"].as_u64().unwrap_or(0);
+            // Asked ahead, it's read 1,200 ms before the telling; asked
+            // at the telling, what's told is what the page had read, some
+            // 2,200 ms before. A busy host has 1,200 ms to be late asking
+            // and 700 ms to be late telling.
             assert!(
-                heard.saturating_sub(read) < 1_400,
+                heard.saturating_sub(read) < 1_900,
                 "the {telling} telling after the page went said what was read {} ms \
-                 before it, at a pace of 2,000",
+                 before it, at a pace of 2,500",
                 heard.saturating_sub(read)
             );
         }

@@ -69,7 +69,9 @@ ShellRoot {
                     }
                     asked.write(`${JSON.stringify(answer)}\n`);
                     asked.flush();
-                    // A watch asked again changes nothing held, so the
+                    // A watch asked again is answered whole here, where
+                    // the daemon answers one kept on with only what it
+                    // held back: neither changes what's held, so the
                     // cases that wait on one are stepped from here.
                     if (ask.ask === "watch")
                         root.step();

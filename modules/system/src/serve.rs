@@ -15,6 +15,7 @@ mod pace;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
@@ -47,7 +48,7 @@ pub fn run(args: &[String]) -> Result<(), Failure> {
             .because(why.to_string())
     })?;
     serve::accept(Arc::clone(&shared), listener);
-    pace::follow(&shared, &pace::Paces::OURS, || {
+    pace::follow(&shared, &pace::Paces::OURS, SystemTime::now, || {
         let (system, notes) = crate::read();
         (system.records(), sources(&system, &notes))
     })
@@ -146,6 +147,16 @@ mod tests {
             assert!(
                 DOMAIN.kinds.contains(&kind.as_str()),
                 "a {kind} record is of a kind no client may watch"
+            );
+        }
+    }
+
+    #[test]
+    fn a_view_is_known_by_kinds_its_clients_may_watch() {
+        for kind in pace::VIEWED {
+            assert!(
+                DOMAIN.kinds.contains(&kind),
+                "no client may watch a {kind}, so no view would ever be seen by it"
             );
         }
     }
