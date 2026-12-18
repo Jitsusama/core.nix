@@ -102,25 +102,23 @@ function namer() {
 describe("a carried pi's naming, its launcher's program asked for real", () => {
 	it("names it where the program says it begins where its record lies, asked once and off the thread", async () => {
 		const asked = join(dir, "asked");
-		programThat(`echo "$*" >> '${asked}'\nsleep 0.3\necho '${tree}'`);
+		programThat(`echo "$*" >> '${asked}'\nsleep 2\necho '${tree}'`);
 		const { names, heard } = namer();
-		let turns = 0;
-		const turning = setInterval(() => {
-			turns += 1;
-		}, 10);
 
+		const began = performance.now();
 		names.runs(carried());
-		await until("it is named", () => heard.named.length === 1, 4_000).finally(
-			() => clearInterval(turning),
-		);
+		const held = performance.now() - began;
+		await until("it is named", () => heard.named.length === 1, 8_000);
 
 		expect(heard.named).toEqual([
 			["pi", "--session", SESSION, "--model", "kestrel/large"],
 		]);
 		expect(heard.unnamed).toEqual([]);
 		expect(readFileSync(asked, "utf8")).toBe(`begins --session ${SESSION}\n`);
-		// Waited on as a seat waits, no timer would have come due at all.
-		expect(turns).toBeGreaterThan(0);
+		expect(
+			held,
+			"the start went on at once: waited on as a seat waits, it would have been held the program's two seconds",
+		).toBeLessThan(1_000);
 	});
 
 	it("names none where the program says it begins elsewhere", async () => {
