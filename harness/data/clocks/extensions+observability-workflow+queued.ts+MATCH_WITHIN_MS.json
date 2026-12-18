@@ -1,0 +1,7 @@
+{
+	"name": "MATCH_WITHIN_MS",
+	"where": "extensions/observability-workflow/queued.ts",
+	"number": 60,
+	"unit": "s",
+	"why": "How long a line the person typed into a run waits to be matched to the words pi queues for it. pi queues a line once every extension's input handler has answered, milliseconds on a quiet machine, and a handler that asks something first may hold it for seconds; a minute allows for that on a loaded one. It bounds the other way too: a line an extension took at Enter is never queued, and past the minute its words are forgotten, so a later line in the same words is not taken for it. A line pi queues after the minute gets no entry of its leaving, which reads as one pi never queued."
+}

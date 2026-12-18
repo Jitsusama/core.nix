@@ -63,6 +63,7 @@ import {
 	pastSays,
 } from "./beside.ts";
 import { countsItsDay } from "./idle-day.ts";
+import { queuedLeaves } from "./queued.ts";
 import { timeCalls } from "./timing.ts";
 
 /** Result payload the observe_runs tool returns. */
@@ -82,7 +83,7 @@ export default function observabilityWorkflow(pi: ExtensionAPI) {
 	const pendingWrites = new Set<Promise<unknown>>();
 	const beside = createBeside();
 
-	timeCalls(pi);
+	timeCalls(pi, process.argv.slice(2), queuedLeaves(pi).typed);
 	countsItsDay(pi);
 
 	pi.on("session_start", async (_event, ctx) => {
