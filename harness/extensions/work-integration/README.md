@@ -258,7 +258,8 @@ from gh's settings with no ask of a host, or under one
 `review.posting.own` lists, or `review.own` lists the whole
 repository. And the tree holds the file as trunk does: its copy is
 the one at the tip of origin's default branch, or at the commit
-where the tree's head left it. Any other file is another's text: a
+where the tree's head left it, hashed as its bytes stand with no
+filter of the tree's settings run. Any other file is another's text: a
 stranger's repository, a branch that added or changed the file, a
 checkout with no origin or no trunk to hold it against, a machine
 where gh is signed in as nobody. It is quoted in a fence, as a
