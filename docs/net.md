@@ -488,7 +488,7 @@ as that build ends well. A head that moves nothing compiled under the
 crate's folder builds no library there: the gate lets it off the library's
 tests, the command's and the doc tests
 (`mycelium/scripts/writers-gate-left.sh`), and its log holds a line opening
-`left to the landed run: ` in that build's place, which `ready` takes as it
+`left to the landed run:` in that build's place, which `ready` takes as it
 takes the build's and says with its yes. What that gives up: no test of the
 library runs on such a head before its merge, so the checks left to the
 gate first run on the main that holds the merge, where a red is one revert

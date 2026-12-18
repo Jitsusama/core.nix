@@ -734,7 +734,9 @@ Programs run beside the repository rather than built into the command:
   or `benches/`, and `written`, `mission_written` and
   `idle_written` for `PROTOCOL.md`, `RETRIES.md` or a file under
   `protocol/` or `retries/`, each counted as the programs of a
-  whole run are. The line `left to the landed run: ` above the
+  whole run are; the pages' own cases, `protocol-pages-test.sh`,
+  fail where a test program reads a page and the leave names it
+  not. The line `left to the landed run:` above the
   run's end, said too where the run was asked, names what was
   neither built nor run: `merge-net ready` takes it in the place of
   the library's build, the run on the main that holds the merge
