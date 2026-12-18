@@ -1,7 +1,9 @@
 /** The first answer to a question in a long conversation. */
+import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createPresences } from "../../../lib/mesh/presence.ts";
+import { folderTransport } from "../../../lib/mesh/transport.ts";
 import {
 	fixture,
 	fromElsewhere,
@@ -13,6 +15,28 @@ import {
 
 const home = "@7M6JKG";
 const beside = [home, "@P9R1KI", "@5GV2AH"];
+
+/** Relay the question and its answer unchanged between two mesh folders. */
+function relayed(reply: {
+	to: string[];
+	re: string;
+	text: string;
+	intent: "fyi" | "finding";
+}) {
+	const here = join(fixture.paths.mesh, "messages");
+	const there = join(fixture.root, "osprey");
+	mkdirSync(there, { recursive: true });
+	const question = `${reply.re}.json`;
+	copyFileSync(join(here, question), join(there, question));
+	const answer = folderTransport(there).send({
+		from: "WCJQSG",
+		pid: 1,
+		...reply,
+	});
+	const file = `${answer.id}.json`;
+	copyFileSync(join(there, file), join(here, file));
+	return answer;
+}
 
 async function asking(remote = false, branch: unknown[] = []) {
 	if (remote) {
@@ -72,7 +96,7 @@ describe("an answer to this session's question", () => {
 			const re = await chain();
 			if (after === "reload") await reload();
 			if (after === "compact") await fire("session_compact");
-			const answer = fromElsewhere({
+			const answer = (remote ? relayed : fromElsewhere)({
 				to: [...to],
 				re,
 				intent,
@@ -140,6 +164,25 @@ describe("an answer to this session's question", () => {
 		expect(sent.at(-1)?.options).toEqual({ triggerTurn: false });
 	});
 
+	it("keeps asking past four replies when each reply is another question", async () => {
+		const { sent, ask } = await asking();
+		let re = await ask("Ready?");
+		for (const step of ["build", "test", "merge"]) {
+			const question = fromElsewhere({
+				to: [home],
+				re,
+				intent: "question",
+				text: "Which one?",
+			});
+			await vi.waitFor(() =>
+				expect(sent.at(-1)?.message.content).toContain(question.id.slice(-8)),
+			);
+			expect(sent.at(-1)?.options).toEqual({ triggerTurn: true });
+			re = await ask(`The ${step}. Ready?`, question.id);
+		}
+		expect(sent).toHaveLength(3);
+	});
+
 	it("does not lift a pause", async () => {
 		pausedByItsPerson();
 		const { sent, ask, entries } = await asking();
@@ -186,14 +229,12 @@ describe("an answer to this session's question", () => {
 	it("warns even when the message exists but asked no question", async () => {
 		const { tools } = await asking();
 		const news = fromElsewhere({ to: [home], text: "Built" });
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("answer", {
-				to: "WCJQSG",
-				intent: "finding",
-				text: "It works",
-				re: news.id,
-			});
+		const answer = await tools.get("mesh_send")?.execute("answer", {
+			to: "WCJQSG",
+			intent: "finding",
+			text: "It works",
+			re: news.id,
+		});
 		expect(answer?.content[0]?.text).toContain(
 			"This reply starts no turn for the asker",
 		);
