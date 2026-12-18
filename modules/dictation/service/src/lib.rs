@@ -6,8 +6,14 @@
 //! (microphone.rs), which the crate above builds on too: call-transcripts,
 //! screen-text, meaning and noise-cancelled (../../src/lib.rs).
 //!
-//! Nothing here names that crate, so a change to any of its programs
-//! leaves dictation's service as built, and a switch leaves it running.
+//! Nothing here names that crate, so a change to its own files leaves
+//! dictation's service as built, and a switch leaves it running. A change
+//! here restarts the service, whichever crate it was made for, so what
+//! only the crate above runs belongs there. What it alone runs and is
+//! still here reaches OpenVINO's own calls, which this crate keeps to
+//! itself: a request started and waited on (`openvino_started.rs`), and
+//! in openvino.rs a compile on one thread, a model's inputs fixed, and an
+//! output read by its place or as whole numbers.
 
 pub mod cache;
 pub mod genai;

@@ -1,6 +1,7 @@
 """Stand in for dictation's service, which would load Whisper, on the socket systemd hands it.
 
-It speaks the service's protocol (modules/dictation/src/service.rs): the first press listens,
+It speaks the service's protocol (modules/dictation/service/src/service.rs): the first press
+listens,
 the second types for a few seconds, a press meanwhile says it's still writing, and then it
 says it heard nothing, in the silence the VM's microphone gives. A client that sends "watch"
 is told the state, then each change, until it goes.

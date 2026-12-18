@@ -13,7 +13,7 @@
 # which loads its models as it starts: on 18 December 2026 one loaded
 # 1.3 GiB in 14 s with 615 MiB free, the day's largest burst of direct
 # reclaim, for a change to how a crate's source is cut. The check
-# dictation-restarts-for-its-own-alone holds the source to this crate and
+# dictation-starts-again-for-its-own-alone holds the source to this crate and
 # the kit.
 {
   callPackage,
@@ -28,6 +28,13 @@ let
     manifest = ./Cargo.toml;
     beside = [ ../../terminal-kit/Cargo.toml ];
   };
+  # What compiles the models names the folder they're kept in
+  # (src/cache.rs), so a rebuild of this crate, or of the one above, keeps
+  # Whisper's and the summarizer's compiled models rather than paying
+  # their NPU compile again. The crate above compiles cache.rs too, and
+  # its package reads this from here, so the two never name different
+  # folders.
+  compiledWith = "${openvino} ${openvino-genai}";
 in
 rustPlatform.buildRustPackage {
   pname = "dictation-service";
@@ -39,12 +46,15 @@ rustPlatform.buildRustPackage {
     openvino
     openvino-genai
   ];
-  # What compiles the models names the folder they're kept in
-  # (src/cache.rs), so a rebuild of this crate, or of the one above, keeps
-  # Whisper's and the summarizer's compiled models rather than paying
-  # their NPU compile again.
-  env.DICTATION_COMPILED_WITH = "${openvino} ${openvino-genai}";
-  passthru = { inherit openvino openvino-genai openvino-tokenizers; };
+  env.DICTATION_COMPILED_WITH = compiledWith;
+  passthru = {
+    inherit
+      compiledWith
+      openvino
+      openvino-genai
+      openvino-tokenizers
+      ;
+  };
   meta = {
     description = "Dictation: what's said, typed into the focused window";
     license = lib.licenses.mit;

@@ -49,7 +49,7 @@ pub fn kept(cache: &Path, parts: &[&[u8]]) -> PathBuf {
 }
 
 /// What compiles the models: the OpenVINO and `GenAI` the build names
-/// (package.nix), or, built by hand without them, this program itself, so
+/// (package.nix, which the crate above's reads it from), or, built by hand without them, this program itself, so
 /// a hand build never reuses a folder it can't vouch for.
 fn compiled_with(named: Option<&str>) -> PathBuf {
     match named {

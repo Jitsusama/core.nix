@@ -11,6 +11,8 @@
 #
 # Dictation itself is service/package.nix, built from that crate alone, so
 # a change here moves these four programs and never dictation's service.
+# The other way it still holds: a change under service moves this package
+# too, and a switch restarts these four's services with dictation's.
 {
   callPackage,
   lib,
@@ -24,6 +26,7 @@
 let
   openvino-genai = callPackage ./openvino-genai.nix { };
   parakeet = callPackage ./parakeet.nix { };
+  service = callPackage ./service/package.nix { };
   src = import ../crate-source lib {
     manifest = ./Cargo.toml;
     beside = [
@@ -57,8 +60,10 @@ rustPlatform.buildRustPackage {
   # What compiles the models names the folder they're kept in
   # (service/src/cache.rs), so a change to one program in this crate keeps
   # the others' compiled models, the summarizer's among them, rather than
-  # paying their NPU compile again.
-  env.DICTATION_COMPILED_WITH = "${openvino} ${openvino-genai}";
+  # paying their NPU compile again. It's read from dictation's package,
+  # which says it for that file, and only its words are taken, so nothing
+  # of that package is built for this one.
+  env.DICTATION_COMPILED_WITH = service.compiledWith;
   # The tests split Parakeet's own vocabulary into words, since one written
   # by hand once spaced words otherwise and hid that no take was split.
   # It's named on the package, not in its check phase, so `nix develop` on

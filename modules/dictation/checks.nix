@@ -34,20 +34,29 @@
 # Dictation runs on OpenVINO and its surface in Quickshell, both only on
 # Linux, so a Mac doesn't evaluate these.
 // onLinux {
-  # A switch restarts dictation's service only for what it runs. Its unit
-  # names the package built from its own crate (service/package.nix), and
-  # that package's source holds its crate and the terminal kit and nothing
-  # else, so a change to call-transcripts, screen-text, meaning or
-  # noise-cancelled, which live in the crate above, moves neither. While
-  # the unit named that crate's package each such change restarted the
-  # service, which then loads 1.3 GiB whatever memory is free. A crate
-  # added to what it's built from is named here too, so what restarts it
-  # is chosen rather than found out.
-  dictation-restarts-for-its-own-alone =
+  # A switch restarts dictation's service only for what it's built from.
+  # Its unit runs the package built from its own crate
+  # (service/package.nix), that package's source holds its crate and the
+  # terminal kit and nothing else, and the unit names the crate above's
+  # package nowhere, its environment included, so a change under that
+  # crate's own files, where call-transcripts, screen-text, meaning and
+  # noise-cancelled live, moves nothing the unit says. While the unit
+  # named that crate's package each such change restarted the service,
+  # which then loads 1.3 GiB whatever memory is free. A crate added to
+  # what it's built from is named here too, so what restarts it is chosen
+  # rather than found out. It can't tell what in dictation's crate only
+  # the crate above runs (service/src/lib.rs names it): a change there
+  # still restarts the service. Nor does it read through a script the
+  # unit might come to run.
+  dictation-starts-again-for-its-own-alone =
     let
-      service = pkgs.callPackage ./service/package.nix { };
+      # Both packages as the machine's own packages build them, so an
+      # overlay on the role moves them here as it does in the unit.
+      service = graphical.pkgs.callPackage ./service/package.nix { };
+      above = graphical.pkgs.callPackage ./package.nix { };
+      unit = (account graphical).systemd.user.services.dictation;
       # home-manager keeps what a unit runs as a list, of one line here.
-      runs = toString (account graphical).systemd.user.services.dictation.Service.ExecStart;
+      runs = toString unit.Service.ExecStart;
       # What failed is said without the paths' context, or saying it would
       # build every package the unit names first.
       said = builtins.unsafeDiscardStringContext;
@@ -58,13 +67,17 @@
       source = "${service.src}";
       files = map (lib.removePrefix "${source}/") (lib.filesystem.listFilesRecursive source);
       others = lib.filter (file: !lib.any (folder: lib.hasPrefix folder file) own) files;
+      runsOwn = lib.hasPrefix "${service}/bin/dictation serve " runs;
+      namesAbove = lib.hasInfix (said "${above}") (said (builtins.toJSON unit));
     in
-    holds "dictation-restarts-for-its-own-alone" (
-      if others == [ ] then
+    holds "dictation-starts-again-for-its-own-alone" (
+      if others != [ ] then
+        "Dictation's service is built from more than its own crate and the kit: ${said (toString others)}"
+      else if !runsOwn then
         "Dictation's unit runs another package than its own crate's: ${said runs}"
       else
-        "Dictation's service is built from more than its own crate and the kit: ${said (toString others)}"
-    ) (others == [ ] && lib.hasPrefix "${service}/bin/dictation serve " runs);
+        "Dictation's unit names the crate above's package, whose changes then restart it: ${said "${above}"}"
+    ) (others == [ ] && runsOwn && !namesAbove);
 
   # What dictation's surface says in each state, its wave and its count
   # down, as tests/speaking.qml holds them, in Qt's own engine.
