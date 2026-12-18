@@ -190,6 +190,18 @@ ShellRoot {
         Qt.callLater(() => Qt.exit(root.failures.length === 0 ? 0 : 1));
     }
 
+    // What the row draws (MarginCatRow.qml), undermost first, each with its
+    // place in the order.
+    function layers(): var {
+        const drawn = [];
+        for (let nth = 0; nth < ledge.children.length; nth++) {
+            const row = ledge.children[nth];
+            for (let at = 0; row.objectName === "row" && at < row.children.length; at++)
+                drawn.push(`${row.children[at].objectName} ${row.children[at].z}`);
+        }
+        return drawn;
+    }
+
     // At rest: nothing showing, the pile laid and the puppy sat by it.
     function rests(letters: int): bool {
         return ledge.showing === null && ledge.lie.length === letters && ledge.about
@@ -302,6 +314,8 @@ ShellRoot {
     // down again, the pile as it lay (Rests.heeds).
     function heeds(): void {
         const turned = () => ledge.stands.puppy?.minds ?? "";
+        expect("the lying bag is drawn over the puppy, and the puppy over the pile, so the bag "
+            + "is seen whole where he stands over it", layers(), ["pile 0", "puppy 0", "bag 0"]);
         doing = does({ place: { x: home.x, y: home.y - 60 } });
         until("his head up at her", () => ledge.showing === null && turned() === "up", () => {
             expect("she hops where she sits: sat at ease, his head goes up at her",

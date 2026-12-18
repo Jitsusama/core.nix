@@ -1,7 +1,8 @@
 // What's drawn of the ledge beside one screen's margin cat (MarginCatLedge.qml
-// makes one, and says what lies there and why): the letters and the bag,
-// no further out than her top goes, and over them the puppy and the letter
-// in its jaws, each a drawing of the theme's in the cat's own pixels, put
+// makes one, and says what lies there and why): the letters, no further
+// out than her top goes, over them the puppy and the letter in its jaws,
+// and over all of it the lying bag, each a drawing of the theme's in the
+// cat's own pixels, put
 // on the screen's own so it's as sharp at 1.5 as at 2. It settles nothing:
 // the ledge says where each thing is, in her pixels out from her middle
 // (MarginCatLetters.js), and this puts it there, drawn `aside` of that as
@@ -22,6 +23,10 @@ Item {
     required property var ledge
     readonly property var lies: ledge.lies
 
+    // Named, and each thing it draws, undermost first, so the view's case
+    // can hold the order they're drawn in.
+    objectName: "row"
+
     anchors.fill: parent
 
     // Where `at` logical pixels falls on one of the screen's own.
@@ -41,8 +46,11 @@ Item {
         return lies ? snapped(Letters.put(lies, out) - ledge.reach.from) : 0;
     }
 
-    // The letters and the bag, drawn no further than her top goes.
+    // The letters, drawn no further than her top goes.
     Item {
+        id: laid
+
+        objectName: "pile"
         x: row.snapped(row.ledge.within.from + row.ledge.aside)
         y: row.lies ? row.snapped(row.lies.y) : 0
         width: row.snapped(row.ledge.within.to + row.ledge.aside) - x
@@ -74,23 +82,10 @@ Item {
                 }
             }
         }
-
-        // The bag, its mouth to her: over the pile, so a letter under its
-        // lip is hidden, and behind the puppy and the letter in its jaws,
-        // since it came down the puppy's far side and lies there (Joel,
-        // 2026-12-16: "the mailbag is smaller than the letters"; the
-        // bigger one would hide the puppy that stood behind it).
-        Drawn {
-            x: row.put(row.ledge.bagAt)
-            z: 0
-            rows: row.ledge.bagAt < 0 ? []
-                : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -row.ledge.side)
-            tones: Theme.tone
-        }
     }
 
-    // The puppy and the letter in its jaws, over the bag and the pile:
-    // within her top too, but for its way in and out, when it's drawn
+    // The puppy and the letter in its jaws, over the pile and under the
+    // lying bag: within her top too, but for its way in and out, when it's drawn
     // from the screen's top down to her ground, and on to the screen's
     // edge past the end it bounds over, so it comes from off the screen
     // and never out of bare desktop at her window's corner (Joel,
@@ -98,6 +93,8 @@ Item {
     // spot").
     Item {
         id: his
+
+        objectName: "puppy"
 
         readonly property real ground: row.lies ? row.snapped(row.lies.y) : 0
         readonly property var held: row.ledge.held
@@ -128,6 +125,33 @@ Item {
             z: 2
             rows: MarginCat.turned(Theme.pixels[row.ledge.pose] ?? [],
                 row.ledge.faces * row.ledge.side)
+            tones: Theme.tone
+        }
+    }
+
+    // The lying bag, its mouth to her, no further out than her top goes:
+    // over the pile, so a letter under its lip is hidden, and over the
+    // puppy and the letter in its jaws, since it came down the puppy's
+    // near side and lies between it and Joel. The puppy has to stand
+    // over the bag to work at its lip, and with the bag drawn under it
+    // three of the bag's 20 columns showed past its rump: the bag seemed
+    // to shrink to nothing and grow back (Joel, 2026-12-17: "Even his bag
+    // changes sizes when it is on or off him"). Over the puppy it's seen
+    // whole wherever the puppy stands, and a letter tugged out comes from
+    // under its lip.
+    Item {
+        objectName: "bag"
+        x: laid.x
+        y: laid.y
+        width: laid.width
+        height: laid.height
+        clip: true
+        visible: laid.visible
+
+        Drawn {
+            x: row.put(row.ledge.bagAt)
+            rows: row.ledge.bagAt < 0 ? []
+                : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -row.ledge.side)
             tones: Theme.tone
         }
     }
