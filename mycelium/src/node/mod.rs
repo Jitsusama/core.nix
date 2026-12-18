@@ -9403,14 +9403,14 @@ fn claimants(sessions: &[Session], machine: &str, held: &str) -> String {
 /// it, the title its start gave it, the owner its asker named, the quest
 /// its starter worked on, who its asker said asked for its cell and
 /// who the node that counted its start found asking it.
-/// The book names the starts this node was asked, on this machine or
-/// relayed to another; past it, a session elsewhere keeps the starter
-/// its own machine's book told the link, and its window's name. A hold
-/// two sessions claim is named by neither, since the book can't say
-/// which of them it started, so `line` is read from a book held to the
-/// holds one session claims ([`starts::Starters::but_shared`]). Only
-/// the presences and the book are read, so it runs wherever the
-/// sessions are judged.
+/// The book names the starts this node was asked, here or relayed
+/// away, and says who asked one relayed here ([`starts::Said`]); past
+/// it, a session elsewhere keeps the starter its own machine's book
+/// told the link, and its window's name. A hold two sessions claim is
+/// named by neither, since the book can't say which of them it
+/// started, so `line` is read from a book held to the holds one
+/// session claims ([`starts::Said::but_shared`]). Only the presences
+/// and the book are read, so it runs wherever the sessions are judged.
 fn named_by(session: &mut Session, line: &BookLine) {
     let (starter, naming) = line.clone();
     let naming = naming.unwrap_or_default();
@@ -10098,7 +10098,7 @@ impl<S: Store> Shared<S> {
         presence: &store::Presence,
         held: &[hold::Held],
         first: First<'_>,
-        book: &(starts::Starters, starts::Named),
+        book: &(starts::Said, starts::Named),
         (returns, before): &(Returns, HashMap<String, Vec<String>>),
     ) -> (Arc<KeptSession>, bool) {
         let claim = first.claim();
@@ -10162,7 +10162,7 @@ impl<S: Store> Shared<S> {
         // A hold two sessions claim is named by neither, since the book
         // can't say which of them it started.
         let book = (
-            self.starts.starters().but_shared(claims()),
+            self.starts.said().but_shared(claims()),
             self.starts.named().but_shared(claims()),
         );
         let judged: Vec<_> = (reading.presences.iter().zip(first))

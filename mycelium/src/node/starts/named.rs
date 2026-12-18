@@ -175,6 +175,34 @@ impl Starters {
     }
 }
 
+/// Who a node says started each session its book of starts keeps a
+/// hold of, as [`super::Starts::said`] read it: the starter the book
+/// names ([`Starters`]), and of a hold it names none of, the cell
+/// its line keeps as asking a start relayed here
+/// ([`Kept::relayed_for`]). That cell runs on the machine that
+/// relayed the start and is that machine's node's word, so this
+/// answers who is said and nothing else: it lists no cell's holds
+/// and is no [`Starters`], which alone say whose end, return or
+/// count a hold is.
+#[derive(Debug, Clone, Default)]
+pub struct Said(pub(super) Starters);
+
+impl Said {
+    /// The cell said to have started the session held as `held` on
+    /// `machine`, if the book's line says one.
+    #[must_use]
+    pub fn of(&self, machine: &str, held: &str) -> Option<&str> {
+        self.0.of(machine, held)
+    }
+
+    /// These but for each hold that more than one of `claims` names,
+    /// as [`Starters::but_shared`] holds starters.
+    #[must_use]
+    pub fn but_shared<'a>(self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+        Self(self.0.but_shared(claims))
+    }
+}
+
 /// What the newest start of a session named of it, as its node's book
 /// keeps it: what it is called on the map, whose work it does as its
 /// asker said, and the quest its proven starter worked on.
@@ -313,6 +341,22 @@ impl Kept {
     /// asked for no cell by it.
     pub(in crate::node) fn moved_here(&self) -> bool {
         self.arrives || self.carried.is_some() || self.left_started_by.is_some()
+    }
+
+    /// The cell its line keeps as asking a start relayed here that
+    /// began new work ([`Self::began_anew`]), where the line holds
+    /// that word proven as what the session it began is told is
+    /// ([`Self::asked_told_its_session`]): of its maker's relay the
+    /// cell that node said asked, and of a worker beside's the cell
+    /// alone, where a link's key proved the relay. None of a start
+    /// asked here, of one the person asked, or of one that brought
+    /// a session back or in, which asked for no cell.
+    pub(in crate::node::starts) fn relayed_for(&self) -> Option<&String> {
+        self.relayed_from.as_ref()?;
+        match &self.asked_told_its_session()?.by {
+            crate::wire::Maker::Cell(cell) if self.began_anew() => Some(cell),
+            _ => None,
+        }
     }
 
     /// What its line keeps of who asked that a record is drawn by

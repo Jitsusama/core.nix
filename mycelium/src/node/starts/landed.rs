@@ -25,7 +25,7 @@ use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::{Book, Named, Naming, Starters, Starts};
+use super::{Book, Named, Naming, Said, Starters, Starts};
 use crate::wire::By;
 
 /// The stamp the next borrow to change takes. One counter for every
@@ -67,6 +67,7 @@ type Stamps = (u64, u64);
 #[derive(Debug, Default)]
 pub(super) struct Read {
     starters: Mutex<Option<(Stamps, Starters)>>,
+    said: Mutex<Option<(Stamps, Said)>>,
     named: Mutex<Option<(Stamps, Named)>>,
 }
 
@@ -110,7 +111,27 @@ impl Starts {
     /// the asker has already, which reads more of it under that one
     /// hold.
     pub(super) fn starters_held(&self, book: &Book) -> Starters {
-        kept_or(&self.read.starters, book.stamps(), || starters_read(book))
+        kept_or(&self.read.starters, book.stamps(), || {
+            starters_read(book, false)
+        })
+    }
+
+    /// Who this node says started each hold its book keeps: the
+    /// starter [`Self::starters`] names, and of a hold they name
+    /// none of, the cell its newest line keeps as asking a start
+    /// relayed here ([`super::Kept::relayed_for`]). A start relayed
+    /// is counted toward its starter only where it was asked, so
+    /// the machine it landed on named none, and each machine but
+    /// the asker's read a lane a cell started as nobody's. Read as
+    /// [`Self::starters`] are, once for as long as no line may have
+    /// changed, and for the listing and a link's end alone: no
+    /// hold is ended, brought back, counted or told of by it.
+    #[must_use]
+    pub fn said(&self) -> Said {
+        let book = self.lock();
+        kept_or(&self.read.said, book.stamps(), || {
+            Said(starters_read(&book, true))
+        })
     }
 
     /// What each session this node started was named, as its book says,
@@ -124,8 +145,10 @@ impl Starts {
     }
 }
 
-/// Who started each hold, as the lines of `book` say now.
-fn starters_read(book: &Book) -> Starters {
+/// Who started each hold, as the lines of `book` say now; where
+/// `relayed`, a line that names no starter names the cell it keeps
+/// as asking a start relayed here ([`super::Kept::relayed_for`]).
+fn starters_read(book: &Book, relayed: bool) -> Starters {
     let mut starters = BTreeMap::new();
     for one in book.lines() {
         let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
@@ -152,6 +175,7 @@ fn starters_read(book: &Book) -> Starters {
             By::Person => left,
         };
         let starter = starter.filter(|_| !one.says_no_starter());
+        let starter = starter.or_else(|| one.relayed_for().filter(|_| relayed));
         match starter {
             Some(by) => starters.insert(landed, by.clone()),
             None => starters.remove(&landed),

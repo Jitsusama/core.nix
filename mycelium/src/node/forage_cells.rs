@@ -97,8 +97,9 @@ pub(super) struct Kept(Mutex<Option<Made>>);
 /// The cells of `machine` that work on a quest, each with what its forage
 /// is made of, ordered by address. A cell was started by the cell this
 /// node's book of `starts` says asked for its hold, by the session that
-/// claimed the asker as it started it, else by the orchestrator its
-/// presence names, and the forage says which. It split from and into the
+/// claimed the asker as it started it or, of a start relayed here, by
+/// the cell its line keeps as asking ([`starts::Starts::said`]), else
+/// by the orchestrator its presence names, and the forage says which. It split from and into the
 /// cells its presence names, and serves and relies on the needs it lists,
 /// each kept only where it reads. It names the other living sessions of
 /// its quest, of any machine, and the one whose forage says the quest's
@@ -123,7 +124,7 @@ pub(super) fn forage_cells(
         return Arc::clone(&made.cells);
     }
     let read: Vec<Read<'_>> = sessions.iter().map(|session| Read::of(session)).collect();
-    let cells = Arc::new(made(&read, machine, &booked));
+    let cells = Arc::new(made(&read, machine, &booked, starts.said()));
     drop(read);
     *kept = Some(Made {
         machine: machine.to_owned(),
@@ -135,16 +136,28 @@ pub(super) fn forage_cells(
 }
 
 /// The cells of `machine` among `sessions`, by the book's reading
-/// `booked`.
-fn made(sessions: &[Read<'_>], machine: &str, booked: &starts::Starters) -> Vec<forage::Cell> {
+/// `booked`, each naming the starter `said` says of its hold. Which
+/// of a quest's sessions holds its purpose is judged by `booked`
+/// alone: `said` names, past those, a cell another machine's node
+/// said asked, which nothing weighs.
+fn made(
+    sessions: &[Read<'_>],
+    machine: &str,
+    booked: &starts::Starters,
+    said: starts::Said,
+) -> Vec<forage::Cell> {
     // The book names a hold's starter only where one living session
     // claims it, as each reader of it that judges an end or a
     // reopening does.
-    let claims = sessions
-        .iter()
-        .filter_map(|one| Some((one.machine, one.held?)));
-    let starters = booked.clone().but_shared(claims);
+    let claims = || {
+        sessions
+            .iter()
+            .filter_map(|one| Some((one.machine, one.held?)))
+    };
+    let starters = booked.clone().but_shared(claims());
+    let said = said.but_shared(claims());
     let started = |one: &Read<'_>| one.held.and_then(|held| starters.of(one.machine, held));
+    let named = |one: &Read<'_>| one.held.and_then(|held| said.of(one.machine, held));
     // Judged of every session held, whatever machine runs it, so a
     // cell here is told of its double elsewhere, and the one the book
     // started holds the quest's purpose. Only a living one is of a
@@ -165,7 +178,7 @@ fn made(sessions: &[Read<'_>], machine: &str, booked: &starts::Starters) -> Vec<
         .iter()
         .filter(|one| one.machine == machine)
         .filter_map(|one| {
-            let started = started(one).map(str::to_owned);
+            let started = named(one).map(str::to_owned);
             let split_from = one.lineage["split_from"]
                 .as_str()
                 .filter(|address| forage::is_address(address))

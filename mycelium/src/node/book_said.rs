@@ -11,14 +11,16 @@ use crate::wire::{ReadsAs, ReadsAsHere, Response};
 pub(super) mod relayed;
 
 impl<S: Store> Shared<S> {
-    /// The cell this node's book says started each session held here
-    /// under one of `held` ([`crate::wire::Request::StartedBy`]),
-    /// shared starts left to whoever claims them; a hold it says no
+    /// The cell this node says started each session held here under
+    /// one of `held` ([`crate::wire::Request::StartedBy`]): the one
+    /// its book names, else the one its line keeps as asking a
+    /// start relayed here ([`super::starts::Starts::said`]), shared
+    /// starts left to whoever claims them; a hold it says no
     /// starter of is left out.
     pub(super) fn started_by(&self, held: Vec<String>) -> Response {
         let sessions = self.lock().state.shared_sessions();
         let claimed = claims(sessions.iter().map(AsRef::as_ref));
-        let starters = self.starts.starters().but_shared(claimed);
+        let starters = self.starts.said().but_shared(claimed);
         let by = |held: String| {
             let by = starters.of(&self.machine, &held)?.to_owned();
             Some((held, by))

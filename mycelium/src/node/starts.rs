@@ -50,7 +50,7 @@ pub use fed::Fed;
 pub(super) use lives::Stood;
 pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
 pub(super) use named::found_asking;
-pub use named::{Named, Naming, Starters};
+pub use named::{Named, Naming, Said, Starters};
 pub use new_pi::{opens_a_new_pi, persons_pi};
 pub use told::tells_what_it_opens;
 
