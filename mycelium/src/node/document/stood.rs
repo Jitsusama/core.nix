@@ -31,8 +31,11 @@ use super::{Missing, file_in, folder_in, marked_home, root_at};
 const SETTLED: Duration = Duration::from_secs(2);
 
 /// The most quests of one store whose mark is kept, past which all
-/// kept of the store is let go and each read afresh.
-const MOST: usize = 4096;
+/// kept of the store is let go and each read afresh: four times
+/// what the index holds of a store at the most, so no store the
+/// node lists has its marks let go at every pass over it, and
+/// some eight megabytes where a store is that large.
+const MOST: usize = 65_536;
 
 /// What moves whenever a plain file is written: written whole by
 /// rename it is a new inode, written in place its length or its time
@@ -116,6 +119,10 @@ impl Asked {
 /// the folder holding it and never through a link; none where the
 /// store holds no such quest or the quest no plain README.
 pub(super) fn asked(store: &Path, quest: &str) -> Result<Option<Asked>, Missing> {
+    // The clock is read before the file is looked at: a stall
+    // between the two makes a README seem nearer its writing,
+    // never longer stood.
+    let now = SystemTime::now();
     let Some(root) = root_at(store)? else {
         return Ok(None);
     };
@@ -133,7 +140,7 @@ pub(super) fn asked(store: &Path, quest: &str) -> Result<Option<Asked>, Missing>
         return Ok(None);
     };
     let home = marked_home(store, readme)?;
-    if stamp.settled(SystemTime::now()) {
+    if stamp.settled(now) {
         keep(store, quest, stamp, home);
     }
     Ok(Some(Asked::Read(home)))
