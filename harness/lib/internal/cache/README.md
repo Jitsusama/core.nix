@@ -43,7 +43,9 @@ before a lay what it costs each running session's cache.
   while the session is parked, the warms sent for the session's
   next start to record, and the folder neighbours claim a warm in;
   and the same carry read from a file a move brought, for an arrival
-  that lands the session parked (`warmingCarryIn`).
+  that lands the session parked (`warmingCarryIn`), with the one rule
+  of which headers a carry may hold (`withoutCredentials`), for its
+  writer and for that arrival.
 - **`taken-carry.ts`**: a session's warming taken from the pi that
   holds it, asked on its bus by a carry that lands the session
   parked on another machine: taken, not copied, so one cache entry is

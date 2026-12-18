@@ -37,6 +37,36 @@ describe("what a parked landing asks of its node", () => {
 	useStandInNode();
 	const socket = () => join(dir, "worker.sock");
 
+	// Its node alone knows which machine a hold's arrival left and who
+	// made the two: it says so by one key, only where it is so.
+	it("reads that the machine its hold's session left was made by the one that made this, only where its node says true", async () => {
+		const held = (more: Record<string, unknown>) =>
+			JSON.stringify({
+				Ok: { HeldOwn: { id: "hold-7", command: ["pi-carry"], ...more } },
+			});
+		const answers = [
+			held({ from_made_alike: true }),
+			held({}),
+			held({ from_made_alike: false }),
+			held({ from_made_alike: "true" }),
+			held({ left_beside: true }),
+		];
+		await node(() => [answers.shift() ?? '{"Err":"asked too often"}']);
+		const asks = nodeAsksAt(socket());
+
+		expect(await asks.held()).toEqual({
+			ok: true,
+			command: ["pi-carry"],
+			madeAlike: true,
+		});
+		for (const what of ["left out", "false", "a word", "another key"]) {
+			expect(await asks.held(), what).toEqual({
+				ok: true,
+				command: ["pi-carry"],
+			});
+		}
+	});
+
 	it("says the session's presence and leaves that connection open", async () => {
 		const heard = await node((asked) =>
 			"Presence" in asked ? ['{"Ok":"Present"}'] : [],
@@ -92,6 +122,21 @@ describe("what a parked landing asks of its node", () => {
 			ok: false,
 			why: expect.stringContaining("worker socket couldn't be asked"),
 		});
+	});
+
+	it("lets the presence it said go where the landing doesn't park", async () => {
+		const heard = await node((asked) =>
+			"Presence" in asked ? ['{"Ok":"Present"}'] : [],
+		);
+		const asks = nodeAsksAt(socket());
+		await asks.present(PRESENCE);
+
+		asks.absent();
+
+		await until(
+			"the connection that said it closed, for its pi to say its own",
+			() => heard.connections[0]?.socket.readableEnded === true,
+		);
 	});
 
 	it("makes each other ask on a connection of its own, in the node's own words", async () => {

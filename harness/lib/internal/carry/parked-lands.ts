@@ -18,24 +18,42 @@
  * 3. `copy`: no copy of the session here may answer its address.
  * 4. `warm`: its cache carry and the warms sent while it was parked
  *    are laid (parked-warm.ts), waited for a little where they haven't
- *    landed whole.
+ *    landed whole. A carry drawn on its machine's default is laid
+ *    only where the node says the machine it left was made by the
+ *    one that made this, so the node is asked of the hold here, once, ahead of
+ *    the carry; what it answers of the hold is judged at step 8. It
+ *    writes nothing for that ask.
  * 5. `time`: a timed wake that travelled has not come yet. One whose
  *    instant has passed wakes at once: the session lands awake.
  * 6. `log`: its log is where `pi --session` finds it.
- * 7. `hold`: this machine's node says the hold this process runs in
+ * 7. `wake`: a wake of it on this machine would come back as itself,
+ *    as a pi that parks here is held to (parked-wake.ts).
+ * 8. `hold`: this machine's node says the hold this process runs in
  *    was started as this session's arrival, so the park marks no
  *    other hold: the node finds a hold by its asker's forebears, and
  *    a landing asked from inside a session's own hold would park that
- *    session. A hold its node says is another session's own is
- *    refused whatever it was started with.
- * 8. `presence`: its last presence, as its log keeps it, is said to
- *    the node (parked-presence.ts), which judges it as a pi's.
- * 9. `named`: the node names what a wake starts the hold with, the
+ *    session. It is told by the words the hold was started with: the
+ *    line that runs pi-carry's arrive, then the hypha, the machine it
+ *    left and the session, with who carried it and why after them. A
+ *    hold its node says is another session's own is refused whatever
+ *    it was started with.
+ * 9. `presence`: its last presence, as its log keeps it, is said to
+ *    the node (parked-presence.ts), which judges it as a pi's, the
+ *    addresses it names among the rest.
+ * 10. `named`: the node names what a wake starts the hold with, the
  *    session itself, as a parking session names its own.
- * 10. `marker`: its park's marker is written, this boot's, with what
+ * 11. `marker`: its park's marker is written, this boot's, with what
  *     travelled and this machine's own log, folder, wake and process,
- *     and paused where the presence said is.
- * 11. `park`: the node marks the hold parked, until the instant a
+ *     paused where the presence said is, and answering to the
+ *     addresses of that presence: those its node took, never the done
+ *     file's, which a fenced command of the hypha could have written
+ *     as another session's.
+ *     With it, where a timed wake travelled with its will, the will
+ *     is kept as a parking session keeps its own, so the start its
+ *     node makes at that time reads as that wake (lib/mesh/
+ *     own-wake.ts). A will signed by an address its presence doesn't
+ *     name is refused at step 9, before the node is told anything.
+ * 12. `park`: the node marks the hold parked, until the instant a
  *     timed wake travelled with where one did. It is asked last, since
  *     nothing takes that mark back.
  *
@@ -45,17 +63,25 @@
  * node, which wakes the hold for it once it has parked.
  *
  * Where a step is refused, what the steps before it laid for a park is
- * taken back (the marker, the naming), the step and why are answered,
- * and the caller starts the session's pi: awake and whole, as every
- * arrival landed before. What was laid for the session itself stays:
- * the cache carry is its pi's to take up.
+ * taken back (the will, the marker, the naming, the presence said), the step and
+ * why are answered, and the caller starts the session's pi: awake and
+ * whole, as every arrival landed before. What was laid for the session
+ * itself stays: the cache carry is its pi's to take up.
+ *
+ * One naming is never taken back: where the node never said whether
+ * it parked the hold (it hung up, or stayed silent), it may have
+ * marked it all the same. The pi then started in that hold parks it
+ * by ending, and the wake of a hold so parked must start the session
+ * itself, not the arrival it was started as, which would lay the
+ * session's log over what it wrote since.
  */
 
+import type { Will } from "../../mesh/own-wake.ts";
 import type { Parked } from "../session/park-marker.ts";
 import { messageOf } from "./message.ts";
 import type { SaidPresence } from "./parked-presence.ts";
-import { type ParkedCame, parkedSaidIn } from "./parked-said.ts";
-import type { WarmLaid } from "./parked-warm.ts";
+import { addressesIn, type ParkedCame, parkedSaidIn } from "./parked-said.ts";
+import type { Unwarmed, WarmLaid } from "./parked-warm.ts";
 
 /** The step a parked landing was refused at. */
 export type LandingStep =
@@ -65,6 +91,7 @@ export type LandingStep =
 	| "warm"
 	| "time"
 	| "log"
+	| "wake"
 	| "hold"
 	| "presence"
 	| "named"
@@ -74,7 +101,12 @@ export type LandingStep =
 /** What a node answered an ask: done, or why not. */
 export type NodeAnswer =
 	| { readonly ok: true }
-	| { readonly ok: false; readonly why: string };
+	| {
+			readonly ok: false;
+			readonly why: string;
+			/** It never said either way: what was asked may be done all the same. */
+			readonly unanswered?: true;
+	  };
 
 /** The asks a parked landing makes of this machine's node. */
 export interface NodeAsks {
@@ -87,11 +119,18 @@ export interface NodeAsks {
 				readonly ok: true;
 				readonly command: readonly string[];
 				readonly ownSession?: string;
+				/**
+				 * The machine its session left was made by the machine
+				 * that made this one: said only where its node says so.
+				 */
+				readonly madeAlike?: true;
 		  }
 		| { readonly ok: false; readonly why: string }
 	>;
 	/** Says `presence` on a connection held until this process ends. */
 	present(presence: SaidPresence): Promise<NodeAnswer>;
+	/** Lets that presence go, for a pi started in the landing's place to say its own. */
+	absent(): void;
 	/** Names what a wake starts the hold with, and no sooner. */
 	name(command: readonly string[]): Promise<NodeAnswer>;
 	/** Takes that naming back. */
@@ -122,8 +161,14 @@ export interface ParkedLanding {
 	readonly cwd: string;
 	/** Its log as placed here, where one is found. */
 	readonly log: string | undefined;
-	/** Lays its cache carry (parked-warm.ts's `layWarm`). */
-	readonly warm: (parked: ParkedCame) => WarmLaid;
+	/**
+	 * Lays its cache carry (parked-warm.ts's `layWarm`), told whether
+	 * its node says the machine it left was made by the machine that
+	 * made this one.
+	 */
+	readonly warm: (parked: ParkedCame, madeAlike: boolean) => WarmLaid;
+	/** Why a wake of it here would not come back as itself (parked-wake.ts). */
+	readonly wakeStrays: (log: string) => string | undefined;
 	/** Its last presence as `log` keeps it, made this machine's. */
 	readonly presence: (log: string) => SaidPresence | undefined;
 	/** This machine's node, where it names a worker socket. */
@@ -134,6 +179,10 @@ export interface ParkedLanding {
 	readonly mark: (marker: Parked) => void;
 	/** Takes that marker away. */
 	readonly unmark: () => void;
+	/** Keeps the will a timed wake travelled with; whether it was kept. */
+	readonly keepWill: (will: Will) => boolean;
+	/** Lets that will go. */
+	readonly dropWill: () => void;
 	/** The wake its marker names, as a parking session names its own. */
 	readonly wake: string;
 	/** This process. */
@@ -152,6 +201,11 @@ export type Landed =
 			readonly until?: string;
 			/** Whether a cache carry was laid, and how many warms beside it. */
 			readonly carry: boolean;
+			/**
+			 * Why the carry its park kept wasn't laid, where nothing here
+			 * would warm it: its next wake past its cache's life is cold.
+			 */
+			readonly warm?: Unwarmed;
 			readonly warms: number;
 	  }
 	| {
@@ -175,20 +229,24 @@ const refused = (
 
 /**
  * Whether `command`, the words a hold was started with, are the
- * arrival of `landing`'s session: pi-carry's arrive, given its hypha,
- * the machine it left and the session as its last three words, as a
- * node's start of a parked arrival gives them.
+ * arrival of `landing`'s session, as a node's start of a parked
+ * arrival gives them: a shell's one line that runs pi-carry's arrive,
+ * the name that line runs under, then its hypha, the machine it left
+ * and the session, in that order. Who carried it and why follow those
+ * where a node says them, and are never read: they are any words at
+ * all, so a check that read the last three would take another's
+ * arrival, carried «by» this hypha «for» this session, as this one's.
  */
 function arrivesThis(
 	command: readonly string[],
 	landing: Pick<ParkedLanding, "quest" | "from" | "session">,
 ): boolean {
-	const last = command.slice(-3);
+	const line = command.findIndex((word) => word.includes("pi-carry arrive"));
 	return (
-		command.some((word) => word.includes("pi-carry arrive")) &&
-		last[0] === landing.quest &&
-		last[1] === landing.from &&
-		last[2] === landing.session
+		line >= 0 &&
+		command[line + 2] === landing.quest &&
+		command[line + 3] === landing.from &&
+		command[line + 4] === landing.session
 	);
 }
 
@@ -196,10 +254,11 @@ function arrivesThis(
 async function warmLaid(
 	landing: ParkedLanding,
 	parked: ParkedCame,
+	madeAlike: boolean,
 ): Promise<Exclude<WarmLaid, { kind: "lacking" }>> {
 	const began = landing.clock.now();
 	for (;;) {
-		const laid = landing.warm(parked);
+		const laid = landing.warm(parked, madeAlike);
 		if (laid.kind !== "lacking") return laid;
 		if (landing.clock.now() - began >= WARM_AWAITED_MS) {
 			return {
@@ -214,8 +273,14 @@ async function warmLaid(
 /** How far a landing has come: the step it is at, and what it laid for a park. */
 interface Progress {
 	step: LandingStep;
+	/** Its presence is said, on a connection still held. */
+	present: boolean;
 	named: boolean;
+	/** The naming stays: its node never said whether the hold is parked. */
+	staysNamed: boolean;
 	marker: boolean;
+	/** The will its timed wake travelled with is kept, or half kept. */
+	will: boolean;
 }
 
 /** Takes back what was laid for a park, answering what couldn't be. */
@@ -224,6 +289,13 @@ async function takenBack(
 	laid: Progress,
 ): Promise<string[]> {
 	const left: string[] = [];
+	if (laid.will) {
+		try {
+			landing.dropWill();
+		} catch (error) {
+			left.push(`its timed wake's will: ${messageOf(error)}`);
+		}
+	}
 	if (laid.marker) {
 		try {
 			landing.unmark();
@@ -231,12 +303,18 @@ async function takenBack(
 			left.push(`its park's marker: ${messageOf(error)}`);
 		}
 	}
-	if (!laid.named || landing.node === undefined) return left;
-	const unnamed = await landing.node
-		.unname()
-		.catch((error: unknown) => ({ ok: false, why: messageOf(error) }) as const);
-	if (!unnamed.ok)
-		left.push(`what a wake starts its hold with: ${unnamed.why}`);
+	const { node } = landing;
+	if (node === undefined) return left;
+	if (laid.named && !laid.staysNamed) {
+		const unnamed = await node
+			.unname()
+			.catch(
+				(error: unknown) => ({ ok: false, why: messageOf(error) }) as const,
+			);
+		if (!unnamed.ok)
+			left.push(`what a wake starts its hold with: ${unnamed.why}`);
+	}
+	if (laid.present) node.absent();
 	return left;
 }
 
@@ -248,12 +326,23 @@ async function takenBack(
  * taken back as for any.
  */
 export async function landParked(landing: ParkedLanding): Promise<Landed> {
-	const laid: Progress = { step: "said", named: false, marker: false };
+	const laid: Progress = {
+		step: "said",
+		present: false,
+		named: false,
+		staysNamed: false,
+		marker: false,
+		will: false,
+	};
+	let landed: Landed;
 	try {
-		return await stepped(landing, laid);
+		landed = await stepped(landing, laid);
 	} catch (error) {
-		return refused(laid.step, messageOf(error), await takenBack(landing, laid));
+		landed = refused(laid.step, messageOf(error));
 	}
+	if (landed.parked) return landed;
+	const left = await takenBack(landing, laid);
+	return left.length === 0 ? landed : { ...landed, left };
 }
 
 /** The steps of {@link landParked}, `laid` saying how far they came. */
@@ -281,7 +370,10 @@ async function stepped(
 		);
 	}
 	laid.step = "warm";
-	const warm = await warmLaid(landing, parked);
+	const { node } = landing;
+	const held = await node?.held();
+	const madeAlike = held?.ok === true && held.madeAlike === true;
+	const warm = await warmLaid(landing, parked, madeAlike);
 	if (warm.kind !== "laid") {
 		return refused("warm", `Its cache carry wasn't laid: ${warm.why}.`);
 	}
@@ -296,15 +388,21 @@ async function stepped(
 	if (log === undefined) {
 		return refused("log", "Its log wasn't found where it was placed.");
 	}
+	laid.step = "wake";
+	const strays = landing.wakeStrays(log);
+	if (strays !== undefined) {
+		return refused(
+			"wake",
+			`A wake of it here would not come back as itself: ${strays}.`,
+		);
+	}
 	laid.step = "hold";
-	const { node } = landing;
-	if (node === undefined) {
+	if (node === undefined || held === undefined) {
 		return refused(
 			"hold",
 			"This machine names no worker socket, so no node here keeps its hold.",
 		);
 	}
-	const held = await node.held();
 	if (!held.ok) {
 		return refused(
 			"hold",
@@ -327,6 +425,20 @@ async function stepped(
 			`Its log keeps no presence it last said on ${landing.from}.`,
 		);
 	}
+	const addresses = addressesIn(presence.addresses);
+	if (addresses === undefined) {
+		return refused(
+			"presence",
+			`The presence its log keeps names no address it answers to on ${landing.from}.`,
+		);
+	}
+	const { will } = parked;
+	if (will !== undefined && !addresses.includes(will.cell)) {
+		return refused(
+			"presence",
+			"The will its timed wake travelled with is signed by an address the presence its log keeps doesn't name.",
+		);
+	}
 	const present = await node.present(presence);
 	if (!present.ok) {
 		return refused(
@@ -334,6 +446,7 @@ async function stepped(
 			`Its node refused its presence: ${present.why}.`,
 		);
 	}
+	laid.present = true;
 	laid.step = "named";
 	const named = await node.name(landing.command(parked.flags));
 	if (!named.ok) {
@@ -350,7 +463,7 @@ async function stepped(
 			session: landing.session,
 			sessionFile: log,
 			cwd: landing.cwd,
-			addresses: parked.addresses,
+			addresses,
 			...(presence.paused === true ? { paused: true } : {}),
 			quest: landing.quest,
 			parkedAt: parked.parkedAt,
@@ -364,15 +477,37 @@ async function stepped(
 			`Its park's marker couldn't be written: ${messageOf(error)}.`,
 		);
 	}
+	if (will !== undefined && wakesAt !== undefined) {
+		laid.will = true;
+		const { session } = landing;
+		const kept = { session, ...will, wakes_at: wakesAt };
+		if (!landing.keepWill(kept)) {
+			return refused(
+				"marker",
+				"The will its timed wake travelled with couldn't be kept, so nothing here would say why its node woke it.",
+			);
+		}
+	}
 	laid.step = "park";
 	const marked = await node.park(wakesAt);
+	if (!marked.ok && marked.unanswered === true) {
+		laid.staysNamed = true;
+		return refused(
+			"park",
+			`Its node never said whether it marked its hold parked (${marked.why}), so what a wake starts that hold with stays named: the session itself.`,
+		);
+	}
 	if (!marked.ok) {
-		throw new Error(`Its node didn't mark its hold parked: ${marked.why}.`);
+		return refused(
+			"park",
+			`Its node didn't mark its hold parked: ${marked.why}.`,
+		);
 	}
 	return {
 		parked: true,
 		...(wakesAt === undefined ? {} : { until: wakesAt }),
 		carry: warm.carry,
+		...(warm.unwarmed === undefined ? {} : { warm: warm.unwarmed }),
 		warms: warm.warms,
 	};
 }

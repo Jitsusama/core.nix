@@ -7,7 +7,10 @@
  * The presence is said on a connection that stays open until this
  * process ends, as a pi's does: the node counts a session while the
  * connection that said it holds, and keeps its presence past the
- * close only once the hold it ran in is parked. Each other ask opens a
+ * close only once the hold it ran in is parked. Where the landing
+ * doesn't park after all, that connection is closed (`absent`), so
+ * the pi started in its place says the session's presence as the only
+ * one that does. Each other ask opens a
  * connection of its own, as the node takes them (lib/internal/reload/
  * laid.ts), and all come from this one process, which the node finds
  * the hold by.
@@ -19,7 +22,7 @@
  * instant it named.
  */
 
-import { createConnection } from "node:net";
+import { createConnection, type Socket } from "node:net";
 import { replyFrom } from "../../mesh/worker-said.ts";
 import { askHeld, nameAgain, parkOwn, takeBackAgain } from "../reload/laid.ts";
 import { socketName } from "../socket-name.ts";
@@ -36,15 +39,18 @@ const MOST_ANSWER = 64 * 1024;
  * Says `presence` to the node at `socket` on a connection left open,
  * answering once the node has taken or refused it, or why it never
  * answered. A connection that fails later says nothing more: the
- * process is on its way out by then.
+ * process is on its way out by then. `held` is given the connection
+ * as it opens, for a caller that may close it.
  */
 export function present(
 	socket: string,
 	presence: SaidPresence,
 	withinMs: number = PRESENT_WITHIN_MS,
+	held?: (connection: Socket) => void,
 ): Promise<NodeAnswer> {
 	return new Promise((resolve) => {
 		const connection = createConnection(socketName(socket));
+		held?.(connection);
 		let heard = "";
 		let settled = false;
 		const settle = (answer: NodeAnswer) => {
@@ -89,9 +95,16 @@ export function present(
 
 /** The asks of the node at `socket`, made by this process. */
 export function nodeAsksAt(socket: string): NodeAsks {
+	const saying: Socket[] = [];
 	return {
 		held: () => askHeld(socket),
-		present: (presence) => present(socket, presence),
+		present: (presence) =>
+			present(socket, presence, PRESENT_WITHIN_MS, (connection) =>
+				saying.push(connection),
+			),
+		absent: () => {
+			for (const connection of saying.splice(0)) connection.destroy();
+		},
 		name: (command) => nameAgain(socket, command),
 		unname: () => takeBackAgain(socket),
 		park: (wakesAt) => parkOwn(socket, wakesAt),

@@ -435,16 +435,39 @@ export async function endOwn(
  * time the ask names none, and the node keeps none for the hold: for
  * a carry's landing that parks a session that named none
  * (../carry/parked-node.ts), which asks the node itself either way.
+ *
+ * Only a refusal in the node's own words says the hold isn't parked.
+ * Where it hung up, stayed silent or answered what doesn't read, the
+ * answer is `unanswered`: the node may have marked the hold all the
+ * same, so a caller must leave standing what a parked hold needs.
  */
 export async function parkOwn(
 	socket: string,
 	wakesAt: string | undefined,
 	withinMs: number = ANSWERS_WITHIN_MS,
-): Promise<EndAnswer> {
+): Promise<ParkAnswer> {
 	const ask = { ParkOwn: wakesAt === undefined ? {} : { wakes_at: wakesAt } };
-	const answer = await asked(socket, ask, "Parked", withinMs);
-	return answer.ok ? { ok: true } : answer;
+	let refused = false;
+	const answer = await said<AgainAnswer>(socket, ask, withinMs, (line) => {
+		const read = answered(line, "Parked");
+		refused = !read.ok && refuses(line);
+		return read;
+	});
+	if (answer.ok) return { ok: true };
+	return refused
+		? { ok: false, why: answer.why }
+		: { ok: false, why: answer.why, unanswered: true };
 }
+
+/** What the node answered an ask to park the hold a process runs in. */
+export type ParkAnswer =
+	| { readonly ok: true }
+	| {
+			readonly ok: false;
+			readonly why: string;
+			/** It never said whether it parked the hold. */
+			readonly unanswered?: true;
+	  };
 
 /** What the node answered an ask of who started the hold a process runs in. */
 export type StartedAnswer =
@@ -543,21 +566,39 @@ export function askHereMark(
  * runs in: the command it starts with and, where the node says one,
  * the session it holds as that hold's own (`own_session`). A node
  * from before that word says none, as does one that holds none so.
+ * And, only where its node says so ({@link FROM_MADE_ALIKE}), that
+ * the machine the hold's session left was made by the machine that
+ * made this one.
  */
 export type HeldAnswer =
 	| {
 			readonly ok: true;
 			readonly command: readonly string[];
 			readonly ownSession?: string;
+			readonly madeAlike?: true;
 	  }
 	| { readonly ok: false; readonly why: string };
+
+/**
+ * The key by which a node says, of a hold whose start landed a
+ * carried session parked, that the machine the session left was made
+ * by the machine that made this one: by its own book of starts and
+ * its own record of that machine, never by the words the hold was
+ * started with. It says the key only where that is so, and true;
+ * anything else, and a node from before the key, reads as not said.
+ * It vouches for the two machines and for nothing they share: what a
+ * reader takes from it is that reader's own rule (as the cache
+ * carry's, ../carry/parked-warm.ts).
+ */
+const FROM_MADE_ALIKE = "from_made_alike";
 
 /**
  * Ask the node at `socket` for the record its holder keeps of the hold
  * this process runs in (`HeldOwn`), which it answers to any process in
  * that hold and writes nothing for. Answers the command that hold
  * starts with, as the record says it, with the hold's own session
- * where the node says it, or why none was read.
+ * where the node says it and whether it says the machine the hold's
+ * session left was made as this one was, or why none was read.
  */
 export function askHeld(
 	socket: string,
@@ -581,9 +622,12 @@ export function askHeld(
 			command.every((word) => typeof word === "string")
 		) {
 			const own = field(record, "own_session");
-			return typeof own === "string"
-				? { ok: true, command, ownSession: own }
-				: { ok: true, command };
+			return {
+				ok: true,
+				command,
+				...(typeof own === "string" ? { ownSession: own } : {}),
+				...(field(record, FROM_MADE_ALIKE) === true ? { madeAlike: true } : {}),
+			};
 		}
 		const why = field(heard, "Err");
 		return typeof why === "string" ? { ok: false, why: oneLine(why) } : unread;
@@ -659,6 +703,16 @@ function said<T>(
 			settle({ ok: false, why: "its node hung up without an answer" }),
 		);
 	});
+}
+
+/** Whether `line`, a node's one line back, is a refusal in its own words. */
+function refuses(line: string): boolean {
+	try {
+		return typeof field(JSON.parse(line), "Err") === "string";
+	} catch {
+		// A line that doesn't read refuses nothing.
+		return false;
+	}
 }
 
 /** The word a node answers an ask done with. */

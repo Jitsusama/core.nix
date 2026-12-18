@@ -13,6 +13,11 @@
  * the session came from. A log that keeps none so says none, and the
  * session lands awake, where its own pi says its presence.
  *
+ * So a session lands parked one move at a time: a landing writes no
+ * entry of its own into the log, which is the session's to write, and
+ * the newest it keeps is then of the machine before. Moved again
+ * before a pi of its own ran here, it lands awake on the next.
+ *
  * What it says of the machine it left would be false here, so that is
  * left out ({@link LEFT_BEHIND}): who ran it and where it showed, its
  * carry, what its process held, and that it ended. It says it is

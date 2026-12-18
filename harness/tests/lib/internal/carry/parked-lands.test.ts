@@ -17,6 +17,7 @@ import {
 } from "../../../../lib/internal/carry/parked-lands.ts";
 import type { WarmLaid } from "../../../../lib/internal/carry/parked-warm.ts";
 import type { Parked } from "../../../../lib/internal/session/park-marker.ts";
+import type { Will } from "../../../../lib/mesh/own-wake.ts";
 
 const SESSION = "01a19111-pi-lands";
 const QUEST = "QEST-20261218-LANDED";
@@ -25,23 +26,38 @@ const NOW = Date.parse("2026-12-18T15:00:00.000Z");
 const YES: NodeAnswer = { ok: true };
 const no = (why: string): NodeAnswer => ({ ok: false, why });
 
-/** What a park kept, as the done file of a session at rest says it. */
+/** The presence its log keeps: the addresses its node judges it by. */
+const PRESENCE = { session: SESSION, state: "parked", addresses: ["PARKD1"] };
+
+/**
+ * What a park kept, as the done file of a session at rest says it:
+ * text a fenced command could have written, its addresses another's.
+ */
 const kept = (more: Record<string, unknown> = {}) => ({
 	addresses: ["HU14ZQ"],
 	parkedAt: "2026-12-18T14:00:00.000Z",
 	...more,
 });
 
-/** The words a node starts a parked arrival's hold with. */
+/**
+ * The nine words a node starts a parked arrival's hold with: who
+ * carried it and why follow the session.
+ */
 const ARRIVAL = [
 	"sh",
 	"-c",
-	'exec pi-carry arrive "$1" --from "$2" --session "$3" --parked',
+	'exec pi-carry arrive "$1" --from "$2" --session "$3" --by="$4" --why="$5" --parked',
 	"pi-carry",
 	QUEST,
 	"osprey",
 	SESSION,
+	"node@osprey",
+	"its machine is let go",
 ];
+
+/** {@link ARRIVAL} with the word at `place` (from 0) said as `word`. */
+const arrivalWith = (place: number, word: string): string[] =>
+	ARRIVAL.map((said, at) => (at === place ? word : said));
 
 /** What a landing may be told to answer in place of going well. */
 interface Goes {
@@ -52,6 +68,8 @@ interface Goes {
 	log?: string | undefined;
 	warm?: WarmLaid[];
 	presence?: Record<string, unknown> | undefined;
+	/** Why a wake of it here would not come back as itself. */
+	wakeStrays?: string;
 	held?: Awaited<ReturnType<NonNullable<ParkedLanding["node"]>["held"]>>;
 	present?: NodeAnswer;
 	name?: NodeAnswer;
@@ -60,6 +78,8 @@ interface Goes {
 	noNode?: boolean;
 	mark?: () => void;
 	unmark?: () => void;
+	/** Whether its will is kept where one travelled; it is unless said. */
+	willKept?: boolean;
 	/** Runs as the node is asked to mark the hold parked; what it throws ends the ask. */
 	asParked?: () => void;
 }
@@ -71,6 +91,8 @@ function landing(goes: Goes = {}) {
 	const named: (readonly string[])[] = [];
 	const parkedUntil: (string | undefined)[] = [];
 	const said: unknown[] = [];
+	const alikes: boolean[] = [];
+	const wills: Will[] = [];
 	let at = NOW;
 	const warms = [...(goes.warm ?? [])];
 	const given: ParkedLanding = {
@@ -85,15 +107,18 @@ function landing(goes: Goes = {}) {
 		copyHere: goes.copyHere ?? false,
 		cwd: "/home/tern/work",
 		log: "log" in goes ? goes.log : LOG,
-		warm: () => {
+		warm: (_parked, madeAlike) => {
 			did.push("warm");
+			alikes.push(madeAlike);
 			return warms.shift() ?? { kind: "laid", carry: true, warms: 2 };
 		},
+		wakeStrays: (log) =>
+			goes.wakeStrays === undefined
+				? undefined
+				: `${goes.wakeStrays}, read of ${log === LOG ? "its log" : log}`,
 		presence: (log) => {
 			did.push(`read presence in ${log === LOG ? "its log" : log}`);
-			return "presence" in goes
-				? goes.presence
-				: { session: SESSION, state: "parked" };
+			return "presence" in goes ? goes.presence : PRESENCE;
 		},
 		node: goes.noNode
 			? undefined
@@ -106,6 +131,9 @@ function landing(goes: Goes = {}) {
 						did.push("presence");
 						said.push(presence);
 						return goes.present ?? YES;
+					},
+					absent: () => {
+						did.push("absent");
 					},
 					name: async (command) => {
 						did.push("name");
@@ -133,6 +161,14 @@ function landing(goes: Goes = {}) {
 			did.push("unmark");
 			goes.unmark?.();
 		},
+		keepWill: (will) => {
+			did.push("will");
+			wills.push(will);
+			return goes.willKept ?? true;
+		},
+		dropWill: () => {
+			did.push("unwill");
+		},
 		wake: "",
 		pid: 4242,
 		clock: {
@@ -143,7 +179,7 @@ function landing(goes: Goes = {}) {
 			},
 		},
 	};
-	return { given, did, markers, named, parkedUntil, said };
+	return { given, did, markers, named, parkedUntil, said, alikes, wills };
 }
 
 /** The step a landing was refused at and why, or that it parked. */
@@ -162,8 +198,8 @@ describe("a session that left at rest, landing parked", () => {
 			one.did,
 			"nothing takes a hold's park back, so it is asked last",
 		).toEqual([
-			"warm",
 			"held",
+			"warm",
 			"read presence in its log",
 			"presence",
 			"name",
@@ -181,7 +217,8 @@ describe("a session that left at rest, landing parked", () => {
 				session: SESSION,
 				sessionFile: LOG,
 				cwd: "/home/tern/work",
-				addresses: ["HU14ZQ"],
+				// Those its node took with its presence, never the done file's.
+				addresses: ["PARKD1"],
 				quest: QUEST,
 				parkedAt: "2026-12-18T14:00:00.000Z",
 				afterMs: 1_800_000,
@@ -190,7 +227,32 @@ describe("a session that left at rest, landing parked", () => {
 				goesOn: true,
 			},
 		]);
-		expect(one.said).toEqual([{ session: SESSION, state: "parked" }]);
+		expect(one.said).toEqual([PRESENCE]);
+	});
+
+	it("says why its carry wasn't laid, parked all the same", async () => {
+		const one = landing({
+			warm: [
+				{
+					kind: "laid",
+					carry: false,
+					unwarmed: "none here draws on it",
+					warms: 2,
+				},
+			],
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(
+			landed,
+			"its next wake past its cache's life is then known cold",
+		).toEqual({
+			parked: true,
+			carry: false,
+			warm: "none here draws on it",
+			warms: 2,
+		});
 	});
 
 	it("parks its hold until the instant a timed wake travelled with", async () => {
@@ -211,6 +273,99 @@ describe("a session that left at rest, landing parked", () => {
 		).toEqual([wakesAt]);
 	});
 
+	// A session its node wakes at its time learns that it was so woken
+	// from its own will (lib/mesh/own-wake.ts's `takeWoken`), so the
+	// will travels and is kept here as its park kept it.
+	it("keeps the will a timed wake travelled with, after its marker and before its hold is parked", async () => {
+		const wakesAt = "2026-12-18T18:00:00.000Z";
+		const since = Date.parse("2026-12-18T13:59:00.000Z");
+		const one = landing({
+			parked: { wakesAt, willCell: "PARKD1", willSince: since },
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(landed).toMatchObject({ parked: true, until: wakesAt });
+		expect(one.wills).toEqual([
+			{ session: SESSION, cell: "PARKD1", since, wakes_at: wakesAt },
+		]);
+		expect(one.did.slice(-3)).toEqual(["marker", "will", "park"]);
+	});
+
+	it("keeps no will where none travelled, with a timed wake or with none", async () => {
+		const timed = landing({ parked: { wakesAt: "2026-12-18T18:00:00.000Z" } });
+		const untimed = landing();
+
+		await landParked(timed.given);
+		await landParked(untimed.given);
+
+		expect([timed.wills, untimed.wills]).toEqual([[], []]);
+	});
+
+	// A done file is text a fenced command could have written: a will
+	// signed as another session's would be kept in the record as that
+	// session's wake.
+	it("lands awake where the will that travelled is signed by an address its presence doesn't name, asking its node for nothing more", async () => {
+		const one = landing({
+			parked: {
+				wakesAt: "2026-12-18T18:00:00.000Z",
+				willCell: "HU14ZQ",
+				willSince: NOW - 60_000,
+			},
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(refusal(landed)).toMatchObject({
+			step: "presence",
+			why: expect.stringContaining("signed by an address"),
+		});
+		expect(one.did).toEqual(["held", "warm", "read presence in its log"]);
+	});
+
+	it("lands awake where its will can't be kept, taking back what it laid", async () => {
+		const one = landing({
+			willKept: false,
+			parked: {
+				wakesAt: "2026-12-18T18:00:00.000Z",
+				willCell: "PARKD1",
+				willSince: NOW - 60_000,
+			},
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(refusal(landed)).toMatchObject({
+			step: "marker",
+			why: expect.stringContaining("will"),
+		});
+		expect(
+			one.did.slice(-6),
+			"its hold is never parked on a wake nothing here would explain",
+		).toEqual(["marker", "will", "unwill", "unmark", "unname", "absent"]);
+	});
+
+	it("lets the will it kept go where its node won't park its hold", async () => {
+		const one = landing({
+			park: no("the hold has a line waiting"),
+			parked: {
+				wakesAt: "2026-12-18T18:00:00.000Z",
+				willCell: "PARKD1",
+				willSince: NOW - 60_000,
+			},
+		});
+
+		await landParked(one.given);
+
+		expect(one.did.slice(-5)).toEqual([
+			"park",
+			"unwill",
+			"unmark",
+			"unname",
+			"absent",
+		]);
+	});
+
 	it("names its wake with the flags an awake pack was started with", async () => {
 		const one = landing({ parked: { flags: ["--model", "opus"] } });
 
@@ -224,7 +379,7 @@ describe("a session that left at rest, landing parked", () => {
 	// A sender that has lost its presence reads the marker alone.
 	it("marks its park paused where the presence it says is paused", async () => {
 		const one = landing({
-			presence: { session: SESSION, state: "parked", paused: true },
+			presence: { ...PRESENCE, paused: true },
 		});
 
 		await landParked(one.given);
@@ -232,24 +387,15 @@ describe("a session that left at rest, landing parked", () => {
 		expect(one.markers).toMatchObject([{ session: SESSION, paused: true }]);
 	});
 
-	it("leaves a line that came between its marker and its park to its node's own wake", async () => {
-		const steers: string[] = [];
-		const one = landing({
-			// A line for its address lands as the hold is being parked.
-			asParked: () => steers.push("a line for HU14ZQ"),
-		});
+	it("asks nothing more once its hold is parked", async () => {
+		const one = landing();
 
-		const landed = await landParked(one.given);
+		await landParked(one.given);
 
-		expect(landed.parked, "it parks all the same").toBe(true);
-		expect(one.did.slice(-2), "and nothing follows the park").toEqual([
+		expect(one.did.slice(-2), "its presence stays said, as a park's").toEqual([
 			"marker",
 			"park",
 		]);
-		expect(
-			steers,
-			"the line is neither read nor taken: its node wakes the hold for it",
-		).toEqual(["a line for HU14ZQ"]);
 	});
 });
 
@@ -298,12 +444,19 @@ describe("a parked landing refused before anything is asked of its node", () => 
 			"wasn't found",
 		],
 		[
+			"a machine where a wake of it would not come back as itself",
+			{ wakeStrays: "its machine keeps no record across a start" },
+			"wake",
+			"A wake of it here would not come back as itself: its machine keeps no record across a start, read of its log.",
+		],
+		[
 			"a machine that names no worker socket",
 			{ noNode: true },
 			"hold",
 			"names no worker socket",
 		],
 	])("lands awake on %s", async (_what, goes, step, why) => {
+		const reads = ["held", "warm"];
 		const one = landing(goes);
 
 		const landed = await landParked(one.given);
@@ -313,9 +466,37 @@ describe("a parked landing refused before anything is asked of its node", () => 
 			why: expect.stringContaining(why),
 		});
 		expect(
-			one.did.filter((did) => did !== "warm"),
-			"its node is asked nothing, and nothing is written or taken back",
+			one.did.filter((did) => !reads.includes(did)),
+			"its node is asked for nothing it writes, and nothing is written or taken back",
 		).toEqual([]);
+	});
+
+	// Two machines' defaults are one budget only between two worker
+	// machines of one maker, and the node alone says so: on its answer
+	// of the hold, read once and ahead of the carry that needs it.
+	it.each<[string, Goes, boolean]>([
+		[
+			"says the machine it left was made by the one that made this",
+			{ held: { ok: true, command: ARRIVAL, madeAlike: true } },
+			true,
+		],
+		["says nothing of the machine it left", {}, false],
+		[
+			"doesn't say what its hold was started with",
+			{ held: { ok: false, why: "this hold was not started by this node" } },
+			false,
+		],
+		["isn't there to ask", { noNode: true }, false],
+	])("lays its carry knowing its node %s", async (_what, goes, alike) => {
+		const one = landing(goes);
+
+		await landParked(one.given);
+
+		expect(one.alikes).toEqual([alike]);
+		expect(
+			one.did.filter((did) => did === "held").length,
+			"its node is asked of its hold once at most",
+		).toBeLessThan(2);
 	});
 
 	it("lays no cache carry for an arrival that didn't come whole, or beside a copy", async () => {
@@ -335,7 +516,7 @@ describe("a parked landing refused before anything is asked of its node", () => 
 		const landed = await landParked(one.given);
 
 		expect(landed).toMatchObject({ parked: true });
-		expect(one.did.slice(0, 5)).toEqual([
+		expect(one.did.slice(1, 6)).toEqual([
 			"warm",
 			`sleep ${WARM_LOOKS_EVERY_MS}`,
 			"warm",
@@ -373,15 +554,33 @@ describe("a parked landing refused by its node, or as it writes", () => {
 		expect(await landParked(one.given)).toMatchObject({ parked: true });
 	});
 
+	it("parks a hold started with no word of who carried it", async () => {
+		const one = landing({ held: { ok: true, command: ARRIVAL.slice(0, 7) } });
+
+		expect(await landParked(one.given)).toMatchObject({ parked: true });
+	});
+
 	it("parks no hold that wasn't started as this session's arrival", async () => {
 		const others: Goes[] = [
 			// A session's own hold, the landing asked from inside it.
 			{ held: { ok: true, command: ["pi", "--session", "01a19111-pi-asker"] } },
-			// Another session's arrival.
+			// Another session's arrival, another hypha's, one from another machine.
+			{ held: { ok: true, command: arrivalWith(6, "01a19111-pi-other") } },
+			{ held: { ok: true, command: arrivalWith(4, "QEST-20261218-OTHER1") } },
+			{ held: { ok: true, command: arrivalWith(5, "kestrel") } },
+			// Another's arrival whose last words, who carried it and why,
+			// are said as this one's hypha, machine and session.
 			{
 				held: {
 					ok: true,
-					command: [...ARRIVAL.slice(0, -1), "01a19111-pi-other"],
+					command: [
+						...ARRIVAL.slice(0, 4),
+						"QEST-20261218-OTHER1",
+						"kestrel",
+						QUEST,
+						"osprey",
+						SESSION,
+					],
 				},
 			},
 			// The same words, but no arrival.
@@ -401,7 +600,7 @@ describe("a parked landing refused by its node, or as it writes", () => {
 				step: "hold",
 			});
 			expect(one.did, "no presence is said for it, and nothing parked").toEqual(
-				["warm", "held"],
+				["held", "warm"],
 			);
 		}
 	});
@@ -415,7 +614,7 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			step: "presence",
 			why: expect.stringContaining("keeps no presence it last said on osprey"),
 		});
-		expect(one.did).toEqual(["warm", "held", "read presence in its log"]);
+		expect(one.did).toEqual(["held", "warm", "read presence in its log"]);
 	});
 
 	it("lands awake where its node refuses its presence, with nothing to take back", async () => {
@@ -435,6 +634,27 @@ describe("a parked landing refused by its node, or as it writes", () => {
 		]);
 	});
 
+	it.each<[string, Record<string, unknown>]>([
+		["no address", { session: SESSION, state: "parked" }],
+		["an empty list of them", { ...PRESENCE, addresses: [] }],
+		["one that is no word", { ...PRESENCE, addresses: ["PARKD1", 7] }],
+	])(
+		"lands awake where the presence its log keeps names %s",
+		async (_what, presence) => {
+			const one = landing({ presence });
+
+			const landed = await landParked(one.given);
+
+			expect(refusal(landed)).toMatchObject({
+				step: "presence",
+				why: expect.stringContaining("names no address"),
+			});
+			expect(one.did.slice(-1), "and says none to its node").toEqual([
+				"read presence in its log",
+			]);
+		},
+	);
+
 	it("lands awake where its node won't name its wake, with nothing to take back", async () => {
 		const one = landing({ name: no("no hold of this node's") });
 
@@ -444,7 +664,10 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			step: "named",
 			why: expect.stringContaining("no hold of this node's"),
 		});
-		expect(one.did.slice(-1)).toEqual(["name"]);
+		expect(
+			one.did.slice(-2),
+			"but the presence it said, which is let go for its pi to say its own",
+		).toEqual(["name", "absent"]);
 	});
 
 	it("takes its naming back where its marker can't be written", async () => {
@@ -462,9 +685,9 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			why: "Its park's marker couldn't be written: EACCES: the state folder is another's.",
 		});
 		expect(
-			one.did.slice(-4),
+			one.did.slice(-5),
 			"what may be half written goes, and a wake starts nothing of its own",
-		).toEqual(["name", "marker", "unmark", "unname"]);
+		).toEqual(["name", "marker", "unmark", "unname", "absent"]);
 	});
 
 	it("takes its marker and its naming back where its node won't park its hold", async () => {
@@ -478,9 +701,30 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			why: "Its node didn't mark its hold parked: the hold has a line waiting.",
 		});
 		expect(
-			one.did.slice(-3),
+			one.did.slice(-4),
 			"its pi then starts on a session nothing says is parked",
-		).toEqual(["park", "unmark", "unname"]);
+		).toEqual(["park", "unmark", "unname", "absent"]);
+	});
+
+	it("keeps its wake named where its node never said whether it parked its hold", async () => {
+		const one = landing({
+			park: {
+				ok: false,
+				why: "its node didn't answer in 10 s",
+				unanswered: true,
+			},
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(refusal(landed)).toMatchObject({
+			step: "park",
+			why: expect.stringContaining("stays named"),
+		});
+		expect(
+			one.did.slice(-3),
+			"a hold marked after all is parked by its pi's next exit, and its wake must start this session, not the arrival again",
+		).toEqual(["park", "unmark", "absent"]);
 	});
 
 	it("says what it couldn't take back, so a session found resting unheard is explained", async () => {
@@ -518,6 +762,6 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			step: "park",
 			why: "the socket closed",
 		});
-		expect(one.did.slice(-2)).toEqual(["unmark", "unname"]);
+		expect(one.did.slice(-3)).toEqual(["unmark", "unname", "absent"]);
 	});
 });
