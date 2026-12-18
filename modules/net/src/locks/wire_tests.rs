@@ -163,6 +163,42 @@ fn a_short_status_says_only_the_bolt() {
 }
 
 #[test]
+fn a_setting_or_a_log_read_carries_its_value_after_the_ask() {
+    let code = code("123456");
+    let frames = [
+        (Ask::SetMuted, vec![1], "7f0300540112"),
+        (
+            Ask::SetAutoLock,
+            auto_lock_set(Some(30)).to_vec(),
+            "7f0500591e0001ab",
+        ),
+        (
+            Ask::History,
+            super::super::history::asking(20),
+            "7f0c004fffffffffff001400000098",
+        ),
+    ];
+    for (ask, carried, written) in frames {
+        assert_eq!(
+            frame_carrying(ask, &code, &carried),
+            hex(written),
+            "{ask:?} carries its value, with no code"
+        );
+    }
+}
+
+#[test]
+fn an_auto_lock_set_is_its_seconds_from_the_bolt_or_all_nought() {
+    assert_eq!(
+        auto_lock_set(Some(300)),
+        [0x2c, 0x01, 1],
+        "five minutes, from the bolt"
+    );
+    assert_eq!(auto_lock_set(None), [0; 3], "it doesn't lock by itself");
+    assert_eq!(auto_lock_set(Some(0)), [0; 3], "nought seconds is off");
+}
+
+#[test]
 fn auto_lock_is_its_seconds_or_none() {
     assert_eq!(
         auto_lock(&[0, 0, 0, 0]),

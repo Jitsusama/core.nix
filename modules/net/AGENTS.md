@@ -415,11 +415,10 @@ cross-linked with the rest." So what is done to a device in the house is
 Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it; `SKILL.md` teaches it
-to pi. `home` typed bare, or `home devices`, lists each device of the
-house in the record, as `net status` shows the network; `home devices
+to pi. `home` typed bare, or `home devices`, lists each device in the
+record, as `net status` shows the network; `home devices
 NAME` shows one, its controls first, then what it says now, then its entry on the network (`net
-devices NAME`), whose page ends with the line back to its place, so
-each leads to the other;
+devices NAME`), whose page ends with the line back to its place;
 their answers carry the same lines, `network` in a place and `home` in
 `net.device/1`, null for a device only on the network. Each line names
 the device by its name only where that name finds it again and no
@@ -434,13 +433,13 @@ refused, each said by name and address. A shared name's refusal lists
 each one's id, and a mistyped name nearest one several share offers
 that name. Each act is a leaf under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
-`pair` and `forget` for any HomeKit accessory. A setting typed with no
+`pair` and `forget` for any HomeKit accessory, `lock`, `unlock`, `set`, `code`
+and `read [history]` for a lock. A setting typed with no
 value is told so with the line holding one, before the record is read;
 one too many the kit refuses. The acts once typed after `net devices
 NAME` are still taken there and handed to Home as typed, `thermostat`
-as Home's own setting words or a read, so no line typed before stops
-working; any other word after a name is one too many. Each control is
-declared
+as Home's own setting words or a read, so old lines still work; any
+other word after a name is one too many. Each control is declared
 rather than drawn by hand, `home::Control`: a choice with its words, a
 number with its least, most, step and unit, keys pressed rather than
 set, which stand nowhere, or apps opened and closed, and where each

@@ -13,7 +13,7 @@ use aes::Aes128;
 use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit};
 
 /// What every frame opens with.
-const START: u8 = 0x7f;
+pub const START: u8 = 0x7f;
 
 /// The asking account the owner's code belongs to: the lock's owner,
 /// as every lock set up in the U home app knows it.
@@ -34,6 +34,12 @@ pub enum Ask {
     Lock,
     /// Draws the bolt back.
     Unlock,
+    /// Its log, newest first (history.rs).
+    History,
+    /// Sets how long it waits to lock by itself, or that it doesn't.
+    SetAutoLock,
+    /// Silences its beeps, or lets them sound.
+    SetMuted,
 }
 
 impl Ask {
@@ -45,6 +51,9 @@ impl Ask {
             Ask::AutoLock => 0x5a,
             Ask::Lock => 0x56,
             Ask::Unlock => 0x55,
+            Ask::History => 0x4f,
+            Ask::SetAutoLock => 0x59,
+            Ask::SetMuted => 0x54,
         }
     }
 
@@ -101,11 +110,19 @@ impl std::fmt::Debug for Code {
 /// The frame for `ask`, carrying the owner's account and code where the
 /// lock wants them.
 pub fn frame(ask: Ask, code: &Code) -> Vec<u8> {
+    frame_carrying(ask, code, &[])
+}
+
+/// The frame for `ask` carrying `carried` after the owner's account and
+/// code, where the lock wants them: a setting's value, or what of its log
+/// is asked.
+pub fn frame_carrying(ask: Ask, code: &Code, carried: &[u8]) -> Vec<u8> {
     let mut body = vec![ask.byte()];
     if ask.proven() {
         body.extend_from_slice(&OWNER.to_le_bytes());
         body.extend_from_slice(&code.bytes());
     }
+    body.extend_from_slice(carried);
     let length = u16::try_from(body.len() + 1).unwrap_or(u16::MAX);
     let mut frame = vec![START];
     frame.extend_from_slice(&length.to_le_bytes());
@@ -291,6 +308,19 @@ pub fn auto_lock(carried: &[u8]) -> Result<Option<u16>, Unread> {
     let seconds = carried.get(..2).ok_or(Unread::Short)?;
     let seconds = u16::from_le_bytes([seconds[0], seconds[1]]);
     Ok((seconds != 0).then_some(seconds))
+}
+
+/// What an auto-lock set carries: the seconds it waits, then whether it
+/// counts from the bolt rather than a door sensor, which a U-Bolt hasn't;
+/// all nought where it doesn't lock by itself.
+pub fn auto_lock_set(seconds: Option<u16>) -> [u8; 3] {
+    match seconds.filter(|seconds| *seconds != 0) {
+        Some(seconds) => {
+            let [low, high] = seconds.to_le_bytes();
+            [low, high, 1]
+        }
+        None => [0; 3],
+    }
 }
 
 #[cfg(test)]

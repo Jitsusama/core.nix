@@ -159,8 +159,14 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
 /// lock is no device on the network, so the record's locks are looked
 /// among first (home/locks.rs).
 fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
-    home::locks::command(context, words, || record().ok())
-        .unwrap_or_else(|| run_home_devices(context, words))
+    home::locks::command(context, words, || record().ok()).unwrap_or_else(|| match words {
+        // A lock's set or read of its history that no lock took finds a
+        // device that isn't one, or none.
+        ["devices" | "device", name, act @ ("set" | "read"), _, ..] => {
+            Err(not_a_lock(&named(&record()?, name)?.name, name, act))
+        }
+        _ => run_home_devices(context, words),
+    })
 }
 
 /// What Home's words ask of the network's devices.
@@ -274,6 +280,20 @@ fn run_home_devices(context: &Context, words: &[&str]) -> Result<(), Failure> {
         }
         _ => Err(unknown_home()),
     }
+}
+
+/// Why a device that isn't a lock, `typed` as its name, takes no `act` of
+/// a lock's.
+fn not_a_lock(name: &str, typed: &str, act: &str) -> Failure {
+    Failure::new(
+        Exit::Usage,
+        format!("{name} isn't a lock, so it takes no {act} of one"),
+    )
+    .because("only a lock keeps its history and sets its auto-lock and beeps")
+    .try_this(format!(
+        "home devices {} --help",
+        terminal_kit::failure::shell_word(typed)
+    ))
 }
 
 /// Why a device only on the network has no place in the house, naming

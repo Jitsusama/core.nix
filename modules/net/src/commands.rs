@@ -271,4 +271,20 @@ mod tests {
             "a word after a name that no act is wasn't said as one too many: {said}"
         );
     }
+
+    /// A lock is answered before the devices are, so a lock's set or read
+    /// of its history reaching them names a device that isn't one.
+    #[test]
+    fn a_locks_act_of_a_device_that_isnt_one_says_so() {
+        let refused = crate::not_a_lock("Living Room", "living room", "set");
+        assert_eq!(refused.exit, terminal_kit::Exit::Usage, "{}", refused.what);
+        assert!(
+            refused.what.contains("Living Room isn't a lock")
+                && refused
+                    .then
+                    .iter()
+                    .any(|then| then.contains("'living room' --help")),
+            "a device that isn't a lock wasn't said so: {refused:?}"
+        );
+    }
 }

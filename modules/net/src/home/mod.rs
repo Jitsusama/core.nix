@@ -16,13 +16,14 @@
 //! home devices [NAME]              each device in the house, or one in full
 //! home devices NAME mode WORD      set a thermostat's mode (homekit/)
 //! home devices NAME heat|cool °C   set a thermostat's set point (homekit/)
-//! home devices NAME read           ask a thermostat now (homekit/)
+//! home devices NAME read [history] ask a thermostat or lock now; a lock's log
 //! home devices NAME pair|forget    pair a HomeKit accessory or Apple TV; unpair an accessory
 //! home devices NAME press KEY      press a key on a TV's or Apple TV's remote
 //! home devices NAME apps ...       a TV's apps, or open or close one; an Apple TV's, or open one
 //! home devices NAME wake           wake a TV from standby
 //! home devices NAME power WORD     set a TV or Apple TV on or to standby
 //! home devices NAME lock|unlock    throw or draw a lock's bolt (locks.rs)
+//! home devices NAME set WHAT VALUE set a lock's auto-lock or beeps (locks.rs)
 //! ```
 //!
 //! The same commands answer as `net home`, so the network's help leads
@@ -37,6 +38,7 @@
 pub mod act;
 mod commands;
 pub mod locks;
+mod locks_history;
 pub mod rows;
 pub mod through;
 pub mod told;
