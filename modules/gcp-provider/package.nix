@@ -109,8 +109,9 @@
   # cloud fills one of the snapshot in minutes (provider.sh's
   # `clone_data`). Each zone a make lands in then keeps one disk of
   # the data disk's size and kind, which the realm pays for whether or
-  # not a machine is made, so it is off unless said. It is asked by
-  # Compute Engine's API alone, so it needs `apiToken`.
+  # not a machine is made, so it is off unless said; said no longer,
+  # the next make deletes those disks. It is asked by Compute Engine's
+  # API alone, so it needs `apiToken`.
   dataClones ? false,
   # A script every machine made here runs as root at each boot, passed
   # at its make as Compute Engine's startup-script, or none
@@ -294,10 +295,6 @@ let
   # then a hyphen and the data disk's name, and the `-read` a copy of it
   # for another machine ends with.
   longestDisk = lib.stringLength namePrefix + 27 + 1 + lib.stringLength dataDisk + 5;
-  # The longest name a disk kept filled for clones may take: its
-  # opening, the data disk's name, `-filled-` and the twenty digits a
-  # snapshot's id may run to.
-  longestFilled = lib.stringLength namePrefix + lib.stringLength dataDisk + 8 + 20;
   # Each said in the script's own words, in single quotes, rather than
   # as writeShellApplication's runtimeEnv, which writes a plain word
   # bare: shellcheck reads a bare word with dashes in it, as a project's
@@ -445,12 +442,13 @@ assert lib.assertMsg (longestDisk <= 63)
   "gcp-provider's namePrefix and dataDisk would name a disk's copy in ${toString longestDisk} characters, past Compute Engine's 63";
 # A clone is asked of the cloud's API alone, so a provider told to
 # clone with no token program would fill every data disk and say
-# nothing of why.
+# nothing of why. The disk kept filled for clones is named in fewer
+# characters than a disk's copy is, held to 63 above: the opening,
+# the data disk's name, `-filled-` and a snapshot's id of twenty
+# digits at the most, 28 past the two where a copy's is 33.
 assert lib.assertMsg (
   !dataClones || apiToken != null
 ) "gcp-provider's dataClones is set with no apiToken, the program a clone is asked of the cloud by";
-assert lib.assertMsg (!dataClones || longestFilled <= 63)
-  "gcp-provider's namePrefix and dataDisk would name a disk kept filled for clones in ${toString longestFilled} characters, past Compute Engine's 63";
 # The made machine keeps a maker only by a plain name, and lets in no key
 # said by another, so one it would refuse is refused before a machine is
 # made and billed that nothing then reaches.

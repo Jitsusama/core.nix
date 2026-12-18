@@ -35,14 +35,17 @@
 #   a clone of, or $CLONED_ID. `GET disks` says the disks a zone keeps
 #   filled for clones, each a file of JSON in a folder beside the
 #   cloud, `filled/ZONE`, asked by the filter for their names and for
-#   their name, id, status, snapshot, size and kind alone; of the zone
+#   their name, id, status, snapshot, size, kind, users and last
+#   attach alone; of the zone
 #   $FILLED_UNANSWERED_IN names it answers 503. `POST disks` with a
-#   `sourceDisk` clones a disk filled in the zone, as a file in
+#   `sourceDisk` and the provider's labels clones a disk filled in
+#   the zone, as a file in
 #   `clones` holding its zone and that disk's id, refusing with 400
 #   while $CLONE_REFUSED is set and ending its operation with an error
-#   while $CLONE_FAILS is, the clone made all the same, and ending
-#   the first $CLONE_RATED asks of a run's with the cloud's error for
-#   a clone asked too soon after another, no clone made; with a
+#   while $CLONE_FAILS is, the clone made all the same, with the
+#   cloud's error for a clone asked too soon after another while
+#   $CLONE_RATED is, no clone made, and never while $CLONE_RUNS is,
+#   the clone made; with a
 #   `sourceSnapshot` it keeps a filled disk in the zone, ready, or
 #   being made still while $FILL_RUNS is set. `DELETE disks/NAME`
 #   deletes a clone or a filled disk, or answers 404. `GET images/NAME` and
@@ -313,7 +316,7 @@ for nth in "${!urls[@]}"; do
     ;;
   "GET disks")
     for asked in maxResults=500 'filter=name%20eq%20made-gcp-machine-data-filled-.*' \
-      'fields=items(name,id,status,sourceSnapshotId,sizeGb,type),nextPageToken'; do
+      'fields=items(name,id,status,sourceSnapshotId,sizeGb,type,users,lastAttachTimestamp),nextPageToken'; do
       [[ "&${query}&" = *"&${asked}&"* ]] ||
         refuse "asked for the disks of a zone by ${query}, not as the provider lists the filled ones"
     done
@@ -335,20 +338,28 @@ for nth in "${!urls[@]}"; do
       [[ "${from}" = "projects/${project}/zones/${zone}/disks/"* ]] ||
         refuse "asked to clone ${from}, which is no disk of the zone asked"
       jq -e --arg type "projects/${project}/zones/${zone}/diskTypes/pd-balanced" \
-        '.type == $type and (.sizeGb | test("^[1-9][0-9]*$"))' <<<"${data}" >/dev/null 2>&1 ||
-        refuse "asked to clone a disk as ${data}, with no size or not of the data disk's type"
+        '.type == $type and (.sizeGb | test("^[1-9][0-9]*$")) and .labels == {owner: "somebody", cell: "gcp-provider"}' \
+        <<<"${data}" >/dev/null 2>&1 ||
+        refuse "asked to clone a disk as ${data}, with no size, not of the data disk's type or without the provider's labels"
       if [[ -n "${CLONE_REFUSED:-}" ]]; then
         answer 400 "$(error 400 "stand-in refusal of a clone")"
       elif [[ ! -f "${beside}/filled/${zone}/${from##*/}" ]]; then
         answer 404 "$(error 404 "The resource '${from}' was not found")"
-      elif (($(wc -l <"${beside}/rated" 2>/dev/null || echo 0) < ${CLONE_RATED:-0})); then
-        printf '%s\n' "${named}" >>"${beside}/rated"
+      elif [[ -n "${CLONE_RATED:-}" ]]; then
         operation clone "Operation rate exceeded for resource '${from}'. Too frequent operations from the source resource." \
           RESOURCE_OPERATION_RATE_EXCEEDED
       else
         mkdir -p "${beside}/clones"
         printf '%s\n%s\n' "${zone}" "$(jq -r .id "${beside}/filled/${zone}/${from##*/}")" >"${beside}/clones/${named}"
         operation clone "${CLONE_FAILS:+stand-in failure of a clone}"
+        # One that never ends is kept as running still, so each wait
+        # on it says so.
+        if [[ -n "${CLONE_RUNS:-}" ]]; then
+          for kept in "${beside}/operations"/operation-clone-*; do
+            jq -c '.status = "RUNNING"' "${kept}" >"${beside}/runs"
+            mv "${beside}/runs" "${kept}"
+          done
+        fi
       fi
     elif jq -e 'has("sourceSnapshot")' <<<"${data}" >/dev/null 2>&1; then
       mkdir -p "${beside}/filled/${zone}"

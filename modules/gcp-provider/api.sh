@@ -432,7 +432,7 @@ api_reads_make() {
     for each in "${in_zones[@]}"; do
       [[ "${each}" =~ ^[a-z0-9-]{1,40}$ ]] || continue
       fills+=("${each}")
-      fill_urls+=("${api}/projects/${project}/zones/${each}/disks?prettyPrint=false&maxResults=500&filter=name%20eq%20${filled}.*&fields=items(name,id,status,sourceSnapshotId,sizeGb,type),nextPageToken")
+      fill_urls+=("${api}/projects/${project}/zones/${each}/disks?prettyPrint=false&maxResults=500&filter=name%20eq%20${filled}.*&fields=items(name,id,status,sourceSnapshotId,sizeGb,type,users,lastAttachTimestamp),nextPageToken")
     done
   fi
   ((${#urls[@]} + ${#api_urls[@]} + ${#fill_urls[@]})) || return 0
@@ -697,8 +697,9 @@ api_posts() {
 
 # Waits out the operation in api_op, in zone $1, for what $2 names, as
 # gcloud waits out its own: the cloud is asked to say once it is done,
-# each ask held two minutes at the most, for the ten minutes a call of
-# gcloud has, or the $within seconds its caller sets. Ends 0 once it is
+# each ask held two minutes at the most and no longer than is left,
+# for the ten minutes a call of gcloud has, or the $within seconds
+# its caller sets. Ends 0 once it is
 # done with no error and 2 once it is done with one, said on the error
 # output. Ends 1, saying why in api_left, where its end isn't read: the
 # API refuses the wait outright, which no later ask would change, or
@@ -706,7 +707,7 @@ api_posts() {
 # still being put again $ask_every seconds on, so a cloud that holds no
 # ask open is not asked without pause.
 api_waits() {
-  local zone=$1 what=$2 name now until said=() why
+  local zone=$1 what=$2 name now until said=() why held
   api_left="the cloud's API named no operation for ${what}"
   name=$(jq -r '.name // ""' <<<"${api_op}" 2>/dev/null) || name=
   [[ "${name}" =~ ^[A-Za-z0-9._-]{1,200}$ ]] || return 1
@@ -718,7 +719,9 @@ api_waits() {
       api_left="the cloud's API said no end of ${what} in time"
       return 1
     fi
-    api_asks 130 --request POST --header 'Content-Type: application/json' --data '' -- \
+    held=$((until - now))
+    ((held <= 130)) || held=130
+    api_asks "${held}" --request POST --header 'Content-Type: application/json' --data '' -- \
       "${api}/projects/${project}/zones/${zone}/operations/${name}/wait?prettyPrint=false"
     said=("${api_said[@]}")
     if [[ ${#said[@]} = 2 && "${said[1]}" = 200 ]] &&

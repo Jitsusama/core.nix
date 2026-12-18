@@ -279,9 +279,16 @@ in
         cloud makes in seconds where it fills one of the snapshot in
         minutes. Each zone a make lands in then keeps one disk of
         `dataGib` and `dataType`, billed whether or not a machine is
-        made, and the disk of a snapshot kept before is deleted. It
-        needs `apiToken`, by which alone a clone is asked; a make
-        that finds no filled disk ready fills as it would without.
+        made. It needs `apiToken`, by which alone a clone is asked; a
+        make that finds no filled disk ready fills as it would
+        without. Every make deletes, in the zones it reads, the
+        filled disks no make here would clone: one of a snapshot
+        kept before, and each of them once this is unset. So the
+        providers of one `project` and `namePrefix` keep one
+        snapshot between them and set this alike, or each deletes
+        the other's. One in a zone taken out of `zones`, or named by
+        a `namePrefix` or `dataDisk` since changed, is seen by no
+        make and is deleted by hand.
       '';
     };
     roomBar = mkOption {

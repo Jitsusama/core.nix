@@ -184,6 +184,26 @@ let
       "answer_within=${toString seconds}\n"
       "ask_every=1\n"
     ] text;
+  # The provider's script with the seconds a make gives a clone cut to
+  # two, and an ask a second after the last, so the case of a clone
+  # the cloud never ends sees the make give it up in seconds. Refused
+  # when either is no longer written as it is here.
+  hastyClone =
+    script:
+    let
+      text = builtins.readFile script;
+      written = [
+        "clone_within=25\n"
+        "ask_every=5\n"
+      ];
+    in
+    assert lib.assertMsg (lib.all (
+      wait: writtenIn wait text
+    ) written) "provider.sh no longer holds each wait the check hurries: clone_within and ask_every";
+    lib.replaceStrings written [
+      "clone_within=2\n"
+      "ask_every=1\n"
+    ] text;
   # The check's commands for the provider's let-read, read and unread,
   # given its script.
   reads = script: ''
@@ -205,8 +225,9 @@ let
   '';
   # The check's commands for a make's reads by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
-  # token program and told to clone its data disks, `spot`'s own, and
-  # one with the token program that isn't told to clone.
+  # token program and told to clone its data disks, `spot`'s own, one
+  # with the token program that isn't told to clone, and one told to
+  # that gives a clone two seconds.
   makes = script: ''
     ${lib.getExe pkgs.bash} ${./a-make-reads-the-cloud-by-its-api.sh} \
       ${
@@ -218,7 +239,13 @@ let
         )
       } \
       ${lib.getExe (provider script)} \
-      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)}
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
+      ${lib.getExe (
+        providerOn false {
+          apiToken = standInApiToken;
+          dataClones = true;
+        } (hastyClone script)
+      )}
   '';
   # The check's commands for a tunnel's kept file, given the provider's
   # script, whose text it reads the tunnel's bash from.
@@ -562,6 +589,8 @@ onLinux {
       namePrefix = "a-name-as-long-as-one-may-be-";
       dataDisk = "sixteenletters16";
     }) "package.nix took names that put a disk's copy past Compute Engine's 63 characters";
+    assert lib.assertMsg (refusesDisk { dataClones = true; })
+      "package.nix took a provider told to clone its data disks with no token program to ask a clone by";
     pkgs.runCommandLocal "a-made-machine-is-spot-and-holds-no-account" inputs ''
       ${spot ./provider.sh}
       ${onDisk ./provider.sh}

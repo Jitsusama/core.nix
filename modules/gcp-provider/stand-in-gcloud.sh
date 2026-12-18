@@ -166,14 +166,17 @@
 # the snapshot it was made of, the one described or $FILLED_ID, and
 # asked for `value(sourceDiskId)`, of one stand-in-curl.sh cloned, the
 # id of the disk it is a clone of, or $CLONED_ID; a create asked to
-# attach a disk takes one cloned in its zone alone, and a VM deleted
-# takes its clone with it.
+# attach a disk takes one cloned in its zone alone, one asked to fill
+# a disk under a name a clone holds in its zone is refused, as the
+# cloud makes no second disk of a name, and a VM deleted takes its
+# clone with it.
 # `snapshots describe`, asked in a project for the id and size alone,
 # says of any data- name the id 7716453201188226150 or $SNAPSHOT_ID,
 # failing when that's set empty, and a disk of $SNAPSHOT_GIB or 200 GB,
 # so only provider.sh's own reading refuses a name. A create copies
 # the end its place keeps to $ENDS_SEEN, once that's set, as the end
-# kept while Compute Engine makes the VM. For keep (keep.sh), each VM
+# kept while Compute Engine makes the VM, and what its place wrote
+# down as asked of the cloud to $ASKED_SEEN. For keep (keep.sh), each VM
 # keeps beside $CLOUD, in ${CLOUD}-beside, its machine type, whether it's
 # stopped and its provisioning, SPOT unless made STANDARD or until
 # `set-scheduling`, which only a
@@ -618,6 +621,15 @@ create)
       exit 1
     fi
   fi
+  # A disk a create is asked to fill is no second of its name: one a
+  # clone holds in the zone is refused.
+  fills_as=$(flag create-disk "$@" | tr ',' '\n' | sed -n 's/^name=//p')
+  cloned_in=$(sed -n 1p "${CLOUD:?}-beside/clones/${fills_as:-none}" 2>/dev/null) || cloned_in=
+  if [[ -n "${fills_as}" && "${cloned_in}" = "${zone}" ]]; then
+    printf "ERROR: (gcloud.compute.instances.create) The resource 'disks/%s' already exists in %s\n" \
+      "${fills_as}" "${zone}" >&2
+    exit 1
+  fi
   wait_said create
   printf '%s\n' "${zone}" >>"${CLOUD:?}/${name}"
   mkdir -p "${CLOUD}-beside"
@@ -631,6 +643,9 @@ create)
     printf 'STANDARD\n' >"${CLOUD}-beside/${name}.model"
   if [[ -n "${ENDS_SEEN:-}" ]]; then
     cp "${XDG_STATE_HOME:?}/kept-apart/gcp-provider/places/${name}/ends" "${ENDS_SEEN}"
+  fi
+  if [[ -n "${ASKED_SEEN:-}" ]]; then
+    cp "${XDG_STATE_HOME:?}/kept-apart/gcp-provider/places/${name}/asked" "${ASKED_SEEN}"
   fi
   if [[ " ${TAKEN:-} " = *" ${zone} "* ]]; then
     printf 'ERROR: (gcloud.compute.instances.create) timed out waiting in %s\n' "${zone}" >&2
