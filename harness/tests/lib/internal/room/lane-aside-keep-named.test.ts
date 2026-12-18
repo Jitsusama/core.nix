@@ -129,6 +129,8 @@ describe("a keep whose hypha's Journey doesn't take its line", () => {
 
 	it.each([
 		["isn't taken", () => false, ""],
+		// What a Journey grown to answer later would: no yes, so it keeps.
+		["is answered with what is no yes", () => JSON.parse('"later"'), ""],
 		[
 			"throws, said with what it threw",
 			() => {
@@ -235,7 +237,7 @@ describe("a keep whose hypha's Journey doesn't take its line", () => {
 		expect(took.went.stayed).toEqual([
 			{
 				at: at.keep.at,
-				why: "its hypha's Journey took the line that names it, and this machine keeps that hypha's record no more, so the line that it goes can't be written there: it stays until that record is kept here again, when a pass takes it, or goes.json in it is removed, when a pass names it afresh",
+				why: "its hypha's Journey took the line that names it, and this machine keeps that hypha's record no more, so the line that it goes can't be written there: it stays until that record is kept here again, when a pass takes it, or goes.json in it is removed, when a pass names it afresh and one a day later takes it, by the pass's line alone unless that record is kept here by then",
 			},
 		]);
 		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");

@@ -557,7 +557,7 @@ describe("a pass over many keeps", () => {
 		chmodSync(join(at.kept, NAME), 0o755);
 
 		expect(took.went.stayed[0]?.why).toMatch(
-			/^it couldn't be removed whole \(.+\), and a pass after this one names what is left of it; its hypha's Journey, which says it went whole, didn't take the line that it lies there still \(the hypha is held by another writer\)$/,
+			/^it couldn't be removed whole \(.+\), and a pass after this one names what is left of it, and its hypha's Journey, which says it went whole, didn't take the line that it lies there still \(the hypha is held by another writer\)$/,
 		);
 	});
 

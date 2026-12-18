@@ -70,14 +70,17 @@ async function roomKept() {
 	const quests = folder(made, "quests");
 	// Other hyphae's records, one before the folder's own by name and by
 	// making and one after: a line of this keep is none of theirs.
-	writeHypha(quests, "QEST-20261001-ZZZ999", [], []);
+	const others = ["QEST-20261001-ZZZ999", "QEST-20261201-YYY888"];
+	writeHypha(quests, others[0] ?? "", [], []);
 	writeHypha(quests, HYPHA, [], []);
-	writeHypha(quests, "QEST-20261201-YYY888", [], []);
+	writeHypha(quests, others[1] ?? "", [], []);
 	const state = folder(made, "state");
 	const backAt = join(state, "sweep-lanes-back.json");
 	writeFileSync(backAt, JSON.stringify({ [join(trees, NAME)]: [ASKER] }));
 	/** The Journey of the folder's hypha, every entry this machine wrote. */
 	const journey = () => journeyOf(join(quests, HYPHA));
+	/** The Journeys of the other hyphae: what a keep's lines never reach. */
+	const strayed = () => others.map((id) => journeyOf(join(quests, id)));
 	/** A pass at `now` under the room's lock, and its lines. */
 	const passAt = (now: number, standsDown?: string) => {
 		const ask: LanesPassAsk = {
@@ -112,7 +115,7 @@ async function roomKept() {
 		}
 	};
 	const lie = { kept, trees, places, quests, backAt };
-	return { keep, head, ...lie, journey, passAt, aDay };
+	return { keep, head, ...lie, journey, strayed, passAt, aDay };
 }
 
 describe("a keep past its thirty days, at a machine's own sweep", () => {
@@ -148,6 +151,7 @@ describe("a keep past its thirty days, at a machine's own sweep", () => {
 		expect(at.journey()).toContain(
 			`It held its repositories' heads by their commits: ${at.head} refs/heads/main, ${at.head} HEAD. Nothing of it is kept.`,
 		);
+		expect(at.strayed()).toEqual(["", ""]);
 		expect(lies(at.keep.at)).toBe("gone");
 		expect(lies(join(at.kept, NAME))).toBe("gone");
 	});
