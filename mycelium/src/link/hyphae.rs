@@ -5,19 +5,18 @@
 //! judges who may ask for which, hands the ask to its node's socket,
 //! and bounds what crosses.
 //!
-//! A room's lanes run unfenced, so what the other end may read is
-//! judged by this machine's own marks of what it gave that end, never
-//! by the id it asks with alone ([`reaches`]): a quest it was given
-//! that is shared still, and one under such a quest, so far as this
-//! machine knows no README between them to be a worker's word. Nothing
-//! above a quest is answered yet: a quest's parent is its README's
-//! word, and the store keeps no lasting record of whose word a README
-//! is, so a worker that once wrote one could name any quest above it.
-//! A quest that keeps its documents home is reached only where it was
-//! itself given, since its record names them, and nothing is reached
-//! through it. A session whose hold the asking end's node says, and
-//! this machine's own book of starts began as no strict one, reaches
-//! more: any quest held here that doesn't keep its documents home,
+//! An agents' machine's lanes run unfenced, so what the other end may read
+//! is judged by this machine's own marks of what it gave that end, never by
+//! the id it asks with alone ([`reaches`]): a quest it was given that is
+//! shared still, and one under such a quest, so far as this machine knows
+//! no README between them to be a worker's word. Nothing above a quest is
+//! answered yet: a quest's parent is its README's word, and the store keeps
+//! no lasting record of whose word a README is, so a worker that once wrote
+//! one could name any quest above it. A quest that keeps its documents home
+//! is reached only where it was itself given, since its record names them,
+//! and nothing is reached through it. A session whose hold the asking end's
+//! node says, and this machine's own book of starts began as no strict one,
+//! reaches more: any quest held here that doesn't keep its documents home,
 //! as the same session would here ([`reach`]). Where
 //! this machine can't read a quest's ledger, a README on the way up,
 //! or whether a worker began a quest on it, the quest is reached by

@@ -1,16 +1,15 @@
 //! How this machine's take went, asked by the other end of a link.
 //!
-//! Whoever judges that a build is good for every room reads each
-//! room's own word of it ([`crate::take::stood`]), and must be able
-//! to from any machine: a room beside this one as readily as the
-//! machine that made it. So an end asks its node for whichever
-//! machine its link proved, by the key it came in by or by this
-//! node's own dial of that machine, and for no other: of two rooms
-//! only one dials, so the key alone would have the room that dialled
-//! answer the other nothing. And it asks for a machine this node
-//! dialled by a provider's program, which proves no name: a machine
-//! so made is reached by that program alone, so its maker would
-//! answer it nothing ([`End::answers_a_take_to`]).
+//! Whoever judges that a build is good for every machine reads each
+//! machine's own word of it ([`crate::take::stood`]), and must be able to
+//! from any machine: a machine beside this one as readily as the machine
+//! that made it. So an end asks its node for whichever machine its link
+//! proved, by the key it came in by or by this node's own dial of that
+//! machine, and for no other: of two machines only one dials, so the key
+//! alone would have the machine that dialled answer the other nothing. And
+//! it asks for a machine this node dialled by a provider's program, which
+//! proves no name: a machine so made is reached by that program alone, so
+//! its maker would answer it nothing ([`End::answers_a_take_to`]).
 //!
 //! Asking the other way is narrower, so of two rooms only the one
 //! the other dialled asks it, and the machine that keeps the rooms
