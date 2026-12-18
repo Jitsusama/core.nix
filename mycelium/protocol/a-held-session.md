@@ -796,9 +796,9 @@ start landed on nor its own, it sends the end to that machine for
 that hold, in place of the machine the start landed on. What it
 hears is each presence's own word, so it only says where to ask,
 and a hold heard that is no id, or two holds heard, send the end
-where the start landed, as before; so does a lane heard in another
-hold on the machine it landed on, which that machine follows from
-the id asked, as above. The machine asked ends the hold for that
+where the start landed; so does a lane heard in another hold on
+the machine it landed on, which that machine follows from the id
+asked, as above. The machine asked ends the hold for that
 cell by its own reading alone. The newest line its book keeps of
 the hold names the cell as the starter its session left with
 (`left_started_by`), which it keeps only of an arrival relayed
@@ -814,16 +814,15 @@ the asking machine, `<machine> ends <held> for its starter only
 where it took it as a start relayed from <from> or as an arrival
 that starter began, and its book says neither landed as it`, which
 say the rule and nothing of the hold, so an asker learns nothing of
-a hold that is another cell's. The asking node answers its cell of the id it
-asked and the machine the lane ended on, and its log names the
-hold ended. A lane whose carry was kept before the node it left
-said the asker of a relayed start on a carry's line left with no
-starter, and only its own session and the person end it; so does
-one whose starter has itself moved to a machine the lane's does
-not hear it on, and one carried to its starter's own machine. An
-end asked at a node's own socket goes where a
-presence shows the hold asked or the book says it landed, as it
-did.
+a hold that is another cell's. The asking node answers its cell of
+the id it asked and the machine the lane ended on, and its log
+names the hold ended. A lane whose carry was kept before the node
+it left said the asker of a relayed start on a carry's line left
+with no starter, and only its own session and the person end it;
+so does one whose starter has itself moved to a machine the lane's
+does not hear it on, and one carried to its starter's own machine.
+An end asked at a node's own socket goes where a presence shows
+the hold asked or the book says it landed.
 
 Once the cell the book names as a hold's starter has ended, that
 hold's end passes to nobody: its own session ends it, and the
