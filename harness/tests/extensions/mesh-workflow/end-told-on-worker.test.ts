@@ -91,18 +91,12 @@ async function ending(started: object, log: readonly unknown[] = []) {
 			getEntries: () => [...log],
 		},
 	};
-	const end = async (params: Record<string, unknown> = {}) =>
-		(
-			await made.tools
-				.get("mesh_end")
-				?.execute(
-					"end",
-					{ peer: "7M6JKG", ...params },
-					undefined,
-					undefined,
-					ctx,
-				)
-		)?.content[0]?.text ?? "";
+	const tool = made.tools.get("mesh_end");
+	const end = async (params: Record<string, unknown> = {}) => {
+		const asked = { peer: "7M6JKG", ...params };
+		const said = await tool?.execute("end", asked, undefined, undefined, ctx);
+		return said?.content[0]?.text ?? "";
+	};
 	return { ...made, end, quits };
 }
 
