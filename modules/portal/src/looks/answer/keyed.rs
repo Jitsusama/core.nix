@@ -373,6 +373,11 @@ mod tests {
             "a daemon that took the line and said nothing"
         );
         assert_eq!(taken, Some(ask), "which it did take");
+        let torn = agents::Unheard::Unread("torn".to_owned()).said(ANSWERS);
+        assert_eq!(
+            torn, "agents couldn't be heard: torn",
+            "one unread says why"
+        );
     }
 
     #[test]
