@@ -1447,7 +1447,9 @@ names, read as its starter is: where that line says the start was a
 rehearsal (a start's `rehearsal`, see `"Start"`), the row says so,
 whatever the presence says under any name. Of a session on another
 machine it is said only where the link that carried its presence
-kept that machine's node's word of it (A Link), and never of a stub.
+kept that machine's node's word of it (A Link); of a session heard
+by its stub, only where the stub says that word beside the hold
+that joins its session, as the machine that told it kept it.
 It is left out of every other row, so a row an older node made says
 none. What such a session puts to its person its harness marks: its
 `wants` says `"rehearsal": true`. A want is left out of what a node

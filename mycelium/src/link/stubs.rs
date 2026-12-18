@@ -62,7 +62,7 @@ mod choice;
 mod reach;
 mod spared;
 mod stands;
-mod whole_alone;
+pub(super) mod whole_alone;
 
 use before::{Before, Row, Was};
 use spared::Opening;
