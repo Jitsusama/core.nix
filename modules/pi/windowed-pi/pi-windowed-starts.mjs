@@ -127,11 +127,14 @@ export function laid(name, madeIn, layout = "named") {
  * it says what matches `until`, when `answers` is written and the pipe
  * closed, or closed from the start where `closed` says so; `answers` with
  * nothing to wait for is written at once and the pipe left open, as to a
- * pi that takes its commands from it. What it said on each stream and on
- * both, how it ended, and whether it had to be ended.
+ * pi that takes its commands from it. Where `go` is given, pi is held at
+ * a gate, a pipe it inherits as its fourth descriptor and is named by
+ * PI_GO_FD, until what `go` answers is written through it and it is
+ * closed. What it said on each stream and on both, how it ended, and
+ * whether it had to be ended.
  */
-export function started(at, words, env, { answers, until, closed } = {}) {
-  return new Promise((done) => {
+export function started(at, words, env, { answers, until, closed, go } = {}) {
+  return new Promise((done, failed) => {
     const kept = at.named ? ["--session-dir", at.named] : [];
     const child = spawn(
       process.execPath,
@@ -146,11 +149,25 @@ export function started(at, words, env, { answers, until, closed } = {}) {
           PI_SKIP_VERSION_CHECK: "1",
           PI_TELEMETRY: "0",
           PROBE_SAYS: at.says,
+          ...(go === undefined ? {} : { PI_GO_FD: "3" }),
           ...env,
         },
-        stdio: ["pipe", "pipe", "pipe"],
+        stdio: go === undefined ? ["pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe", "pipe"],
       },
     );
+    if (go !== undefined) {
+      const gate = child.stdio[3];
+      gate.on("error", () => {
+        // A pi that ended first leaves a gate nobody reads, which is no fault of the test's.
+      });
+      go().then(
+        (line) => gate.end(line),
+        (error) => {
+          child.kill("SIGKILL");
+          failed(error);
+        },
+      );
+    }
     let out = "";
     let err = "";
     let ended = false;

@@ -1,0 +1,294 @@
+A room's launcher that takes in a session moved from another machine has to
+settle where it works before it may start pi: it asks the machine's node for
+the arrival, which takes most of a second, and only then knows the folder,
+the fence and the session's own words. pi started after that spends as long
+again before it reads anything of the session, loading extensions whose
+modules are of no folder: on 18 December a landing's record to the session's
+first entry stood at 2.0 seconds, 0.75 to 0.81 of it the arrival and 0.65
+pi's own start and its load of the harness. The two can run side by side.
+
+So a launcher may start pi before it knows, held at a gate: the reading end
+of a pipe pi inherits, its number in PI_GO_FD. A pi so started loads the
+modules of each extension its words name outright (-e and an absolute path)
+whose package says its state is keyed, the ones the loader already shares
+across every folder and keeps by their file, and then waits on the pipe. It
+calls no factory, opens no session and reads nothing of one. It writes
+nothing but what its loader keeps of a module it turns, in the temporary
+folder where the loader keeps them for every start, and a package built
+ahead has none to turn; node keeps its compiled code of pi's own program
+there too, which the built program asks of it in its first line, before any
+of pi's code runs, as it does for every start. The launcher's one line
+through the pipe, a JSON object, is the go:
+
+  {"cwd": "/the/folder", "args": ["--session-dir", "..."], "only": true}
+
+pi enters the folder, takes the words after the ones it was started with,
+and begins as a pi started in that folder with all of them would, finding
+its extensions loaded. "only" says the start may begin in no other folder,
+as PI_BEGINS_ONLY_IN says of a plain start, whose word stands where both are
+said. The go carries no environment: what pi runs under is what it was
+started with.
+
+The wait ends on the pipe's end and on no clock. A pipe that ends with no
+line, as one does whose launcher died or was ended, ends pi with 70 and one
+line, and so does a line that is no go; a go to a folder pi can't enter ends
+it with 65, the code a room's launcher ends the same case with. A launcher
+that refuses the start says so itself and has pi end with its own code and
+no word: {"ends": 65}. A number that names no pipe pi holds ends it with 70
+before it reads from anything. The name is of the one start: pi takes it out
+of its environment before it loads a module, so nothing pi starts is held at
+a gate nobody will open. With no gate named pi does none of this.
+
+What a launcher that holds a start so still owes, since pi can't:
+
+- Its own guard. No pi begun before this patch reads the name, and one that
+  doesn't would begin at once, in the folder it was started in, with no go's
+  words. The file this patch adds, dist/core/starts-at-a-go.js beside pi's
+  program, is what a launcher looks for.
+- The folder's judgement. pi enters the folder the go names and judges it no
+  further than the start's other words do.
+- The pipe alone. Nothing else may write to it, least of all a program that
+  reads a file a session could have written.
+
+Apply after the host's loader patches, which this one is written over, and
+only to the pi a windowed session runs; a host opens its conversations
+through its own runtime and never by this road.
+
+--- a/packages/coding-agent/src/core/extensions/loader.ts
++++ b/packages/coding-agent/src/core/extensions/loader.ts
+@@ -1116,6 +1116,25 @@
+ }
+ 
+ /**
++ * pi-windowed: loads the factory of each path whose package keeps its state keyed, calling none, for a
++ * start held at a gate before its folder is known. A shared factory is kept by the file it came from
++ * and is of no folder, so the start that follows finds it loaded whichever folder it begins in. A path
++ * of any other package is left alone, since its factory is kept for a folder, and one that fails to load
++ * is left to the start, which loads it again and says why.
++ */
++export async function loadSharedExtensionsAhead(extensionPaths: string[]): Promise<void> {
++	const ofNoFolder: ExtensionCacheToken = { cwd: "/", generation: extensionCacheGeneration, cache: new Map() };
++	for (const extensionPath of extensionPaths) {
++		if (sharedFileOf(extensionPath) === undefined) continue;
++		try {
++			await loadExtensionModule(extensionPath, ofNoFolder);
++		} catch {
++			// The start loads it, and reports the failure.
++		}
++	}
++}
++
++/**
+  * Create an Extension object with empty collections.
+  */
+ function createExtension(extensionPath: string, resolvedPath: string): Extension {
+--- /dev/null
++++ b/packages/coding-agent/src/core/starts-at-a-go.ts
+@@ -0,0 +1,169 @@
++/**
++ * A start held at a gate: a launcher that must settle where a session works before pi may begin it, and
++ * takes a second or so to, starts pi beside that work with a pipe's reading end named in
++ * {@link GO_FD_ENV}. Such a pi loads what belongs to no folder and no session, then waits on the pipe;
++ * the launcher's one line through it says where the start begins and with which further words, and pi
++ * begins as a pi started there with those words would. Before the line pi calls no extension, opens no
++ * session and writes nothing, and the pipe ending without one ends pi the same way.
++ */
++
++import { createReadStream, fstatSync } from "node:fs";
++import { isAbsolute } from "node:path";
++import { getAgentDir } from "../config.ts";
++import { loadSharedExtensionsAhead } from "./extensions/loader.ts";
++import { DefaultPackageManager } from "./package-manager.ts";
++import { SettingsManager } from "./settings-manager.ts";
++
++/**
++ * Names the descriptor a launcher holds this start at: the reading end of a pipe pi inherits. The word
++ * is of this start alone, so it is taken out of the environment before anything is loaded: nothing pi
++ * starts is held at a gate nobody will open.
++ */
++const GO_FD_ENV = "PI_GO_FD";
++
++/** How a start ends whose gate closed with no go, or said one pi can't read: its launcher's fault, not the session's. */
++const NO_GO_EXIT = 70;
++
++/** How a start ends whose go names a folder pi can't begin in: the code an unattended start ends the same case with. */
++const NO_FOLDER_EXIT = 65;
++
++/** What a launcher's go says. */
++export interface Go {
++	/** The folder the start begins in, an absolute path. */
++	cwd: string;
++	/** The words the start takes after the ones pi was started with. */
++	args: string[];
++	/** Whether the start may begin in no other folder than {@link cwd}, as PI_BEGINS_ONLY_IN says of a plain start. */
++	only: boolean;
++}
++
++/** A value as one line says it: a go is a launcher's words, and a control character would break the line. */
++function onOneLine(text: string): string {
++	return Array.from(text, (letter) => (letter < " " || letter === "\u007f" ? "?" : letter)).join("");
++}
++
++function endsWith(code: number, line: string): never {
++	console.error(`pi: ${line}`);
++	process.exit(code);
++}
++
++/** Everything the gate says until its writer closes it. It is read on no clock: a launcher gone closes it. */
++function readToItsEnd(fd: number): Promise<string> {
++	return new Promise((resolve, reject) => {
++		let said = "";
++		const gate = createReadStream("", { fd, encoding: "utf-8" });
++		gate.on("data", (part) => {
++			said += part;
++		});
++		gate.on("end", () => resolve(said));
++		gate.on("error", reject);
++	});
++}
++
++/** The paths of the folders and files a start's `-e` words name outright, which no folder it begins in changes. */
++function namedOutright(args: string[]): string[] {
++	const named: string[] = [];
++	for (let at = 0; at < args.length - 1; at++) {
++		const word = args[at];
++		const next = args[at + 1];
++		if ((word === "-e" || word === "--extension") && next !== undefined && isAbsolute(next)) named.push(next);
++	}
++	return named;
++}
++
++/**
++ * Loads the modules of the extensions `args` name outright, where their package says its state is keyed:
++ * such a package's factories are shared across every folder, so they are of no folder and can be loaded
++ * before one is known. No factory is called. What can't be loaded here is left to the start, which loads
++ * it as it always did and says what failed.
++ */
++async function loadAhead(args: string[]): Promise<void> {
++	try {
++		const named = namedOutright(args);
++		if (named.length === 0) return;
++		const packages = new DefaultPackageManager({
++			cwd: "/",
++			agentDir: getAgentDir(),
++			settingsManager: SettingsManager.inMemory(),
++		});
++		const resolved = await packages.resolveExtensionSources(named, { temporary: true });
++		await loadSharedExtensionsAhead(resolved.extensions.filter((found) => found.enabled).map((found) => found.path));
++	} catch {
++		// The start loads them, and reports what it can't.
++	}
++}
++
++function goOf(said: string): Go {
++	const line = said.trim();
++	if (line === "") {
++		endsWith(NO_GO_EXIT, `its gate (${GO_FD_ENV}) closed with no go: nothing begun, nothing written.`);
++	}
++	let go: unknown;
++	try {
++		go = JSON.parse(line);
++	} catch {
++		go = undefined;
++	}
++	if (typeof go !== "object" || go === null || Array.isArray(go)) {
++		endsWith(NO_GO_EXIT, `its gate (${GO_FD_ENV}) said no go pi can read: nothing begun, nothing written.`);
++	}
++	const { ends, cwd, args, only } = go as { ends?: unknown; cwd?: unknown; args?: unknown; only?: unknown };
++	if (typeof ends === "number" && Number.isInteger(ends) && ends >= 0 && ends <= 255) {
++		// The launcher refused the start and said why itself.
++		process.exit(ends);
++	}
++	if (
++		typeof cwd !== "string" ||
++		!isAbsolute(cwd) ||
++		!Array.isArray(args) ||
++		!args.every((word): word is string => typeof word === "string") ||
++		(only !== undefined && typeof only !== "boolean")
++	) {
++		endsWith(NO_GO_EXIT, `its gate (${GO_FD_ENV}) said no go pi can read: nothing begun, nothing written.`);
++	}
++	return { cwd, args, only: only === true };
++}
++
++/**
++ * Holds a start at its launcher's gate, where one is named, and answers what the go said once pi stands
++ * in the folder it names; answers nothing where no gate is named, and has then done nothing at all.
++ */
++export async function heldAtAGo(args: string[]): Promise<Go | undefined> {
++	const named = process.env[GO_FD_ENV];
++	if (named === undefined) return undefined;
++	delete process.env[GO_FD_ENV];
++	const fd = /^\d+$/.test(named) ? Number(named) : Number.NaN;
++	if (!Number.isSafeInteger(fd) || fd < 3) {
++		endsWith(NO_GO_EXIT, `${GO_FD_ENV} names no descriptor a launcher could hold a gate on: nothing begun.`);
++	}
++	let said: string;
++	try {
++		// A launcher's gate is a pipe, or the socket some make one of: a number that names anything else
++		// pi holds is never read from.
++		const gate = fstatSync(fd);
++		if (!gate.isFIFO() && !gate.isSocket()) {
++			endsWith(NO_GO_EXIT, `${GO_FD_ENV} names descriptor ${fd}, which is no pipe: nothing begun.`);
++		}
++		// The gate is read from the first, so a go said while modules load waits for nothing more.
++		const reading = readToItsEnd(fd);
++		reading.catch(() => {});
++		await loadAhead(args);
++		said = await reading;
++	} catch (error: unknown) {
++		const code = error instanceof Error && "code" in error ? String(error.code) : "unread";
++		endsWith(NO_GO_EXIT, `its gate (${GO_FD_ENV}) can't be read (${code}): nothing begun, nothing written.`);
++	}
++	const go = goOf(said);
++	try {
++		process.chdir(go.cwd);
++	} catch (error: unknown) {
++		const code = error instanceof Error && "code" in error ? String(error.code) : "unread";
++		endsWith(
++			NO_FOLDER_EXIT,
++			`can't enter ${onOneLine(go.cwd)} (${code}), where its go begins it: nothing begun, nothing written.`,
++		);
++	}
++	// A launcher that stood in the folder itself would have named it so to what it starts.
++	process.env.PWD = go.cwd;
++	return go;
++}
+--- a/packages/coding-agent/src/main.ts
++++ b/packages/coding-agent/src/main.ts
+@@ -64,6 +64,7 @@
+ import { assertValidSessionId, SessionManager } from "./core/session-manager.ts";
+ import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
+ import { SettingsManager } from "./core/settings-manager.ts";
++import { heldAtAGo } from "./core/starts-at-a-go.ts";
+ import { printTimings, resetTimings, time } from "./core/timings.ts";
+ import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
+ import { builtInExtensions } from "./extensions/index.ts";
+@@ -370,9 +371,11 @@
+ 
+ /**
+  * What {@link BEGINS_ONLY_IN_ENV} said as this pi began, kept here since {@link main} takes the word out
+- * of the environment: a session this pi switches to later is held to the folder as its first one is.
++ * of the environment: a session this pi switches to later is held to the folder as its first one is. A
++ * start held at a gate, whose launcher knew no folder as it started pi, takes it from its go instead,
++ * where the word itself said none.
+  */
+-const beginsOnlyIn = process.env[BEGINS_ONLY_IN_ENV];
++let beginsOnlyIn = process.env[BEGINS_ONLY_IN_ENV];
+ 
+ function startsUnattended(): boolean {
+ 	return process.env[STARTS_UNATTENDED_ENV] === "1";
+@@ -733,6 +736,13 @@
+ }
+ 
+ export async function main(args: string[], options?: MainOptions) {
++	// A launcher that holds this start at a gate says where it begins, and with which further words, only
++	// once it knows: until then nothing of a session is read, and nothing is written.
++	const go = await heldAtAGo(args);
++	if (go !== undefined) {
++		args = [...args, ...go.args];
++		if (go.only && beginsOnlyIn === undefined) beginsOnlyIn = go.cwd;
++	}
+ 	resetTimings();
+ 	// Commands and startup selectors can load user-authored themes before runtime creation.
+ 	setThemeJsonValidator(validateThemeJson);
