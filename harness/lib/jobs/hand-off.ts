@@ -123,6 +123,12 @@ export interface HandOff<T> {
 	/** What to say when it has shown nothing yet, if not the plain words. */
 	readonly quiet?: string;
 	/**
+	 * What its session is told of the work once it has moved, where the
+	 * work holds the session to this machine and could be said so it
+	 * didn't: said after how to stop it, which it tells the session to do.
+	 */
+	readonly holds?: string;
+	/**
 	 * True when the work reports what it shows as it runs, as a command
 	 * does: handed off, its job keeps the latest for the jobs tool's read.
 	 * A fleet, a review round and an ask report nothing until they end,
@@ -546,6 +552,7 @@ function handOffText<T>(
 		"Carry on with work that does not depend on it. Until then, do not run it again, and do not run anything that needs its result or changes what it is working on.",
 		call.stopping(handed.jobId),
 	];
+	if (call.holds !== undefined) lines.push(call.holds);
 	if (call.shows === true) {
 		lines.push(
 			`To see what it has shown since, call the jobs tool's read with ${handed.jobId}; never read it to wait, since its result arrives by itself.`,
