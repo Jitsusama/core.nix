@@ -50,14 +50,14 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** The home a session would leave, the broker's trees in it, and the records of the trees hyphae added there. */
+/** The home a session would leave, a cloud room's, the broker's trees in it, and the records of the trees hyphae added there. */
 function leaving() {
 	const home = join(root, "home");
 	return {
 		home,
 		trees: join(home, "state", "trees"),
 		added: join(root, "added"),
-		room: false,
+		room: true,
 	};
 }
 
@@ -278,7 +278,7 @@ describe("what a peer's presence says of rooms", () => {
 	});
 
 	it("names a tree in a checkout's hidden folder that no record of its adding names, which its carry leaves", async () => {
-		onQuest([treeAt("src", "app", ".worktrees", "older")]);
+		onQuest([linkedTree(treeAt("src", "app", ".worktrees", "older"))]);
 		const { presences, peer } = await peerHavingRead();
 
 		expect(presences.of(session)?.refusesRooms).toBe(

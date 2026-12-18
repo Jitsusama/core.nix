@@ -19,6 +19,7 @@ import { arrive } from "../../../../lib/internal/carry/arrive.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { nameFor } from "../../../../lib/internal/carry/handed-name.ts";
 import { readHandover } from "../../../../lib/internal/carry/handover.ts";
+import { tellOfMoved } from "../../../../lib/internal/carry/quest-trees-along.ts";
 import {
 	handedAs,
 	ranIn,
@@ -29,6 +30,7 @@ import { linkedTree } from "./support/along.ts";
 import {
 	bareOrigin,
 	cloneAhead,
+	cloneAt,
 	exec,
 	folder,
 	removeAll,
@@ -42,7 +44,6 @@ afterEach(() => removeAll(made));
 const placed: AlongPlaced = {
 	folder: "/home/kestrel/src/app/.worktrees/added",
 	place: "/home/kestrel/state/trees/added-0123",
-	along: true,
 };
 const start = {
 	folder: "/home/kestrel/src/app",
@@ -71,10 +72,13 @@ describe("the place a carry names a hypha's tree at", () => {
 });
 
 describe("how a done file names a hypha's tree carried to a place of its own", () => {
-	it("names it at its place, and not as the session's own", () => {
+	// The tree it left stands on its branch, in a checkout an arrival
+	// back there finds: unmarked, it would be refused for that branch.
+	it("names it at its place, to be made apart from a checkout that holds its branch", () => {
 		expect(handedAs(tree, placed.folder, "/home/kestrel", [placed])).toEqual({
 			...tree,
 			path: "~/state/trees/added-0123",
+			own: true,
 		});
 	});
 
@@ -130,24 +134,31 @@ describe("a carry of a hypha's tree named at a place of its own", () => {
 			session: { id: "s-1", cwd: added, file },
 			trees: [added],
 			optional: [added],
-			placed: [{ folder: added, place, along: true }],
+			placed: [{ folder: added, place }],
 		});
 
 		const done = readHandover(carried.file);
 		expect(done?.cwd).toBe("~/state/trees/added-0123");
 		expect(done?.trees.map((one) => [one.path, one.own])).toEqual([
-			["~/state/trees/added-0123", undefined],
+			["~/state/trees/added-0123", true],
 		]);
 		expect(done?.trees[0]?.bundle).toBe(`${nameFor(place, "s-1")}.bundle`);
 	});
 });
 
 describe("a hypha's tree carried from a checkout's hidden folder, where it arrives", () => {
-	it("stands at its place in that machine's work tool's trees, on its branch, with its commit and its change", async () => {
-		const trees = join(".local", "state", "pi", "work", "trees");
+	const trees = join(".local", "state", "pi", "work", "trees");
+
+	/**
+	 * A tree on `topic-added` holding a commit no remote has and a
+	 * change, carried from a checkout's hidden folder and named at a
+	 * place of its own: its origin, the handover it lies in and its head.
+	 */
+	async function carriedPlaced() {
+		const origin = await bareOrigin(made);
 		const leaving = folder(made, "leaving");
 		const added = await cloneAhead(
-			await bareOrigin(made),
+			origin,
 			join(leaving, "src", "app", ".worktrees", "added"),
 			"added",
 		);
@@ -162,17 +173,14 @@ describe("a hypha's tree carried from a checkout's hidden folder, where it arriv
 			session: { id: "s-1", cwd: leaving },
 			trees: [added],
 			optional: [added],
-			placed: [
-				{
-					folder: added,
-					place: join(leaving, trees, "added-0123"),
-					along: true,
-				},
-			],
+			placed: [{ folder: added, place: join(leaving, trees, "added-0123") }],
 		});
-		const home = folder(made, "arriving");
+		return { origin, from, head };
+	}
 
-		const whole = await arrive({
+	/** Arrives in `home` with what lies in `from`; whether it arrived whole. */
+	const arriveIn = (home: string, from: string) =>
+		arrive({
 			exec,
 			from,
 			session: "s-1",
@@ -186,6 +194,12 @@ describe("a hypha's tree carried from a checkout's hidden folder, where it arriv
 			trees: join(home, trees),
 		});
 
+	it("stands at its place in that machine's work tool's trees, on its branch, with its commit and its change", async () => {
+		const { from, head } = await carriedPlaced();
+		const home = folder(made, "arriving");
+
+		const whole = await arriveIn(home, from);
+
 		const arrived = join(home, trees, "added-0123");
 		expect(whole, "the arrival is whole").toBe(true);
 		expect(await git(arrived, "rev-parse", "HEAD")).toBe(head);
@@ -193,6 +207,25 @@ describe("a hypha's tree carried from a checkout's hidden folder, where it arriv
 		expect(readFileSync(join(arrived, "README.md"), "utf8")).toBe(
 			"changed, never committed\n",
 		);
+	});
+
+	// A carry back lands beside the tree it left, which still stands on
+	// its branch in a checkout the arrival finds.
+	it("is made apart from a checkout there that has its branch checked out, which keeps it", async () => {
+		const { origin, from, head } = await carriedPlaced();
+		const home = folder(made, "arriving");
+		const checkout = await cloneAt(origin, join(home, "src", "origin"));
+		await git(checkout, "checkout", "-q", "-b", "topic-added");
+
+		const whole = await arriveIn(home, from);
+
+		const arrived = join(home, trees, "added-0123");
+		expect(whole, "the arrival is whole").toBe(true);
+		expect(await git(arrived, "rev-parse", "HEAD")).toBe(head);
+		expect(
+			await git(checkout, "branch", "--show-current"),
+			"the checkout's branch",
+		).toBe("topic-added");
 	});
 });
 
@@ -204,11 +237,31 @@ describe("what a session is told of its hypha's trees carried to another place",
 	it("names each tree where it stood and where it is carried to, as each lies under home", () => {
 		expect(saidOfPlaced([placed], "/home/kestrel")).toBe(
 			[
-				"These trees of this session's hypha are carried to another place than each stood at on the machine it left, since no machine puts a tree that arrives where they stood:",
+				"Its carry names these trees of this session's hypha at another place than each stood at on the machine it left, since no machine puts a tree that arrives where they stood:",
 				"- ~/src/app/.worktrees/added to ~/state/trees/added-0123",
-				"Work on each at its new place; what stood on the machine it left stays there as it was.",
+				"Work on each at its new place. One that isn't there stayed where it stood, its carry having had no way to take it, and what each left on that machine stays there as it was.",
 			].join("\n"),
 		);
+	});
+
+	// Told before its log is carried, and counted as told: a carry that
+	// then doesn't go says that nothing above it moved.
+	it("is told the session as a note of its own, and answers that it was", async () => {
+		const told: string[] = [];
+		const note = (text: string) => void told.push(text);
+
+		const was = await tellOfMoved({ placed: [placed] }, "/home/kestrel", note);
+
+		expect(was, "told").toBe(true);
+		expect(told).toHaveLength(1);
+		expect(told[0]).toContain("a carry moved its hypha's trees");
+		expect(told[0]).toContain(
+			"- ~/src/app/.worktrees/added to ~/state/trees/added-0123",
+		);
+		expect(
+			await tellOfMoved({}, "/home/kestrel", note),
+			"with none placed and no checkout it was started in",
+		).toBe(false);
 	});
 
 	// A folder's name is a file's words, and the note is read as the
@@ -231,7 +284,12 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 		const at = folder(made, "home");
 		const hidden = linkedTree(join(at, "src", "app", ".worktrees", "added"));
 		return {
-			from: { home: at, added: folder(made, "added"), room: false },
+			from: {
+				home: at,
+				trees: join(at, "state", "trees"),
+				added: folder(made, "added"),
+				room: true,
+			},
 			hidden,
 		};
 	}
@@ -262,21 +320,35 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 		).toEqual([]);
 	});
 
-	it("leaves out one in a checkout whose git settings a sandboxed command can write, which a carry starts no git in", () => {
-		const { from } = home();
-		const scratch = linkedTree(
-			join(from.home, "scratch", "app", ".worktrees", "added"),
-		);
-		holdAddedTree(scratch, "s-adder", from.added);
+	it("are none on a machine that is no cloud room, whose carry's git a tree's own settings would steer", () => {
+		const { from, hidden } = home();
+		holdAddedTree(hidden, "s-adder", from.added);
 
-		expect(carryPlaces([scratch], from, [], QUEST)).toEqual([]);
-		expect(
-			carryPlaces([scratch], { ...from, room: true }, [], QUEST),
-			"on a cloud room, where a carry's git runs with a tree's own settings put aside",
-		).toEqual([scratch]);
+		expect(carryPlaces([hidden], { ...from, room: false }, [], QUEST)).toEqual(
+			[],
+		);
 	});
 
-	it("leaves out one under its hypha's own name that is a repository of its own, whose settings lie in it", () => {
+	it("are none where the work tool cuts its trees outside the home folder, or its carry is told of no such folder", () => {
+		const { from, hidden } = home();
+		holdAddedTree(hidden, "s-adder", from.added);
+		const { trees: _unsaid, ...untold } = from;
+
+		expect(
+			carryPlaces(
+				[hidden],
+				{ ...from, trees: folder(made, "lane") },
+				[],
+				QUEST,
+			),
+			"trees outside home",
+		).toEqual([]);
+		expect(carryPlaces([hidden], untold, [], QUEST), "no folder told").toEqual(
+			[],
+		);
+	});
+
+	it("leaves out one under its hypha's own name that is a repository of its own, which is no worktree `tree-add` cut", () => {
 		const { from } = home();
 		const own = join(
 			from.home,

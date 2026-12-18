@@ -4,12 +4,17 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
+import { alongPlace } from "../../../../lib/internal/carry/along-placed.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { readHandover } from "../../../../lib/internal/carry/handover.ts";
+import {
+	carryRest,
+	type RestLine,
+} from "../../../../lib/internal/carry/rest.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { commit, exec, folder, removeAll } from "./support/machines.ts";
 import {
@@ -127,6 +132,41 @@ describe("carrying what a quest's steered sessions left", () => {
 			["~/src/listed", "main"],
 			["~/src/orphan", "left"],
 		]);
+	});
+
+	// Its session's done file names it at that place, not where it
+	// stands: carried again under the hypha, named where it stands, it
+	// would be refused wherever it arrives.
+	it("carries nothing of a listed tree a session's carry named at a place of its own in the work tool's trees", async () => {
+		const { home, trees, into } = await homeWith("listed");
+		const listed = trees.listed ?? "";
+		const cut = join(home, "state", "trees");
+		const place = alongPlace(realpathSync(listed), QUEST, cut);
+		await carryAway({
+			exec,
+			into,
+			home,
+			quest: QUEST,
+			session: { id: "s-steered", cwd: home },
+			trees: [listed],
+			optional: [listed],
+			placed: [{ folder: listed, place }],
+		});
+		const said: RestLine[] = [];
+
+		const whole = await carryRest({
+			exec,
+			into,
+			home,
+			here: questHere({ trees: [listed] }),
+			trees: cut,
+			say: (line) => said.push(line),
+			clock: { now: () => 0 },
+			timed: () => undefined,
+		});
+
+		expect(whole, "nothing was refused").toBe(true);
+		expect(said).toEqual([{ kind: "done", files: [] }]);
 	});
 
 	it("writes no done file for the quest when nothing of it is left", async () => {

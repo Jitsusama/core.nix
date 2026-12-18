@@ -60,12 +60,23 @@ function hidden(at: AlongPlaces, name: string, checkout = "src/app"): string {
 	return linkedTree(join(at.home, checkout, ".worktrees", name));
 }
 
-/** Why a tree stays that lies at `named` under home, where a carry starts no git. */
-const unkept = (named: string): string =>
-	`it lies at ${named}, and a carry's git reads only a worktree of a checkout whose git settings no sandboxed command can write, as one under ~/src: push its branch, then add it again where this session arrives`;
+/** Why a tree stays that lies at `named` under home, on a machine that is no cloud room. */
+const offRoom = (named: string): string =>
+	`it lies at ${named}, where no machine puts a tree that arrives, and only a cloud machine's carry names such a tree at another place: push its branch, then add it again where this session arrives`;
+
+/** Why a tree stays that lies at `named` under home, once a carry named it at `place`. */
+const wentTo = (named: string, place: string): string =>
+	`it lies at ${named}, and a carry before this one named it at ${place}, so it isn't taken again: push its branch from where it lies if it holds work since`;
 
 /** The work tool's trees under `at`'s home, where every arrival takes a tree. */
 const treesOf = (at: AlongPlaces): string => join(at.home, "state", "trees");
+
+/** `at` as a cloud room that tells its carry of the work tool's trees. */
+const roomOf = (at: AlongPlaces): AlongPlaces => ({
+	...at,
+	trees: treesOf(at),
+	room: true,
+});
 
 /** Where a carry names `tree`, one of {@link QUEST}'s, in the work tool's trees of `at`. */
 const placeOf = (at: AlongPlaces, tree: string): string =>
@@ -121,7 +132,24 @@ describe("a tree its hypha added", () => {
 		});
 	});
 
-	it("goes from a checkout's hidden folder, named at a place of its own in the work tool's trees", async () => {
+	it("goes from a checkout's hidden folder on a cloud room, named at a place of its own in the work tool's trees", async () => {
+		const at = machine();
+		const added = hidden(at, "added");
+		lists(at, QUEST, [added]);
+		recorded(at, "s-adder", QUEST);
+		holdAddedTree(added, "s-adder", at.added);
+
+		expect(await questTreesAlong(QUEST, "s-adder", [], roomOf(at))).toEqual({
+			go: [added],
+			left: [],
+			placed: [{ folder: added, place: placeOf(at, added) }],
+		});
+	});
+
+	// A carry's git runs outside every fence and starts what a tree's
+	// settings name. Only a cloud room's is given each tree's own
+	// settings put aside and kept out of a repository inside it.
+	it("stays in a checkout's hidden folder on a machine that is no cloud room, whatever checkout it is linked to", async () => {
 		const at = machine();
 		const added = hidden(at, "added");
 		lists(at, QUEST, [added]);
@@ -134,13 +162,62 @@ describe("a tree its hypha added", () => {
 				trees: treesOf(at),
 			}),
 		).toEqual({
-			go: [added],
-			left: [],
-			placed: [{ folder: added, place: placeOf(at, added), along: true }],
+			go: [],
+			left: [{ path: added, why: offRoom("~/src/app/.worktrees/added") }],
 		});
 	});
 
-	it("is named at one place by each session of its hypha, so the second reads from the first's done file that it went", async () => {
+	// A done file names a place by where it lies under home, so one
+	// outside home is named as it stands, which no arrival takes.
+	it("stays where the work tool cuts its trees outside the home folder, since no place there can be named to another machine", async () => {
+		const at = machine();
+		const added = hidden(at, "added");
+		lists(at, QUEST, [added]);
+		recorded(at, "s-adder", QUEST);
+		holdAddedTree(added, "s-adder", at.added);
+
+		expect(
+			await questTreesAlong(QUEST, "s-adder", [], {
+				...roomOf(at),
+				trees: folder(made, "lane"),
+			}),
+		).toEqual({
+			go: [],
+			left: [
+				{
+					path: added,
+					why: `it lies at ~/src/app/.worktrees/added, where no machine puts a tree that arrives: one is taken by its name only at ~/${SHARED}, as a tree there or its src`,
+				},
+			],
+		});
+	});
+
+	// The place is the same at every leaving, and the tree that arrived
+	// there comes back as the session's own: a second tree named there
+	// would be staged over it under one name.
+	it("is not taken to a place the leaving session already holds a tree at, and the session is told it went before", async () => {
+		const at = machine();
+		const added = hidden(at, "added");
+		lists(at, QUEST, [added]);
+		recorded(at, "s-adder", QUEST);
+		holdAddedTree(added, "s-adder", at.added);
+		const place = placeOf(at, added);
+		mkdirSync(place, { recursive: true });
+
+		expect(
+			await questTreesAlong(QUEST, "s-adder", [place], roomOf(at)),
+		).toEqual({
+			go: [],
+			left: [
+				{
+					path: added,
+					why: wentTo("~/src/app/.worktrees/added", withinHome(place, at.home)),
+				},
+			],
+		});
+	});
+
+	it("is named at one place by each session of its hypha, so the second reads from the first's done file that it went, and is told so", async () => {
 		const at = machine();
 		const added = hidden(at, "added");
 		lists(at, QUEST, [added]);
@@ -165,12 +242,18 @@ describe("a tree its hypha added", () => {
 			}),
 		);
 
-		expect(
-			await questTreesAlong(QUEST, "s-last", [], {
-				...at,
-				trees: treesOf(at),
-			}),
-		).toEqual({ go: [], left: [] });
+		expect(await questTreesAlong(QUEST, "s-last", [], roomOf(at))).toEqual({
+			go: [],
+			left: [
+				{
+					path: added,
+					why: wentTo(
+						"~/src/app/.worktrees/added",
+						withinHome(placeOf(at, added), at.home),
+					),
+				},
+			],
+		});
 	});
 
 	it("names no place for one that lies where an arrival takes a tree by its name", async () => {
@@ -206,40 +289,8 @@ describe("a tree its hypha added", () => {
 		});
 	});
 
-	// A carry's git runs outside every fence and starts what a tree's
-	// settings name, and the fence keeps those from a command only in
-	// the folders it guards: a clone in a hypha's scratch is not one.
-	// On a cloud room that git is given each tree's own settings put
-	// aside, so it starts no program a command named there.
-	it("stays in the hidden folder of a checkout whose git settings a sandboxed command can write, and goes from one on a cloud room", async () => {
-		const at = machine();
-		const added = hidden(at, "added", "scratch/app");
-		lists(at, QUEST, [added]);
-		recorded(at, "s-adder", QUEST);
-		holdAddedTree(added, "s-adder", at.added);
-
-		expect(
-			await questTreesAlong(QUEST, "s-adder", [], {
-				...at,
-				trees: treesOf(at),
-			}),
-		).toEqual({
-			go: [],
-			left: [{ path: added, why: unkept("~/scratch/app/.worktrees/added") }],
-		});
-		const onRoom = { ...at, trees: treesOf(at), room: true };
-		expect(
-			await questTreesAlong(QUEST, "s-adder", [], onRoom),
-			"on a cloud room",
-		).toEqual({
-			go: [added],
-			left: [],
-			placed: [{ folder: added, place: placeOf(at, added), along: true }],
-		});
-	});
-
-	// A folder holding a git folder of its own keeps its settings in
-	// itself, where whoever made the folder wrote them.
+	// What the name rule lets leave is the one worktree `tree-add` cut
+	// there: a folder holding a git folder of its own is none.
 	it("stays with no record of its adding under its hypha's name where it is a repository of its own", async () => {
 		const at = machine();
 		const name = QUEST.toLowerCase();
@@ -249,14 +300,9 @@ describe("a tree its hypha added", () => {
 		lists(at, QUEST, [planted]);
 		recorded(at, "s-last", QUEST);
 
-		expect(
-			await questTreesAlong(QUEST, "s-last", [], {
-				...at,
-				trees: treesOf(at),
-			}),
-		).toEqual({
+		expect(await questTreesAlong(QUEST, "s-last", [], roomOf(at))).toEqual({
 			go: [],
-			left: [{ path: planted, why: unkept(`~/src/app/.worktrees/${name}`) }],
+			left: [{ path: planted, why: NO_RECORD }],
 		});
 	});
 
@@ -275,14 +321,29 @@ describe("a tree its hypha added", () => {
 		lists(at, QUEST, [posed]);
 		recorded(at, "s-last", QUEST);
 
-		expect(
-			await questTreesAlong(QUEST, "s-last", [], {
-				...at,
-				trees: treesOf(at),
-			}),
-		).toEqual({
+		expect(await questTreesAlong(QUEST, "s-last", [], roomOf(at))).toEqual({
 			go: [],
-			left: [{ path: posed, why: unkept(`~/src/app/.worktrees/${name}`) }],
+			left: [{ path: posed, why: NO_RECORD }],
+		});
+	});
+
+	// A checkout's git folder holds corners a command may write, its
+	// logs among them: only its `worktrees` says where a worktree is.
+	it("stays with no record of its adding where its git folder lies outside the checkout's worktrees, though it names the folder back", async () => {
+		const at = machine();
+		const name = QUEST.toLowerCase();
+		const posed = join(at.home, "src", "app", ".worktrees", name);
+		const planted = join(at.home, "src", "app", ".git", "logs", "x");
+		mkdirSync(posed, { recursive: true });
+		mkdirSync(planted, { recursive: true });
+		writeFileSync(join(planted, "gitdir"), `${join(posed, ".git")}\n`);
+		writeFileSync(join(posed, ".git"), `gitdir: ${planted}\n`);
+		lists(at, QUEST, [posed]);
+		recorded(at, "s-last", QUEST);
+
+		expect(await questTreesAlong(QUEST, "s-last", [], roomOf(at))).toEqual({
+			go: [],
+			left: [{ path: posed, why: NO_RECORD }],
 		});
 	});
 
@@ -294,15 +355,10 @@ describe("a tree its hypha added", () => {
 		lists(at, QUEST, [older]);
 		recorded(at, "s-last", QUEST);
 
-		expect(
-			await questTreesAlong(QUEST, "s-last", [], {
-				...at,
-				trees: treesOf(at),
-			}),
-		).toEqual({
+		expect(await questTreesAlong(QUEST, "s-last", [], roomOf(at))).toEqual({
 			go: [older],
 			left: [],
-			placed: [{ folder: older, place: placeOf(at, older), along: true }],
+			placed: [{ folder: older, place: placeOf(at, older) }],
 		});
 	});
 

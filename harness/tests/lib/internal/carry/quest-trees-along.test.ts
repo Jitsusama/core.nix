@@ -577,13 +577,7 @@ describe("the trees that go along, asked of where they go", () => {
 
 describe("a tree that goes along named at a place in the work tool's trees", () => {
 	it("is asked of nowhere, since every machine takes a tree there, and keeps its place", async () => {
-		const placed = [
-			{
-				folder: "/t/hidden",
-				place: "/trees/hidden-0123",
-				along: true as const,
-			},
-		];
+		const placed = [{ folder: "/t/hidden", place: "/trees/hidden-0123" }];
 		const asked: string[] = [];
 
 		const along = await alongTaken(
