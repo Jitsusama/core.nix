@@ -129,7 +129,9 @@ machine.
   Any other ending, whether a summary,
   a question or an error, is sent back with your goal, the focused
   plan's progress and what is held. A `Done:` with plan items still
-  open is sent back once.
+  open is sent back once. A reply to a peer or to background work
+  while a `Blocked:` of the session's stands is not: it rests on the
+  block ([below](#a-block-stands-through-a-reply-to-a-peer)).
 - **A blocked or waiting run rests only with something set to wake
   it.** Its own background jobs and watched checks count, as do
   calls held for you and, from the mesh, a hold it waits on, a
@@ -230,7 +232,10 @@ plan, and the rest are listed when you are back. A run that ends
 `Blocked:` shows what it is blocked on, once for each thing. A run
 that ends `Waiting:` reaches nobody, and takes back a `Blocked:`
 before it: on 30 November cells waiting only on a peer had written
-"Blocked: nothing needs Joel", and showed as asks for him. A
+"Blocked: nothing needs Joel", and showed as asks for him. It takes
+none back where the block stood as a run no line of yours began
+settled, unless its line says the block is over
+([below](#a-block-stands-through-a-reply-to-a-peer)). A
 session that stops being sent back says so quietly. Each session
 carries on with what does not need you. This uses `notify-send` on
 Linux and `osascript` on macOS, and does nothing where neither is
@@ -617,7 +622,9 @@ to a pick is not listed as answering you):
   it was said in: back at the machine, you have still not given it
   what it needs. A later run that ends unmarked or on
   `Needs you: nothing`, as a reply to a peer's line does, leaves it
-  standing.
+  standing. While you are away, a `Done:` or `Waiting:` at the end
+  of a reply to a peer takes it down only where it says so
+  ([below](#a-block-stands-through-a-reply-to-a-peer)).
 - **A reply to a line you wrote, in a conversation no window shows**
   (`answered.ts`). Nothing in it is read: you wrote, the next run to
   end answered, and you were not looking, so it is listed as
@@ -1139,6 +1146,66 @@ from the harness's top.
 - A reload while a send-back is held for a move loses the look for
   the move being called off; the send-back then waits until the log
   next opens, or until you type.
+
+## A Block Stands Through a Reply to a Peer
+
+While you are away every run ends on one of three words, and a run
+that only answers a peer reaches for `Waiting:`, which took a
+`Blocked:` back as saying nothing is left for you. On 18 December
+2026 a session stood `Blocked:` on its person from 12:42:22Z. A
+peer's question began a run there at 13:21:02Z, its last reply ended
+on `Waiting:` at 13:26:00Z, and the block left their list 4.6 s
+later. It closed on `Blocked:` again at 13:40:35Z: for 14 minutes a
+want of theirs was off their list with no word of theirs.
+
+So while you are away a `Blocked:` is held as a question is with you
+here: it stands through every reply to a peer or to background work
+(`block-stands.ts`). A run that no line of yours began, settling
+while a block of its session's stands:
+
+- **may end unmarked.** The block stands, the session rests on it,
+  and the run is not sent back or counted as idle.
+- **takes the block down by a `Done:` or `Waiting:` line only where
+  that line says `no longer blocked`.** The words are read on the
+  reply's last line and nowhere else. A `Done:` or `Waiting:` that
+  says nothing of the block leaves it standing and rests on it, with
+  or without something set to wake the session.
+- **is judged as before where it ends `Blocked:`,** which is the
+  session's own word of what blocks it, and where it ends on a
+  `Needs you:` line, which is sent back naming the ask and the block
+  that stands.
+
+A run your own words from the launcher began is judged as before:
+it answers you, so its `Done:` or `Waiting:` takes the block down and
+an unmarked ending is sent back. With you here nothing changes: a
+reply to a peer ends unmarked already, and a `Done:` or `Waiting:`
+ends a block.
+
+The session is told as it needs it. Whether you are away stands in
+its context (`told.ts`), and while a block of its own stands that
+context says the block's line and the rule above, as the next run
+starts, which is the run a peer's message begins; once the block is
+over it says the absence alone again. The away tool teaches the rule
+in a line of its own, and a send-back names the block where one
+stands. Each run a block stood through leaves an `away-block-stood`
+entry in the session's log, with the block's line and how the run
+ended (`unmarked`, `done` or `waiting`), so the rows a `Done:` or
+`Waiting:` kept without a word of the block can be counted.
+
+The mesh wakes an idle session for news from a peer that the line
+it rests on names, and read that line from its last run alone. A
+session whose last run answered another peer now rests on a block
+that run never said, so the block that stands is read beside the
+run's line (`lib/internal/session/rests-on.ts`), and the peer it
+names still wakes the session.
+
+Known wrong: a `Done:` or `Waiting:` that means the block is over
+and doesn't say the words keeps a row that asks nothing, until a
+later run says them, ends `Blocked:` on another line, or you write.
+It is taught, not guessed: a block wrongly kept costs a stale row,
+and one wrongly taken down costs you the ask. A run sent back by
+your absence is no line of yours either, so a session that works on
+with a block standing rests where it ends unmarked.
 
 ## When a Session Lands on an Ask
 
