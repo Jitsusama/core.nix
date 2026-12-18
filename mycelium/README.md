@@ -565,12 +565,13 @@ The harness mesh's messages and presence, carried between machines:
   or with a place and an asker, is a machine's line. A node built
   before that line was read takes a file holding it as not taken.
   A second file beside it, `/etc/mycelium/listed-by`, held the
-  same way, names the placers whose lists the node believes: it
-  reads `listed-by` on its first line and then a placer's machine
-  a line, `MACHINE MOST`, the machine that says the list and how
-  many machines that list keeps from a stop and counts as listed
-  at the most, 1 to 256, for 8 machines at the most; the node's
-  own machine is named as any other. A list is the word of its
+  same way, names the placers whose lists the node believes.
+  Its first line reads `listed-by`, and each line after it is a
+  placer's machine, `MACHINE MOST`: the machine that says the
+  list and how many machines that list keeps from a stop and
+  counts as listed at the most, 1 to 256, for 8 machines at the
+  most. The node's own machine is named as any other. A list is
+  the word of its
   machine's worker account, so the node believes one only of a
   machine this file names, and of it only the machines the
   arming file or the node's book holds, in the order said, MOST
