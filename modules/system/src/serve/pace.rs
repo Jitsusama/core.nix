@@ -61,7 +61,10 @@ const AHEAD: Duration = Duration::from_secs(2);
 
 // `due` holds an ask between a pace and the rest after the last, which
 // has no meaning, and panics, where the pace is the longer.
-const _: () = assert!(PACE.as_millis() <= REST.as_millis() && AHEAD.as_millis() < PACE.as_millis());
+const _: () = assert!(
+    PACE.as_millis() <= REST.as_millis() && AHEAD.as_millis() < PACE.as_millis(),
+    "the paces are out of order: ahead is under the pace, which is no longer than the rest"
+);
 
 /// The paces the owners are asked at.
 pub struct Paces {
