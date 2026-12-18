@@ -221,6 +221,31 @@ describe("the git folders a working folder holds", () => {
 		const disk = diskOf(["/work/linked/repo/.git/config"], ["/work/linked"]);
 		expect(gitFoldersUnder("/work", disk)).toEqual([]);
 	});
+
+	// A shared cache of compiled code held 1.6 million files on one
+	// machine, and asking each what it was took the walk past 5 s.
+	it("asks nothing of the files it passes, where the folder's own listing says which entries are folders", () => {
+		const files = Array.from({ length: 50 }, (_, index) => `file-${index}.mjs`);
+		const held = diskOf([
+			"/crowd/mirror.git/HEAD",
+			"/crowd/mirror.git/objects/",
+			...files.map((name) => `/crowd/${name}`),
+		]);
+		const asked: string[] = [];
+		const disk: Disk = {
+			kind: (path) => {
+				asked.push(path);
+				return held.kind(path);
+			},
+			entries: held.entries,
+			folders: (folder) =>
+				held
+					.entries(folder)
+					.filter((entry) => held.kind(`${folder}/${entry}`) === "folder"),
+		};
+		expect(gitFoldersUnder("/crowd", disk)).toEqual(["/crowd/mirror.git"]);
+		expect(asked.filter((path) => path.startsWith("/crowd/file-"))).toEqual([]);
+	});
 });
 
 describe("what a sandbox writes around them", () => {

@@ -6,6 +6,7 @@
 
 import {
 	lstatSync,
+	opendirSync,
 	readdirSync,
 	readFileSync,
 	realpathSync,
@@ -66,6 +67,9 @@ export interface Disk {
  */
 const SETTLED_MS = 2000;
 
+/** How many entries a listing read as it goes asks the disk for at a time. */
+const LISTED_AT_ONCE = 1024;
+
 /** Where Linux says what this process has mounted, a line a mount. */
 const MOUNT_TABLE = "/proc/self/mountinfo";
 
@@ -93,14 +97,28 @@ export const DISK: Disk = {
 		}
 	},
 	folders(folder) {
+		const found: string[] = [];
 		try {
-			return readdirSync(folder, { withFileTypes: true })
-				.filter((entry) => entry.isDirectory())
-				.map((entry) => entry.name);
+			// Read as it goes, keeping only the folders: listed whole, a
+			// folder of a million files is a million entries held at once,
+			// and takes twice as long.
+			const listing = opendirSync(folder, { bufferSize: LISTED_AT_ONCE });
+			try {
+				for (
+					let entry = listing.readSync();
+					entry !== null;
+					entry = listing.readSync()
+				) {
+					if (entry.isDirectory()) found.push(entry.name);
+				}
+			} finally {
+				listing.closeSync();
+			}
 		} catch {
-			// No folder to read, so no folder in it to walk.
-			return [];
+			// No folder to read, or one that stopped listing: what was
+			// found stands, and the rest holds no folder to walk.
 		}
+		return found;
 	},
 	changed(folder) {
 		try {
