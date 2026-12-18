@@ -1187,6 +1187,127 @@ describe("restartWhenSettled", () => {
 		]);
 	});
 
+	// 18 December: both of a realm's hosts restarted onto a swapped harness
+	// in the same minutes, so nothing went to one before the rest.
+	it("waits for a host that goes first, saying once what it read, and restarts once that host is back", async () => {
+		const timers = manualTimers();
+		let why: string | undefined = "the background host is down";
+		const { facts: given, said } = facts({ goesAfter: async () => why });
+		restartWhenSettled(given, { after: timers.after, lookMs: 60 });
+		await timers.fire();
+		await timers.fire();
+		expect(said).toEqual([
+			"report: Restart held while the background host is down",
+		]);
+		expect(timers.pending().map(({ ms }) => ms)).toEqual([60]);
+
+		why = "the background host is starting";
+		await timers.fire();
+		expect(said.at(-1), "what it reads now, said as it changes").toBe(
+			"report: Restart held while the background host is starting",
+		);
+
+		why = undefined;
+		await timers.fire(() => said.length > 3);
+		expect(said.slice(2)).toEqual([
+			"expect true",
+			"restart: the install moved",
+		]);
+	});
+
+	it("never restarts while the host that goes first stays away, saying so again each hour", async () => {
+		const timers = manualTimers();
+		let clock = NOW;
+		const { facts: given, said } = facts({
+			now: () => clock,
+			goesAfter: async () => "the background host is down",
+		});
+		restartWhenSettled(given, {
+			after: timers.after,
+			lookMs: 60,
+			ceilingMs: 0,
+		});
+		for (let look = 0; look < 5; look++) await timers.fire();
+		expect(said).toEqual([
+			"report: Restart held while the background host is down",
+		]);
+		expect(
+			timers.pending().map(({ ms }) => ms),
+			"a minute apart past the ceiling, not a second",
+		).toEqual([60]);
+
+		clock += HELD_SAY_MS;
+		await timers.fire();
+		expect(said).toEqual([
+			"report: Restart held while the background host is down",
+			"report: Restart held while the background host is down",
+		]);
+	});
+
+	it("holds the restart when it can't tell whether the host that goes first is back", async () => {
+		const timers = manualTimers();
+		const { facts: given, said } = facts({
+			goesAfter: async () => {
+				throw new Error("no install to read");
+			},
+		});
+		restartWhenSettled(given, { after: timers.after });
+		await timers.fire();
+		expect(said).toEqual([
+			"report: Restart held while it can't tell whether the host that goes first has come back on the new host code: Error: no install to read",
+		]);
+	});
+
+	it("waits for no other host once the heap asks for the restart", async () => {
+		// Held past three-fifths the host stays drained, and the host that
+		// goes first may never come back.
+		for (const heap of [
+			{ heapRestarts: () => true },
+			{ pressure: () => "pressed" as const },
+			{ pressure: () => "urgent" as const },
+		]) {
+			const timers = manualTimers();
+			const asked = vi.fn(async () => "the background host is down");
+			const { facts: given, said } = facts({ ...heap, goesAfter: asked });
+			restartWhenSettled(given, { after: timers.after });
+			await timers.fire(() => said.length > 1);
+			expect(said).toEqual(["expect true", "restart: the install moved"]);
+			expect(asked).not.toHaveBeenCalled();
+		}
+	});
+
+	it("asks no other host while a call holds the restart", async () => {
+		const timers = manualTimers();
+		const asked = vi.fn(async () => undefined);
+		const { facts: given, said } = facts({
+			quiet: async () => "a call is on",
+			goesAfter: asked,
+		});
+		restartWhenSettled(given, { after: timers.after });
+		await timers.fire();
+		expect(said).toEqual(["report: Restart held while a call is on"]);
+		expect(asked).not.toHaveBeenCalled();
+	});
+
+	it("asks for no restart when a turn began while the host that goes first answered", async () => {
+		const timers = manualTimers();
+		let busy = false;
+		const { facts: given, said } = facts({
+			held: () => [
+				busy
+					? { state: "busy", since: lately }
+					: { state: "idle", since: long },
+			],
+			goesAfter: async () => {
+				busy = true;
+				return undefined;
+			},
+		});
+		restartWhenSettled(given, { after: timers.after });
+		await timers.fire();
+		expect(said).toEqual([]);
+	});
+
 	it("asks for no restart for its heap once the host has begun stopping", async () => {
 		const timers = manualTimers();
 		const { facts: given, said } = facts({
@@ -1563,6 +1684,80 @@ describe("followWhatStarts", () => {
 		expect(String(report.mock.calls.at(-1)?.[0]), "which file moved").toBe(
 			`Restarting once every conversation settled, as systemd has a new ${unit}: it now reads ${await realpath(next)}; it no longer reads ${was}`,
 		);
+	});
+
+	// The attended host as the program follows it: one long idle
+	// conversation, nothing else held, and a host that goes first.
+	async function followAfter(
+		systemctl: Systemctl,
+		goesAfter: () => Promise<string | undefined>,
+		heap = small,
+	) {
+		const timers = manualTimers();
+		const report = vi.fn();
+		await followWhatStarts({
+			serving: {
+				held: () => [{ state: "idle" as const, since: long }],
+				restartComing: vi.fn(),
+				stopping: () => false,
+			},
+			background: () => 0,
+			resting: () => true,
+			goesAfter,
+			report,
+			root: join(install, "versions", "one"),
+			systemctl,
+			cgroupFile: cgroup,
+			pid: 7,
+			// Linux's, whatever machine runs the tests.
+			launchd: linux,
+			heap,
+			timing: { after: timers.after, settledMs: 0 },
+		});
+		return { timers, report };
+	}
+
+	const restarted = (calls: string[][]) =>
+		calls.some((call) => call[1] === "restart");
+
+	it("restarts onto the install's new host code only once the host that goes first is back on it", async () => {
+		const { systemctl, calls } = systemd();
+		let why: string | undefined =
+			"the background host has not yet come back on the new host code: nothing listens";
+		const { timers, report } = await followAfter(systemctl, async () => why);
+		await moveTo("two");
+		await timers.fire();
+		await timers.fire();
+		expect(restarted(calls), "none before the background host").toBe(false);
+		expect(report.mock.calls.map(([said]) => String(said))).toEqual([
+			"Restart held while the background host has not yet come back on the new host code: nothing listens",
+		]);
+
+		why = undefined;
+		await timers.fire(() => restarted(calls));
+		expect(calls.at(-1)).toEqual(["--no-block", "restart", unit]);
+	});
+
+	it("asks no other host before a restart for a new unit alone", async () => {
+		const { systemctl, calls } = systemd();
+		const asked = vi.fn(async () => "the background host is down");
+		const { timers } = await followAfter(systemctl, asked);
+		unitFile = join(dir, "switched.service");
+		await writeFile(unitFile, "[Service]\n");
+		await timers.fire(() => restarted(calls));
+		expect(asked).not.toHaveBeenCalled();
+	});
+
+	it("restarts for its heap past half onto a moved install, whatever the host that goes first", async () => {
+		const { systemctl, calls } = systemd();
+		const asked = vi.fn(async () => "the background host is down");
+		const { timers } = await followAfter(systemctl, asked, () => ({
+			usedBytes: 2073 * MB,
+			limitBytes: 4144 * MB,
+		}));
+		await moveTo("two");
+		await timers.fire(() => restarted(calls));
+		expect(asked).not.toHaveBeenCalled();
 	});
 
 	it("follows nothing where it isn't the unit's main process", async () => {
