@@ -16,7 +16,8 @@ const HOUR_MS = 60 * 60 * 1000;
  * stage the count it left out by why, then a line for each session left
  * out as neither a terminal's nor the attended host's, each not proven
  * fenced, a claimed one saying when it was last seen fenced, and each
- * whose claim differs from what its environment asks. On a machine whose
+ * whose claim differs from what its environment asks; a session its
+ * starter began with none says its why on its line. On a machine whose
  * image lets sudo out of the fence, a fourth count says the sessions
  * seen only on that road, and a line names each session with a command
  * on it.
@@ -45,7 +46,7 @@ export function censusText(census: Census): string {
 		);
 	}
 	for (const row of census.rows.filter((each) => each.judged === "unfenced")) {
-		lines.push(`unfenced  ${rowName(row)}: ${row.why}`);
+		lines.push(`unfenced  ${rowName(row)}: ${row.why}${noneSaid(row)}`);
 	}
 	for (const row of census.rows) {
 		if (row.sudo === undefined) continue;
@@ -54,7 +55,9 @@ export function censusText(census: Census): string {
 		);
 	}
 	for (const row of census.rows.filter((each) => each.judged === "claimed")) {
-		lines.push(`claimed  ${rowName(row)}: ${row.why}; ${seenAgo(census, row)}`);
+		lines.push(
+			`claimed  ${rowName(row)}: ${row.why}; ${seenAgo(census, row)}${noneSaid(row)}`,
+		);
 	}
 	for (const row of census.rows) {
 		if (row.differs) lines.push(`differs  ${rowName(row)}: ${row.differs}`);
@@ -76,6 +79,13 @@ export function censusText(census: Census): string {
 	// session, all chosen by what is judged (#2554's round, F4 and F22;
 	// #2558's round, A to C).
 	return `${lines.map(codesShown).join("\n")}\n`;
+}
+
+/** The why a session's starter began it with none by, as its line ends. */
+function noneSaid(row: CensusRow): string {
+	return row.none === undefined
+		? ""
+		: `; its starter began it with none: ${row.none}`;
 }
 
 /** How each reason the stage leaves a session out is said, in order. */

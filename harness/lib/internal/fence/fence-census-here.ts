@@ -17,6 +17,7 @@ import { createPresences } from "../../mesh/presence.ts";
 import { everyRealmsDir, stateDir } from "../paths.ts";
 import { keptFolder } from "../shell/kept.ts";
 import { writeWhole } from "../write-whole.ts";
+import { begunFolder } from "./fence-begun.ts";
 import { censusHolds, fenceCensus, stageCensus } from "./fence-census.ts";
 import { censusText } from "./fence-census-text.ts";
 import {
@@ -125,6 +126,8 @@ export function censusHere(
 			createPresences(join(mesh, "presence")).all(),
 		),
 		stage: stageFolder(),
+		// Where each start's beginning is listed, for the why of a none.
+		begun: begunFolder(),
 		ticksPerSecond: ticksPerSecond(),
 		home: homedir(),
 		...(process.env.XDG_RUNTIME_DIR

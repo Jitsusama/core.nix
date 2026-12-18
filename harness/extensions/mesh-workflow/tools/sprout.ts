@@ -11,6 +11,7 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
+import { FENCED_AT_HOME } from "../../../lib/internal/fence/fence-begun.ts";
 import { STRICT, sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	modelsNamedIn,
@@ -211,8 +212,7 @@ const SPROUT_SAYS = {
 		),
 		fence: Type.Optional(
 			Type.Literal("strict", {
-				description:
-					"Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says",
+				description: `Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says. ${FENCED_AT_HOME} A sprout takes no none: start work needing one of them with hypha inoculate, fence none and a reason`,
 			}),
 		),
 	}),
