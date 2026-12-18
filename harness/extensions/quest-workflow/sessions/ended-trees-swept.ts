@@ -42,8 +42,8 @@
  * hypha, why the hypha is nobody's, its size and what a pass would do,
  * and changes nothing. Otherwise a tree it would release is written
  * down first, beside the sweep's log, and released only by a pass a
- * day or more after the one that first listed it ({@link
- * LISTED_FIRST_MS}), judged afresh then. Takes are paced by what the
+ * day or more after the one that first listed it
+ * (`lib/core/work/listed-first.ts`), judged afresh then. Takes are paced by what the
  * sweeper hands in, stop for what stands the sweep down, and each is
  * written to the sweep's log as it is asked and as it ends, and to the
  * hypha's Journey once the tree has gone.
@@ -58,9 +58,14 @@
  * every pass.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { getTreeProvider } from "../../../lib/core/tree/index.ts";
+import {
+	keepListed,
+	listedADay,
+	listedBefore,
+} from "../../../lib/core/work/listed-first.ts";
 import {
 	type Measured,
 	measured,
@@ -79,7 +84,6 @@ import {
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
-import { writeWhole } from "../../../lib/internal/write-whole.ts";
 import { sessionsAt } from "../../../lib/mesh/node.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import type { QuestTree } from "../../../lib/quest/index.ts";
@@ -88,12 +92,6 @@ import { createQuestState, type QuestState } from "../state.ts";
 import { socketsHere } from "./lanes-node.ts";
 import { hyphaeLastLiving, type LivingSight } from "./living-hyphae.ts";
 import { releaseTreesAtEnd } from "./trees-at-end.ts";
-
-/**
- * How long a tree stands, from the pass that first lists it as one it
- * would release, before a pass releases it.
- */
-export const LISTED_FIRST_MS = 24 * 60 * 60 * 1000;
 
 /** The file, in the work state folder, of the trees listed and when each first was. */
 const LISTED_FILE = "hypha-trees-listed.json";
@@ -131,10 +129,12 @@ export interface EndedTreesAsking {
 }
 
 /** What a cell present says of where it stands. */
-interface Present {
+export interface Present {
 	/** The hypha it extends, which one relayed past another link leaves out. */
 	readonly quest?: string;
 	readonly addresses?: readonly string[];
+	/** The session it runs as. */
+	readonly session?: string;
 }
 
 /**
@@ -142,7 +142,7 @@ interface Present {
  * one for. Throws where a realm may go unnamed or a folder of
  * presences can't be listed, which would read as nobody present.
  */
-function cellsPresent(): Present[] {
+export function cellsPresent(): Present[] {
 	const unlisted = whyRealmsUnlisted("state");
 	if (unlisted !== undefined) throw new Error(unlisted);
 	const folders = new Set(
@@ -163,8 +163,8 @@ function cellsPresent(): Present[] {
 const addressOf = (id: string): string =>
 	id.slice(id.lastIndexOf("-") + 1).toUpperCase();
 
-/** A hypha nobody will come back to, with the trees it cut here. */
-interface Ended {
+/** A hypha nobody will come back to, among those asked after. */
+export interface Ended {
 	readonly id: string;
 	readonly dir: string;
 	readonly store: string;
@@ -225,56 +225,25 @@ function unloaded(tree: QuestTree): string | undefined {
 	return `the provider its record names, ${id}, isn't among those this sweep loads; \`hypha tree-release\` with its path, from a session on this machine, releases it`;
 }
 
-/** The trees an earlier pass listed, each with when it first was; none where unread. */
-function listedBefore(file: string): Map<string, number> {
-	try {
-		const read: unknown = JSON.parse(readFileSync(file, "utf8"));
-		if (typeof read !== "object" || read === null) return new Map();
-		return new Map(
-			Object.entries(read).filter(
-				(one): one is [string, number] => typeof one[1] === "number",
-			),
-		);
-	} catch {
-		// No list yet, or one that won't read: each tree is listed anew
-		// and waits its day again, which keeps it.
-		return new Map();
-	}
-}
-
-/** Keep `listed` at `file`, whole or not at all; why it wasn't, or nothing. */
-function keepListed(
-	file: string,
-	listed: ReadonlyMap<string, number>,
-): string | undefined {
-	try {
-		writeWhole(file, `${JSON.stringify(Object.fromEntries(listed))}\n`);
-		return undefined;
-	} catch (error) {
-		return error instanceof Error ? error.message : String(error);
-	}
-}
-
 /**
- * The hyphae nobody will come back to that cut a tree here, or why
- * they can't be told.
+ * The hyphae nobody will come back to among those `asked` picks, or
+ * why they can't be told: those that cut a tree here, where it is
+ * left out.
  */
-async function endedHyphae({
-	questsRoot,
-	env = process.env,
-	sight = {},
-}: EndedTreesAsking): Promise<Ended[] | { none: string; once: string }> {
+export async function endedHyphae(
+	{
+		questsRoot,
+		env = process.env,
+		sight = {},
+	}: Pick<EndedTreesAsking, "questsRoot" | "env" | "sight">,
+	asked: (entry: QuestEntry) => boolean = (entry) => cutHere(entry).length > 0,
+): Promise<Ended[] | { none: string; once: string }> {
 	const mended = "that is mended";
 	const unseen = whyQuestsUnread(questsRoot);
 	if (unseen !== undefined) return { none: unseen, once: mended };
 	const stores = storesOf(questsRoot);
 	const walks = stores.map((store) => discoverQuests(store));
-	const living = await hyphaeLastLiving(
-		stores,
-		walks,
-		sight,
-		(entry) => cutHere(entry).length > 0,
-	);
+	const living = await hyphaeLastLiving(stores, walks, sight, asked);
 	if ("unread" in living) return { none: living.unread, once: mended };
 	if ((await (sight.node ?? (() => nodesAnswer(env)))()) === undefined) {
 		return {
@@ -301,7 +270,7 @@ async function endedHyphae({
 	const ended: Ended[] = [];
 	walks.forEach(({ index }, at) => {
 		for (const entry of index.quests.values()) {
-			if (cutHere(entry).length === 0) continue;
+			if (!asked(entry)) continue;
 			const { id, status } = entry.doc.frontMatter;
 			// A cell present keeps its hypha's trees, sealed or not.
 			if (extended.has(id) || extended.has(addressOf(id))) continue;
@@ -381,10 +350,7 @@ export async function endedTreesPass(asking: EndedTreesAsking): Promise<void> {
 		);
 		return;
 	}
-	// Said this way round so a clock set back releases nothing.
-	const due = would.filter(
-		(row) => now - (listed.get(row.path) ?? now) >= LISTED_FIRST_MS,
-	);
+	const due = would.filter((row) => listedADay(listed, row.path, now));
 	for (const row of would.filter((one) => !due.includes(one))) {
 		tell(
 			`${named(row)}: listed now and left standing; a pass a day after its first listing releases it, ${TOLD}, where it reads the same then.`,
