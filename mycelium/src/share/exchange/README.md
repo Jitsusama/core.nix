@@ -9,7 +9,9 @@ in its own `tests`, under `tests/`, and:
   quest that doesn't say it is the realm's, asked at each look and
   again at a worker's ask for one; the line kept of them
   as the gift is made and again as the worker writes the quest's
-  README; and those of them shared for that README alone.
+  README; and those of them shared for that README alone. That a
+  README said it is the realm's is kept by its stamp between looks,
+  and it is read again where it or its folder is another.
 - `asked_given.rs`: one machine kept as given one quest on the
   asking of the machine that made this one, which asks a carry only
   to a machine it gave the quest and may ask before it says so:

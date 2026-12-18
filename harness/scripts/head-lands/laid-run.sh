@@ -43,6 +43,21 @@
 # again meanwhile, it is weighed and asked again, four asks at most.
 # A join git can't make ends the run: only its writer mends that.
 #
+# So does a refusal for a held count the head itself raises past
+# main's room, at the first one. On 18 December such a head was
+# weighed four times in 72 minutes, refused each time for the same
+# 32 lines against a room of 16. A weighing again is begun by main
+# moving the folder, which says nothing of main's count: a fold that
+# makes room lands anywhere in the repository, and may never come.
+# The head's own fold is the one cure its writer holds, so the run
+# says the count, the rise and the room and ends, and a writer who
+# would wait for main's fold lays again once main counts few enough.
+#
+# Each line of the steps is said in out/said.txt as well, which the
+# road carries to the writer's seat as the run goes and the lay
+# prints there: so the line of a refusal says ready's reason, where
+# before it lay in the last ask's log alone, read at the run's end.
+#
 # It gates nothing the repository's gate doesn't: a yes another holder
 # owes a head before the gate is its writer's to have, and nothing
 # here asks anybody for one. Where ready's no is that no his-side
@@ -89,11 +104,16 @@ mkdir -p "$out" || exit 1
 : > "$out/steps.txt"
 host=$(hostname 2> /dev/null) || host=unread
 
-# A line of the steps, with the time it was said.
+# A line of the steps, with the time it was said, and the same line
+# in out/said.txt, which the road reads as the run goes: it appends
+# each whole line there to a file at the writer's seat. So a line is
+# one line of bytes any seat prints, under a thousand of them,
+# whatever words of another program it holds, and is only added.
 said() {
-  local at
+  local at line
   printf -v at '%(%FT%TZ)T' -1
-  echo "$*, said $at" >> "$out/steps.txt"
+  line=$(LC_ALL=C tr -cd '\040-\176' <<< "$*" | cut -c1-900)
+  echo "$line, said $at" | tee -a "$out/said.txt" >> "$out/steps.txt"
 }
 # What a log holds is the head's to print, so no return or escape of
 # its own reaches whoever reads the result, and each line is bounded.
@@ -244,10 +264,13 @@ while [[ $gated == 96 && $gates -lt $GATES ]]; do
   gate "$gates" "$gate_main"
   gated=$?
 done
-# The checks the log of the change's checks says couldn't be built,
-# by their names on one line, into `failed`.
-failed=$(grep -ao "Cannot build '[^']*'" "$out/two.log" 2> /dev/null |
-  sed -e "s/'$//" -e 's/\.drv$//' -e 's/^.*\/[0-9a-z]*-//' | sort -u | tr '\n' ' ' | plain) || failed=
+# The checks the log `$1` says nix couldn't build, by their names on
+# one line, into `failed`.
+unbuilt() {
+  failed=$(grep -ao "Cannot build '[^']*'" "$out/$1" 2> /dev/null |
+    sed -e "s/'$//" -e 's/\.drv$//' -e 's/^.*\/[0-9a-z]*-//' | sort -u | tr '\n' ' ' | plain) || failed=
+}
+unbuilt two.log
 if [[ $two != 0 && $gated != 0 ]]; then
   stopped "$gates"
   ended RED "the checks the change moved failed (two rc=$two: ${failed:-out/two.log names them}) and so did the gate (rc=$gated) $why" two.log "gate$gates/result.txt"
@@ -289,6 +312,32 @@ his_side() {
   unread=
   [[ $line != *'until a his-side reader has read it:'*'GitHub holds no status named'* ]] || unread=1
   owed=$(plain <<< "$line" | cut -c1-300) || owed=
+}
+
+# Why ready refused, by its log `$1`, each on one line. Into `owes`,
+# every held count the head itself raises past main's room: what the
+# merge counts against the figure, the head's rise, main's own count
+# and the room, with how many lines to fold and how low main's count
+# must fall for the rise to fit; nothing where ready names no rise.
+# Into `why`, those, or else how ready's refusal opens and the checks
+# nix couldn't build. The words of a rise are merge-net's own
+# (tools/merge-net/src/ready/merged/held.rs): where they change, a
+# count is refused as any other no is, and weighed again as main moves.
+refusal() {
+  local rises name by at_main at_merge figure room
+  rises=$(grep -aoE "[a-z0-9-]+ rises by [0-9]+ with this head, from [0-9]+ at origin's main to [0-9]+ at the merge, and that main[^:]* figure [0-9]+" "$out/$1" 2> /dev/null |
+    sed -E "s/ rises by ([0-9]+) with this head, from ([0-9]+) at origin's main to ([0-9]+) at the merge.* figure ([0-9]+)\$/ \1 \2 \3 \4/" | sort -u) || rises=
+  owes=
+  while read -r name by at_main at_merge figure; do
+    [[ -n $name ]] || continue
+    room=$((figure > at_main ? figure - at_main : 0))
+    owes+="${owes:+; }$name counts $at_merge at the merge against the held $figure: the head adds $by, main alone counts $at_main, room $room, so fold $((by - room)) of them or lay again once main counts $((figure > by ? figure - by : 0)) or under"
+  done <<< "$rises"
+  why=$owes
+  [[ -z $why ]] || return 0
+  why=$(grep -a '^merge-net: ' "$out/$1" 2> /dev/null | tail -n 1 | cut -c12-311 | plain) || why=
+  unbuilt "$1"
+  [[ -z $failed ]] || why+="${why:+ }(nix couldn't build ${failed% })"
 }
 
 asks=0
@@ -346,10 +395,17 @@ while :; do
   fi
   [[ -z $owed ]] ||
     ended RED "the gate and the checks passed, and ready's no is his side's, which no run laid again mends: $owed" "ready$asks.log"
+  refusal "ready$asks.log"
+  if [[ -n $owes ]]; then
+    said "ready$asks refused for a count the head itself raises, so the run ends here: $owes"
+    ended RED "the gate and the checks passed, and ready's no is a count the head itself raises, which the run weighs no more as main moves: $owes. Fold the lines in the head, push and lay a run at that head; or, once main's own count has fallen that far, lay a run at the same head with a fourth word, as 2" "ready$asks.log"
+  fi
   tried=$((tried + 1))
   main_now || now=$asked_at
   folder_at "$now"
-  [[ $tried -lt $ASKS && $folder != "$theirs" ]] ||
-    ended RED "merge-net ready refused the head, and out/ready$asks.log says why" "ready$asks.log"
-  said "ready$asks refused while main moved $PACKAGE/ again, from $asked_at to $now, so it is weighed and asked again"
+  if [[ $tried -ge $ASKS || $folder == "$theirs" ]]; then
+    said "ready$asks refused${why:+: $why}"
+    ended RED "merge-net ready refused the head${why:+: $why}; out/ready$asks.log says it whole" "ready$asks.log"
+  fi
+  said "ready$asks refused${why:+: $why}; main moved $PACKAGE/ again meanwhile, from $asked_at to $now, so it is weighed and asked again"
 done

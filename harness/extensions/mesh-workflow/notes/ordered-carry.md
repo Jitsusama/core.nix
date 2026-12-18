@@ -55,7 +55,8 @@ starts judges its own two looks by the same word, so a tree
 taken up after the order looked is refused too. A steer with
 no `takes` is judged by the room's name alone. A run under
 way is let end its turn first, up to eight
-minutes, and its own leases then count too. A background
+minutes, and its own leases then count too; the carry goes on
+as that run settles. A session at rest is looked at once. A background
 command that only waits and reads, such as a loop polling a
 log, refuses nothing: the close stops it, and a note written
 into the conversation before it is carried names each one, so

@@ -62,7 +62,7 @@ since. A tag no record knows is refused as
 an address nobody in this realm goes by.
 An answer to an asker the node let go, held to the two
 minutes above, goes by the same reading
-(`tools/send-gone-asker.ts`). Where the asker's session shows
+(`send-gone-asker.ts`). Where the asker's session shows
 a presence under another address, its own id's or one its last
 presence listed, the answer goes there and says so. Where the
 node's record holds no end of the session and its machine is

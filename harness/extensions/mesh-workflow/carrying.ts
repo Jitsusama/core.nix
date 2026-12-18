@@ -135,6 +135,7 @@ import {
 	stopwatch,
 	timedAct,
 } from "../../lib/internal/carry/timings.ts";
+import { treeHands } from "../../lib/internal/carry/tree-hand.ts";
 import {
 	type CarryHold,
 	carryNeverLeft,
@@ -778,6 +779,7 @@ async function carryWatched(
 		// On a room a fenced command writes a tree's own settings, which
 		// this git, run outside every fence, puts aside.
 		room: roomLeftFor(going.to, roomShared()),
+		hands: treeHands(spawnExec()),
 		...laysFor(going, thisMachine()),
 		...rollsFor(sessions, going.to, going.takes),
 		// A snapshot git reads no tree in stays here and keeps nothing back.

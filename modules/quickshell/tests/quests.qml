@@ -347,7 +347,8 @@ ShellRoot {
     }
     readonly property var open: [
         quest("QEST-20261001-LAPTOP", "Bootstrap the laptop", "quest", { status: "active",
-            priority: "driving", rank: 1, updated: "2026-10-22", start: `${root.here}/newer` }),
+            priority: "driving", rank: 1, updated: "2026-10-22", start: `${root.here}/newer`,
+            changes: { proposed: 4, onMain: 3, reached: 1, notReached: 2, notKnown: 0 } }),
         quest("QEST-20261003-PROMPT", "Retune the prompt", "quest", {
             "quest.kind": "subquest", parent: "QEST-20261001-LAPTOP", status: "active",
             priority: "queued", rank: 2, updated: "2026-10-21T09:00:00.000Z",
@@ -357,7 +358,12 @@ ShellRoot {
     ]
     readonly property var ended: [
         quest("QEST-20250105-BANNER", "Tune the banner", "ended-quest", { status: "concluded",
-            updated: "2025-01-05" })
+            updated: "2025-01-05" }),
+        // A part of the laptop's that ended, which its row counts and no
+        // search of the cases here finds.
+        quest("QEST-20250901-SPARES", "Dock a spare", "ended-quest", {
+            "quest.kind": "subquest", parent: "QEST-20261001-LAPTOP", status: "concluded",
+            updated: "2025-09-01" })
     ]
 
     // The realm's machines as the node lists them: this one, one out of
@@ -459,15 +465,20 @@ ShellRoot {
             expect("a subquest says its kind too", prompt.side === "ramus \u00b7 primordial", prompt.side);
             expect("a blocked one wears waiting's mark", stick.glyph === Theme.glyph.pending, stick.glyph);
             expect("an active one wears its own", laptop.glyph === Theme.glyph.active, laptop.glyph);
-            expect("one reads its summary's first paragraph, then how many parts it has",
-                laptop.reads === "What Bootstrap the laptop is about. Parts: 1.", laptop.reads);
+            expect("one reads its summary, how far its changes came, then its parts",
+                laptop.reads === "What Bootstrap the laptop is about. "
+                    + "Changes: 3 of 4 merged, 2 not on your machines yet. "
+                    + "Parts: 1 open, 1 ended.", laptop.reads);
             // Its parts are rows of their own one step in, after what's said
             // of itself: the ramus under it, as Hyphae lists that one.
             const within = laptop.verbs();
-            expect("stepping in lists its parts before when it was touched", names(within)
-                === "Start Here, ID, Status, Retune the prompt, Last Touched, Folder",
-                names(within));
-            const part = within[3];
+            expect("stepping in lists its changes, its parts and how many ended", names(within)
+                === "Start Here, ID, Status, Changes, Retune the prompt, Parts Ended, "
+                    + "Last Touched, Folder", names(within));
+            expect("its changes say how many are merged and how many aren't on his machines",
+                within[3].side === "3 of 4 merged, 2 not on your machines yet", within[3].side);
+            expect("and the parts that ended are counted", within[5].side === "1", within[5].side);
+            const part = within[4];
             expect("a part is the hypha its own row is and steps into its own facts",
                 part.side === prompt.side && part.key === prompt.key
                 && names(part.verbs()).startsWith("Start Here, ID"), `${part.side} ${part.key}`);

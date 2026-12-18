@@ -171,12 +171,12 @@ fn a_run_saying_its_quest_reads_and_writes_as_said_and_one_naming_none_says_noth
 #[test]
 fn a_relay_and_a_run_say_their_maker_asked_only_where_it_did_so_an_older_node_reads_them() {
     fn relay(made: bool) -> Request {
-        Request::Relayed {
+        Request::Relayed(crate::wire::RelayedStart {
             from: "kestrel".to_owned(),
             start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
             proven: true,
             made,
-        }
+        })
     }
     fn run(made: bool) -> Request {
         let run: Run = serde_json::from_str(r#"{"work":{},"command":["true"]}"#).expect("a run");

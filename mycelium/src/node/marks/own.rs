@@ -5,7 +5,8 @@
 //! owns the session it asks for, and a steer that crossed a link is
 //! marked for the end of the node's own link with the machine that
 //! made this one. Whether a line was typed is answered to whoever
-//! asks.
+//! asks. The portal's word that the person's keys went to a cell is
+//! handed on from here (`keyed.rs`).
 //!
 //! Each refusal here is one line under 240 characters that ends on
 //! what its asker does next, in the words the protocol's page says,
@@ -53,7 +54,7 @@ const NO_LOOK: &str = "this node's look at its processes gave no answer in time,
 
 /// What follows the refusal of an asker whose number another process
 /// may have taken ([`worker::still_the_asker`]).
-const AGAIN: &str = "say it again on a new connection";
+pub(super) const AGAIN: &str = "say it again on a new connection";
 
 /// What each look at an asker is asked for, as the log names one
 /// given up on.
@@ -151,6 +152,7 @@ impl<S: Store> Shared<S> {
                 said => self.steer_crossed(said?).await,
             },
             Request::SteerPassed(said) => self.steer_passed(said.0?).await,
+            Request::Keyed(said) => self.keyed(said.0?).await,
             _ => Err("only an ask to lay a mark or of one is answered so".to_owned()),
         }
     }
@@ -174,7 +176,7 @@ impl<S: Store> Shared<S> {
     /// # Errors
     ///
     /// [`NO_LOOK`], where the look gave no answer in time.
-    async fn looked_for_a_mark<T, L>(&self, look: L) -> Result<T, String>
+    pub(super) async fn looked_for_a_mark<T, L>(&self, look: L) -> Result<T, String>
     where
         T: Send + 'static,
         L: FnOnce() -> T + Send + 'static,

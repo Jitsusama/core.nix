@@ -9,6 +9,7 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import {
+	appendFileSync,
 	existsSync,
 	mkdirSync,
 	readdirSync,
@@ -359,13 +360,17 @@ function waiting(on: Road, head: string) {
 			HEAD_LANDS_CARRIED: on.carried,
 			HEAD_LANDS_WAIT: "60",
 		},
-		stdio: ["pipe", "ignore", "ignore"],
+		stdio: ["pipe", "pipe", "ignore"],
+	});
+	let out = "";
+	child.stdout.on("data", (chunk: Buffer) => {
+		out += chunk.toString();
 	});
 	const ended = new Promise<number>((resolve) => {
-		child.on("exit", (code) => resolve(code ?? -1));
+		child.on("close", (code) => resolve(code ?? -1));
 	});
 	child.stdin.end(LAY);
-	return { child, ended };
+	return { child, ended, printed: () => out };
 }
 
 /** Longer than a lay's reads of origin, and than the waiter's two-second look. */
@@ -434,5 +439,84 @@ describe("a lay's wait, as the road reads it", SLOW, () => {
 		const ended = await lay(on, head, WAITING);
 		expect(ended.code).toBe(0);
 		expect(ended.out).toContain("GREEN: ready's yes is written");
+	});
+});
+
+describe("what a run says as it goes, as the lay prints it", SLOW, () => {
+	/** Has the road carry `text` of what the run of `head` said to `on`. */
+	const carried = (on: Road, head: string, text: string): void => {
+		mkdirSync(join(on.road, "said"), { recursive: true });
+		appendFileSync(join(on.road, "said", tagOf(head)), text);
+	};
+	const REFUSED =
+		"ready1 refused for a count the head itself raises, so the run ends here: duplicated-lines counts 36959 at the merge against the held 36943, said 2026-01-02T03:04:05Z";
+
+	it("prints each whole line the road carries while it waits, once, and a line cut short only when it is whole", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const tag = tagOf(head);
+		const { ended, printed } = waiting(on, head);
+		await until(
+			"the lay to say its waiter",
+			() => existsSync(join(on.road, "waits", tag)),
+			LONG,
+		);
+		expect(printed()).toContain(
+			`each step ${tag} says is printed here as the road carries it, and kept in ${on.road}/said/${tag}`,
+		);
+		carried(
+			on,
+			head,
+			"gate1 rc=0 at what git makes of main and the head\nmerged1 rc=0, main hav",
+		);
+		await until(
+			"the lay to print the gate's line",
+			() =>
+				printed().includes(
+					`head-lands: ${tag} says: gate1 rc=0 at what git makes of main and the head\n`,
+				),
+			LONG,
+		);
+		expect(printed()).not.toContain("merged1");
+		carried(on, head, `ing moved\n${REFUSED}\n`);
+		await until(
+			"the lay to print the refusal",
+			() => printed().includes(`head-lands: ${tag} says: ${REFUSED}\n`),
+			LONG,
+		);
+		expect(printed()).toContain(
+			`head-lands: ${tag} says: merged1 rc=0, main having moved\n`,
+		);
+		// Not yet ended: the refusal was read while the run went.
+		expect(printed()).not.toContain(`${tag} ended`);
+		endedWith(on, tag, 1, "RED: a count the head itself raises\n");
+		expect(await ended).toBe(1);
+		expect(printed().match(/says: gate1 rc=0/g)).toHaveLength(1);
+		expect(printed().match(/says: ready1 refused/g)).toHaveLength(1);
+	});
+
+	it("prints what the road carried before a lay begun again, and with the run's end, ahead of the result", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const tag = tagOf(head);
+		await lay(on, head);
+		carried(on, head, `gate1 rc=0\n\u001b[31m${REFUSED}\n`);
+		endedWith(on, tag, 1, "RED: a count the head itself raises\n");
+		const ended = await lay(on, head, WAITING);
+		expect(ended.code).toBe(1);
+		// A line is another program's to write: no escape of its own is printed.
+		expect(ended.out).toContain(
+			`head-lands: ${tag} says: gate1 rc=0\nhead-lands: ${tag} says: [31m${REFUSED}\nhead-lands: ${tag} ended\n`,
+		);
+	});
+
+	it("waits and ends as the run did where the road carries nothing", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		await lay(on, head);
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		const ended = await lay(on, head, WAITING);
+		expect(ended.code).toBe(0);
+		expect(ended.out).not.toContain("says:");
 	});
 });

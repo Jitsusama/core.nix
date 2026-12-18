@@ -111,6 +111,7 @@ pub(super) fn said_nothing() -> Declared {
         carry_takes: None,
         takes_bulk: crate::declared::TakesBulk::Unsaid,
         proves_surfaces: None,
+        proves_keys: None,
         leaves_by: None,
     }
 }

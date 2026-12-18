@@ -8,7 +8,7 @@ use crate::wire::{Request, Response};
 fn a_take_is_said_and_answered_as_the_protocol_writes_it() {
     let said =
         r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium"}}"#;
-    let take = Request::Take {
+    let take = Request::Take(crate::wire::TakeAsked {
         machine: "kestrel".to_owned(),
         kind: crate::take::Kind::Mycelium,
         path: "/nix/store/abc-mycelium".into(),
@@ -16,7 +16,7 @@ fn a_take_is_said_and_answered_as_the_protocol_writes_it() {
         passed: false,
         vouched: None,
         onward: crate::take::Onward::No,
-    };
+    });
     assert_eq!(
         serde_json::from_str::<Request>(said).expect("a take reads"),
         take,
@@ -26,7 +26,7 @@ fn a_take_is_said_and_answered_as_the_protocol_writes_it() {
     assert!(
         matches!(
             serde_json::from_str::<Request>(for_tern),
-            Ok(Request::Take { from: Some(from), .. }) if from == "tern"
+            Ok(Request::Take(crate::wire::TakeAsked { from: Some(from), .. })) if from == "tern"
         ),
         "a link's end says which machine it asks for: {for_tern}"
     );
