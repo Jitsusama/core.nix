@@ -1,8 +1,9 @@
 /**
  * What of a park goes with a parked session carried with no pi: the
  * fields of its marker that mean the same on another machine, its
- * cache carry and the warms sent while it was parked, each copied as
- * it lay, and a timed wake as the instant it names.
+ * cache carry and the warms sent while it was parked, each staged as
+ * it lay to be placed with the done file, and a timed wake as the
+ * instant it names.
  */
 
 import {
@@ -26,8 +27,7 @@ import {
 	type ParkedFrom,
 	ParkStays,
 	parkedAlong,
-	parkedSaid,
-	parkTakenBack,
+	parkFilesOf,
 } from "../../../../lib/internal/carry/parked-along.ts";
 import type { Parked } from "../../../../lib/internal/session/park-marker.ts";
 import { keepWill } from "../../../../lib/mesh/own-wake.ts";
@@ -71,7 +71,7 @@ function carry(refreshedAt: number): WarmingCarry {
 	};
 }
 
-/** This machine's folders a park is read from, and the handover it goes into. */
+/** This machine's folders a park is read from, and the staging folder it is staged in. */
 function machine(): { from: ParkedFrom; into: string } {
 	const state = folder(made, "state");
 	const from: ParkedFrom = {
@@ -100,8 +100,8 @@ describe("what a done file says of a park", () => {
 
 		const along = parkedAlong(marker({ goesOn: true }), from, into);
 
-		expect(along.landsParked, "it says it lands parked").toBe(true);
-		expect(along.parked, "the travelling fields and no other").toEqual({
+		expect(along.said.landsParked, "it says it lands parked").toBe(true);
+		expect(along.said.parked, "the travelling fields and no other").toEqual({
 			addresses: ["ALONG1", "0A1B2C3D"],
 			parkedAt: "2026-12-18T14:40:00.000Z",
 			afterMs: 120_000,
@@ -116,7 +116,7 @@ describe("what a done file says of a park", () => {
 
 		const along = parkedAlong(plain, from, into);
 
-		expect(along.parked, "nothing it didn't hold").toEqual({
+		expect(along.said.parked, "nothing it didn't hold").toEqual({
 			addresses: ["ALONG1", "0A1B2C3D"],
 			parkedAt: "2026-12-18T14:40:00.000Z",
 			wake: "/run/held/abc.wake",
@@ -135,18 +135,9 @@ describe("what a done file says of a park", () => {
 		const along = parkedAlong(marker(), from, into);
 
 		expect(kept, "the will was kept").toBe(true);
-		expect(along.parked?.wakesAt, "the same instant").toBe(
+		expect(along.said.parked?.wakesAt, "the same instant").toBe(
 			"2026-12-18T17:30:00.000Z",
 		);
-	});
-
-	it("is said by a done file only where both its halves are given", () => {
-		const { from, into } = machine();
-		const along = parkedAlong(marker(), from, into);
-
-		expect(parkedSaid(along), "both are said").toEqual(along);
-		expect(parkedSaid({ landsParked: true }), "half is none").toEqual({});
-		expect(parkedSaid({}), "none is none").toEqual({});
 	});
 });
 
@@ -157,9 +148,9 @@ describe("a parked session's cache carry", () => {
 
 		const along = parkedAlong(marker(), from, into);
 
-		const name = along.parked?.warm ?? "";
+		const name = along.said.parked?.warm ?? "";
 		expect(name, "the done file names it").toBe(`${SESSION}.warm.json.gz`);
-		expect(along.parked?.warmBytes, "and says how many bytes it is").toBe(
+		expect(along.said.parked?.warmBytes, "and says how many bytes it is").toBe(
 			statSync(lay).size,
 		);
 		expect(
@@ -178,7 +169,7 @@ describe("a parked session's cache carry", () => {
 
 		const along = parkedAlong(marker(), from, into);
 
-		expect(along.parked, "no carry is named").not.toHaveProperty("warm");
+		expect(along.said.parked, "no carry is named").not.toHaveProperty("warm");
 		expect(readdirSync(into), "and nothing is written").toEqual([]);
 	});
 
@@ -211,7 +202,7 @@ describe("a parked session's cache carry", () => {
 
 		const along = parkedAlong(marker(), from, into);
 
-		expect(along.parked?.warm, "a carry nobody can warm still goes").toBe(
+		expect(along.said.parked?.warm, "a carry nobody can warm still goes").toBe(
 			`${SESSION}.warm.json.gz`,
 		);
 	});
@@ -228,9 +219,10 @@ describe("a parked session's cache carry", () => {
 
 		const along = parkedAlong(marker(), from, into);
 
-		expect(along.parked?.warm, "that warm came back and wrote this one").toBe(
-			`${SESSION}.warm.json.gz`,
-		);
+		expect(
+			along.said.parked?.warm,
+			"that warm came back and wrote this one",
+		).toBe(`${SESSION}.warm.json.gz`);
 	});
 });
 
@@ -241,11 +233,11 @@ describe("the warms sent while a session was parked", () => {
 
 		const along = parkedAlong(marker(), from, into);
 
-		const name = along.parked?.pendingWarms ?? "";
+		const name = along.said.parked?.pendingWarms ?? "";
 		expect(name, "the done file names them").toBe(
 			`${SESSION}.warms-pending.jsonl`,
 		);
-		expect(along.parked?.pendingWarmsBytes, "and how many bytes").toBe(
+		expect(along.said.parked?.pendingWarmsBytes, "and how many bytes").toBe(
 			statSync(join(from.pending, `${SESSION}.jsonl`)).size,
 		);
 		expect(
@@ -255,18 +247,58 @@ describe("the warms sent while a session was parked", () => {
 	});
 });
 
-describe("a park's files taken back", () => {
-	it("leaves the handover as it was before the pack", () => {
+describe("what is staged of a park", () => {
+	it("is named to be placed with the done file, and nothing else", () => {
 		const { from, into } = machine();
 		warmed(from, carry(NOW - 600_000), NOW - 600_000);
 		addPendingWarm(from.pending, SESSION, { warm: 4, sentAt: NOW - 1000 });
-		writeFileSync(join(into, "another.done.json"), "{}\n");
-		parkedAlong(marker(), from, into);
 
-		parkTakenBack(into, SESSION);
+		const along = parkedAlong(marker(), from, into);
 
-		expect(readdirSync(into), "only what was another's stays").toEqual([
-			"another.done.json",
-		]);
+		expect([...along.placed].sort(), "the two files it staged").toEqual(
+			readdirSync(into).sort(),
+		);
+		expect(
+			[...along.placed].sort(),
+			"under the names an earlier carry's are taken out by",
+		).toEqual(parkFilesOf(SESSION).sort());
+	});
+
+	it("places nothing where the park kept no file", () => {
+		const { from, into } = machine();
+
+		const along = parkedAlong(marker(), from, into);
+
+		expect(along.placed, "nothing to place").toEqual([]);
+	});
+
+	it("keeps the session here where its cache carry is more than the share takes", () => {
+		const { from, into } = machine();
+		const lay = warmed(from, carry(NOW - 600_000), NOW - 600_000);
+
+		const packed = () =>
+			parkedAlong(marker(), from, into, statSync(lay).size - 1);
+
+		expect(packed, "a done file would name a file that never arrives").toThrow(
+			ParkStays,
+		);
+		expect(readdirSync(into), "nothing was staged").toEqual([]);
+	});
+
+	it("never writes through a file already at its name", () => {
+		const { from, into } = machine();
+		warmed(from, carry(NOW - 600_000), NOW - 600_000);
+		writeFileSync(join(into, `${SESSION}.warm.json.gz`), "planted\n");
+
+		const packed = () => parkedAlong(marker(), from, into);
+
+		expect(
+			packed,
+			"a staging folder is fresh, so one there is planted",
+		).toThrow(/EEXIST/);
+		expect(
+			readFileSync(join(into, `${SESSION}.warm.json.gz`), "utf8"),
+			"and it is left as it was",
+		).toBe("planted\n");
 	});
 });

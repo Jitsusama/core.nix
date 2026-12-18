@@ -1,19 +1,25 @@
 /**
  * A parked session packed where it lies, with no pi started: its log
  * and trees go as a resting session's do, its done file says it lands
- * parked, and a session that isn't parked, or that a pi runs, is
- * refused with nothing written.
+ * parked and names what its park kept, and a session that isn't
+ * parked, or that can't go whole, is refused with nothing written.
  */
 
 import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
+	readFileSync,
 	truncateSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+	addPendingWarm,
+	writeWarmingCarry,
+} from "../../../../lib/internal/cache/warming-carry.ts";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import {
 	type PackingParked,
@@ -29,6 +35,8 @@ import { QUEST, questHere, restingHome, written } from "./support/resting.ts";
 
 const PARKED = "01a19111-parked";
 const OTHER = "01a19111-resting";
+const PARKED_AT = "2026-12-18T14:40:00.000Z";
+const NOW = Date.parse("2026-12-18T15:00:00.000Z");
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -48,7 +56,7 @@ function marker(file: string, cwd: string): Parked {
 		cwd,
 		addresses: ["PARKD1"],
 		quest: QUEST,
-		parkedAt: "2026-12-18T14:40:00.000Z",
+		parkedAt: PARKED_AT,
 		afterMs: 120_000,
 		pid: 4242,
 		wake: "/run/held/abc.wake",
@@ -56,10 +64,29 @@ function marker(file: string, cwd: string): Parked {
 	};
 }
 
+/** Lays {@link PARKED}'s cache carry saying `request`, written ten minutes ago. */
+function warmed(from: ParkedFrom, request: string): string {
+	writeWarmingCarry(from.warming, {
+		sessionId: PARKED,
+		payload: { messages: [request] },
+		headers: {},
+		provider: "anthropic",
+		modelId: "claude",
+		at: NOW - 660_000,
+		refreshedAt: NOW - 600_000,
+		warms: 1,
+		drawsOn: null,
+	});
+	const lay = join(from.warming, `${PARKED}.json.gz`);
+	utimesSync(lay, (NOW - 600_000) / 1000, (NOW - 600_000) / 1000);
+	return lay;
+}
+
 /**
  * A home where {@link PARKED} rests parked holding the tree `app`,
- * {@link OTHER} rests holding `lib`, and the hypha lists `docs` as its
- * own; `over` changes what the pack is given.
+ * with a cache carry and a warm sent while it slept, {@link OTHER}
+ * rests holding `lib`, and the hypha lists `docs` as its own; `over`
+ * changes what the pack is given.
  */
 async function parkedHome(over: Partial<PackingParked> = {}) {
 	const { home, trees, into } = await restingHome(made, "app", "lib", "docs");
@@ -71,7 +98,10 @@ async function parkedHome(over: Partial<PackingParked> = {}) {
 		pending: join(state, "warming-pending"),
 		claims: join(state, "warming-claims"),
 		flow: join(state, "fallow"),
+		now: () => NOW,
 	};
+	const lay = warmed(from, "the last request, as sent");
+	addPendingWarm(from.pending, PARKED, { warm: 2, sentAt: NOW - 1000 });
 	const here: QuestHere = questHere({
 		resting: [
 			{ id: PARKED, cwd: app, file },
@@ -100,22 +130,31 @@ async function parkedHome(over: Partial<PackingParked> = {}) {
 		timed: () => undefined,
 		...over,
 	};
-	return { packing, into, said, app, lib, docs };
+	const scratch = join(into, "..", "..");
+	return { packing, into, said, app, lib, docs, from, lay, scratch };
 }
 
 /** What `into` holds, or nothing where it was never made. */
 const held = (into: string): string[] =>
 	existsSync(into) ? readdirSync(into).sort() : [];
 
-/** Why the pack said it failed, or nothing where it said no such line. */
-const whyFailed = (said: readonly RestLine[]): string | undefined =>
-	said.flatMap((line) => (line.kind === "failed" ? [line.why] : []))[0];
+/** Each line the pack said it failed by. */
+const failures = (said: readonly RestLine[]): string[] =>
+	said.flatMap((line) => (line.kind === "failed" ? [line.why] : []));
+
+/** The done file's `parked`, as it names the park's files. */
+const parkOf = (into: string) =>
+	written(doneFileOf(into, PARKED)).parked as {
+		warm: string;
+		warmBytes: number;
+		pendingWarms: string;
+	};
 
 describe("a parked session packed with no pi", () => {
-	it("goes with its log and its tree, its done file saying it lands parked", async () => {
-		const { packing, into } = await parkedHome();
-		mkdirSync(join(into, "..", ".."), { recursive: true });
-		writeFileSync(join(into, "..", "..", "notes.md"), "read it\n");
+	it("goes with its log, its tree and its scratch, its done file saying it lands parked", async () => {
+		const { packing, into, scratch, lay } = await parkedHome();
+		mkdirSync(scratch, { recursive: true });
+		writeFileSync(join(scratch, "notes.md"), "read it\n");
 
 		const whole = await packParked(packing);
 
@@ -124,37 +163,68 @@ describe("a parked session packed with no pi", () => {
 		expect(done.landsParked, "the landing parks it").toBe(true);
 		expect(done.parked, "with what its park kept").toEqual({
 			addresses: ["PARKD1"],
-			parkedAt: "2026-12-18T14:40:00.000Z",
+			parkedAt: PARKED_AT,
 			afterMs: 120_000,
 			wake: "/run/held/abc.wake",
+			warm: `${PARKED}.warm.json.gz`,
+			warmBytes: readFileSync(lay).length,
+			pendingWarms: `${PARKED}.warms-pending.jsonl`,
+			pendingWarmsBytes: expect.any(Number),
 		});
 		expect(done.sessionFile, "its log is named").toBeTypeOf("string");
 		expect(done.fence, "it lands in the fence it ran in").toBe("fence");
-		expect(done.scratch, "its hypha's scratch goes with it").toBeDefined();
+		expect(
+			(done.scratch as { files?: number }).files,
+			"its hypha's scratch goes with it, the one file in it",
+		).toBe(1);
 		expect(
 			(done.trees as readonly unknown[]).length,
 			"and the tree it holds",
 		).toBe(1);
 	});
 
-	it("stages in its hypha's own scratch, never beside the scratches, where a fenced run can't write", async () => {
-		const { packing, into } = await parkedHome();
+	it("places its cache carry and its pending warms beside the done file, as they lay", async () => {
+		const { packing, into, lay, from } = await parkedHome();
+
+		await packParked(packing);
+
+		const park = parkOf(into);
+		expect(
+			readFileSync(join(into, park.warm)).equals(readFileSync(lay)),
+			"the carry byte for byte",
+		).toBe(true);
+		expect(
+			readFileSync(join(into, park.pendingWarms), "utf8"),
+			"and each warm sent while it slept",
+		).toBe(readFileSync(join(from.pending, `${PARKED}.jsonl`), "utf8"));
+		expect(existsSync(lay), "the pack removes nothing here").toBe(true);
+	});
+
+	it("stages beside the scratches as every carry does, and leaves nothing staged", async () => {
+		const { packing, into, scratch } = await parkedHome();
 
 		const whole = await packParked(packing);
 
 		expect(whole, "the pack was whole").toBe(true);
+		expect(held(stagingOf(into)), "no staging folder is left").toEqual([]);
 		expect(
-			existsSync(stagingOf(into)),
-			"the folder beside the scratches was never made",
+			existsSync(join(scratch, "tmp")),
+			"and nothing was made in the hypha's temporary folder",
 		).toBe(false);
-		expect(
-			existsSync(join(into, "..", "..", "tmp", ".carrying")),
-			"its staging lay under the scratch's tmp",
-		).toBe(true);
 	});
 
-	it("leaves the hypha's other session and its own trees where the hypha's work isn't asked for", async () => {
+	it("leaves the hypha's other session, its own trees and its earlier done file where the hypha's work isn't asked for", async () => {
 		const { packing, into } = await parkedHome({ hypha: false });
+		mkdirSync(into, { recursive: true });
+		const earlier = JSON.stringify({
+			session: QUEST,
+			quest: QUEST,
+			cwd: "~",
+			trees: [{ path: "~/src/docs", bundle: "docs.bundle" }],
+			at: "2026-12-18T14:00:00.000Z",
+		});
+		writeFileSync(doneFileOf(into, QUEST), earlier);
+		writeFileSync(join(into, "docs.bundle"), "an earlier carry's\n");
 
 		await packParked(packing);
 
@@ -163,9 +233,13 @@ describe("a parked session packed with no pi", () => {
 			"the session resting beside it stays",
 		).toBe(false);
 		expect(
-			existsSync(doneFileOf(into, QUEST)),
-			"and the hypha's own trees stay with it",
-		).toBe(false);
+			readFileSync(doneFileOf(into, QUEST), "utf8"),
+			"the hypha's earlier done file stands as it was",
+		).toBe(earlier);
+		expect(
+			existsSync(join(into, "docs.bundle")),
+			"with the bundle it names",
+		).toBe(true);
 	});
 
 	it("takes the hypha's other session and its own trees where the hypha's work is asked for", async () => {
@@ -208,24 +282,79 @@ describe("a parked session packed with no pi", () => {
 		expect(files.at(-1), "and the session's is the last written").toBe(
 			doneFileOf(into, PARKED),
 		);
-		expect(
-			(written(doneFileOf(into, QUEST)).trees as readonly unknown[]).length,
-			"with the hypha's own tree under the hypha's",
-		).toBe(1);
 	});
 
-	it("leaves the done file as it wrote it when asked again", async () => {
-		const { packing, into } = await parkedHome();
+	it("packs nothing a second time when asked again, its carry as the first ask placed it", async () => {
+		const { packing, into, from } = await parkedHome();
 		await packParked(packing);
 		const first = written(doneFileOf(into, PARKED));
+		const placed = readFileSync(join(into, parkOf(into).warm));
+		warmed(from, "a later request, warmed since");
 
 		const again = await packParked(packing);
 
 		expect(again, "the second ask is whole too").toBe(true);
 		expect(
 			written(doneFileOf(into, PARKED)),
-			"and packed nothing a second time",
+			"the done file is the first's",
 		).toEqual(first);
+		expect(
+			readFileSync(join(into, parkOf(into).warm)).equals(placed),
+			"and so is the carry its bytes describe",
+		).toBe(true);
+	});
+
+	it("goes over a done file an earlier carry left under its name", async () => {
+		const { packing, into } = await parkedHome();
+		mkdirSync(into, { recursive: true });
+		writeFileSync(
+			doneFileOf(into, PARKED),
+			JSON.stringify({
+				session: PARKED,
+				quest: QUEST,
+				cwd: "~",
+				trees: [],
+				at: "2026-12-17T09:00:00.000Z",
+			}),
+		);
+
+		const whole = await packParked(packing);
+
+		expect(whole, "it was packed, not passed over").toBe(true);
+		expect(
+			parkOf(into),
+			"and the done file there is this park's",
+		).toMatchObject({ parkedAt: PARKED_AT });
+	});
+
+	it("goes over a done file of an earlier park of its own", async () => {
+		const { packing, into } = await parkedHome();
+		const earlier = marker(packing.marker?.sessionFile ?? "", "/work");
+		await packParked({
+			...packing,
+			marker: { ...earlier, parkedAt: "2026-12-18T09:00:00.000Z" },
+		});
+
+		const whole = await packParked(packing);
+
+		expect(whole, "it was packed again").toBe(true);
+		expect(parkOf(into), "under this park's moment").toMatchObject({
+			parkedAt: PARKED_AT,
+		});
+	});
+
+	it("goes over a file of its done file's name that reads as none", async () => {
+		const { packing, into } = await parkedHome();
+		mkdirSync(into, { recursive: true });
+		writeFileSync(doneFileOf(into, PARKED), '{"session":');
+
+		const whole = await packParked(packing);
+
+		expect(whole, "it was packed").toBe(true);
+		expect(
+			written(doneFileOf(into, PARKED)).landsParked,
+			"and its own done file stands there",
+		).toBe(true);
 	});
 });
 
@@ -236,43 +365,10 @@ describe("a session that can't be packed where it lies", () => {
 		const whole = await packParked(packing);
 
 		expect(whole, "nothing was packed").toBe(false);
-		expect(whyFailed(said), "and it says why").toMatch(/isn't parked here/u);
+		expect(failures(said), "and it says why, once").toEqual([
+			expect.stringMatching(/isn't parked here/u),
+		]);
 		expect(held(into), "the handover holds nothing").toEqual([]);
-	});
-
-	it("is refused, with nothing written, where it doesn't rest: a pi runs it, or it is no session of the hypha's", async () => {
-		const home = await parkedHome();
-		const awake = questHere({
-			...home.packing.here,
-			resting: home.packing.here.resting.filter((one) => one.id !== PARKED),
-		});
-
-		const whole = await packParked({ ...home.packing, here: awake });
-
-		expect(whole, "nothing was packed").toBe(false);
-		expect(whyFailed(home.said), "and it says why").toMatch(
-			/doesn't rest here/u,
-		);
-		expect(held(home.into), "the handover holds nothing").toEqual([]);
-	});
-
-	it("is refused, with nothing written, where its hypha's scratch holds more than one archive carries", async () => {
-		const home = await parkedHome();
-		const scratch = join(home.into, "..", "..");
-		mkdirSync(scratch, { recursive: true });
-		// Sixty-five mebibytes of nothing: past what one archive takes of a file.
-		writeFileSync(join(scratch, "heavy.bin"), "");
-		truncateSync(join(scratch, "heavy.bin"), 65 * 1024 * 1024);
-
-		const whole = await packParked(home.packing);
-
-		expect(whole, "nothing was packed").toBe(false);
-		expect(home.said.length, "one line of why").toBe(1);
-		expect(
-			JSON.stringify(home.said[0]),
-			"naming what would have stayed behind",
-		).toContain("heavy.bin");
-		expect(held(home.into), "and nothing lies in the handover").toEqual([]);
 	});
 
 	it("is refused where its marker is another session's", async () => {
@@ -285,7 +381,95 @@ describe("a session that can't be packed where it lies", () => {
 		expect(held(home.into), "the handover holds nothing").toEqual([]);
 	});
 
-	it("takes its park's files back where its carry doesn't go", async () => {
+	it("is refused where its marker says no moment it parked, which no retiring could tell from a later park", async () => {
+		const home = await parkedHome();
+		const { parkedAt: _none, ...undated } = marker("/store/x.jsonl", "/work");
+
+		const whole = await packParked({
+			...home.packing,
+			marker: undated as Parked,
+		});
+
+		expect(whole, "nothing was packed").toBe(false);
+		expect(failures(home.said), "and it says why").toEqual([
+			expect.stringMatching(/says no moment it parked/u),
+		]);
+		expect(held(home.into), "the handover holds nothing").toEqual([]);
+	});
+
+	it("is refused, with nothing written, where it doesn't rest: a host keeps it, or it is no session of the hypha's", async () => {
+		const home = await parkedHome();
+		const awake = questHere({
+			...home.packing.here,
+			resting: home.packing.here.resting.filter((one) => one.id !== PARKED),
+		});
+
+		const whole = await packParked({ ...home.packing, here: awake });
+
+		expect(whole, "nothing was packed").toBe(false);
+		expect(failures(home.said), "and it says why").toEqual([
+			expect.stringMatching(/doesn't rest here/u),
+		]);
+		expect(held(home.into), "the handover holds nothing").toEqual([]);
+	});
+
+	it("is refused, with nothing written, where its hypha's scratch holds more than one archive carries", async () => {
+		const home = await parkedHome();
+		mkdirSync(home.scratch, { recursive: true });
+		// Sixty-five mebibytes of nothing: past what one archive takes of a file.
+		writeFileSync(join(home.scratch, "heavy.bin"), "");
+		truncateSync(join(home.scratch, "heavy.bin"), 65 * 1024 * 1024);
+
+		const whole = await packParked(home.packing);
+
+		expect(whole, "nothing was packed").toBe(false);
+		expect(failures(home.said), "one line, naming what would stay").toEqual([
+			expect.stringContaining("heavy.bin"),
+		]);
+		expect(held(home.into), "and nothing lies in the handover").toEqual([]);
+	});
+
+	it("is refused, with nothing written, while a neighbour sends the warm of its cache carry", async () => {
+		const home = await parkedHome();
+		mkdirSync(home.from.claims, { recursive: true });
+		const claim = join(
+			home.from.claims,
+			`${PARKED}.json.gz.${NOW - 600_000}._`,
+		);
+		writeFileSync(claim, "");
+		utimesSync(claim, (NOW - 5_000) / 1000, (NOW - 5_000) / 1000);
+
+		const whole = await packParked(home.packing);
+
+		expect(whole, "the session stays").toBe(false);
+		expect(failures(home.said), "one line of why").toEqual([
+			expect.stringMatching(/a neighbour is sending the warm/u),
+		]);
+		expect(held(home.into), "the handover holds nothing").toEqual([]);
+		expect(held(stagingOf(home.into)), "and nothing is left staged").toEqual(
+			[],
+		);
+	});
+
+	it("goes whole or not at all: one tree refused and nothing of it is placed", async () => {
+		const home = await parkedHome();
+		const loose = folder(made, "no-checkout");
+		const here = questHere({
+			...home.packing.here,
+			held: [...home.packing.here.held, { path: loose, sessions: [PARKED] }],
+		});
+
+		const whole = await packParked({ ...home.packing, here });
+
+		expect(whole, "the session stays").toBe(false);
+		expect(failures(home.said).length, "one line of why").toBe(1);
+		expect(
+			held(home.into),
+			"no done file, no log, no bundle and nothing of its park",
+		).toEqual([]);
+	});
+
+	it("leaves nothing of its park in the handover where its carry doesn't go", async () => {
 		const home = await parkedHome();
 		const doubted = questHere({
 			...home.packing.here,
@@ -295,9 +479,32 @@ describe("a session that can't be packed where it lies", () => {
 		const whole = await packParked({ ...home.packing, here: doubted });
 
 		expect(whole, "the session stayed").toBe(false);
+		expect(held(home.into), "the handover holds nothing").toEqual([]);
+	});
+});
+
+describe("a pack asked for its hypha's work from in a fence", () => {
+	it("isn't whole where it can't ask whether a pi runs another session of the hypha, and says which", async () => {
+		const home = await parkedHome({ hypha: true, unseen: ["01a19111-far"] });
+
+		const whole = await packParked(home.packing);
+
+		expect(whole, "the hypha's rest is left for its own carry").toBe(false);
+		expect(failures(home.said), "one line, naming the session").toEqual([
+			expect.stringMatching(/session 01a19111-far of this hypha stays here/u),
+		]);
 		expect(
-			held(home.into).filter((name) => name.startsWith(PARKED)),
-			"and nothing of its park is left in the handover",
-		).toEqual([]);
+			written(doneFileOf(home.into, PARKED)).landsParked,
+			"the session named still went",
+		).toBe(true);
+	});
+
+	it("is whole without the hypha's work, whatever else it couldn't ask after", async () => {
+		const home = await parkedHome({ hypha: false, unseen: ["01a19111-far"] });
+
+		const whole = await packParked(home.packing);
+
+		expect(whole, "nothing of the hypha's rest was asked of it").toBe(true);
+		expect(failures(home.said), "and it says nothing failed").toEqual([]);
 	});
 });
