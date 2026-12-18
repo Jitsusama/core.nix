@@ -139,6 +139,39 @@ describe("what a done file says of a park", () => {
 			"2026-12-18T17:30:00.000Z",
 		);
 	});
+
+	// A start at that instant is told it was its timed wake only by a
+	// will on the machine it starts on, which holds these two as well.
+	it("names the rest of that will, so the landing can keep it whole", () => {
+		const { from, into } = machine();
+		keepWill(from.flow, {
+			session: SESSION,
+			cell: "ALONG1",
+			since: NOW - 1000,
+			wakes_at: "2026-12-18T17:30:00.000Z",
+		});
+
+		const along = parkedAlong(marker(), from, into);
+
+		expect(
+			along.said.parked,
+			"the cell it signs with and its last flow",
+		).toMatchObject({
+			willCell: "ALONG1",
+			willSince: NOW - 1000,
+		});
+	});
+
+	it("names nothing of a will where the session keeps none", () => {
+		const { from, into } = machine();
+
+		const { parked } = parkedAlong(marker(), from, into).said;
+
+		expect(
+			[parked.wakesAt, parked.willCell, parked.willSince],
+			"no timed wake, and nothing of one",
+		).toEqual([undefined, undefined, undefined]);
+	});
 });
 
 describe("a parked session's cache carry", () => {
