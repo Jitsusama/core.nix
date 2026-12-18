@@ -34,6 +34,7 @@ vi.mock("node:fs", async (original) => {
 	return {
 		...fs,
 		copyFileSync: vi.fn(fs.copyFileSync),
+		statSync: vi.fn(fs.statSync),
 		utimesSync: vi.fn(fs.utimesSync),
 	};
 });
@@ -127,6 +128,29 @@ describe("the copy of its index a carry adds to", () => {
 		},
 	);
 
+	it("keeps whole seconds where the tree and its index are on different disks", async () => {
+		const { tree, into } = await treeAndFolder();
+		const index = join(tree, ".git", "index");
+		const second = 1_700_000_000;
+		utimesSync(index, second + 0.5, second + 0.5);
+		const source = statSync(index, { bigint: true });
+		// A linked tree can keep only whole seconds even where the disk
+		// with its index keeps nanoseconds.
+		source.dev += 1n;
+		const watching = answering((args) => {
+			if (args.includes("--git-path")) {
+				vi.mocked(statSync).mockReturnValueOnce(source);
+			}
+			return undefined;
+		});
+		const times = vi.mocked(utimesSync).mockClear();
+
+		expect(await patchChanges(watching, tree, into, "app")).toEqual({
+			kind: "clean",
+		});
+		expect(times).toHaveBeenLastCalledWith(expect.any(String), second, second);
+	});
+
 	it("still takes the tree when the fractional stamp rounds up", async () => {
 		const { tree, into } = await treeAndFolder();
 		const index = join(tree, ".git", "index");
@@ -134,25 +158,36 @@ describe("the copy of its index a carry adds to", () => {
 		utimesSync(index, second + 0.25, second + 0.25);
 		const { utimesSync: stamp } =
 			await vi.importActual<typeof import("node:fs")>("node:fs");
-		vi.mocked(utimesSync).mockImplementationOnce((path) => {
-			stamp(path, second + 0.250001, second + 0.250001);
+		const times = vi.mocked(utimesSync).mockClear();
+		times.mockImplementationOnce((path) => {
+			stamp(path, second + 0.5, second + 0.5);
+			expect(statSync(path).mtimeMs).toBeGreaterThan(statSync(index).mtimeMs);
 		});
 
 		expect(await patchChanges(exec, tree, into, "app")).toEqual({
 			kind: "clean",
 		});
+		expect(times).toHaveBeenCalledTimes(2);
+		expect(times).toHaveBeenLastCalledWith(expect.any(String), second, second);
 	});
 
-	// Node treats a negative number given to utimes as now, unlike a Date.
-	it("refuses a copy stamped later than the original", async () => {
+	it("refuses a copy stamped later than the original twice", async () => {
 		const { tree, into } = await treeAndFolder();
-		const beforeEpoch = new Date(-1000);
-		utimesSync(join(tree, ".git", "index"), beforeEpoch, beforeEpoch);
+		const second = 1_700_000_000;
+		utimesSync(join(tree, ".git", "index"), second, second);
+		const { utimesSync: stamp } =
+			await vi.importActual<typeof import("node:fs")>("node:fs");
+		const late = (path: Parameters<typeof stamp>[0]) =>
+			stamp(path, second + 1, second + 1);
+		vi.mocked(utimesSync)
+			.mockImplementationOnce(late)
+			.mockImplementationOnce(late);
 
 		expect(await patchChanges(exec, tree, into, "app")).toEqual({
 			kind: "refused",
 			reason:
-				"the copy of its index is newer than the original even after rounding down",
+				"the copy of its index couldn't be given the index's own time, " +
+				"nor the whole second below it: the copy still reads newer than the original",
 		});
 	});
 
@@ -197,7 +232,16 @@ describe("the copy of its index a carry adds to", () => {
 		writeFileSync(file, "bbbb\n");
 		utimesSync(file, edited, edited);
 
-		const patched = await patchChanges(exec, tree, into, "app");
+		// A git that compares whole seconds would find the edit even
+		// without the settings needed on a worker comparing nanoseconds.
+		const watching = answering((args) => {
+			if (args.includes("--really-refresh") || args.includes("add")) {
+				expect(args).toContain("core.checkStat=default");
+				expect(args).toContain("core.trustctime=true");
+			}
+			return undefined;
+		});
+		const patched = await patchChanges(watching, tree, into, "app");
 
 		expect(patched).toEqual({ kind: "patched", patch: "app.patch" });
 		expect(readFileSync(join(into, "app.patch"), "utf8")).toMatch(/^\+bbbb$/mu);

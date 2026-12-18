@@ -312,10 +312,13 @@ async function copyIndex(
 	if (said.code !== 0) return refused("copy its index", said.stderr);
 	const from = resolve(treePath, said.stdout.trim());
 	let written: bigint;
+	let device: bigint;
 	try {
 		// Before the copy: an index written between the two is then read
 		// as older than it is, which only has git read more files.
-		written = statSync(from, { bigint: true }).mtimeNs;
+		const source = statSync(from, { bigint: true });
+		written = source.mtimeNs;
+		device = source.dev;
 	} catch (error) {
 		// Only a missing source lets git start from an empty index.
 		if (isGone(error)) return undefined;
@@ -329,14 +332,18 @@ async function copyIndex(
 		const micros = written / 1_000n;
 		const whole = Math.floor(Number(micros) / 1_000_000);
 		const fraction = Math.max(whole, Number(micros - 1n) / 1_000_000);
-		for (const seconds of [fraction, whole]) {
+		// A linked tree can be on a disk with coarser times than the
+		// index. Keep reading that whole second on such a tree.
+		const same = device === statSync(treePath, { bigint: true }).dev;
+		for (const seconds of same ? [fraction, whole] : [whole]) {
 			utimesSync(to, seconds, seconds);
 			if (statSync(to, { bigint: true }).mtimeNs <= written) return undefined;
 		}
 		return {
 			kind: "refused",
 			reason:
-				"the copy of its index is newer than the original even after rounding down",
+				"the copy of its index couldn't be given the index's own time, " +
+				"nor the whole second below it: the copy still reads newer than the original",
 		};
 	} catch (error) {
 		return refused("copy its index", messageOf(error));
