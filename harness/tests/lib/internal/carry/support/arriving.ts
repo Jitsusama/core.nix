@@ -145,6 +145,7 @@ export function arrivals(made: string[]) {
 			| "scratch"
 			| "parts"
 			| "gzipped"
+			| "ahead"
 			| "rolls"
 		> & { readonly into?: string } = {},
 		shaped: (tree: string) => Promise<void> = async () => {},

@@ -24,7 +24,6 @@ import {
 	sentAfter,
 	sentRead,
 	sentWritten,
-	wholeOf,
 	worthAhead,
 } from "../../../../lib/internal/carry/scratch-ahead.ts";
 
@@ -364,34 +363,6 @@ describe("what is kept of the passes sent", () => {
 		const text = sentWritten(first({ "a.md": found(3) }));
 
 		expect(sentRead(text, "tern")).toBeUndefined();
-	});
-});
-
-describe("the sum a scratch is counted by", () => {
-	it("is the same in whatever order its files come", () => {
-		const one = wholeOf([
-			["a.md", 3],
-			["labs/b.bin", 9],
-		]);
-		const other = wholeOf([
-			["labs/b.bin", 9],
-			["a.md", 3],
-		]);
-
-		expect(one).toEqual(other);
-		expect(one).toMatchObject({ files: 2, bytes: 12 });
-		expect(one.sha256).toMatch(/^[0-9a-f]{64}$/);
-	});
-
-	it("is another where a file is another size, or lies elsewhere", () => {
-		const sum = (path: string, size: number) => wholeOf([[path, size]]).sha256;
-
-		expect(sum("a.md", 3)).not.toBe(sum("a.md", 4));
-		expect(sum("a.md", 3)).not.toBe(sum("b.md", 3));
-	});
-
-	it("tells a path that ends in digits from a longer size", () => {
-		expect(wholeOf([["a1", 2]]).sha256).not.toBe(wholeOf([["a", 12]]).sha256);
 	});
 });
 

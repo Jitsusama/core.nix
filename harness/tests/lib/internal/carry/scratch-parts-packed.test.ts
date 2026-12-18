@@ -335,3 +335,26 @@ describe("whether a carry may pack its scratch in parts", () => {
 		}
 	});
 });
+
+describe("whether a carry may bring only what changed since a pass ahead", () => {
+	/** A landing whose arrival places a scratch sent ahead. */
+	const places = '{"takes":1,"scratchAhead":true}';
+
+	it("is yes only where its node numbers the pass that stands and the landing says it places one", () => {
+		expect(laysFor({ to: "tern", ahead: 2, takes: places }, MACHINE)).toEqual({
+			ahead: { from: MACHINE, to: "tern", pass: 2 },
+		});
+	});
+
+	it("is no where either word is missing, or the landing's is none it reads", () => {
+		for (const going of [
+			{ to: "tern", takes: places },
+			{ to: "tern", ahead: 2 },
+			{ to: "tern", ahead: 2, takes: '{"takes":1,"scratchParts":true}' },
+			{ to: "tern", ahead: 2, takes: "unsaid" },
+			{ to: "tern", bulk: true as const, takes: places },
+		]) {
+			expect(laysFor(going, MACHINE), JSON.stringify(going)).toEqual({});
+		}
+	});
+});
