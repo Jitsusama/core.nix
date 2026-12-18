@@ -11,10 +11,11 @@ a running shell by the path of its configuration as it was named, never by where
 so the ask names the folder this shell was started from as the one its configurations are in;
 an account's shell is started as its default configuration, which its home alone names. With no
 locale Quickshell warns of one on its standard output, where the answer is read. Asked so, the
-shell must answer shown and nothing else, draw the sign (modules/quickshell/CopySignLine.qml), begin its four
-seconds at the frame niri shows of it rather than the one Qt hands over, and take it away by
-those four seconds and not by its cap. How long that is, is Moment's own timer, which Qt's engine
-holds (modules/quickshell/tests/meter-moment.qml), so no time is judged here; what the shell does
+shell must answer shown and nothing else, draw the sign
+(modules/quickshell/CopySignLine.qml), begin its four seconds at the frame niri shows of it
+rather than the one Qt hands over, and take it away by those four seconds and not by its cap.
+How long that is, is Moment's own timer, which Qt's engine holds
+(modules/quickshell/tests/meter-moment.qml), so no time is judged here; what the shell does
 with each ask, and what drops one, is held offscreen (modules/quickshell/tests/copy-sign.qml).
 """
 
