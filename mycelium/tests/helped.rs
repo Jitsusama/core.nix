@@ -527,6 +527,26 @@ fn a_command_s_help_reads_the_same_by_its_word_and_a_wrong_line_is_still_refused
     assert_eq!(beside.stderr, plain.stderr, "said as it is without the ask");
 }
 
+// `sessions`, `messages` and `health` are each drawn for a person at a
+// terminal, and each one's help said of `-o` that JSON is what the
+// command prints unasked, two lines from where `sessions` says it
+// draws a table. What the option says is what it does, wherever the
+// command is read, and nothing of what the command prints without it.
+#[test]
+fn the_output_option_of_a_read_drawn_at_a_terminal_says_only_what_it_does() {
+    for name in ["sessions", "messages", "health"] {
+        let help = folded(&piped(&[name, "--help"]));
+        assert!(
+            help.contains("-o, --output <FORMAT> How to print it: JSON lines, whoever reads it"),
+            "{name} says what `-o` does: {help}"
+        );
+        assert!(
+            !help.contains("unasked"),
+            "{name} says of nothing that it is printed unasked: {help}"
+        );
+    }
+}
+
 // The root's headings hold every command: one that stood under none
 // would be set under a heading that says nothing of it, so whoever
 // adds a command names its heading.
