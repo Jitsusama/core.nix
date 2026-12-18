@@ -19,6 +19,9 @@ if TYPE_CHECKING:
 
     import pytest
 
+# The longest folder the tool lays a run under, as its LONGEST_RUNTIME_BASE says.
+LONGEST = 40
+
 # A script the driver runs top to bottom, as VM tests were written before
 # pytest, which has no tests to pick.
 SCRIPT = 'start_all()\nwith subtest("the bar shows"):\n    machine.succeed("true")\n'
@@ -37,8 +40,8 @@ else:
 
 # A stand-in for a check's driver: it notes the script it was handed, the
 # options pytest would read, which go with the run's folder, the runtime
-# folder it was given, whether it was handed that folder's lock open, and
-# how it was run. Asked for a listing, it lists two
+# folder it was given, whether it was handed that folder open, as the lock
+# on it is held, and how it was run. Asked for a listing, it lists two
 # tests as pytest's quiet listing does, past a warning and a byte no text
 # reads, or as -v lists them when told; and it fails as told.
 DRIVER = """
@@ -65,7 +68,7 @@ with open(os.environ["STAND_IN_RAN"], "w") as ran:
         "interactive": "--interactive" in sys.argv,
         "keeps": "--keep-machine-state" in sys.argv,
         "runtime": os.environ.get("XDG_RUNTIME_DIR"),
-        "holds": opened(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "lock")),
+        "holds": opened(os.environ.get("XDG_RUNTIME_DIR", "")),
     }, ran)
 if "--collect-only" in os.environ.get("PYTEST_ADDOPTS", ""):
     if os.environ.get("STAND_IN_LISTS_VERBOSE"):
@@ -160,6 +163,10 @@ class Tool(Protocol):
         """What a run asked for wrongly is refused with."""
 
     @property
+    def HELD(self) -> int:  # noqa: N802 the module's constant, read through the protocol
+        """What a run whose kept machines another run holds ends with."""
+
+    @property
     def NOWHERE(self) -> int:  # noqa: N802 the module's constant, read through the protocol
         """What a run with no folder on a disk to run in ends with."""
 
@@ -198,6 +205,14 @@ class StandIn:
         self.state = short / "c" / "run-subtests"
         self.elsewhere = short / "v"
         self.elsewhere.mkdir()
+        # What was asked how much room it has, in turn, and a disk's own answer.
+        self.measured: list[Path] = []
+        self.usage = shutil.disk_usage(folder)
+        under = self.elsewhere / f"run-subtests-{os.getuid()}"
+        longest = max(self.state, under, key=lambda folder: len(str(folder)))
+        if len(str(longest)) > LONGEST:
+            msg = f"{longest} is too long for the tool to lay a run under; shorten TMPDIR"
+            raise AssertionError(msg)
         monkeypatch.setattr(tool, "ELSEWHERE", self.elsewhere)
         monkeypatch.setattr(tool, "MOUNTS", folder / "mountinfo")
         self.mounted({})
@@ -227,17 +242,22 @@ class StandIn:
     def mounted(self, kinds: Mapping[Path, str]) -> None:
         """Have the mounts say / is a disk's, and each folder given a filesystem of that kind."""
         lines = ["22 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw"]
-        lines += [
-            f"{at} 22 0:{at} / {os.path.realpath(point)} rw,nosuid shared:{at} - {kind} {kind} rw"
-            for at, (point, kind) in enumerate(kinds.items(), start=40)
-        ]
+        for at, (point, kind) in enumerate(kinds.items(), start=40):
+            # As Linux writes a space in a mount point.
+            where = os.path.realpath(point).replace(" ", "\\040")
+            lines.append(f"{at} 22 0:{at} / {where} rw,nosuid shared:{at} - {kind} {kind} rw")
         (self.folder / "mountinfo").write_text("".join(f"{line}\n" for line in lines))
 
     def free(self, gigabytes: float) -> None:
-        """Have every disk say it has that much free."""
+        """Have every disk say it has that much free, noting each folder asked of."""
         free = int(gigabytes * 2**30)
-        usage = shutil.disk_usage(self.folder)._replace(free=free)
-        self.monkeypatch.setattr(shutil, "disk_usage", lambda _folder: usage)
+        usage = self.usage._replace(free=free)
+
+        def asked(folder: Path) -> object:
+            self.measured.append(folder)
+            return usage
+
+        self.monkeypatch.setattr(shutil, "disk_usage", asked)
 
     def ran(self) -> dict[str, object] | None:
         """Give how the driver was run, or None if it wasn't."""

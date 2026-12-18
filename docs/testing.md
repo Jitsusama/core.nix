@@ -749,11 +749,12 @@ memory, and a machine's disks are 3 to 10 GB each. Where the cache folder
 is too long or itself memory it is `/var/tmp/run-subtests-<uid>`, and
 where that is memory too nothing runs (exit 73). A run that begins there
 removes each folder a run left that ended without removing its own, as one
-killed does, told by a lock no live run holds; says what each check's
+killed does, told by a lock on the folder that no live run or driver
+holds, on this machine alone; says what each check's
 machines kept with `-K` take and when they were last written, and removes
 those nothing has written for seven days (each in `vm.` and a digest of
 the check's name, so it is as short as a run's, with the name in its file
-`check`); and boots
+`check`, and held by one run at a time: a second exits 69); and boots
 no machine with under 30 GB free on that disk (exit 75), though it still
 lists. Inside a build, as `--there` makes, the folder is the build's own.
 The pictures land in the

@@ -43,6 +43,6 @@ def a_stand_in(tool: Tool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
     """Give a check's driver and nix, as stand-ins, for one test."""
     # mkdtemp makes a new folder only its owner can enter, so /tmp is safe.
     within = None if len(tempfile.gettempdir()) <= SHORT else "/tmp"  # noqa: S108
-    short = Path(tempfile.mkdtemp(prefix="rt.", dir=within))
+    short = Path(tempfile.mkdtemp(prefix="r", dir=within))
     yield StandIn(tmp_path, short, tool, monkeypatch)
     shutil.rmtree(short)
