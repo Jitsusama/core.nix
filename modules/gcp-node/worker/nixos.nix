@@ -47,8 +47,10 @@ let
       treeCut,
       treeOwn,
       # The program that cuts a session's trees where it would land,
-      # run beside the node's pass that lays its scratch ahead, or
-      # none where this level cuts none ahead.
+      # run before the node's pass that lays its scratch ahead, which
+      # waits for it, or none where this level cuts none ahead. Only
+      # a level that starts sessions may name one: the beside
+      # launcher and a level whose pi runs as any command never run it.
       treeAhead ? "",
       # What starts a session as worker and the level it is asked, or
       # neither where this level's pi runs as any command.
@@ -61,6 +63,10 @@ let
     # Kept in Nix because each line but the last sets a store path or
     # word the launcher reads, and the launcher itself is
     # run-as-worker.sh.
+    assert lib.assertMsg (treeAhead == "" || (session != "" && !besideOnly)) ''
+      gcp-node's launcher ${name} names a treeAhead program it never
+      runs: only a level that starts sessions cuts trees ahead.
+    '';
     pkgs.writeShellScript "run-as-worker-${name}" ''
       sudo=/run/wrappers/bin/sudo
       level=${lib.escapeShellArg level}
@@ -81,6 +87,7 @@ let
       cgroups=/sys/fs/cgroup
       runtimes=/run/user
       sleep=${pkgs.coreutils}/bin/sleep
+      timeout=${pkgs.coreutils}/bin/timeout
       say=${pkgs.util-linux}/bin/logger
       mycelium=${lib.getExe cfg.asTaken}
       ${builtins.readFile ./run-as-worker.sh}
@@ -137,7 +144,8 @@ in
         `treeAhead` program too, which its launcher runs as worker
         through `cut`, before the node's pass that lays a session's
         scratch ahead, with that pass's hypha, session and machine
-        and, where the landing was dropped, the word `dropped`.
+        and, where the landing was dropped, the word `dropped`. The
+        pass waits for it, and it is ended 150 seconds in.
 
         The machine's repository lays the sudo rules a launcher runs
         by, each for the node's account and with no password: as
@@ -149,7 +157,13 @@ in
         the words of the start as its asker gave them, so it reads
         each as an asker's and trusts none as the launcher's own. The
         `treeAhead` program's three names are an asker's too, since
-        any run with the pass's words reaches it.
+        any run with the pass's words reaches it: a fenced session
+        can start it for any names, as often as it likes and twice
+        at once, and it may be killed part-way. So it reads each name
+        as a claim, bounds what it leaves on the disk, holds against
+        another of itself and leaves nothing running once it ends.
+        It is started in `/` with no input, and what it says goes to
+        the journal.
       '';
     };
     entered = lib.mkOption {

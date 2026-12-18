@@ -86,9 +86,11 @@ onLinux {
   # more, then run-as-worker.sh whole, which reads no word it wasn't
   # given: a level that starts no session names none, one that does
   # names its program and level, one that cuts trees ahead names the
-  # program it cuts by, and the beside launcher alone says it is one. A word given with a space or a quote in it is laid as one
-  # word, and a trees' folder not spelt as the kernel would name it is
-  # refused as the machine is built. And each level's opening asks
+  # program it cuts by, and the beside launcher alone says it is one.
+  # A word given with a space or a quote in it is laid as one word, a
+  # trees' folder not spelt as the kernel would name it is refused as
+  # the machine is built, and so is a program to cut trees ahead
+  # given to a launcher that would never run it. And each level's opening asks
   # where it is by coreutils' own pwd.
   a-made-machines-launcher-says-what-its-level-was-given =
     let
@@ -137,6 +139,7 @@ onLinux {
             "cgroups=/sys/fs/cgroup"
             "runtimes=/run/user"
             "sleep=${plain "${pkgs.coreutils}"}/bin/sleep"
+            "timeout=${plain "${pkgs.coreutils}"}/bin/timeout"
             "say=${plain "${pkgs.util-linux}"}/bin/logger"
             "mycelium=${plain (lib.getExe shared.asTaken)}"
           ]
@@ -162,6 +165,13 @@ onLinux {
         && says starts "session=/made/session"
         && says starts "sessionLevel=strict"
         && says beside "besideOnly=1"
+        && lib.all (given: !(builtins.tryEval (laid given)).success) [
+          { treeAhead = "/made/tree-ahead"; }
+          {
+            treeAhead = "/made/tree-ahead";
+            besideOnly = true;
+          }
+        ]
         && lib.hasPrefix "pwd=${plain "${pkgs.coreutils}"}/bin/pwd\n" (plain worker.entered)
         && lib.hasInfix (builtins.readFile ./worker-enters.sh) worker.entered
       );
