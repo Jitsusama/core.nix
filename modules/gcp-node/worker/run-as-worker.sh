@@ -79,13 +79,16 @@
 # ends. It is taken only as exactly those nine words, behind a hold's
 # shell or not, the script mycelium's own letter for letter: a word
 # more or fewer, or a script any letter off, is no parked arrival and
-# goes where it went, so no other work comes in behind one. They are
-# read where an arrival's are but behind no sprout's guard, a check
-# never dropped unrun for one: a parked arrival needs none, so behind
-# a guard the nine words are a plain run and the guard runs. A machine
+# goes where it went, so no other work comes in behind one. A machine
 # that doesn't say so runs the nine words as any command, as every
 # machine did, and the beside launcher refuses one as it refuses an
 # arrival.
+#
+# Either arrival behind a sprout's guard, `sh -c GUARD sprout`, held
+# or not, is refused with 64 and one line, and nothing starts, on
+# every machine (VTE40Q 638ffbfe). mycelium never makes that shape:
+# taken as an arrival, the guard's check would be dropped unrun, and
+# no sender means it as a plain run either.
 #
 # The node's pass that lays a session's scratch ahead, where it would
 # land before any carry is ordered, comes as the login shell's six
@@ -507,20 +510,30 @@ if [[ -n "${session-}" ]] || ((beside)); then
     carried=("${@:command}")
     # shellcheck disable=SC2016 # mycelium's script, read as it's written.
     arrives='pi-carry arrive "$1" --from "$2" --session "$3"'
+    # mycelium's script for a parked arrival, whole: its SCRIPT, in
+    # src/carry/arrival/parked.rs.
+    parks="exec pi-carry arrive \"\$1\" --from \"\$2\" --session \"\$3\""
+    parks+=" --by=\"\$4\" --why=\"\$5\" --parked"
+    arriving=0
     if ((${#carried[@]} == 8 || ${#carried[@]} == 10)) &&
       [[ "${carried[1]}" == -c && "${carried[3]}" == pi-carry && "${carried[2]}" == "${arrives}"* ]]; then
+      arriving=1
+    elif ((${#carried[@]} == 9)) && [[ "${carried[1]}" == -c && "${carried[2]}" == "${parks}" ]] &&
+      [[ "${carried[3]}" == pi-carry ]]; then
+      arriving=2
+    fi
+    if ((arriving && guardedSprout)); then
+      echo "run-as-worker: mycelium starts no arrival behind a sprout's guard," \
+        "so nothing was started" >&2
+      exit 64
+    fi
+    if ((arriving == 1)); then
       arrival=(--arrive "${carried[4]}" "${carried[5]}" "${carried[6]}")
       ((${#carried[@]} == 8)) || arrival+=("--by=${carried[8]}" "--why=${carried[9]}")
       besideRefuses
       alongside "${sudo:?}" -n -u root -- "${session}" "${sessionLevel:?}" "${arrival[@]}" -- "${carried[7]}"
     fi
-    # mycelium's script for a parked arrival, whole: its SCRIPT, in
-    # src/carry/arrival/parked.rs.
-    parks="exec pi-carry arrive \"\$1\" --from \"\$2\" --session \"\$3\""
-    parks+=" --by=\"\$4\" --why=\"\$5\" --parked"
-    if [[ "${landsParked:?}" == 1 ]] && ((guardedSprout == 0 && ${#carried[@]} == 9)) &&
-      [[ "${carried[1]}" == -c && "${carried[2]}" == "${parks}" ]] &&
-      [[ "${carried[3]}" == pi-carry ]]; then
+    if [[ "${landsParked:?}" == 1 ]] && ((arriving == 2)); then
       besideRefuses
       alongside "${sudo:?}" -n -u root -- "${session}" "${sessionLevel:?}" --arrive \
         "${carried[4]}" "${carried[5]}" "${carried[6]}" "--by=${carried[7]}" "--why=${carried[8]}" \
