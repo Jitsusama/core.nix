@@ -135,10 +135,24 @@ impl Bound {
         began: Instant,
         past: Duration,
     ) -> Result<T, RecvTimeoutError> {
-        let mut left = self.left(began.elapsed(), past).unwrap_or_default();
+        let waited = |left| told.recv_timeout(left);
+        self.heard_by(waited, || began.elapsed(), past)
+    }
+
+    /// What [`Self::heard`] hears, by whatever waits and whatever
+    /// clock: `waited` is given how long is left `past` the bound
+    /// as it stands `spent` since it began to count, and again each
+    /// time that runs out with more left.
+    pub(super) fn heard_by<T>(
+        &self,
+        mut waited: impl FnMut(Duration) -> Result<T, RecvTimeoutError>,
+        spent: impl Fn() -> Duration,
+        past: Duration,
+    ) -> Result<T, RecvTimeoutError> {
+        let mut left = self.left(spent(), past).unwrap_or_default();
         loop {
-            match told.recv_timeout(left) {
-                Err(RecvTimeoutError::Timeout) => match self.left(began.elapsed(), past) {
+            match waited(left) {
+                Err(RecvTimeoutError::Timeout) => match self.left(spent(), past) {
                     Some(more) => left = more,
                     None => return Err(RecvTimeoutError::Timeout),
                 },
