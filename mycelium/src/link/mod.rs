@@ -7746,6 +7746,7 @@ mod tests {
     mod let_go_told;
     pub(super) mod makers;
     mod marks_ahead;
+    mod marks_in_turn;
     mod nobody_attends;
     mod node_away;
     mod node_goes;
@@ -48738,60 +48739,7 @@ mod tests {
         );
     }
 
-    // HBZALA's 9f73a513 and council 000050, 7 December 2026: each
-    // let arrival took a thread that may block for as long as the
-    // gifts were another's, with no bound on how many waited, so a
-    // room that repeated one arrival while a stopped command held
-    // them could fill the threads a node reads documents on. Four
-    // marks are made at once, so 16 let here each had a turn given
-    // back to it.
-    #[tokio::test]
-    async fn an_end_keeps_16_arrivals_of_a_machines_in_hand_and_refuses_the_next() {
-        // The gifts are another's until skiff answers tern's 17th
-        // ask, which it refuses while those before it wait.
-        let held = SessionOwn {
-            gifts_held_until: Some(17),
-            ..SessionOwn::UNSAID
-        };
-        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(1)))];
-        let asked: Vec<Start> = (1..=17)
-            .map(|nth| arrival("tern", "skiff", &format!("s{nth}")))
-            .collect();
-        let keyed = (Proof::Key, false);
-        let (answers, handed, marked) =
-            arrivals_asked_own(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
-        let (let_in, refused) = answers.split_at(16);
-        assert!(
-            let_in.iter().all(Result::is_ok),
-            "each of 16 is let once the gifts are free: {let_in:?}"
-        );
-        assert_eq!(
-            refused,
-            [Err(
-                "skiff starts no arrival for tern: its hypha's handover can't be marked here \
-                 as taken from tern for a carry: 16 arrivals tern asked already wait for \
-                 their marks here, as many as this end keeps in hand, so the arrival of s17 in \
-                 QEST-20261124-SKIFF1 is refused: carry it again once one has ended"
-                    .to_owned()
-            )],
-            "it says how many wait, which this is, and what mends it"
-        );
-        assert!(
-            handed.len() == 16 && marked,
-            "each of the 16 is marked and handed on: {}",
-            handed.len()
-        );
-        let said = crate::lines::said();
-        assert!(
-            said.iter().any(|line| line.starts_with(
-                "carry: refused an arrival tern, a sibling room, asked: its hypha's handover \
-                 can't be marked here as taken from tern for a carry: 16 arrivals tern asked"
-            )),
-            "and the log says so: {said:?}"
-        );
-    }
-
-    // Council 000051, the same day: a turn was given back only by a
+    // Council 000051: a turn was given back only by a
     // task the link's own loop had yet to let run, so a fifth arrival
     // heard in one breath with four was refused whatever held the
     // gifts, and one refused is a session that ended on its room and
