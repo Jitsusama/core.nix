@@ -24,6 +24,7 @@ import { until } from "../../support/until.ts";
 // script it runs changes alone.
 import "../../../scripts/head-lands/lay.sh";
 import { keptGone, landed, pushed, SLOW } from "../support/hgate-run.ts";
+import { refused, refusing } from "../support/refusing-git.ts";
 import {
 	bash,
 	type Ended,
@@ -521,5 +522,46 @@ describe("what a run says as it goes, as the lay prints it", SLOW, () => {
 		// Nor a word of the file the road never laid: the shell said its
 		// own «No such file or directory» of it at every look.
 		expect(ended.err).toBe("");
+	});
+});
+
+describe("a lay under an origin that refuses connections", SLOW, () => {
+	/** The settings of a lay on `on` whose origin refuses `times` reads. */
+	const refuses = (on: Road, times: number) => ({
+		env: {
+			...refusing(on.bin, times),
+			PATH: `${on.bin}:${process.env.PATH ?? ""}`,
+		},
+	});
+
+	it("reads origin again, saying each try, and lays the run", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		// The first three tries at its heads, and the first three at fetching them.
+		const ended = await lay(on, head, refuses(on, 3));
+		expect(refused(on.bin)).toEqual([
+			"ls-remote",
+			"ls-remote",
+			"ls-remote",
+			"fetch",
+			"fetch",
+			"fetch",
+		]);
+		const tries =
+			"head-lands: origin wasn't read, try 1 of 4, and is read again in 0 s\nhead-lands: origin wasn't read, try 2 of 4, and is read again in 0 s\nhead-lands: origin wasn't read, try 3 of 4, and is read again in 0 s\n";
+		expect(ended.err).toBe(tries + tries);
+		expect(laid(on)).toEqual([tagOf(head)]);
+	});
+
+	it("ends 69 as it did, laying nothing, where origin refuses every try", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const ended = await lay(on, head, refuses(on, 99));
+		expect(ended.code).toBe(69);
+		expect(refused(on.bin)).toEqual(new Array(4).fill("ls-remote"));
+		expect(ended.err).toMatch(
+			/try 3 of 4, and is read again in 0 s\nhead-lands: origin, .*, couldn't be read, so nothing was laid\n$/,
+		);
+		expect(laid(on)).toEqual([]);
 	});
 });

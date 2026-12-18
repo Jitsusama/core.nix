@@ -16,7 +16,9 @@ merge-gate.sh judges a change against on a main, with the tools it
 looks for installed (`merge-gate-fixture.ts`), a machine kept
 for the gate run, with its stand-ins (`hgate-run.ts`), a run of
 it told to weigh what git makes of main and a head
-(`merged-run.ts`), and a
+(`merged-run.ts`), an origin that refuses the first connections
+of each kind made to it, as a git for a machine's path
+(`refusing-git.ts`, which lays `refusing-git.sh`), and a
 machine whose list and ref judged-main.sh writes
 (`judged-main.ts`). And the
 cases of pi-machine-ask, which run under each name the program
