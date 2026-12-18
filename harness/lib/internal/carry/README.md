@@ -144,6 +144,16 @@ tree's git run inside the arriving session's fence,
 checkout that are given their commits and files beside one another,
 `catching-up.ts` for how long a tree has to reach origin and the
 commits its bundle left out,
+`trees-ahead.ts` for a session's trees as its ahead file names them
+before any carry is ordered, `trees-ahead-cut.ts` for those trees cut
+where the session will land, on no branch at a commit a remote holds,
+held under the disk's line and written down, `trees-ahead-mark.ts`
+for the mark such a tree bears in git's own folder for it, by which
+its arrival takes it up and a later pass takes it away,
+`trees-ahead-asked.ts` for `pi-carry trees-ahead`, which a machine's
+launcher runs beside the pass that lays a scratch ahead,
+`trees-ahead-kept.ts` for how many trees a machine keeps cut ahead
+over every session, and those no pass has named for a day,
 `twin.ts`, `twin-objects.ts` for the tree
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted
