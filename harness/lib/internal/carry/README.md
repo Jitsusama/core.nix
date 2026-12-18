@@ -43,7 +43,9 @@ of a session at rest, read as text a fenced command could have
 written, its model flags held to the words a node takes for one,
 `parked-warm.ts` for its cache carry and the warms sent
 while it was parked, laid from the handover only as plain files of
-the bytes the done file names, `parked-presence.ts` for the presence
+the bytes the done file names, and a carry only as its own writer
+could have left it, with no header that could carry a credential,
+`parked-presence.ts` for the presence
 its log keeps from the machine it left, said again as this machine's,
 and `parked-node.ts` for the landing's asks of this machine's node,
 the presence on a connection kept open until the process ends, or

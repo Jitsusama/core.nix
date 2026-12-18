@@ -141,9 +141,14 @@ describe("a parked session's cache carry, laid where it lands", () => {
 
 		layWarm({ ...at, session: SESSION, parked: { warm } });
 
-		expect(readWarmingCarry(at.warming, SESSION)?.headers).toEqual({
+		const laid = readWarmingCarry(at.warming, SESSION)?.headers ?? {};
+		expect(laid, "what says how the request is read stays").toMatchObject({
 			"anthropic-beta": "context-1m",
 		});
+		expect(
+			Object.keys(laid).filter((name) => Object.hasOwn(headers, name)),
+			"of those its file held",
+		).toEqual(["anthropic-beta"]);
 	});
 
 	it("lays the warms sent while it was parked in place of what the folder held", () => {

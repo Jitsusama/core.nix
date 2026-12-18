@@ -41,6 +41,7 @@ import { isGone } from "../files/errno.ts";
 import { stateDir } from "../paths.ts";
 import { sayAttended } from "../priority/attended.ts";
 import { isRecord } from "../record.ts";
+import { scrubSecrets } from "../secrets/secrets.ts";
 import { writeWhole, writeWholeOff } from "../write-whole.ts";
 
 const gzipOff = promisify(gzip);
@@ -176,6 +177,30 @@ export function warmingCarryIn(
 		// Bytes that will not read are a carry nobody can use.
 		return null;
 	}
+}
+
+/**
+ * A header whose name says it may carry a credential, never written down;
+ * one whose value is shaped like a credential is left out as well.
+ */
+const CREDENTIAL_HEADER =
+	/authorization|api[-_]?key|cookie|token|secret|password/i;
+
+/**
+ * `headers` with none that could carry a credential, as a carry holds
+ * them: for its writer, and for whoever lays a carry whose file
+ * another could have written (../carry/parked-warm.ts), since every
+ * header a carry holds is sent with each warm of it.
+ */
+export function withoutCredentials(
+	headers: Readonly<Record<string, string | null | undefined>>,
+): Record<string, string | null> {
+	const kept: Record<string, string | null> = {};
+	for (const [name, value] of Object.entries(headers)) {
+		if (value === undefined || CREDENTIAL_HEADER.test(name)) continue;
+		if (scrubSecrets(value ?? "").kinds.length === 0) kept[name] = value;
+	}
+	return kept;
 }
 
 /** A session's carry, left where it is, or nothing when none reads as one. */

@@ -102,6 +102,7 @@ import {
 	takeWarmingCarry,
 	type WarmingCarry,
 	warmingCarryDir,
+	withoutCredentials,
 	writeWarmingCarryOff,
 } from "../../lib/internal/cache/warming-carry.ts";
 import {
@@ -113,7 +114,6 @@ import { isStaleContext } from "../../lib/internal/errors/stale.ts";
 import { sayAttended } from "../../lib/internal/priority/attended.ts";
 import { processGlobal } from "../../lib/internal/process/process-global.ts";
 import { isRecord } from "../../lib/internal/record.ts";
-import { scrubSecrets } from "../../lib/internal/secrets/secrets.ts";
 import { keepingRequests, sweepKeptRequests } from "./kept-request.ts";
 
 /** A warm, with its usage and cost, for the spend ledger to count. */
@@ -509,13 +509,6 @@ function plan(ctx: ExtensionContext, held: HeldRequest | null): Planned {
 }
 
 /**
- * A header whose name says it may carry a credential, never written down;
- * one whose value is shaped like a credential is left out as well.
- */
-const CREDENTIAL_HEADER =
-	/authorization|api[-_]?key|cookie|token|secret|password/i;
-
-/**
  * A copy of a turn's headers for its warms, the person's attended mark
  * taken off (lib/internal/priority/attended.ts): a warm goes out while
  * nobody waits on it, for hours after the turn that set it.
@@ -528,17 +521,11 @@ function unattended(headers: Readonly<ProviderHeaders>): ProviderHeaders {
 
 /** What a restart carries, as written to disk: the model by name alone. */
 function onDisk(sessionId: string, going: Carried): WarmingCarry {
-	const headers = Object.fromEntries(
-		Object.entries(going.held.headers).filter(
-			([name, value]) =>
-				!CREDENTIAL_HEADER.test(name) &&
-				scrubSecrets(value ?? "").kinds.length === 0,
-		),
-	);
 	return {
 		sessionId,
 		payload: going.held.payload,
-		headers,
+		// None that could carry a credential is written down.
+		headers: withoutCredentials(going.held.headers),
 		provider: going.held.model.provider,
 		modelId: going.held.model.id,
 		at: going.held.at,

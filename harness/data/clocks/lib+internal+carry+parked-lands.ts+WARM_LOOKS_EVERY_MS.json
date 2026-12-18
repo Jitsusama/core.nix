@@ -3,5 +3,5 @@
 	"where": "lib/internal/carry/parked-lands.ts",
 	"number": 250,
 	"unit": "ms",
-	"why": "How long between two looks for a file a parked landing waits for. Each look is one stat of a file, so four a second cost nothing, and a file that lands holds the park up a quarter of a second at most."
+	"why": "How long between two looks for a file a parked landing waits for. Each look is a stat of each file the done file names, none of them read until all stand whole, so four a second cost nothing, and a file that lands holds the park up a quarter of a second at most."
 }
