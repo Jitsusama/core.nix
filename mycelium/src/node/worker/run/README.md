@@ -2,11 +2,6 @@
 
 What `../run.rs` keeps apart from itself:
 
-- `awaited.rs`: a run's wait for the link of the worker beside
-  this one it names, where no link reaches it and one is on its
-  way back: let rest, dropped lately, or stood before a node that
-  began lately. It is asked of that machine once its link comes
-  and refused where it doesn't, and of no other machine.
 - `maker.rs`: a run asked of the machine that made this one, which
   is no worker beside it: asked of it as a strictly fenced agent's,
   whatever fence its asker's hold runs in, and refused where no link
@@ -16,8 +11,7 @@ What `../run.rs` keeps apart from itself:
   that made this one, which places it or refuses it in its own
   words, and kept in the record of runs with the machine it was
   asked through. Taken only where this node can name the machine no
-  other way, so never for a worker beside this one that a run here
-  may name.
+  other way.
 - `tests.rs`: a run a room's session asks through the worker socket.
   It is asked only from a hold its room's node says it started looser
   than strict, of a room beside this one alone, for the quest its
@@ -30,8 +24,6 @@ What `../run.rs` keeps apart from itself:
 
 An ask may lay a run in its command's place, or ask of one laid
 before, which `../run.rs` itself reads and asks as it asks a run.
-A stranger's laying says so by the key it rides under, which
-`../run.rs` asks as a stranger's run that is laid.
 
 An ask may name an act in its command's place, which `../run.rs`
 itself reads: asked by the same roads as the act's name, its machine

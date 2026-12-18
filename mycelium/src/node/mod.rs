@@ -2597,7 +2597,8 @@ where
     }
     let (to_dial, mut made) = mpsc::unbounded_channel();
     let sent = redial_standing(&given.book, &given.providers, &store, &to_dial);
-    let (eases, eases_onto) = (given.eases.clone(), given.eases_onto.clone());
+    let eases = given.eases.clone();
+    let eases_onto = given.eases_onto.clone();
     let looking = given.state.join("stops-and-starts");
     let rests = given.rests;
     // Asked before any task is spawned, so a store that can't tell its
@@ -2610,7 +2611,6 @@ where
         to_dial,
     );
     carried::counted::at_start(&shared.carries, &shared.machine);
-    run_at_commit::at_start(&shared);
     let sockets = [
         Some(&socket.path),
         serving.as_ref().map(|worker| &worker.socket),
@@ -13580,34 +13580,6 @@ impl<S: Store> Shared<S> {
         (*self.keeps).clone()
     }
 
-    /// The line that answers `request`, one [`read_apart`] names, made
-    /// apart from the node's one thread: what such an ask reads and
-    /// the writing of it as JSON took two fifths of that thread where
-    /// some seventy machines link, with every link's hearing and
-    /// sending waiting behind them. It is [`Self::answer`]'s answer,
-    /// each thing read under the lock it is always read under; only
-    /// the thread it is made on differs, so it may be made while the
-    /// node's thread is part way through a step, where it was made
-    /// between two.
-    ///
-    /// # Errors
-    ///
-    /// When the answer can't be written as JSON, or its making ended
-    /// in a panic.
-    async fn line_apart(&self, request: Request) -> io::Result<Vec<u8>> {
-        let shared = self.clone();
-        let made = tokio::task::spawn_blocking(move || shared.line(request));
-        made.await.map_err(io::Error::other)?
-    }
-
-    /// The line that answers `request`: [`Self::answer`]'s answer,
-    /// written once it is whole, so nothing the answer was read under
-    /// is held while it is written.
-    fn line(&self, request: Request) -> io::Result<Vec<u8>> {
-        let answer = Answer::from(self.answer(request));
-        as_line(&answer)
-    }
-
     /// Each session to list beside those this node holds: one a
     /// worker tells it of that lives on a machine the worker links
     /// itself and this node doesn't ([`link::shown`]). Only a client
@@ -21695,8 +21667,8 @@ impl<S: Store> Shared<S> {
             // gone, not once it is asked to stop: one that goes on past
             // that word keeps its place until it is killed.
             let run = (words, folder, (session, temporary));
-            let (how, to) = ((by, unset, bounds), (ran, beside, laid));
-            let laid = self.begins(asked.laid.take(), run, how, input, to, &mut started);
+            let (how, to) = ((by, unset, bounds), (ran, beside));
+            self.begins(asked.laid.take(), run, how, input, to, &mut started);
             run_at_commit::ends(laid, said)
         } else if bounds {
             // Its needs pin it here ([`run_beside::misses`]), where it
@@ -24002,10 +23974,17 @@ async fn take_turn<S: Store>(
     let _ = write(&mut writing, &Reply::Ok(Response::Turn)).await;
 }
 
+/// Tells the case that asked that this thread begins to write a line
+/// a client reads ([`AS_A_LINE_BEGINS`]).
+#[cfg(test)]
+fn line_begins() {
+    AS_A_LINE_BEGINS.with_borrow(|begins| begins.iter().for_each(|begins| begins()));
+}
+
 /// `value` as the line a client reads of it.
 fn as_line(value: &impl serde::Serialize) -> io::Result<Vec<u8>> {
     #[cfg(test)]
-    AS_A_LINE_BEGINS.with_borrow(|begins| begins.iter().for_each(|begins| begins()));
+    line_begins();
     let mut line = serde_json::to_vec(value).map_err(io::Error::other)?;
     line.push(b'\n');
     Ok(line)

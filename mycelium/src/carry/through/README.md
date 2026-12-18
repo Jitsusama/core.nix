@@ -24,8 +24,15 @@ What `../through.rs` keeps apart from itself for its length:
   made told it of, or why none is.
 - `named_in.rs`: which process the system's list of locks names as
   holding a done file.
+- `own_name.rs`: the name one carry goes by among its machine's
+  carries, which a gift it makes is noted under.
 - `pi_carry_said.rs`: why `pi-carry` failed, as a carry says it: what
   it said of that itself, else its errors, else how it ended.
 - `stands.rs`: an order that stands through its session's refusal,
   as the hands that carry it on wait the refusal out.
+- `woken.rs`: the watch the hands keep on their machine's node as
+  they wait for the sessions they started to run, which ends a
+  look's sleep the moment the node says one runs, or is parked,
+  on the machine it was started on; the looks alone find it where
+  the socket serves no watch.
 - `tests/`: cases of its own, each in a file of its own.

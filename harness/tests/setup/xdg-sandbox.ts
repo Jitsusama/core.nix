@@ -98,6 +98,9 @@ delete process.env.PI_SANDBOX;
 // Nor is a test's session the run of a fleet the developer's session
 // is in, behind which nobody is.
 delete process.env.SUBAGENT_RUN_ID;
+// Nor has a test's session the move up turned off because the
+// developer's has: a test that means off says so itself.
+delete process.env.PI_MOVE_UP;
 // Nor is a test's session one the developer's node holds.
 dropHeldSession(process.env);
 // Nor may a test read or write the developer's keyring: credentials

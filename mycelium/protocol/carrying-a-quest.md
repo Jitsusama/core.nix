@@ -575,6 +575,15 @@ in order and says each step:
    each that doesn't, with the words that join its start to see why,
    and one whose record there reads `unreachable` as out of reach,
    whether it runs unknown, not ended; what started stays started.
+   The carry looks at what its machine's node lists of those
+   sessions: soon at first, each look twice as late as the one
+   before, two seconds apart at the most. For as long as it waits
+   it keeps a watch on that node's socket (The Socket), and the
+   wait for the next look ends as the watch says a session it
+   started runs, or is parked, on the machine it was started on;
+   the look judges by what the node lists, as every look does.
+   Where the socket serves no watch, or the watch ends, a session
+   that comes up is found by the next look.
    Ahead of that wait, the carry asks this machine's node to send
    the parts of the scratch of each session started whose done file
    here names any (The Bulk Road), once the machine says it holds
@@ -2464,18 +2473,25 @@ lines it says in its machine's record (The Socket,
 
 The node writes down each carry it counts as left unwhole, a line
 of `left-unwhole.jsonl` beside `carried-whole.jsonl`: `carry` and
-`session` as `settles.jsonl` says them, and `at`, when it was first
-counted. A line leaves by no age: it goes where a settling of its
-carry says whole and where a newer carry of its session is kept.
-The node reads the file once, as it first counts, and holds it
-from there on; it adds a line at the file's end as a carry is first
-counted, and makes the file aside and moves it into place as a
-line leaves, and waits for neither to reach the disk, since a line
-a stop loses is a carry counted again at the next count that finds
-it. The file keeps 256 lines at the most. A line that reads as no
-carry is passed over, and where the file can't be read or written
-the node goes by what this run of it read and wrote: the log says
-each once.
+`session` as `settles.jsonl` says them, `at`, when it was first
+counted, and `back_at`, when its session was seen back on this
+machine, where it was. A line leaves by no age: it goes where a
+settling of its carry says whole and where a newer carry of its
+session is kept. A line marked `back_at` stays, its carry out of
+the count, and loses the mark where its session is seen running
+on another machine; a `back_at` that is no time written as `at`
+is makes no mark. A build from before the mark makes the file
+anew without it, and counts those carries. The node reads the
+file once, as it first counts, and holds it from there on; it adds
+a line at the file's end as a carry is first counted, and makes
+the file aside and moves it into place as a line leaves or a mark
+moves, and waits for neither to reach the disk, since a line a
+stop loses is a carry counted again at the next count that finds
+it. The file keeps 256 lines at the most, and where it holds as
+many a line marked `back_at` gives way to a carry found left. A
+line that reads as no carry is passed over, and where the file
+can't be read or written the node goes by what this run of it read
+and wrote: the log says each once.
 
 On a machine where no person works, a carry's line also keeps
 `held`, the id of the hold its session runs in here (A Held

@@ -192,7 +192,7 @@ fn a_node_over_its_bar_leads_with_what_is_furthest_over() {
         .collect();
     assert_eq!(
         names,
-        ["osprey", "harbour", "heron", "tern"],
+        ["osprey", "harbour", "heron", "petrel"],
         "the list: the furthest over its own bar first, then the one under"
     );
     assert_eq!(
@@ -395,7 +395,7 @@ fn a_key_the_record_leaves_out_says_unread_and_never_nought() {
     assert_eq!(
         (&tern["name"], saids(tern)),
         (
-            &json!("tern"),
+            &json!("petrel"),
             vec![
                 "\u{2026}",
                 "41.0 MB memory",
@@ -530,7 +530,7 @@ fn a_node_is_held_to_its_bar_whatever_runs_and_is_over_only_past_it() {
     let names = list.rows.iter().filter_map(|row| row["name"].as_str());
     assert_eq!(
         names.collect::<Vec<_>>(),
-        ["osprey", "harbour", "heron", "lighthouse", "tern"],
+        ["osprey", "harbour", "heron", "lighthouse", "petrel"],
         "each by how near its bar it is, the furthest over first"
     );
     assert_eq!(
@@ -576,7 +576,7 @@ fn footprint_names_three_over_at_most_and_sums_what_each_node_says() {
         (&row(&made, "row:footprint:node")["side"][0]["said"], under),
         (
             &json!("5 of 5 over their bar"),
-            vec!["lighthouse", "tern", "osprey"]
+            vec!["lighthouse", "petrel", "osprey"]
         ),
         "all five over are counted, and the three furthest over are named"
     );

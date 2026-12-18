@@ -43,10 +43,20 @@
 // usage: bpftrace index.bt
 
 config = {
-  // A busy commit copies more blocks than the 4,096 a map holds unasked.
-  max_map_keys = 65536;
   missing_probes = "warn"
 }
+
+// A map holds 4,096 keys unasked, and a full one counts nothing past them. A
+// busy commit copies more blocks than that, so the map that remembers them is
+// asked 65,536; and the copies are counted by tree, cgroup and command, where
+// each kernel worker is a command of its own, so that one is asked 16,384.
+// Only those two: a key asked for is memory held the count through, for each
+// processor where the map counts, whether or not a key is ever kept. With
+// 65,536 keys asked of every map, as it was at first, the count held 63 MB
+// more of the kernel's memory on a test machine of eight processors, and
+// 27 MB beside it that no cgroup's bound counts.
+let @made = hash(65536);
+let @copied = percpuhash(16384);
 
 // The maps counted by and never printed, made here so that the probes left
 // still find them where the one that fills a map is missing.

@@ -64,19 +64,50 @@ function dropped(his) {
     return his.shared ? "shared" : "";
 }
 
+// Whether a `frame` niri says it showed is one of the sign that took the
+// line when `after` was the newest frame its window had begun, as
+// FramePresentation numbers them: only one begun later can have drawn it.
+function ownFrame(frame, after) {
+    return frame > after;
+}
+
 // What the shell answers an ask it took, by why its sign was dropped.
 function answer(why) {
     return why === "" ? "shown" : `dropped ${why}`;
 }
 
-// A character of a session's record as the sign draws it: a line end or a
-// control is a space, and one that draws as nothing or turns its line's
-// direction (Viewers.drawsNothing) is left out, so no name reverses or
-// hides the words after it, which are the shell's own.
+// A mark that shapes the character before it and draws nothing alone: one
+// of the two joiners, which a script's letters and an emoji of several
+// parts are written with, or a variation selector. Each apart, since in
+// one class they'd read as joined to the mark beside them.
+const SHAPES = /^(?:\u200c|\u200d|[\ufe00-\ufe0f])$/u;
+const SELECTOR = /^[\ufe00-\ufe0f]$/u;
+const JOINER = "\u200d";
+
+// Whether such a mark has something to shape after `before`, what was
+// drawn of the character ahead of it: a character of its own, or for the
+// joiner a selector, as an emoji of several parts is written. A run of
+// them is one mark, or a selector and the joiner, and no longer.
+function shapes(mark, before) {
+    if (before === "" || before === " ") {
+        return false;
+    }
+    return SHAPES.test(before) ? mark === JOINER && SELECTOR.test(before) : true;
+}
+
+// A character of a session's record as the sign draws it after `before`,
+// what it drew of the character ahead: a line end or a control is a space,
+// a mark that shapes stays where a character was drawn for it to shape,
+// and any other that draws as nothing or turns its line's direction
+// (Viewers.drawsNothing) is left out, so no name reverses or hides the
+// words after it, which are the shell's own, or grows a width of nothing.
 const SPACE = /^\s$/u;
-function drawn(character) {
+function drawn(character, before) {
     if (Viewers.controlCharacter(character) || SPACE.test(character)) {
         return " ";
+    }
+    if (SHAPES.test(character)) {
+        return shapes(character, before) ? character : "";
     }
     return Viewers.drawsNothing(character) ? "" : character;
 }
@@ -85,7 +116,12 @@ function drawn(character) {
 // runs of space are one, and none leads or ends them.
 function oneLine(words) {
     const text = typeof words === "string" ? words : "";
-    return Viewers.charactersOf(text).map(drawn).join("").replace(/\s+/gu, " ").trim();
+    let before = "";
+    const each = Viewers.charactersOf(text).map(character => {
+        before = drawn(character, before);
+        return before;
+    });
+    return each.join("").replace(/\s+/gu, " ").trim();
 }
 
 // The session at `address` as the sign names it: what `titleOf` says of

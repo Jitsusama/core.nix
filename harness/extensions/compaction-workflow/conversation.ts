@@ -27,7 +27,9 @@
  *
  * The summary of a session that may be moved up to what building runs
  * on is asked to end on a line naming the kind its work has been, and
- * that kind is said once the compaction lands (see `kind.ts`).
+ * that kind is said once the compaction lands (see `kind.ts`). Where
+ * this provider declines a model for its API, pi's summariser is asked
+ * the same (`pi-summary.ts`).
  */
 
 import type {
@@ -70,7 +72,7 @@ import {
 	sweepKeptRequests,
 	takeKeptRequest,
 } from "./kept-request.ts";
-import { kindRead, kindsToName, sayKindOf } from "./kind.ts";
+import { CONVERSATION_API, kindRead, kindsToName, sayKindOf } from "./kind.ts";
 
 /** Marks a compaction entry's details as written by this provider. */
 export const CONVERSATION_PROVIDER_ID = "conversation";
@@ -255,7 +257,7 @@ function plan(request: CompactionRequest, sent: SentRequest | null): Planned {
 	}
 	const model = request.ctx.model;
 	if (!model) return { ok: false, reason: "no model is selected" };
-	if (model.api !== "anthropic-messages") {
+	if (model.api !== CONVERSATION_API) {
 		return { ok: false, reason: `the ${model.api} API is not supported` };
 	}
 	if (!sent) return { ok: false, reason: "nothing has been sent this session" };

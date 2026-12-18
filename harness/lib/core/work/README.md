@@ -111,6 +111,15 @@ common git folder, taken by its real path with no trailing slash
   remote refused, and where it fails any other way git pushes and
   the answer says so.
 
+A push stopped on this machine, as a hook run before the push stops
+one, has the remote asked for its trunk's tip (`trunk-held.ts`).
+Where the tree lacks that commit the trunk is fetched and
+`publish.ts` pushes once more, since such a hook may read the
+trunk's own merges as the branch's until the tree holds the tip. A
+checkout with a `fetches` rule is never fetched so. What the
+checkout keeps of a published branch, its fetch refspec and its
+tracking ref, is `publish-tracking.ts`.
+
 A snapshot's commit that this machine's git can't fetch, because
 the repository's host refuses the machine by its address, is asked
 of the machine that made this one (`snapshot-home.ts`): its node is

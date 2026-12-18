@@ -36,7 +36,6 @@ use crate::hold::start::{Scope, Starter};
 use crate::wire::{By, LaidAs, LaidStands};
 
 pub mod holder;
-pub mod scratch;
 
 /// How many seconds a laid run may run where its ask says none.
 pub const LIFE_UNSAID: u64 = 3600;
@@ -479,7 +478,7 @@ fn all(kept: &Path) -> Vec<(String, SystemTime, bool)> {
 
 /// Lets go of all that is kept of the run `letters` name.
 fn let_go(kept: &Path, letters: &str) {
-    for kind in ["json", "out", "out.1", "lock", "end", scratch::KIND] {
+    for kind in ["json", "out", "out.1", "lock", "end"] {
         let _ = fs::remove_file(file(kept, letters, kind));
     }
 }
@@ -632,28 +631,6 @@ pub async fn lay(
     by: By,
     unset: &[&str],
 ) -> Result<LaidAs, Unlaid> {
-    let laid = lay_in(laying, None, words, folder.into(), told, by, unset).await;
-    laid.map(|(laid, _)| laid)
-}
-
-/// Lays a run as [`lay`] does, the `scratch` made for the run
-/// alone, where one was, kept beside its record as its own for as
-/// long as it runs ([`scratch`]); and answers beside the run
-/// whether this laid it, which it didn't where one laid before was
-/// answered.
-///
-/// # Errors
-///
-/// As [`lay`] does.
-pub async fn lay_in(
-    laying: Laying<'_>,
-    scratch: Option<&Path>,
-    words: Vec<String>,
-    folder: Folder,
-    told: (Option<String>, Option<PathBuf>),
-    by: By,
-    unset: &[&str],
-) -> Result<(LaidAs, bool), Unlaid> {
     let Laying {
         starter,
         realm,
@@ -671,18 +648,12 @@ pub async fn lay_in(
     rustix::fs::flock(&one, FlockOperation::LockExclusive).map_err(|error| unkept(error.into()))?;
     if let Some((letters, before)) = laid_before(kept, &record) {
         drop(one);
-        let before = taken_up(kept, machine, &letters, before).await;
-        return before.map(|laid| (laid, false));
+        return taken_up(kept, machine, &letters, before).await;
     }
     place(kept).map_err(|()| Unlaid::Full(full(machine)))?;
     let letters = drawn();
     record.name = format!("{machine}:{letters}");
-    let whole = keep(kept, &letters, &record).and_then(|()| match scratch {
-        Some(scratch) => scratch::keep(kept, &letters, scratch),
-        None => Ok(()),
-    });
-    let whole = whole.inspect_err(|_| let_go(kept, &letters));
-    whole.map_err(unkept)?;
+    keep(kept, &letters, &record).map_err(unkept)?;
     drop(one);
     let mut holder = scoped(starter.scope, &starter.program, &letters, by);
     holder.extend(["--realm", realm, "run-holder", "--record"].map(str::to_owned));
@@ -690,19 +661,16 @@ pub async fn lay_in(
     holder.push("--".to_owned());
     holder.extend(words);
     let told = (told.0.as_deref(), told.1.as_deref());
-    let began = match super::command(&holder, folder, told, by, unset) {
+    let began = match super::command(&holder, folder.into(), told, by, unset) {
         Ok(mut holder) => began(&mut holder).await,
         Err(error) => Err(format!("its holder didn't start: {error}")),
     };
     match began {
-        Ok(began_at) => {
-            let laid = LaidAs {
-                laid: record.name,
-                machine: machine.to_owned(),
-                began_at,
-            };
-            Ok((laid, true))
-        }
+        Ok(began_at) => Ok(LaidAs {
+            laid: record.name,
+            machine: machine.to_owned(),
+            began_at,
+        }),
         Err(why) => {
             let_go(kept, &letters);
             Err(failed(why))
