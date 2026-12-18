@@ -1,6 +1,9 @@
 //! The start a carried session arrives by, on the machine it was
 //! carried to, and the name that start is asked under.
 
+mod parked;
+
+pub(crate) use self::parked::{arrives_ordered, parked_arrival, parked_arriving};
 use super::{Done, Ordered, PI_CARRY, carry_on};
 use crate::placement::{Need, Work};
 use crate::wire::Start;
