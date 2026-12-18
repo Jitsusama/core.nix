@@ -10,7 +10,9 @@ itself.
 
 | File                  | What it holds                                       |
 | --------------------- | --------------------------------------------------- |
-| `system.nix`          | declares the acts, for what a machine names         |
+| `system.nix`          | declares the acts a Mac has too, for what a machine |
+|                       | names                                               |
+| `nixos.nix`           | declares beside them the acts that ask niri alone   |
 | `open-page.sh`        | opens one https address in the account's browser    |
 | `open-page.nix`       | that program, with the niri it asks                 |
 | `open-page-mac.nix`   | that program for a Mac, with macOS' opener          |
@@ -51,8 +53,11 @@ may be handed (`jitsusama.desktop-acts.copy-text.bytes`), and is fed the
 asking session's input to that count: the next paste is then text that
 session chose, and a paste into a terminal runs as whoever pastes, so a
 machine names a count only where its node holds each ask to a session
-its person is at.
-No machine declares the other programs yet.
+its person is at. `raise-window` takes the seconds within which the
+person wrote to the session that asks
+(`jitsusama.desktop-acts.raise-window.typedWithin`), and runs within
+those or the shared seconds, whichever are fewer.
+No machine declares the programs that open a file yet.
 
 A NixOS desktop and a Mac declare from the one file, so each names the
 same things and its node is told the same. A Mac has no niri, and needs
@@ -64,7 +69,8 @@ shapes, and `copy-text` the same text built to feed macOS' own `pbcopy`,
 told the letters are UTF-8 since an act has no locale. A Mac's text
 waits in the program's memory and in no file, so text holding a NUL
 byte, which no variable holds, is refused there. The other programs ask
-niri, so a Mac declares none of them.
+niri, so a Mac declares none of them: `nixos.nix` declares those, beside
+what `system.nix` does for both.
 
 An act's command is handed no environment, no folder and nothing to read,
 so a program here takes nothing of whoever asked but the one word its act
@@ -96,9 +102,11 @@ session has no window open here. It opens none.
 
 The window raised takes the keys, as going to a session from the launcher
 does, since niri brings a window forward no other way. Keys typed as it
-comes land in the session's line, so the act is declared only for an ask
-the machine can prove its person made moments before, of the session whose
-window it is, and held apart from its last run.
+comes land in the session's line, so the act takes no word of whoever
+asks: its node hands it the address it proved its asker stands at, and a
+session raises no window but its own. Its node runs it only for a session
+the person wrote to within the few seconds the machine names, and a few
+seconds after its last run, so no session takes the keys over and over.
 
 A file is shown in the account's editor, Neovim in a kitty window of its
 own, but never by the account's own Neovim: its plugins start language

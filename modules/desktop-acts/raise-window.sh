@@ -2,7 +2,8 @@
 # What a node's act runs to bring a session's window to the front of the
 # desktop its account is signed in at (README.md says why): it asks each
 # node of this machine, one a realm, which window the session at the one
-# address it is given is in, as the shell does, and asks the session's
+# address it is given is in, as the shell does. Its act's node hands it
+# that address, its asker's own, and takes none from whoever asks, and asks the session's
 # niri, the one desktop-session names, to give that window the keys. A
 # node says a window by the app id it was opened with, which whoever
 # opened it told the node, and for a hosted session it is its viewer's;
@@ -28,7 +29,7 @@ EXAMPLES
 
 EXIT
   0   the desktop was asked to bring it to the front
-  64  not one address of six capitals and digits
+  64  not one address of capitals and digits
   69  no one is signed in at this machine's desktop,
       or the session has no window open on it
 EOF
@@ -39,16 +40,21 @@ esac
 
 # Says how it is asked and ends as a wrong ask does.
 wrong() {
-  printf '%s\n' "raise-window takes one session's address, six capitals and digits" \
+  printf '%s\n' "raise-window takes one session's address, of capitals and digits" \
     "  try  raise-window --help" >&2
   exit 64
 }
 
 [ "$#" -eq 1 ] || wrong
+# An address as a node hands one to an act: a hypha's six, the eight a
+# session with no hypha stands as, thirty-two at the most.
 case "$1" in
-[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]) ;;
-*) wrong ;;
+*[!0-9A-Z]*) wrong ;;
+*) ;;
 esac
+if [ "${#1}" -lt 6 ] || [ "${#1}" -gt 32 ]; then
+  wrong
+fi
 address=$1
 
 if ! socket=$(desktop-session 2> /dev/null); then
@@ -84,7 +90,7 @@ for node in "${socket%/*}"/mycelium/*.sock; do
   [a-z0-9]*) ;;
   *) continue ;;
   esac
-  said=$(timeout 10 mycelium --realm "$realm" --socket "$node" sessions -o json 2> /dev/null) ||
+  said=$(timeout 5 mycelium --realm "$realm" --socket "$node" sessions -o json 2> /dev/null) ||
     continue
   named=$(ASKED=$address jq -r "$window" <<< "$said" 2> /dev/null) || continue
   answered=yes

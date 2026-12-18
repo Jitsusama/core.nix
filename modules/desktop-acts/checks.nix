@@ -63,9 +63,12 @@ onLinux {
   # with the machine's own niri, said to the node with both, and refused
   # by none of the acts' own rules. It declares copy-text the same way
   # once it names the most bytes of text its clipboard may be handed,
-  # fed its asker's input to that count, and neither act for what the
-  # other names. A desktop with no node takes what is named and
-  # declares nothing.
+  # fed its asker's input to that count, and raise-window once it names
+  # the seconds for it: that one takes no word of its asker, whose own
+  # address its node hands it, for a session written to within its own
+  # seconds or the machine's, whichever are fewer, a few seconds after
+  # its last run. No act is declared for what another names. A desktop
+  # with no node takes what is named and declares nothing.
   a-desktop-declares-the-acts-it-sets-limits-for =
     let
       hosts = [ "pages.example" ];
@@ -79,6 +82,7 @@ onLinux {
           paths = shapes;
         };
         copy-text.bytes = 65536;
+        raise-window.typedWithin = 120;
       };
       desk =
         limits:
@@ -96,10 +100,17 @@ onLinux {
       pages = declared { open-page.https = hosts; };
       own = naming.programs.niri.package;
       runs = file: [ (lib.getExe (pkgs.callPackage file { niri = own; })) ];
+      raises = [
+        (lib.getExe (
+          pkgs.callPackage ./raise-window.nix {
+            niri = own;
+            mycelium = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          }
+        ))
+      ];
       unfenced =
         act:
         act.as == "account"
-        && act.typedWithin == 1800
         && !act.reads
         && act.reaches == [ ]
         && act.sees == [ ]
@@ -111,6 +122,8 @@ onLinux {
       "A desktop naming hosts, paths and bytes didn't declare open-page as its account's act on those pages alone and copy-text as one fed that many bytes, or declared one for what the other names."
       (
         unfenced acts.open-page
+        && acts.open-page.typedWithin == 1800
+        && !acts.open-page.asker
         && acts.open-page.takes.https == hosts
         &&
           acts.open-page.command == runs ./open-page.nix
@@ -122,7 +135,10 @@ onLinux {
           ]
         && pages.open-page.command == runs ./open-page.nix
         && !(pages ? copy-text)
+        && !(pages ? raise-window)
         && unfenced acts.copy-text
+        && acts.copy-text.typedWithin == 1800
+        && !acts.copy-text.asker
         && acts.copy-text.command == runs ./copy-text.nix
         && acts.copy-text.takes.input == 65536
         && actsDeclared.copy-text.takes == { input = 65536; }
@@ -137,6 +153,18 @@ onLinux {
         && (declared (every // { typedWithin = 600; })).open-page.typedWithin == 600
         && !(declared { } ? open-page)
         && !(declared { } ? copy-text)
+        && unfenced acts.raise-window
+        && acts.raise-window.asker
+        && acts.raise-window.takes.https == [ ]
+        && acts.raise-window.takes.input == null
+        && acts.raise-window.typedWithin == 120
+        && acts.raise-window.apart == 5
+        && acts.raise-window.command == raises
+        && actsDeclared.raise-window.asker
+        && actsDeclared.raise-window.typed_within_s == 120
+        && (declared (every // { typedWithin = 60; })).raise-window.typedWithin == 60
+        && !(declared { } ? raise-window)
+        && !(declared { raise-window.typedWithin = 120; } ? open-page)
         && !(alone.options.jitsusama ? mycelium)
         && alone.config.jitsusama.desktop-acts.open-page.https == hosts
       );
@@ -290,7 +318,8 @@ onLinux {
   # app id a node of the machine says the session at its one address is
   # in; it moves nothing for a session with no window it can tell from
   # the others, and names no window in saying so; it refuses any word but
-  # one address; and asked with no environment, as an act asks, it asks
+  # one address, of the six capitals and digits to thirty-two a node hands
+  # an act; and asked with no environment, as an act asks, it asks
   # only a niri a session started (tests/raises-a-window-on-niri.sh).
   # mycelium is a stand-in that says each node's sessions from a file
   # beside its socket (tests/sessions-said.sh), and the windows are

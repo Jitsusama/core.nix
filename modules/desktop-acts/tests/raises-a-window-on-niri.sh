@@ -5,8 +5,9 @@
 # mycelium's stand-in says (tests/sessions-said.sh), beside one that never
 # answers. Asked as a terminal of the session asks, the keys come to the
 # one window opened with the app id a node says the session at that address
-# is in, by any address it goes by, or with its viewer's where it is a
-# hosted one. A session with no window, one whose window isn't open, one
+# is in, by any address it goes by, the longer one a session with no
+# hypha stands as among them, or with its viewer's where it is a hosted
+# one. A session with no window, one whose window isn't open, one
 # whose app id two windows share, one no node knows and a record in no
 # shape each move nothing, and are told the same words, which name no
 # window. Any word but one address is refused before anything is asked.
@@ -134,22 +135,25 @@ cat > "$runtime/mycelium/work.sock.says" << 'EOF'
 EOF
 cat > "$runtime/mycelium/home.sock.says" << 'EOF'
 {"Ok": {"Sessions": [
-  {"address": "FAR003", "machine": "elsewhere", "presence": {"addresses": ["FAR003"]},
-   "window": {"app_id": "pi-session.42"}}
+  {"address": "FAR003", "machine": "elsewhere",
+   "presence": {"addresses": ["FAR003", "4E5F6A7B"]}, "window": {"app_id": "pi-session.42"}}
 ]}}
 EOF
 
 # As a terminal of the session asks: a session here, one elsewhere joined
 # in a window here, which the other realm's node says, the first by an
-# address it went by before, and a hosted one by its viewer.
+# address it went by before, the second by the eight of its session's id,
+# and a hosted one by its viewer.
 raises NEAR01 pi-session.41
 raises FAR003 pi-session.42
 raises OLD002 pi-session.41
+raises 4E5F6A7B pi-session.42
 raises HOST04 pi-hosted.s-hosted
 
-# Each of these has no window to tell from the others, and is told so in
-# the same words.
-for address in NONE05 SHUT06 TWIN07 ODD008 BARE09 WORD10 ZZZZ99; do
+# Each of these has no window to tell from the others, the last the
+# longest address a node hands an act, and is told so in the same words.
+longest=ABCDEFGHIJKLMNOPQRSTUVWXYZ012345
+for address in NONE05 SHUT06 TWIN07 ODD008 BARE09 WORD10 ZZZZ99 "$longest"; do
   unanswered \
     "$address has no window open on the desktop here, so nothing was brought to the front" \
     "$raise" "$address"
@@ -165,7 +169,7 @@ refused() {
 refused
 refused NEAR01 FAR003
 refused NEAR0
-refused NEAR012
+refused "${longest}6"
 refused near01
 refused NEAR-1
 refused -- NEAR01
