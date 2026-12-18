@@ -18,6 +18,16 @@
 //! that can't be read is left out as the store leaves it, by the
 //! reader that met it. A read of fewer than [`ALONE_UNDER`] messages
 //! is made by its asker alone, as every read was.
+//!
+//! A message is read as the whole of what its file says, and its
+//! asker keeps something made of it. Each reader hands what it read
+//! to the asker's maker as it reads it and keeps what is made alone,
+//! so no more wholes stand at once than there are readers: kept
+//! until the last was read, the wholes of a day's messages would
+//! stand beside everything made of them. Ten thousand files of 1,168
+//! bytes read so stood in under 27 MB at the most, some 23 MB of it
+//! the messages made, where with every whole kept until the last
+//! they stood in 42 MB (`tests/start_read.rs`).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -35,12 +45,21 @@ pub(super) const READERS: usize = 16;
 /// read took on that disk with no page held.
 pub(super) const ALONE_UNDER: usize = 512;
 
-/// What `store` holds of each of `ids`, in their order: one it can't
-/// read is left out. Read by [`READERS`] at once where there are
-/// [`ALONE_UNDER`] or more, each taking the next id none has taken.
-pub(super) fn read<S: Store>(store: &S, ids: &[String]) -> Vec<Value> {
+/// What `make` makes of what `store` holds of each of `ids`, in their
+/// order: one the store can't read, or that `make` makes nothing of,
+/// is left out. Read by [`READERS`] at once where there are
+/// [`ALONE_UNDER`] or more, each taking the next id none has taken
+/// and handing `make` what it read before it takes another, so
+/// `make` is called by any of them, in no order.
+#[must_use]
+pub fn made<S: Store, T: Send>(
+    store: &S,
+    ids: &[String],
+    make: impl Fn(Value) -> Option<T> + Sync,
+) -> Vec<T> {
+    let of = |id: &String| store.message(id).and_then(&make);
     if ids.len() < ALONE_UNDER {
-        return ids.iter().filter_map(|id| store.message(id)).collect();
+        return ids.iter().filter_map(of).collect();
     }
     let next = AtomicUsize::new(0);
     let reads = || {
@@ -50,7 +69,7 @@ pub(super) fn read<S: Store>(store: &S, ids: &[String]) -> Vec<Value> {
             let Some(id) = ids.get(place) else {
                 return read;
             };
-            read.extend(store.message(id).map(|said| (place, said)));
+            read.extend(of(id).map(|kept| (place, kept)));
         }
     };
     let mut read = std::thread::scope(|scope| {
@@ -82,5 +101,5 @@ pub(super) fn read<S: Store>(store: &S, ids: &[String]) -> Vec<Value> {
         read
     });
     read.sort_unstable_by_key(|(place, _)| *place);
-    read.into_iter().map(|(_, said)| said).collect()
+    read.into_iter().map(|(_, kept)| kept).collect()
 }

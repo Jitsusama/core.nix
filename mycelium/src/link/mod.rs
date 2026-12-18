@@ -4220,7 +4220,7 @@ impl<S: Store> End<S> {
             its @ Frame::StartsOf { .. } => self.starts_of_a_workers(its),
             Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
-            Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
+            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.is_some()),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A machine beside this one that something proved may ask
             // a regrow, judged again as it's handed on
@@ -5027,8 +5027,8 @@ impl<S: Store> End<S> {
     /// program's way no make booked pin the first name said over
     /// them and nothing before it, so over either the far end's own
     /// hello chose the name (our council on a node's own voice,
-    /// 000015, 10 December 2026). It proves no sibling and lets in
-    /// nothing the far end asks.
+    /// 000015, 10 December 2026). It proves no sibling, and lets in of what
+    /// the far end asks a program's carry alone ([`Self::beside_by_its_name`]).
     fn held_to_its_name_ahead(&self) -> bool {
         if self.proven {
             return self.pinned == membership::Pinned::ByAHand
@@ -17419,13 +17419,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_message_let_go_is_kept_until_a_have_says_the_far_end_holds_it() {
-        // Proves a message held back, then let go as its peer's presence
-        // comes, is still judged again by the next link, though sent long
-        // before the last word heard, since the link that sent it dropped
-        // and the far end's Have doesn't list it, even beside a later hold
-        // the record keeps, and though it was sent over an hour ago; and
-        // that a Have listing it takes it off what is kept.
+        // Proves a message held back, then let go as its peer's presence comes, is still
+        // judged again by the next link, though sent long before the last word heard, since
+        // the link that sent it dropped and the far end's Have doesn't list it, even beside a
+        // later hold the record keeps, and though it was sent over an hour ago; and that a
+        // Have listing it takes it off what is kept. It is said once a first line is heard.
         let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        makers::first_line_heard(&skiff, &mut lines).await;
         skiff
             .put_presence(
                 "tern-1",

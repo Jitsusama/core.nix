@@ -27,9 +27,11 @@
 # tells a cell nothing of it until a round finds it. A run is said again
 # each round it is wanted, as it stands, so a cell that senses one that
 # ended before it asked is told at the next round, and the node tells
-# each cell a reading once. A file whose first line is of another form
-# is left unsaid too, and counted in a line of the journal that quotes
-# nothing of it.
+# each cell a reading once. A file whose first line is of another form,
+# or whose time is no second of a day of the years 1 to 9998, which
+# the node would refuse, is left unsaid too, and counted in a line of
+# the journal that quotes nothing of it. So is a file the account
+# can't read, counted apart, and the round then ends 1: some were read.
 #
 # `runs/WORD` alone is above every run and names none, so it is read as
 # nothing: the node tells a named run only to a sense of that very unit.
@@ -43,8 +45,11 @@
 #
 # Asked otherwise it ends 64 and reads nothing. A folder that isn't
 # there is read as no run ended, since a road makes its folder as its
-# first run ends. Anything that fails ends 75, which the reader takes as
-# none read. Its help takes the shape every command of ours does
+# first run ends; one that is there and that the account can't look
+# into ends 77 and says so, since every cell would otherwise wait on
+# runs that ended with nothing said of why. Anything else that fails
+# ends 75, as the other readers' programs do, which the reader takes
+# as none read. Its help takes the shape every command of ours does
 # (docs/commands.md), by hand.
 set -Eeuo pipefail
 trap 'exit 75' ERR
@@ -52,7 +57,9 @@ export LC_ALL=C
 
 case "${1:-}" in
 -h | --help)
-	cat <<'EOF'
+	# Said by the shell itself, so the program needs no more than it
+	# reads with.
+	mapfile -t help <<'EOF'
 mycelium-runs-ended  say how the runs cells sense ended
 
   Reads, for each run named on its input, one JSON line
@@ -71,10 +78,13 @@ EXAMPLES
 
 EXIT
   0     every run that has ended was said
+  1     some were said: a file couldn't be read
   64    asked wrongly: not read, a word and a folder
         by its whole path
   75    none was read
+  77    the folder can't be looked into
 EOF
+	printf '%s\n' "${help[@]}"
 	exit 0
 	;;
 *) ;;
@@ -98,15 +108,47 @@ names=$(jq -rR --arg under "runs/$word/" '
 ' | awk '!seen[$0]++')
 [[ -n $names ]] || exit 0
 [[ -d $folder ]] || exit 0
+if [[ ! -r $folder || ! -x $folder ]]; then
+	echo "runs-ended: the folder $word lays its ended runs in can't be looked into by this" \
+		"account, so no run of it is said" >&2
+	exit 77
+fi
 
 # A run's end as its road writes it: its code or a word, END and a time,
 # then nothing, or the road's own words after a space, `:` or `;`.
 form='^rc=([0-9]{1,9}|[a-z]{1,16}) END ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)([ :;].*)?$'
+
+# Says in `timely` whether a time of that form is a second of a day
+# there is, in the years 1 to 9998: the node takes a time only where
+# it is one, and a round whose line it refuses ends failed, each round
+# for as long as a cell wants that run.
+weigh_time() {
+	local year=$((10#${1:0:4})) month=$((10#${1:5:2})) day=$((10#${1:8:2}))
+	local hour=$((10#${1:11:2})) minute=$((10#${1:14:2})) second=$((10#${1:17:2}))
+	local days=31
+	case $month in
+	4 | 6 | 9 | 11) days=30 ;;
+	2)
+		days=28
+		if ((year % 4 == 0 && (year % 100 != 0 || year % 400 == 0))); then days=29; fi
+		;;
+	*) ;;
+	esac
+	timely=$((year >= 1 && year <= 9998 && month >= 1 && month <= 12 && day >= 1 && day <= days && \
+		hour <= 23 && minute <= 59 && second <= 59))
+}
+
 unread=0
+shut=0
+timely=0
 said=""
 while IFS= read -r name; do
 	file=$folder/$name
 	if [[ -L $file || ! -f $file || ! -s $file ]]; then
+		continue
+	fi
+	if [[ ! -r $file ]]; then
+		shut=$((shut + 1))
 		continue
 	fi
 	first=""
@@ -117,6 +159,11 @@ while IFS= read -r name; do
 	fi
 	code=${BASH_REMATCH[1]}
 	at=${BASH_REMATCH[2]}
+	weigh_time "$at"
+	if [[ $timely -eq 0 ]]; then
+		unread=$((unread + 1))
+		continue
+	fi
 	if [[ $code =~ ^[0-9]+$ ]]; then
 		code=$((10#$code))
 		if [[ $code -eq 0 ]]; then state=passed; else state=failed; fi
@@ -131,7 +178,13 @@ if [[ $unread -gt 0 ]]; then
 	echo "runs-ended: $unread of the runs wanted of $word have a file whose first line is no end" \
 		"this reads (rc=CODE END TIME), and are left unsaid" >&2
 fi
-[[ -n $said ]] || exit 0
+ended=0
+if [[ $shut -gt 0 ]]; then
+	echo "runs-ended: $shut of the runs wanted of $word have a file this account can't read," \
+		"and are left unsaid" >&2
+	ended=1
+fi
+[[ -n $said ]] || exit "$ended"
 jq -Rc --arg under "runs/$word/" '
 	select(length > 0)
 	| split("\t")
@@ -143,3 +196,4 @@ jq -Rc --arg under "runs/$word/" '
 		)
 	}
 ' <<<"$said"
+exit "$ended"

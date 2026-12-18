@@ -52,6 +52,8 @@ interface ComposeArgsInput {
 	readonly isolated?: boolean;
 	/** Ignore project-local files (`--no-approve`) even when not isolated. */
 	readonly ignoreProject?: boolean;
+	/** Load only the extensions named (`--no-extensions`) even when not isolated. */
+	readonly namedExtensionsOnly?: boolean;
 	readonly extraExtensions?: readonly string[];
 	readonly extraSkills?: readonly string[];
 	/**
@@ -275,11 +277,16 @@ export function composeArgs(input: ComposeArgsInput): string[] {
 			"--no-extensions",
 			"--no-approve",
 		);
-	} else if (input.ignoreProject) {
+	} else {
 		// The rest of the person's setup still loads, but a folder's
 		// `.pi` doesn't, whatever its trust says: a fenced command may
 		// have written it, and this pi runs outside the fence.
-		args.push("--no-approve");
+		if (input.ignoreProject) args.push("--no-approve");
+		// A session that loads only the extensions its command line named
+		// starts its child on those alone: the settings this pi would read
+		// are not what that session loaded from. Skills and context files
+		// still load.
+		if (input.namedExtensionsOnly) args.push("--no-extensions");
 	}
 	if (input.extraExtensions) {
 		for (const path of input.extraExtensions) {

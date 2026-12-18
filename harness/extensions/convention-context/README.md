@@ -277,8 +277,11 @@ kept such a closing line; one kept its asks and dropped the
 label.
 
 The switch is
-`~/.local/state/pi/agentic-harness.pi/convention-context/reread`,
-read as the reply note's is: each line a session's id, or `all`,
+`~/.local/state/pi/agentic-harness.pi/convention-context/read-again`,
+and not `reread` beside it, its first name: a harness from before
+the turn was held to writing reads that file, so a line there
+would switch the pass on, as it then was, in any session that
+still runs one. It is read as the reply note's is: each line a session's id, or `all`,
 then the name the ask calls its reader by, a `-` leaving a
 session out. It is read when each run starts, and a line for the
 session that names no reader is passed over and said once on

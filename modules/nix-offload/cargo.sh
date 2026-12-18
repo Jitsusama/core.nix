@@ -3,7 +3,10 @@
 # sends a whole suite of a committed tree to a lent builder and runs the
 # rest here in night-shift's turn, one heavy job at a time on the machine
 # (offload/src/cargo.rs): a build, check or doc, and a suite of a tree
-# with changes or with no builder standing. A person's, one already
+# with changes or with no builder standing. On a machine that says it
+# sends its builds away, nothing that compiles runs here: it goes to a
+# lent builder or the machine's program, or is refused aloud
+# (offload/src/cargo/handed.rs). A person's, one already
 # running elsewhere, and one where the nix-offload installed is too old to
 # know `cargo` is cargo itself. It passes cargo's own words and answers
 # on, so it has no help of its own.
@@ -14,7 +17,7 @@
 # leaves both out of a terminal it opens for the person (the harness's
 # SESSION_ONLY_VARIABLES), though a server an agent started, such as
 # tmux, hands its own on; such a person's cargo then goes too, saying so,
-# and NIX_OFFLOAD_CARGO=here runs it here.
+# and NIX_OFFLOAD_CARGO=here runs it here, saying so.
 set -euo pipefail
 
 # cargo looks for a subcommand, such as clippy, in its home's bin ahead of

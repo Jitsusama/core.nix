@@ -1,0 +1,250 @@
+use super::*;
+
+fn words(line: &str) -> Vec<String> {
+    line.split(' ').map(str::to_owned).collect()
+}
+
+fn pushed() -> Tree {
+    Tree {
+        commit: Some("0123456789abcdef0123456789abcdef01234567".to_owned()),
+        origin: Some("https://github.com/o/r".to_owned()),
+        pushed: true,
+        folder: "modules/a".to_owned(),
+    }
+}
+
+#[test]
+fn everything_that_compiles_is_known_to() {
+    // From 02:30 to 03:30 UTC on 18 December a named test, debug builds
+    // and clippy all compiled on the machine they were asked on, and of
+    // these only clippy would have gone to a lent builder had one stood.
+    for line in [
+        "test",
+        "test reads_the_lease",
+        "t -p net -- --exact a::b",
+        "build",
+        "b --release",
+        "check --all-targets",
+        "clippy --all-targets -- -D warnings",
+        "doc --no-deps",
+        "bench",
+        "run --bin a -- b",
+        "rustc -- -C opt-level=3",
+        "+nightly miri test",
+        "nextest run",
+        "llvm-cov --html",
+        "test --no-run --message-format=json",
+        "--color never build",
+    ] {
+        assert_eq!(
+            kind(&words(line)),
+            Kind::Compiles,
+            "cargo {line} wasn't read as compiling"
+        );
+    }
+}
+
+#[test]
+fn what_compiles_nothing_is_light() {
+    for line in [
+        "fmt --check",
+        "metadata --format-version 1",
+        "tree -p a",
+        "update -p serde",
+        "add serde",
+        "--version",
+        "-V",
+        "generate-lockfile",
+        "clean",
+    ] {
+        assert_eq!(
+            kind(&words(line)),
+            Kind::Light,
+            "cargo {line} wasn't read as light"
+        );
+    }
+    assert_eq!(kind(&[]), Kind::Light, "cargo with no words wasn't light");
+}
+
+#[test]
+fn what_changes_files_where_it_runs_is_told_apart() {
+    for line in [
+        "fix --allow-dirty",
+        "install --path .",
+        "clippy --fix",
+        "clippy --fix --allow-dirty -- -D warnings",
+    ] {
+        assert_eq!(
+            kind(&words(line)),
+            Kind::ChangesHere,
+            "cargo {line} wasn't read as changing files where it runs"
+        );
+    }
+}
+
+#[test]
+fn a_subcommand_nothing_knows_is_neither() {
+    for line in ["deny check", "audit", "mine --all"] {
+        assert_eq!(
+            kind(&words(line)),
+            Kind::Unknown,
+            "cargo {line} was taken for one nix-offload knows"
+        );
+    }
+}
+
+#[test]
+fn a_tree_with_changes_goes_nowhere() {
+    let changed = Tree {
+        commit: None,
+        ..pushed()
+    };
+    for (lent, through) in [(true, true), (true, false), (false, true), (false, false)] {
+        assert_eq!(
+            road(lent, true, through, &changed),
+            Road::Refused(
+                "the tree has changes not committed, and only a commit is sent away",
+                Some("commit them and ask again"),
+            ),
+            "a tree with changes went somewhere, lent {lent}, through {through}"
+        );
+    }
+}
+
+#[test]
+fn a_commit_goes_to_a_lent_builder_while_one_stands() {
+    let unpushed = Tree {
+        pushed: false,
+        origin: None,
+        ..pushed()
+    };
+    for through in [true, false] {
+        assert_eq!(
+            road(true, true, through, &unpushed),
+            Road::Lent,
+            "a lent builder, which takes a commit no remote holds, wasn't sent it"
+        );
+    }
+}
+
+#[test]
+fn with_no_lent_builder_a_pushed_commit_is_handed_to_the_machines_program() {
+    assert_eq!(
+        road(false, true, true, &pushed()),
+        Road::Through {
+            origin: "https://github.com/o/r".to_owned(),
+            commit: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+        }
+    );
+    // Words a lent builder's shell would read differently go as words to
+    // the program, so they're handed over though a builder stands.
+    assert!(
+        matches!(road(true, false, true, &pushed()), Road::Through { .. }),
+        "words a lent builder can't take weren't handed to the program"
+    );
+}
+
+#[test]
+fn a_commit_no_remote_holds_is_refused_saying_to_push_it() {
+    let unpushed = Tree {
+        pushed: false,
+        ..pushed()
+    };
+    assert_eq!(
+        road(false, true, true, &unpushed),
+        Road::Refused(
+            "its commit is on no branch of its remote, where a machine elsewhere fetches it",
+            Some("push it and ask again"),
+        )
+    );
+    let nowhere = Tree {
+        origin: None,
+        ..pushed()
+    };
+    assert_eq!(
+        road(false, true, true, &nowhere),
+        Road::Refused(
+            "the tree names no origin for a machine elsewhere to fetch its commit from",
+            None,
+        )
+    );
+}
+
+#[test]
+fn with_no_builder_and_no_program_it_is_refused_and_never_runs_here() {
+    assert_eq!(
+        road(false, true, false, &pushed()),
+        Road::Refused(
+            "no lent builder stands, and this machine names no program to hand it to",
+            None,
+        )
+    );
+    assert_eq!(
+        road(true, false, false, &pushed()),
+        Road::Refused(
+            "its words would read differently in a lent builder's shell, and this machine \
+             names no program to hand it to",
+            None,
+        )
+    );
+}
+
+#[test]
+fn the_program_is_given_the_origin_the_commit_the_folder_and_the_dev_shells_cargo() {
+    assert_eq!(
+        handed(
+            "https://github.com/o/r",
+            "0123",
+            "modules/a",
+            &words("test -p a --locked")
+        ),
+        words("run https://github.com/o/r 0123 modules/a nix develop -c cargo test -p a --locked")
+    );
+    assert_eq!(
+        handed("git@host:o/r", "0123", "", &words("build")),
+        words("run git@host:o/r 0123 . nix develop -c cargo build"),
+        "a run at the tree's top named no folder"
+    );
+}
+
+#[test]
+fn a_tree_says_its_commit_its_origin_and_whether_its_remote_holds_it() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let (top, _) = crate::testing::planted_tree(folder.path());
+    let scratch = folder.path().join("scratch");
+    let git = |arguments: &[&str]| {
+        let ran = Command::new("git")
+            .arg("-C")
+            .arg(&top)
+            .args(arguments)
+            .output()
+            .expect("git runs");
+        assert!(
+            ran.status.success(),
+            "git {arguments:?} failed: {}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        String::from_utf8_lossy(&ran.stdout).trim().to_owned()
+    };
+    let head = git(&["rev-parse", "HEAD"]);
+    let read = tree(&top, &scratch);
+    assert_eq!(
+        (read.commit.as_deref(), read.pushed, read.folder.as_str()),
+        (Some(head.as_str()), false, ""),
+        "a commit no remote holds, at the tree's top, was misread"
+    );
+    git(&["remote", "add", "origin", "https://github.com/o/r"]);
+    git(&["update-ref", "refs/remotes/origin/a", &head]);
+    let read = tree(&top, &scratch);
+    assert_eq!(
+        (read.origin.as_deref(), read.pushed),
+        (Some("https://github.com/o/r"), true),
+        "a commit a remote's branch holds wasn't read as pushed"
+    );
+    std::fs::write(top.join("new"), "y").expect("a file new to git");
+    assert_eq!(
+        tree(&top, &scratch).commit,
+        None,
+        "a tree with a file new to git, which no copy elsewhere has, named a commit"
+    );
+}

@@ -703,15 +703,15 @@ and of everything else. she needs to give me insane amounts of joy and
 companionship."
 
 So she's drawn again, 32 pixels square: a big round head with her eyes set low
-and lit, a small body and a thick tail, her legs short and whole rather than
-lines on a slant, in eight shades. Sitting she's 28 of the gap's 32 pixels
-tall, seven eighths of it, four rows clear over her ears: a good portion and
+and lit, a small body and a thick tail, her legs short and whole,
+in eight shades. Sitting she's 28 of the gap's 32 pixels
+tall, four rows clear over her ears: a good portion and
 never all of it, and the room a hop rises in. Her walk is eight drawings where
-it was four, each stride drawn as itself and then a step on, and in every one
-of the eight her feet move and so does something above them, her head, her
+it was four, each stride drawn and then a step on, and in every one
+her feet move and so does something above them, her head, her
 back or her tail, which the theme's check holds (`modules/theme/pose-rules.nix`,
 the walk's `whole` rule). Where she stops to turn or think she stands on all
-four paws rather than in mid-stride. After the keys she walks however far it
+four paws. After the keys she walks however far it
 is, an amble near and a trot far, 60 cells a second at the most, under four of
 her lengths; a gallop is only for what she chases, her butterfly and her dash,
 at 120, and its four drawings are held to the same rule as her walk's
@@ -1605,6 +1605,7 @@ or off him."
 - Held by `margin-cat-pets.qml`: "his bag is the laid bag's own pixels wherever he has it"
 - Held by `margin-cat-pets.qml`: "sat, his every sit is one height and no smaller than he stands"
 - Held by `margin-cat-pets.qml`: "falling, he is one size legs out and legs down"
+- Held by `margin-cat-pets.qml`: "at a gallop every drawing moves all of him"
 - Held by `margin-cat-pets.qml`: "shaking a fall off, his head tosses a column each way"
 - Held by `margin-cat-pets.qml`: "winding up to go, his head stays, his back sinks two rows"
 - Held by `margin-cat-pets.qml`: "at a trot with no bag, no drawing holds his head still"

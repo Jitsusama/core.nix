@@ -432,13 +432,13 @@ function there(one, other) {
 // and whether anything is `up` on it, as she does what she does `now`
 // (holds()), and whether it's laid `here`, where it's drawn, so the puppy
 // may come. Her seat moved with her sitting on it, as a window dragged
-// carries her, the ledge goes with her at once. Laid anywhere else, it's
-// drawn where it lay until the puppy has packed up and gone from there,
-// and only then where she sits now, so nothing crosses to follow her but
-// the puppy, along the ledge.
+// carries her, the ledge laid where it's drawn goes with her at once.
+// Laid anywhere else, as she sits while it packs, it's drawn where it lay
+// until the puppy has gone from there (Joel, 2026-12-15: "i hate how he
+// just appears when the kitty picks a spot"), and only then by her.
 function lays(was, now) {
     const held = holds(was.laid, now);
-    const carried = was.laid !== null && held !== null;
+    const carried = held !== null && there(was.laid, was.drawn);
     const drawn = !was.up || carried ? held : was.drawn;
     return { laid: held, drawn, here: held !== null && drawn !== null && there(held, drawn) };
 }

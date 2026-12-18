@@ -24,6 +24,21 @@ export const KEEP_ROUTE =
 export const READ_ONLY_ROUTE =
 	"pi: the agent fence keeps most of the disk read-only inside, the trees this session holds and its scratch folder aside. Work in a tree you hold (`work tree` cuts one), write scratch files under $TMPDIR, or leave the change for the person.";
 
+/**
+ * `content` with `line` after its last block of text: what a routed
+ * refusal ends on, as the way back to none does in a session begun
+ * fenced by default (fence-begun.ts). Content with no text is as it was.
+ */
+export function endedOn<T extends Block>(
+	content: readonly T[],
+	line: string,
+): T[] {
+	const at = content.map((block) => block.type).lastIndexOf("text");
+	return content.map((block, index) =>
+		index === at ? { ...block, text: `${block.text ?? ""}\n\n${line}` } : block,
+	);
+}
+
 /** nix-offload's words for a pass it couldn't keep. */
 const UNKEPT = /couldn't keep what passed/;
 

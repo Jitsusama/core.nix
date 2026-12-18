@@ -79,7 +79,9 @@ says what crosses between machines and how clients speak to a node.
   (`src/main/helped.rs`).
 - The crate is built on a machine lent for builds, never in a
   session's scratch beside sessions. A run builds with
-  `CARGO_INCREMENTAL=0`; a session's own builds keep the cache.
+  `CARGO_INCREMENTAL=0`; a session's own builds keep the cache, less
+  the stale sessions the crate's shell sheds after each
+  (`nix/cargo-for-agents.sh` says what the cache buys and costs).
 - The repository is public, so nothing names a real machine, employer,
   account or place: machines are kestrel, osprey, skiff and tern, and
   addresses come from the documentation ranges. The `names-stay-out`
@@ -217,6 +219,16 @@ How this repository keeps Joel's repository standard:
       refs/remotes/origin/main:mycelium/scripts/writers-gate.sh` &&
     bash -c "${run}" writers-gate.sh HEAD
   ```
+
+  A head that moves nothing compiled under this folder is let off
+  the library's tests, the command's and the doc tests there: no
+  Rust, manifest, lock, toolchain file or Nix file, nothing its Rust
+  takes in by an include macro and nothing the dep-info of a build
+  kept there lists. The gate's line `left to the landed run` says
+  what it left, and its landing line says that first. The test
+  programs that read by its path a file such a head moves still run
+  there. The run on the main that holds the merge speaks for what
+  was left, and a red there is one revert by the head's writer.
 
   The other four are the repository's own, as its `AGENTS.md` tells
   them of every head. Second, where the head is checked out with

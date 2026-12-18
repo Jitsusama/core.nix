@@ -111,7 +111,8 @@ let
         scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh \
         scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh \
         scripts/head-keeps-counts.sh scripts/head-keeps-counts-test.sh \
-        scripts/writers-gate-stands-test.sh
+        scripts/writers-gate-stands-test.sh scripts/writers-gate-left.sh \
+        scripts/writers-gate-left-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -131,6 +132,7 @@ let
           under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-held-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-left-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
@@ -148,6 +150,7 @@ let
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-held-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-left-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       bash scripts/rust-is-formatted-test.sh scripts/rust-is-formatted.sh
       bash scripts/head-keeps-counts-test.sh scripts/head-keeps-counts.sh nix/counts.sh
@@ -159,6 +162,7 @@ let
       done
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-names-test.sh scripts/red-first.sh
+      PATH="$TMPDIR/bwk:$PATH" bash scripts/writers-gate-left-test.sh scripts/writers-gate.sh
       if ! wait "$under_a_folder"; then
         echo "asked of a crate that lies under a folder of a larger repository, a suite failed:"
         cat "$TMPDIR/under-a-folder"
@@ -272,14 +276,22 @@ let
 
   checks = {
     # The dev shell's cargo, built over a stand-in that says its words, sends
-    # only an agent's through nix-offload (cargo-for-agents-test.sh says each
-    # case).
+    # only an agent's through nix-offload, and sheds a build folder's stale
+    # incremental sessions after it (cargo-for-agents-test.sh says each
+    # case). On Linux the cases hold a session's lock with flock, as rustc
+    # does.
     agents-cargo-goes-through-nix-offload =
       let
         cargo = pkgs.writeShellScriptBin "cargo" ''printf '%s\n' cargo "$@"'';
         shim = pkgs.callPackage ./cargo-for-agents.nix { inherit cargo; };
       in
-      pkgs.runCommand "agents-cargo-goes-through-nix-offload" { nativeBuildInputs = [ pkgs.shellcheck ]; }
+      pkgs.runCommand "agents-cargo-goes-through-nix-offload"
+        {
+          nativeBuildInputs = [
+            pkgs.shellcheck
+          ]
+          ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.util-linux;
+        }
         ''
           shellcheck --enable=all ${./cargo-for-agents.sh} ${./cargo-for-agents-test.sh}
           bash ${./cargo-for-agents-test.sh} ${pkgs.lib.getExe shim} ${pkgs.lib.getExe cargo}

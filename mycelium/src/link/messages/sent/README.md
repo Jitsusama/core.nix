@@ -69,7 +69,9 @@ back from it, a file for each part of it.
   senders live on. Which lines kept here were said under a name
   only another machine's session holds, the count of those left,
   and what the log is told of them; and who holds a name, which
-  the node asks of a line as a client says it.
+  the node asks of a line as a client says it. Those names are
+  made once for each reading of presence, which the links of a
+  node share, and kept for the last reading asked of.
 - `whole.rs`: the telling of every word this machine's own sessions
   said to the machine that made it. Whether an end tells them
   whole, the judging again of what was held back before it did, the

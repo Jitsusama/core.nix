@@ -93,6 +93,10 @@ pub struct Piece {
     /// The machine its session ran on where that's another than this
     /// one; empty for this one's, or for spend no log here knows.
     pub machine: Name,
+    /// Whether it is a run's, shown under the session that started it:
+    /// false for a session's own work, an agent's own turns among them,
+    /// whose kind reads `subagent:` all the same.
+    pub run: bool,
     pub dollars: f64,
     pub list: f64,
     pub source: Source,
@@ -118,6 +122,9 @@ struct Known {
     /// the default.
     logged: Option<Name>,
     budget: Name,
+    /// Whether it is a run's work, shown under the session that started
+    /// the run, and none of that session's own.
+    run: bool,
     list: f64,
 }
 
@@ -554,6 +561,7 @@ impl Inputs {
             budget: self.names.of(&budget),
             provider: row.provider.clone(),
             logged: row.budget.clone(),
+            run: false,
             list: row.cost,
         }
     }
@@ -620,6 +628,7 @@ impl Inputs {
                 persona: self.names.of(&persona),
                 provider: Name::default(),
                 logged: None,
+                run: true,
                 list: cost,
             };
             // An agent named by an empty id is none: kept, every log
@@ -773,6 +782,7 @@ impl Inputs {
                 kind: if agent { run.kind } else { turn.kind },
                 persona: run.persona,
                 budget,
+                run: true,
                 ..turn
             };
         }
@@ -892,6 +902,7 @@ impl Inputs {
             persona: known.persona.clone(),
             budget: known.budget.clone(),
             machine: Name::default(),
+            run: known.run,
             dollars,
             list: known.list,
             source,
@@ -920,6 +931,7 @@ impl Inputs {
             persona: Name::default(),
             budget: budget.clone(),
             machine: Name::default(),
+            run: false,
             dollars,
             list: 0.0,
             source,

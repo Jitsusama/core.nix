@@ -2301,6 +2301,10 @@ mod most_tests;
 mod over_tests;
 
 #[cfg(test)]
+#[path = "collection_own_tests.rs"]
+mod own_tests;
+
+#[cfg(test)]
 #[path = "collection_quests_over_tests.rs"]
 mod quests_over_tests;
 

@@ -56,7 +56,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -67,6 +66,7 @@ use serde_json::{Map, Value, json};
 use crate::clock::Clock;
 use crate::config::{Feed, Kind};
 use crate::state::State;
+use crate::turn::Teller;
 
 /// How long to wait before watching a daemon again once it has gone, as
 /// daemon-serve's `watch` waits.
@@ -105,7 +105,7 @@ pub struct Reader {
     pub id: Value,
     pub keys: Option<BTreeSet<String>>,
     pub fields: Option<Vec<String>>,
-    pub to: Sender<Value>,
+    pub to: Teller,
 }
 
 impl Reader {
@@ -156,7 +156,7 @@ impl Reader {
     }
 
     fn tell(&self, line: Value) -> bool {
-        self.to.send(line).is_ok()
+        self.to.tell(line)
     }
 }
 
@@ -532,9 +532,10 @@ mod tests {
     use std::sync::mpsc;
 
     use super::*;
+    use crate::turn::Owed;
 
-    fn reader(keys: Option<&[&str]>, fields: Option<&[&str]>) -> (Reader, mpsc::Receiver<Value>) {
-        let (to, heard) = mpsc::channel();
+    fn reader(keys: Option<&[&str]>, fields: Option<&[&str]>) -> (Reader, Owed) {
+        let (to, heard) = crate::turn::tests::told();
         let reader = Reader {
             id: json!(7),
             keys: keys.map(|keys| keys.iter().map(|key| (*key).to_owned()).collect()),
@@ -619,7 +620,7 @@ mod tests {
         let waited = passed.recv_timeout(Duration::from_secs(10));
         waited.expect("the timer due last rings");
         assert_eq!(
-            heard.try_recv().ok(),
+            heard.next(),
             None,
             "a try that had connected was said not to have, by the timer set before it did"
         );

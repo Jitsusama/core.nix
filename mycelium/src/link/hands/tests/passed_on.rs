@@ -240,10 +240,12 @@ fn feeding_tern(dir: &std::path::Path) -> Lender {
     super::super::super::tests::handing_tern(dir).feeding(Some(Feeds::new(file, declarers)))
 }
 
-/// The next hand a lender's handing says within ten seconds, as it
-/// crosses the link.
+/// The next hand a lender's handing says within thirty seconds, as
+/// it crosses the link: the wait ends as a hand is said, and a
+/// lender runs a command for its feed, which a busy machine starts
+/// slowly.
 async fn handed_next(said: &mut mpsc::UnboundedReceiver<RunSaid>) -> Value {
-    let said = tokio::time::timeout(Duration::from_secs(10), said.recv()).await;
+    let said = tokio::time::timeout(Duration::from_secs(30), said.recv()).await;
     let Ok(Some(RunSaid::Hands(hands))) = said else {
         panic!("a hand is said in time");
     };

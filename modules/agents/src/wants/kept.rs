@@ -1120,6 +1120,9 @@ impl Kept {
         });
         lines.extend(self.settled(now_ms));
         lines.extend(self.bounded(now_ms));
+        // What its session says of an answer after its ask left is
+        // still read (turned/parted.rs).
+        lines.extend(self.parts(&before, now_ms));
         self.unwritten |= self.asks != before;
         self.count_gone(&before, now_ms);
         lines.extend(self.gone.said(now_ms));
