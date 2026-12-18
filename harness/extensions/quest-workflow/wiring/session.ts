@@ -369,12 +369,10 @@ export function followSessionLife(
 		}
 	});
 
-	// pi asks for resources once every extension's session_start has
-	// finished, so the first request carries the tool set they settled.
 	// A rehearsal learns what it is as it starts or, where its node
-	// answered late, before a run (extensions/away-workflow/rehearsal.ts,
-	// loaded before this): a quest it holds by then that is not its own
-	// is put down here, and the run is told once what was and why.
+	// answered late, before a run (extensions/away-workflow/rehearsal.ts):
+	// a quest it holds by then that is not its own is put down here, and
+	// the run is told once what was and why.
 	pi.on("before_agent_start", (_event, ctx) => {
 		const left = putDownStanding(state, pi, ctx) ?? putDown;
 		putDown = undefined;
@@ -388,7 +386,22 @@ export function followSessionLife(
 			},
 		};
 	});
+	// Again as the run begins, every handler before it having answered:
+	// pi runs those in the order it loads extensions, which nothing here
+	// rules, so the word may be learnt after this workflow answered. The
+	// run is then told while it goes.
+	pi.on("agent_start", (_event, ctx) => {
+		const left = putDownStanding(state, pi, ctx);
+		if (!left) return;
+		updateScoreboard(state, ctx);
+		pi.sendMessage(
+			{ customType: PUT_DOWN_TOLD, content: putDownSaid(left), display: true },
+			{ deliverAs: "steer" },
+		);
+	});
 
+	// pi asks for resources once every extension's session_start has
+	// finished, so the first request carries the tool set they settled.
 	pi.on("resources_discover", () => {
 		const say = firstWords;
 		firstWords = undefined;

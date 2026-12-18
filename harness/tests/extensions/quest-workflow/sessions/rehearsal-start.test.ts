@@ -138,7 +138,13 @@ function life(pi: FakePi, ctx: Parameters<typeof handle>[2]) {
 		return said?.message?.content;
 	};
 	const starts = () => start({ type: "session_start", reason: "startup" }, ctx);
-	return { state, starts, told };
+	/** The run begins, every handler before it having answered. */
+	const runs = async (): Promise<void> => {
+		const [begun] = pi.recorded.handlers.get("agent_start") ?? [];
+		if (!begun) throw new Error("the workflow follows no run's beginning");
+		await begun({ type: "agent_start" }, ctx);
+	};
+	return { state, starts, told, runs };
 }
 
 beforeEach(() => {
@@ -379,14 +385,36 @@ describe("a rehearsal's session, as the workflow follows its life", () => {
 		);
 	});
 
+	// pi runs the learner's handler before this workflow's by the order
+	// it loads extensions in, which nothing here rules: turned, the word
+	// is learnt after the workflow has answered the run's start.
+	it("is put down in the run its node's word reaches, though the word came after the workflow answered that run's start", async () => {
+		const live = await standing("The Standing Work");
+		const { pi, ctx } = await tookUp(live.id, "sess-order");
+		const { state, starts, told, runs } = life(pi, ctx);
+		await starts();
+		expect(await told(), "a run was told with no rehearsal").toBeUndefined();
+		await rehearsing();
+
+		await runs();
+
+		expect(state.questId).toBeNull();
+		expect(pi.recorded.sent.map((message) => message.content)).toEqual([
+			expect.stringContaining(`${live.id.split("-").at(-1)} is put down`),
+		]);
+		expect(await told(), "it was told a second time").toBeUndefined();
+	});
+
 	it("is told nothing, and keeps its hypha, where it is no rehearsal", async () => {
 		const live = await standing("The Standing Work");
 		const { pi, ctx } = await tookUp(live.id, "sess-plain");
-		const { state, starts, told } = life(pi, ctx);
+		const { state, starts, told, runs } = life(pi, ctx);
 
 		await starts();
 
 		expect(await told()).toBeUndefined();
+		await runs();
+		expect(pi.recorded.sent, "a run was told with no rehearsal").toEqual([]);
 		expect(state.questId).toBe(live.id);
 	});
 });
