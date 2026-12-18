@@ -211,7 +211,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use crate::record::NAME_MOST;
-    use crate::steer::Steer;
+    use crate::steer::{Crossed, Steer};
 
     /// The largest whole number the harness reads as a count.
     const SAFE: u64 = 9_007_199_254_740_991;
@@ -335,6 +335,77 @@ mod tests {
                  it was kept"
             );
         }
+    }
+
+    // A line said typed reads in its session as one the person typed
+    // there as it arrives, and a node times the person's last line to
+    // a session by it. An answer kept and handed later was given when
+    // its word says, so a steer that says the word at all, shaped
+    // right or not, is never written as typed, by this node's own
+    // socket or across a link from the machine that made it; and it
+    // is refused for neither word, the person's own login seen or
+    // not, since a refusal would lose the answer.
+    #[test]
+    fn a_steer_saying_its_answer_was_kept_is_never_written_as_a_line_typed_now() {
+        let typed = json!({"text": "the blue key", "from": "joel", "typed": true});
+        let makers = Crossed {
+            checked: true,
+            makers: true,
+        };
+        let strangers = Crossed::seen(false);
+        let said_kept = [
+            json!({"given": "2026-12-18T06:57:56.661Z"}),
+            json!({"given": "a minute ago"}),
+            json!(true),
+            Value::Null,
+        ];
+        for kept in &said_kept {
+            let mut said = typed.clone();
+            said["kept"] = kept.clone();
+            for checked in [true, false] {
+                let mut steer = Steer::new("AB12", &said).expect("words are a steer");
+                assert_eq!(
+                    steer.seen(&said, checked),
+                    Ok(()),
+                    "how the socket takes {said}, the person's login seen: {checked}"
+                );
+                assert!(
+                    !steer.asked_as().1,
+                    "{said} is written as typed at the socket, the person's login seen: \
+                     {checked}"
+                );
+            }
+            for from in [makers, strangers] {
+                let steer = Steer::crossed("AB12", &said, from);
+                let steer = steer.unwrap_or_else(|why| panic!("{said} from {from:?}: {why}"));
+                assert!(
+                    !steer.asked_as().1,
+                    "{said} is written as typed across a link from {from:?}"
+                );
+            }
+            assert_eq!(
+                Steer::not_one("AB12", &said),
+                None,
+                "why {said} is no steer"
+            );
+        }
+        // Typed is still said one way alone, and of bare words alone:
+        // the word kept excuses neither.
+        let mut twice = typed.clone();
+        twice["typed"] = json!("yes");
+        twice["kept"] = said_kept[0].clone();
+        assert!(
+            Steer::not_one("AB12", &twice).is_some(),
+            "{twice} is taken for a steer"
+        );
+        // And a line that says no such word is typed as it ever was.
+        let mut steer = Steer::new("AB12", &typed).expect("words are a steer");
+        assert_eq!(
+            steer.seen(&typed, true),
+            Ok(()),
+            "how the socket takes {typed}"
+        );
+        assert!(steer.asked_as().1, "{typed} is written as typed");
     }
 
     // The word grants nothing, so one of another shape refuses no
