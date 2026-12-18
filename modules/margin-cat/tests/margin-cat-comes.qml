@@ -116,12 +116,12 @@ QtObject {
             [["trails", "follows", "hails"], 4, ["Leaping", "Tucked", "Reaching", "Landing"], 19,
                 421, 360, Follows.LEAPS.rises, 1]);
         expect("he trails her at her pace, never within 62 pixels of her as she walks, and "
-            + "halts at the bag's place with his bag on under a second after she sits",
+            + "halts at the bag's place with his bag on inside 1.1 seconds of her sitting",
             [ground.every((stands, at) => at === 0
                 || ground[at - 1].puppy.x - stands.puppy.x <= 2), came.least >= Mail.OVER + 16,
                 came.least, came.all.length - came.sits, came.showing.done.puppy,
                 came.showing.steps[came.showing.steps.length - 1].rest],
-            [true, true, 66, 51, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
+            [true, true, 66, 62, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
                 set: "laden" }, true]);
         const sat = Posts.shows(came.showing.done, Ledge.want(3, false, { side: 1 }), came.at);
         expect("she sits and he lays the pile out beside her, on the side she came from",

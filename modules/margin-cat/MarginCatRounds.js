@@ -276,6 +276,7 @@ function passes(to, end, inward, bears) {
         + (rounds ? Mail.TURNED.round[2] : 0) : 0);
     const runs = end.out > 0 && end.past - near > 2 * Trots.HURRIES;
     const paced = Object.assign(gaited(bears, to),
+        inward ? { settles: true } : { sets: stands(bears).sets },
         { stops: inward, slowdown: to.slow, turned, rounds },
         runs ? { trails: { from: Trots.HURRIES, pace: (to.glass ?? 1) * Trots.STEP } } : {});
     const land = end.past - (end.out * Letters.SQUARE) / 2;

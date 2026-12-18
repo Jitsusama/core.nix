@@ -197,10 +197,13 @@ QtObject {
                 Mail.DRAWN.posts.includes(first.puppy.pose), during("comes").every(on => on.stands
                     .lie.length === 0 && on.stands.bag === null && on.stands.held === null)],
             [true, -1, true, true]);
-        expect("his trot stops over two shorter steps, and the bag is set down where it stays",
+        expect("his trot stops over two shorter steps into a stand of 180 ms, as hers does, and "
+            + "the bag is set down where it stays",
             [during("comes").slice(-3).map(on => on.stands.puppy.x),
+                during("comes").slice(-1).map(on => [on.stands.puppy.pose,
+                    Math.round(on.ms / Trots.TICK)]),
                 during("unloads").map(on => on.stands.bag), one.done.bag],
-            [[48, 47, 46], [null, null, 51], 51]);
+            [[47, 46, 46], [[Mail.DRAWN.posts[Trots.STOOD], 11]], [null, null, 51], 51]);
         // Tugged out from under the bag's lip, his head right down at it
         // and then drawn back, two pixels a frame, and up in his jaws
         // from there, for the one somebody waits on.
@@ -462,8 +465,8 @@ QtObject {
                 && on.stands.bag === null && on.stands.held.x === on.stands.puppy.x - Mail.JAWS
                 && on.stands.held.y === (dipped(on) ? Mail.DIPS : Mail.CARRIED)),
                 coming.some(dipped), coming[0].stands.puppy.x, coming[coming.length - 1].stands],
-            [true, true, 139, Object.assign(Mail.bare(), { side: 1, held: Mail.jaws(46, Mail.DIPS),
-                puppy: { pose: "puppyBearingAOn", x: 46, faces: -1, set: "afoot", lifted: 0,
+            [true, true, 139, Object.assign(Mail.bare(), { side: 1, held: Mail.jaws(46, Mail.CARRIED),
+                puppy: { pose: Mail.DRAWN.bears[Trots.STOOD], x: 46, faces: -1, set: "afoot", lifted: 0,
                     past: 0 } })]);
         const shrugs = Ledge.drawn(Ledge.plan(Mail.bare(), 1, true))
             .filter(on => on.beat === "unloads");
