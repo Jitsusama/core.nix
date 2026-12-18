@@ -258,9 +258,9 @@ mod tests {
     #[test]
     fn only_an_answer_to_an_approval_that_asks_is_asked_of_the_daemon() {
         let named = || "approval@2026-12-14T01:00:00.250Z".to_owned();
-        assert!(vouched(&Names::Approval(named())));
+        assert!(vouched(&Names::Approval(named())), "an approval's");
         assert!(!vouched(&Names::Want(named())), "a look's, of that kind");
-        assert!(!vouched(&Names::Look(named())));
+        assert!(!vouched(&Names::Look(named())), "a look's own");
     }
 
     #[test]
