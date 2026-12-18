@@ -24,7 +24,9 @@
 //! - one let go as another session presents in its hold, at once;
 //! - one let go as its hold parks though its last word was not that
 //!   it parked, at once, as a holder parks a program that quit
-//!   unasked too often, among the parks the node can't tell apart.
+//!   unasked too often, among the parks the node can't tell apart,
+//!   or one it couldn't start, which the notice then says
+//!   ([`unstarted`]).
 //!
 //! One told at its judgement is told of no more, whatever then
 //! presents in its hold or becomes of it. And of one hold no more
@@ -139,6 +141,7 @@ mod before;
 mod judge;
 mod notice;
 mod regrows;
+mod unstarted;
 mod web;
 mod works;
 
@@ -532,7 +535,9 @@ impl<S: Store> Present<'_, S> {
                     stood.not_presenting(hang, own.as_deref())
                 }
                 Became::Another(other) => stood.another(other) + &stood.itself(own.as_deref()),
-                Became::Parked => stood.parked() + &stood.itself(own.as_deref()),
+                Became::Parked => {
+                    unstarted::parked(&stood, &shared.held) + &stood.itself(own.as_deref())
+                }
             };
             let new = Finding {
                 cells,
