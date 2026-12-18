@@ -75,6 +75,8 @@ mod own_word_record;
 mod passed_by;
 mod quest_looked;
 mod removed;
+#[path = "renamed/exchanged.rs"]
+mod renamed;
 mod rests;
 mod said_over;
 mod scratch_swept;
@@ -3165,6 +3167,13 @@ pub enum Say {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<u32>,
     },
+    /// A hypha renamed, said ahead of the id it is given.
+    Renamed {
+        /// The id it is given.
+        quest: String,
+        /// The id it had.
+        was: String,
+    },
 }
 
 impl Say {
@@ -3172,7 +3181,7 @@ impl Say {
     /// speaks of every quest.
     pub(crate) fn quest(&self) -> Option<&str> {
         match self {
-            Self::Shares { .. } => None,
+            Self::Shares { .. } | Self::Renamed { .. } => None,
             Self::Holds { quest, .. }
             | Self::Want { quest, .. }
             | Self::Name { quest, .. }
@@ -5913,7 +5922,7 @@ impl Exchange {
                     quest, file, state, ..
                 } => over(quest, file, state),
                 // None of these says what a file holds.
-                Say::Shares { .. } | Say::Want { .. } | Say::Name { .. } => {}
+                Say::Shares { .. } | Say::Want { .. } | Say::Name { .. } | Say::Renamed { .. } => {}
             }
         }
         says
@@ -9787,7 +9796,7 @@ impl Exchange {
                 self.refuse_stray(Stray::Asked, quest);
                 None
             }
-            Say::Piece { .. } | Say::File { .. } | Say::Name { .. } => None,
+            Say::Piece { .. } | Say::File { .. } | Say::Name { .. } | Say::Renamed { .. } => None,
         }
     }
 
@@ -10116,7 +10125,11 @@ impl Exchange {
             {
                 Some(say)
             }
-            Say::Piece { .. } | Say::File { .. } | Say::Want { .. } | Say::Name { .. } => None,
+            Say::Piece { .. }
+            | Say::File { .. }
+            | Say::Want { .. }
+            | Say::Name { .. }
+            | Say::Renamed { .. } => None,
         };
         says.into_iter().filter_map(said).collect()
     }
@@ -10232,6 +10245,7 @@ impl Exchange {
                 body,
                 mode,
             } => self.file(&quest, &file, &state, body.as_deref(), mode),
+            Say::Renamed { quest, was } => Ok(self.hear_renamed(&quest, &was)),
         }
     }
 
@@ -15289,6 +15303,7 @@ mod tests {
     mod readme_refused;
     mod refused_once;
     mod removed_there;
+    mod renamed;
     mod reopened_files;
     mod reopened_here;
     mod rests;
@@ -44211,7 +44226,7 @@ mod tests {
                 | Say::Name { quest, file } => {
                     named.insert((quest.clone(), file.clone()));
                 }
-                Say::Shares { .. } => {}
+                Say::Shares { .. } | Say::Renamed { .. } => {}
             }
         }
         named

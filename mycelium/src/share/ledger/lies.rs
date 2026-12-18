@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use super::Ledgers;
+use super::{Held, Ledgers};
 
 impl Ledgers {
     /// Where the ledger of `quest` lies, there or not.
@@ -42,5 +42,40 @@ impl Ledgers {
             }
         }
         Ok(true)
+    }
+
+    /// Sets by the ledger `was` holds, of a hypha being renamed to
+    /// `quest`, and takes it away from under the id the hypha had:
+    /// it is written whole beside the ledgers under a name no look
+    /// reads, so while the hypha's folders move no ledger says a
+    /// record that isn't there holds files, and none is lost to a
+    /// machine that stops between. What this process held back of
+    /// it stands in what is set by, and is held back no longer. The
+    /// marks beside it move to `quest`'s name. One with no ledger
+    /// sets nothing by, and leaves one set by before as it lies.
+    ///
+    /// # Errors
+    ///
+    /// When the ledger can't be written under that name or taken
+    /// away, or a mark can't be moved.
+    pub(crate) fn set_by(&self, was: &Held, quest: &str) -> io::Result<()> {
+        let from = was.path.display();
+        todo!("{from} set by for {}", self.lies(quest).display())
+    }
+}
+
+impl Held {
+    /// Lays the ledger set by for the hypha this holds
+    /// ([`Ledgers::set_by`]) under that hypha's id, once its folders
+    /// lie under it, and takes away what was set by. A ledger that
+    /// lies there already is left, and what was set by taken away:
+    /// it was laid before a stop. Nothing set by lays nothing.
+    ///
+    /// # Errors
+    ///
+    /// When what was set by can't be read as a ledger, or the
+    /// ledger can't be written.
+    pub(crate) fn lay_set_by(self) -> io::Result<()> {
+        todo!("what was set by laid at {}", self.path.display())
     }
 }
