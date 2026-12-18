@@ -152,6 +152,13 @@ launcher takes `owed` as his done kept, so its row stays away and
 History says it hasn't reached its session. Its `done` act, asked all
 the same, sends the done anew.
 
+A to-do whose session has ended is told done from his done on, and its
+record says where that done stands: `resting`, with `since`, while no
+session has its hypha loaded and it is sent nowhere, and `owed`, with
+no `machine`, once it is owed the session that has and a minute
+unsent. Told done alone it would read as one its session took (DM2UB0,
+2026-12-18).
+
 `turnedBack` is on the record of such a to-do once its session turned
 a done of his back, for as long as the to-do is raised as it was then
 and asks the same of him ([Taken or Turned Back](#taken-or-turned-back)):
@@ -405,10 +412,10 @@ What it does not do:
   his done on that hypha's to-do: its harness tells it of a to-do it
   doesn't hold, and nothing is settled there.
 - A done passed to a session whose machine is out of reach is owed it
-  on, with no end and nothing said to Joel: the to-do's session has
-  ended, so its row never comes back saying `owed`. It reads as owed
-  and not resting in far.json, by the line above, and is in neither
-  hourly count.
+  on, with no end: the to-do's session has ended, so its row stays
+  away, and its record says `owed` once it is a minute unsent. It
+  reads as owed and not resting in far.json, by the line above, and is
+  in neither hourly count.
 - A node that is up and takes no asker is waited on with no end: the
   35 s run from when it is reached.
 - The session's harness takes the answer only for a to-do it owns at

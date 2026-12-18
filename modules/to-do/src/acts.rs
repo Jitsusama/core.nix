@@ -390,12 +390,13 @@ impl Acts {
     /// Makes `records` ready to tell and takes them as told: each to-do
     /// of `afar` marked as one said elsewhere ([`marked`]), one his
     /// put-off stands on giving the ask that takes it back, one whose
-    /// done is owed and late saying so, and all of them kept for the
-    /// acts to come.
+    /// done is owed and late, rests or awaits its session's word saying
+    /// so, and all of them kept for the acts to come.
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
         marked(records, afar);
         back::offered(records, afar);
         self.owing(records, afar);
+        self.rested(records, afar);
         self.awaited(records, afar);
         self.turning(records);
         self.told(records, afar);
@@ -407,15 +408,17 @@ impl Acts {
     /// done kept: its row stays away and History says it hasn't reached
     /// its session (WaitingAfar.js), so only the saying he answered, in
     /// the words he answered, is marked. A done asked on that record
-    /// all the same sends it anew. One whose session has ended is never
-    /// marked: his done on it is owed the session that has its hypha
-    /// loaded (acts/passed.rs), which he never pressed it for.
+    /// all the same sends it anew. One whose session has ended is owed
+    /// the session that has its hypha loaded (acts/passed.rs) and is
+    /// marked while one has, with no machine, the ended session's not
+    /// being where it goes; while none has, it rests and says that.
     fn owing(&self, records: &mut [Value], afar: &Afar) {
         let late = self.late();
         if late.is_empty() {
             return;
         }
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        let holds = self.holds.lock().unwrap_or_else(PoisonError::into_inner);
         for record in records {
             let key = record["key"]
                 .as_str()
@@ -423,7 +426,8 @@ impl Acts {
             let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
                 continue;
             };
-            let Some(says) = afar.get(key).filter(|says| says.of == of && !says.gone) else {
+            let passed = |says: &&Sayer| !says.gone || !passed::unheld(&holds, key);
+            let Some(says) = afar.get(key).filter(|says| says.of == of).filter(passed) else {
                 continue;
             };
             let at = (key.to_owned(), of.to_owned());
@@ -435,7 +439,8 @@ impl Acts {
                 continue;
             };
             let mut owed = json!({"since": iso(i64::try_from(word.at).unwrap_or(0))});
-            if let Some(machine) = record["item"]["owner"]["machine"].as_str() {
+            let machine = record["item"]["owner"]["machine"].as_str();
+            if let Some(machine) = machine.filter(|_| !says.gone) {
                 owed["machine"] = json!(machine);
             }
             record["owed"] = owed;
