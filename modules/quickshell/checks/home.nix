@@ -594,9 +594,11 @@ in
       ${said "first" "asking otherwise than the person's put-off was given on: its steps (b), silent"}
       ${said "first" "of the session KTT752, back silent (b), stood"}
       ${said "first" " s until the person answered it"}
+      ${said "first" ":edit of the session KTT752 waits again, the person's done turned back by its"}
       ${said "first" ":anew of the session KTT752 waits again, raised anew since the person's done"}
       ${said "first" "slack:home of this machine's folder waits again, raised anew since the person's"}
       ${said "first" "given on it (a), a new ask, so it rings once"}
+      ${said "first" "of the session KTT752, back (a), rings nothing after all: that session's ask, which"}
       ${ran "again"}
       ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "again" "slack:home of this machine's folder, back (a), stood"}
