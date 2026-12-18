@@ -649,13 +649,21 @@
 # held 110 higher, at 52293, the one file
 # tests/vm/network/slice-tally-vm-test.py and no more, so the room main
 # had stays what it was.
+# A machine's count of its disks rests too while the kernel says the
+# machine's work waits on its disks. That the unit, under all it is denied, reads the
+# kernel's word of that where a count looks for it, stays starting
+# through the rest and ends well with both disks kept anew once the
+# word says less is the kernel's and systemd's doing as the lock's is.
+# VM tests' lines are held 27 higher, at 52320: that one test in
+# tests/vm/disks/disk-count-vm-test.py and no more, so the room main
+# had stays what it was.
 # A cell he left is read by a line he types in its own window, by when
 # its session says he last wrote, and the foot says what Return on its
 # row does: that the shell follows its file as another writes it, that
 # For You lists the cell again and that the time a session's record
 # says reads it show only with a real shell, its file and that record;
 # what a stay records and says is in the shell's unit cases. VM tests'
-# lines are held 26 higher, at 52319: what
+# lines are held 26 higher, at 52346: what
 # jitsusama/typed-line-reads-left-cell adds to the one file
 # tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
 # more, so the room main had stays what it was.
@@ -675,7 +683,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52319;
+    vm-test-lines = 52346;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

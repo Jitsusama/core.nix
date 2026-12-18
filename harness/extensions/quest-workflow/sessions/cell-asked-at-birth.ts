@@ -3,8 +3,8 @@
  * says, where a cell asked the session's start.
  *
  * A hypha names who asked for it as it is made
- * (../verbs/seal-asked.ts): the person where a line of theirs stands
- * in the session, else the hypha the session has loaded. A session a
+ * (./asker-at-birth.ts): the person where the run that makes it is
+ * on a line of theirs, else the hypha the session has loaded. A session a
  * cell starts has none loaded as it makes its own first one, so that
  * hypha named nobody, and one that names nobody is read as the
  * person's. On 16 December five cells on worker machines each held a

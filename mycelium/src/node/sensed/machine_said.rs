@@ -19,14 +19,24 @@
 //! edge is one line, not one each look. The step last said is kept
 //! with the turn to say the lists ([`super::kept_said::Turn`]), so
 //! whoever has them said, a move or a place that begins to sense,
-//! settles a disk against the same one.
+//! settles a disk against the same one. A node that starts again
+//! keeps none, so a machine's first reading settles against the step
+//! its line rested at in the tray ([`Tray::steps_rested`]): a start
+//! is no word of a disk that stood where it was, and one that moved
+//! a whole step while the node was down is told as the node starts.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
+use super::Tray;
 use crate::facts::{self, Readiness};
+use crate::sense::Unit;
 use crate::sense::kept::{self, MACHINES};
+
+/// The fields a machine's line says its disks in: its home's, then
+/// its work disk's.
+const DISKS: [&str; 2] = ["disk", "workdisk"];
 
 /// How many hundredths apart the steps a disk is said in lie.
 const STEP: u64 = 5;
@@ -72,8 +82,8 @@ impl Stood {
             ("updated", updated.cloned()),
             ("revision", revision.and_then(time)),
             ("started", started.and_then(time)),
-            ("disk", disk.map(Value::from)),
-            ("workdisk", workdisk.map(Value::from)),
+            (DISKS[0], disk.map(Value::from)),
+            (DISKS[1], workdisk.map(Value::from)),
         ];
         let in_shape = |(field, value): (&str, Option<Value>)| {
             let value = value.filter(|value| kept::holds(MACHINES, field, value))?;
@@ -126,18 +136,49 @@ pub(super) struct Steps(BTreeMap<String, [Option<u64>; 2]>);
 impl Steps {
     /// The steps the disks of the machine `name` are said at now,
     /// each `in_use` hundredths full or unread, kept as the last
-    /// said of it.
+    /// said of it: the step of a disk unread this once stands as it
+    /// was.
     fn settled(&mut self, name: &str, in_use: [Option<u64>; 2]) -> [Option<u64>; 2] {
         let last = self.0.get(name).copied().unwrap_or_default();
         let at = |disk: usize| in_use[disk].map(|in_use| step(in_use, last[disk]));
         let said = [at(0), at(1)];
-        self.0.insert(name.to_owned(), said);
+        let kept = [said[0].or(last[0]), said[1].or(last[1])];
+        self.0.insert(name.to_owned(), kept);
         said
+    }
+
+    /// Begins the machine `name`, where no step of it is kept, at
+    /// the steps `rested` reads: what a node that starts again
+    /// settles its first reading of the machine against.
+    pub(super) fn begin(&mut self, name: &str, rested: impl FnOnce() -> [Option<u64>; 2]) {
+        if !self.0.contains_key(name) {
+            self.0.insert(name.to_owned(), rested());
+        }
     }
 
     /// Keeps the steps of the machines `listed` alone, so those of
     /// one the node lists no more go with it.
     pub(super) fn keep(&mut self, listed: &BTreeSet<&str>) {
         self.0.retain(|name, _| listed.contains(&name[..]));
+    }
+}
+
+impl Tray {
+    /// The step each disk of the machine `name` was last said at in
+    /// the line the node `here` says of it, where the tray holds
+    /// that line and a step in it: none of a machine no sense was
+    /// of, whose line nothing kept.
+    pub(super) fn steps_rested(&self, here: &str, name: &str) -> [Option<u64>; 2] {
+        let Ok(unit) = Unit::parse(&format!("{MACHINES}/{here}/{name}")) else {
+            return [None; 2];
+        };
+        let held = self.lock();
+        let fields = held.units.get(&unit).map(|kept| &kept.fields);
+        DISKS.map(|disk| {
+            let [step] = fields?.get(disk)?.as_slice() else {
+                return None;
+            };
+            step.parse().ok()
+        })
     }
 }

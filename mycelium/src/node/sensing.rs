@@ -106,6 +106,7 @@ pub(super) mod rolled;
 mod rousing;
 mod sensed_by;
 mod shut;
+mod shut_rests;
 mod table;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -625,6 +626,9 @@ pub(super) struct Sensing {
     /// as shut is shut, or as one a cell is refused is let go, so when
     /// each is asked of again is read anew ([`Self::shut_said_again`]).
     shut_said: Notify,
+    /// Where what that machine shut rests, kept through a start, and
+    /// what last rested there.
+    shut_rests: shut_rests::Rests,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
     sensed_last: Mutex<BTreeSet<(String, String)>>,
@@ -890,6 +894,7 @@ impl Sensing {
             shut_by_maker: Mutex::default(),
             refused_last: Mutex::default(),
             shut_said: Notify::new(),
+            shut_rests: shut_rests::Rests::default(),
             sensed_last: Mutex::default(),
             rousings: Rousings::default(),
         }
@@ -920,10 +925,11 @@ impl Sensing {
         Arc::clone(&self.serves_more)
     }
 
-    /// As it is, its tray and the day's feedings taken up as they rested
-    /// in and beside `folder`, the receptors' folder, and kept there on.
+    /// As it is, its tray, the day's feedings and what its maker shut taken
+    /// up as they rested in and beside `folder`, the receptors' folder.
     pub(super) fn resting_in(mut self, folder: Option<&Path>) -> Self {
         ((self.tray, self.unrested), self.tied) = (Tray::at(folder), Tied::beside(folder));
+        self.shut_taken_up(folder);
         self
     }
 
@@ -1118,14 +1124,6 @@ impl Sensing {
         if stayed {
             self.shut_said.notify_one();
         }
-    }
-
-    /// Keeps `refused` as what cells were refused at the last
-    /// gathering as the machine that made this one shut it.
-    fn refused_last_are(&self, refused: BTreeMap<String, Kind>) {
-        *(self.refused_last)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = refused;
     }
 
     /// Each unit a cell here was refused at the last gathering as the
@@ -1774,6 +1772,7 @@ mod tests {
     mod sensed_by;
     mod sensing_node;
     mod shut_said;
+    mod started_again;
     mod table_again;
     mod waited;
     mod waits;

@@ -9,8 +9,10 @@
 //! [`STOPS_ITSELF`] on its first line and then a machine's name a
 //! line, and arms the node only where a line is its own machine's
 //! name: one file is laid alike on many machines, so the word alone
-//! arms none. No file is off, and anything else is a file not
-//! taken, which is off. It is no word of the file that arms a node
+//! arms none. One line more at the most names where the word of a
+//! machine's keeper lies, by which a node asks with no look
+//! ([`super::released`]). No file is off, and anything else is a
+//! file not taken, which is off. It is no word of the file that arms a node
 //! for other machines, and a node it arms says of itself what it
 //! said before: among the nodes that stop other machines it only
 //! looks.
@@ -89,7 +91,7 @@ pub(super) const STOPS_ITSELF: &str = "stops-itself";
 pub(super) const ONE_GOES_IN: Duration = ASKED_AGAIN_AFTER;
 
 /// The folder of the node's state its request lies in.
-const ASKS_IN: &str = "stops-itself";
+pub(super) const ASKS_IN: &str = "stops-itself";
 
 /// The request's file in that folder.
 const REQUEST: &str = "request";
@@ -126,7 +128,7 @@ pub(super) fn arms_as(file: &Path, owner: u32, own: &str) -> Arms {
     match text_of(file, owner) {
         Ok(None) => Arms::Off,
         Ok(Some(text)) => match named(&text) {
-            Ok(names) if names.contains(own) => Arms::On,
+            Ok(said) if said.names.contains(own) => Arms::On,
             Ok(_) => Arms::Other,
             Err(why) => Arms::Untaken(why),
         },
@@ -134,22 +136,43 @@ pub(super) fn arms_as(file: &Path, owner: u32, own: &str) -> Arms {
     }
 }
 
-/// The machines `text` names, or why it isn't taken: [`STOPS_ITSELF`]
-/// on its first line, then a line a machine, the last line ended or
-/// not, each a name that could be a machine's and nothing more.
-fn named(text: &str) -> Result<BTreeSet<&str>, String> {
+/// What root's file says: the machines it names, and where it says
+/// the word of a machine's keeper lies, if it says.
+pub(super) struct Named<'a> {
+    /// The machines it names.
+    pub(super) names: BTreeSet<&'a str>,
+    /// The place it names for a keeper's word ([`super::released`]).
+    pub(super) place: Option<&'a str>,
+}
+
+/// What `text` says, or why it isn't taken: [`STOPS_ITSELF`] on its
+/// first line, then a line a machine, the last line ended or not,
+/// each a name that could be a machine's and nothing more; but for
+/// one line at the most that reads [`super::released::RELEASED`], a
+/// space and a path from the root, which names where the word of a
+/// machine's keeper lies. That word alone on a line is a machine's
+/// name as any.
+pub(super) fn named(text: &str) -> Result<Named<'_>, String> {
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
     if lines.next() != Some(STOPS_ITSELF) {
         return Err(format!(
             "its first line reads another word than {STOPS_ITSELF}"
         ));
     }
-    let names: BTreeSet<&str> = lines.collect();
-    if names.iter().all(|name| names_a_machine(name)) {
-        Ok(names)
-    } else {
-        Err("a line of it could be no machine's name".to_owned())
+    let (mut names, mut place) = (BTreeSet::new(), None);
+    for line in lines {
+        match super::released::place_named(line) {
+            Some(_) if place.is_some() => {
+                return Err("it names more than one place for a keeper's word".to_owned());
+            }
+            Some(path) => place = Some(path),
+            None if names_a_machine(line) => {
+                names.insert(line);
+            }
+            None => return Err("a line of it could be no machine's name".to_owned()),
+        }
     }
+    Ok(Named { names, place })
 }
 
 /// What a node keeps of asking for its own machine's stop, in memory
@@ -338,6 +361,33 @@ struct Kept<'a> {
     machine: &'a str,
     word: &'static str,
     stops_itself: &'a Ended,
+    /// That the machine's keeper released it
+    /// ([`super::released`]), said of no judging a look made.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    released: bool,
+}
+
+/// Keeps in `folder`, as a line of its day's file, how a judging
+/// made `at` on `machine` `ended`, for a look or, `released`, for
+/// its keeper's word: that it is kept, or why it isn't.
+pub(super) fn keeps(
+    folder: &Path,
+    (at, machine): (&str, &str),
+    ended: &Ended,
+    released: bool,
+) -> Result<(), String> {
+    let line = Kept {
+        at,
+        machine,
+        word: STOPS_ITSELF,
+        stops_itself: ended,
+        released,
+    };
+    match keep_as(folder, at, &line) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(FULL.to_owned()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 /// Does what a judging by the look made `at` on `machine` came to,
@@ -346,19 +396,7 @@ struct Kept<'a> {
 /// request, only once that line is kept. A request that can't be
 /// laid is a line of its own, where one can be kept.
 pub(super) fn done(looks: &Path, at: &str, machine: &str, judged: Ended) -> Ended {
-    let keep = |ended: &Ended| {
-        let line = Kept {
-            at,
-            machine,
-            word: STOPS_ITSELF,
-            stops_itself: ended,
-        };
-        match keep_as(looks, at, &line) {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(FULL.to_owned()),
-            Err(error) => Err(error.to_string()),
-        }
-    };
+    let keep = |ended: &Ended| keeps(looks, (at, machine), ended, false);
     let kept = keep(&judged);
     if judged != Ended::Asked {
         if let Err(why) = kept {
@@ -387,18 +425,23 @@ pub(super) fn done(looks: &Path, at: &str, machine: &str, judged: Ended) -> Ende
 /// no other may write, and the file written beside and put in its
 /// place, over one that stands.
 fn request(looks: &Path, machine: &str, at: &str) -> io::Result<()> {
-    let second = (at.parse::<Timestamp>())
-        .map_err(io::Error::other)?
-        .as_second();
     let state =
         (looks.parent()).ok_or_else(|| io::Error::other("its looks' folder lies in no folder"))?;
+    let within = asks_in(state)?;
+    request_in(&within, (machine, at), WHY)
+}
+
+/// The folder [`ASKS_IN`] of `state`, the node's state folder,
+/// opened: made for the node's user alone where there is none,
+/// opened past no link and taken only as this user's that no other
+/// may write.
+pub(super) fn asks_in(state: &Path) -> io::Result<rustix::fd::OwnedFd> {
     let folder = state.join(ASKS_IN);
     match rustix::fs::mkdir(&folder, Mode::from_raw_mode(0o700)) {
         Ok(()) | Err(rustix::io::Errno::EXIST) => {}
         Err(error) => return Err(error.into()),
     }
-    let past_no_link = OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let as_folder = past_no_link | OFlags::RDONLY | OFlags::DIRECTORY;
+    let as_folder = OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::RDONLY | OFlags::DIRECTORY;
     let within = rustix::fs::open(&folder, as_folder, Mode::empty())?;
     let held = rustix::fs::fstat(&within)?;
     if held.st_uid != rustix::process::getuid().as_raw() {
@@ -407,12 +450,26 @@ fn request(looks: &Path, machine: &str, at: &str) -> io::Result<()> {
     if held.st_mode & 0o022 != 0 {
         return Err(io::Error::other("its group or anyone may write its folder"));
     }
-    let anew = past_no_link | OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC;
-    let opened = rustix::fs::openat(&within, BESIDE, anew, Mode::from_raw_mode(0o600))?;
+    Ok(within)
+}
+
+/// Lays in `within`, the folder of its requests opened, the request
+/// of `machine`'s node decided `at`, for `why`: written beside and
+/// put in its place, over one that stands.
+pub(super) fn request_in(
+    within: &rustix::fd::OwnedFd,
+    (machine, at): (&str, &str),
+    why: &str,
+) -> io::Result<()> {
+    let second = (at.parse::<Timestamp>())
+        .map_err(io::Error::other)?
+        .as_second();
+    let anew = OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC;
+    let opened = rustix::fs::openat(within, BESIDE, anew, Mode::from_raw_mode(0o600))?;
     let mut file = fs::File::from(opened);
-    file.write_all(format!("{STOPS_ITSELF} {machine} {second} {WHY}\n").as_bytes())?;
+    file.write_all(format!("{STOPS_ITSELF} {machine} {second} {why}\n").as_bytes())?;
     file.sync_all()?;
-    rustix::fs::renameat(&within, BESIDE, &within, REQUEST)?;
+    rustix::fs::renameat(within, BESIDE, within, REQUEST)?;
     Ok(())
 }
 
@@ -420,7 +477,7 @@ impl<S: Store> Shared<S> {
     /// What keeps this node's own machine up as of `now`
     /// ([`kept`]): by its record measured now and what the node
     /// holds of it.
-    fn keeps_itself_up(&self, now: Timestamp) -> Vec<String> {
+    pub(super) fn keeps_itself_up(&self, now: Timestamp) -> Vec<String> {
         let claimed = self.store.claimed_here();
         let own = BTreeSet::from([self.machine.clone()]);
         let seen = self.seen_on(&own, &claimed, now);

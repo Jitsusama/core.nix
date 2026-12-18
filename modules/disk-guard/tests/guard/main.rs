@@ -54,6 +54,8 @@ mod counting_rests;
 mod counting_said;
 #[cfg(target_os = "linux")]
 mod counting_says;
+#[cfg(target_os = "linux")]
+mod counting_stalls;
 mod counting_times;
 mod counting_unread;
 #[cfg(target_os = "linux")]

@@ -126,6 +126,7 @@ describe("the quests the desktop lists", () => {
 				// Its parent, and no `orchestrator`, though the hypha above it
 				// still carries a mark: an entry names no session above it.
 				parent: MISSION,
+				asker: "MISSON",
 				documents: [
 					{
 						id: "PLAN-20260101-ABCDEF",
@@ -544,6 +545,7 @@ describe("the quests the desktop lists", () => {
 					// stands two above it; and none of the sessions an open
 					// quest now answers for.
 					parent: MIDDLE,
+					asker: "MIDDLE",
 					sessions: [
 						"s-first",
 						"s-back",

@@ -28,6 +28,10 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   that hold a taken sense of it, and how often it fed them.
 - `shut.rs`: what each cell is taken to sense where no unit is open on
   the machine: nothing, each sense refused saying so.
+- `shut_rests.rs`: what the machine that made an agents' machine shut,
+  put to rest as a gathering ends where it moved and taken up as the
+  node starts, so a start refuses its cells as the node before it did
+  and asks that machine at once.
 - `table.rs`: the table of senses taken again as its file is
   rewritten, the folder it lies in watched, with no restart.
 - `tests/`: cases of `../sensing.rs`'s tests kept apart from it, each a
