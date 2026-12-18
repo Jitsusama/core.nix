@@ -845,7 +845,22 @@ Main names those paths itself, a glob a line, in judged-by-main.txt among
 the harness's scripts, read from origin's main and never from the head; a
 main with no such list lets no early pass stand, nor does a list with a line
 that names no file main holds
-(`tools/merge-net/src/ready/harness/stacked.rs`). So the heads of a stack
+(`tools/merge-net/src/ready/harness/stacked.rs`).
+Only some of those judges void a pass by moving: the ones that decide what
+a lane runs, which main names again in lanes-decided-by-main.txt beside the
+first list, written the same way. Where main keeps that list an early pass
+is held to it in the longer list's place, and what the head is told names
+the list it was held to: a judge the shorter list leaves out, a count rule
+or a linter's config, may move under the pass, since the run over what git
+makes of main and the head judges the head again by main's newer copy, and
+no run after the pass runs a lane. A main that keeps no list of lanes, from
+before there was one or after it is taken back out, holds the pass to the
+longer list as before; a list of lanes that names no path, or holds a line
+that names no file, is refused as that list, and the longer one isn't asked
+in its place. A merged run, below, and a yes kept past a move of main stay
+held to the longer list whatever list of lanes main keeps: the run is that
+judging again, so one made before a judge moved never judged by it, and is
+laid again, which runs no lane. So the heads of a stack
 are gated side by side and land one after another with no second gate, once
 the harness's gate writes that line and main keeps that list; until both,
 each is refused as before. That

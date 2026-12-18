@@ -22,9 +22,6 @@ struct Stack {
     main: String,
 }
 
-/// The list of what decides a lane's run, as the tree keeps it.
-const LANES: &str = "harness/scripts/lanes-decided-by-main.txt";
-
 /// What the cases' list of judges holds.
 const JUDGED_BY: &str =
     "# What the gate judges by main's own copy.\n\n  harness/gates/**\nharness/**/biome.json\n";
