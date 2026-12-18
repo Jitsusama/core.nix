@@ -1850,7 +1850,7 @@ What a reader on the worker machine said is told as its table judged
 the sense. A change that machine shuts to a stricter cell stays as
 it was told to each looser cell that senses it: what the node holds
 of it is told to no sense that comes to it until that machine says
-it again, and a sense that stood before is told then only what
+it again, and that saying tells a sense that stood before only what
 moved, and nothing where nothing did.
 
 Each sense has a record of what it was told: the latest of each unit,
