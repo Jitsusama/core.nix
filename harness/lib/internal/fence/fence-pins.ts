@@ -98,13 +98,13 @@ export function mountsOf(args: readonly string[]): Mount[] {
 }
 
 /** Whether `path` lies strictly within `folder`. */
-function below(path: string, folder: string): boolean {
+export function below(path: string, folder: string): boolean {
 	const at = relative(folder, path);
 	return at !== "" && !at.startsWith("..") && !at.startsWith(sep);
 }
 
 /** Whether a mount closes its path: read-only, emptied or stood in for. */
-function closes(mount: Mount): boolean {
+export function closes(mount: Mount): boolean {
 	if (mount.option === "--bind") return mount.from !== mount.to;
 	return [
 		"--ro-bind",
@@ -143,8 +143,17 @@ export function pinnedAbove(
 	const mounts = mountsOf(args);
 	// Keyed on the folder each binds, so one is never bound twice.
 	const pins = new Map<string, { at: number; args: string[] }>();
-	const mountedBefore = (folder: string, at: number) =>
-		mounts.some((mount) => mount.at < at && mount.to === folder);
+	// A folder once pinned or mounted stays so for every later mount, and
+	// a store's worktrees bring hundreds of binds under the same folders,
+	// so each is asked of the whole list once: a second for 300 binds
+	// before this was kept.
+	const mounted = new Set<string>();
+	const mountedBefore = (folder: string, at: number) => {
+		if (mounted.has(folder)) return true;
+		const found = mounts.some((mount) => mount.at < at && mount.to === folder);
+		if (found) mounted.add(folder);
+		return found;
+	};
 	const holderBefore = (folder: string, at: number) =>
 		mounts
 			.filter(
@@ -179,10 +188,10 @@ export function pinnedAbove(
 			below(folder, root);
 			folder = dirname(folder)
 		) {
-			if (mountedBefore(folder, mount.at)) continue;
+			if (pins.has(folder) || mountedBefore(folder, mount.at)) continue;
 			const holder = holderBefore(folder, mount.at);
 			if (!holder || !writableOutside(holder)) continue;
-			if (disk.kind(folder) !== "folder" || pins.has(folder)) continue;
+			if (disk.kind(folder) !== "folder") continue;
 			pins.set(folder, {
 				at: firstWithin(folder, holder.at),
 				args: ["--bind", folder, folder],

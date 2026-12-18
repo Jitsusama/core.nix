@@ -2,8 +2,10 @@
  * What a machine's file keeps, as the agent fence lays it: a kept git
  * folder's settings, hooks and `info` and each kept file bound
  * read-only, last of what is bound, with the folders above them pinned;
- * what a commit writes left as it was; and the same paths refused to
- * pi's own file tools, there yet or not.
+ * a kept git folder's top read-only with what a commit writes bound
+ * back; the same paths refused to pi's own file tools, there yet or
+ * not; and what real git does in a kept store through a real
+ * bubblewrap, each thing it is refused among it.
  */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -14,9 +16,11 @@ import {
 	fenceArgs,
 	fenceRefusesWrite,
 } from "../../../../lib/internal/fence/fence.ts";
+import { madeFirst } from "../../../../lib/internal/fence/fence-machine-keeps.ts";
 import { mountsOf } from "../../../../lib/internal/fence/fence-pins.ts";
 import { diskOf } from "./support/disk-of.ts";
 import { madeHome, ranFenced } from "./support/fenced-home.ts";
+import { asGit, type KeptStore, laidStore } from "./support/kept-store.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -70,22 +74,27 @@ describe("what a machine keeps, in the fence's mounts", () => {
 		expect(at[0]?.from).toBe(kept);
 	});
 
-	it.each(["objects", "refs", "logs", "HEAD"])(
-		"leaves the store's %s as it was",
+	it.each(["objects", "refs", "logs"])(
+		"binds the store's %s back writable, so a commit still writes it",
 		(name) => {
-			expect(laidAt(args, `${STORE}/${name}`)).toEqual([]);
+			expect(laidAt(args, `${STORE}/${name}`)).toEqual(["--bind"]);
 		},
 	);
 
-	it("never binds the store or the trees' folder read-only whole", () => {
-		for (const folder of [STORE, "/srv/trees", "/srv/trees/.settings"]) {
+	it("binds the store's top read-only, and nothing back over its HEAD", () => {
+		expect(laidAt(args, STORE)).toEqual(["--ro-bind"]);
+		expect(laidAt(args, `${STORE}/HEAD`)).toEqual([]);
+	});
+
+	it("never binds the trees' folder read-only whole", () => {
+		for (const folder of ["/srv/trees", "/srv/trees/.settings"]) {
 			expect(laidAt(args, folder)).not.toContain("--ro-bind");
 		}
 	});
 
 	// A mount can't be moved; a folder above one can, taking the bind
 	// with it and leaving the name free for a folder of the command's.
-	it.each([STORE, "/srv/trees/.settings", "/srv/trees", "/srv"])(
+	it.each(["/srv/trees/.settings", "/srv/trees", "/srv"])(
 		"pins %s, a folder above one, so no command moves it aside",
 		(folder) => {
 			expect(laidAt(args, folder)).toEqual(["--bind"]);
@@ -144,6 +153,8 @@ describe("what a machine keeps, to pi's own file tools", () => {
 		`${STORE}/hooks/pre-commit`,
 		`${STORE}/hooks`,
 		`${STORE}/info/attributes`,
+		`${STORE}/commondir`,
+		`${STORE}/worktrees/a-tree/commondir`,
 		SETTINGS,
 	])("refuses a write to %s", (path) => {
 		expect(fenceRefusesWrite(path, place, disk), `refused at ${path}`).toBe(
@@ -163,6 +174,7 @@ describe("what a machine keeps, to pi's own file tools", () => {
 		`${STORE}/objects/ab/cdef`,
 		`${STORE}/refs/heads/main`,
 		`${STORE}/logs/HEAD`,
+		`${STORE}/worktrees/a-tree/index`,
 		"/srv/trees/a-tree/file",
 		"/srv/trees/.settings/other",
 	])("lets a write to %s through", (path) => {
@@ -239,6 +251,107 @@ describe.skipIf(bwrap === undefined)(
 				"passes",
 			);
 			expect(ran(`mkdir ${join(base, "trees", "a-tree")}`)).toBe("passes");
+		});
+	},
+);
+
+describe.skipIf(bwrap === undefined)(
+	"git in a store a machine keeps, in a real bubblewrap",
+	() => {
+		let base: string;
+		let at: KeptStore;
+		let fenced: FencePlace;
+		const ran = (script: string) =>
+			ranFenced(bwrap, fenced, asGit(script)) ? "passes" : "refused";
+		/** The git folder of the store's own worktree `name`. */
+		const own = (name: string) => join(at.store, "worktrees", name);
+		beforeAll(() => {
+			base = madeHome("keeps-git-");
+			mkdirSync(join(base, "home"));
+			at = laidStore(base);
+			const gitFolders = [at.store, join(at.clone, ".git")];
+			fenced = {
+				home: join(base, "home"),
+				runtimeDir: undefined,
+				hidden: [],
+				tempCaches: [],
+				compileRoots: [],
+				keeps: madeFirst({ gitFolders, files: [] }),
+			};
+		});
+		afterAll(() => rmSync(base, { recursive: true, force: true }));
+
+		// The hole: git outside reads the settings and hooks of whatever
+		// folder a `commondir` in a git folder's top names.
+		it("refuses a commondir in a kept git folder's top, and any other new name", () => {
+			expect(ran(`echo /tmp > ${at.store}/commondir`)).toBe("refused");
+			expect(ran(`echo /tmp > ${at.clone}/.git/commondir`)).toBe("refused");
+			expect(ran(`touch ${at.store}/any-name`)).toBe("refused");
+			expect(ran(`mkdir ${at.store}/modules`)).toBe("refused");
+		});
+
+		it.each(["commondir", "gitdir", "config.worktree"])(
+			"refuses a change to a worktree's %s, and its taking away",
+			(name) => {
+				const link = join(own("mine"), name);
+				expect(ran(`echo /tmp > ${link}`)).toBe("refused");
+				expect(ran(`rm ${link}`)).toBe("refused");
+				expect(ran(`echo /tmp > ${link}.new && mv ${link}.new ${link}`)).toBe(
+					"refused",
+				);
+			},
+		);
+
+		it("refuses to move a worktree's git folder aside and lay its own there", () => {
+			expect(ran(`mv ${own("mine")} ${own("mine")}.aside`)).toBe("refused");
+			expect(ran(`mv ${at.store}/worktrees ${at.store}/aside`)).toBe("refused");
+		});
+
+		it("lets a commit and a fetch pass from a worktree", () => {
+			const git = `git -C ${at.trees}/mine`;
+			expect(ran(`${git} commit -q --allow-empty -m third`)).toBe("passes");
+			expect(ran(`${git} fetch -q ${at.remote} main`)).toBe("passes");
+			expect(ran(`${git} branch fetched FETCH_HEAD`)).toBe("passes");
+		});
+
+		it("lets a worktree be cut from a worktree, and removed by the command that cut it", () => {
+			const git = `git -C ${at.trees}/mine`;
+			const cut = (name: string) =>
+				`${git} worktree add -q -b ${name} ${at.trees}/${name}`;
+			expect(ran(cut("new"))).toBe("passes");
+			expect(ran(`git -C ${at.trees}/new commit -q --allow-empty -m n`)).toBe(
+				"passes",
+			);
+			expect(
+				ran(`${cut("brief")} && ${git} worktree remove ${at.trees}/brief`),
+			).toBe("passes");
+		});
+
+		// What a read-only top costs, each shown so none is met by surprise:
+		// git writes a file of the top by a new `.lock` renamed over it.
+		it.each([
+			["a fetch run in the store itself", "store", "fetch -q REMOTE main"],
+			[
+				"a commit in a clone's main checkout",
+				"clone",
+				"commit -q --allow-empty -m x",
+			],
+			["packing refs", "mine", "pack-refs --all"],
+			["deleting a packed branch", "mine", "branch -D packed"],
+			[
+				"removing a worktree that was there",
+				"mine",
+				"worktree remove TREES/other",
+			],
+		])("refuses %s", (_what, where, asked) => {
+			const folder =
+				where === "mine"
+					? `${at.trees}/mine`
+					: where === "store"
+						? at.store
+						: at.clone;
+			const git = asked.replace("REMOTE", at.remote).replace("TREES", at.trees);
+			expect(ran(`git -C ${folder} ${git}`)).toBe("refused");
 		});
 	},
 );
