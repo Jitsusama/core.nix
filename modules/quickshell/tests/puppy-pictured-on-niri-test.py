@@ -44,7 +44,9 @@ ONLY = os.environ.get("PICTURED_ONLY", "")
 # The screen's scale, the laptop's.
 SCALE = 2
 # A strip's least height, in the screen's pixels: 120 of the laptop's.
-STRIP = 400
+STRIP = int(os.environ.get("PICTURED_STRIP", "400"))
+# The bursts a run pictures, by the first word of their names; every one with none.
+BURSTS = os.environ.get("PICTURED_BURSTS", "")
 # How many pictures a move may take, and how many megabytes the whole result.
 MOST = 220
 BUDGET = 70 * 1024 * 1024
@@ -194,6 +196,9 @@ def burst(
     longest: float,
 ) -> None:
     """Picture a move as fast as niri writes, until `done` and two more, or its time is up."""
+    if BURSTS and scene.split("-")[0] not in BURSTS.split("+"):
+        waited(heard, done, longest, f"{scene}, unpictured, is at its rest")
+        return
     start = time.monotonic()
     count, after_done = 0, 0
     while count < MOST and time.monotonic() - start < longest:
