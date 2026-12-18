@@ -350,6 +350,25 @@ mod tests {
     }
 
     #[test]
+    fn a_holder_saying_where_it_stands_otherwise_tells_its_quests_row_alone() {
+        let mut making = told();
+        let mut waits = session("S", "A", 2);
+        waits["presence"]["strip"] =
+            json!({"waitingOn": {"text": "the gate", "at": "2026-12-18T05:10:00Z"}});
+        making.sessions(&json!({"changed": [waits.clone()]}));
+        assert!(!making.rows_owed, "which owes A's row and no other");
+        let told = making.made(&Looked::new(), NOW);
+        assert_eq!(keys(&told), ["row:quests:A"], "{told:?}");
+        assert_eq!(told.changed[0]["row"]["reads"], "Waiting on: the gate.");
+        let [now, afresh] = against_afresh(&making);
+        assert_eq!(now, afresh, "as a making of every row reads");
+        // Said again, spending more and standing where it stood.
+        waits["presence"]["usage"] = json!({"turns": 9});
+        making.sessions(&json!({"changed": [waits]}));
+        assert!(making.rests(), "a line said again as it stood owes nothing");
+    }
+
+    #[test]
     fn a_holder_moved_tells_only_the_rows_of_the_quests_it_held_and_holds() {
         let mut making = told();
         making.sessions(&json!({"changed": [session("S", "B", 2)]}));

@@ -167,7 +167,16 @@ mod tests {
         ];
         let unworked = ["unworked-written", "unworked-taken"];
         let summary = ["empty", "open", "driving"];
-        for key in summary.into_iter().chain(unworked).chain(moved) {
+        let stands = [
+            "stands-waiting",
+            "stands-waiting-undated",
+            "stands-parked",
+            "reads-waiting",
+            "reads-now",
+            "reads-landed",
+        ];
+        let all = summary.into_iter().chain(unworked).chain(moved);
+        for key in all.chain(stands) {
             assert_ne!(
                 words.fill(key, &[]),
                 "",

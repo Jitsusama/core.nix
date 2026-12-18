@@ -11,6 +11,36 @@
       "name": "Status"
     },
     {
+      "id": "quests:for",
+      "in": "quests",
+      "name": "For"
+    },
+    {
+      "id": "quests:done",
+      "in": "quests",
+      "name": "Done When"
+    },
+    {
+      "id": "quests:stands",
+      "in": "quests",
+      "name": "Stands As"
+    },
+    {
+      "id": "quests:waiting",
+      "in": "quests",
+      "name": "Waiting On"
+    },
+    {
+      "id": "quests:now",
+      "in": "quests",
+      "name": "Now"
+    },
+    {
+      "id": "quests:landed",
+      "in": "quests",
+      "name": "Landed"
+    },
+    {
       "id": "quests:updated",
       "in": "quests",
       "name": "Last Touched"

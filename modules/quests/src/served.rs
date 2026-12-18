@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use crate::holder::Holder;
 use crate::order;
 use crate::quest::{self, Quest};
+use crate::stands::{self, Mission};
 use crate::words::Words;
 
 /// The launcher's place the rows are in.
@@ -87,7 +88,22 @@ fn row(
         touched.map(|ms| time::at(ms, Form::Day))
     };
     let address = holder.and_then(|holder| said(holder.address.as_str()));
-    let side: Vec<Value> = [kind, when, address].into_iter().flatten().collect();
+    // Where it stands, as the session holding it says, and what it is
+    // for: that session's word of its mission before the record's own,
+    // which is all one no session is on has. Only an open one stands
+    // anywhere; one ended reads its summary, as it did.
+    let standing = holder.filter(|_| open);
+    let stood = standing.map(|holder| &holder.stands);
+    let own = Mission::of(quest.0).filter(|_| open);
+    let mission = stood
+        .and_then(|stood| stood.mission.as_ref())
+        .or(own.as_ref());
+    let held_up =
+        standing.and_then(|holder| stands::side(&holder.stands, holder.parked, inputs.words));
+    let side: Vec<Value> = [kind, when, held_up, address]
+        .into_iter()
+        .flatten()
+        .collect();
     let parent = named
         .get(quest.parent())
         .map(|name| json!({"id": quest.parent(), "name": name}));
@@ -98,11 +114,13 @@ fn row(
         "folder": quest.folder(inputs.home), "open": open,
         "also": format!("{} {} {kind_said}", quest.id(), quest.kind()),
         "session": session, "parent": parent,
+        "stands": stands::held(mission, stood),
     });
     json!({
         "key": format!("row:{PLACE}:{}", quest.id()), "thing": format!("quest:{}", quest.id()),
         "place": PLACE, "kind": "quest", "name": quest.name(), "glyph": quest.glyph(),
-        "hue": "program", "side": side, "note": quest.id(), "reads": quest.summary(),
+        "hue": "program", "side": side, "note": quest.id(),
+        "reads": stands::reads(mission, stood, quest.summary(), inputs.words),
         "unfinished": open, "held": held,
     })
 }
@@ -288,6 +306,80 @@ mod tests {
         assert_eq!(rows[1]["held"]["touched"], rows[1]["side"][0]["at"]);
         assert_eq!(rows[1]["glyph"], "done");
         assert_eq!(rows[1]["unfinished"], false);
+    }
+
+    #[test]
+    fn an_open_row_says_what_it_is_for_and_where_its_session_says_it_stands() {
+        let mission = |purpose: &str| json!({"purpose": purpose, "end": {"when": "it reads"}});
+        let open = [
+            quest(
+                "HELD",
+                &json!({"status": "active", "priority": "driving", "summary": "A BRIEF.",
+                    "mission": mission("The record's word")}),
+            ),
+            quest(
+                "ALONE",
+                &json!({"status": "active", "priority": "active", "summary": "A BRIEF.",
+                    "mission": mission("Nobody is on it")}),
+            ),
+            quest(
+                "BARE",
+                &json!({"status": "active", "priority": "queued", "summary": "Its summary."}),
+            ),
+        ];
+        let ended = [quest(
+            "DONE",
+            &json!({"status": "concluded", "summary": "What it was.",
+                "mission": mission("Over")}),
+        )];
+        let sessions = [
+            json!({"key": "session:S", "standing": "parked",
+                "mission": mission("Its session's word"),
+                "presence": {"addresses": ["S"], "quest": "HELD",
+                    "strip": {"now": {"text": "Building the row", "at": "2026-12-18T05:00:00Z"},
+                        "waitingOn": {"text": "the gate", "at": "2026-12-18T05:10:00Z"}}}}),
+            json!({"key": "session:D", "standing": "parked",
+                "presence": {"addresses": ["D"], "quest": "DONE",
+                    "strip": {"now": {"text": "Closing", "at": "2026-12-18T05:00:00Z"}}}}),
+        ];
+        let (rows, _) = making(&open, &ended, &sessions);
+        let waited = quest::moment("2026-12-18T05:10:00Z");
+        assert_eq!(
+            rows[0]["reads"], "Its session's word. Waiting on: the gate. Now: Building the row.",
+            "its session's mission before its record's, then its strip"
+        );
+        assert_eq!(
+            rows[0]["side"],
+            json!([{"said": "apical"},
+                {"at": waited, "as": "ago", "said": "waiting {time}"}, {"said": "S"}]),
+            "that it waits, and since when, before who holds it"
+        );
+        assert_eq!(rows[0]["held"]["stands"]["doneWhen"], "it reads");
+        assert_eq!(
+            rows[0]["held"]["stands"]["waiting"],
+            json!({"text": "the gate", "at": waited})
+        );
+        assert_eq!(
+            rows[1]["reads"], "Nobody is on it.",
+            "one no session is on still says what it is for"
+        );
+        assert_eq!(rows[1]["side"], json!([{"said": "vegetative"}]));
+        assert_eq!(rows[1]["held"]["stands"]["now"], Value::Null);
+        assert_eq!(
+            rows[2]["reads"], "Its summary.",
+            "one stating none, as before"
+        );
+        assert_eq!(rows[3]["key"], "row:quests:DONE");
+        assert_eq!(
+            rows[3]["reads"], "What it was.",
+            "one ended stands nowhere, whatever a session still says"
+        );
+        assert_eq!(
+            rows[3]["side"].as_array().map(Vec::len),
+            Some(1),
+            "its session alone"
+        );
+        assert_eq!(rows[3]["held"]["stands"]["purpose"], Value::Null);
     }
 
     #[test]

@@ -327,7 +327,11 @@ Provider {
             folder: held.folder,
             open: held.open,
             parent: held.parent ?? null,
-            session: held.session ?? null
+            session: held.session ?? null,
+            // Where it stands, as the daemon read its session's presence and
+            // its own record: what it is for and what ends it, and what it
+            // waits on, does now and last landed, each with when it was said.
+            stands: held.stands ?? {}
         };
     }
 
@@ -445,6 +449,16 @@ Provider {
         // Return goes to its session, wakes the one parked, or starts one.
         const first = !session ? "verb:quest:open"
             : session.parked ? "verb:quest:wake" : "verb:quest:switch";
+        // What it is for and where it stands, each a fact as its own session
+        // says it, so nothing is asked of its cell to learn it (Joel, 17 and
+        // 18 December 2026: "what is stalling you", "what is the purpose of
+        // this cell?"). A line's words are its note and its side when they
+        // were said, since a line is only as true as its last saying; a
+        // mission's words have no time to say. Return copies the words.
+        const stands = quest.stands ?? {};
+        const stated = (key, words) => words ? fact(key, "", words, words) : null;
+        const line = (key, said) => said?.text
+            ? fact(key, ready.timeSaid({ at: said.at, as: "came" }), said.text, said.text) : null;
         // A quest with a session is that cell's, found after what Return does.
         return provider.withItsCell([thing({
             key: first,
@@ -461,6 +475,12 @@ Provider {
             fact("status", [provider.saidAs("status", quest.status),
                 quest.open ? provider.saidAs("priority", quest.priority) : ""]
                 .filter(part => part !== "").join(" \u00b7 ")),
+            stated("for", stands.purpose),
+            stated("done", stands.doneWhen),
+            stands.standsAs ? fact("stands", stands.standsAs) : null,
+            line("waiting", stands.waiting),
+            line("now", stands.now),
+            line("landed", stands.landed),
             quest.updated ? fact("updated", quest.day) : null,
             quest.parent ? fact("parent", quest.parent.name, quest.parent.id) : null,
             fact("folder", homely, "where a session starts", quest.folder)
