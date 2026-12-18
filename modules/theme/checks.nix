@@ -28,7 +28,8 @@ let
   # its feet and tail now are rather than being read as 8 cells, and
   # whether its walk is drawn `whole`, every part of it moving, or a
   # pair of feet a stride; and which poses are `laden` by a thing drawn
-  # with them, and by how many pixels, none where it wears nothing.
+  # with them, and by how many pixels, none where it wears nothing, and
+  # which are `lain`, a smaller shape of it, and by how many fewer.
   readsAsOne =
     {
       check,
@@ -45,6 +46,7 @@ let
       within,
       whole,
       laden,
+      lain,
     }:
     assert lib.assertMsg (lib.isString meant) "${check}: meant must be the words its poses mean";
     let
@@ -60,6 +62,7 @@ let
           within
           whole
           laden
+          lain
           ;
         poses = lib.unique (
           posesOf {
@@ -298,6 +301,7 @@ in
     # air it's smaller still: 385 pixels to sitting's 598.
     within = 40;
     laden = { };
+    lain = { };
   };
 
   # Every drawing of the cat's gallop moves all of her, as her walk's must
@@ -327,7 +331,7 @@ in
       found.ok;
 
   # Every pose of the margin's puppy reads as the same puppy (readsAsOne),
-  # held to its own sitting, as the cat's are to the cat's, its poses every
+  # held to its own sit, as the cat's are to the cat's, its poses every
   # mark named or meant for it as well (posesOf), its bows named as the
   # cat's leap is, so each is said undrawn if taken out. Its strides are
   # its trot's eight drawings, read from the code that turns them
@@ -338,7 +342,10 @@ in
   every-puppy-pose-reads-as-one-puppy = readsAsOne {
     check = "every-puppy-pose-reads-as-one-puppy";
     animal = "puppy";
-    sitting = "puppySitting";
+    # Its sit three quarters round, jaws shut: the one it's seen in most,
+    # by her, and of a size between its sit square on (434 lit) and its
+    # stand (405), so a sit or a stand that drifts from it is caught.
+    sitting = "puppySettling";
     walkedFrom = "TROTS in modules/margin-cat/MarginCatPuppy.js";
     strides = puppyTrot;
     meant = "the margin's puppy, in one of its own poses";
@@ -348,10 +355,19 @@ in
     ];
     inherit (catShape) legs fore tail;
     whole = true;
-    # Its sitting faces him, where its trot is the same puppy in profile
-    # with a letter's room under its chin, a sixth more lit, and lying
-    # down it's a sixth less.
+    # Sat it's as lit as stood (Joel, 2026-12-17 23:10Z: "the puppy
+    # currently has way less care and attention than the kitty in so many
+    # ways, timing, sizing, animation quality"), and its trot is the same
+    # puppy in profile with a letter's room under its chin, a tenth more.
     within = 18;
+    # Lying flat, its chin on its paws, it's a smaller shape, 305 lit to
+    # its sit's 391: held to that by name and no smaller, rather than
+    # every pose let as far under (E6N55C, 41143211).
+    lain = lib.genAttrs [
+      "puppyLying"
+      "puppyLyingLidded"
+      "puppyLyingShut"
+    ] (_: 16);
     # With its bag on its back, or going on or coming off, it may be lit
     # by as much more as the bag is: the bag is bigger than a letter
     # (Joel, 2026-12-16 06:19Z: "the mailbag is smaller than the
@@ -385,7 +401,8 @@ in
   # refused, and one joined by a corner held; on the cat's sitting of 37,
   # just under 15% fewer or more held and just over refused, on one of 20,
   # 15% held and past it refused, a pose past it and laden by as much
-  # held and one lit less refused though laden, and on one of 13, 2 more
+  # held and one lit less refused though laden, one under it and lain by
+  # as much held and one lit more refused though lain, and on one of 13, 2 more
   # or fewer refused; a sitting misnamed, or a pose listed but undrawn, said
   # undrawn; a stride no pose lists held to the stray and size rules, and
   # one meant otherwise than its animal's poses are picked by refused,
