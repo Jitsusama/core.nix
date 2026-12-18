@@ -55,6 +55,7 @@ import { constants as osConstants } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { onRoom } from "../away/room.ts";
+import { neighbourLooks } from "../cache/neighbours.ts";
 import { logOf } from "../logs/recall-lines.ts";
 import { sessionsDir } from "../paths.ts";
 import { replaceInPlace } from "../process/replace-in-place.ts";
@@ -303,8 +304,14 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		copyHere: arrived.copyHere,
 		cwd,
 		log: logPlaced(home, cwd, session),
-		warm: (parked, leftBeside) =>
-			layWarm({ handover, session, parked, leftBeside }),
+		warm: (parked, madeAlike) =>
+			layWarm({
+				handover,
+				session,
+				parked,
+				madeAlike,
+				looks: (drawsOn) => neighbourLooks(session, drawsOn),
+			}),
 		wakeStrays: (log) => wakeStrays({ session, log, cwd, home, env }),
 		presence: (log) => {
 			const kept = keptPresenceIn(log, session, from);

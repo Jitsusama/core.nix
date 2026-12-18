@@ -38,7 +38,7 @@
  * otherwise ({@link Unwarmed}): a carry that names a budget, where a
  * live session here draws on that budget and looks; one that names
  * the default of the machine it left, where this machine's node says
- * that machine is a worker beside this one, of one maker, and a live
+ * that machine was made by the machine that made this one, and a live
  * session here draws on this machine's default and looks; one that
  * names none, as a host's own does, never. The node vouches for the
  * two machines, never for a cache: that two such machines' defaults
@@ -121,10 +121,11 @@ export interface WarmLanding {
 	 */
 	readonly looks?: (drawsOn: string | null) => boolean;
 	/**
-	 * Whether this machine's node says the machine the session left is
-	 * a worker beside this one, of one maker; it doesn't unless given.
+	 * Whether this machine's node says the machine the session left
+	 * was made by the machine that made this one; it doesn't unless
+	 * given.
 	 */
-	readonly leftBeside?: boolean;
+	readonly madeAlike?: boolean;
 }
 
 /**
@@ -236,11 +237,11 @@ function couldBeWritten(carry: WarmingCarry, now: number): boolean {
  */
 function unwarmedHere(
 	carry: WarmingCarry,
-	landing: Pick<WarmLanding, "looks" | "leftBeside">,
+	landing: Pick<WarmLanding, "looks" | "madeAlike">,
 ): Unwarmed | undefined {
 	const { drawsOn } = carry;
 	if (drawsOn === undefined) return "names none";
-	if (drawsOn === null && landing.leftBeside !== true) {
+	if (drawsOn === null && landing.madeAlike !== true) {
 		return "not one maker's rooms";
 	}
 	return landing.looks?.(drawsOn) ? undefined : "none here draws on it";

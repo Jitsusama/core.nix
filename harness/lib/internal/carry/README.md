@@ -47,7 +47,8 @@ the bytes the done file names, and a carry only as its own writer
 could have left it, with no header that could carry a credential,
 and only where a live session here that draws on its budget would
 warm it: a budget it names, or its machine's default where this
-machine's node says the machine it left is a worker beside this one,
+machine's node says the machine it left was made by the one that
+made this,
 the landing's line saying why not otherwise,
 `parked-presence.ts` for the presence
 its log keeps from the machine it left, said again as this machine's,

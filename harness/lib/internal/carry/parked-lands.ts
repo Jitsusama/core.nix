@@ -19,8 +19,8 @@
  * 4. `warm`: its cache carry and the warms sent while it was parked
  *    are laid (parked-warm.ts), waited for a little where they haven't
  *    landed whole. A carry drawn on its machine's default is laid
- *    only where the node says the machine it left is a worker beside
- *    this one, so the node is asked of the hold here, once, ahead of
+ *    only where the node says the machine it left was made by the
+ *    one that made this, so the node is asked of the hold here, once, ahead of
  *    the carry; what it answers of the hold is judged at step 8. It
  *    writes nothing for that ask.
  * 5. `time`: a timed wake that travelled has not come yet. One whose
@@ -114,10 +114,10 @@ export interface NodeAsks {
 				readonly command: readonly string[];
 				readonly ownSession?: string;
 				/**
-				 * The machine its arrival left is a worker beside this
-				 * one, of one maker: said only where its node says so.
+				 * The machine its session left was made by the machine
+				 * that made this one: said only where its node says so.
 				 */
-				readonly leftBeside?: true;
+				readonly madeAlike?: true;
 		  }
 		| { readonly ok: false; readonly why: string }
 	>;
@@ -157,9 +157,10 @@ export interface ParkedLanding {
 	readonly log: string | undefined;
 	/**
 	 * Lays its cache carry (parked-warm.ts's `layWarm`), told whether
-	 * its node says the machine it left is a worker beside this one.
+	 * its node says the machine it left was made by the machine that
+	 * made this one.
 	 */
-	readonly warm: (parked: ParkedCame, leftBeside: boolean) => WarmLaid;
+	readonly warm: (parked: ParkedCame, madeAlike: boolean) => WarmLaid;
 	/** Why a wake of it here would not come back as itself (parked-wake.ts). */
 	readonly wakeStrays: (log: string) => string | undefined;
 	/** Its last presence as `log` keeps it, made this machine's. */
@@ -243,11 +244,11 @@ function arrivesThis(
 async function warmLaid(
 	landing: ParkedLanding,
 	parked: ParkedCame,
-	leftBeside: boolean,
+	madeAlike: boolean,
 ): Promise<Exclude<WarmLaid, { kind: "lacking" }>> {
 	const began = landing.clock.now();
 	for (;;) {
-		const laid = landing.warm(parked, leftBeside);
+		const laid = landing.warm(parked, madeAlike);
 		if (laid.kind !== "lacking") return laid;
 		if (landing.clock.now() - began >= WARM_AWAITED_MS) {
 			return {
@@ -351,8 +352,8 @@ async function stepped(
 	laid.step = "warm";
 	const { node } = landing;
 	const held = await node?.held();
-	const leftBeside = held?.ok === true && held.leftBeside === true;
-	const warm = await warmLaid(landing, parked, leftBeside);
+	const madeAlike = held?.ok === true && held.madeAlike === true;
+	const warm = await warmLaid(landing, parked, madeAlike);
 	if (warm.kind !== "laid") {
 		return refused("warm", `Its cache carry wasn't laid: ${warm.why}.`);
 	}

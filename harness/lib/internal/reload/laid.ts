@@ -566,27 +566,31 @@ export function askHereMark(
  * runs in: the command it starts with and, where the node says one,
  * the session it holds as that hold's own (`own_session`). A node
  * from before that word says none, as does one that holds none so.
- * And, only where its node says so ({@link LEFT_BESIDE}), that the
- * machine the hold's arrival left is a worker beside this one.
+ * And, only where its node says so ({@link FROM_MADE_ALIKE}), that
+ * the machine the hold's session left was made by the machine that
+ * made this one.
  */
 export type HeldAnswer =
 	| {
 			readonly ok: true;
 			readonly command: readonly string[];
 			readonly ownSession?: string;
-			readonly leftBeside?: true;
+			readonly madeAlike?: true;
 	  }
 	| { readonly ok: false; readonly why: string };
 
 /**
- * The key by which a node says, of a hold it started as an arrival,
- * that the machine the session left is a worker machine beside this
- * one, made by this node's maker: by its own record of the arrival,
- * never by the words the hold was started with. It says the key only
- * where that is so, and true; anything else, and a node from before
- * the key, reads as not said.
+ * The key by which a node says, of a hold whose start landed a
+ * carried session parked, that the machine the session left was made
+ * by the machine that made this one: by its own book of starts and
+ * its own record of that machine, never by the words the hold was
+ * started with. It says the key only where that is so, and true;
+ * anything else, and a node from before the key, reads as not said.
+ * It vouches for the two machines and for nothing they share: what a
+ * reader takes from it is that reader's own rule (as the cache
+ * carry's, ../carry/parked-warm.ts).
  */
-const LEFT_BESIDE = "left_beside";
+const FROM_MADE_ALIKE = "from_made_alike";
 
 /**
  * Ask the node at `socket` for the record its holder keeps of the hold
@@ -594,7 +598,7 @@ const LEFT_BESIDE = "left_beside";
  * that hold and writes nothing for. Answers the command that hold
  * starts with, as the record says it, with the hold's own session
  * where the node says it and whether it says the machine the hold's
- * arrival left is a worker beside this one, or why none was read.
+ * session left was made as this one was, or why none was read.
  */
 export function askHeld(
 	socket: string,
@@ -622,7 +626,7 @@ export function askHeld(
 				ok: true,
 				command,
 				...(typeof own === "string" ? { ownSession: own } : {}),
-				...(field(record, LEFT_BESIDE) === true ? { leftBeside: true } : {}),
+				...(field(record, FROM_MADE_ALIKE) === true ? { madeAlike: true } : {}),
 			};
 		}
 		const why = field(heard, "Err");
