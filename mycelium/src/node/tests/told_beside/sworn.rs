@@ -12,6 +12,10 @@
 
 use super::*;
 
+// And by the line a worker at a place of its name swore to, which
+// no make booked.
+mod placed;
+
 /// Skiff's secret, by which each worker it made is said a key.
 const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
