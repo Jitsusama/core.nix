@@ -118,8 +118,8 @@ export interface Local {
 	readonly logged?: () => readonly Message[];
 	/** Hand a message to the node to send into another realm. */
 	readonly cross?: (crossing: Crossing) => Promise<CrossAnswer>;
-	/** Note a message this peer sent, so it is never handed back to it. */
-	sent(message: Message): void;
+	/** Note a send and wake its readers, including peers only a park marker named. */
+	sent(message: Message, marked?: readonly Presence[]): void;
 	/**
 	 * Ask the person to confirm ending another peer's hold on their word:
 	 * why it may not be sent, or nothing once it may (see end-hold.ts).
