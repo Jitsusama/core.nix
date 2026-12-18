@@ -16,5 +16,6 @@
   move saying how long the writer's starts waited and the writer going on in the subvolume
   after; a folder whose writer is mid-run as its move starts moves once that run has ended;
   and a folder whose writer stands active with no process moves, while one with a process left
-  in such a writer's group stays and says so
+  in such a writer's group stays and says so, though its move is told a second writer after
+  that one which has none
 ''

@@ -6,8 +6,8 @@
 # start again to the file WRITERS_ASKED names. `show` answers as systemd
 # does, a property a line and a blank line between two units; a unit's
 # group is said empty, as a unit with no process has none. While the
-# file WRITERS_SILENT names is there, `show` fails with no answer, as a
-# manager that can't be reached does.
+# file WRITERS_SILENT names is there, `show` fails with no answer but
+# its reason on stderr, as a manager that can't be reached does.
 set -uo pipefail
 
 stand=${WRITERS_STAND:?} asked=${WRITERS_ASKED:?} silent=${WRITERS_SILENT:?}
@@ -33,7 +33,10 @@ stands() {
 
 case $verb in
 show)
-  [ ! -e "$silent" ] || exit 1
+  if [ -e "$silent" ]; then
+    echo "standing-systemctl: no manager answers" >&2
+    exit 1
+  fi
   first=yes
   for unit in "${units[@]}"; do
     [ -n "$first" ] || echo

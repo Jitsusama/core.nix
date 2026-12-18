@@ -47,7 +47,13 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         unticked = { };
         passed.before = [ "passer.service" ];
         stood.before = [ "stander.service" ];
-        strayed.before = [ "strayer.service" ];
+        # Two, the one with a process first, so a real manager's answer for
+        # several units is read a unit at a time: read as one, only the
+        # last would count, and the folder would move.
+        strayed.before = [
+          "strayer.service"
+          "stander.service"
+        ];
       };
       # Stands in for a reader's rounds, which say how the reader stands by
       # writing a record in the node's state through a name beside it, and

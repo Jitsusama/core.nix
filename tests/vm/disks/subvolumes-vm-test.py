@@ -397,7 +397,9 @@ def test_a_folder_a_timed_writer_rewrites_moves_only_once_its_move_names_the_wri
     ticks = f"test $(wc -l < {HOME}/ticks) -ge 4"
     as_account(moved, f"timeout 30 sh -c 'until {ticks}; do sleep 0.2; done'")
     # Untold of the writer, and alone, so the other's move holds the writer back from neither.
-    as_account(moved, f"systemctl --user restart {unit('unticked')}")
+    # The copy may meet the name beside the file as it's renamed away, and the move then fails
+    # at its copy rather than finds the file changed after it: the folder stays either way.
+    as_account(moved, f"systemctl --user restart {unit('unticked')} || true")
     # A look that catches the writer with its file open starts the waiter, whose move then finds
     # the file changed all the same, so the folder is read once neither runs any more.
     state = "systemctl --user show -P ActiveState"
@@ -409,7 +411,7 @@ def test_a_folder_a_timed_writer_rewrites_moves_only_once_its_move_names_the_wri
     as_account(moved, f"timeout 60 sh -c 'while {busy}; do sleep 0.2; done'")
     told = said(moved, "unticked")
     assert inode(moved, f"{HOME}/unticked") != "256", "a folder rewritten as it was copied moved"
-    assert ", as it was copied, so" in told, f"the untold move didn't say what changed: {told}"
+    assert ", as it was copied, so" in told or "couldn't copy" in told, f"the move said: {told}"
     nothing_beside(moved, "unticked")
     # Told of it, the move holds every start the timer fires until it has ended, and says how
     # long that was.

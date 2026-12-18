@@ -16,7 +16,8 @@
 # runs, and the move goes only while none of them runs. One that is only
 # passing through as the move starts, a round a timer fired or a unit
 # stopping, is waited for, half a minute at most, and where the
-# account's manager doesn't say how they stand, one may be running. One exchange
+# account's manager doesn't say how they stand in that time either, one
+# may be running. One exchange
 # swaps the subvolume into the folder's place, so its path always names the
 # folder or the subvolume, never nothing, wherever a run stops; a half-made
 # copy is cleared by the next run. The folder as it was is kept beside it,
@@ -241,15 +242,22 @@ sorted() {
 # Looks at every writer named, in one call, since a fork for each of a
 # folder's twenty took seconds under agents' load. systemd answers a unit
 # at a time, a blank line between two. A look it doesn't answer says
-# nothing of them, which is a doubt and not a writer stopped.
+# nothing of them, which is a doubt and not a writer stopped; why it
+# wasn't answered is systemctl's to say, and is let through to the
+# journal only when `$1` is given, since a look is taken again and again.
 look() {
-  local line said unit='' active='' sub='' group=''
+  local line said='' unit='' active='' sub='' group=''
+  local -a ask=(systemctl --user show -p Id -p ActiveState -p SubState -p ControlGroup --)
   going=()
   passing=()
   unsaid=''
   [ "${#writers[@]}" -gt 0 ] || return 0
-  if ! said=$(systemctl --user show -p Id -p ActiveState -p SubState -p ControlGroup \
-    -- "${writers[@]}" 2> /dev/null) || [ -z "$said" ]; then
+  if [ -n "${1:-}" ]; then
+    said=$("${ask[@]}" "${writers[@]}") || said=''
+  else
+    said=$("${ask[@]}" "${writers[@]}" 2> /dev/null) || said=''
+  fi
+  if [ -z "$said" ]; then
     unsaid=yes
     return 0
   fi
@@ -305,18 +313,26 @@ running() {
 # have had half a minute to end, or nothing when none does. A round a
 # timer fired a moment before the move ends in seconds, and every start
 # after it waits behind the move, so the wait ends at the first look that
-# finds them all stopped; one that goes on running is never waited for,
-# nor is a look that wasn't answered.
+# finds them all stopped; one that goes on running is never waited for.
+# A look that wasn't answered is taken again the same way, since a
+# manager busy with a login answers a moment on, and only the first says
+# why. The half minute is counted in looks and by the clock, whichever
+# ends first, since a look itself takes seconds under load and the
+# unit's time to start allows the wait thirty.
 settled() {
-  local looks
-  for ((looks = 0; looks < 30; looks++)); do
-    look
-    if [ -n "$unsaid" ] || [ "${#going[@]}" -gt 0 ] || [ "${#passing[@]}" -eq 0 ]; then
+  local looks began=$SECONDS
+  look aloud
+  for ((looks = 0; looks < 30 && SECONDS - began < 30; looks++)); do
+    if [ "${#going[@]}" -gt 0 ]; then
+      break
+    fi
+    if [ -z "$unsaid" ] && [ "${#passing[@]}" -eq 0 ]; then
       break
     fi
     # systemd has no wait for whichever of several units ends first, and
     # a look each second is one call, against a round of a second or two.
     sleep 1
+    look
   done
   found
 }
@@ -799,7 +815,7 @@ own() {
 # go, as its folder's move would find it, so Chrome's many processes are
 # waited for one at a time, though they mostly quit together.
 after_quit() {
-  local folder=$1 real inode why pid held state last='' waited='' base idle=0
+  local folder=$1 real inode why now pid held state last='' waited='' base idle=0
   local started=$SECONDS
   while :; do
     if [ ! -d "$folder" ] || [ -L "$folder" ]; then
@@ -819,9 +835,16 @@ after_quit() {
       # systemd has no wait for a unit to stop, and a look every half
       # minute is one call, against the minute a writer such as Chrome's
       # metrics move takes, and the days the node runs.
+      # Said again whenever other writers run than were last said, as one
+      # stopped by hand that a socket started again, so the journal's last
+      # such line is always what there is to stop.
       while [ -n "$why" ]; do
         sleep 30
-        why=$(running)
+        now=$(running)
+        if [ -n "$now" ] && [ "$now" != "$why" ]; then
+          echo "$now now, so this goes on waiting"
+        fi
+        why=$now
       done
       continue
     fi
