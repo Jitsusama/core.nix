@@ -24,6 +24,7 @@ import {
 	begunAs,
 	sayBegun,
 } from "../../../../lib/internal/fence/fence-begun.ts";
+import { twinOf } from "../../../../lib/internal/quest/creation/id.ts";
 import { openRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import {
 	parseQuestFrontMatter,
@@ -301,6 +302,18 @@ describe("resolveStartup precedence", () => {
 
 		expect(resolution.source).toBe("persisted");
 		expect(resolution.questId).toBe(persisted);
+	});
+
+	it("takes up a hypha renamed since its log named it, under the id it has now", async () => {
+		const now = await createQuest("Renamed Since");
+		const state = buildState();
+		const resolution = resolveStartup(
+			state,
+			fakePi(),
+			ctxWith({ cwd: tmpRoot, persistedQuestId: twinOf(now) }),
+		);
+
+		expect(resolution).toEqual({ source: "persisted", questId: now });
 	});
 
 	it("reports none when nothing resolves", () => {
