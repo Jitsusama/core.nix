@@ -107,6 +107,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
 	"scripts/purpose-count.ts": () => import("../../../scripts/purpose-count.ts"),
+	"scripts/readings-day.ts": () => import("../../../scripts/readings-day.ts"),
 	"scripts/recalls-elsewhere.ts": () =>
 		import("../../../scripts/recalls-elsewhere.ts"),
 	"scripts/receptors-fed.ts": () => import("../../../scripts/receptors-fed.ts"),

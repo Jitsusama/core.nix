@@ -358,7 +358,7 @@ export interface ReadingLine {
 }
 
 /** The keys a saying is compared with the one before by. */
-const COUNTED = [
+export const COUNTED = [
 	"undelivered",
 	"open",
 	"landings",

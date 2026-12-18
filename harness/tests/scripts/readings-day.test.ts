@@ -310,6 +310,13 @@ describe("endsOf", () => {
 				return humus;
 			},
 		],
+		[
+			"a machine's folder with no day's file",
+			(humus: string) => {
+				mkdirSync(join(humus, "kestrel"), { recursive: true });
+				return humus;
+			},
+		],
 	])("says nothing was read of %s, never that nothing ended", (_what, at) => {
 		expect(endsOf(at(folder()), DAY, "kestrel")).toBeUndefined();
 	});

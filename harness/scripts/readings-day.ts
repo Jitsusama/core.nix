@@ -43,25 +43,16 @@ import { stateDir } from "../lib/internal/paths.ts";
 import { sessionRegistryDir } from "../lib/internal/quest/sessions/loaded.ts";
 import { humusDir } from "../lib/internal/quest/sessions/necromass.ts";
 import { isRecord } from "../lib/internal/record.ts";
+import { COUNTED } from "../lib/mesh/own-reading.ts";
 import type { Counted, LeftOut } from "./counts-shared.ts";
 import { nodesRealm } from "./runs-by-pair.ts";
+import { lastWholeDay } from "./splits-on-sign.ts";
 
 /** The section's name in the folder of counts. */
 export const TOLD_COUNT = "readings-day";
 
 /** A line of a record, as its file keeps one. */
 type Line = Readonly<Record<string, unknown>>;
-
-/** The counts a saying is said again for, where one moved. */
-const COUNTS = [
-	"undelivered",
-	"open",
-	"landings",
-	"reached",
-	"merged_only",
-	"mission",
-	"unanswered",
-] as const;
 
 /** A count compared only where both lines say it: a null is not a saying. */
 const SAID_BY_SOME = ["not_known"] as const;
@@ -214,7 +205,7 @@ function sayingsBySession(
 /** Whether `after` was said with no count moved since `before`. */
 function unchanged(before: Line, after: Line): boolean {
 	return (
-		COUNTS.every((key) => same(before[key], after[key])) &&
+		COUNTED.every((key) => same(before[key], after[key])) &&
 		SAID_BY_SOME.every(
 			(key) =>
 				(before[key] ?? null) === null ||
@@ -424,7 +415,7 @@ const holdsWords = (value: unknown): boolean =>
 /**
  * The newest humus line of each session that ended on the UTC day
  * `day` on `machine`, or undefined where `humus` holds no machine's
- * folder: nothing read, which is not nothing ended.
+ * file of any day: nothing read, which is not nothing ended.
  *
  * A machine's file is named for the day as that machine writes it and
  * a line's stamp may carry an offset, so the files of the day before
@@ -443,6 +434,9 @@ export function endsOf(
 		machines = readdirSync(humus, { withFileTypes: true })
 			.filter((entry) => entry.isDirectory())
 			.map((entry) => entry.name)
+			.filter((name) =>
+				readdirSync(join(humus, name)).some((file) => file.endsWith(".jsonl")),
+			)
 			.sort();
 	} catch {
 		// No humus here, as on a machine no sweep writes one for.
@@ -674,10 +668,7 @@ export function toldOfDay(
 }
 
 if (import.meta.main) {
-	const args = process.argv.slice(2);
-	const day =
-		args[0] === "--day" && args[1] !== undefined
-			? args[1]
-			: new Date(Date.now() - DAY_MS).toISOString().slice(0, 10);
+	const [flag, asked] = process.argv.slice(2);
+	const day = flag === "--day" && asked ? asked : lastWholeDay(Date.now());
 	process.stdout.write(toldOfDay(day).section);
 }
