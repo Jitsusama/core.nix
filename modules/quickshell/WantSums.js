@@ -11,8 +11,8 @@
 // (`sumWas`), and an ask kept under that one is the ask still: held to
 // the sum it has alone, each look he had put off stood again once, at
 // the update that changed the summing. A gate that says the call it
-// is for is served the sum it had before gates said one the same way,
-// that call being summed so two calls that read alike are two asks.
+// is for is served the sum it had before that call was summed the
+// same way, the call being summed so two that read alike are two asks.
 
 const SUM = /^[0-9a-f]{16}$/u;
 
