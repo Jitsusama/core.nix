@@ -1091,16 +1091,16 @@ The harness mesh's messages and presence, carried between machines:
   weigh nothing. Its keeper released it where a plain file lies
   there, opened past no link, of 4,096 bytes at the most, whose
   first line reads `released MACHINE` with the node's own
-  machine: the node reads no more of it and holds it to no owner,
-  and who laid the word, how old it is and whether its keeper
-  lists the machine again are root's to judge as it reads the
-  request.
+  machine: the node reads nothing else of it and holds it to no
+  owner, and who laid the word, how old it is and whether its
+  keeper lists the machine again are root's to judge as it reads
+  the request.
   Once the word has lain as it is and nothing has been on the
   machine for 300 s together, weighed as at a look, the node
   keeps a line in a day's file beside its request, in
   `stops-itself/` of its state folder, the line a look's asking
-  keeps with `"released": true`, and then lays the request, whose
-  why reads `its keeper released it and nothing is on it`.
+  keeps with `"released": true`, and after that lays the request,
+  whose why reads `its keeper released it and nothing is on it`.
   Anything on the machine, a word gone and a word that reads
   otherwise each begin the 300 s again, and so does a node that
   begins again, since the count is in memory alone; its keeper
