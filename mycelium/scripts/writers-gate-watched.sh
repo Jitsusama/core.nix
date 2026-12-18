@@ -203,7 +203,7 @@ tests() {
         "machine's load, to whoever keeps main's merge rules." >> "${L}"
       code=1
     elif [[ ${OSTYPE} == linux* ]] &&
-      grep '^ran barred ' "${stood}" 2> /dev/null | grep -qv '^ran barred 1 '; then
+      grep -Eq '^ran barred ([^1]|1[^ ])' "${stood}" 2> /dev/null; then
       echo "BUILT IS RED: a test program of the step ${name} ran under setpriv --no-new-privs" \
         "and the kernel said it was not barred from gaining privileges, as a build of the" \
         "tests under nix bars each, so a case green here judges nothing of such a build. What" \
