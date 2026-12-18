@@ -151,6 +151,15 @@ async fn parks(window: &mut Joined, dir: &Path, changes: &mut mpsc::UnboundedRec
     listed_parked(dir, changes, true).await;
 }
 
+/// Parks the shell `window` types into, lays the mark of the run
+/// `run-1` on its hold in `dir`, its claimer this process, and waits
+/// until the holder answers it.
+async fn parks_claimed(window: &mut Joined, dir: &Path, changes: &mut mpsc::UnboundedReceiver<()>) {
+    parks(window, dir, changes).await;
+    lays(dir, "run-1", this_process());
+    answers(dir, changes, Some("run-1")).await;
+}
+
 /// Asserts that the hold in `dir` stands parked, running nothing,
 /// with `why` saying what was to start nothing.
 fn stands_parked(dir: &Path, why: &str) {
@@ -207,9 +216,7 @@ async fn a_key_under_a_claim_starts_nothing_until_the_mark_goes() {
     let (dir, held, _holder) = holding_sh(root.path()).await;
     let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
     let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
-    parks(&mut window, &dir, &mut changes).await;
-    lays(&dir, "run-1", this_process());
-    answers(&dir, &mut changes, Some("run-1")).await;
+    parks_claimed(&mut window, &dir, &mut changes).await;
 
     window.types("x").await;
     window.sees(KEPT_SAYS).await;
@@ -242,9 +249,7 @@ async fn a_wake_file_under_a_claim_is_left_where_it_is_and_starts_nothing() {
     let (dir, held, _holder) = holding_sh(root.path()).await;
     let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
     let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
-    parks(&mut window, &dir, &mut changes).await;
-    lays(&dir, "run-1", this_process());
-    answers(&dir, &mut changes, Some("run-1")).await;
+    parks_claimed(&mut window, &dir, &mut changes).await;
 
     let waking = wake(&dir, &held.id);
     fs::write(&waking, b"{}").expect("the wake is written");
@@ -274,9 +279,7 @@ async fn a_command_named_under_a_claim_is_what_starts_once_the_mark_goes() {
     let (dir, held, _holder) = holding_sh(root.path()).await;
     let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
     let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
-    parks(&mut window, &dir, &mut changes).await;
-    lays(&dir, "run-1", this_process());
-    answers(&dir, &mut changes, Some("run-1")).await;
+    parks_claimed(&mut window, &dir, &mut changes).await;
 
     let named = next(&dir, &held.id);
     fs::write(
@@ -444,9 +447,7 @@ async fn a_hold_whose_mark_goes_acts_once_on_what_came_and_stays_parked_where_no
     let (dir, held, _holder) = holding_sh(root.path()).await;
     let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
     let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
-    parks(&mut window, &dir, &mut changes).await;
-    lays(&dir, "run-1", this_process());
-    answers(&dir, &mut changes, Some("run-1")).await;
+    parks_claimed(&mut window, &dir, &mut changes).await;
     window.types("x").await;
     window.sees(KEPT_SAYS).await;
     lifts(&dir);

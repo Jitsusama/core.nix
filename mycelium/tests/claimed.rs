@@ -8,17 +8,27 @@
 //! the hold is ended by its id.
 
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
+use std::io::Write;
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use mycelium::hold::{Said, socket};
+use notify::{RecursiveMode, Watcher};
 
+mod homes;
+mod process;
 mod timed;
+
+/// The folder of holds under a home here, as the command names it.
+const HELD: &str = "r/mycelium/work.held";
+
+/// Where the holder of these cases answers, counted from its home's
+/// own name: what a home has to leave room for.
+const ANSWERS_AT: &str = "/r/mycelium/work.held/parked1.sock";
 
 /// How long anything here has to happen before the test gives up.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -32,98 +42,75 @@ struct Running(Child);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // One that ended already has nothing to stop.
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        // One that ended has nothing to stop, and is waited for all
+        // the same, so none is left for the test's own process to reap.
+        let _ = self.0.kill().and_then(|()| self.0.wait());
     }
-}
-
-/// `mycelium` as a machine whose runtime folder is under `home` runs
-/// it, in the realm `harbour`.
-fn mycelium_in(home: &Path) -> Command {
-    let mut mycelium = Command::new(env!("CARGO_BIN_EXE_mycelium"));
-    mycelium
-        .env("HOME", home)
-        .env("XDG_RUNTIME_DIR", home.join("r"))
-        .env("XDG_STATE_HOME", home.join("s"))
-        // Nothing of the session the tests run in: its agents' runtime
-        // folder is read ahead of the one set here, and its node's
-        // worker socket would be asked where no node is here.
-        .env_remove("AGENTS_RUNTIME_DIR")
-        .env_remove("MYCELIUM_WORKER_SOCKET")
-        .args(["--realm", "harbour"])
-        .stdin(Stdio::null());
-    mycelium
 }
 
 /// A holder of a program that parks as it starts, held as `parked1`
 /// and run as a machine whose runtime folder is under `home`,
-/// answering once it says it holds.
+/// answering once the socket its windows join is made.
 fn holder(home: &Path) -> Running {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(home.join("r"))
         .expect("its runtime folder is made");
-    let mut holder = mycelium_in(home)
-        .args(["holder", "--id", "parked1"])
-        .arg("--folder")
-        .arg(home)
-        .args(["--", "sh", "-c", "exit 75"])
-        .stdout(Stdio::piped())
+    let folder = home.to_str().expect("a home named in words");
+    let told = ["holder", "--id", "parked1", "--folder", folder];
+    let holder = process::mycelium(home, &[&told[..], &["--", "sh", "-c", "exit 75"]].concat())
+        .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .expect("the holder starts");
-    let mut said = String::new();
-    BufReader::new(holder.stdout.take().expect("its standard output"))
-        .read_line(&mut said)
-        .expect("the holder says how it went");
-    assert_eq!(said.trim(), "held", "the holder holds its program");
-    Running(holder)
+    let holder = Running(holder);
+    let answers = socket(&home.join(HELD), "parked1");
+    process::made(&home.join("r"), &answers, PATIENCE);
+    holder
 }
 
 /// Reads `window` until it has shown `wanted`, failing past the test's
 /// patience with what it did show.
 fn sees(window: &mut UnixStream, wanted: &str) {
-    let mut seen = String::new();
-    let mut buffer = [0u8; 4096];
+    let (mut seen, mut buffer) = (String::new(), [0u8; 4096]);
     while !seen.contains(wanted) {
-        let read = timed::read(window, &mut buffer, PATIENCE);
-        let Ok(read @ 1..) = read else {
-            panic!("the window never showed {wanted:?}; it showed {seen:?}, its last read {read:?}")
-        };
-        seen.push_str(&String::from_utf8_lossy(&buffer[..read]));
+        match timed::read(window, &mut buffer, PATIENCE) {
+            Ok(read @ 1..) => seen.push_str(&String::from_utf8_lossy(&buffer[..read])),
+            read => panic!(
+                "the window never showed {wanted:?}; it showed {seen:?}, its last read {read:?}"
+            ),
+        }
     }
 }
 
-/// What the file at `path` says, read as JSON, once `wanted` holds of
-/// it, failing past the test's patience with what it said last.
-fn says(path: &Path, wanted: impl Fn(&serde_json::Value) -> bool) -> serde_json::Value {
-    let asked = Instant::now();
+/// Waits until the record at `path` says what `wanted` holds of,
+/// read as JSON at each change in its folder, failing past the
+/// test's patience with what it said last.
+fn says(path: &Path, wanted: impl Fn(&serde_json::Value) -> bool) {
+    let (telling, told) = mpsc::channel();
+    let mut watcher = notify::recommended_watcher(telling).expect("a watcher");
+    let held = path.parent().expect("its folder");
+    watcher
+        .watch(held, RecursiveMode::NonRecursive)
+        .expect("the folder of holds is watched");
+    let until = Instant::now() + PATIENCE;
     loop {
-        let said = fs::read(path)
+        let said: Option<serde_json::Value> = fs::read(path)
             .ok()
-            .and_then(|said| serde_json::from_slice::<serde_json::Value>(&said).ok());
-        if let Some(said) = said.as_ref().filter(|said| wanted(said)) {
-            return said.clone();
+            .and_then(|said| serde_json::from_slice(&said).ok());
+        if said.as_ref().is_some_and(&wanted) {
+            return;
         }
+        let left = until.saturating_duration_since(Instant::now());
         assert!(
-            asked.elapsed() < PATIENCE,
+            !left.is_zero(),
             "{} never said what was waited for; it said {said:?}",
             path.display()
         );
-        std::thread::sleep(Duration::from_millis(20));
+        // A watch that fails or runs out has the record read again.
+        let _ = told.recv_timeout(left);
     }
-}
-
-/// A temporary home short enough for the sockets kept under it, as a
-/// socket's path holds a hundred bytes or so.
-fn short_home() -> tempfile::TempDir {
-    let within = Some(std::env::temp_dir())
-        .filter(|within| within.as_os_str().len() <= 50)
-        .unwrap_or_else(|| "/tmp".into());
-    tempfile::tempdir_in(&within)
-        .unwrap_or_else(|error| panic!("no temporary home in {}: {error}", within.display()))
 }
 
 /// Lays a mark on the hold `parked1` in `held` as a node lays it,
@@ -143,9 +130,9 @@ fn lays(held: &Path) -> std::path::PathBuf {
 
 #[test]
 fn a_holder_told_to_end_under_a_claim_ends_and_takes_the_mark_with_it() {
-    let home = short_home();
+    let home = homes::short_home(ANSWERS_AT.len());
     let holder = holder(home.path());
-    let held = home.path().join("r/mycelium/harbour.held");
+    let held = home.path().join(HELD);
     let record = held.join("parked1.json");
     says(&record, |said| said["parked"] == true);
     let mark = lays(&held);
@@ -158,11 +145,9 @@ fn a_holder_told_to_end_under_a_claim_ends_and_takes_the_mark_with_it() {
         .expect("the window types");
     sees(&mut window, KEPT_SAYS);
 
-    let pid = rustix::process::Pid::from_raw(
-        i32::try_from(holder.0.id()).expect("a process id fits a pid"),
-    )
-    .expect("the holder has a process id");
-    rustix::process::kill_process(pid, rustix::process::Signal::TERM)
+    let pid = i32::try_from(holder.0.id()).expect("a process id fits a pid");
+    let told = rustix::process::Pid::from_raw(pid).expect("the holder has a process id");
+    rustix::process::kill_process(told, rustix::process::Signal::TERM)
         .expect("the holder is told to end, as its scope's stop tells it");
     let (ending, ends) = mpsc::channel();
     std::thread::spawn(move || {
@@ -188,9 +173,9 @@ fn a_holder_told_to_end_under_a_claim_ends_and_takes_the_mark_with_it() {
 
 #[test]
 fn a_hold_ended_by_its_id_after_its_holder_was_killed_leaves_no_mark() {
-    let home = short_home();
+    let home = homes::short_home(ANSWERS_AT.len());
     let mut holder = holder(home.path());
-    let held = home.path().join("r/mycelium/harbour.held");
+    let held = home.path().join(HELD);
     let record = held.join("parked1.json");
     says(&record, |said| said["parked"] == true);
     let mark = lays(&held);
