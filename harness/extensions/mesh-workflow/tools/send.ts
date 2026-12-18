@@ -69,7 +69,7 @@ import {
 } from "./local.ts";
 import { needRead } from "./need.ts";
 import { sayNotMine } from "./need-sent-on.ts";
-import { crossedAnswerRefused, nodeAnswerRefused } from "./no-answer.ts";
+import * as noAnswer from "./no-answer.ts";
 import { peersNamed, reach, unheardOf } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
 import { stopsText } from "./stop.ts";
@@ -318,7 +318,7 @@ export async function sendAcross(
 		);
 	}
 	const re = params.re ? (messageNamed(at, params.re) ?? params.re) : undefined;
-	const refused = crossedAnswerRefused(at, re);
+	const refused = noAnswer.crossedAnswerRefused(at, re);
 	if (refused) return refused;
 	const sent = await at.cross({
 		realm,
@@ -438,7 +438,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// Left without re, a holder's note about its own hold leaves it held.
 	const kept = ownHoldKept(at, reNamed, params.endsHold, self);
 	const answersNamed = kept ? undefined : reNamed;
-	const crossedAnswer = crossedAnswerRefused(at, answersNamed);
+	const crossedAnswer = noAnswer.crossedAnswerRefused(at, answersNamed);
 	if (crossedAnswer) return crossedAnswer;
 
 	const supersedes = params.supersedes
@@ -486,7 +486,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// be no group.
 	const toNowhere = named.every((group) => unnamed.includes(group));
 	const asker = answersNamed ? at.transport.read(answersNamed) : undefined;
-	const toNode = nodeAnswerRefused(asker, toNowhere);
+	const toNode = noAnswer.nodeAnswerRefused(asker, toNowhere);
 	if (toNode) return toNode;
 	// Meant for one recipient that is not there, with nothing that can be
 	// a group beside it: routed by rule, it would land in a group that
@@ -623,7 +623,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// never reached the peer waiting on it. One whose every name could
 	// be no group names nowhere too.
 	if (chosen.length === 0 && asker && !sentBy(asker, self) && toNowhere) {
-		chosen.push(homeOf(asker.from));
+		chosen.push(noAnswer.answerHome(asker, at.peer.signature, notes));
 		// A reply under a proposal answers the question it was proposed for
 		// when this peer was asked it, so it goes to that asker too, who
 		// would otherwise never hear it; never across a realm, where an

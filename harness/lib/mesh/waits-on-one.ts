@@ -50,7 +50,7 @@
  * may itself have named the cell.
  */
 
-import { namesNoCell } from "./address.ts";
+import { readsNoAnswer } from "./address.ts";
 import { groupNamed } from "./group.ts";
 import type { Message } from "./message.ts";
 import { owesAnswer } from "./owed.ts";
@@ -394,10 +394,11 @@ function shortOf(id: string): string {
  * signed as a machine or its node is left out by that name alone: a
  * day is counted from a machine's records, long after any node could
  * vouch for a message in them (node-word.ts), and a name written
- * falsely here only leaves a question out of a count.
+ * falsely here only leaves a question out of a count. One a node said
+ * for a program is counted: that program reads its answer.
  */
 function counted(message: Message): boolean {
-	return owesAnswer(message) && !namesNoCell(message.from);
+	return owesAnswer(message) && !readsNoAnswer(message.from, message.program);
 }
 
 /** The one address a question that owes an answer is put to, if it is put to one alone. */

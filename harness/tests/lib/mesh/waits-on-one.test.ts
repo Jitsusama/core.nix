@@ -387,6 +387,14 @@ describe("questions put to one address", () => {
 		expect(asksOf(messages, alone)).toEqual([]);
 	});
 
+	// A program reads what answers its line, so its question waits on
+	// the cell it was put to as a peer's does.
+	it("counts a question a node said for a program, which reads its answer", () => {
+		const asked = message({ from: "mycelium@osprey", program: "cadence" });
+
+		expect(asksOf([asked], alone)).toHaveLength(1);
+	});
+
 	it("is not answered by another cell's word, nor by the asked cell's line on another matter", () => {
 		const asked = message({});
 		const other = message({

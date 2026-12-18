@@ -27,6 +27,8 @@ A question is the node's own where all of these hold:
 - It is no finding. A node takes a finding under its own name that
   answers nothing though it never said it, so its telling one says
   nothing of who wrote it.
+- It is no program's line, which goes under a node's name with a
+  label beside it (see A Line the Node Said for a Program).
 - The node said it to this session's process at a socket, as
   written and to those it is put to: told on a watch, the daemon
   socket's where the session hears through the node and the worker
@@ -81,13 +83,55 @@ leaves a question out of a count: nothing is said or done on it.
 The reading of what flows to a session at rest
 (`lib/mesh/own-flow.ts`) goes by the name alone for the same reason:
 it reads the session's log, and a word signed so only fails to count
-as work brought, in a reading that orders nothing.
+as work brought, in a reading that orders nothing. Both count a line
+a node said for a program, by the label its record keeps.
 
 This holds against whoever can only lay a message in the folder or
 sign one over a link. The record of the machine's name is the
 account's to write, as the path its node's socket is found at is,
 so it holds no further than that; a socket that said its node's
 name would let the name rest on the node too.
+
+## A Line the Node Said for a Program
+
+A program that is no session has no name a machine takes a line
+under, so its machine's node says the line for it: under the node's
+own name, with the program's label beside it under `program`, a key
+only a node writes (mycelium's `protocol/the-socket.md`). Such a
+line is its program's word and not the node's. The program reads
+what answers it, by a watch its node keeps of every message that
+names one of its lines in `re`.
+
+A line is a program's where its sender reads as a node's name and a
+label stands beside it, 1 to 32 of `a` to `z`, `0` to `9` and `-`:
+the two together, on the machine whose node said it and on any
+other (`programOf` in `lib/mesh/message.ts`). Nothing in its words
+makes it one, and a label under any other name is dropped as the
+line is read. No node is asked to vouch for it, since the label is
+all that is read of it and no machine vouches for another's node.
+So the mark is as good as the road the line came by: a node writes
+it on what it says and refuses it of a worker's message, and a file
+laid in the folder of messages can carry it as it can carry any
+peer's name. It gains such a file what a peer's name gains it, a
+question asked and answered, and nothing the node's own word has.
+
+A session reads such a line so:
+
+- Wherever its sender is named, it is the program and its machine,
+  as the node's name spells that: `the program cadence on kestrel`.
+- Its question starts the turn of the cell it is put to and is owed
+  an answer, asked again and counted as waiting, as a peer's is.
+  Its fyi or finding starts none.
+- Its question is handed over under a sentence of its own, which
+  says which machine's node said it and for which program, and to
+  answer with `re` set to its id and `to` left out.
+- An answer that names the line in `re` and nowhere a peer hears is
+  sent, to its sender's own address alone, and the sender is told
+  so (`answerHome` in `tools/no-answer.ts`). A message names
+  somebody, and the node's name is no address; mycelium carries an
+  answer to a node's line to that node's machine whatever it names.
+  One that names a peer or a group goes there, and reaches the
+  program by its `re` all the same.
 
 ## A Session Elsewhere Holding an Address
 

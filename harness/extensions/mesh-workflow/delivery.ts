@@ -11,6 +11,8 @@ import {
 	isHomeTo,
 	line,
 	type Message,
+	type Program,
+	programOf,
 	sender,
 	shortId,
 } from "../../lib/mesh/message.ts";
@@ -299,6 +301,22 @@ export const ASKS: Readonly<Record<Intent, string>> = {
 const NODE_WAKE =
 	"A node's word: the question from a machine's node was said to start your turn, and the node reads no answer, so send it none. Act on what it says, then carry on with what you were doing.";
 
+/** How what a program's question asks opens, which a peer's words are marked for opening as. */
+const PROGRAM_ASKS = "A program's question:";
+
+/**
+ * What a question a machine's node said for a program asks of its
+ * reader, in the place of what a peer's asks: who asked, by the
+ * machine and the program's label, why no address reaches it, and how
+ * its answer goes. Told to answer its sender, a session would name
+ * the node, which no cell goes by; the program reads what answers its
+ * line by the line's id, on a watch its node keeps, so the answer
+ * names that id and nobody (tools/no-answer.ts).
+ */
+function programAsks(message: Message, { label, machine }: Program): string {
+	return `${PROGRAM_ASKS} ${machine}'s node said [${shortId(message)}] for its program ${label}, which is no session, so no address reaches it and it reads an answer only by that id. Answer it now, before anything else, with mesh_send, re set to that id and to left out; then carry on with what you were doing, or stop there if you were doing nothing.`;
+}
+
 /**
  * What a delivery records, so a reload knows which glances it carried
  * and what the peer's limits had counted (see lib/mesh/damping.ts).
@@ -382,7 +400,11 @@ const opened = (opening: string) =>
  * How each intent's own sentence opens, as far as its colon, and the
  * sentence said of a node's question, which stands where theirs do.
  */
-const ASKED = [...INTENTS.map((intent) => ASKS[intent]), NODE_WAKE]
+const ASKED = [
+	...INTENTS.map((intent) => ASKS[intent]),
+	NODE_WAKE,
+	PROGRAM_ASKS,
+]
 	.map((asks) => opened(asks.slice(0, asks.indexOf(":") + 1)))
 	.join("|");
 
@@ -493,10 +515,16 @@ export function noted(
 		const said = messages.filter((message) => message.intent === intent);
 		if (intent !== "question") return said.length > 0 ? [ASKS[intent]] : [];
 		// A node's question is said apart from a peer's: it owes no answer.
-		// One only signed as a node is a peer's, and asks its answer.
+		// One only signed as a node is a peer's, and asks its answer. One a
+		// node said for a program asks its own, each by who asked it.
+		const peers = said.filter((message) => programOf(message) === undefined);
 		return [
-			...(said.some((message) => !saidByNode(message)) ? [ASKS.question] : []),
-			...(said.some((message) => saidByNode(message)) ? [NODE_WAKE] : []),
+			...(peers.some((message) => !saidByNode(message)) ? [ASKS.question] : []),
+			...(peers.some((message) => saidByNode(message)) ? [NODE_WAKE] : []),
+			...said.flatMap((message) => {
+				const program = programOf(message);
+				return program === undefined ? [] : [programAsks(message, program)];
+			}),
 		];
 	});
 	return [

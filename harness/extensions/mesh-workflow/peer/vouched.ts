@@ -27,7 +27,7 @@
 
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { heldElsewhereIn, sessionAddress } from "../../../lib/mesh/address.ts";
-import type { Message } from "../../../lib/mesh/message.ts";
+import { type Message, programOf } from "../../../lib/mesh/message.ts";
 import {
 	nodeSessionsAt,
 	nodeSocket,
@@ -130,7 +130,8 @@ export function vouchedSince(m: MeshState, message: Message): boolean {
  * Says in the session's log each drop of `vouched`, and each question
  * that reads as a node's and that no node vouched for, which is then
  * asked as a peer's: nothing else would show why a node's question was
- * asked again, or a signal never shown.
+ * asked again, or a signal never shown. One a node said for a program
+ * is told to its session as that program's, so nothing is said of it.
  */
 export function sayUnvouched(m: MeshState, vouched: Vouched): void {
 	for (const [message, why] of vouched.drops) {
@@ -142,7 +143,7 @@ export function sayUnvouched(m: MeshState, vouched: Vouched): void {
 	}
 	for (const message of vouched.messages) {
 		if (message.intent !== "question" || message.saidByNode) continue;
-		if (!readsAsNode(message.from)) continue;
+		if (!readsAsNode(message.from) || programOf(message)) continue;
 		m.pi.appendEntry(UNVOUCHED, {
 			id: message.id,
 			from: message.from,
