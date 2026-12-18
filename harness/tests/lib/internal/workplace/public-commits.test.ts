@@ -7,11 +7,8 @@
  */
 
 import { rmSync } from "node:fs";
-import { homedir } from "node:os";
 import { describe, expect, it } from "vitest";
-import { processGlobal } from "../../../../lib/internal/process/process-global.ts";
 import {
-	PUBLIC_COMMITS_HELD,
 	toldPublicCommits,
 	whyNoPublicCommits,
 } from "../../../../lib/internal/workplace/public-commits.ts";
@@ -96,23 +93,8 @@ describe("the list a machine's config tells for commits bound for a public remot
 		expect(why).toContain("anyCase");
 	});
 
-	it("is none for the suite's own home folder, which its setup names in the slot the reader reads", () => {
-		const slot = processGlobal(
-			PUBLIC_COMMITS_HELD,
-			(): { home?: string } => ({}),
-		);
-		expect(slot.home, "the setup names the suite's home folder").toBe(
-			homedir(),
-		);
-
-		const home = homeTelling();
-		slot.home = home;
-		try {
-			expect(toldPublicCommits(home)).toEqual({});
-		} finally {
-			slot.home = homedir();
-			rmSync(home, { recursive: true, force: true });
-		}
+	it("is none for the suite's own home folder, which its setup makes empty", () => {
+		expect(toldPublicCommits()).toEqual({});
 	});
 
 	it("is read from the home folder's own config", () => {

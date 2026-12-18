@@ -47,7 +47,6 @@
 
 import { homedir } from "node:os";
 import type { ConfigLoadResult } from "../config/loader.ts";
-import { processGlobal } from "../process/process-global.ts";
 import { isRecord } from "../record.ts";
 import { ownConfig } from "./own-config.ts";
 import {
@@ -174,20 +173,6 @@ function publicCommitsIn(
 		: { ok: false };
 }
 
-/**
- * The slot of the process a test suite's setup names its own home
- * folder in, which is then read as telling no list whatever the
- * machine's config tells: a suite commits in made-up repositories on
- * machines that hold a list, and is the same suite on each. A home
- * folder a case makes still tells its own. Nothing but a suite's setup
- * writes the slot.
- */
-export const PUBLIC_COMMITS_HELD = "public-commits-held";
-
-/** The home folder a suite holds, where one holds any. */
-const heldHome = (): string | undefined =>
-	processGlobal(PUBLIC_COMMITS_HELD, (): { home?: string } => ({})).home;
-
 /** The list `loaded` settles: told, untold, or unread and how. */
 export function settledPublicCommits(
 	loaded: ConfigLoadResult,
@@ -198,13 +183,14 @@ export function settledPublicCommits(
 /**
  * The list the home folder's own config tells now: the home's own
  * config, whatever config home this pi was started with, and only
- * where no link leads it out of the home's settings. A test suite's
- * own home folder tells none ({@link PUBLIC_COMMITS_HELD}).
+ * where no link leads it out of the home's settings. A test suite
+ * reads a home folder of its own, made empty for the run
+ * (`tests/setup/xdg-sandbox.ts`), so it meets no list the machine it
+ * runs on tells.
  */
 export function toldPublicCommits(
 	home: string = homedir(),
 ): SettledKey<PublicCommits> {
-	if (heldHome() === home) return {};
 	return settledPublicCommits(ownConfig(home));
 }
 

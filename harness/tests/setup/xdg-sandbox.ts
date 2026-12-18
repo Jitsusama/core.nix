@@ -30,10 +30,9 @@
  */
 
 import { mkdirSync, mkdtempSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { useSecretStore } from "../../lib/core/internal/keyring/secrets.ts";
-import { processGlobal } from "../../lib/internal/process/process-global.ts";
 import { useLauncherFileForTests } from "../../lib/internal/reload/launcher-says.ts";
 import { holdRoomLayoutForTests } from "../../lib/internal/room/layout-held.ts";
 import { memorySecretStore } from "../support/memory-secret-store.ts";
@@ -110,14 +109,6 @@ useLauncherFileForTests(join(sandbox, "launcher-says"));
 // being a cloud one: it reads this layout, which no machine has, on
 // every machine. A case about a told layout names a home folder of
 // its own.
-// Nor is a commit a case makes read against the list the machine it
-// runs on tells for commits bound for a public remote. A case about a
-// told list names a home folder of its own. The slot is named here as
-// the reader names it (`lib/internal/workplace/public-commits.ts`),
-// whose test holds the two to one name: importing the reader would
-// load a config's readers into every lane's setup.
-processGlobal("public-commits-held", (): { home?: string } => ({})).home =
-	homedir();
 holdRoomLayoutForTests({
 	root: "/wharf",
 	store: "wharf.git",
