@@ -310,9 +310,9 @@ it as cleared and not done: nothing is settled and nothing granted.
   that owes nothing before any that is owed. A word let go before it
   was handed over is his word undelivered: the journal is told one
   line naming its to-do and its session (`todo: his clear on
-  "<hypha>:<id>" was let go for room before its owner, the session
-  <address>, was told`, or `his taking back of his clear on`), and it
-  is counted.
+  "<hypha>:<id>" was let go for room before its owner, the
+  session <address>, was told`, or `his taking back of his clear
+  on`), and it is counted.
 - A to-do whose session gives no address and name has nobody to tell,
   and a daemon that follows no node tells nobody and counts none.
 
