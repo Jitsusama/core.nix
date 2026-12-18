@@ -1,7 +1,7 @@
-//! How a room's word of a session on the room beside it is weighed
-//! before a list shows it ([`super::shown_alone`]): as a room's end
-//! says it, against every name a session held goes by, by its newest
-//! word alone, said once where it is let go, and answered apart from
+//! How an agents' machine's word of a session on the machine beside it is
+//! weighed before a list shows it ([`super::shown_alone`]): as an agents'
+//! machine's end says it, against every name a session held goes by, by its
+//! newest word alone, said once where it is let go, and answered apart from
 //! the node's one thread.
 
 use super::shown_alone::{home, names, runs, said_of, tells, told};
@@ -16,11 +16,11 @@ fn holds_its_own(store: &Memory) {
     store.start_here("s-own", own, true);
 }
 
-// A room's end says each presence with the leases it holds, which for
-// a stub are none, said as a list of none. The first head took only a
-// frame that said no list at all as saying nothing beside who the
-// session is, which no end says: every word a real room told would
-// have been let go.
+// An agents' machine's end says each presence with the leases it holds,
+// which for a stub are none, said as a list of none. The first head took
+// only a frame that said no list at all as saying nothing beside who the
+// session is, which no end says: every word a real machine told would have
+// been let go.
 #[tokio::test]
 async fn one_told_as_a_machines_end_says_it_with_a_list_of_no_leases_is_listed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -490,8 +490,8 @@ async fn words_let_go_as_of_sessions_held_here_are_said_by_one_link_of_a_node_in
     );
 }
 
-/// A room's word of `lane`, a session on wren, as a room says it
-/// that tells every address its session is judged by: the one it
+/// An agents' machine's word of `lane`, a session on wren, as a machine
+/// says it that tells every address its session is judged by: the one it
 /// signs with, `own`, and `older` more, the oldest first.
 fn tells_by(lane: &str, own: &str, older: usize) -> link::Frame {
     let mut addresses = vec!["SIGN01".to_owned(), own.to_owned()];
@@ -588,10 +588,10 @@ async fn one_an_older_machine_tells_by_more_than_eight_addresses_is_listed_by_ei
     );
 }
 
-// The same change's second term: the log says that a room tells more
-// than a row keeps, so the rooms still to be laid again can be
-// counted from it, and says it once a link, since such a room tells
-// so of every session of nine names at each move of its state.
+// The same change's second term: the log says that an agents' machine tells
+// more than a row keeps, so the machines still to be laid again can be
+// counted from it, and says it once a link, since such a machine tells so
+// of every session of nine names at each move of its state.
 #[tokio::test]
 async fn a_machine_that_tells_more_than_a_row_keeps_is_said_once_a_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");

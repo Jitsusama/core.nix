@@ -1,6 +1,6 @@
-//! How a room's node takes the lines it read among those its store
-//! holds ([`super`]): which of them it keeps to judge against its
-//! seats, and when each is held to have reached its room.
+//! How a worker's node takes the lines it read among those its store holds
+//! ([`super`]): which of them it keeps to judge against its sessions, and
+//! when each is held to have reached its machine.
 
 use tokio::time::Instant;
 
@@ -16,7 +16,7 @@ impl<S: Store> Shared<S> {
     /// and no more than [`AHEAD_MOST`] after now, since one stamped
     /// further ahead would pass that floor at every start for good.
     /// Where no node before left a floor, none of the first it reads
-    /// is taken: a store holds every line its room ever took, and
+    /// is taken: a store holds every line its machine ever took, and
     /// nothing says which of them a node of a build before this one
     /// settled. Read again after its watch lost some, each is one
     /// that landed while this node ran and no node judged, so all
@@ -24,14 +24,14 @@ impl<S: Store> Shared<S> {
     ///
     /// `listed` is this node's clock as it listed the store for
     /// this read, in milliseconds, and says when each reached this
-    /// room ([`Landed::reached`]). One held as the node started was
-    /// here when its id says, as far as this node can say, and
-    /// before that listing and before every line the node saw land,
-    /// since the store held it before the node watched: a read
-    /// takes minutes on a full store, lines land throughout, and
-    /// none stamped ahead may outlast one of those. One a later
-    /// read finds reached it at that listing, whatever its id says:
-    /// it landed while this node ran, after all the node held then.
+    /// machine ([`Landed::reached`]). One held as the node started was here
+    /// when its id says, as far as this node can say, and before that
+    /// listing and before every line the node saw land, since the store
+    /// held it before the node watched: a read takes minutes on a full
+    /// store, lines land throughout, and none stamped ahead may outlast one
+    /// of those. One a later read finds reached it at that listing,
+    /// whatever its id says: it landed while this node ran, after all the
+    /// node held then.
     pub(in crate::node) fn rouse_read(&self, mut landed: Vec<Landed>, listed: i64) {
         if !self.starts_apart {
             return;
@@ -50,10 +50,10 @@ impl<S: Store> Shared<S> {
                 for line in &mut landed {
                     line.reached = line.sent.min(before);
                 }
-                // A seat that ran across this node's start may
-                // have presented while these lines were read, and
-                // none of them was judged against it before now:
-                // each is, from here, as against one yet to.
+                // A session that ran across this node's start may have
+                // presented while these lines were read, and none of them
+                // was judged against it before now: each is, from here, as
+                // against one yet to.
                 kept.early_until = Some(Instant::now() + READ_FOR);
                 let from = kept.record(&self.held).floor;
                 kept.started_from = Some(from);

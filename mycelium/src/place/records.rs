@@ -120,9 +120,9 @@ pub fn recorded_machine(state: &Path) -> io::Result<Option<String>> {
 /// Settles that this machine belongs to `realm`, recording it in `state`
 /// the first time. A machine has one mesh, so it belongs to one realm: a
 /// second realm would carry the first one's messages into it. An empty
-/// record names no realm, as a write cut short by a reset left one room's,
-/// so it is settled afresh. The record is written aside, synced and
-/// renamed into place under a lock, so no cut leaves it empty again and
+/// record names no realm, as a write cut short by a reset left one
+/// machine's, so it is settled afresh. The record is written aside, synced
+/// and renamed into place under a lock, so no cut leaves it empty again and
 /// two first settles can't each take a realm of their own. A realm
 /// settled already is only read, so a command that changes nothing writes
 /// nothing, and one run where the state is closed to writing still reads.

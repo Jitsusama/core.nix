@@ -70,10 +70,10 @@ describe("an ordered carry of a session a window views", () => {
 		});
 	}, 30_000);
 
-	it("is held by no window where an orchestrator ordered it", async () => {
+	it("is held by no window where the session asked it of itself", async () => {
 		const one = await viewedAndSeated();
 
-		one.steered("Z9Y8X7");
+		one.steered("7M6JKG");
 
 		// Its screen is told of a refusal before the refusal is written,
 		// so the file is waited for, and both are read.

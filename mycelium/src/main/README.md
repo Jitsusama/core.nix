@@ -30,6 +30,9 @@ than fewer, longer ones.
 - `held_own.rs`: the hold a session on a worker machine runs in, as
   `mycelium holds` asks it of its node, giving up on a node that
   takes the ask and doesn't answer within its bound.
+- `held_within.rs`: what `mycelium holder` is told of the words
+  each start of its program runs within, and the words it makes of
+  them.
 - `helped.rs`: what `mycelium --help` and each command's own help
   print, laid in the one order docs/commands.md gives a help, the
   root's commands set under headings that name what each set holds,

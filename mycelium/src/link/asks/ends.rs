@@ -10,13 +10,13 @@ use crate::wire::Response;
 
 impl<S: Store> End<S> {
     /// How an end numbered `ask`, asked for `by`, is refused an end
-    /// weighed as a worker is, if it is. The one end a sibling room
-    /// may ask isn't: of a start, for the cell that asked it, of an end
-    /// that takes its whole start ([`Self::starts_for_a_sibling`]).
-    /// Nor is that end asked by a worker a provider lent, of the
-    /// lane it sprouted here ([`Self::sprouts_as_its_worker`]). This
-    /// machine's node ends either only where its book let that start
-    /// go ahead as relayed from the asker ([`Self::end_start`]).
+    /// weighed as a worker is, if it is. The one end a sibling machine may
+    /// ask isn't: of a start, for the cell that asked it, of an end that
+    /// takes its whole start ([`Self::starts_for_a_sibling`]). Nor is that
+    /// end asked by a worker a provider lent, of the lane it sprouted here
+    /// ([`Self::sprouts_as_its_worker`]). This machine's node ends either
+    /// only where its book let that start go ahead as relayed from the
+    /// asker ([`Self::end_start`]).
     pub(in crate::link) fn end_refused(&self, ask: u64, by: &hold::end::Asker) -> Option<Refused> {
         let a_starters = matches!(by, hold::end::Asker::Starter(_));
         if a_starters && (self.starts_for_a_sibling() || self.lent()) {
@@ -106,7 +106,7 @@ impl<S: Store> End<S> {
     /// `held`, for `cell`, whose start it is by the other end's book, to
     /// this machine's node, away from the link's own work: only when the
     /// other end is proven to be its machine, by the key its link came
-    /// in by or as a sibling room is ([`Self::hears_a_proven_sibling`]),
+    /// in by or as a sibling machine is ([`Self::hears_a_proven_sibling`]),
     /// or is a worker a provider lent, whose sprout it hands its
     /// node as proven ([`Self::answer_sprouted`]), since the node ends
     /// it only where it booked that start as relayed from there.

@@ -48,9 +48,9 @@ async fn stopped_wren_and_ended(dir: &Path, resumed: bool) -> (Book, Made) {
     (before.book.clone(), made)
 }
 
-/// Holds that the node's list comes to name no room, its own
-/// starts standing `stopped`: asked until it does, since the node
-/// learns that a link is gone a moment after it goes.
+/// Holds that the node's list comes to name no machine, its own starts
+/// standing `stopped`: asked until it does, since the node learns that a
+/// link is gone a moment after it goes.
 async fn lists_none(person: &Shared<Memory>, stopped: bool) {
     let until = tokio::time::Instant::now() + PATIENCE;
     loop {
@@ -66,11 +66,10 @@ async fn lists_none(person: &Shared<Memory>, stopped: bool) {
     }
 }
 
-// A room the stop reached and stopped, released while it is out of
-// reach, is let go by the node that stopped it: its list names it
-// no more once its link is gone, under the stop and after the
-// resume, where before it read as stopped, and then stopped still
-// for good.
+// An agents' machine the stop reached and stopped, released while it is out
+// of reach, is let go by the node that stopped it: its list names it no
+// more once its link is gone, under the stop and after the resume, where
+// before it read as stopped, and then stopped still for good.
 #[tokio::test]
 async fn the_list_names_no_worker_machine_released_once_no_link_reaches_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -101,9 +100,9 @@ async fn the_list_names_no_worker_machine_released_since_the_stop_reached_it() {
     assert_eq!(answered(&persons(&shared), "list").await, stand(true));
 }
 
-// Once the person has resumed, a room the resume never reached is
-// named as stopped still. One released is owed a resume nothing
-// can bring it, and was named so for as long as the record stood.
+// Once the person has resumed, an agents' machine the resume never reached
+// is named as stopped still. One released is owed a resume nothing can
+// bring it, and was named so for as long as the record stood.
 #[tokio::test]
 async fn the_list_names_no_worker_machine_released_while_it_is_owed_a_resume() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -136,7 +135,7 @@ async fn a_machine_gone_for_good_is_struck_from_the_record_of_the_stop() {
 }
 
 // The log says what was let go and why, once: the next answer finds
-// nothing kept of the room to let go.
+// nothing kept of the machine to let go.
 #[tokio::test]
 async fn a_machine_gone_for_good_is_said_let_go_in_the_log_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -184,8 +183,8 @@ async fn a_machine_released_that_a_link_reaches_still_is_named_as_it_answered() 
 }
 
 // Where the book can't be read nothing says a machine is gone: what
-// is kept of a room stays, and with no stop standing the log says
-// nothing of the book, which names no room then.
+// is kept of an agents' machine stays, and with no stop standing the log
+// says nothing of the book, which names no machine then.
 #[tokio::test]
 async fn a_machine_owed_a_resume_stays_named_where_the_book_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");

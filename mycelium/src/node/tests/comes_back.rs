@@ -349,8 +349,8 @@ async fn a_kept_fence_only_tightens_and_a_parked_hold_is_kept_as_parked() {
 }
 
 // A hold no session stands in begins nothing again, one two sessions
-// claim is no one's seat, and a session a host runs is its host's to
-// bring back: none of them is kept.
+// claim is no one's place, and a session a host runs is its host's to bring
+// back: none of them is kept.
 #[tokio::test]
 async fn a_hold_that_is_no_one_sessions_and_a_hosted_session_keep_no_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -429,10 +429,10 @@ async fn a_carry_ordered_before_a_hold_began_takes_no_line_of_it() {
     );
 }
 
-// A line's session is its seat's own word. A seat in another hold
-// that says a session's id takes nothing of that session's: the line
-// of a hold that still lies here stays, both are kept, and the older
-// goes only once its own hold is gone.
+// A line's session is the word of the session in its hold. A session in
+// another hold that says a session's id takes nothing of that session's:
+// the line of a hold that still lies here stays, both are kept, and the
+// older goes only once its own hold is gone.
 #[tokio::test]
 async fn a_line_whose_hold_still_lies_is_not_taken_by_another_hold_saying_its_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -479,9 +479,9 @@ fn kept_disk(dir: &Path) -> (PathBuf, PathBuf) {
     (disk, named)
 }
 
-// A room's node keeps its state on a disk an image swap replaces. A
-// node told a folder keeps each line there and none in its state,
-// and a node started later takes the folder as it stands: it reads
+// An agents' machine's node keeps its state on a disk an image swap
+// replaces. A node told a folder keeps each line there and none in its
+// state, and a node started later takes the folder as it stands: it reads
 // the line back and keeps another beside it.
 #[tokio::test]
 async fn a_node_told_a_folder_keeps_each_line_there_and_a_later_node_reads_it_back() {
@@ -854,9 +854,9 @@ async fn a_named_folder_open_to_others_is_refused_and_a_file_there_is_left_as_it
     );
 }
 
-// A hold here is the seat of this machine's sessions alone: one the
-// node holds as another machine's keeps no line, though it is read
-// as held in a hold that lies here.
+// A hold here is the place of this machine's sessions alone: one the node
+// holds as another machine's keeps no line, though it is read as held in a
+// hold that lies here.
 #[tokio::test]
 async fn a_session_held_as_another_machines_keeps_no_line_of_a_hold_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -917,19 +917,18 @@ async fn a_hold_naming_its_session_by_its_logs_path_keeps_the_id_its_presence_sa
     assert!(!kept.to_string().contains(".jsonl"), "no path: {kept}");
 }
 
-/// Stands `session` in `store` as one of skiff's that no hold seats:
-/// its process is none a hold here runs and, as a pi that runs, it
-/// names no wake file.
+/// Stands `session` in `store` as one of skiff's that no hold places: its
+/// process is none a hold here runs and, as a pi that runs, it names no
+/// wake file.
 pub(super) fn stands_unheld(store: &Memory, dir: &Path, (session, address): (&str, &str)) {
     let child = json!({"owner": {"pid": program(session) + 40_000}, "wake": null});
     stands_in(store, dir, (session, address), "none", &child);
 }
 
-// The command's word seats a session only where nothing else could
-// be meant: a hold another session stands in runs that one, a
-// session two empty holds resume is neither's, a session a hold
-// seats by its process is that hold's, and a hosted one is its
-// host's.
+// The command's word places a session only where nothing else could be
+// meant: a hold another session stands in runs that one, a session two
+// empty holds resume is neither's, a session a hold places by its process
+// is that hold's, and a hosted one is its host's.
 #[tokio::test]
 async fn a_commands_word_gives_its_hold_no_session_where_another_could_be_meant() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -937,7 +936,7 @@ async fn a_commands_word_gives_its_hold_no_session_where_another_could_be_meant(
     let skiff = keeping(dir.path(), &store);
     let resuming = |session: &str| json!({"command": ["pi", "--session", session]});
 
-    // Its pi moved on: the hold seats another session by process.
+    // Its pi moved on: the hold places another session by process.
     holds(dir.path(), "x1", &resuming("s-x1"));
     stands_in(
         &store,
@@ -1375,7 +1374,7 @@ async fn a_hold_with_a_session_and_no_line_is_told_as_unkept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, _boot) = keeping_what_a_boot_left(dir.path(), &store);
-    // Two stand in one hold, so it is neither's seat and keeps no line.
+    // Two stand in one hold, so it is neither's place and keeps no line.
     holds(dir.path(), "u1", &json!({}));
     stands_in(&store, dir.path(), ("s-u1", "LANE11"), "u1", &json!({}));
     stands_in(&store, dir.path(), ("s-u1b", "LANE12"), "u1", &json!({}));
@@ -1570,13 +1569,13 @@ async fn a_line_keeps_where_its_folder_stood_in_a_folder_its_account_can_only_pa
     );
 }
 
-// A session a room began in a tree cut for its zone comes back in
-// that tree only by its name and zone, which its node keeps with
-// its lines as it starts it, and one whose first cut failed began
-// with no tree, which its hold is marked with. Until this a line
-// kept neither, so every such session was begun again at home. A
-// line keeps the tree for as long as its session stands in the
-// hold, whatever becomes of the file, and the mark once it is seen.
+// A session an agents' machine began in a tree cut for its zone comes back
+// in that tree only by its name and zone, which its node keeps with its
+// lines as it starts it, and one whose first cut failed began with no tree,
+// which its hold is marked with. Until this a line kept neither, so every
+// such session was begun again at home. A line keeps the tree for as long
+// as its session stands in the hold, whatever becomes of the file, and the
+// mark once it is seen.
 #[tokio::test]
 async fn a_line_keeps_the_tree_its_hold_was_cut_and_whether_it_began_with_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");

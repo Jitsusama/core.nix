@@ -180,6 +180,32 @@ describe("sessionReader", () => {
 		).toEqual(held);
 	});
 
+	it("reads a held ask's words from its entry where none stands", () => {
+		const held = eventOf({
+			type: "custom",
+			customType: "away-settle-first",
+			timestamp: "2026-12-10T12:00:00Z",
+			data: { asked: "may I close the old sessions." },
+		});
+		expect(held).toEqual({
+			is: "held-first",
+			at: START,
+			asked: "may I close the old sessions.",
+		});
+		const { asks, heldFirst } = read([
+			...(held ? [held] : []),
+			reply(0.1, "Needs you: nothing"),
+		]);
+		expect(asks).toHaveLength(0);
+		expect(heldFirst).toMatchObject([
+			{
+				said: "may I close the old sessions.",
+				kind: "go-ahead",
+				next: "went-on",
+			},
+		]);
+	});
+
 	it("reads only his own words in a framed line, never the frame's", () => {
 		const ask = reply(0, "Needs you: shall I carry on with the second part.");
 		const outside = read([

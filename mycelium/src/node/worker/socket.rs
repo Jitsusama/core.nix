@@ -30,7 +30,7 @@ pub struct Worker {
     /// The account whose processes it answers; no other is.
     pub uid: u32,
     /// Whether it says what this machine's cells want of outside
-    /// sources, the cover, to any process of that account, as a room's
+    /// sources, the cover, to any process of that account, as a worker's
     /// reader asks it (`wanted`), takes what that reader found and
     /// says a lane what its own cell was told (`sensed`): the word of
     /// whoever started the node, on its own start line, and of nothing
@@ -50,7 +50,7 @@ impl Worker {
     }
 
     /// Whether the sessions its node starts run as this account rather
-    /// than the node's own, as a room's fence runs them (9R6RA6's image,
+    /// than the node's own, as a worker's fence runs them (9R6RA6's image,
     /// whose launcher runs each as `worker`), so none of them opens the
     /// node's own socket, which only the node's account may. A machine
     /// naming its node's own account here keeps nothing apart.

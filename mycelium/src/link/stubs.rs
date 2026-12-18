@@ -78,7 +78,7 @@ use stands::lapses_at;
 /// home node writes.
 pub const RELAYED_FROM: &str = "relayedFrom";
 
-/// The most stubs of one machine's sessions a link is told, since a room
+/// The most stubs of one machine's sessions a link is told, since a machine
 /// can hold many lanes.
 pub const MOST_FROM: usize = 64;
 
@@ -112,7 +112,7 @@ struct Stub {
     /// only a machine that is no worker is told ([`whole_alone`]).
     /// And with no title where its
     /// session works on a quest this machine keeps home, whose title
-    /// is said to no room. The same stub as `whole` where that says
+    /// is said to no machine. The same stub as `whole` where that says
     /// neither.
     bare: Arc<Value>,
 }
@@ -335,12 +335,11 @@ fn made(reading: &Reading, now: i64, home: impl Fn(&str, &str) -> bool) -> (Arc<
 /// each at every making, since the clock alone moves that. Of one
 /// session held on two machines `before` holds the stub last made, so
 /// the other is made anew once its place stands no longer.
-/// Whether a quest is kept home from a room is asked of `home`, by
-/// the id a session says it works on ([`quest_of`]) and the machine
-/// the session lives on: a worker's stub of such a session says no
-/// title, which is the quest's own. Which of its names a session
-/// alone goes by is read of `known`, what is known of those very
-/// presences ([`own_of`]).
+/// Whether a quest is kept home from a machine is asked of `home`, by the
+/// id a session says it works on ([`quest_of`]) and the machine the session
+/// lives on: a worker's stub of such a session says no title, which is the
+/// quest's own. Which of its names a session alone goes by is read of
+/// `known`, what is known of those very presences ([`own_of`]).
 fn make(
     presences: &[Presence],
     known: &Known,
@@ -485,12 +484,11 @@ pub struct Linked {
 /// worker it was said on linked its reader's machine: a link missing
 /// there has the line's sender told wrongly that it went nowhere,
 /// where one that stands a minute too long only has a sender told
-/// nothing. A view counts the rooms that link another. The stubs told
-/// on a link are chosen of what that link heard, never of the record.
-/// At home, where every room's link is heard on one thread, rooms'
-/// records were written every two seconds, each a whole file told to
-/// every watcher of the store, where a keep says a machine once a
-/// minute.
+/// nothing. A view counts the machines that link another. The stubs told on
+/// a link are chosen of what that link heard, never of the record. At home,
+/// where every machine's link is heard on one thread, machines' records
+/// were written every two seconds, each a whole file told to every watcher
+/// of the store, where a keep says a machine once a minute.
 #[derive(Debug)]
 pub struct Written {
     /// The machine, less the machines it links.
@@ -551,11 +549,10 @@ pub enum More {
     /// Only a machine it links, or when its word of the person was
     /// heard: these, the ones it says with the ones
     /// the last written linked. It is written linking them all, so
-    /// links that drop and come back by turns, as a room's all do
-    /// after it restarts, are each written once and not at each
-    /// return. Where they would be more than [`MOST`], another
-    /// machine's words growing its record here, it is
-    /// [`Self::Else`].
+    /// links that drop and come back by turns, as an agents' machine's all
+    /// do after it restarts, are each written once and not at each return.
+    /// Where they would be more than [`MOST`], another machine's words
+    /// growing its record here, it is [`Self::Else`].
     Links(Vec<String>),
     /// Something else of the machine, so it is written as said.
     Else,
@@ -678,17 +675,16 @@ pub struct There<'a> {
     pub held: &'a BTreeSet<String>,
 }
 
-/// What a room tells the machine that made it, `maker`, of who lives
-/// on the machines it links itself ([`super::shown`]): a stub, as a
-/// worker is told one, with no fence, of each session of
-/// `reading` living in reach by its own machine's word, which says
-/// of none told that it ended ([`super::says_ended`]), on a machine
-/// that is neither `maker` nor among `theirs`, those the maker said
-/// its own links reach too, or said so until a while ago
-/// ([`Unsaid`]). Each lists no more addresses than a
-/// maker's row says ([`super::shown`], its `row_says`). No more than
-/// [`MOST_FROM`] of one machine, the first by their ids, with how many
-/// were left over that.
+/// What a machine tells the machine that made it, `maker`, of who lives on
+/// the machines it links itself ([`super::shown`]): a stub, as a worker is
+/// told one, with no fence, of each session of `reading` living in reach by
+/// its own machine's word, which says of none told that it ended
+/// ([`super::says_ended`]), on a machine that is neither `maker` nor among
+/// `theirs`, those the maker said its own links reach too, or said so until
+/// a while ago ([`Unsaid`]). Each lists no more addresses than a maker's
+/// row says ([`super::shown`], its `row_says`). No more than [`MOST_FROM`]
+/// of one machine, the first by their ids, with how many were left over
+/// that.
 pub fn beside(
     reading: &Reading,
     maker: &str,
@@ -785,8 +781,8 @@ pub fn told(
 ///
 /// Nor is `there` told one of a machine it says it links itself, which
 /// tells it of the session by its own word, the nearer of the two: two
-/// rooms that link each other heard of each other's sessions twice.
-/// A machine with more sessions here than [`MOST_FROM`], in reach or
+/// machines that link each other heard of each other's sessions twice. A
+/// machine with more sessions here than [`MOST_FROM`], in reach or
 /// standing, keeps its stubs all the same, since over their own link
 /// `there` may be told fewer of them than this node tells it, and
 /// other ones. A machine `there.held` names is told of no more than
@@ -802,7 +798,7 @@ pub fn told(
 /// to `there` has no stub to stand, so it waits for the session's
 /// presence, and a session that went with its machine reads as living
 /// that much longer where it was told. Nor does one stand whose
-/// session another machine carries now, as one carried from a room to
+/// session another machine carries now, as one carried from a machine to
 /// another is on both until the first lets it go: the stub of the one
 /// a link carries is the one told. `told_before` knows a stub by its
 /// session alone, so where the one carried ends first, the one out of
@@ -815,7 +811,7 @@ pub fn told(
 /// [`MOST_FROM`] of its machine or [`TOLD_MOST`] in all is left unsaid. Those
 /// of machines that are no worker go first, told before or new, since a
 /// worker heard of them before it heard of any other worker's and many
-/// rooms shouldn't crowd them out: one new at a cap takes the place of
+/// machines shouldn't crowd them out: one new at a cap takes the place of
 /// another worker's, which then ends at the far end. Among each, those
 /// `told_before` says `there` was told keep their place first, so one
 /// new of the same kind can't take it and end a living session there,
@@ -1114,8 +1110,8 @@ mod tests {
     }
 
     // A fence says what ground a lane runs on, and a worker was told
-    // it of every lane living through another link: a room so learnt
-    // which of a laptop's lanes, and of another room's, ran unfenced
+    // it of every lane living through another link: a machine so learnt
+    // which of a laptop's lanes, and of another machine's, ran unfenced
     // (R-stub-tells-worker-other-lanes-fence).
     #[test]
     fn a_worker_is_told_no_fence_of_another_links_session() {
@@ -1731,7 +1727,7 @@ mod tests {
         // said and only then laid in capitals and said once, so one
         // said again in small letters among the newest costs a home
         // node's stub that place, as it costs the session's own node.
-        // A room's row is cut from the list already said once, so the
+        // A machine's row is cut from the list already said once, so the
         // name said twice costs it none of its eight.
         let lane_of = "20261205-0a1b2c3dkest0002";
         let mut said = vec!["SIGN01".to_owned(), "KEST0002".to_owned()];
@@ -1761,7 +1757,7 @@ mod tests {
 
     #[test]
     fn a_machine_tells_its_maker_of_a_session_in_a_row_its_maker_takes() {
-        // Proves what a room tells its maker of a session on a room
+        // Proves what a machine tells its maker of a session on a machine
         // beside it is a row that maker keeps, however many addresses
         // the session lists. A maker took a row of eight at most
         // ([`super::super::shown::told`]) and refused one of nine, so
@@ -1829,11 +1825,11 @@ mod tests {
 
     #[test]
     fn a_machines_row_leads_with_the_first_name_its_session_alone_goes_by() {
-        // Proves which address leads a room's row where another
-        // standing session goes by the one its session signs with: the
-        // next it lists, kept as the first is, with its own and the
-        // newest of the rest. The page at first said «the first its
-        // session lists» of every row.
+        // Proves which address leads a machine's row where another standing
+        // session goes by the one its session signs with: the next it
+        // lists, kept as the first is, with its own and the newest of the
+        // rest. The page at first said «the first its session lists» of
+        // every row.
         let lane_of = "20261205-0a1b2c3dkest0002";
         let mut said = vec!["SIGN01".to_owned(), "NEXT01".to_owned()];
         said.extend((1..=9).map(|n| format!("PAST{n:02}")));
@@ -1957,7 +1953,7 @@ mod tests {
 
     #[test]
     fn a_worker_is_told_a_peers_sessions_ahead_of_other_workers_at_the_cap() {
-        // A worker hears of other workers' sessions too, and many rooms
+        // A worker hears of other workers' sessions too, and many machines
         // hold more lanes than a link is told in all: a peer's sessions,
         // which a worker heard of before any of theirs, keep their place
         // ahead of them, whatever the ids and whoever was told first.
@@ -2011,8 +2007,8 @@ mod tests {
 
     // A lane kept with a name whose holder's machine is long out of
     // reach was told to every other link without it, as a name two
-    // sessions go by, so no session past its own room could reach it
-    // by the name it was given.
+    // sessions go by, so no session past its own machine could reach it by
+    // the name it was given.
     #[test]
     fn a_session_long_out_of_reach_takes_no_address_from_a_lane_told() {
         let now = jiff::Timestamp::now().as_millisecond();

@@ -1,6 +1,7 @@
 //! The tests of the word a machine's node says where it stops and
-//! starts machines: that a measure says none, and how such a word
-//! is read when another node says it.
+//! starts machines, and of the one it says of which node empties
+//! it: that a measure says none, and how such a word is read when
+//! another node says it.
 
 use serde_json::{Value, json};
 
@@ -177,5 +178,83 @@ fn a_record_keeps_the_machines_a_node_says_it_cordons() {
         heard_from_text(KEY, r#"{"cordons":["osprey"]}"#),
         Value::Null,
         "a word that says no instant it looked at is none said, whatever it cordons"
+    );
+}
+
+// A node that a file of root's has empty machines says beside when
+// it looked the machines it asks to empty or is emptying, and a
+// record keeps them as names and nothing else, eight at the most.
+// A list of none is kept as one, since it says the node empties
+// and asks nothing now; a word that is no list, and no word at
+// all, leave the key out, as a node that empties nothing says its
+// word.
+#[test]
+fn a_record_keeps_the_machines_a_node_says_it_empties() {
+    let looked = "2026-12-15T15:00:00Z";
+    let kept = |empties: &str| {
+        let word = format!(r#"{{"looked":"{looked}","empties":{empties}}}"#);
+        heard_from_text(KEY, &word)
+    };
+    assert_eq!(
+        kept(r#"["osprey","kestrel"]"#),
+        json!({"looked": looked, "empties": ["osprey", "kestrel"]}),
+        "wanted the machines it says it empties kept as it says them"
+    );
+    assert_eq!(
+        kept(r#"["osprey",7,"no name","",null,["tern"],"wren"]"#),
+        json!({"looked": looked, "empties": ["osprey", "wren"]}),
+        "wanted what could be no machine's name passed over"
+    );
+    let many: Vec<String> = (0..12).map(|one| format!("skiff-{one}")).collect();
+    let said = serde_json::to_string(&many).expect("a list");
+    assert_eq!(
+        kept(&said)["empties"],
+        json!(many[..8]),
+        "wanted the first eight and no more"
+    );
+    for none in ["[]", "[7]"] {
+        assert_eq!(
+            kept(none),
+            json!({"looked": looked, "empties": []}),
+            "wanted {none} kept as a node that empties and asks nothing now"
+        );
+    }
+    for unsaid in [r#""osprey""#, "7", r#"{"osprey":true}"#, "null"] {
+        assert_eq!(
+            kept(unsaid),
+            json!({"looked": looked}),
+            "wanted {unsaid} read as a node that says nothing of emptying"
+        );
+    }
+    assert_eq!(
+        heard_from_text(KEY, &format!(r#"{{"looked":"{looked}"}}"#)),
+        json!({"looked": looked}),
+        "wanted a word that says nothing of emptying said again with no such key"
+    );
+}
+
+// A machine that nodes ask to empty says which one's word it takes,
+// by that node's machine's name, and a record keeps it as a name
+// and nothing else: what could be no machine's name is none said,
+// and a measure says none, which only a node lays.
+#[test]
+fn a_record_keeps_the_node_a_machine_says_empties_it() {
+    assert_eq!(
+        heard_from_text("emptied_by", r#""osprey""#),
+        json!("osprey"),
+        "wanted the machine whose node it takes kept as it says it"
+    );
+    for word in [r#""no name""#, r#""""#, "7", r#"["osprey"]"#, "null"] {
+        assert_eq!(
+            heard_from_text("emptied_by", word),
+            Value::Null,
+            "wanted {word}, which could be no machine's name, read as none said"
+        );
+    }
+    let measured = serde_json::to_value(measure("tern", &Sources::nowhere())).expect("a record");
+    assert_eq!(
+        measured.get("emptied_by"),
+        None,
+        "wanted a measure to say no emptier, which only a node lays"
     );
 }

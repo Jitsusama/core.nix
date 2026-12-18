@@ -28,7 +28,8 @@ use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
-use mycelium::hold::start::{Scope, Starter, login_shell};
+use mycelium::hold::launcher::{Follows, Launcher};
+use mycelium::hold::start::{Scope, Starter};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
@@ -187,6 +188,9 @@ use harness_flags::HarnessFlags;
 #[path = "main/held_own.rs"]
 mod held_own;
 use held_own::own_held;
+#[path = "main/held_within.rs"]
+mod held_within;
+use held_within::{Within, follows, held_through, within};
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -1353,6 +1357,10 @@ enum Action {
         /// first and every one after a park, as a JSON list of its words.
         #[arg(long, value_parser = within)]
         within: Option<Within>,
+        /// Where that launcher is declared, in JSON, so each start runs
+        /// within the one declared by then.
+        #[arg(long, requires = "within", value_parser = follows)]
+        within_follows: Option<Follows>,
         /// Says the session its program resumes has had no terminal
         /// joined since it began, as the node starting it read of the
         /// session's last hold, so its record says no time a last one
@@ -2491,8 +2499,8 @@ struct Holds {
     /// For `add`: prints its id and leaves it running, unjoined.
     #[arg(long)]
     detached: bool,
-    /// For `end`: how the tree it worked in stands, which its starter's
-    /// orchestrator must say to end it once its starter has ended.
+    /// For `end`: how the tree it worked in stands, which the node reads
+    /// and judges nothing by.
     #[arg(long, value_name = "HOW")]
     tree: Option<Worked>,
     #[command(flatten)]
@@ -2510,10 +2518,9 @@ enum HoldAct {
     /// Names the program its next start runs.
     Again,
     /// Ends it for good, here or on the machine holding it: its program
-    /// is told to end, given ten seconds, then killed. Only the person
-    /// may, or the session's orchestrator on the machine where both run,
-    /// or, once the cell that started it has ended, that cell's
-    /// orchestrator, saying how its tree stands with `--tree`.
+    /// is told to end, given ten seconds, then killed. Only the person,
+    /// the session that runs in it and the cell its node's book names as
+    /// its starter may.
     End,
     /// Marks the hold this command runs in as parked, so its holder
     /// keeps it however its program's run ends: `self park` alone.
@@ -4134,6 +4141,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             login,
             kit,
             within,
+            within_follows,
             never_joined,
             no_echo,
             command,
@@ -4143,11 +4151,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let within = within.map(|Within(words)| words).unwrap_or_default();
             let through = held_through(&within, login, &realm, kit.as_deref());
+            let launcher = within_follows.map_or_else(Launcher::as_begun, Launcher::following);
             hold_here(
                 &realm,
                 &id,
                 &folder,
-                &through,
+                (&through, &launcher),
                 &command,
                 (never_joined, no_echo),
                 &socket,
@@ -8896,7 +8905,8 @@ fn enter_exactly(folder: &Path) -> io::Result<()> {
 }
 
 /// Holds `command` here as the session `id`, in `folder`, each start of
-/// it inside the words `through` ([`held_through`]), until its scope's
+/// it inside the words `through` ([`held_through`]), their launcher
+/// read anew by `launcher`, until its scope's
 /// stop tells it to end, asking the node at `node` for a turn
 /// first when it resumes a session, and keeping how long each resume
 /// took in the node's timings, where the machine's name reads. Where
@@ -8906,7 +8916,7 @@ fn hold_here(
     realm: &str,
     id: &str,
     folder: &Path,
-    through: &[String],
+    (through, launcher): (&[String], &Launcher),
     command: &[String],
     (never_joined, no_echo): (bool, bool),
     node: &Path,
@@ -8937,44 +8947,20 @@ fn hold_here(
             machine,
         }),
     };
-    be_holder(&holding, first)
-}
-
-/// The words a held program starts inside: a login shell, for a hold a
-/// node starts, or none for a hold from a terminal, which has the
-/// person's environment already. A node's names its realm's `kit`. Each
-/// runs `within` its fence's launcher first, where it names one, so the
-/// login shell's profile runs inside the fence too, as a run's does.
-fn held_through(within: &[String], login: bool, realm: &str, kit: Option<&Path>) -> Vec<String> {
-    let mut through = within.to_vec();
-    if login {
-        through.extend(login_shell(realm, kit));
-    }
-    through
-}
-
-/// A fence's launcher, as the words a held program starts within.
-#[derive(Debug, Clone)]
-struct Within(Vec<String>);
-
-/// The launcher `said` names, a JSON list of its words, the first a
-/// program.
-fn within(said: &str) -> Result<Within, String> {
-    let words: Vec<String> = serde_json::from_str(said)
-        .map_err(|error| format!("{said:?} is no JSON list of words: {error}"))?;
-    if words.first().is_none_or(String::is_empty) {
-        return Err(format!("{said:?} names no launcher"));
-    }
-    Ok(Within(words))
+    be_holder(&holding, (launcher, first))
 }
 
 /// Is the holder `hold` starts: in a session of its own, so the window it
 /// was started from never hangs up on it, saying `held` once a terminal
 /// can join, or why it can't. Its program's `first` start finds the
-/// echo as it was told.
-fn be_holder(holding: &hold::holder::Holding<'_>, first: hold::holder::Echo) -> io::Result<()> {
+/// echo as it was told, and each start runs within what `launcher`
+/// reads then.
+fn be_holder(
+    holding: &hold::holder::Holding<'_>,
+    (launcher, first): (&Launcher, hold::holder::Echo),
+) -> io::Result<()> {
     rustix::process::setsid()?;
-    let held = runtime()?.block_on(hold::holder::hold(holding, first, |_| {
+    let held = runtime()?.block_on(hold::holder::hold(holding, launcher, first, |_| {
         let mut out = io::stdout();
         writeln!(out, "held")?;
         out.flush()?;
@@ -10620,14 +10606,14 @@ fn end_own(socket: &Path) -> io::Result<()> {
 /// Ends the lane held as `id` that this session's cell sprouted on a
 /// machine beside its own, by asking the worker socket its node named to
 /// it, which ends it only where its own book names that cell the
-/// start's starter. What `tree` says of the tree is for the hold an
-/// ended starter left, which only a node's own socket judges, so it is
-/// refused here and nothing is asked.
+/// start's starter. What `tree` says of the tree is a word of a node's
+/// own socket alone, which the worker socket's ask has no place for,
+/// so it is refused here and nothing is asked.
 fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
     if tree.is_some() {
         return Err(asked_wrongly_by(
-            "--tree is said of a hold its ended starter left, and a room's session ends \
-             only the lane its own cell sprouted beside: holds ID end, with no --tree",
+            "--tree is a word of a node's own socket alone, and a session on a worker machine \
+             ends only the lane its own cell sprouted beside: holds ID end, with no --tree",
         ));
     }
     let ask = serde_json::json!({"EndStarted": {"held": id}});

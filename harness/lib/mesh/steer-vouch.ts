@@ -51,6 +51,7 @@ import { createHash } from "node:crypto";
 import { isRecord } from "../internal/record.ts";
 import type { Steer } from "./steer.ts";
 import { isFromPerson } from "./steer-who.ts";
+import { wantId } from "./want.ts";
 
 /** Whom a steer that claimed the person is from where no node vouched for it. */
 export const FROM_UNVOUCHED = "unvouched";
@@ -99,10 +100,18 @@ export type Vouching =
 	| { readonly kind: "older" }
 	| { readonly kind: "unreached" };
 
-/** What a session says of an answer it asks its node of: the talk it names, where it names one. */
+/**
+ * What a session says of an answer it asks its node of: the talk it
+ * names, where it names one, and the approval it was given to, by its
+ * id, where it was given to one.
+ */
 export interface AnswerAsked {
 	readonly talk?: string;
+	readonly approval?: string;
 }
+
+/** How the id of a want that is an approval opens. */
+const APPROVAL = wantId("approval", "");
 
 /** Asks this machine's node whether it laid a steer, `answer` given where the steer is one. */
 export type AsksSteered = (
@@ -146,7 +155,9 @@ export const askedOf = (
 /**
  * What the asking is told of `steer` where it is an answer: the talk
  * it names, so one taken on the node's vouch is said in the log by
- * its talk and never by what it answered. One that names no talk, as
+ * its talk and never by what it answered, and the approval it was
+ * given to, so the log says which gate an answer came for whether
+ * the node vouched it or not. One that names no talk, as
  * a to-do he marks done is steered, has none to be turned back under
  * unvouched, and dropped it would be an answer of his untaken and
  * unsaid. So on a worker it is read by the name its file claims, as
@@ -155,7 +166,11 @@ export const askedOf = (
  */
 export const answerAsked = (steer: Steer): AnswerAsked | undefined => {
 	if (steer.act !== "answer") return undefined;
-	return steer.id === undefined ? {} : { talk: steer.id };
+	const { id, want } = steer;
+	return {
+		...(id === undefined ? {} : { talk: id }),
+		...(want?.startsWith(APPROVAL) ? { approval: want } : {}),
+	};
 };
 
 /**

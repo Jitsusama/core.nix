@@ -1,6 +1,6 @@
-//! A carry a room's seat asks of itself, of its own node's worker
-//! socket: the seat the kernel names is told to carry its work and
-//! end, kept as carried by itself, only to a room the machine that
+//! A carry an agents' machine's session asks of itself, of its own node's
+//! worker socket: the session the kernel names is told to carry its work
+//! and end, kept as carried by itself, only to a machine the machine that
 //! made its own said was given its quest, one such carry at a time,
 //! and its cell hears from its node how a carry that failed ended.
 
@@ -10,17 +10,17 @@ use super::super::worker::tests::{Client, presence, worker_within};
 use super::run_whole::{QUEST, declares_a_machine, shares_of_a_machine};
 use super::*;
 
-/// Why skiff's seat carries itself.
+/// Why skiff's session carries itself.
 const WHY: &str = "skiff is short of memory";
 
-/// Skiff with its seat present as a room's node keeps one: the
-/// seat's connection to the worker socket presented it, so the node
+/// Skiff with its session present as an agents' machine's node keeps one:
+/// the session's connection to the worker socket presented it, so the node
 /// wrote its presence itself, its own process the owner.
 pub(super) struct PlayedSession {
     node: Shared<Memory>,
     /// The presences its worker socket keeps, by connection.
     holdings: Holdings,
-    /// The seat's own connection, held open as its pi holds it.
+    /// The session's own connection, held open as its pi holds it.
     _session: Client,
 }
 
@@ -34,7 +34,7 @@ impl std::ops::Deref for PlayedSession {
 
 /// [`skiff_worker_machine`], with one session present through its worker
 /// socket from this process, which runs below the hold its node
-/// started in the agent fence. No room beside it has a link here.
+/// started in the agent fence. No machine beside it has a link here.
 pub(super) async fn skiff_given_a_session_alone(dir: &Path, store: &Memory) -> PlayedSession {
     let node = skiff_worker_machine(dir, store);
     let holdings = Holdings::default();
@@ -52,15 +52,14 @@ pub(super) async fn skiff_given_a_session_alone(dir: &Path, store: &Memory) -> P
     }
 }
 
-/// Skiff as a room's node judges and answers, all it keeps in `dir`:
-/// its sessions run as an account of their own, it keeps kestrel as
-/// the machine that made it, which said tern was given [`QUEST`], and
-/// it started in the agent fence the hold this process runs below. It
-/// serves no quests' record, as a room's node is started serving
-/// none, so none gainsays it. Tern and heron
-/// each stand in its realm as a room like it, a worker by its link
-/// here, that says it takes carries and that a carried session
-/// starts there, as a room made to take them says.
+/// Skiff as an agents' machine's node judges and answers, all it keeps in
+/// `dir`: its sessions run as an account of their own, it keeps kestrel as
+/// the machine that made it, which said tern was given [`QUEST`], and it
+/// started in the agent fence the hold this process runs below. It serves
+/// no quests' record, as an agents' machine's node is started serving none,
+/// so none gainsays it. Tern and heron each stand in its realm as a machine
+/// like it, a worker by its link here, that says it takes carries and that
+/// a carried session starts there, as a machine made to take them says.
 pub(super) fn skiff_worker_machine(dir: &Path, store: &Memory) -> Shared<Memory> {
     let socket = dir.join("work.sock");
     declares_a_machine(&socket);
@@ -99,15 +98,15 @@ pub(super) fn skiff_worker_machine(dir: &Path, store: &Memory) -> Shared<Memory>
     node
 }
 
-/// What skiff's seat is answered `asked`, the first ask of a
-/// connection of its own to `here`'s worker socket.
+/// What skiff's session is answered `asked`, the first ask of a connection
+/// of its own to `here`'s worker socket.
 pub(super) async fn asks(here: &PlayedSession, asked: Value) -> Value {
     asks_among(&here.node, &here.holdings, asked).await
 }
 
 /// A connection to `machine`'s worker socket, kept among `holdings`, on
 /// which the session `id` that answers to `address` is presented as
-/// a seat's pi presents it, and what it is answered. The kernel names
+/// a session's pi presents it, and what it is answered. The kernel names
 /// this process at its other end.
 async fn presents(
     machine: &Shared<Memory>,
@@ -145,12 +144,12 @@ fn runs_below(dir: &Path, program: u32) {
         .expect("its status is written");
 }
 
-/// The carry of itself skiff's seat asks, to the room `to`.
+/// The carry of itself skiff's session asks, to the machine `to`.
 pub(super) fn carry_to(to: &str) -> Value {
     json!({"CarryOwn": {"quest": QUEST, "to": to, "why": WHY}})
 }
 
-/// Each steer in the inbox of skiff's seat, all `dir` holds of them.
+/// Each steer in the inbox of skiff's session, all `dir` holds of them.
 pub(super) fn told_its_session(dir: &Path) -> Vec<Value> {
     let Ok(inbox) = fs::read_dir(dir.join("steer").join("7WRKR1")) else {
         return Vec::new();
@@ -376,8 +375,8 @@ async fn a_process_in_another_hold_isnt_carried_as_a_session_it_claims() {
 
 // A presence proves nothing by the owner or the hold it names. One
 // that stands in the node's store naming this node's own process as
-// its owner, as a room's node writes of a seat it keeps, and the
-// hold the asking process runs in, is no seat of that hold: the node
+// its owner, as an agents' machine's node writes of a session it keeps, and
+// the hold the asking process runs in, is no session of that hold: the node
 // never took it through its worker socket.
 #[tokio::test]
 async fn a_session_its_node_never_took_from_a_hold_isnt_carried_as_its_own() {
@@ -420,7 +419,7 @@ pub(super) fn listed(machine: &Shared<Memory>, id: &str) -> Session {
 }
 
 /// The fence skiff's node carries `id`, standing as `address`, in as
-/// the seat of a hold started in `started`, saying `fence` if any.
+/// the session of a hold started in `started`, saying `fence` if any.
 async fn sessions_fence(
     (machine, store): (&Shared<Memory>, &Memory),
     (id, address): (&str, &str),
@@ -664,7 +663,7 @@ async fn a_sessions_own_carry_that_goes_on_no_word_is_refused_before_its_session
     let door = here.node.clone();
     let said = tokio::task::spawn_blocking(move || {
         let mut session = client_of(&door);
-        // Another's, as the node keeps the seat's own as a session here.
+        // Another's, as the node keeps the session's own as a session here.
         let present = session.ask(&json!({"Presence": {"presence": presence("02c3", "8WRKR2")}}));
         assert_eq!(present, json!({"Ok": "Present"}));
         session.ask(&carry_to("tern"))
@@ -687,9 +686,9 @@ async fn a_sessions_own_carry_that_goes_on_no_word_is_refused_before_its_session
     );
 }
 
-// Only a room's seat asks one of the worker socket: a hold its node
-// says it started looser than strict, on a machine that keeps which
-// one made it. A strict hold is told nothing of the rooms here.
+// Only an agents' machine's session asks one of the worker socket: a hold
+// its node says it started looser than strict, on a machine that keeps
+// which one made it. A strict hold is told nothing of the machines here.
 #[tokio::test]
 async fn a_strict_hold_or_a_machine_nothing_made_asks_no_carry_of_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -721,10 +720,10 @@ async fn a_strict_hold_or_a_machine_nothing_made_asks_no_carry_of_itself() {
     );
 }
 
-// A seat that asks again and again would have its node carry on a
-// carry for each ask, each waiting out the seat's end on a thread of
-// its own. Its node carries on one at a time for a hold, tells its
-// cell how that one ended, and tells its seat no other that minute.
+// A session that asks again and again would have its node carry on a carry
+// for each ask, each waiting out the session's end on a thread of its own.
+// Its node carries on one at a time for a hold, tells its cell how that one
+// ended, and tells its session no other that minute.
 #[tokio::test]
 async fn a_sessions_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -776,7 +775,7 @@ async fn a_sessions_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_en
         "saying why it went nowhere: {}",
         told.text
     );
-    // The carry ended, and its seat is told no other within the minute.
+    // The carry ended, and its session is told no other within the minute.
     node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     tokio::time::timeout(PATIENCE, async {

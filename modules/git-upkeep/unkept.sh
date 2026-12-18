@@ -5,7 +5,7 @@
 # that failed, was barred or was cut short every night would go on
 # unkept and unsaid. This reads the log once a day, after the night,
 # and says one line where the last three nights the job ran all ended
-# without a finished run.
+# without a finished run and the last of them was last night.
 #
 # A night is what the log holds from one «asks whether it may start»,
 # which git-upkeep-once-free opens each with, to the next. It finished
@@ -15,23 +15,31 @@
 # or off through its nights has gone unkept by nobody's fault, and says
 # so itself. A night opened under four hours ago may still be under
 # way and isn't counted yet. Every other night the job ran and didn't
-# finish: barred at each try, failed, stopped, or ended with no line.
+# finish: refused, barred at each try, failed, stopped, or ended with
+# no line.
+#
+# It speaks on the morning after a night the job ran, and of that
+# night: where the newest night it ran is over a day old, the nights
+# since were passed by, nothing is new, and it says nothing more, or a
+# Mac asleep for a month would say the same three nights each morning.
 #
 # What it says is a count and nothing the log holds: an agent's fenced
 # command may come to write where a log lies, and a reader that passed
 # its words on would say whatever was planted there. It reads the
-# log's last mebibyte, several nights of it, and no more.
+# log's last eight mebibytes, so that a night that said a great deal
+# pushes no opening out of what is read, and has grep keep the lines
+# it judges by, so that reading that much stays the work of a moment.
 #
 # Usage: git-upkeep-unkept LOG [SAYS]
-# SAYS is a program given the count of those nights as its one word,
-# as the one that says the same line as an error into a Mac's own log
-# (says-unkept.c), which health follows there: it is handed no line,
-# so that it can say none but its own.
-# Exits 0 where a night of the last three it ran finished, or it has
-# run fewer than three, 1 where none did, having said so, 64 when called
-# wrongly, 66 where SAYS isn't a program and 69 where the log can't be
-# read or SAYS failed. Only its test sets UPKEEP_DATE, the date it
-# reads the clock by.
+# SAYS is a program given one word, as the one that says a line of its
+# own as an error into a Mac's log (says-unkept.c), which health
+# follows there: the count of those nights, or «unread» where LOG is
+# there and can't be read. It is handed no line, so that it can say
+# none but its own.
+# Exits 0 where a night of the last three it ran finished, it has run
+# fewer than three or the newest is over a day old, 1 where none
+# finished, having said so, 64 when called wrongly, 66 where SAYS isn't
+# a program and 69 where the log can't be read or SAYS failed.
 
 if (($# >= 1)) && [[ $1 == --help || $1 == -h ]]; then
 	cat <<'HELP'
@@ -42,12 +50,14 @@ Usage: git-upkeep-unkept LOG [SAYS]
 It reads LOG, which a machine's starter keeps of each
 night's git-upkeep, and counts the last three nights the
 job ran. A night passed by after a sleep counts for
-nothing. Where none of the three finished it says so in
-one line, and hands their count to SAYS, a program, as
-its one word.
+nothing. Where none of the three finished and the newest
+is under a day old, it says so in one line and hands
+their count to SAYS, a program, as its one word. Where
+LOG can't be read, SAYS is handed the word unread.
 
 Exits:
-  0   a night finished, or fewer than three were run
+  0   a night finished, fewer than three were run, or
+      the newest it ran is over a day old
   1   none of the last three finished, and it said so
   64  it was called wrongly
   66  SAYS isn't a program
@@ -67,30 +77,50 @@ if [[ -n ${says} && ! -x ${says} ]]; then
 	echo "git-upkeep-unkept: ${says//[^[:print:]]/?} isn't a program, so nothing was read" >&2
 	exit 66
 fi
-date=${UPKEEP_DATE:-date}
-# The nights it judges by, the bytes of the log it reads, and how long
-# after its opening a night may still be under way.
+# The nights it judges by, the bytes of the log it reads, how long
+# after its opening a night may still be under way, and how old the
+# newest night it ran may be and still be news.
 nights=3
-reads=$((1024 * 1024))
+reads=$((8 * 1024 * 1024))
 under_way=$((4 * 60 * 60))
+news=$((24 * 60 * 60))
 
-today=$("${date}" '+%F %T')
+# Hands SAYS its one word, before this says the same to its own log,
+# so that a line that can't be written there costs the machine's log
+# nothing.
+told=0
+tells() {
+	[[ -n ${says} ]] || return 0
+	"${says}" "$1" || told=$?
+}
+untold() {
+	((told == 0)) || {
+		echo "git-upkeep-unkept: the program that says it failed, so only this log holds it" >&2
+		exit 69
+	}
+}
+
+today=$(date '+%F %T')
 if [[ ! -e ${log} && ! -L ${log} ]]; then
 	echo "${today}: no night is logged yet"
 	exit 0
 fi
 if [[ -L ${log} || ! -f ${log} || ! -r ${log} ]]; then
-	echo "git-upkeep-unkept: the log is no file it can read, so nothing is known of the nights" >&2
+	tells unread
+	# The words says-unkept.c says for that word, which a check holds
+	# the two to.
+	echo "${today}: git upkeep: the log of its nights can't be read" >&2
+	untold
 	exit 69
 fi
-now=$("${date}" +%s)
+now=$(date +%s)
 
 # Each night's end, oldest first: finished, unfinished, passed or
-# under-way. The lines before the first opening it reads are a night
-# whose opening lies further back, and aren't judged; the first of
-# them may be a part of a line, which opens no night, since an
-# opening is matched from its line's start.
+# under-way, and beside it when it opened. The lines before the first
+# opening it reads are a night whose opening lies further back, and
+# aren't judged.
 ends=()
+opens=()
 end=
 opened=
 closes() {
@@ -99,7 +129,12 @@ closes() {
 		end=under-way
 	fi
 	ends+=("${end:-unfinished}")
+	opens+=("${opened}")
 }
+# The lines it judges by, which are all grep hands on: a night's
+# opening, the two ways a starter passes one by, a failed run, and the
+# job's last line.
+judged='^git-upkeep: ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}: asks whether it may start$|came to try [0-9]|was started [0-9]|failed run: |repositories found: [0-9])'
 opening='^git-upkeep: ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}): asks whether it may start$'
 passed='^git-upkeep: (came to try [0-9]+ over [0-9]+ s later than it was due|was started [0-9]+ s before it was due)'
 # The job's last line where nothing stopped or barred it: what
@@ -109,12 +144,12 @@ while IFS= read -r line; do
 	if [[ ${line} =~ ${opening} ]]; then
 		closes
 		end=
-		opened=$("${date}" -d "${BASH_REMATCH[1]}" +%s 2>/dev/null) || opened=0
+		opened=$(date -d "${BASH_REMATCH[1]}" +%s 2>/dev/null) || opened=0
 		continue
 	fi
 	[[ -n ${opened} ]] || continue
 	# A night passed by stays so, and one that said a failure stays
-	# unfinished whatever else it said.
+	# unfinished whatever else it said, before it or after.
 	if [[ ${line} =~ ${passed} ]]; then
 		end=passed
 	elif [[ ${end} != passed && ${line} == "git-upkeep: failed run: "* ]]; then
@@ -122,12 +157,14 @@ while IFS= read -r line; do
 	elif [[ -z ${end} && ${line} =~ ${finished} ]]; then
 		end=finished
 	fi
-done < <(tail -c "${reads}" -- "${log}" | tr -d '\0' || true)
+done < <(tail -c "${reads}" -- "${log}" | grep -a -E -- "${judged}" || true)
 closes
 
-# The last nights it ran, newest first, as many as it judges by.
+# The last nights it ran, newest first, as many as it judges by, and
+# when the newest of them opened.
 ran=0
 kept=0
+newest=
 for ((night = ${#ends[@]} - 1; night >= 0 && ran < nights; night--)); do
 	case ${ends[night]} in
 	finished)
@@ -135,8 +172,9 @@ for ((night = ${#ends[@]} - 1; night >= 0 && ran < nights; night--)); do
 		kept=$((kept + 1))
 		;;
 	unfinished) ran=$((ran + 1)) ;;
-	*) ;;
+	*) continue ;;
 	esac
+	[[ -n ${newest} ]] || newest=${opens[night]}
 done
 if ((ran < nights)); then
 	echo "${today}: it has run ${ran} nights so far, ${kept} of them finished"
@@ -146,12 +184,12 @@ if ((kept > 0)); then
 	echo "${today}: ${kept} of the last ${nights} nights it ran finished"
 	exit 0
 fi
-# The words says-unkept.c says too, which a check holds the two to.
-echo "${today}: git upkeep: no finished run in the last ${nights} nights it ran"
-if [[ -n ${says} ]]; then
-	"${says}" "${nights}" || {
-		echo "git-upkeep-unkept: the program that says it failed, so only this log holds it" >&2
-		exit 69
-	}
+if ((now - newest > news)); then
+	echo "${today}: none of the last ${nights} nights it ran finished, the newest over a day ago, which was said then"
+	exit 0
 fi
+# The words says-unkept.c says too, which a check holds the two to.
+tells "${nights}"
+echo "${today}: git upkeep: no finished run in the last ${nights} nights it ran"
+untold
 exit 1

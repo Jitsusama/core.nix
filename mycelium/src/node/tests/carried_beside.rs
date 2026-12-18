@@ -1,10 +1,10 @@
-//! What a room's node does of a carry the person asks of its seat,
-//! bound for a room beside it: asked at the machine that made the
-//! room and said here by this room's own end of that machine's link.
-//! The node carries it on itself, as it carries on a seat's own
-//! carry, so a start the room beside refuses is the node's to answer
-//! and its seat runs again here; a carry bound anywhere else, or
-//! asked on a room where no person works, goes as it did.
+//! What an agents' machine's node does of a carry the person asks of its
+//! session, bound for a machine beside it: asked at the machine that made
+//! it and said here by this machine's own end of that machine's link. The
+//! node carries it on itself, as it carries on a session's own carry, so a
+//! start the machine beside refuses is the node's to answer and its session
+//! runs again here; a carry bound anywhere else, or asked on a machine
+//! where no person works, goes as it did.
 
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
@@ -24,8 +24,8 @@ fn persons_carry(to: &str) -> Value {
 /// `/proc` says it is the end of a link another machine dialled:
 /// `mycelium ssh`, under the ssh daemon's session for the account,
 /// in its login session. A node on a machine where a person may work
-/// tells such an end as the person's own login, and every room's
-/// node is started so.
+/// tells such an end as the person's own login, and every machine's node is
+/// started so.
 pub(super) fn as_its_links_end(dir: &Path, machine: &Shared<Memory>) -> Shared<Memory> {
     let procs = dir.join("proc");
     let own = procs.join(std::process::id().to_string());
@@ -47,17 +47,17 @@ pub(super) fn as_its_links_end(dir: &Path, machine: &Shared<Memory>) -> Shared<M
     asked
 }
 
-/// What `asked` answers the person's carry of skiff's seat to `to`,
+/// What `asked` answers the person's carry of skiff's session to `to`,
 /// marked as a link's end marks one its key proved.
 pub(super) async fn tells_its_session(asked: &Shared<Memory>, to: &str) -> Answer {
     let steer = Request::Steer(Tell::to("7wrkr1", persons_carry(to)).proven(true));
     answered(asked, Ok(steer)).await
 }
 
-/// Skiff as a room's node ([`skiff_worker_machine`]), all it keeps in `dir`,
-/// with its seat 01b2 present through its worker socket as a seat's
-/// pi presents it, but saying a pi host holds it, and the connection
-/// that keeps it present.
+/// Skiff as an agents' machine's node ([`skiff_worker_machine`]), all it
+/// keeps in `dir`, with its session 01b2 present through its worker socket
+/// as a session's pi presents it, but saying a pi host holds it, and the
+/// connection that keeps it present.
 pub(super) async fn skiff_session_saying_a_host(
     dir: &Path,
     store: &Memory,
@@ -83,8 +83,8 @@ pub(super) async fn skiff_session_saying_a_host(
     (machine, session)
 }
 
-/// Whether `told` says skiff's seat was told, and that its node
-/// carries the carry on where `carries_on`.
+/// Whether `told` says skiff's session was told, and that its node carries
+/// the carry on where `carries_on`.
 pub(super) fn told_carrying(told: &Answer, carries_on: bool) -> bool {
     matches!(
         told,
@@ -198,11 +198,11 @@ async fn a_session_told_the_persons_carry_again_is_carried_on_again() {
 }
 
 // A node that answered that it carries the carry on and carried
-// nothing on would leave its seat as the hazard does: told, its work
-// carried, ended, and started nowhere. So the carry it says it
-// carries on is seen to run here to its end: its seat refuses, as
-// the harness writes it, and the node keeps that the carry failed at
-// its push, beside the line it kept as the person's.
+// nothing on would leave its session as the hazard does: told, its work
+// carried, ended, and started nowhere. So the carry it says it carries on
+// is seen to run here to its end: its session refuses, as the harness
+// writes it, and the node keeps that the carry failed at its push, beside
+// the line it kept as the person's.
 #[tokio::test]
 async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -254,12 +254,12 @@ async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
     );
 }
 
-// What the node carries on is held to a room beside this one by its
-// maker's word, and to a seat that is its quest's only session here:
-// a carry home is told and carried as it was, by the machine the
-// person sits at; one bound for a machine the maker never named is
-// no room beside; and of several sessions of a quest only the carry
-// that tells them knows which it told.
+// What the node carries on is held to a machine beside this one by its
+// maker's word, and to a session that is its quest's only session here: a
+// carry home is told and carried as it was, by the machine the person sits
+// at; one bound for a machine the maker never named is no machine beside;
+// and of several sessions of a quest only the carry that tells them knows
+// which it told.
 #[tokio::test]
 async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_goes_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -275,7 +275,7 @@ async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_g
     machine.read_sessions();
     let told = tells_its_session(&asked, "tern").await;
     // Before any is read: a node that carried one of them on would
-    // wait on its seat for an hour, and a failed assertion with it.
+    // wait on its session for an hour, and a failed assertion with it.
     machine
         .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -304,11 +304,11 @@ async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_g
     );
 }
 
-// A room started as one no person works on tells every asker an
-// agent's, its own end of a link too, and takes that end's word for
-// the person only of a carry bound for the machine that made it. So
-// there the person's carry to a room beside is refused before its
-// seat is told, as it was: nothing is carried on, and nothing ends.
+// An agents' machine started as one no person works on tells every asker an
+// agent's, its own end of a link too, and takes that end's word for the
+// person only of a carry bound for the machine that made it. So there the
+// person's carry to a machine beside is refused before its session is told,
+// as it was: nothing is carried on, and nothing ends.
 #[tokio::test]
 async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -330,12 +330,11 @@ async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_worker
     );
 }
 
-// A room where a person may work tells its own end of its maker's
-// link as the person's own login, whether or not the carry came
-// marked as one a key proved: the mark is weighed only where no
-// person works. So an unmarked tell is told and carried on as a
-// marked one is, and a seat it ends is run again where nothing
-// starts.
+// An agents' machine where a person may work tells its own end of its
+// maker's link as the person's own login, whether or not the carry came
+// marked as one a key proved: the mark is weighed only where no person
+// works. So an unmarked tell is told and carried on as a marked one is, and
+// a session it ends is run again where nothing starts.
 #[tokio::test]
 async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -370,9 +369,9 @@ async fn why_a_carry_isnt_carried_on_is_said_once_for_a_session_and_a_cause() {
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
-    // Heron too is a room beside by its maker's word, and the person's
-    // carry of this seat is bound there in no other test, so the
-    // lines read below are this test's alone.
+    // Heron too is a machine beside by its maker's word, and the person's
+    // carry of this session is bound there in no other test, so the lines
+    // read below are this test's alone.
     let state = dir.path().join("places").join("state");
     let mark = state.join("siblings").join("heron").join(QUEST);
     fs::create_dir_all(&mark).expect("the mark's folder");
@@ -400,7 +399,7 @@ async fn why_a_carry_isnt_carried_on_is_said_once_for_a_session_and_a_cause() {
     assert_eq!(left.len(), 1, "said once for the two tells: {left:?}");
 }
 
-/// What `asked` answers the person's carry of the seat that goes by
+/// What `asked` answers the person's carry of the session that goes by
 /// `address` to `to`, marked as a link's end marks one its key
 /// proved.
 async fn tells(asked: &Shared<Memory>, address: &str, to: &str) -> Answer {
@@ -409,7 +408,7 @@ async fn tells(asked: &Shared<Memory>, address: &str, to: &str) -> Answer {
 }
 
 /// The lines the log said of why the person's carry of `address` to
-/// gull, a room beside, isn't carried on.
+/// gull, a machine beside, isn't carried on.
 fn left_said(address: &str) -> Vec<String> {
     let of = format!("carry of {address} to gull, a room beside this one, isn't");
     let said = crate::lines::said().into_iter();
@@ -426,7 +425,7 @@ async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
-    // Gull too is a room beside by its maker's word, and the person's
+    // Gull too is a machine beside by its maker's word, and the person's
     // carry is bound there in no other test, so the lines read below
     // are this test's alone.
     let state = dir.path().join("places").join("state");
@@ -478,8 +477,8 @@ async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of
         said[1].ends_with("2 more unsaid since the last"),
         "with how many it left unsaid: {said:?}"
     );
-    // The seat's address now goes by two sessions here: another
-    // cause, said at once.
+    // The session's address now goes by two sessions here: another cause,
+    // said at once.
     let twin = json!({"session": "01b4", "addresses": ["7WRKR1"], "groups": [],
                       "busy": false, "state": "listening", "quest": QUEST,
                       "at": jiff::Timestamp::now().to_string()});
@@ -501,11 +500,11 @@ async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of
     );
 }
 
-// Past the 64 seats and causes it remembers, a node lets go those
-// it said longer ago than ten minutes, and what still finds no place
-// is paced by its cause alone, under no address: so whoever may tell
-// a seat the person's carry, naming a new address each time, fills
-// neither the node's memory nor its log.
+// Past the 64 sessions and causes it remembers, a node lets go those it
+// said longer ago than ten minutes, and what still finds no place is paced
+// by its cause alone, under no address: so whoever may tell a session the
+// person's carry, naming a new address each time, fills neither the node's
+// memory nor its log.
 #[tokio::test]
 async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -584,7 +583,7 @@ async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_mach
     store.start_here("01b3", other, true);
     machine.read_sessions();
     // Tern says nothing of what its launcher makes of an arrival, as
-    // a room of an image from before the word says nothing.
+    // an agents' machine of an image from before the word says nothing.
     let machines = store.machines();
     let mut tern = (machines.into_iter())
         .find(|one| one.name == "tern")
@@ -612,13 +611,12 @@ async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_mach
     );
 }
 
-// A carry refused because the room can't read whether the machine it
-// goes to is a room beside it answered whoever asked and said
-// nothing in the log, so nobody reading the log could count a room
-// that can't read its own records. It is said there once for a seat
-// and that cause, as why a carry isn't carried on is, whichever
-// carry was refused: the person's, one this node would keep, or a
-// look's.
+// A carry refused because the machine can't read whether the machine it
+// goes to is a machine beside it answered whoever asked and said nothing in
+// the log, so nobody reading the log could count an agents' machine that
+// can't read its own records. It is said there once for a session and that
+// cause, as why a carry isn't carried on is, whichever carry was refused:
+// the person's, one this node would keep, or a look's.
 #[tokio::test]
 async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_session_and_a_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");

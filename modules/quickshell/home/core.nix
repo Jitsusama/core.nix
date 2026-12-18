@@ -127,6 +127,8 @@
   "launcher/FirstRead.js"
   "launcher/NeedsYou.js"
   "launcher/Lately.js"
+  # Agents lists his answers that reached nobody by it, and Now's For You says each.
+  "launcher/AnswersUngiven.js"
   "Drafts.qml"
   "launcher/Drafts.js"
   # Agents' Talk and Now's For You both say what an agent asks with it.

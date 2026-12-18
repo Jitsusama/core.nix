@@ -8,13 +8,13 @@ use super::makers::{BESIDE, Keeps, MAKER, a_machine, relayed_as};
 use super::starter_said::{arriving, ends_link_with};
 use super::*;
 
-/// The quest whose trees are relayed to the room these tests fill.
+/// The quest whose trees are relayed to the machine these tests fill.
 pub(super) const QUEST: &str = "QEST-20261107-HARBOR";
 
 /// What a machine holding all it may says of a start it refuses.
 const FULL: &str = "holds the 1 sessions it holds at most";
 
-/// Has the room `link` is declare that it holds one session at most.
+/// Has the machine `link` is declare that it holds one session at most.
 fn holds_one_at_most(link: &Shared<Memory>) {
     let said = fs::read(&link.declared).expect("it declares");
     let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
@@ -26,10 +26,10 @@ fn holds_one_at_most(link: &Shared<Memory>) {
     .expect("this machine's declaration is written");
 }
 
-/// Skiff, a room holding one session at most whose node placed a
-/// start on it a moment ago, as the session's own start of a whole
-/// carry is placed before its trees', so it holds all it may; with
-/// the start its tests relay and when that start was placed.
+/// Skiff, an agents' machine holding one session at most whose node placed
+/// a start on it a moment ago, as the session's own start of a whole carry
+/// is placed before its trees', so it holds all it may; with the start its
+/// tests relay and when that start was placed.
 fn a_machine_filled(dir: &Path) -> (Shared<Memory>, Start, jiff::Timestamp) {
     let (link, fenced) = a_machine(dir, Keeps::AsAWorker, false);
     holds_one_at_most(&link);
@@ -142,8 +142,8 @@ async fn a_machine_holding_all_it_may_refuses_a_sessions_arrival_as_nothing_begu
 }
 
 // The same order: the words of a start prove nothing of who carried
-// it, so a room holding all it may starts no trees but those the
-// machine their words name relayed, by the end holding this node's
+// it, so an agents' machine holding all it may starts no trees but those
+// the machine their words name relayed, by the end holding this node's
 // claim on that machine, over a link a key proved, word for word.
 // Each of the rest is refused as full, as it was.
 #[tokio::test]
@@ -193,8 +193,8 @@ fn trees_of(fenced: &Start, quest: &str) -> Start {
     }
 }
 
-/// A room filled as [`a_machine_filled`] fills one, the end of its link
-/// with its maker standing, that keeps its holds in `dir`.
+/// An agents' machine filled as [`a_machine_filled`] fills one, the end of
+/// its link with its maker standing, that keeps its holds in `dir`.
 pub(super) fn a_machine_filled_holding(dir: &Path) -> (Shared<Memory>, Start) {
     let (mut link, fenced, _placed) = a_machine_filled(dir);
     ends_link_with(&mut link, dir, MAKER);
@@ -202,9 +202,9 @@ pub(super) fn a_machine_filled_holding(dir: &Path) -> (Shared<Memory>, Start) {
     (link, fenced)
 }
 
-/// Has the room `link` is hold the arrival of `quest`'s own trees
-/// that tern left, as hold `held`: its record beside its socket, held
-/// by this process, so it reads as running.
+/// Has the machine `link` is hold the arrival of `quest`'s own trees that
+/// tern left, as hold `held`: its record beside its socket, held by this
+/// process, so it reads as running.
 pub(super) fn runs_the_trees_of(link: &Shared<Memory>, held: &str, quest: &str) {
     let one = crate::carry::Done {
         session: quest.to_owned(),
@@ -256,7 +256,7 @@ async fn a_machine_where_a_quests_trees_arrival_runs_weighs_a_second_as_any_star
     );
 }
 
-/// Other quests whose trees a room of these tests holds.
+/// Other quests whose trees an agents' machine of these tests holds.
 pub(super) const OTHERS: [&str; 4] = [
     "QEST-20261107-WHARF1",
     "QEST-20261107-WHARF2",
@@ -284,7 +284,7 @@ async fn a_machine_where_four_trees_arrivals_run_weighs_one_more_as_any_start() 
 }
 
 // The same order, its other side: with three running, a fourth
-// quest's trees still begin in a room holding all it may.
+// quest's trees still begin in an agents' machine holding all it may.
 #[tokio::test]
 async fn a_machine_where_three_trees_arrivals_run_starts_a_fourth_holding_all_it_may() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -344,11 +344,10 @@ async fn begins_slowly(
 
 // The same order: a hold's record stands only once its holder
 // answered, so arrivals asked together would each read the others
-// as not running. The room counts each it is beginning among the
-// four, from when it weighed it until its start answered: with
-// three running and a fourth beginning, a fifth is weighed as any
-// start, and begins once the fourth's start answered and no hold of
-// it runs.
+// as not running. The machine counts each it is beginning among the four,
+// from when it weighed it until its start answered: with three running and
+// a fourth beginning, a fifth is weighed as any start, and begins once the
+// fourth's start answered and no hold of it runs.
 #[tokio::test]
 async fn a_machine_counts_the_trees_arrival_it_is_beginning_among_the_four() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -415,8 +414,8 @@ async fn a_machine_weighs_trees_that_name_no_quests_id_as_any_start() {
     }
 }
 
-/// Skiff carrying HARBOR's session to tern, a room booked for HARBOR
-/// by a make that promised one session at most, on which skiff
+/// Skiff carrying HARBOR's session to tern, an agents' machine booked for
+/// HARBOR by a make that promised one session at most, on which skiff
 /// placed a start a moment ago, as the session's own start is placed
 /// before its quest's trees', so tern holds all it may. It counts
 /// the starts it asks, as the clone of a node that carries a carry
@@ -452,7 +451,7 @@ pub(super) fn starts_counted(skiff: &Shared<Memory>) -> Arc<CarryStarts> {
 // link was asked. Where this node kept the carry those trees are
 // of, their start is placed on a machine holding all it may and
 // asked of it, once a start of that carrying began, and counts no
-// start there beside that one. In the room its session's own make
+// start there beside that one. In the machine its session's own make
 // booked, and in one agent-rooms names besides.
 #[tokio::test]
 async fn the_trees_of_a_carry_kept_here_are_asked_of_a_machine_holding_all_it_may() {
@@ -546,8 +545,8 @@ async fn a_carry_of_which_nothing_left_sends_no_trees_on_alone() {
 // none kept, one kept to another machine, and one another asked.
 // The person's carry is ridden by no agent: its trees asked in the
 // person's unordered words, or as an order naming the person, are
-// refused too. Tern is a room agent-rooms names, so each is refused
-// by the count and not by its booking.
+// refused too. Tern is an agents' machine agent-rooms names, so each is
+// refused by the count and not by its booking.
 #[tokio::test]
 async fn a_machine_holding_all_it_may_is_asked_no_session_and_no_trees_of_no_carry_kept() {
     let agent = By::Agent(crate::declared::Kind::Fence);
@@ -621,8 +620,7 @@ async fn the_persons_own_trees_are_asked_of_a_machine_holding_all_it_may() {
     );
 }
 
-/// Has the room `link` is declare that it holds `most` sessions at
-/// most.
+/// Has the machine `link` is declare that it holds `most` sessions at most.
 fn holds_at_most(link: &Shared<Memory>, most: u32) {
     let said = fs::read(&link.declared).expect("it declares");
     let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
@@ -631,9 +629,8 @@ fn holds_at_most(link: &Shared<Memory>, most: u32) {
     fs::write(&link.declared, said).expect("this machine's declaration is written");
 }
 
-/// Has the room `link` is keep a hold `held` of `command`, whose
-/// holder is the process `holder`, with its socket where `socket`
-/// says so.
+/// Has the machine `link` is keep a hold `held` of `command`, whose holder
+/// is the process `holder`, with its socket where `socket` says so.
 fn holds_what(link: &Shared<Memory>, held: &str, command: &[String], holder: u32, socket: bool) {
     fs::create_dir_all(&link.held).expect("the holders' folder is made");
     let record = json!({"id": held, "command": command, "folder": "/",
@@ -676,7 +673,7 @@ async fn a_machine_with_a_place_starts_a_quests_second_trees_arrival_and_counts_
 // alone. A hold whose holder runs no more, one whose socket doesn't
 // stand, and one that holds a session's arrival are no trees'
 // arrival running: with three running beside them, a fourth quest's
-// trees still begin in a room holding all it may.
+// trees still begin in an agents' machine holding all it may.
 #[tokio::test]
 async fn a_machine_counts_among_the_four_no_hold_that_runs_no_trees_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -700,8 +697,8 @@ async fn a_machine_counts_among_the_four_no_hold_that_runs_no_trees_arrival() {
 // The same finding: a carry names its trees' start, and a second
 // ask under that name never reaches the count either: it is joined
 // to the first, and answered as it was, though by then that
-// arrival runs and a second weighed here would be refused a room
-// holding all it may.
+// arrival runs and a second weighed here would be refused an agents'
+// machine holding all it may.
 #[tokio::test]
 async fn a_carrys_second_ask_of_its_trees_is_answered_as_its_first_was() {
     let dir = tempfile::tempdir().expect("a temporary folder");

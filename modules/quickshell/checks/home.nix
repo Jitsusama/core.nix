@@ -100,6 +100,31 @@ in
       touch $out
     '';
 
+  # An answer of his that was let go with no ask left to bear it is said by the
+  # agents daemon's record of it alone (kind `answer-ungiven`, with no `row`):
+  # which records are one, what its row and drawer say, what came of his
+  # clearing it and the shell's count of those shown and cleared, as
+  # modules/quickshell/tests/answers-ungiven.qml holds launcher/AnswersUngiven.js
+  # to in Qt's own engine, and reads from Agents' own source, copied beside it,
+  # that a paced watch of its own names the kind and clears by the ruled ask. Its row in
+  # For You, uncounted and unrung, is held by the-launcher-shows-the-moment-in-now.
+  an-answer-that-reached-nobody-is-a-row-to-read =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "an-answer-that-reached-nobody-is-a-row-to-read" { } ''
+      cp ${../tests/answers-ungiven.qml} answers-ungiven.qml
+      cp ${../launcher/AnswersUngiven.js} AnswersUngiven.js
+      cp ${../launcher/Agents.qml} agents-view.txt
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml answers-ungiven.qml
+      touch $out
+    '';
+
   # For You weighs what needs Joel, heaviest first and ties as they came,
   # bands what needs him now apart from To Look At and To Try, the
   # heaviest first and ties the oldest first in each, says each row's
@@ -252,6 +277,29 @@ in
       if ! grep -a 'INFO.*Now: not sending .* may still reach its session' said.log; then
         echo "the journal didn't say a send refused inside the node's answering; it said:"
         grep -a 'Now: not sending' said.log || true
+        exit 1
+      fi
+      # The shell's own count of his answers that reached nobody, said as each
+      # moves: three shown as rows, then one cleared by him. And no line of the
+      # shell's says a word of what he answered, which only the row and its
+      # drawer may: the case's answer in his own words opens with two words no
+      # other line holds.
+      for wanted in \
+        'launcher: answers of his that reached nobody, shown as a row: 3; cleared by him: 0' \
+        'launcher: answers of his that reached nobody, shown as a row: 3; cleared by him: 1' \
+        "launcher: an answer that reached nobody wasn't cleared: the agents daemon read 0 of 1" \
+        "launcher: an answer that reached nobody wasn't cleared: \"no such answer is kept\"" \
+        "launcher: an answer that reached nobody wasn't cleared: the agents daemon wasn't there to ask" \
+        "launcher: an answer that reached nobody wasn't cleared: it was asked from outside"; do
+        if ! grep -a -F -- "$wanted" said.log; then
+          echo "the journal didn't say: $wanted"
+          echo "what the launcher said of them:"
+          grep -a 'reached nobody' said.log || true
+          exit 1
+        fi
+      done
+      if grep -a -F 'zephyr quill' said.log; then
+        echo "the shell's log said his own words of an answer that reached nobody"
         exit 1
       fi
     '';
@@ -417,7 +465,10 @@ in
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
   # One he answered that waits again is told, rung or left silent, and
   # says why on its row, as modules/quickshell/tests/waiting-word.qml
-  # holds WaitingWord.js and launcher/NeedsYou.js to.
+  # holds WaitingWord.js and launcher/NeedsYou.js to. And an ask the agents
+  # daemon serves that stands on no row of his list is said once past its
+  # bound, as modules/quickshell/tests/ask-life.qml holds
+  # launcher/AskLife.js to.
   needs-you-is-true =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -430,6 +481,8 @@ in
       cp ${../tests/waiting-word.qml} waiting-word.qml
       cp ${../tests/far-record.js} far-record.js
       cp ${../tests/wants-left.qml} wants-left.qml
+      cp ${../tests/ask-life.qml} ask-life.qml
+      cp ${../launcher/AskLife.js} AskLife.js
       ${copied [
         "Rides.js"
         "Waiting.js"
@@ -446,6 +499,7 @@ in
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-word.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml ask-life.qml
       touch $out
     '';
 

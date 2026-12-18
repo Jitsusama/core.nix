@@ -56,15 +56,17 @@ export const HELD_ELSEWHERE = "mesh-held-elsewhere";
  * and isn't read on this machine's node's vouch: one no node vouched
  * for, whose words came under the harness's header, once a file; and,
  * once a session, that no node here knows the word, so steers are
- * read by the name their file claims (peer/steer-vouched.ts).
+ * read by the name their file claims (peer/steer-vouched.ts). One
+ * that was an answer to an approval names it, by its id.
  */
 export const STEER_UNVOUCHED = "mesh-steer-unvouched";
 
 /**
  * The customType of the log entry for an answer read as the person's
  * on a node's vouch, once a file: which node vouched it, when and
- * from which surface that node proved it asked, and the talk it
- * names, never what it answered (peer/steer-vouched.ts).
+ * from which surface that node proved it asked, the talk it names
+ * and the approval it was given to, where it was given to one,
+ * never what it answered (peer/steer-vouched.ts).
  */
 export const ANSWER_VOUCHED = "mesh-answer-vouched";
 

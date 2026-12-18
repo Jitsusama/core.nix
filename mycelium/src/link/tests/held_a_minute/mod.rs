@@ -3,12 +3,15 @@
 //! unnamed, the two minutes and two looks a stub told of a
 //! session out of reach stands, and what an end holds of the
 //! sessions the other end's node kept while that node is away,
-//! and for the minute after it answers again.
+//! and for the minute after it answers again; and, of a session
+//! carried from one worker to another, whose word of it is held
+//! for the other's.
 
 use super::*;
 
 mod away;
 mod made_anew;
+mod moved;
 mod said_since;
 mod unnamed;
 
