@@ -10,32 +10,15 @@ use std::time::{Duration, SystemTime};
 use super::super::LEFT_FOR;
 use super::super::lines::{Answered, Part, names_a_part, sum_of};
 use super::super::refusals::MOST;
-use super::{QUEST, SESSION, Tern, bytes, refused, stream};
+use super::{QUEST, SESSION, Tern, bytes, refused, said_of, stream};
 
 /// Lays the ahead file of the cases' session as `from` shared it,
 /// standing at `pass` and naming `parts` as that pass's parts, and
 /// gives each as its sender says it.
 fn ahead(tern: &Tern, from: &str, pass: u64, parts: &[&[u8]]) -> Vec<Part> {
-    let sum = parts.iter().map(|part| part.len() as u64).sum();
-    let said: Vec<Part> = (1..)
-        .zip(parts)
-        .map(|(n, part)| Part {
-            quest: QUEST.to_owned(),
-            session: SESSION.to_owned(),
-            file: format!("{SESSION}.ahead.{pass}.{n}.tar"),
-            bytes: part.len() as u64,
-            sha256: sum_of(part),
-            sum,
-        })
-        .collect();
-    let named: Vec<_> = said
-        .iter()
-        .map(|part| {
-            serde_json::json!({
-                "file": part.file, "bytes": part.bytes, "sha256": part.sha256,
-            })
-        })
-        .collect();
+    let (said, named) = said_of(SESSION, parts, |n| {
+        format!("{SESSION}.ahead.{pass}.{n}.tar")
+    });
     let file = serde_json::json!({
         "session": SESSION,
         "quest": QUEST,

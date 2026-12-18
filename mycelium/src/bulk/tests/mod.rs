@@ -81,26 +81,7 @@ impl Tern {
 
     /// As [`Self::done`], of `session`.
     fn done_of(&self, from: &str, session: &str, parts: &[&[u8]]) -> Vec<Part> {
-        let sum = parts.iter().map(|part| part.len() as u64).sum();
-        let said: Vec<Part> = (1..)
-            .zip(parts)
-            .map(|(n, part)| Part {
-                quest: QUEST.to_owned(),
-                session: session.to_owned(),
-                file: format!("{session}.scratch.{n}.tar"),
-                bytes: part.len() as u64,
-                sha256: sum_of(part),
-                sum,
-            })
-            .collect();
-        let named: Vec<_> = said
-            .iter()
-            .map(|part| {
-                serde_json::json!({
-                    "file": part.file, "bytes": part.bytes, "sha256": part.sha256,
-                })
-            })
-            .collect();
+        let (said, named) = said_of(session, parts, |n| format!("{session}.scratch.{n}.tar"));
         let done = serde_json::json!({
             "session": session,
             "scratch": { "archive": format!("{session}.scratch.tar"), "parts": named },
@@ -205,6 +186,37 @@ impl End {
         }
         answered
     }
+}
+
+/// The parts `parts` of `session`'s scratch as their sender says
+/// them, part `n` named `file(n)`, and what a file that names them,
+/// a done file or an ahead file, says of each.
+fn said_of(
+    session: &str,
+    parts: &[&[u8]],
+    file: impl Fn(usize) -> String,
+) -> (Vec<Part>, Vec<serde_json::Value>) {
+    let sum = parts.iter().map(|part| part.len() as u64).sum();
+    let said: Vec<Part> = (1..)
+        .zip(parts)
+        .map(|(n, part)| Part {
+            quest: QUEST.to_owned(),
+            session: session.to_owned(),
+            file: file(n),
+            bytes: part.len() as u64,
+            sha256: sum_of(part),
+            sum,
+        })
+        .collect();
+    let named = said
+        .iter()
+        .map(|part| {
+            serde_json::json!({
+                "file": part.file, "bytes": part.bytes, "sha256": part.sha256,
+            })
+        })
+        .collect();
+    (said, named)
 }
 
 /// Lands on `tern` a stream `from` sends as `sends` plays it, to the
