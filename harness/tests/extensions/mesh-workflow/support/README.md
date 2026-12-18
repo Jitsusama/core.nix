@@ -27,8 +27,8 @@ name a test's machine goes by, as its node records it. The tests of
 `mesh_sprout`'s answer share `sprout.ts`: a runner that answers what a
 case gives it, what a node answers a start, and who asks. The tests
 of a carry a machine's node chose share `viewed.ts`: a session a
-window views, the inbox its steers are written into, and why it
-refused. The tests of an answer from away handed to a session share
+window views, or the same one with no window on it, the inbox its
+steers are written into, and why it refused. The tests of an answer from away handed to a session share
 `own-words.ts`: a session with just enough of a peer's state, the ask
 its reply closes on, the memory its bus keeps of what its wants say,
 and an answer handed in as its inbox does. The tests of a send to an

@@ -7,8 +7,8 @@
  * the warming back.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bus, request, settledSession } from "./warm-rig.ts";
 
 vi.mock("../../../lib/internal/cache/calls.ts", async (original) => ({
 	...(await original<object>()),
@@ -32,64 +32,18 @@ const { readWarmingCarry, takeWarmingCarry, warmingCarryDir } = await import(
 
 const WARM_AT = 54 * 60_000;
 const OSPREY = "01a27d63-0000-7000-8000-000000osprey";
-const hourly = { type: "ephemeral", ttl: "1h" };
-const request = {
-	model: "claude-opus-5-5",
-	max_tokens: 128_000,
-	stream: true,
-	thinking: { type: "adaptive" },
-	system: [{ type: "text", text: "You are pi.", cache_control: hourly }],
-	messages: [{ role: "user", content: "go" }],
-};
 
 /** A session that has sent one request and settled, its warming begun. */
 async function settled() {
-	const on = new Map<string, (event: unknown, ctx: unknown) => unknown>();
-	const heard = new Map<string, (data: unknown) => void>();
-	const pi = {
-		on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) =>
-			on.set(name, handler),
-		appendEntry: () => {},
-		events: {
-			on: (channel: string, handler: (data: unknown) => void) => {
-				heard.set(channel, handler);
-				return () => heard.delete(channel);
-			},
-			emit: (channel: string, data: unknown) => heard.get(channel)?.(data),
-		},
-	};
-	const model = { id: request.model, api: "anthropic-messages", provider: "a" };
-	const usage = { input: 3, output: 1, cacheRead: 9, cacheWrite: 0 };
-	const ctx = {
-		mode: "tui",
-		model,
-		isIdle: () => true,
-		hasPendingMessages: () => false,
-		modelRegistry: {
-			streamSimple: (_m: unknown, _c: unknown, o: { onPayload(): unknown }) => {
-				o.onPayload();
-				return { result: async () => ({ ...model, usage, content: [] }) };
-			},
-		},
-		sessionManager: { getSessionId: () => OSPREY },
-	};
-	registerIdleWarming(pi as unknown as ExtensionAPI, {
-		enabled: async () => true,
-	});
-	const send = async (payload: unknown) => {
-		await on.get("context")?.({}, ctx);
-		await on.get("before_provider_request")?.({ payload }, ctx);
-		await on.get("agent_settled")?.({}, ctx);
-	};
-	await send(request);
+	const one = await settledSession(registerIdleWarming, OSPREY);
 	return {
-		send,
+		send: one.send,
 		/** Taken by a carry that answers `went` at a shutdown, if it says how. */
 		take: (went?: () => boolean, session = OSPREY) =>
-			takeWarming(pi.events, session, went),
+			takeWarming(one.events, session, went),
 		/** A run starts, as a word handed over starts one. */
-		runs: () => on.get("agent_start")?.({}, ctx),
-		shutDown: () => on.get("session_shutdown")?.({ reason: "quit" }, ctx),
+		runs: () => one.fire("agent_start"),
+		shutDown: () => one.fire("session_shutdown", { reason: "quit" }),
 	};
 }
 
@@ -329,20 +283,10 @@ describe("a session's warming, taken by a carry that lands it parked", () => {
 	});
 
 	it("is nothing for a session that has sent no request", async () => {
-		const heard = new Map<string, (data: unknown) => void>();
-		const events = {
-			on: (channel: string, handler: (data: unknown) => void) => {
-				heard.set(channel, handler);
-				return () => heard.delete(channel);
-			},
-			emit: (channel: string, data: unknown) => heard.get(channel)?.(data),
-		};
+		const events = bus();
+		const pi = { on: () => undefined, appendEntry: () => {}, events };
 		registerIdleWarming(
-			{
-				on: () => undefined,
-				appendEntry: () => {},
-				events,
-			} as unknown as ExtensionAPI,
+			pi as unknown as Parameters<typeof registerIdleWarming>[0],
 			{ enabled: async () => true },
 		);
 

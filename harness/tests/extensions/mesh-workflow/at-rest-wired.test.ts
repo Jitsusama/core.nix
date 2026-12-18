@@ -10,27 +10,22 @@
  * from the log its done file names.
  */
 
-import {
-	mkdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
+import {
+	doneFileOf,
+	handoverOf,
+} from "../../../lib/internal/carry/handover.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
-import { sessionRegistryDir } from "../../../lib/internal/quest/sessions/loaded.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
-import { letIn } from "../../../lib/internal/session/turned-away.ts";
-import { inboxOf } from "../../../lib/mesh/steer.ts";
 import {
 	PRESENCE_KEPT,
 	presenceKeptIn,
 } from "../../../lib/mesh/worker-presences.ts";
 import { until } from "../../support/until.ts";
-import { fixture, session, startSession } from "./support/mesh.ts";
+import { fixture, session } from "./support/mesh.ts";
+import { seated, viewedGone } from "./support/viewed.ts";
 
 const QUEST = "QEST-20261218-R3STED";
 
@@ -44,8 +39,6 @@ const LANDS_PARKED = JSON.stringify({
 /** Long enough that no slow machine decides a case. */
 const PATIENT_MS = 30_000;
 
-const loaded = () => join(sessionRegistryDir(), `${session}.json`);
-
 /** The session's log, where its context says pi keeps it. */
 const logFile = () => join(fixture.root, `${session}.jsonl`);
 
@@ -58,20 +51,9 @@ const entriesOf = (file: string): unknown[] =>
 
 /** The done file a carry of the session from here leaves. */
 const doneFile = () =>
-	join(
-		questWorkspacesRoot(),
-		QUEST,
-		"handover",
-		thisMachine(),
-		`${session}.done.json`,
-	);
+	doneFileOf(handoverOf(questWorkspacesRoot(), QUEST, thisMachine()), session);
 
-afterEach(() => {
-	closeLanded(session);
-	letIn(session);
-	rmSync(loaded(), { force: true });
-	rmSync(join(questWorkspacesRoot(), QUEST), { recursive: true, force: true });
-});
+afterEach(() => viewedGone(QUEST));
 
 /**
  * The session started idle with a hypha loaded, whose close does
@@ -85,56 +67,15 @@ async function restingSession(queued: () => boolean = () => false) {
 		logFile(),
 		`${JSON.stringify({ type: "session", id: session, cwd: fixture.root })}\n`,
 	);
-	mkdirSync(sessionRegistryDir(), { recursive: true });
-	writeFileSync(
-		loaded(),
-		JSON.stringify({
-			sessionId: session,
-			instanceId: "i-1",
-			cwd: fixture.root,
-			quest: QUEST,
-			openedAt: "2026-12-18T07:00:00.000Z",
-		}),
-	);
-	const steer = join(fixture.root, "steer");
-	fixture.paths = { ...fixture.paths, steer };
-	const told: string[] = [];
-	// Every other call a screen takes is answered with nothing.
-	const ui = new Proxy(
-		{},
-		{
-			get: (_, key) =>
-				key === "notify" ? (text: string) => told.push(text) : () => undefined,
-		},
-	);
-	const { entries } = await startSession(
-		{},
-		{
-			hasUI: true,
-			ui,
-			isIdle: () => true,
-			hasPendingMessages: queued,
-			abort: () => undefined,
-			// Plain pi's close, which never lands here.
-			shutdown: () => {},
-		},
-	);
+	const { entries, told, steered } = await seated(QUEST, queued);
 	const carriedBy = async (by: string): Promise<Record<string, unknown>> => {
-		const inbox = inboxOf(steer, "7M6JKG");
-		mkdirSync(inbox, { recursive: true });
-		const name = join(inbox, `${Date.now()}-0a1b.json`);
-		writeFileSync(
-			`${name}.tmp`,
-			JSON.stringify({
-				act: "ordered-carry",
-				to: "skiff",
-				why: "this machine is being emptied",
-				by,
-				from: by,
-				takes: LANDS_PARKED,
-			}),
-		);
-		renameSync(`${name}.tmp`, name);
+		steered({
+			act: "ordered-carry",
+			why: "this machine is being emptied",
+			by,
+			from: by,
+			takes: LANDS_PARKED,
+		});
 		await until(
 			"its carry to skiff",
 			() => told.some((text) => /^Carried to skiff[;,]/.test(text)),

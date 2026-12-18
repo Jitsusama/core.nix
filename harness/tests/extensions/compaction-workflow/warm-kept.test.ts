@@ -8,8 +8,8 @@
 
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { settledSession } from "./warm-rig.ts";
 
 vi.mock("../../../lib/internal/cache/calls.ts", async (original) => ({
 	...(await original<object>()),
@@ -29,46 +29,11 @@ const { readWarmingCarry, warmingCarryDir } = await import(
 const HOUR = 60 * 60_000;
 const WARM_AT = 54 * 60_000;
 const KESTREL = "01a27d63-0000-7000-8000-00000kestrel";
-const hourly = { type: "ephemeral", ttl: "1h" };
-const request = {
-	model: "claude-opus-5-5",
-	max_tokens: 128_000,
-	stream: true,
-	thinking: { type: "adaptive" },
-	system: [{ type: "text", text: "You are pi.", cache_control: hourly }],
-	messages: [{ role: "user", content: "go" }],
-};
 
 /** A session that has sent one request and settled, its warming begun. */
 async function settled() {
-	const on = new Map<string, (event: unknown, ctx: unknown) => unknown>();
-	const pi = {
-		on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) =>
-			on.set(name, handler),
-		appendEntry: () => {},
-	};
-	const model = { id: request.model, api: "anthropic-messages", provider: "a" };
-	const usage = { input: 3, output: 1, cacheRead: 9, cacheWrite: 0 };
-	const ctx = {
-		mode: "tui",
-		model,
-		isIdle: () => true,
-		hasPendingMessages: () => false,
-		modelRegistry: {
-			streamSimple: (_m: unknown, _c: unknown, o: { onPayload(): unknown }) => {
-				o.onPayload();
-				return { result: async () => ({ ...model, usage, content: [] }) };
-			},
-		},
-		sessionManager: { getSessionId: () => KESTREL },
-	};
-	registerIdleWarming(pi as unknown as ExtensionAPI, {
-		enabled: async () => true,
-	});
-	await on.get("context")?.({}, ctx);
-	await on.get("before_provider_request")?.({ payload: request }, ctx);
-	await on.get("agent_settled")?.({}, ctx);
-	return { park: () => on.get("session_shutdown")?.({ reason: "quit" }, ctx) };
+	const one = await settledSession(registerIdleWarming, KESTREL);
+	return { park: () => one.fire("session_shutdown", { reason: "quit" }) };
 }
 
 beforeEach(() => {
