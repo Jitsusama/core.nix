@@ -224,6 +224,14 @@ mod tests {
         let alive = kept.read(&7, || stat.clone()).map(str::to_owned);
         drop(ends);
         thread.join().unwrap();
+        // A thread is joined a moment before the kernel is done with it,
+        // and its stat reads until then.
+        for _ in 0..5_000 {
+            if !stat.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         let other = own_dir("kept-ended");
         fs::write(other.0.join("stat"), "another\n").unwrap();
         let after = kept.read(&7, || other.0.join("stat")).map(str::to_owned);
