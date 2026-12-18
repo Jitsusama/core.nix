@@ -129,6 +129,35 @@ fn lays(procs: &Path, pid: u32, parent: u32, exe: &str) {
 }
 
 #[test]
+fn the_portal_read_standing_on_a_desk_is_a_portal_in_a_window_of_theirs() {
+    let unasked = || -> io::Result<u32> { panic!("the manager was asked") };
+    // As read on a desk on 18 December 2026: the portal, its unified
+    // line and what is above it, the account's manager unread.
+    let procs = std::env::temp_dir().join(format!("asker-desk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&procs);
+    let portal = "/nix/store/9n2nmpm3vbp0h3ayz3w3n3hhdbpwy9ai-portal-0.1.0/bin/portal";
+    let kitty = "/nix/store/50lqvkgn9j7akpdd7rcjxnhsg40qmp5x-kitty-0.50.0/bin/.kitty-wrapped";
+    lays(&procs, 2_875_021, 2_874_914, portal);
+    lays(&procs, 2_874_914, 2_450, kitty);
+    lays(&procs, 2_450, 1, "");
+    let line = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/\
+                kitty-2874914-0.scope\n";
+    std::fs::write(procs.join("2875021").join("cgroup"), line).expect("its line is written");
+    let seen = seen_in(&procs, 2_875_021);
+    std::fs::remove_dir_all(&procs).expect("the case's folder is removed");
+    let seen = seen.expect("it is read");
+    assert_eq!(
+        seen.terminal,
+        Some(2_874_914),
+        "the terminal that started it"
+    );
+    assert!(
+        portals(&seen, 1000, unasked).expect("not asked"),
+        "the portal standing in their own terminal is a portal in a window of theirs"
+    );
+}
+
+#[test]
 fn what_is_read_of_a_process_names_the_terminal_it_runs_under() {
     let procs = std::env::temp_dir().join(format!("asker-procs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&procs);

@@ -308,16 +308,16 @@ pub fn surface(shell: Result<(), String>, stream: &UnixStream) -> Result<&'stati
 /// Whether `judge` takes the process at the other end of `stream`, by
 /// what the kernel says of it and this daemon's account, or why not:
 /// what `judge` says of it where it judged it another's.
-fn proved(
+fn proved<Why: Into<String>>(
     stream: &UnixStream,
-    judge: impl FnOnce(&Seen, u32) -> io::Result<Result<(), &'static str>>,
+    judge: impl FnOnce(&Seen, u32) -> io::Result<Result<(), Why>>,
 ) -> Result<(), String> {
     let untold = |why: io::Error| format!("who asked can't be told: {why}");
     let (pidfd, seen) = peer_of(stream).map_err(untold)?;
     // SAFETY: getuid has no failure and touches no memory.
     let uid = unsafe { libc::getuid() };
     if let Err(refusal) = judge(&seen, uid).map_err(untold)? {
-        return Err(refusal.to_owned());
+        return Err(refusal.into());
     }
     // Read last, so a pid taken again since any read above can't answer.
     if alive(&pidfd) {
