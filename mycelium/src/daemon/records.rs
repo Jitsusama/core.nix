@@ -56,12 +56,19 @@ impl Record {
 }
 
 impl From<Value> for Record {
+    /// `record` serialized, as one only read is.
+    fn from(record: Value) -> Self {
+        Self::from(&record)
+    }
+}
+
+impl From<&Value> for Record {
     /// `record` serialized. A value always serializes, its keys being
     /// strings; were one ever not to, it is held as null.
-    fn from(record: Value) -> Self {
+    fn from(record: &Value) -> Self {
         let heard = record.get("heard").and_then(Value::as_i64).unwrap_or(0);
         let bytes =
-            serde_json::value::to_raw_value(&record).unwrap_or_else(|_| RawValue::NULL.to_owned());
+            serde_json::value::to_raw_value(record).unwrap_or_else(|_| RawValue::NULL.to_owned());
         Self {
             bytes: Arc::from(bytes),
             heard,

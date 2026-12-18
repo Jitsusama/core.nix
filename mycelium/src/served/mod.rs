@@ -27,13 +27,15 @@ use notify::Watcher;
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, mpsc, watch};
 
-use crate::daemon;
+use crate::daemon::{self, Record};
 
 mod done;
 mod folder_made;
+mod kept;
 mod source;
 
 use folder_made::made_or_after;
+use kept::Kept;
 pub use source::{Here, Source, configured};
 
 /// How long a source whose folder is there and can't be watched waits
@@ -72,8 +74,8 @@ pub const OPEN_EACH: usize = 20;
 /// however many talks an inbox holds.
 const JUDGED_EACH: usize = 100;
 
-/// What a source held when last read: its records by key, and why any of
-/// it couldn't be read.
+/// What a source holds as it is read: its records by key, each parsed,
+/// and why any of it couldn't be read. It is kept as [`Kept`].
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Read {
     records: BTreeMap<String, Value>,
@@ -96,16 +98,6 @@ fn absent(source: &Source) -> Option<String> {
         Ok(true) => None,
         Ok(false) => Some(format!("{} isn't there", path.display())),
         Err(error) => Some(format!("{} can't be looked at ({error})", path.display())),
-    }
-}
-
-/// `read`'s records, where they were read whole: why not, where any of
-/// them was refused or its source wasn't there as they were read, though
-/// it be there since.
-fn whole(read: &Read) -> Result<BTreeMap<String, Value>, String> {
-    match (&read.refused, &read.absent) {
-        (Some(why), _) | (None, Some(why)) => Err(why.clone()),
-        (None, None) => Ok(read.records.clone()),
     }
 }
 
@@ -435,7 +427,7 @@ fn id_of(value: &Value) -> Option<String> {
 #[derive(Debug)]
 pub struct Served {
     sources: BTreeMap<String, Source>,
-    held: Arc<Mutex<BTreeMap<String, Read>>>,
+    held: Arc<Mutex<BTreeMap<String, Kept>>>,
     told: BTreeMap<String, watch::Sender<u64>>,
     keeping: Vec<tokio::task::JoinHandle<()>>,
     /// What each record shown whose act a program is asked of was last
@@ -477,7 +469,7 @@ impl Served {
     /// runtime this runs on.
     #[must_use]
     pub fn start(sources: BTreeMap<String, Source>) -> Self {
-        let held: Arc<Mutex<BTreeMap<String, Read>>> = Arc::default();
+        let held: Arc<Mutex<BTreeMap<String, Kept>>> = Arc::default();
         let mut told = BTreeMap::new();
         let mut keeping = Vec::new();
         for (kind, source) in &sources {
@@ -523,16 +515,13 @@ impl Served {
     }
 
     /// Every record of `kind` it holds now, by key, or none for a kind it
-    /// doesn't serve: all of them, as the node's own judgements read them.
+    /// doesn't serve: all of them, as the node's own judgements read them,
+    /// each the very bytes kept, which its asker parses to read a field.
     #[must_use]
-    pub fn records(&self, kind: &str) -> Option<BTreeMap<String, Value>> {
+    pub fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
         self.sources.get(kind)?;
-        Some(
-            self.lock()
-                .get(kind)
-                .map(|read| read.records.clone())
-                .unwrap_or_default(),
-        )
+        let held = self.lock().get(kind).map(|kept| kept.records.clone());
+        Some(held.unwrap_or_default())
     }
 
     /// Every record of `kind` it holds now, by key, as [`records`] gives
@@ -545,7 +534,7 @@ impl Served {
     ///
     /// [`records`]: Self::records
     #[must_use]
-    pub fn records_whole(&self, kind: &str) -> Option<Result<BTreeMap<String, Value>, String>> {
+    pub fn records_whole(&self, kind: &str) -> Option<Result<BTreeMap<String, Record>, String>> {
         if self.sources.get(kind)?.talks.is_some() {
             return Some(Err(format!(
                 "the {kind} records are talks, never read whole"
@@ -553,7 +542,7 @@ impl Served {
         }
         Some(match self.lock().get(kind) {
             None => Err(format!("the {kind} records have not been read yet")),
-            Some(read) => whole(read),
+            Some(kept) => kept.whole(),
         })
     }
 
@@ -561,11 +550,13 @@ impl Served {
     /// it holds but any whose act is done, as nobody need be asked for it
     /// (`done`).
     #[must_use]
-    pub fn shown(&self, kind: &str) -> Option<BTreeMap<String, Value>> {
-        Some(self.unless_done(kind, self.records(kind)?))
+    pub fn shown(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+        let records = self.records(kind)?;
+        let acts = self.lock().get(kind).map(|kept| kept.acts.clone());
+        Some(self.unless_done(kind, records, &acts.unwrap_or_default()))
     }
 
-    /// `kind`'s `records` but those whose act is done. A probe told at
+    /// `kind`'s `records` but those whose act, of `acts`, is done. A probe told at
     /// once is judged now; one that asks a program is asked off the
     /// caller's way, at most each [`ASK_AGAIN`], and its last word
     /// stands meanwhile, so a record done since is gone once that word
@@ -576,8 +567,9 @@ impl Served {
     fn unless_done(
         &self,
         kind: &str,
-        mut records: BTreeMap<String, Value>,
-    ) -> BTreeMap<String, Value> {
+        mut records: BTreeMap<String, Record>,
+        acts: &BTreeMap<String, Value>,
+    ) -> BTreeMap<String, Record> {
         let boot = crate::store::folders::boot_id();
         let system = fs::canonicalize(&self.system).ok();
         let machine = done::Machine {
@@ -590,8 +582,8 @@ impl Served {
         checks.retain(|key, _| !key.starts_with(&ours) || records.contains_key(key));
         let now = Instant::now();
         let mut again = false;
-        records.retain(|key, record| {
-            let Some(act) = done::act(record) else {
+        records.retain(|key, _| {
+            let Some(act) = acts.get(key) else {
                 return true;
             };
             match done::probe(act, &machine) {
@@ -721,7 +713,7 @@ impl Served {
             .collect()
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Read>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Kept>> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -742,18 +734,18 @@ impl Drop for Served {
 async fn keep(
     kind: String,
     source: Source,
-    held: Arc<Mutex<BTreeMap<String, Read>>>,
+    held: Arc<Mutex<BTreeMap<String, Kept>>>,
     tell: watch::Sender<u64>,
 ) {
     let keep = |mut read: Read| {
         let passes = read.passes.take();
         let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
-        let read = steady(held.get(&kind), read);
-        if held.get(&kind) != Some(&read) {
-            if let Some(why) = &read.refused {
+        let kept = Kept::of(held.get(&kind), read);
+        if held.get(&kind) != Some(&kept) {
+            if let Some(why) = &kept.refused {
                 said!("serving {kind}: {why}");
             }
-            held.insert(kind.clone(), read);
+            held.insert(kind.clone(), kept);
             tell.send_modify(|changes| *changes += 1);
         }
         passes
@@ -821,39 +813,6 @@ async fn changed_or_passed(
             Err(_) if now() >= passes => return true,
             Err(_) => {}
         }
-    }
-}
-
-/// `read`, keeping each record `held` had that differs from its new read
-/// only in `heard`, so a file written whole changes only the records that
-/// changed in it. Each of a file's records is heard when the file was
-/// written, and the harness writes all its landings in one: one landing
-/// sent all 1,598 again, 152 KB, to every watch, the launcher's shut too
-/// (RO9YDD, 2026-11-11).
-fn steady(held: Option<&Read>, mut read: Read) -> Read {
-    let Some(held) = held else {
-        return read;
-    };
-    for (key, record) in &mut read.records {
-        if let Some(kept) = held.records.get(key)
-            && alike_but_heard(kept, record)
-        {
-            record.clone_from(kept);
-        }
-    }
-    read
-}
-
-/// Whether two records differ in nothing but when they were heard.
-fn alike_but_heard(one: &Value, other: &Value) -> bool {
-    match (one.as_object(), other.as_object()) {
-        (Some(one), Some(other)) => {
-            one.len() == other.len()
-                && one
-                    .iter()
-                    .all(|(field, value)| field == "heard" || other.get(field) == Some(value))
-        }
-        _ => one == other,
     }
 }
 
@@ -927,7 +886,7 @@ mod tests {
 
     /// Writes `value` to `file` whole, as `write` does, saying it was
     /// written at `at`.
-    fn write_at(file: &Path, value: &Value, at: std::time::SystemTime) {
+    pub(super) fn write_at(file: &Path, value: &Value, at: std::time::SystemTime) {
         let beside = file.with_file_name(".at.new");
         fs::write(&beside, value.to_string()).expect("written beside");
         fs::File::options()
@@ -938,7 +897,7 @@ mod tests {
         fs::rename(&beside, file).expect("renamed into place");
     }
 
-    fn quests(file: &Path) -> Source {
+    pub(super) fn quests(file: &Path) -> Source {
         Source {
             file: Some(file.to_owned()),
             folder: None,
@@ -949,6 +908,12 @@ mod tests {
             or: None,
             by: None,
         }
+    }
+
+    /// `records`, each parsed, to read its fields.
+    fn values(records: &BTreeMap<String, Record>) -> BTreeMap<String, Value> {
+        let parsed = |(key, record): (&String, &Record)| (key.clone(), record.value());
+        records.iter().map(parsed).collect()
     }
 
     /// The fields of `records` other than the interface's own `heard`,
@@ -1824,7 +1789,7 @@ mod tests {
 
     /// Waits until `served` holds `kind`'s records as `wanted` says, telling
     /// `told` each time they may have changed.
-    async fn until(
+    pub(super) async fn until(
         served: &Served,
         told: &mut watch::Receiver<u64>,
         kind: &str,
@@ -1832,7 +1797,7 @@ mod tests {
         what: &str,
     ) {
         tokio::time::timeout(PATIENCE, async {
-            while !wanted(&served.shown(kind).unwrap_or_default()) {
+            while !wanted(&values(&served.shown(kind).unwrap_or_default())) {
                 told.changed().await.expect("still served");
             }
         })
@@ -1942,9 +1907,9 @@ mod tests {
         // says so.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let file = dir.path().join("gone.json");
-        let held = read_there("quest", &quests(&file));
+        let held = Kept::of(None, read_there("quest", &quests(&file)));
         assert!(
-            matches!(whole(&held), Err(why) if why.contains("gone.json")),
+            matches!(held.whole(), Err(why) if why.contains("gone.json")),
             "{held:?}"
         );
     }
@@ -1964,7 +1929,7 @@ mod tests {
         };
         let gone = dir.path().join("gone");
         assert!(
-            matches!(whole(&read_there("waiting", &waiting(gone.clone()))),
+            matches!(Kept::of(None, read_there("waiting", &waiting(gone.clone()))).whole(),
                 Err(why) if why.contains("gone")),
             "a folder gone as it is read"
         );
@@ -1978,9 +1943,9 @@ mod tests {
         );
         std::os::unix::fs::symlink(dir.path().join("nowhere"), there.join("B.json"))
             .expect("linked");
-        let held = read("waiting", &waiting(there));
+        let held = Kept::of(None, read("waiting", &waiting(there)));
         assert!(
-            matches!(whole(&held), Err(why) if why.contains("B.json")),
+            matches!(held.whole(), Err(why) if why.contains("B.json")),
             "{held:?}"
         );
         assert_eq!(held.records.len(), 1, "what was there is still shown");
@@ -1991,15 +1956,17 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let file = dir.path().join("late.json");
         let source = quests(&file);
-        let held = read("quest", &source);
+        let held = Kept::of(None, read("quest", &source));
         write(&file, &json!({"quests": [{"id": "A", "title": "one"}]}));
         assert!(
-            matches!(whole(&held), Err(why) if why.contains("isn't there")),
+            matches!(held.whole(), Err(why) if why.contains("isn't there")),
             "what was read while it wasn't there is none of it, though it is there now: {:?}",
-            whole(&held)
+            held.whole()
         );
         assert_eq!(
-            whole(&read("quest", &source)).map(|records| records.len()),
+            Kept::of(None, read("quest", &source))
+                .whole()
+                .map(|records| records.len()),
             Ok(1),
             "read again once there, it is read whole"
         );
@@ -2073,7 +2040,7 @@ mod tests {
             "it is read",
         )
         .await;
-        let before = served.records("quest").unwrap_or_default();
+        let before = values(&served.records("quest").unwrap_or_default());
 
         write_at(&file, &titled("two"), then);
         until(
@@ -2084,7 +2051,7 @@ mod tests {
             "read again",
         )
         .await;
-        let after = served.records("quest").unwrap_or_default();
+        let after = values(&served.records("quest").unwrap_or_default());
         let heard = |records: &BTreeMap<String, Value>, key: &str| records[key]["heard"].clone();
         assert_eq!(
             heard(&after, "quest:B"),
@@ -2098,15 +2065,16 @@ mod tests {
 
         // Written again the same, it reads as what was held, so nothing
         // is told.
+        let held = Kept::of(None, read("quest", &quests(&file)));
         write_at(&file, &titled("two"), then + Duration::from_secs(60));
-        let held = Read {
-            records: after.clone(),
-            ..Read::default()
-        };
         let again = read("quest", &quests(&file));
-        assert_ne!(again, held, "read alone, each record is heard anew");
+        assert_ne!(
+            Kept::of(None, again.clone()),
+            held,
+            "read alone, each record is heard anew"
+        );
         assert_eq!(
-            steady(Some(&held), again),
+            Kept::of(Some(&held), again),
             held,
             "a file written the same holds what it held"
         );

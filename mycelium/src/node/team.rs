@@ -74,6 +74,10 @@ fn repos(session: &Session) -> impl Iterator<Item = &str> {
         .filter_map(|group| group.as_str().strip_prefix("repo."))
 }
 
+/// The fields of a quest the teams read ([`fields`]), which are all a
+/// node keeps of each quest it names them by.
+pub const READ_OF_A_QUEST: [&str; 2] = ["title", "swarm"];
+
 /// One team as it is being worked out.
 #[derive(Default)]
 struct Team<'a> {

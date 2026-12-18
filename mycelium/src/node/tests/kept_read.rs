@@ -240,6 +240,28 @@ fn quests_titled(title: &str) -> Value {
             "sessions": []}]})
 }
 
+// The quests are kept by address between their changes, for the
+// teams made at every session's word. The teams read a quest's
+// title and its name in the swarm, so that is all the node keeps of
+// each: a quest kept whole and parsed is many times its file.
+#[tokio::test]
+async fn the_quests_kept_for_the_teams_hold_only_what_the_teams_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let led = json!({"orchestratedBy": "QUAY01"});
+    let quests = quests_titled("Counts the Oars");
+    let shared = easing_skiff_with(&socket, &["remote"], &led, &quests).await;
+    let kept = shared.quests_named();
+    assert_eq!(
+        kept.iter().collect::<Vec<_>>(),
+        [
+            (&"HARBOR".to_owned(), &json!({})),
+            (&"QUAY01".to_owned(), &json!({"title": "Counts the Oars"})),
+        ],
+        "each by its address, with its title where it has one, and no more"
+    );
+}
+
 // A team is titled by its orchestrator's quest. A session's word
 // makes the teams again and moves no quest, so they are named by
 // the quests as they were last read; a quests' file served anew is
