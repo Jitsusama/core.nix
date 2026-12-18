@@ -123,11 +123,26 @@ QtObject {
         expect("the window over its own grown, heard alone and late, it rides flush, never in it",
             [0, 16, 64].map(t => [Paths.frame(alone, t).y, Paths.frame(alone, t).pose]),
             [0, 16, 64].map(t => [507 + 100 * MarginCat.slid(t + 63, spring), null]));
-        const narrowed = ided.map(tile => tile.column !== 2 ? tile
-            : Object.assign({}, tile, { width: 60 }));
-        const left = rideTo(narrowed, { x: 874, y: 507 });
-        expect("its column narrowed out from under it, it falls",
-            [left.beats[0].name, left.beats.some(beat => beat.name === "rides")], ["falls", false]);
+        // Its own window made narrower or wider where it is (his Super+R through a third, a
+        // half and two thirds), it keeps its share across it: sat at its middle it rides
+        // with the middle to its seat and walks nowhere, so the puppy's row rides with it
+        // (it walked to the new middle at each press, two and a half seconds, and the puppy
+        // packed, followed and laid out again; narrowed from under it, it fell).
+        const sized = width => ided.map(tile => tile.column !== 2 ? tile
+            : Object.assign({}, tile, { width }));
+        const at = (x, width, seat) => Paths.walk({ x, y: 507 }, { x: seat, y: 507 }, among({
+            hurried: true, cols: Paths.columns(sized(width), 0),
+            before: Paths.columns(ided, 0) }));
+        for (const [width, seat] of [[60, 874], [200, 944]]) {
+            const rode = at(1036, width, seat);
+            expect(`its window made ${width} wide under it, it rides its middle to its seat`,
+                [rode.beats.map(beat => beat.name), rode.beats[0].to],
+                [["rides", "lands"], { x: seat, y: 507 }]);
+        }
+        const off = at(940, 60, 874);
+        expect("off its seat it keeps its share across its narrowed window, and walks the rest",
+            [off.beats.map(beat => beat.name), off.beats[0].to],
+            [["rides", "goes", "lands"], { x: 859, y: 507 }]);
     }
 
     // Its window taken into the column beside it, under that column's window (Joel,
