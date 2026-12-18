@@ -34,6 +34,15 @@
 #   no answer is filled over in its zone, and where that fill is
 #   refused for the clone's name the next zone is tried. A make asks for a clone in one zone: the zones after one
 #   not had fill. Each of these asks is given the seconds it has.
+#   Makes asked inside the forty seconds a make leaves between two
+#   clones of one disk each take another zone: the first that keeps
+#   a disk to clone and that none took, else the first none took,
+#   where the make fills and a filled disk is asked for; with every
+#   zone taken the make fills in the first, and asks for no clone.
+#   A turn forty seconds old, or of a second yet to come, is none,
+#   and where the turns can't be read a make clones as if none were
+#   kept. A zone come to past one out of stock is cloned in only
+#   where its turn is free.
 #   Once the
 #   VM is made, a disk kept filled that no make here
 #   would clone is deleted in whichever zone it was read, one the
@@ -97,8 +106,14 @@ fail() {
 
 # Forgets what the token program, curl and gcloud were asked, and
 # counts the lines `stops` holds, for `wrote` to say those after.
+# The turns the makes before took at a zone's filled disk are
+# forgotten too, but while `turns_kept` is set, so each make here
+# lands in the first zone as one asked a minute after the last would.
 lines=0
+turns=${places}/.cloned
+turns_kept=
 afresh() {
+  [[ -n "${turns_kept}" ]] || rm -f "${turns}"
   : >"${ASKED}"
   : >"${ASKED}.cloud"
   : >"${ASKED}.calls"
@@ -559,6 +574,102 @@ left=$(made API_REFUSES='^POST disks$') || fail "it made no place where the clou
 [[ "$(wrote | sed -n 3p)" = "${left} ${owner} made in ${zone} N s after it was asked, ${kept_filled} not asked for (the cloud's API answered 400 to the fill of ${kept_filled}: stand-in refusal)" ]] ||
   fail "its make where the cloud wouldn't take the ask for a filled disk wrote: $(wrote)"
 cp "${work}/right" "${CLOUD}-beside/filled/${zone}/${kept_filled}"
+
+# Makes asked inside the forty seconds a make leaves between two
+# clones of one disk each take another zone. The second lands in the
+# next zone, which keeps no filled disk: it fills there and says why
+# it left the first, which is asked for no clone the cloud would end
+# as asked too soon, and the zone it lands in is asked to keep a
+# disk filled.
+far=us-central1-f
+# Whether the place $1 landed in the zone $2, its create asked with
+# the words $3.
+landed() {
+  [[ "$(<"${places}/$1/zone")" = "$2" ]] && created_with "$3" "$1"
+}
+afresh
+turns_kept=yes
+left=$(made) || fail "it made no place of a clone before a second make at once"
+afresh
+second=$(made) || fail "it made no second place inside the seconds between two clones"
+landed "${second}" "${elsewhere}" "${fills}" ||
+  fail "its second make at once landed in $(<"${places}/${second}/zone"), not filling in the next zone"
+! grep -qxF -- "${clone_asked}" "${ASKED}" || fail "its second make at once asked for a clone of the disk the first had just cloned"
+leaves="make asks %s first: each zone before it keeps no filled disk ready, or one a make here took inside 40 s"
+[[ "$(wrote | sed -n 1,2p)" = "${second} ${owner} ${leaves//%s/${elsewhere}}
+${second} ${owner} make fills its data disk of the snapshot, ${elsewhere} keeps no disk ready that is filled of snapshot ${snapshot_id}" &&
+  "$(wrote | tail -n 1)" = "${second} ${owner} made in ${elsewhere} N s after it was asked, ${kept_filled} asked for" ]] ||
+  fail "its second make at once wrote: $(wrote)"
+# Once that zone keeps its disk, a second make at once clones there.
+rm -f "${turns}"
+afresh
+left=$(made) || fail "it made no place of a clone before a second make at once, two zones keeping a disk"
+afresh
+second=$(made) || fail "it made no second place at once where the next zone keeps a filled disk"
+created_with "${clones}" "${second}" || fail "its second make at once didn't clone the next zone's filled disk"
+[[ "$(<"${CLOUD}-beside/clones/${second}-data")" = "${elsewhere}
+$(jq -r .id "${CLOUD}-beside/filled/${elsewhere}/${kept_filled}")" ]] ||
+  fail "the cloud holds no clone of the next zone's filled disk for ${second}"
+[[ "$(wrote)" = "${second} ${owner} ${leaves//%s/${elsewhere}}
+${second} ${owner} make asked its create in ${elsewhere} N s after it was asked, data cloned
+${second} ${owner} made in ${elsewhere} N s after it was asked" ]] || fail "its second make at once, of a clone, wrote: $(wrote)"
+# A zone that keeps a disk to clone is taken before a nearer one that
+# keeps none: the third lands past the zone between.
+mkdir -p "${CLOUD}-beside/filled/${far}"
+cp "${CLOUD}-beside/filled/${elsewhere}/${kept_filled}" "${CLOUD}-beside/filled/${far}/${kept_filled}"
+afresh
+third=$(made) || fail "it made no third place at once"
+landed "${third}" "${far}" "${clones}" ||
+  fail "its third make at once landed in $(<"${places}/${third}/zone"), not cloning in the zone whose disk none had taken"
+# With every zone taken, a make fills in the first and asks for no
+# clone there.
+taken() {
+  local now each
+  now=$(date +%s)
+  for each in us-central1-b us-central1-c "${far}"; do
+    printf '%s %s\n' "${each}" "${now}"
+  done >"${turns}"
+  [[ -z "${1:-}" ]] || printf '%s %s\n' "${zone}" "$((now + $1))" >>"${turns}"
+}
+taken 0
+filled_for "a make here took ${zone}'s filled disk inside the last 40 s"
+landed "${left}" "${zone}" "${fills}" || fail "its make with every zone taken left the first zone"
+! grep -q '^curl	POST	' "${ASKED}" || fail "its make with every zone taken asked for a clone"
+# A turn forty seconds old is none, nor is one of a second yet to
+# come, as a clock set back leaves: the first zone is cloned in.
+for each in -41 1000; do
+  taken "${each}"
+  afresh
+  left=$(made) || fail "it made no place where the first zone's turn was ${each} s from now"
+  landed "${left}" "${zone}" "${clones}" || fail "it didn't clone in the first zone, its turn ${each} s from now"
+done
+# Where the turns can't be read, a make clones as it did before
+# makes took turns, and the one after it too.
+rm -f "${turns}"
+mkdir "${turns}"
+for each in first second; do
+  afresh
+  left=$(made) || fail "it made no ${each} place where the turns couldn't be read"
+  landed "${left}" "${zone}" "${clones}" ||
+    fail "its ${each} make where the turns couldn't be read didn't clone in the first zone"
+done
+rmdir "${turns}"
+# A zone come to past one out of stock is cloned in where its turn
+# is free, and filled in, with no clone asked for, where it isn't.
+afresh
+left=$(made "OUT_OF=${zone}") || fail "it made no place past a zone out of stock, the next keeping a filled disk"
+landed "${left}" "${elsewhere}" "${clones}" || fail "it didn't clone in the zone after one out of stock, its turn free"
+rm -f "${turns}"
+taken
+afresh
+left=$(made "OUT_OF=${zone}") || fail "it made no place past a zone out of stock, the next one's turn taken"
+landed "${left}" "${elsewhere}" "${fills}" || fail "it didn't fill in the zone after one out of stock, its turn taken"
+! grep -qxF -- "curl	POST	${api}/zones/${elsewhere}/disks?prettyPrint=false" "${ASKED}" ||
+  fail "it asked for a clone in a zone whose turn was taken"
+wrote | grep -qxF -- "${left} ${owner} make fills its data disk of the snapshot, a make here took ${elsewhere}'s filled disk inside the last 40 s" ||
+  fail "its make past a zone out of stock, the next one's turn taken, wrote: $(wrote)"
+turns_kept=
+rm -rf "${CLOUD}-beside/filled/${elsewhere}" "${CLOUD}-beside/filled/${far}"
 
 # A zone out of stock leaves no clone behind: the one made there is
 # deleted, and the next zone, keeping no filled disk, fills of the
