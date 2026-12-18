@@ -38,7 +38,9 @@ pub const NEEDS_HOLD: &str = "switching would change";
 /// Where a refusal's words turn from what is so to what whoever asked
 /// does next, so what the follower tells on a desktop stops there
 /// (`crate::tell`): a notice has nowhere to do it, and the log keeps the
-/// refusal whole. A wait for a hold's first, any other's second.
+/// refusal whole. A wait for a hold's first, any other's second, which
+/// every refusal of a system built elsewhere that says how to ask holds;
+/// the cases under tests/ give each to a notice as the daemon said it.
 pub const THEN_DOES: [&str; 2] = [", which waits for a hold", "; ask "];
 
 /// How a refusal of a system built elsewhere for the system or the ask
@@ -417,7 +419,9 @@ fn switch_built(
     };
     let (Some(system), Some(own)) = (at.get(SYSTEM), at.get(OWN)) else {
         return not_taken(format!(
-            "an ask naming a {SYSTEM} names main's own commit it was built at too, as {OWN}"
+            "the ask names a {SYSTEM} alone{}so that it names main's own commit it was built \
+             at too, as {OWN}",
+            THEN_DOES[1]
         ));
     };
     let held_for = match at.get(HELD_FOR).map(|word| word.parse::<u64>()) {
@@ -425,7 +429,9 @@ fn switch_built(
         Some(Ok(seconds)) => Duration::from_secs(seconds),
         Some(Err(_)) => {
             return not_taken(format!(
-                "an ask naming {HELD_FOR} names whole seconds the system was held for"
+                "the ask's {HELD_FOR} isn't a count of seconds{}naming whole seconds the \
+                 system was held for",
+                THEN_DOES[1]
             ));
         }
     };
@@ -434,8 +440,9 @@ fn switch_built(
         .find(|name| *name != SYSTEM && *name != OWN && *name != HELD_FOR)
     {
         return not_taken(format!(
-            "an ask naming a {SYSTEM} names no other input, as {name}: what a system built \
-             elsewhere was built with isn't judged, so nothing else is taken from the ask"
+            "what a system built elsewhere was built with isn't judged, so nothing else is \
+             taken from its ask{}so that it names no other input, as {name}",
+            THEN_DOES[1]
         ));
     }
     let system = std::path::Path::new(system);

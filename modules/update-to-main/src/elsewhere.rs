@@ -18,13 +18,20 @@ use crate::system;
 use crate::update::{HELD_FOR, SYSTEM, THEN_DOES};
 use std::path::Path;
 
+/// What comes before Nix's own line in a why that quotes one, so what
+/// the follower tells on a desktop stops there (`crate::tell`): Nix words
+/// its lines for whoever ran it, and may name what to type.
+pub const NIX_SAID: &str = "; Nix said: ";
+
 /// Why `system` mustn't be switched to as built elsewhere, if it mustn't.
 pub fn built_by_a_trusted_builder(config: &Config, system: &Path) -> Result<(), Failure> {
     if config.trusted_builders.is_empty() {
-        return Err(Failure::new(
+        return Err(Failure::new(format!(
             "this machine names no trusted builder, so a system built elsewhere isn't \
-             switched to; the module's trustedBuilders names their public keys",
-        ));
+             switched to{}without a {SYSTEM}, or once the module's trustedBuilders names \
+             their public keys",
+            THEN_DOES[1]
+        )));
     }
     if let Some(key) = config
         .trusted_builders
@@ -116,7 +123,7 @@ fn what_nix_said(failure: Failure) -> Failure {
         .cloned();
     match said {
         Some(said) => Failure {
-            why: format!("{}: {said}", failure.why),
+            why: format!("{}{NIX_SAID}{said}", failure.why),
             lines: failure.lines,
         },
         None => failure,

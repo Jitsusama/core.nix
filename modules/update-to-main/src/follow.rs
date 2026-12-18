@@ -177,22 +177,56 @@ pub fn keep_runs(file: &Path, runs: &Runs) -> Result<(), String> {
     keep(file, runs)
 }
 
-/// Where a follower keeps the pause it told for the next one, beside
-/// what the machine runs (`runs_file`).
-pub fn told_file(runs_file: &Path) -> PathBuf {
-    runs_file.with_file_name("follower-told.json")
+/// Where a follower keeps the pause it told for the next one, and what
+/// that file holds, so it's written only when what was told changes.
+#[derive(Debug)]
+pub struct ToldFile {
+    file: Option<PathBuf>,
+    holds: Option<Told>,
+    /// Whether the last write failed, so a file that can't be written is
+    /// said once, not at each look.
+    failing: bool,
 }
 
-/// The pause the last follower kept as told: none when it kept none or
-/// the file can't be read, which costs one notice told again.
-pub fn kept_told(file: &Path) -> Option<Told> {
-    serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?
-}
+impl ToldFile {
+    /// The file beside the one for what the machine runs (`runs_file`),
+    /// read: none told when it kept none or can't be read, which costs
+    /// one notice told again. With no such file nothing is kept.
+    pub fn beside(runs_file: Option<&Path>) -> Self {
+        let file = runs_file.map(|runs| runs.with_file_name("follower-told.json"));
+        let read = |file: &Path| serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
+        let holds = file.as_deref().and_then(read);
+        Self {
+            file,
+            holds,
+            failing: false,
+        }
+    }
 
-/// Keeps the pause told for the next follower, or that none is, since a
-/// pause kept as told after it ended would keep the next one untold.
-pub fn keep_told(file: &Path, told: Option<&Told>) -> Result<(), String> {
-    keep(file, &told)
+    /// The pause the file holds as told.
+    pub fn told(&self) -> Option<Told> {
+        self.holds.clone()
+    }
+
+    /// Keeps the pause `told`, or that none is, where the file holds
+    /// otherwise, and says why it couldn't, once while it can't. It's
+    /// tried again at each call until it's kept, since a pause the file
+    /// holds as told after it ended would hold off the notice of an
+    /// unreadable held file, which comes back as the same pause.
+    pub fn keep(&mut self, told: Option<Told>) -> Option<String> {
+        let file = self.file.as_deref()?;
+        if self.holds == told {
+            return None;
+        }
+        match keep(file, &told) {
+            Ok(()) => {
+                self.holds = told;
+                self.failing = false;
+                None
+            }
+            Err(why) => (!std::mem::replace(&mut self.failing, true)).then_some(why),
+        }
+    }
 }
 
 /// Keeps `what` in `file` for the next follower, whole: written beside
@@ -292,7 +326,7 @@ impl Follower {
     }
 
     /// The same follower knowing the pause the last one told, as it kept
-    /// it (`kept_told`), so a pause that still stands isn't told as one
+    /// it (`ToldFile`), so a pause that still stands isn't told as one
     /// never told each time a switch, a login or a boot starts a follower.
     #[must_use]
     pub fn having_told(mut self, told: Option<Told>) -> Self {
@@ -300,7 +334,7 @@ impl Follower {
         self
     }
 
-    /// The pause told, to keep for the next follower (`keep_told`).
+    /// The pause told, to keep for the next follower (`ToldFile`).
     pub fn told_kept(&self) -> Option<Told> {
         self.telling.kept()
     }
@@ -421,9 +455,10 @@ impl Follower {
     /// it tells of a pause (`crate::tell`), since a switch before this
     /// boot is no instant. A switch someone asked for under a pause
     /// starts the follower again, so the profile is what keeps a pause
-    /// not yet told from being told at each such switch. A rollback, and the way back from a switch that
-    /// failed, move the profile too and count the same: someone was at
-    /// the machine's updates inside the day.
+    /// not yet told from being told at each such switch. A rollback, and
+    /// the way back from a switch that failed, move the profile too and
+    /// count the same: someone was at the machine's updates inside the
+    /// day.
     pub fn saw_profile(&mut self, profile: &Path, now: Instant) {
         if let Some(at) = profile_changed(profile, now) {
             self.saw_switch(at);
@@ -3367,8 +3402,10 @@ pub(crate) mod tests {
     #[test]
     fn the_pause_told_is_kept_for_the_next_follower() {
         let dir = tempfile::tempdir().unwrap();
-        let file = told_file(&dir.path().join("state/update-to-main/follower-runs.json"));
-        assert_eq!(kept_told(&file), None, "nothing kept read as a pause told");
+        let runs = dir.path().join("state/update-to-main/follower-runs.json");
+        let file = runs.with_file_name("follower-told.json");
+        let read = || ToldFile::beside(Some(&runs)).told();
+        assert_eq!(read(), None, "nothing kept read as a pause told");
         let told = Told {
             pause: crate::held::By {
                 uid: 1000,
@@ -3376,23 +3413,56 @@ pub(crate) mod tests {
             },
             at: 90_000,
         };
-        keep_told(&file, Some(&told)).unwrap();
+        let mut kept = ToldFile::beside(Some(&runs));
         assert_eq!(
-            kept_told(&file),
-            Some(told),
+            kept.keep(Some(told.clone())),
+            None,
+            "a pause told wasn't kept"
+        );
+        assert_eq!(
+            read(),
+            Some(told.clone()),
             "the pause kept as told didn't read back"
         );
-        keep_told(&file, None).unwrap();
+        // Kept once: what the file holds is left alone until it changes.
+        fs::remove_file(&file).unwrap();
+        kept.keep(Some(told.clone()));
+        assert!(!file.exists(), "a pause already kept was written again");
+        // A write that fails is said once and tried until it's kept, so
+        // a pause that ended doesn't stay kept as told.
+        let mut kept = ToldFile::beside(Some(&runs));
+        kept.keep(Some(told.clone()));
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        assert!(
+            kept.keep(None).is_some(),
+            "a pause that couldn't be kept as ended wasn't said"
+        );
         assert_eq!(
-            kept_told(&file),
+            kept.keep(None),
+            None,
+            "a file that can't be kept was said twice"
+        );
+        fs::remove_dir(&file).unwrap();
+        fs::write(&file, serde_json::to_string(&told).unwrap()).unwrap();
+        assert_eq!(
+            kept.keep(None),
+            None,
+            "none told wasn't kept once it could be"
+        );
+        assert_eq!(
+            read(),
             None,
             "a pause read back as told after none was kept"
         );
         fs::write(&file, "not json").unwrap();
+        assert_eq!(read(), None, "a file it can't read counted as a pause told");
+        // With no home there's no file, and nothing to say of it.
+        let mut nowhere = ToldFile::beside(None);
         assert_eq!(
-            kept_told(&file),
-            None,
-            "a file it can't read counted as a pause told"
+            (nowhere.keep(Some(told)), nowhere.told()),
+            (None, None),
+            "a follower with nowhere to keep a pause told kept one"
         );
     }
 

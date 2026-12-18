@@ -48,10 +48,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
-use update_to_main::follow::{self, Answer, Follower, Look};
+use update_to_main::follow::{self, Answer, Follower, Look, ToldFile};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
-use update_to_main::tell::Told;
 use update_to_main::{ask, busy, paused, serve, session};
 
 /// Where the daemon listens unless the config says otherwise, so an asker
@@ -333,37 +332,6 @@ fn keep_runs(file: Option<&Path>, runs: Option<&follow::Runs>, kept: &mut Option
     }
 }
 
-/// Where the pause the follower told is kept for the next one, and what
-/// was last kept there.
-struct ToldFile {
-    file: Option<PathBuf>,
-    kept: Option<Told>,
-}
-
-impl ToldFile {
-    /// The file beside the one for what the machine runs, read.
-    fn beside(runs_file: Option<&Path>) -> Self {
-        let file = runs_file.map(follow::told_file);
-        let kept = file.as_deref().and_then(follow::kept_told);
-        Self { file, kept }
-    }
-
-    /// Keeps the pause `told`, when it changed since what was kept. Not
-    /// keeping it costs the next follower one notice told again, so a
-    /// write that fails is said once and tried again only when what was
-    /// told changes.
-    fn keep(&mut self, told: Option<Told>) {
-        if let Some(file) = &self.file
-            && self.kept != told
-        {
-            if let Err(why) = follow::keep_told(file, told.as_ref()) {
-                eprintln!("update-to-main: couldn't keep the pause it told: {why}");
-            }
-            self.kept = told;
-        }
-    }
-}
-
 /// Follows main until the system's path holds another update-to-main,
 /// which it then starts in its place. The config is read again each time,
 /// since a switch may change it, and one it can't read is waited out
@@ -385,7 +353,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
     }
     let mut kept = runs_file.as_deref().and_then(follow::kept_runs);
     let mut told_file = ToldFile::beside(runs_file.as_deref());
-    let mut follower = Follower::knowing(kept.clone()).having_told(told_file.kept.clone());
+    let mut follower = Follower::knowing(kept.clone()).having_told(told_file.told());
     let mut unreadable = None;
     let mut unread = None;
     let mut unanswered = None;
@@ -749,7 +717,14 @@ fn heard(config: &Config, heads: &Followed, asking: Asking) -> std::io::Result<L
 /// which a switch may start at any look.
 fn tell_any(config: &Config, follower: &mut Follower, told_file: &mut ToldFile) {
     follower.tell(follow::wall(), |why| told(config, why));
-    told_file.keep(follower.told_kept());
+    // With no command a pause went to the log alone, which gave nobody
+    // its notice, so it isn't kept as told.
+    let given = follower
+        .told_kept()
+        .filter(|_| config.follower_tells.is_some());
+    if let Some(why) = told_file.keep(given) {
+        eprintln!("update-to-main: couldn't keep the pause it told: {why}");
+    }
 }
 
 /// Tells the person why the machine can't update, with the command the

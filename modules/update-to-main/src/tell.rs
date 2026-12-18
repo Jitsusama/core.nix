@@ -39,12 +39,15 @@
 //! told again a week after it was last told, and afresh once an update
 //! the follower asked for has gone through; a person's ask is no sign a
 //! pause ended, so theirs leaves a pause told as it was. The pause told
-//! is kept beside what the machine runs once its notice was given
+//! is kept beside what the machine runs once a command gave its notice
 //! (`Told`), so a follower a switch, a login or a boot starts tells no
-//! pause the last one told inside its week, and an unreadable held file
-//! once. A notice that couldn't be given is kept as told by nobody, so
-//! the next follower owes it; so is every pause where there is no home
-//! to keep it in.
+//! pause the last one told inside its week, an unreadable held file
+//! among them. A notice that couldn't be given, or that only the log
+//! took, is kept as told by nobody, so the next follower owes it; so is
+//! every pause where there is no home to keep it in. A pause told is
+//! forgotten once an ask is refused for another pause, which shows it
+//! ended, and an unreadable held file's once an ask ends for anything
+//! else, since it comes back as the same pause and would be held off.
 //! A notice that couldn't be given is tried again a minute on, and twice
 //! as long each time after, up to a day, whether or not anything asks,
 //! until an ask ends for another reason, which makes it stale, or, for a
@@ -52,31 +55,45 @@
 //! taken stands until an update goes through, and one another notice
 //! stood in for is raised again at the run's next refusal.
 //!
-//! No notice names a command, a file to make or how to ask, since a
-//! desktop has nowhere to do any of them: each says what holds the
-//! machine back and what ends that. The words this module says itself
-//! name none, and a daemon's why, worded for whoever asked at a
+//! A notice is to name no command, no file to make and no way to ask,
+//! since a desktop has nowhere to do any of them: each says what holds
+//! the machine back and what ends that. The words this module says
+//! itself name none. A daemon's why, worded for whoever asked at a
 //! terminal, is given only up to where it turns to what they do next
-//! (`crate::update::THEN_DOES`); one that names a command, which the
-//! daemon puts between backticks, is left to the follower's log, which
-//! keeps each why whole.
+//! (`crate::update::THEN_DOES`) or to a line of Nix's
+//! (`crate::elsewhere::NIX_SAID`), and without what it puts between
+//! backticks, which is a command; one that opens with a command is left
+//! to the follower's log, which keeps each why whole. That holds a why
+//! worded with those marks, as each one read when this was written is;
+//! one worded without them reaches a notice whole.
 //!
 //! Long because over half of it is the tests of when each notice is told,
 //! each driving a `Follower` through the hours and retries this reads:
 //! split, the timing rules and the cases that pin them would sit apart.
 
+use crate::elsewhere::NIX_SAID;
 use crate::follows::Followed;
 use crate::held::{self, By};
 use crate::update::{NOT_TAKEN, THEN_DOES};
 use serde::{Deserialize, Serialize};
 
 /// What a daemon's `why` says is so, for a notice: its words up to where
-/// they turn to what whoever asked does next, and none where what's left
-/// names a command.
-fn so(why: &str) -> Option<&str> {
-    let turns = THEN_DOES.iter().filter_map(|then| why.find(then)).min();
+/// they turn to what whoever asked does next or to a line of Nix's,
+/// without each command it names between backticks, so a check that
+/// failed is still told with whether the machine went back. None where
+/// the why opens with a command, which leaves no subject, or leaves a
+/// backtick unmatched.
+fn so(why: &str) -> Option<String> {
+    let turns = THEN_DOES.iter().chain([&NIX_SAID]);
+    let turns = turns.filter_map(|then| why.find(then)).min();
     let so = turns.map_or(why, |at| &why[..at]);
-    (!so.contains('`')).then_some(so)
+    // Each second piece is between backticks, where they're matched.
+    let pieces: Vec<&str> = so.split('`').collect();
+    if pieces.len().is_multiple_of(2) || pieces[0].trim().is_empty() {
+        return None;
+    }
+    let said: String = pieces.into_iter().step_by(2).collect();
+    Some(said.replace("  ", " ").trim().to_owned())
 }
 
 /// How long a machine takes no system built elsewhere, refused each for
@@ -196,10 +213,8 @@ impl Telling {
     pub fn failed(&mut self, heads: &Followed, why: &str) {
         if self.told.as_ref() != Some(heads) {
             self.told = Some(heads.clone());
-            let told = so(why).map_or_else(
-                || "an update failed, and the follower's log says why".to_owned(),
-                str::to_owned,
-            );
+            let told = so(why)
+                .unwrap_or_else(|| "an update failed, and the follower's log says why".to_owned());
             self.raise(told, why.to_owned());
         }
     }
@@ -249,7 +264,19 @@ impl Telling {
     /// a hold since held, so it's dropped. A pause's stands while the same
     /// pause does, whatever else its refusal says, and one dropped is
     /// counted as never told, so the pause's next refusal raises it again.
+    /// A pause told is forgotten where `why` names another, which shows
+    /// it ended; an unreadable held file's, which comes back as the same
+    /// pause, where `why` names none, though an ask that joined a
+    /// person's update can end so while the file still doesn't read: one
+    /// notice too many, where one too few is of holds lost again.
     pub fn ended(&mut self, why: &str) {
+        let now = held::paused_by(why);
+        if self.pause_told.as_ref().is_some_and(|(told, _)| {
+            now.as_ref()
+                .map_or(*told == held::UNPARSED, |now| now != told)
+        }) {
+            self.pause_told = None;
+        }
         let Some(retell) = &self.retell else {
             return;
         };
@@ -451,6 +478,7 @@ mod tests {
         NOT_TAKEN_OPENING, NOT_TAKEN_TOLD_AFTER, PAUSE_OPENINGS, PAUSE_TOLD_AFTER,
         PAUSE_TOLD_AGAIN, RETELL_AT_MOST, RETELL_FIRST, Told,
     };
+    use crate::elsewhere::NIX_SAID;
     use crate::follow::tests::{at, refused};
     use crate::follow::{DROPPED_AGAIN, DROPPED_TRIES, FAILED_AGAIN, Follower, wall};
     use crate::follows::Followed;
@@ -472,7 +500,7 @@ mod tests {
 
     /// Fails where `told`, a notice of `of`, hands its person what a
     /// daemon told its asker to do next: a file to make, an ask to make
-    /// again or a command.
+    /// again, a command or a line of Nix's.
     fn no_step(told: &str, of: &str) {
         for step in [
             "make ",
@@ -480,6 +508,8 @@ mod tests {
             "ask again",
             "ask without",
             "`",
+            "systemctl",
+            "nix ",
         ] {
             assert!(
                 !told.contains(step),
@@ -505,22 +535,41 @@ mod tests {
             "a wait for a hold was told without what switching would change or what it waits \
              for: {told}"
         );
+        // One whose backticks don't match is left to the log.
+        let mut f = Follower::default();
+        let odd = refused(&format!("{NEEDS_HOLD} a`b.service{}", THEN_DOES[0]));
+        f.asked(at("a"), &odd, "refused", None, Instant::now());
+        let told = f.to_tell(0).expect("a wait for a hold went untold");
+        no_step(&told, "a wait for a hold");
+        assert!(
+            told.contains("held") && told.contains("log"),
+            "a wait for a hold left to the log was told without what it waits for or where \
+             its why is: {told}"
+        );
     }
 
     #[test]
     fn systems_not_taken_are_told_with_why_the_last_was_refused_not_how_to_ask() {
-        for (so, then) in [
+        for (so, turns, then) in [
             (
                 "/nix/store/system-2 isn't in this machine's store yet",
+                THEN_DOES[1],
                 "again once it's copied here",
             ),
             (
                 "/nix/store/system-2 changes what boots, whose check reads main's flake, so \
                  it's built here",
+                THEN_DOES[1],
                 "without a system",
             ),
+            (
+                "checking the built system is signed by a key this machine trusts failed (exit \
+                 status: 1)",
+                NIX_SAID,
+                "Try 'nix --help' for more information.",
+            ),
         ] {
-            let not_taken = refused(&format!("{NOT_TAKEN}{so}{}{then}", THEN_DOES[1]));
+            let not_taken = refused(&format!("{NOT_TAKEN}{so}{turns}{then}"));
             let mut f = Follower::default();
             answered_at(&mut f, "a", &not_taken, 1_000);
             let told = answered_at(&mut f, "a", &not_taken, 1_000 + NOT_TAKEN_TOLD_AFTER)
@@ -531,30 +580,62 @@ mod tests {
                 "systems not taken were told without why the last was refused: {told}"
             );
         }
-        // A refusal that names a command is left to the log.
-        let not_taken = refused(&format!(
-            "{NOT_TAKEN}the health check `systemctl is-system-running` ended 1"
-        ));
-        let mut f = Follower::default();
-        answered_at(&mut f, "a", &not_taken, 1_000);
-        let told = answered_at(&mut f, "a", &not_taken, 1_000 + NOT_TAKEN_TOLD_AFTER)
-            .expect("systems not taken for an hour went untold");
-        no_step(&told, "systems not taken");
+        // A command a refusal names is left out, and a refusal that opens
+        // with one is left to the log.
+        for (why, says) in [
+            (
+                "the health check `systemctl is-system-running` ended 1",
+                "the health check ended 1",
+            ),
+            ("`nix store verify` ended 1", "log"),
+        ] {
+            let not_taken = refused(&format!("{NOT_TAKEN}{why}"));
+            let mut f = Follower::default();
+            answered_at(&mut f, "a", &not_taken, 1_000);
+            let told = answered_at(&mut f, "a", &not_taken, 1_000 + NOT_TAKEN_TOLD_AFTER)
+                .expect("systems not taken for an hour went untold");
+            no_step(&told, "systems not taken");
+            assert!(
+                told.contains(says),
+                "systems not taken, refused as {why:?}, were told without {says:?}: {told}"
+            );
+        }
     }
 
     #[test]
     fn a_failure_whose_why_names_a_command_is_told_without_it() {
+        // As the daemon words a health check that failed, with how going
+        // back went, which is what a person most needs of it.
+        for back in [
+            "; the machine went back to what it ran",
+            "; going back failed too: switching failed (exit status: 1)",
+            "; there was no system to go back to",
+        ] {
+            let mut f = Follower::default();
+            let broke = failed(
+                &format!(
+                    "the health check `systemctl is-system-running` failed (exit status: 1){back}"
+                ),
+                "degraded",
+            );
+            f.asked(at("a"), &broke, "", None, Instant::now());
+            let told = f.to_tell(0).expect("a failure went untold");
+            no_step(&told, "a failure");
+            assert!(
+                told.contains("the health check failed (exit status: 1)") && told.contains(back),
+                "a health check that failed was told without what failed or how going back \
+                 went: {told}"
+            );
+        }
+        // One that opens with a command is left to the log.
         let mut f = Follower::default();
-        let broke = failed(
-            "the boot check `systemctl is-system-running` ended 1",
-            "degraded",
-        );
+        let broke = failed("`systemctl is-system-running` ended 1", "degraded");
         f.asked(at("a"), &broke, "", None, Instant::now());
         let told = f.to_tell(0).expect("a failure went untold");
         no_step(&told, "a failure");
         assert!(
             told.contains("log"),
-            "a failure whose why names a command was told without where its why is: {told}"
+            "a failure whose why opens with a command was told without where its why is: {told}"
         );
     }
 
@@ -579,16 +660,51 @@ mod tests {
             answered(&mut f, &paused, first + PAUSE_TOLD_AGAIN).is_some(),
             "a pause went untold a week after the follower before this one told it"
         );
-        // An unreadable held file is told once, not at each start.
+        // An unreadable held file isn't told again at each start.
         let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
         let mut f = Follower::default();
         f.answered(at("a"), &unparsed, "", None, Instant::now(), 5_000);
+        assert_eq!(
+            f.told_kept(),
+            None,
+            "a pause was kept as told before its notice was tried"
+        );
         f.tell(5_000, |_| true);
         let mut f = Follower::default().having_told(f.told_kept());
         assert_eq!(
             answered(&mut f, &unparsed, 5_060),
             None,
             "an unreadable held file was told again by a follower started again"
+        );
+        // It comes back as the same pause, so it's forgotten once an ask
+        // is refused for another pause or ends for anything else: its
+        // holds are gone again, which is told at once.
+        for between in [paused.clone(), refused("a call is on")] {
+            let mut f = Follower::default().having_told(f.told_kept());
+            assert_eq!(
+                answered(&mut f, &between, 5_120),
+                None,
+                "an ask ending otherwise raised a notice"
+            );
+            assert_eq!(
+                f.told_kept(),
+                None,
+                "an unreadable held file stayed kept as told once an ask ended otherwise"
+            );
+            assert!(
+                answered(&mut f, &unparsed, 5_180).is_some(),
+                "a held file unreadable again went untold inside the week the last was told in"
+            );
+        }
+        // A pause someone asked for stays told through an ask that ends
+        // for something else, which an ask joining a person's update can.
+        let mut f = Follower::default();
+        f.answered(at("a"), &paused, "", None, Instant::now(), first);
+        f.tell(first, |_| true);
+        answered(&mut f, &refused("a call is on"), first + 60);
+        assert!(
+            f.told_kept().is_some(),
+            "a pause someone asked for was forgotten at an ask that ended for something else"
         );
         // One kept as told in time the clock says is yet to come holds nothing off.
         let ahead = Told {
@@ -634,7 +750,7 @@ mod tests {
     fn not_taken(system: &str) -> Line {
         refused(&format!(
             "{NOT_TAKEN}checking the built system is signed by a key this machine trusts \
-             failed: error: path '/nix/store/{system}' is untrusted"
+             failed{NIX_SAID}error: path '/nix/store/{system}' is untrusted"
         ))
     }
 
@@ -671,7 +787,7 @@ mod tests {
                 && why.contains("an update asked for at this machine builds main here")
                 && why.ends_with(
                     "The last refusal: checking the built system is signed by a key \
-                     this machine trusts failed: error: path '/nix/store/d' is untrusted"
+                     this machine trusts failed"
                 ),
             "systems not taken were told without how long, how often, the way out or why: {why}"
         );
