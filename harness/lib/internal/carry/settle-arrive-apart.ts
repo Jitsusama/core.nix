@@ -33,10 +33,12 @@
  * their asker's to do; mark an arrival where the folder of marks
  * can't be written, which goes on unmarked and still waits on a
  * settle's; or reach a fence that keeps this machine's state from
- * what runs in it. A fenced command that can write this state, as
- * one on a cloud room can, may lay a mark and keep it fresh for as
- * long as it runs: it holds its own session's settles and arrivals
- * by it and no other's.
+ * what runs in it. A mark names a hypha and a session and nothing of
+ * who wrote it, so a fenced command that can write this state, as one
+ * on a cloud room can, may lay a mark for any session and keep it
+ * fresh for as long as it runs: that session's settles here let
+ * nothing go meanwhile, and its arrivals here are given up after
+ * their wait.
  */
 
 import { randomUUID } from "node:crypto";
