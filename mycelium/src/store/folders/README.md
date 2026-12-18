@@ -157,9 +157,10 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   lies on the disk, where a write lays what moved since the write
   before at its end and a reader reads on from where it stood. The
   file is held to no length of its own but twice what it says:
-  what it says of a record of what is held back is held to 16 KiB,
-  past which that record is written whole, and a record said in
-  less lies as it was however long the file is.
+  what it says of a record of what is held back is held to 16 KiB
+  or four times that record, whichever is more, and of what is
+  older beside it to 16 KiB, past which each is written whole, and
+  a record said in less lies as it was however long the file is.
 - `vouched.rs`: a far session's file given a new time, as a link's
   keep gives each it carried every minute and a far word that goes
   unwritten gives its own, and not opened again for it. Where this

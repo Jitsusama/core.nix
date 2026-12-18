@@ -7,7 +7,9 @@
 //! ([`crate::store::held_back::since`]), or written whole where
 //! that can't be said: where this store wrote no whole of it, where
 //! the record changed its form, or where what moved runs past
-//! [`SINCE_AT_MOST`]. What is older is settled first, and written
+//! [`SINCE_AT_MOST`] and, of the hour's record, past
+//! [`WHOLES_AT_MOST`] times the record as it would be written too.
+//! What is older is settled first, and written
 //! whole whenever the hour's record is and it moved at all, so a
 //! node killed between the two leaves a message named in both and
 //! never one named in neither, as a keep that writes each whole
@@ -19,9 +21,23 @@
 //! node, stands through most of them as it was.
 //!
 //! Neither is written whole for the length of the file of what
-//! moved: [`SINCE_AT_MOST`] is the one bound on what that file says
-//! of a record, so a record said within it lies as it was however
-//! many machines the file speaks of.
+//! moved: what is said of a record is bound by that record alone,
+//! so a record said within its bound lies as it was however many
+//! machines the file speaks of.
+//!
+//! The hour's record is bound by what a whole would save. An id
+//! that moved is said in some 36 bytes and written in some 30, and
+//! the record names the fewer of its messages held and not held,
+//! so what is said of one whose messages all came and went since
+//! its whole runs to some two and a half times the record and no
+//! further. A bound of bytes alone had each busy machine's record
+//! written whole every few minutes for a word that would have been
+//! as long again a few minutes on; by [`WHOLES_AT_MOST`] it is
+//! written whole where it shrank, and stands as it was where it
+//! only turned over. What is older is held to [`SINCE_AT_MOST`]
+//! alone: on one laptop's node it is some six times as long as the
+//! hour's record, and what is said of it would be too, in a file
+//! each process apart reads whole.
 
 use std::io;
 
@@ -34,12 +50,19 @@ use crate::store::held_back::{Hour, Pair, since};
 /// What the name of a record of what was held back ends with.
 pub(super) const HELD: &str = ".held";
 
-/// The most text said of one record since its whole before the
-/// record is written whole in its place. It is the one bound on what
-/// the file of what moved says of such a record: on a node whose
-/// messages come and go, a record written whole for less said as
-/// much again a minute later, and cost a file made anew each time.
+/// The most text said of one record since its whole that is said
+/// whatever the record's length: a record written whole for less
+/// costs a file made anew where a few lines said it.
 const SINCE_AT_MOST: usize = 16 * 1024;
+
+/// How many times the hour's record as it would be written whole
+/// what is said of it since its whole may run to, past
+/// [`SINCE_AT_MOST`], before it is written whole. What is said of a
+/// record that only turned over stays within two and a half times
+/// it, so four is passed only by one that shrank: there a whole
+/// takes much out of the file of what moved, and elsewhere it
+/// would be said again in minutes.
+const WHOLES_AT_MOST: usize = 4;
 
 /// How a record is written out.
 enum Word {
@@ -53,8 +76,8 @@ enum Word {
 
 /// How a record whose whole goes by `named` is written out, `moved`
 /// having moved in it since: nothing where `nothing` moved, and
-/// whole where that can't be said within [`SINCE_AT_MOST`].
-fn word<T: Serialize>(named: &str, moved: &T, nothing: bool) -> Word {
+/// whole where that can't be said in `at_most` bytes.
+fn word<T: Serialize>(named: &str, moved: &T, nothing: bool, at_most: usize) -> Word {
     if nothing {
         return Word::Nothing;
     }
@@ -63,7 +86,7 @@ fn word<T: Serialize>(named: &str, moved: &T, nothing: bool) -> Word {
     // write before is told key by key ([`super::together`]).
     let said = serde_json::to_value(moved).and_then(|said| serde_json::to_string(&said));
     match said {
-        Ok(is) if is.len() <= SINCE_AT_MOST => {
+        Ok(is) if is.len() <= at_most => {
             let follows = named.to_owned();
             let keeps = None;
             Word::Said(Since { follows, keeps, is })
@@ -153,13 +176,17 @@ impl Folders {
     /// Writes out the record kept under `name` as `pair` holds it.
     fn write_pair(&self, name: &str, mut pair: Pair) -> io::Result<()> {
         let (held, long) = (format!("{name}{HELD}"), format!("{name}{HELD_LONG}"));
+        let whole = since::written(&pair.hour).map_err(io::Error::other)?;
+        let at_most = SINCE_AT_MOST.max(WHOLES_AT_MOST.saturating_mul(whole.len()));
         let hour = (pair.stood.as_ref()).map_or(Word::Whole, |(named, was)| {
             let moved = was.moved_to(&pair.hour);
-            moved.map_or(Word::Whole, |moved| word(named, &moved, moved.is_nothing()))
+            moved.map_or(Word::Whole, |moved| {
+                word(named, &moved, moved.is_nothing(), at_most)
+            })
         });
         let older = (pair.stood_older.as_ref()).map_or(Word::Whole, |(named, was)| {
             let moved = since::moved(was, &pair.older);
-            word(named, &moved, moved.is_empty())
+            word(named, &moved, moved.is_empty(), SINCE_AT_MOST)
         });
         // What is older first, and whole with the hour's record
         // where it moved at all.
@@ -181,10 +208,9 @@ impl Folders {
                 self.together.say(&held, since);
             }
             Word::Whole => {
-                let text = since::written(&pair.hour).map_err(io::Error::other)?;
-                self.whole_where_other(&held, &text)?;
+                self.whole_where_other(&held, &whole)?;
                 self.together.unsay(&held);
-                pair.stood = Some((named(&text), pair.hour.clone()));
+                pair.stood = Some((named(&whole), pair.hour.clone()));
             }
         }
         self.held_keeps.wrote_out(name, pair);

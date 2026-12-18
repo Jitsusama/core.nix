@@ -1104,8 +1104,9 @@ moved in it that hadn't when it was last written whole, with the keys
 that moved written last, and a mark or a tally whole only where none
 stands that it can read. It writes what is held back whole where it
 wrote no whole of it, where the record changes between naming what is
-held and what isn't, and where what moved since passes 16 KiB: what
-is older first, and with the hour's record whenever that is written
+held and what isn't, and where what moved since passes 16 KiB and,
+of the hour's record, four times the record as it would be written:
+what is older first, and with the hour's record whenever that is written
 whole and it moved, so a node killed between the two leaves a message
 named in both and never one named in neither. A record that lies as
 it would be written is left as it lies, there and as a claim is
@@ -1115,12 +1116,16 @@ links' ends as it was.
 The node holds what the file says to no length of its own: each
 record is held to what
 may be said of it. A mark and a tally are said whole, of a machine's
-record the keys that moved, and of what is held back, and of what is
-older beside it, 16 KiB each at the most, which the file holds, the
-quotes in it marked, in some 17 KiB. So the file says some 35 KiB at
-the most of what is held back for each machine whose claim the node
-holds, beside that machine's mark, tally and record, and a record
-said in less lies as it was however long the file is. A claim let go
+record the keys that moved, of what is held back in the hour 16 KiB
+or four times the record as it would be written, whichever is more,
+and of what is older beside it 16 KiB, which the file holds, the
+quotes in it marked, in a sixteenth more. An id that moved is said in
+some 36 bytes and written in some 30, and the hour's record names the
+fewer of the messages held and not held: so what is said of one whose
+messages all came and went runs to some two and a half times the
+record, which lies as it was, and a record that shrank to a quarter
+of what is said of it is written whole. A record said in less lies as
+it was however long the file is. A claim let go
 takes its machine's records out of the file. Known wrong: what a
 killed node left said of a machine stays in the file, in no more
 than it was, until that machine's claim is taken.

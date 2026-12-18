@@ -55,9 +55,9 @@
 //! is held to what may be said of it: a mark and a tally to what
 //! each says whole, a
 //! machine's record to the keys that moved, and a record of what is
-//! held back, and what is older beside it, to 16 KiB each, past
-//! which it is written whole and nothing is said of it
-//! ([`super::held_pair`]). So the file is as long as the machines
+//! held back to 16 KiB or four times the record, whichever is
+//! more, and what is older beside it to 16 KiB, past which each is
+//! written whole and nothing is said of it ([`super::held_pair`]). So the file is as long as the machines
 //! this store holds the claims of make it, and a claim let go takes
 //! that machine's records out of it. What a node killed left said
 //! of a machine stays said, in no more than it was, until that
