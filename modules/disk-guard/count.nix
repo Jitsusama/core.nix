@@ -25,20 +25,9 @@
 let
   package = pkgs.callPackage ./package.nix { };
   inherit (config.jitsusama.disk-guard) configFile count;
-  # Each disk is asked whatever the count before it came to, and the unit
-  # fails where any count did; what ends the unit itself, as its span or
-  # its memory's most, ends the night with the disks after left unasked.
-  # The journal holds each disk's account as the command says it.
-  counted = pkgs.writeShellScript "disk-guard-count" ''
-    failed=0
-    # Told to end, the count under way keeps what it read and ends by
-    # itself: the shell waits for it, then begins no disk after it.
-    trap 'exit 1' TERM
-    for disk in "$@"; do
-      ${lib.getExe package} account --count "$disk" || failed=1
-    done
-    exit "$failed"
-  '';
+  # The night's program (count.sh), which asks the guard on the unit's
+  # path of each disk in turn.
+  counted = pkgs.writeShellScript "disk-guard-count" (builtins.readFile ./count.sh);
 in
 {
   imports = [ ./system.nix ];
@@ -108,6 +97,7 @@ in
       # A switch neither starts a count nor ends one under way: the
       # count rests for the switch's own lock where the machine names it.
       restartIfChanged = false;
+      path = [ package ];
       serviceConfig = {
         Type = "oneshot";
         ExecStart = utils.escapeSystemdExecArgs ([ counted ] ++ count.disks);
