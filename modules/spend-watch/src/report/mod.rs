@@ -6,6 +6,7 @@
 mod cuts;
 mod focus;
 mod grouped;
+mod own;
 mod rendering;
 mod row_of;
 mod spans;
@@ -14,6 +15,7 @@ mod tallies;
 pub use cuts::{Cut, Period, REPORTED, Report, Row, Tally, agent_name, cut};
 pub use focus::{cap_line, caps, forecast, outliers, quests, summary, waste};
 pub use grouped::{tallies, tally, tally_of};
+pub use own::{Own, Runs, Turn};
 pub use rendering::{Format, render, render_text_in};
 pub use row_of::RowOf;
 pub use spans::{Figure, Spans, spans_by_quest, spans_by_session};

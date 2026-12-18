@@ -370,6 +370,14 @@ shipped and tested.
   are refused unforced as before, and so is one another hypha
   holds. The write gate's own adoption does not ask, so a write
   into such a tree the hypha has not adopted goes ahead untracked.
+- **One live session at a tip**: `extend` and `inoculate` refuse to
+  put a second live session on a hypha, and say to germinate a ramus
+  for a piece of its work, or on a room to start it with
+  `mesh_sprout` (`sessions/one-at-the-tip.ts`). A session
+  counts where its record reads live here or a cell present on the
+  mesh, on any machine, says it extends the hypha; a handover, a
+  record nothing can probe and an `inoculate` that only reaches the
+  live session go on. Sessions already sharing a tip are left.
 - **Terminal spawn**: `inoculate`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
@@ -702,6 +710,23 @@ shipped and tested.
   sandbox. `fence` is right only
   when the work needs none of the desktop's own credentials and
   reads no stranger's text.
+- **The fence by default on the person's own machine**: a fresh
+  pi a spawn starts on a machine that is no room, which nobody
+  declared a fence for, declares the fence itself, so each new
+  session an agent starts there runs its commands fenced (on 18
+  December all 17 live agent sessions there ran as the person's
+  account). Its starter says `fence: "none"` with the why in
+  `reason` where the work needs what the fence refuses there,
+  which the `fence` argument's words list; none is refused from
+  inside a sandbox and over a fence the hypha declares. The why
+  is listed beside the session (`lib/internal/fence/fence-begun.ts`)
+  and `pi-fence census` says it. Said with the id of a hypha
+  whose session was begun fenced by default, it begins that
+  session again with none, on its own conversation and log, from
+  its next start. A reopen, a start on another machine, a room
+  and a command that isn't pi are as they were. One the launcher
+  starts is listed for the fence by its id, since the launcher
+  hands on no environment.
 - **A pi on a cloud room**: a room starts every session at
   its own fence level and none strict: handed strict, it ends
   the session as it begins, after its start answered as

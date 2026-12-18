@@ -351,7 +351,7 @@ describe("a proposal for review that no council of ours has read", () => {
 
 		expect(started).toEqual([]);
 		expect(did).toEqual([]);
-		expect(text).toContain("can't be read in");
+		expect(text).toContain("holds both ends");
 	});
 
 	it("proposes nothing where the call is stopped while its council starts, and says the round", async () => {

@@ -8043,16 +8043,17 @@ Singleton {
     property bool rungStood: false
     // An answer of his that its session took nothing of, as the launcher
     // hears its receipt (Agents.qml's receiptsHeard): to the want `want`
-    // of the session at `address`, with the `why` its session gave and
-    // whether the launcher was `open` then, and so said it at its foot.
-    // The ask it was to, standing again, is one he believes he ended, and
-    // is the ask he answered said again, which rings for nothing: it
-    // rings once for the first of its row, held as any bell is, and its
-    // notice says why it is back (WantTurns.js has the ruling). Weighed
-    // now where the ask stands and as it next comes where it doesn't.
-    function answerTurned(address, want, why, open) {
+    // of the session at `address`, `word` holding the `why` its session
+    // gave, whether the launcher was `open` then, and so said it at its
+    // foot, and when he gave that answer (`at`). The ask it was to,
+    // standing again, is one he believes he ended, and is the ask he
+    // answered said again, which rings for nothing: it rings once for
+    // each answer turned back, held as any bell is, and its notice says
+    // why it is back (WantTurns.js has the ruling). Weighed now where
+    // the ask stands and as it next comes where it doesn't.
+    function answerTurned(address, want, word) {
         turnCounts = WantTurns.told(turnCounts);
-        turnsHeard = WantTurns.heard(turnsHeard, address, want, { why: why, open: open });
+        turnsHeard = WantTurns.heard(turnsHeard, address, want, word);
         let cell = null;
         for (const session of stopped) {
             for (const thing of things(session))
@@ -8082,12 +8083,13 @@ Singleton {
         turnCountsTold = counted;
         console.info(counted);
     }
-    // The rows that met one, each with how many, kept through the shell's
-    // starts in a file of its state folder: a shell started again, as
-    // every update starts it, would ring for a row's second as for its
-    // first. Read once, waiting on the file that once so none is weighed
-    // before it is read; written whole where it changed, one write at a
-    // time (Kept.js), and, blocking, as the shell stops with one owed.
+    // Each answer of his come back that was weighed, by its row and when
+    // he gave it, kept through the shell's starts in a file of its state
+    // folder: a shell started again, as every update starts it, would
+    // ring for one a second time. Read once, waiting on the file that
+    // once so none is weighed before it is read; written whole where it
+    // changed, one write at a time (Kept.js), and, blocking, as the
+    // shell stops with one owed.
     property var turnRows: ({})
     function turnsKeep(next) {
         if (JSON.stringify(next) === JSON.stringify(turnRows))
@@ -8135,7 +8137,9 @@ Singleton {
     // Weighs the answer turned back that waits for `thing` of `session`,
     // if any does, `shows` saying whether the window with his keys shows
     // that session: true where one did, whose bell is then all the bell
-    // that thing has at this look.
+    // that thing has at this look. Once for each answer turned back: a
+    // newer answer to the same row, turned back in its turn, rings too,
+    // and one no newer than one weighed there rings for nothing.
     function turnWeighed(session, thing, shows) {
         const turn = WantTurns.turnOf(turnsHeard, session.address, thing);
         if (turn === null)
@@ -8144,12 +8148,12 @@ Singleton {
         const row = WantTurns.rowOf(session.address, thing);
         const pair = WantTurns.paired(turnsPaired, row, 1);
         turnsPaired = pair.pairs;
-        const what = pair.met ? "paired" : WantTurns.weighed(turnRows[row] ?? 0, turn,
-            WantTurns.rangSince(raisings, session.address, thing), shows);
-        if (!pair.met) {
-            turnsKeep(WantTurns.again(turnRows, row, turn.times));
+        const what = pair.met ? "paired"
+            : WantTurns.weighed(WantTurns.answerNewer(turnRows, row, turn.at), turn,
+                WantTurns.rangSince(raisings, session.address, thing), shows);
+        turnsKeep(WantTurns.weighedAt(turnRows, [WantTurns.answerRow(row, turn.at)]));
+        if (!pair.met)
             turnCounts = WantTurns.tallied(turnCounts, what, turn.times);
-        }
         console.info(WantTurns.weighedSaid(session.address, thing, wordsShown, what));
         return turnBelled(session, thing, what, { why: turn.why, gone: false });
     }
@@ -8157,10 +8161,11 @@ Singleton {
     // `session` stands again for, if it does for one not weighed yet
     // (WantTurns.js's letGo and letRow): true where one was, whose bell
     // is then all the bell that thing has at this look. Once for each
-    // answer let go, kept in the file, and one bell for its row, which
-    // an answer turned back on that row has had already. A bell that
-    // ask had by itself is no bell of this: it rang before he answered,
-    // and what he is told of here came after.
+    // answer let go, kept in the file: a newer answer to the same row,
+    // let go in its turn, rings too, whatever that row rang for before,
+    // and one no newer than one weighed there rings for nothing. A bell
+    // that ask had by itself is no bell of this: it rang before he
+    // answered, and what he is told of here came after.
     function letWeighed(session, thing, shows) {
         const name = WantTurns.letRow(session.address, thing);
         if (name === "" || turnRows[name] !== undefined)
@@ -8174,10 +8179,9 @@ Singleton {
         const pair = gone.by === "turned" ? WantTurns.paired(turnsPaired, row, -1)
             : { met: false, pairs: turnsPaired };
         turnsPaired = pair.pairs;
-        const what = pair.met ? "paired"
-            : WantTurns.weighed(turnRows[row] ?? 0, null, false, shows);
-        turnsKeep(WantTurns.weighedAt(
-            pair.met ? turnRows : WantTurns.again(turnRows, row, 1), [name]));
+        const what = pair.met ? "paired" : WantTurns.weighed(
+            WantTurns.answerNewer(turnRows, row, gone.at), null, false, shows);
+        turnsKeep(WantTurns.weighedAt(turnRows, [name]));
         turnCounts = WantTurns.letTallied(turnCounts, what, gone.by);
         console.info(WantTurns.letSaid(session.address, thing, wordsShown, what));
         return turnBelled(session, thing, what, { why: gone.why, gone: true });
@@ -8502,12 +8506,12 @@ Singleton {
         raisings = WantRaisings.wantsKept(heard, standing);
         told = WantRaisings.wantsKept(told, standing);
         unrung = WantRaisings.wantLinesKept(unrung, standing, held);
-        // A row that met an answer turned back is kept past its going as
-        // those are: an ask he answers leaves while his answer is kept.
-        // With them each answer the daemon let go whose ask stands, and
-        // those that stood so as the first shell to weigh them began,
-        // kept as weighed (letsStood).
-        turnsKeep(WantTurns.rowsKept(letsStood(lets, true), rows.concat(lets)));
+        // An answer of his come back, once weighed, is kept past its
+        // ask's going as those are: an ask he answers leaves while his
+        // answer is kept. Each the daemon let go whose ask stands is
+        // kept while it does, and those that stood so as the first
+        // shell to weigh them began are kept as weighed (letsStood).
+        turnsKeep(WantTurns.rowsKept(letsStood(lets, true), lets));
         turnsPaired = WantRaisings.wantsKept(turnsPaired, rows);
     }
     // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
@@ -8584,7 +8588,14 @@ Singleton {
                     WantRaisings.wantKeptBy(session.address, thing));
                 if (back)
                     cell = cell ?? focusCell();
+                const rang = rung;
                 rung = back && focusShows(session, cell) ? "" : carried;
+                // What its notice says of an answer of his come back goes
+                // with it to the name a later start gives its ask: kept
+                // by the name it rang under, the notice stood on and
+                // said no more why it is back.
+                if (rang !== "" && rung !== "" && rung !== rang && rungTurn.key === rang)
+                    rungTurn = Object.assign({}, rungTurn, { key: rung });
                 // Gone by the bell, whatever comes of it below: what
                 // comes up from beneath this one is asked of that. What
                 // the journal is told of this one is asked of what was
@@ -8654,7 +8665,15 @@ Singleton {
                     continue;
                 }
                 rung = WantRaisings.wantKeptBy(session.address, thing);
-                root.sounds(session, thing);
+                // One that sounds, its sum gone by the bell under another
+                // want before, is a pain of the bell's own, said in fixed
+                // words for the machine's count (WantMoves.js's pain).
+                root.sounds(session, thing, bell => {
+                    const pain = bell === "rung"
+                        ? WantMoves.pain(before, session.address, under) : "";
+                    if (pain !== "")
+                        console.info(WantMoves.painSaid(pain));
+                });
             }
         }
         rungStood = rung !== "" && stopped.some(session => key(session) === rung);
@@ -8679,6 +8698,9 @@ Singleton {
         const said = bell => {
             if (bell !== "")
                 console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+            // Kept beside its want, so a later bell for the same act
+            // under another want is told as the pain it is.
+            raisings = WantMoves.sounded(raisings, session.address, thing, bell);
             if (heard)
                 heard(bell);
         };

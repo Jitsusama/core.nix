@@ -41,6 +41,8 @@ export const ENDS = {
 	again: 7,
 	/** This road approved the pull, and no review was asked again since. */
 	approved: 8,
+	/** What was read of the person's say is too old to post by: ask again. */
+	old: 9,
 	/** The host could not be read, or took no review. */
 	failed: 1,
 } as const;

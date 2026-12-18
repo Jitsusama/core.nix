@@ -23,8 +23,11 @@
 //! lacks its key says it is settled, and one not said says nothing.
 //! It stands until then, however long: none is cleared by its age.
 //! One a quest's sessions all say is listed once, by the first
-//! that says it. One he said is done stays listed until its
-//! session says it no more.
+//! that says it. One he said is done from the window is listed
+//! there no more for a minute, by when its session has taken his
+//! word and says it no more; one whose session turned that back
+//! is listed again at once and says so (the window's
+//! finding/turned.rs).
 //!
 //! Its words are its session's own: each is drawn on one line of
 //! bounded length, as far as the harness says them, and what names
@@ -66,6 +69,17 @@ const DONE: (&str, &str) = ("done", "Done");
 /// What the first row of a to-do's list does, where a look's opens
 /// it.
 const GOES: &str = "go to its cell";
+
+/// What opens the key of every to-do, and of no look.
+const KEYED: &str = "to-do:";
+
+/// The key of the to-do an answer `names`, where it names one.
+pub fn named(names: &Names) -> Option<String> {
+    match names {
+        Names::Want(key) if key.starts_with(KEYED) => Some(key.clone()),
+        Names::Want(_) | Names::Look(_) => None,
+    }
+}
 
 /// What `said` says on one line, less the space round it and cut
 /// to `most` letters; nothing where it says no words.
@@ -149,7 +163,7 @@ fn row(
         Value::Null => None,
         said => Some(said.as_u64().filter(|count| *count <= RAISED_MOST)?),
     };
-    let key = format!("to-do:{quest}:{id}");
+    let key = format!("{KEYED}{quest}:{id}");
     let done = Choice {
         value: DONE.0.to_owned(),
         label: DONE.1.to_owned(),

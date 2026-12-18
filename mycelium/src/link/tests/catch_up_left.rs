@@ -6,7 +6,8 @@
 //! it holds back: away from the thread its link shares with every
 //! other link and its node's loop, what a keep does where the
 //! task that asks is lost, and that a link ending amid a keep's
-//! writing waits it out.
+//! writing waits it out. And which keep a case hears pass, where
+//! one's listing is out as the far end speaks.
 //!
 //! Our council on the cases of what a catch-up leaves (000020, 11
 //! December 2026) found that no case held either refusal of the
@@ -265,6 +266,49 @@ async fn a_link_that_ends_amid_a_keeps_writing_waits_it_out_before_its_own() {
     assert!(
         skiff.held_back("kestrel", 0).contains(&kept),
         "the record that stands, the end's, holds the line held back"
+    );
+}
+
+// A case that hears a keep pass ([`a_keep_heard`]) judges what
+// that keep said of all the far end told the link before it. Here
+// a keep is under way, its listing of the messages held out at a
+// slow disk, as kestrel says a session that lives on skiff, and
+// the disk answers as the case next waits. The keep under way
+// heard nothing of that session, so it holds none unkept and says
+// no count, and it says its machine past whatever the case says
+// next: a case that takes the first machine said for its keep's,
+// its clock moved on by hand, judges a keep that began before
+// kestrel spoke. A link's loop takes one of what is ready, by
+// chance, and a read made away from its thread ends when the disk
+// likes, so which of a keep and a frame said before it comes first
+// is nothing a case may lean on: the keep it hears is one that fell
+// due once the link stood idle, all the far end said heard.
+#[tokio::test(start_paused = true)]
+async fn a_keep_a_case_hears_pass_came_after_all_the_far_end_said_before_it() {
+    Memory::pass_reads_here();
+    let here = std::thread::current().id();
+    let before = crate::lines::said().len();
+    let skiff = Memory::default();
+    skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+    let (_skiff_end, mut far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+    a_keep_heard(&skiff, &mut lines, 0).await;
+
+    let (tell, mut told) = mpsc::unbounded_channel();
+    skiff.tell_listings(tell);
+    let held = skiff.hold_listings();
+    tokio::time::advance(KEEP_EVERY).await;
+    // A listing made on this thread passes what holds the keep's.
+    while told.recv().await.expect("the store tells while it stands") == here {}
+    says(&mut far_writing, &[present("16V6F4")]).await;
+    let answers = tokio::spawn(async move { drop(held) });
+    a_keep_heard(&skiff, &mut lines, 1).await;
+    answers.await.expect("the disk answers");
+
+    let said = said_past(before, "of the presences kestrel said unkept here");
+    assert!(
+        said.len() == 1 && said[0].contains("the link with kestrel holds 1 of the presences"),
+        "the keep heard held the one kestrel said before it unkept, and said so: {:?}",
+        crate::lines::said()
     );
 }
 

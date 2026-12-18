@@ -356,17 +356,23 @@ class Realm:
             far.sessions.mkdir(parents=True)
         return far
 
-    def lists_in_turn(self, *lists: Mapping[str, str]) -> None:
+    def lists_in_turn(
+        self, *lists: Mapping[str, str], booted: Mapping[str, str] | None = None
+    ) -> None:
         """Have the node list its machines so, each in its state, one list at each ask from now.
 
-        The last stands for every ask after it. They are put in place together, since a
-        watch may be asking as they are laid.
+        The last stands for every ask after it, and says of each machine named as booted
+        when it was. They are put in place together, since a watch may be asking as they
+        are laid.
         """
         staged = self.root / "machines.staged"
         staged.mkdir()
         for turn, states in enumerate(lists):
+            says = (booted or {}) if turn == len(lists) - 1 else {}
             rows = [
-                {"name": name, "made_by": MAKER, "state": state} for name, state in states.items()
+                {"name": name, "made_by": MAKER, "state": state}
+                | ({"booted": {"at": says[name]}} if name in says else {})
+                for name, state in states.items()
             ]
             (staged / f"{turn:03}").write_text(json.dumps({"Ok": {"Machines": rows}}))
         then = self.root / "machines.then"
@@ -1748,6 +1754,85 @@ def a_machine_come_back_into_reach_is_gathered_once_by_the_watchs_own_look(realm
     assert counts == (2, {"held": 1, "wrote": 1}, 0), came_to
 
 
+def a_machine_started_as_the_watch_starts_is_gathered_by_its_first_look(realm: Realm) -> None:
+    realm.machine("far-there").log(1, written=LONG_QUIET)
+    # One a line of which is kept here, and one nothing is kept of, each holding a log
+    # ended since.
+    late = realm.machine("far-late")
+    late.log(2, written=LONG_QUIET)
+    realm.gather("far-late")
+    late.log(3, written=LONG_QUIET)
+    realm.machine("far-fresh").log(4, written=LONG_QUIET)
+    # Both are started while the watch's starting pass runs: the node lists them only once
+    # that pass has its list, so the pass reads neither and no look finds either out.
+    there = {"far-there": "ready"}
+    realm.lists_in_turn(there, there | {"far-late": "ready", "far-fresh": "ready"})
+    with watched(realm, "--json", f"--looks-every={SOON}", f"--settled={SETTLE}") as watching:
+        assert [one["machine"] for one in watching.passed()] == ["far-there"]
+        came = watching.passed()
+        assert [one["machine"] for one in came] == ["far-fresh", "far-late"], came
+        back, met = "1 machines come back into reach, pass 1 of 3", "1 machines first met"
+        found = f"a pass of far-fresh, far-late, for {back}; {met}, pass 1 of 3"
+        assert watching.began == found, watching.began
+        assert fates(came[1]) == {session(2): "held", session(3): "wrote"}, came
+    asked = {
+        machine: realm.asked_of(machine).count("lists") for machine in ("far-there", "far-late")
+    }
+    assert asked == {"far-there": 1, "far-late": 2}, asked
+
+
+def a_machine_booted_since_its_pass_is_gathered_though_no_look_found_it_out(
+    realm: Realm,
+) -> None:
+    quick = realm.machine("far-quick")
+    quick.log(1, written=LONG_QUIET)
+    realm.machine("far-still").log(2, written=LONG_QUIET)
+    realm.machine("far-odd").log(3, written=LONG_QUIET)
+    ready = dict.fromkeys(("far-odd", "far-quick", "far-still"), "ready")
+    with watched(realm, "--json", f"--looks-every={SOON}", f"--settled={SETTLE}") as watching:
+        assert len(watching.passed()) == len(ready), "the watch didn't start on every machine"
+        # One is stopped and started again between two looks, a session's log ending on it
+        # meanwhile: every look lists it as taking work, and the node says it booted since
+        # its pass. Another booted long before its pass, and a third's boot is no time.
+        quick.log(4, written=LONG_QUIET)
+        since = datetime.fromtimestamp(ENDED + 86400, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        before = datetime.fromtimestamp(LONG_QUIET, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        said = {"far-quick": since, "far-still": before, "far-odd": "lately"}
+        realm.lists_in_turn(ready, ready, booted=said)
+        came = watching.passed()
+        assert [one["machine"] for one in came] == ["far-quick"], came
+        assert fates(came[0]) == {session(1): "held", session(4): "wrote"}, came
+        returns = "a pass of far-quick, for 1 machines come back into reach, pass 1 of 3"
+        assert watching.began == returns, watching.began
+    asked = {machine: realm.asked_of(machine).count("lists") for machine in ready}
+    assert asked == {"far-odd": 1, "far-quick": 2, "far-still": 1}, asked
+
+
+def a_look_that_is_due_comes_before_the_ends_that_are(realm: Realm) -> None:
+    many, more, other = (realm.machine(f"far-{name}") for name in ("many", "more", "other"))
+    for number, far in enumerate((many, more, other), start=1):
+        far.log(number, written=LONG_QUIET)
+    out = {"far-many": "stopped", "far-more": "stopped", "far-other": "ready"}
+    ready = dict.fromkeys(out, "ready")
+    # A pass of two machines takes longer than a look waits, and one that wrote a line of a
+    # machine come back is followed at once: an end is due whenever a pass is over.
+    paces = f"--pause={4 * SOON}", f"--looks-every={SOON}", "--on-after=0", "--at-most=1"
+    with watched(realm, "--json", f"--settled={LONG / 30}", *paces) as watching:
+        assert len(watching.passed()) == len(out), "the watch didn't start on every machine"
+        # Two come back holding more ended logs than many passes read, so pass follows
+        # pass. A third is stopped and started meanwhile, which the node says only once
+        # those passes have begun: the look that finds it comes between two of them.
+        for number in range(4, 16):
+            (many if number % 2 else more).log(number, written=LONG_QUIET + number)
+        other.log(16, written=LONG_QUIET)
+        since = datetime.fromtimestamp(ENDED + 86400, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        realm.lists_in_turn(out, out, ready, ready, ready, booted={"far-other": since})
+        among: list[str] = []
+        while "far-other" not in among:
+            among = [one["machine"] for one in watching.passed()]
+        assert among == ["far-many", "far-more", "far-other"], among
+
+
 def a_machine_come_back_is_passed_again_while_each_pass_writes_a_line(realm: Realm) -> None:
     many, mute = realm.machine("far-many"), realm.machine("far-mute")
     many.log(1, written=LONG_QUIET)
@@ -2227,6 +2312,9 @@ def main() -> None:
         the_watch_says_a_log_left_alone_again_only_once_its_fate_changes,
         it_gathers_when_the_node_says_a_session_elsewhere_ended,
         a_machine_come_back_into_reach_is_gathered_once_by_the_watchs_own_look,
+        a_machine_started_as_the_watch_starts_is_gathered_by_its_first_look,
+        a_machine_booted_since_its_pass_is_gathered_though_no_look_found_it_out,
+        a_look_that_is_due_comes_before_the_ends_that_are,
         a_machine_come_back_is_passed_again_while_each_pass_writes_a_line,
         a_line_is_written_where_its_cell_ended_by_that_machines_own_necromass,
         an_end_its_node_says_was_asked_names_who_asked_it,

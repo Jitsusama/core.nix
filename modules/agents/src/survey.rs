@@ -9,6 +9,10 @@
 //! again. It is a plain view, each field a record or a figure as its
 //! source says it, so a place is a pure function of it and its cases run
 //! from the contract's realm with no daemon behind them.
+//!
+//! Long because it is that one reading: a count read here in two files
+//! could come to be read two ways, and its cases stand beside the
+//! fields they hold.
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
@@ -18,6 +22,7 @@ use serde_json::Value;
 use crate::address;
 use crate::clock;
 use crate::health::Signs;
+use crate::own_cost;
 use crate::rent::Rent;
 use crate::said::Said;
 use crate::spoken::Spoken;
@@ -38,10 +43,17 @@ pub struct Cell<'a> {
     /// The trees it works in, as its presence lists them, each naming
     /// its repository by the harness's key; no list where it says none.
     pub trees: &'a Value,
+    /// What its own harness says it used, as its presence carries it,
+    /// which a sum reads what its own calls cost from (`own_cost.rs`);
+    /// nothing where it says none.
+    pub usage: &'a Value,
 }
 
 /// The trees of a cell that says none.
 pub const NO_TREES: &Value = &Value::Null;
+
+/// The usage of a cell that says none.
+pub const NO_USAGE: &Value = &Value::Null;
 
 impl Cell<'_> {
     /// Whether it still stands anywhere: an ended cell is held by no
@@ -207,16 +219,29 @@ impl<'a> Survey<'a> {
     /// What each of `cells` spent today, the costliest first, with
     /// whether that is an estimate; one that spent nothing is left out,
     /// as is each session after the first of a quest read by that
-    /// quest, whose figure is all of theirs.
+    /// quest, whose figure is all of theirs. A cell the book says no
+    /// figure of is listed by what its own harness says its calls cost
+    /// (`own_cost.rs`), an estimate and a floor, as the page's sum
+    /// counts it: never on a shared screen, and only where the cell's
+    /// own page lets its harness speak (`Book::unread`).
     #[must_use]
     pub fn costliest(&self, cells: &[&'a Cell<'a>]) -> Vec<(&'a Cell<'a>, f64, bool)> {
         let mut said = std::collections::HashSet::new();
+        let own = |cell: &Cell| {
+            let shown = self.spend_seen != SpendSeen::Hidden;
+            let unread = shown && self.spans.unread(cell.session, own_cost::TODAY);
+            let floor = || own_cost::floor(cell.usage, own_cost::TODAY, self.now);
+            unread.then(floor).flatten().map(|cost| (cost, true))
+        };
         let spent = cells.iter().filter_map(|cell| {
             let quest = self.spans.quest(cell.session);
             if quest.is_some_and(|quest| !said.insert(quest)) {
                 return None;
             }
-            let (dollars, estimated) = self.spans.figure(cell.session, "today")?;
+            // A figure under nothing is none the watch counted.
+            let figure = self.spans.figure(cell.session, "today");
+            let figure = figure.filter(|(spent, _)| *spent >= 0.0);
+            let (dollars, estimated) = figure.or_else(|| own(cell))?;
             (dollars >= 0.005).then_some((*cell, dollars, estimated))
         });
         let mut spent: Vec<(&Cell, f64, bool)> = spent.collect();
@@ -585,6 +610,7 @@ pub(crate) mod fixture {
             machine,
             standing,
             trees: super::NO_TREES,
+            usage: super::NO_USAGE,
         }
     }
 

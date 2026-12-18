@@ -53,6 +53,17 @@ pub(super) fn main_on(cut: &Cut, from: &str, files: &[(&str, &str)]) -> String {
     laid(&cut.repo, files)
 }
 
+/// What an ask the run road lays holds as `word`: `ran` as the main
+/// a merge's tree was run with, and that this machine lints a merged
+/// tree.
+pub(super) fn lays(word: &str, ran: Option<&str>) -> Option<OsString> {
+    match word {
+        RAN_WITH => ran.map(OsString::from),
+        LINTS_HERE => Some(OsString::from("1")),
+        _ => None,
+    }
+}
+
 /// A head and two mains, each main moving the head's file far from
 /// the head's line: the one a run was made with, and the one read.
 pub(super) fn far(name: &str) -> (Cut, String, String) {
@@ -72,10 +83,10 @@ pub(super) fn far(name: &str) -> (Cut, String, String) {
 }
 
 /// What `cut`'s head is told against `main`, `ran` named as the main
-/// its run was made with, a fourth term that is run passing in seven
-/// seconds.
+/// its run was made with, by an ask that says this machine lints a
+/// merged tree, a fourth term that is run passing in seven seconds.
 fn told(cut: &Cut, main: &str, ran: Option<&str>) -> Option<String> {
-    let named = |word: &str| ran.filter(|_| word == RAN_WITH).map(OsString::from);
+    let named = |word: &str| lays(word, ran);
     let passes = |_: &Merge| Checked::Passed(7);
     over(
         &cut.repo,

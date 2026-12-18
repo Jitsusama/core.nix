@@ -118,6 +118,27 @@ and past 50 the rebase is refused, saying to name trunk.
 `restack` still replays each branch as git does; it isn't judged
 by trunk.
 
+A `rebase` is refused over a change to a tracked file, staged or
+not, and goes ahead past untracked paths the replay writes nowhere
+near, counting them in its answer. On 17 and 18 December it was
+refused over untracked paths five times in four sessions on one
+machine; the case read closely was a folder of test logs, which a
+replay of three commits would not have touched, and each session
+got past by moving its files somewhere git ignores. An untracked
+path is in the way only where the base holds something at it,
+under it or as a file over it, or a commit to be replayed writes
+there. That one is refused before anything moves, naming the path,
+what writes there and the step: record it, or move it out of the
+tree. Nothing untracked is moved, stashed or removed, and where git
+won't say what the replay writes the rebase is refused. A file git
+ignores is not untracked to git and is not read here: git writes
+over one where the base or a replayed commit holds its path, as it
+always has, so a folder git ignores is no safe place for a file
+worth keeping. A replay that halts says only how many untracked
+paths it left, since git may have stopped at one the check didn't
+foresee. `restack` and `sync` never read this check: git's own
+replay refuses a tracked change there, in its own words.
+
 A replay that halts counts the commits still to replay that
 change a file now in conflict, and names them, since git replays
 a commit at a time and each may halt there again. On 16 December
@@ -535,7 +556,8 @@ them. A replace goes only where the host's head is the one the
 push named, and git's own lease holds it again at the push. The
 bundle is unpacked in a folder of its own, beside the commits it
 leans on, and no checkout of the person's is touched. Each pass and
-refusal is a line of that machine's `written-for-machines.jsonl`.
+refusal is a line of that machine's `for-machines/written.jsonl`,
+in its review state folder.
 
 The answer says the push went from the person's own machine, and
 the upstream and tracking ref are written as after a push of git's.

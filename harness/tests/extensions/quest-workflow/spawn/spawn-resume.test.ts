@@ -25,7 +25,7 @@ import {
 	type TerminalDriver,
 } from "../../../../lib/terminal/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { createEnvGuard, freeTip } from "../_helpers.ts";
 
 let tmpRoot: string;
 let savedHome: string | undefined;
@@ -159,7 +159,9 @@ async function parkedUnderRunningHost(
 describe("spawn resume", () => {
 	it("resumes the idle session and announces its staleness", async () => {
 		const { state, id } = await questWithIdleSession();
-		// A different current session id, so the idle one is resumable.
+		// The spawner is no longer at its tip, so the idle one is taken up
+		// where it would otherwise be a second live session there.
+		freeTip(state.questDir, "spawner");
 		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
 			action: "spawn-tab",
 			id,
@@ -365,6 +367,8 @@ describe("spawn resume", () => {
 
 	it("suppresses the resume note when an explicit command is given", async () => {
 		const { state, id } = await questWithIdleSession();
+		// A command that starts pi starts a session, so the tip is free.
+		freeTip(state.questDir, "spawner");
 		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
 			action: "spawn-tab",
 			id,

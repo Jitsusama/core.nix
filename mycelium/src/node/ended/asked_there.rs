@@ -17,9 +17,15 @@
 //! under that name, which chose each word of it, and no proof of who
 //! that is stands behind it here. So it is passed on of the sessions
 //! asked alone, whole or not at all, each word held to the shape a
-//! node says it in, and nothing this node does goes by it. Every
-//! refusal opens with the machine's name, as whoever asked said it
-//! and made fit to read ([`plain`]), and ends on what to do.
+//! node says it in. A carry it says failed beside such a word rides
+//! an answer others purge by: one in words no node says is passed on
+//! as none said, and refuses nothing. This node goes by that
+//! machine's word in one thing alone, which takes it unproved: a
+//! carry it says failed lets go the turn this node held for that
+//! carry ([`super::super::asks_carry`]), so the carry can be asked
+//! of that machine again, which judges the ask by its own rules.
+//! Every refusal opens with the machine's name, as whoever asked
+//! said it and made fit to read ([`plain`]), and ends on what to do.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, PoisonError};
@@ -28,7 +34,7 @@ use super::super::Shared;
 use super::super::stood::plain;
 use crate::link::starts::Unsent;
 use crate::store::Store;
-use crate::wire::{Reply, Request, Response, Stands, StandsOn};
+use crate::wire::{Reply, Request, Response, Stands, StandsOn, StandsSaid};
 
 // What sessions use there, asked the same way.
 pub(in crate::node) mod uses;
@@ -112,6 +118,14 @@ fn shaped(stands: &Stands) -> bool {
     }
 }
 
+/// `said` as it is passed on: with the carry said beside it only
+/// where each word of that carry is one a node says.
+fn passed_on(mut said: StandsSaid) -> StandsSaid {
+    let carry = said.carry.take();
+    said.carry = carry.filter(|carry| carry.words().into_iter().all(worded));
+    said
+}
+
 impl<S: Store> Shared<S> {
     /// Answers `asked`, an ask of a machine's sessions
     /// ([`is_one`]): how those it names stand there
@@ -169,10 +183,11 @@ impl<S: Store> Shared<S> {
         }
         match self.asks.stands(machine, sessions.clone()).await {
             Ok(Ok(Response::Stands(said))) => {
-                let of = |id: &String| said.get(id).cloned().unwrap_or(Stands::Unknown);
-                let passed: BTreeMap<String, Stands> =
+                let unknown = || StandsSaid::from(Stands::Unknown);
+                let of = |id: &String| passed_on(said.get(id).cloned().unwrap_or_else(unknown));
+                let passed: BTreeMap<String, StandsSaid> =
                     sessions.iter().map(|id| (id.clone(), of(id))).collect();
-                if passed.values().all(shaped) {
+                if passed.values().all(|one| shaped(&one.stands)) {
                     Ok(Response::Stands(passed))
                 } else {
                     Err(format!(

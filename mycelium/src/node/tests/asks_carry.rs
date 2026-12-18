@@ -1,5 +1,6 @@
 //! A carry of an agents' machine's session to a machine beside that a
-//! program on this machine, the one that made both machines, asks of its
+//! program on this machine, the one that made both machines or one
+//! the session's machine names as its emptier, asks of its
 //! node with a reason, over the daemon's interface: asked of the machine
 //! the session runs on in one frame that names the unit that asks and never
 //! says the person's mark; only between machines made for agents; one carry
@@ -9,6 +10,8 @@
 
 use super::*;
 
+mod emptiers;
+mod failed_there;
 mod leaves;
 mod not_shown;
 mod stands;
@@ -319,10 +322,17 @@ async fn handed_to_wren(tern: &mut PlayedTern, id: u64) {
 }
 
 /// What the program's ask `id` of HARBOR's carry to wren is refused
-/// with, nothing where it isn't refused.
+/// with, nothing where it isn't refused. Where skiff first asks tern
+/// how the session stands there, tern answers that it runs.
 async fn refused_with(tern: &mut PlayedTern, id: u64) -> String {
-    tern.client.ask(carry(id, "wren", WHY)).await;
-    message(&tern.client.next().await).to_owned()
+    let answered = match failed_there::first_of(tern, id).await {
+        failed_there::Came::Answered(answered) => answered,
+        failed_there::Came::Asked(ask, _) => {
+            let runs = failed_there::stands_there(&json!({"is": "runs"}));
+            tern.answers(ask, runs).await
+        }
+    };
+    message(&answered).to_owned()
 }
 
 /// What a session says of its own carry to `to`, standing as `state`

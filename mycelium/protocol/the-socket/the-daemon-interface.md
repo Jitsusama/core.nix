@@ -86,8 +86,9 @@ a pick made on this machine can cross to the row's session, and
 only by a surface this node proved made it (The Person's Marks,
 `SteerPassed`), so the word is `true` only where this node can
 prove a surface at all: the machine declares a program as proving
-its surfaces (`proves_surfaces`) and its kernel names the unit a
-process runs in, which a Mac's doesn't. A reader offers a row's
+its surfaces (`proves_surfaces`) and its kernel tells what a
+surface is proved by: the unit a process runs in on Linux, and on
+a Mac that launchd itself started it. A reader offers a row's
 choices only where the word is `true`, and where it is `false`
 shows the row with the words that open its session. Where the
 stub says `joins`, an object that says `held`, an id a holder
@@ -682,7 +683,9 @@ leave out.
 A list read on a machine linked as a worker is thinner than the one
 its maker reads, and nothing on it says so. Such a machine is told
 most sessions of another machine as a stub (A Link), which holds no
-`mission`; it is told no `usage` of a session of the machine that
+`mission` where a node from before this cut it, where its quest is
+kept home or where it was passed on of a third machine's session; it
+is told no `usage` of a session of the machine that
 made it, stub or whole; and no link carries `made_by` or `asked_by`,
 which each node says of its own book of starts alone. So there a cell
 that says none of the four may have one all the same, and a reader
@@ -1329,6 +1332,23 @@ less than ten minutes ago, and any session ended here where the node's
 last look couldn't read all the `end` kind needs, or while it can't
 read which sessions are parked as this is asked.
 
+Beside `runs`, `parked` and `unknown`, and beside no other, a node
+says `carry` where the newest carry of that session from its machine
+is one it kept as failed: `{"to", "failed", "at"}`, the machine the
+session was going to, the step the carry failed at and when it was
+ordered, each as the node's record of carries says it and each text
+of 1 to 128 bytes. It is said for as far back as the node reads
+that record, seven days, and no longer once it keeps a newer carry
+of the session from that machine, and is left out where the record
+can't be read. Whoever asked the carry reads there, by the
+session's id, that it failed and at which step, where the word
+alone says of a session that carry closed only `unknown`. It
+changes no word: whoever purges reads `is` alone and purges on no
+`carry`.
+A `carry` that is no object of those three, or holds a word past
+its bound, reads as none said and fails no answer, and a node from
+before this reads the word alone.
+
 What stands here is answered before what the record keeps, so a
 session that came back runs or is parked. Whoever purges what was held
 in a session's name reads this and keeps the claim on `unknown` and on
@@ -1349,11 +1369,16 @@ machine, the node answers as above. Of another it asks that machine
 once over the link that reaches it now, waiting thirty seconds, and
 passes on what came back of the ids asked alone, an id left out as
 `{"is": "unknown"}`. That is the word of the machine a link here
-reaches under that name, which chose each word of it: nothing a node
-does goes by it, and whoever purges purges on none of it. It is passed
+reaches under that name, which chose each word of it: whoever purges
+purges on none of it, and a node goes by it in one thing alone, a
+turn it lets go on a `carry` said there (a `carry` said with `why`,
+below), taking that word unproved. It is passed
 on whole or not at all, so a word longer than 128 bytes or one a log
 line would escape, an `ended` judged by more than eight rules and an
-answer to anything else each pass on nothing. The node dials nothing
+answer to anything else each pass on nothing. A `carry` that holds
+such a word is left out alone, the word it was said beside passed
+on, and a node or an end of a link from before this leaves every
+`carry` out as it passes the answer on. The node dials nothing
 for it, a machine whose link it let rest no more than one no link
 reaches, and keeps one such ask out to a machine at a time, a second
 refused while it is. Every refusal is in words that open with the
@@ -1777,9 +1802,19 @@ A watch sends what
 changed by key, with only the fields that differ, a dropped one as null;
 nothing while nothing changes; and no sooner than a second after its
 last send, so a reader too slow for it is sent the latest rather than a
-backlog. Every watch of a kind shares one reading of its records each
-second, so while they change steadily a change may reach a watch up to
-two seconds after it was made; a lone change still goes within a second.
+backlog. Every watch of a kind shares one reading of its records, made
+no sooner after the reading before it than a second or 1,500 times the
+processor time the middle one of the kind's last three readings took,
+whichever is longer, and four seconds at the most; a kind a watcher
+waits on before it acts, as an end of a link waits on `leaves` before
+it sends a line, rests a second and no longer, whatever its readings
+take. Once its kind's rest is over, a watch asks at the moment the
+daemon's watches next ask, a second later at the most. So while a kind
+changes steadily a change may reach a watch up to two seconds after it
+was made, or up to a second longer than its kind rests where that is
+longer, five seconds at the most; a lone change goes within a second
+once the kind's rest is over. A watch's first answer is its kind's
+newest reading, which may be as old as the kind rests.
 A watch asked `when` some fields move, as a shut launcher asks for a
 session's `told`, sends only the records whose change moves one of
 them, and those brought or taken, each with all that moved in it since
@@ -1925,9 +1960,15 @@ machine `to`. An asker whose control group names no agents' unit is
 answered as if `why` were unsaid: the person's own login is carried for,
 and every other is `refused` as it was. One in an agents' unit is asked
 for only where the machine the quest's sessions run on and `to` are
-both named in `agent-rooms` and neither is this machine; anything
+both named in `agent-rooms` and neither is this machine, or where
+the machine the quest's sessions run on names this node under
+`emptied_by` in its own record, measured inside 90 s (The Socket),
+and `to` is another machine than it and than this one; anything
 else is `refused` in the words an agent's carry always was, and the
-log says which of those failed. One thing else is carried: where the
+log says which of those failed. Asked of a machine that names this
+node, nothing is read here of what `to` was given: that machine
+carries only where its maker said `to` was given the quest. One
+thing else is carried: where the
 asker's unit is the one this machine declares as `leaves_by` (The
 Socket), the quest's sessions run on this machine and `to` is named
 in `agent-rooms`, this node tells the quest's one session and
@@ -1943,10 +1984,27 @@ carry is out is `refused`, saying that the quest holds the turn, since
 when, that it is held an hour at most and when to ask again; a
 seventeenth quest's is `refused`, saying which quest holds the oldest
 turn, since when, that sixteen are a pair's most and when to ask again.
-Both open with the quest that holds the turn, are said before anything
-is waited for, and the log says that ask: at most one line for each ask
+Both open with the hypha that holds the turn, and the log says that
+ask: at most one line for each ask
 refused, fewer where the words repeat inside the 256 lines the node
-keeps. It gives no machine the quest. Where it shares quests, a
+keeps. A pair's most is said before anything is waited for. Before
+a hypha's own turn refuses its second ask, where the machine asked
+the turn's carry answered that its node carries it on, the node
+asks that machine once how the sessions it carried on stand
+(`StandsOn`, above), over the link that reaches it now and waiting
+thirty seconds at the most. A `carry` that machine says of one of
+them, to the machine the turn's carry goes to, lets the turn go:
+the log says whose word did, and the ask is made as any is. The
+word is taken unproved, and gains its sayer only that it is asked
+the carry again, which it judges by its own rules. Its node kept
+the order
+before it answered, so the `carry` it says after is of that order
+or a later one. Where that machine can't be asked, answers nothing
+in time or says no such `carry`, the refusal stands, said once that
+ask has ended; a turn whose carry that machine never answered, and
+one this node carries on itself, is let go by no such word, and
+its second ask is refused at once.
+It gives no machine the quest. Where it shares quests, a
 `to` given the quest here neither to write nor as a seat, as its
 gifts read then, is `refused` before any worker machine is asked, since
 what a session wrote of the quest there wouldn't come here; the refusal

@@ -243,9 +243,9 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
     );
     assert_eq!(
         ["builds", "sends"].map(|key| found(&measures, key).owner.as_str()),
-        ["85PKB2", "80ECO2"],
+        ["85PKB2", crate::KEEPER],
         "a queue, quiet or unread, wasn't its record's keeper's: builds the harness \
-         workflow's, sends nix-offload's"
+         workflow's, sends cadence's keeper's, whose nix-offload's record is"
     );
 }
 

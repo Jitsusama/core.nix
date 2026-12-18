@@ -4095,6 +4095,10 @@
     "row": {
       "acts": [
         {
+          "copy": "about $0.16",
+          "key": "verb:copy"
+        },
+        {
           "key": "verb:details",
           "step": "drawer"
         }
@@ -4104,7 +4108,7 @@
         "facts": [
           {
             "name": "A Turn",
-            "said": "the spend watch says what a turn costs of no single cell yet"
+            "said": "its last answer at list price, as its harness counts it: no side call is in it"
           }
         ],
         "title": "A Turn"
@@ -4117,7 +4121,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "about $0.16"
         }
       ]
     }

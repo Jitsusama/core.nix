@@ -817,10 +817,12 @@ approved a change, a later approval or request for changes is
 posted only where the host says the person is asked again. A
 remark whose line is not in the diff goes into the summary
 there. What is posted is a line in that machine's own record
-(`posted-for-machines.jsonl`, in the review state folder),
+(`for-machines/posted.jsonl`, in the review state folder),
 written before the post: where the line can't be written nothing
 is posted, and where the host then takes no review the line is
-taken back.
+taken back. That folder, `for-machines/`, holds only what the
+machine wrote for others, so a row that runs the program in a
+fence lets it write there and nothing else of the review state.
 
 Run in a fence, that program is given no socket of the node's to
 read the person's biddings and arrangements from. The act's row
@@ -833,6 +835,23 @@ what each prints as a read-only file the program finds in
 or a file that doesn't read, nothing is posted. The reader ends
 without a line where no node lists the kind, so no post is made on
 a guess of what the person said.
+
+The person may decline, or bid to be shown the review, while the
+program reads the host. So it asks their say twice: once to judge,
+and again as its last step before the record's line and the post,
+judging again by that answer. A socket answers what stands then.
+The two files are read again, and each line says when its reader
+asked the node: one read more than ten seconds from that step
+posts nothing and ends 9, and the act asked again has its readers
+read anew: the asking machine asks it once more at once, and says
+so to its session where the second ends 9 too. It ends 9 as well
+where a node listed their biddings at the first ask and none does
+at the last, since a decline made since can't be told. Ten runs of the reader and the program on a real node
+and a real host, with no fence, took 2.1 to 2.5 seconds from the
+first read to the post. So in a fence that lays the files once,
+the longest between the read and the post is ten seconds, and a
+decline made inside them is not seen; where the files are laid
+again as they are read, it is.
 
 A review that is not posted leaves the draft whole, and its
 refusal says the machine, the cause and a way on. One held
@@ -862,7 +881,7 @@ refuses this machine, the session's node is asked for the act
 page as its one word, and the program that act runs
 (`scripts/pi-pull-update-at-home.ts`) judges the same way there.
 A strict session asks no act and is told so. Each pass and
-refusal is a line of `written-for-machines.jsonl` in the review
+refusal is a line of `for-machines/written.jsonl` in the review
 state folder of the machine that asked the host.
 
 The answer says the commit the branch stood at. Its new head is
@@ -1490,12 +1509,42 @@ is judged before the checkout is. The host is asked only once a
 council held on the change is on the ledgers, since nothing it
 lists could let the change through otherwise, and the refusal
 says how many commits it listed, never that the change holds no
-commit a council read. Nothing is fetched or written. Where the
+commit a council read. Asking the host fetches and writes
+nothing. Where the
 host has no such reading, can't be asked or lists none, the
-refusal is the checkout's own, push the branch or pass `repo`,
-and says the host was asked and what came of it. On 8 December a
+refusal is the checkout's own, which says the host was asked and
+what came of it, and ends on the way for the end the checkout
+lacks. On 8 December a
 move to ready the person had asked for was refused this way from
 a folder that held none of the change's commits.
+
+### A Base the Checkout Names Otherwise
+
+The gate reads a range's base by the first name the checkout has
+(`range-ends.ts`): origin's, the name as given, origin's as a
+prefetch keeps it, the one the remote the head was pushed to
+views or a prefetch keeps of it, then the one other remote's, as
+the work tool judges a tree's trunk. Two other remotes' name no
+one base, a name past the second is read only where the head
+shares its history, and a base named under a remote other than
+origin is read under no other name. Where no name is there and
+the checkout holds the head, the remote the head was pushed to is
+asked which commit the base is at, and that one branch is fetched
+where the checkout lacks the commit. Each of the two is stopped
+at the trunk fetch's 60 seconds and runs behind the turn the
+`work` section's fetch rule names for the checkout. The fetch
+asks no depth and writes no setting, no FETCH_HEAD and no ref
+past the tracking ref that remote's own refspec keeps, and the
+base is read at the commit the remote said. A stand-in can be
+behind the remote's own, as a local branch nobody pulls can: the
+range then holds trunk's commits above it, told from the change's
+own as in every range. A range still unread is said by the end the
+checkout lacks, the base, the head or both, and ends on the way
+for that end: a fetch of the base, a fetch or push of the head,
+or `repo` naming a checkout that has them. On one cloud machine
+five sessions in a day were told "Push the branch" of a branch
+already pushed, in a tree that held main only as another remote
+views it.
 
 ### A Round's Tree Is Given Back
 

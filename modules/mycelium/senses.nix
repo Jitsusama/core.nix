@@ -1,8 +1,9 @@
 # Which units of outside sources this machine's cells may sense
 # (home.nix's `senses`), and the argument that names the table to every
 # realm's node, with the sources no build of the node knows, which the
-# table says to it (`senses.sources`). It changes only when what a table
-# may hold does, apart from how the node is run.
+# table says to it (`senses.sources`), and what of that table a machine
+# this one made may say in its own (`madeSenses`). It changes only when
+# what a table may hold does, apart from how the node is run.
 {
   config,
   lib,
@@ -164,6 +165,39 @@ let
       lib.splitString "\n" (builtins.readFile read)
     );
   faulty = lib.concatLists (lib.mapAttrsToList faults cfg.senses.sources);
+  # Whether the row `said` names a unit that stays here: one whose first
+  # part after its source is a word that source's `stays` holds, which
+  # this machine's node tells a machine it made only what it judges
+  # that machine may be told, and a strictly fenced cell there never.
+  staysHere =
+    said:
+    let
+      parts = lib.splitString "/" said;
+      kept = staying.${lib.head parts} or [ ];
+    in
+    builtins.length parts >= 2 && lib.elem (builtins.elemAt parts 1) kept;
+  # What a machine this one made may say in its own table: the sources
+  # whole, and each row in the list this machine says it in, but a row
+  # that stays here, which is said under `fenced` whichever list holds
+  # it here, so no strictly fenced cell of the made machine is opened
+  # it. It says `sources` only where this machine says one, as its own
+  # table does, and never `stays`, which is this machine's word of what
+  # it keeps.
+  made =
+    let
+      lists = [
+        "open"
+        "fenced"
+        "unfenced"
+      ];
+      rest = lib.genAttrs lists (list: lib.filter (said: !staysHere said) cfg.senses.${list});
+      kept = lib.filter staysHere (lib.concatMap (list: cfg.senses.${list}) lists);
+    in
+    rest
+    // {
+      fenced = lib.unique (rest.fenced ++ kept);
+    }
+    // lib.optionalAttrs (cfg.senses.sources != { }) { inherit (cfg.senses) sources; };
   # A table says `sources` only where the machine says one, so a machine
   # that says none names its nodes the table every build of them reads;
   # and a source says `stays` only where a word of it does, so a table
@@ -206,6 +240,43 @@ in
       build with core, both to one that reads it. The node reads its
       table as it starts, and no switch restarts a Linux node, so the
       words stay from its next start and not before.
+    '';
+  };
+
+  # Beside `senses` too, and for the same reason. Read and never set:
+  # it is made of `senses` and `stays`, so a source a module says and
+  # a row a machine opens reach a made machine's table with no line
+  # of their own wherever that table is written.
+  options.madeSenses = lib.mkOption {
+    type = lib.types.attrsOf lib.types.anything;
+    default = made;
+    defaultText = lib.literalMD "`senses`, with each row that `stays` under `fenced`";
+    readOnly = true;
+    description = ''
+      What a machine this one made may say in its own table of
+      senses, for a repository built on core that builds such a
+      machine to write that table from: `sources` as `senses.sources`
+      says them, with no `sources` at all where it says none, and
+      `open`, `fenced` and `unfenced` as `senses` says them, but a
+      row at or beneath a word `stays` names. Such a row is said
+      under `fenced`, whichever list holds it here, and under no
+      other: this machine's node tells a made machine of such a unit
+      only what it judges that machine may be told, and a strictly
+      fenced cell there nothing, so the made machine's table opens
+      it to no such cell. So a source a module says here, and a row
+      this machine opens, are in the made machine's table as soon as
+      that machine is built again, with nothing written a second
+      time, and a word that comes to stay or stops staying moves its
+      rows by that change alone. Where else a row goes on the made
+      machine is that machine's to say: it may hold no cell in no
+      fence, and then opens to every cell what this machine opens
+      to such a cell alone. The made machine's node asks this one of
+      each unit no reader of its own reads.
+
+      It never says `stays`, and it is a table the mycelium this
+      machine's nodes start as reads, since each source in it is one
+      this machine's own table says. A made machine whose node is
+      another build has to read each shape here too.
     '';
   };
 

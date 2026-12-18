@@ -26,8 +26,9 @@
 //! added there since, a name being looked for in no page's line.
 //! (4) Clippy, asked of every target as main's check asks it, ends
 //! 0 on the merge's tree: run here, in that tree's own shell
-//! (`past/check.rs`), where a run is named, main moved a file of the
-//! head's since and the three before it passed ([`linted_here`]).
+//! (`past/check.rs`), where the ask says this machine lints a merged
+//! tree ([`LINTS_HERE`]), main moved a file of the head's since and
+//! the three before it passed ([`linted_here`]), a run named or not.
 //!
 //! Each is plain reading. A line main changed is one the merge's tree
 //! holds that the merge of the head with the run's main doesn't, and
@@ -86,20 +87,32 @@ use check::{ASKED, BEING, Checked, Merge, Runs};
 /// tree was run with.
 pub const RAN_WITH: &str = "MERGED_RUN_MAIN";
 
+/// The word of an ask's environment that says this machine lints a
+/// merged tree, whatever it holds but nothing: `ready` can't tell a
+/// machine lent for builds from one that isn't, and the lint is
+/// minutes of every core. The run road lays a ready with it.
+pub const LINTS_HERE: &str = "MERGED_TREE_LINTS_HERE";
+
+/// Why the fourth term isn't run for an ask that doesn't hold
+/// [`LINTS_HERE`], and what does.
+const UNSAID: &str = "this ask didn't say this machine lints a merged tree, which a ready the \
+     run road lays says and an ask on a machine lent for builds says with \
+     MERGED_TREE_LINTS_HERE set";
+
 /// Where the fourth term is its writer's to run, as a head hears it
 /// where it isn't run here or couldn't be.
 const WRITERS: &str = "in mycelium/ on that tree, in the crate's shell,";
 
 /// Whether the fourth term is run here, for a head main moved a
-/// file of: where its writer `named` the main a run was made with
-/// and that run `stands` by the terms before. It lints for minutes,
-/// and a head that names no run, or whose run doesn't stand, runs
-/// the road's whole again on a tree main will have moved past. The
-/// one place that says when: a join of two heads that share no
-/// file, or of a head that names no run, is linted nowhere before
-/// it lands, and widening this is what would lint it.
-const fn linted_here(named: bool, stands: bool) -> bool {
-    named && stands
+/// file of: where the ask says this machine `lints` a merged tree
+/// ([`LINTS_HERE`]) and a run `stands` by the terms before, one
+/// named or the gate's own at the head. It lints for minutes, and a
+/// head whose run doesn't stand runs the road's whole again on a
+/// tree main will have moved past. The one place that says when: a
+/// join of two heads that share no file is linted nowhere before it
+/// lands, and widening this is what would lint it.
+const fn linted_here(lints: bool, stands: bool) -> bool {
+    lints && stands
 }
 
 /// Why the fourth term isn't run for a head a gate before it
@@ -423,17 +436,22 @@ fn ends(stands: bool, checked: bool, owed: Option<&str>, tree: &str) -> String {
 }
 
 /// The line from its fourth term on, over the merge's `tree`:
-/// `checked` is how the check ended where it was run, a run made
-/// before `stands` by the terms above, and the list's program is
-/// `owed` as [`ends`] says it. A check that ran and failed is what
-/// the head owes.
+/// `checked` is how the check ended where it was run, the ask says
+/// this machine `lints` a merged tree or doesn't, a run made before
+/// `stands` by the terms above, and the list's program is `owed` as
+/// [`ends`] says it. A check that ran and failed is what the head
+/// owes.
 fn closes(
     checked: Option<&Checked>,
-    stands: bool,
+    (lints, stands): (bool, bool),
     owed: Option<&str>,
     tree: &str,
 ) -> Result<String, String> {
     let fourth = match checked {
+        None if !lints => format!(
+            "(4) not run here: {UNSAID}, so {ASKED} {WRITERS} is its writer's to run and to \
+             say with its end"
+        ),
         None => format!(
             "(4) not run here: {ASKED} {WRITERS} is its writer's to run and to say with its \
              end"
@@ -520,13 +538,13 @@ type Said = Result<String, String>;
 /// What `commit`, which moves `moves` under the folder, is told of a
 /// run main has moved past, `named` being what [`RAN_WITH`] holds:
 /// nothing where none is named and main moved no file of the head's.
-/// The fourth term is asked of `runs` where a run is named and the
-/// terms before it passed.
+/// The fourth term is asked of `runs` where the ask says this
+/// machine `lints` a merged tree and the terms before it passed.
 fn read(
     repo: &Path,
     (commit, main): (&str, &str),
     moves: &[&str],
-    named: Option<&str>,
+    (named, lints): (Option<&str>, bool),
     runs: Runs,
 ) -> Result<Option<Said>, String> {
     let met = super::meet(repo, commit, main, moves)?;
@@ -606,21 +624,22 @@ fn read(
         commit,
         tree,
     };
-    let checked = linted_here(named.is_some(), stands).then(|| runs(&merge));
-    Ok(Some(match closes(checked.as_ref(), stands, owed, tree) {
-        Ok(closes) => Ok(format!("{terms}; {closes}")),
+    let checked = linted_here(lints, stands).then(|| runs(&merge));
+    let fourth = closes(checked.as_ref(), (lints, stands), owed, tree);
+    Ok(Some(match fourth {
+        Ok(passed) => Ok(format!("{terms}; {passed}")),
         Err(failed) => Err(format!("{terms}; {failed}")),
     }))
 }
 
 /// [`read`], of `commit`, whose change past `main` is `files`, in
-/// the repository at `repo`, by what [`RAN_WITH`] holds in `named`,
-/// this ask's environment: nothing where the head moves no file of
-/// the folder. Where git couldn't be read the head is told that, and
-/// whether a run stands is its writer's to read. What it owes is a
-/// merge's tree clippy refuses, by the check run here
-/// (`check.rs`), which is run only where the gates before it let the
-/// head by, as `stands` says.
+/// the repository at `repo`, by what [`RAN_WITH`] and [`LINTS_HERE`]
+/// hold in `named`, this ask's environment: nothing where the head
+/// moves no file of the folder. Where git couldn't be read the head
+/// is told that, and whether a run stands is its writer's to read.
+/// What it owes is a merge's tree clippy refuses, by the check run
+/// here (`check.rs`), which is run only where the gates before it
+/// let the head by, as `stands` says.
 pub fn here(
     repo: &Path,
     at: (&str, &str),
@@ -649,10 +668,14 @@ fn over(
     if moves.is_empty() {
         return Ok(None);
     }
-    let named = named(RAN_WITH)
-        .map(|ran| ran.to_string_lossy().trim().to_owned())
-        .filter(|ran| !ran.is_empty());
-    match read(repo, (commit, main), &moves, named.as_deref(), runs) {
+    let held = |word: &str| {
+        named(word)
+            .map(|held| held.to_string_lossy().trim().to_owned())
+            .filter(|held| !held.is_empty())
+    };
+    let ran = held(RAN_WITH);
+    let asked = (ran.as_deref(), held(LINTS_HERE).is_some());
+    match read(repo, (commit, main), &moves, asked, runs) {
         Ok(said) => said.transpose(),
         Err(why) => Ok(Some(format!(
             "mycelium's run past: whether a run made before main moved stands for {} wasn't \

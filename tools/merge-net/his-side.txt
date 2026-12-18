@@ -58,7 +58,7 @@ modules/quickshell/launcher/Now.qml
 modules/quickshell/launcher/AnswerIds.js
 modules/quickshell/launcher/TalkReceipts.js
 modules/quickshell/launcher/TalkAnswers.js
-modules/quickshell/launcher/AnswersUngiven.js ~
+modules/quickshell/launcher/AnswersUngiven.js
 modules/quickshell/launcher/LookStands.js
 modules/quickshell/launcher/LookWants.js
 modules/quickshell/launcher/Looks.js
@@ -73,7 +73,7 @@ modules/quickshell/launcher/Landed.js
 modules/quickshell/launcher/Raised.js
 modules/quickshell/launcher/words/agents.json
 modules/quickshell/launcher/words/on.json
-modules/quickshell/WaitingWord.js ~
+modules/quickshell/WaitingWord.js
 # Left out knowingly, too wide to ask of: modules/quickshell/Sessions.qml
 # (nearly every shell head moves it). A head that changes a close or a
 # return there is its writer's to bring to a reader until those parts

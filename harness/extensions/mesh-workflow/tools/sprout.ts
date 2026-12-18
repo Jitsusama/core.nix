@@ -11,6 +11,7 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
+import { FENCED_AT_HOME } from "../../../lib/internal/fence/fence-begun.ts";
 import { STRICT, sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	modelsNamedIn,
@@ -155,10 +156,15 @@ const AT_THE_NODE: Seat = { worker: false };
  * "i have to tell cells to make cells". It opens "When", as the
  * index carries only a rule that does (loadout-workflow's
  * loadable.ts), and names a look first, since the same piece judged
- * twice is otherwise two cells.
+ * twice is otherwise two cells. A piece of the hypha's own gets a
+ * ramus: until 18 December 2026 it was sent to a session on the hypha
+ * itself, and seven lanes stood at one tip (one-at-the-tip.ts). From a
+ * cloud machine it is a hypha of its own and no ramus yet: a ramus
+ * germinated there is not on the machine its session stands on, whose
+ * extend of it is refused.
  */
 const SPROUT_UNASKED =
-	"When the work in hand holds a piece with an outcome of its own that is not this hypha's, start it as a cell of its own with mesh_sprout, by your own judgement and asking nobody, unless hypha find shows a live hypha that already holds it, which is handed it by mesh_send instead: say in its words what done is, and carry on with what is yours. A piece of this hypha's own goes to hypha inoculate, or from a cloud machine to mesh_sprout with the hypha named in its words.";
+	"When the work in hand holds a piece with an outcome of its own that is not this hypha's, start it as a cell of its own with mesh_sprout, by your own judgement and asking nobody, unless hypha find shows a live hypha that already holds it, which is handed it by mesh_send instead: say in its words what done is, and carry on with what is yours. A piece of this hypha's own never goes to a second session on this hypha: germinate a ramus under it (kind ramus, a title naming the piece, a note saying what done is) and hypha inoculate the ramus, or where that starts nothing, as from a cloud machine, start it with mesh_sprout, naming no hypha for it to extend, since its session makes a hypha of its own.";
 
 /**
  * The tool as it is registered, but for what runs it. A strict
@@ -180,7 +186,7 @@ export function sproutTool(strict = sandboxName() === STRICT) {
 /** What the tool says of itself and takes. */
 const SPROUT_SAYS = {
 	description:
-		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't. It takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs, which shares the hypha with that machine before the session starts. From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. A model the person named in a line they typed to this session goes with the start as well, with when they typed it: the tool reads it from this session's log, never from this call, and the session it starts may then name that model for a fleet or a review round as this one may, where its node says a person is behind its start. That goes one start and no further too, a strict session's start says none, and the answer says where this machine's mycelium or its node takes none. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this hypha's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The answer says the address the new session will stand as, or that none is known yet. Where the node sends it, a finding follows once that session stands, opening with the address it stands as. A start the person asked for is told to them with its address in the first reply that reads one.",
+		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level hypha, which records that it split from this cell; or, where a hypha that stands already holds the work's link, it joins that one, which doesn't. It takes no hypha to work on. For a piece of this hypha's own, germinate a ramus under it first (kind ramus, a title naming the piece, a note saying what done is), then use hypha inoculate with the ramus's id, which shares the ramus with the machine it names before the session starts. Where hypha inoculate starts nothing or is refused, as from a cloud room, sprout the piece all the same and name no hypha for its session to extend: it makes a hypha of its own, named for the piece. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. A model the person named in a line they typed to this session goes with the start as well, with when they typed it: the tool reads it from this session's log, never from this call, and the session it starts may then name that model for a fleet or a review round as this one may, where its node says a person is behind its start. That goes one start and no further too, a strict session's start says none, and the answer says where this machine's mycelium or its node takes none. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this hypha's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The answer says the address the new session will stand as, or that none is known yet. Where the node sends it, a finding follows once that session stands, opening with the address it stands as. A start the person asked for is told to them with its address in the first reply that reads one.",
 	parameters: Type.Object({
 		words: Type.String({
 			description:
@@ -206,8 +212,7 @@ const SPROUT_SAYS = {
 		),
 		fence: Type.Optional(
 			Type.Literal("strict", {
-				description:
-					"Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says",
+				description: `Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says. ${FENCED_AT_HOME} A sprout takes no none: start work needing one of them with hypha inoculate, fence none and a reason`,
 			}),
 		),
 	}),
@@ -347,7 +352,10 @@ const FENCE_NAMED = {
  * refuses it. A start asked strict that its node declared anything
  * else for, or said no fence of, is said to be one no stranger's text
  * goes to, since nothing then says its commands run strict. Nothing
- * where no fence was asked and none said.
+ * where no fence was asked and none said. The agent fence is said
+ * as what its node's word is: the launcher the start ran in and the
+ * doors that opens, never a sandbox round the session's own commands,
+ * which a machine's launcher may start with none.
  */
 function fenceSaid(
 	declared: DeclaredFence | undefined,
@@ -363,6 +371,9 @@ function fenceSaid(
 		return `It was asked strict and ${why}, so nothing says its commands run strict: give it no stranger's text and nothing a stranger wrote to build or run, and end it if that is what it was for.`;
 	}
 	if (declared === undefined) return undefined;
+	if (declared === "fence") {
+		return "Its node declared the agent fence for its start, not the strict one. That word names the launcher its start ran in and the doors that launcher opens, and says nothing of whether its session's own commands run in a sandbox: only the strict fence says that. Give it no stranger's text to read, build or run.";
+	}
 	return `Its node declared ${FENCE_NAMED[declared]} for its start, not the strict one: give it no stranger's text to read, build or run.`;
 }
 

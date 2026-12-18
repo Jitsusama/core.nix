@@ -39,7 +39,7 @@ import {
 	registerTerminalDriver,
 } from "../../../../lib/terminal/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard, journeyOf } from "../_helpers.ts";
+import { createEnvGuard, freeTip, journeyOf } from "../_helpers.ts";
 
 // The launcher is asked through `qs` on PATH, so a stand-in `qs` writes
 // down what it was asked and answers what the test tells it to. Asked
@@ -174,6 +174,7 @@ async function quest() {
 		title: "Alpha",
 	});
 	if (!created.ok) throw new Error(created.guidance);
+	freeTip(state.questDir, "spawner");
 	return { state, id: state.questId as string };
 }
 

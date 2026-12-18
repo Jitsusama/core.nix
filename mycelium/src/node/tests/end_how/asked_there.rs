@@ -18,6 +18,9 @@ mod uses;
 // A machine's own sessions, read of its own node.
 mod own_sessions;
 
+// A carry that machine says failed, beside how its session stands.
+mod carry_said;
+
 /// What came first of a line said at a node's socket.
 #[derive(Debug)]
 enum Came {
