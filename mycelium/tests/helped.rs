@@ -492,6 +492,7 @@ fn a_short_help_says_each_option_in_a_line_and_leaves_a_cell_s_own_to_the_long_o
         "--typed",
         "--behind",
         "--persons-model",
+        "--kind",
     ];
     for option in a_cells {
         assert!(!lists(&brief, option), "{option} is a cell's: {brief}");
