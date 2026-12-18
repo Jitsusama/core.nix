@@ -96,7 +96,7 @@ pub(in crate::link) fn names_lapse(presences: &[store::Presence], now: i64) -> O
 /// where its own id is taken, and otherwise taken by its id with only
 /// the addresses judged and not taken ([`without_names`]).
 /// A quest's code is the address of every session started on it, so two
-/// lanes of one quest on two rooms each say it: the later is still kept
+/// lanes of one quest on two machines each say it: the later is still kept
 /// and reached by its id, and speaks as no name another holds.
 pub(in crate::link) fn kept_named(other: &str, frame: &Frame, taken: &[String]) -> Option<Refused> {
     let Frame::Presence { session, body, .. } = frame else {

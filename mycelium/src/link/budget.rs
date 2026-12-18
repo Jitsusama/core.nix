@@ -62,10 +62,10 @@ pub const STARTS_APART: Duration = Duration::from_millis(500);
 pub const STARTS_APART_TO_ONE: Duration = Duration::from_secs(1);
 
 /// The most new connections a second a far end should see from every
-/// node that dials it together: half of the ten a room's sshd lets
-/// stand not yet logged in before it drops them at random. No node
-/// asks another: each draws its wait after a drop across a window
-/// this many of its own ways a second wide ([`Budget::drawn`]).
+/// node that dials it together: half of the ten a machine's sshd lets stand
+/// not yet logged in before it drops them at random. No node asks another:
+/// each draws its wait after a drop across a window this many of its own
+/// ways a second wide ([`Budget::drawn`]).
 pub const FAR_STARTS_A_SECOND: u32 = 5;
 
 /// How long a machine's addresses stand as they are before a move of
