@@ -15,7 +15,9 @@
 //! word of its asker's and is fed its asker's input, each held to
 //! what that row names ([`crate::acts::takes`],
 //! [`crate::acts::input`]): the input comes by the lines after its
-//! ask, as a fed run's does ([`super::run_asked`]).
+//! ask, as a fed run's does ([`super::run_asked`]). And one whose
+//! row says so is told who asks it, the address a node proved of
+//! the asking session, as its one last word ([`crate::acts::asker`]).
 //!
 //! The declaration is the grant: whoever a run is taken from may ask
 //! a declared act, since no word of theirs reaches what runs. One act
@@ -292,7 +294,9 @@ impl<S: Store> Shared<S> {
     /// what it says as it goes. Its row judges the word and the
     /// bytes its ask says follow, each before anything runs, and
     /// the words it runs are kept in `started`, with when this node
-    /// saw the line of the person's that let it, where one did.
+    /// saw the line of the person's that let it, where one did. Where
+    /// its row says it is told its asker, the address proved of the
+    /// session that asks is its last word ([`Self::asker_proved`]).
     ///
     /// # Errors
     ///
@@ -300,7 +304,8 @@ impl<S: Store> Shared<S> {
     /// for another hypha or for a session the person wrote to and
     /// this is none, refuses the word or the input, its line let as
     /// many run as its row says, or one of that name runs now or
-    /// ended too lately, each in its own words; where it says it is
+    /// ended too lately, each in its own words; where it is told its
+    /// asker and no session's address was proved; where it says it is
     /// fed and came with no input; and where its row says it hands a
     /// file that could reach nobody `from` the machine a link's end
     /// said.
@@ -330,8 +335,18 @@ impl<S: Store> Shared<S> {
         if let Some(unmatched) = run::fed::Unmatched::of(fed.is_some(), pieces.is_some()) {
             return Err(unmatched.refused(&self.machine));
         }
+        // Told by the node alone: its row takes no word of its
+        // asker, so the address stands where no word of theirs can.
+        let told = (declared.asker)
+            .then(|| {
+                let proved = self.asker_proved(from, asking.session.as_deref(), cell.as_deref());
+                acts::asker::told(&self.machine, name, proved.as_deref())
+            })
+            .transpose()
+            .inspect_err(|why| refused(why))?;
         let (mut words, apart) = (declared.runs, declared.apart_s);
         words.extend(with);
+        words.extend(told);
         // Where its file goes is settled before it is held as
         // running, so one that could reach nobody holds nothing.
         let handing = (declared.hands)
@@ -354,6 +369,26 @@ impl<S: Store> Shared<S> {
             drop((held, lent));
         });
         Ok(said)
+    }
+
+    /// The address a node proved of the session that asks an act,
+    /// which one told its asker is handed: asked here, the address
+    /// this node holds of the `session` it proved, never that
+    /// session's id in an address's place; asked `from` another
+    /// machine, the one its node said with the act (`cell`), which
+    /// is that node's word. None for the person, who is no session,
+    /// and for an agent no session was proved for.
+    fn asker_proved(
+        &self,
+        from: Option<&str>,
+        session: Option<&str>,
+        cell: Option<&str>,
+    ) -> Option<String> {
+        if from.is_some() {
+            return cell.map(str::to_owned);
+        }
+        let listed = self.lock().state.sessions();
+        (self.known_address(&listed, session?)).map(str::to_owned)
     }
 
     /// Asks the machine `act` names to run it, through the link
