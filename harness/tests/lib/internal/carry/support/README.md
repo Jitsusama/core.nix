@@ -63,6 +63,9 @@ committed and files never added, all through real git.
 - `placed.ts`: a hypha's own tree cut in a checkout's hidden folder
   of trees and its session's carry away, which names it at a place
   of its own, for the tests of what that machine's settle lets go.
+- `came-back.ts`: such a session landed on a second machine and
+  carried back from it, and its arrival on the cloud room it left,
+  for the tests of what a way back does with the tree left there.
 - `ended.ts`: a machine holding an ended hypha's scratch and one ask
   to shed it, for the tests of what `pi-carry shed` takes of a scratch
   and of a temporary folder apart from it.

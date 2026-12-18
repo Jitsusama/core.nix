@@ -172,6 +172,10 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `reader_asked.rs`: what is asked of a worker given a quest only
+  to read: its own journal of a day, the one file of the record
+  taken from it, and its copy of a file this end is about to say
+  its own over, which is kept here and never taken.
 - `removed.rs`: a file of a record that a worker given its quest to
   write removes: taken away here, kept first, where a session of the
   quest lives on that worker, only workers ever changed the file and
@@ -194,6 +198,15 @@ in its own `tests`, under `tests/`, and:
   the worker's and is counted as none of a worker that only reads.
   A worker that only reads and names an earlier copy of this end's
   after its link began again is said this end's copy over that.
+  One that names a count of this end's own above the one held
+  here, under another hash, names a copy this end lost count of:
+  this end's is counted past that count and said over it, and the
+  log says the worker's copy gave way. Where the worker's version
+  names a change of its own, its copy is asked for and written
+  through to mycelium's folder of what was before anything is
+  counted or said, and the log says where it is kept; one that
+  can't be kept has nothing counted. One that names a count of a
+  third machine above this end's is left out.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where another
   account keeps the machine's scratches, by that account, asked
