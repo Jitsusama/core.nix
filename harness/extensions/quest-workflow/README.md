@@ -1046,7 +1046,11 @@ while it waits its turn leaves without running.
   stands there. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
-  disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
+  disk guard, or a carry from this machine is still owed a settle
+  (`harness/lib/internal/carry/left-unsettled.ts`), whose done file
+  lies in it, or a record of one there can't be read: the seal then leaves it, and the answer says
+  whose trees stand and who asks their settle. Only the seal's hand is held: the machine's node and
+  its disk guard still take an ended hypha's scratch by their own rules; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
   would, so `~` is the home directory and a `cd` counts.
 - A retired hypha's drafts: a retire closes each draft the
   hypha's own record names that the account signed in to its host
