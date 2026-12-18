@@ -30,10 +30,9 @@ import {
 	commit,
 	folder,
 	lies,
-	removeAll,
 } from "../../../lib/internal/carry/support/machines.ts";
 import {
-	asideIn,
+	asides,
 	keepOf,
 	NAME,
 	NOTE,
@@ -41,12 +40,9 @@ import {
 } from "../../../lib/internal/room/support/aside.ts";
 import { writeHypha } from "../support/listed-hypha.ts";
 
-const made: string[] = [];
+const { made, aside } = asides();
 beforeEach(() => clearDiscoveryCache());
-afterEach(() => {
-	clearDiscoveryCache();
-	removeAll(made);
-});
+afterEach(() => clearDiscoveryCache());
 
 const HYPHA = "QEST-20261101-ABC123";
 const ASKER = "01a25d87-c885-7bb6-b577-9c3e92a86aed";
@@ -57,21 +53,19 @@ const ASKER = "01a25d87-c885-7bb6-b577-9c3e92a86aed";
  * that once asked it back, and the hypha the folder was named for.
  */
 async function roomKept() {
-	const aside = await asideIn(made);
-	const head = await commit(aside.clone, "work.txt", "only here\n");
+	const set = await aside();
+	const head = await commit(set.clone, "work.txt", "only here\n");
 	const trees = join(folder(made, "room"), "trees");
 	const work = join(trees, ".pi-work");
 	const places = [join(work, ".lanes-aside"), join(work, ".lanes-ended")];
 	const kept = join(work, ".lanes-kept");
 	for (const place of places) mkdirSync(place, { recursive: true });
-	const keep = keepOf(
-		await workKept({ ...aside.asking, kept }, aside.at, NOTE),
-	);
+	const keep = keepOf(await workKept({ ...set.asking, kept }, set.at, NOTE));
 	writeFileSync(
 		join(keep.at, WENT_NOTE),
-		`${JSON.stringify({ folder: aside.at, went: new Date(NOW).toISOString() })}\n`,
+		`${JSON.stringify({ folder: set.at, went: new Date(NOW).toISOString() })}\n`,
 	);
-	rmSync(aside.at, { recursive: true });
+	rmSync(set.at, { recursive: true });
 	const quests = folder(made, "quests");
 	writeHypha(quests, HYPHA, [], []);
 	const state = folder(made, "state");

@@ -20,7 +20,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { WENT_NOTE } from "../../../../lib/internal/room/lane-aside.ts";
 import { KEPT_FOR_MS } from "../../../../lib/internal/room/lane-aside-keep.ts";
 import {
@@ -35,26 +35,23 @@ import {
 	KEEP_NOTE,
 	workKept,
 } from "../../../../lib/internal/room/lane-aside-work.ts";
-import { commit, folder, lies, removeAll } from "../carry/support/machines.ts";
-import { asideIn, keepOf, NAME, NOTE, NOW } from "./support/aside.ts";
+import { commit, folder, lies } from "../carry/support/machines.ts";
+import { asides, keepOf, NAME, NOTE, NOW } from "./support/aside.ts";
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
+const { made, aside } = asides();
 
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /** A folder set aside whose one repository holds a commit no remote has, kept at NOW, and its hypha's record. */
 async function keptAside() {
-	const aside = await asideIn(made);
-	const head = await commit(aside.clone, "work.txt", "only here\n");
+	const set = await aside();
+	const head = await commit(set.clone, "work.txt", "only here\n");
 	const record = join(folder(made, "quests"), "QEST-20261205-ABC123");
 	mkdirSync(record);
 	writeFileSync(join(record, "README.md"), "# A hypha\n");
-	const keep = keepOf(
-		await workKept(aside.asking, aside.at, { ...NOTE, record }),
-	);
-	return { ...aside, head, record, keep, place: dirname(aside.at) };
+	const keep = keepOf(await workKept(set.asking, set.at, { ...NOTE, record }));
+	return { ...set, head, record, keep, place: dirname(set.at) };
 }
 type Kept = Awaited<ReturnType<typeof keptAside>>;
 
