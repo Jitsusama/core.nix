@@ -1737,14 +1737,22 @@ make_machine() {
 # create's refusal, as it is after gcloud's own. A wait the API
 # refuses with time left is gcloud's too.
 asks_create() {
-  local name=$1 zone=$2 id body left op ended=0 why now
+  local name=$1 zone=$2 id left op ended=0 why now took=no
   shift 2
   if api_open; then
     left=$(wait_left 30)
-    if ! body=$(api_body "${name}" "${zone}" "$@"); then
+    # The body is curl's by a file in the place's folder, not a word
+    # of its command, which a startup script would be too large for.
+    if ! api_body "${name}" "${zone}" "$@" >"${dir}/body"; then
+      took=unmade
+    elif api_posts "${zone}" "instances?prettyPrint=false" "the create of ${name}" --max-time "${left}" \
+      --data-binary "@${dir}/body" 2>/dev/null; then
+      took=yes
+    fi
+    rm -f "${dir}/body"
+    if [[ "${took}" = unmade ]]; then
       why="its words aren't all ones the API's create is made of"
-    elif ! api_posts "${zone}" "instances?prettyPrint=false" "the create of ${name}" --max-time "${left}" \
-      --data "${body}" 2>/dev/null; then
+    elif [[ "${took}" = no ]]; then
       why=${api_left}
       [[ "${why}" != "the cloud's API answered 000 to "* ]] || {
         make_says "${name}" "${by}" "${as}" "make asks after its create by gcloud, ${why}"

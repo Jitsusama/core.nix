@@ -225,11 +225,14 @@ let
       ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
       ${lib.getExe (provider script)}
   '';
-  # The check's commands for a make's reads by Compute Engine's API,
+  # The check's commands for a make by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
   # token program and told to clone its data disks, `spot`'s own, one
   # with the token program that isn't told to clone, and one told to
-  # that gives a clone two seconds.
+  # that gives a clone two seconds. The first names a startup script
+  # of 206,250 bytes, as home's is larger than the 131,072 one word of
+  # a command may be, so a create's body that went to curl as a word
+  # would make no VM by the API there.
   makes = script: ''
     ${lib.getExe pkgs.bash} ${./a-make-reads-the-cloud-by-its-api.sh} \
       ${
@@ -237,6 +240,9 @@ let
           providerOn false {
             apiToken = standInApiToken;
             dataClones = true;
+            roomBar = pkgs.writeText "room-bar-large-stand-in.sh" (
+              lib.concatStrings (lib.genList (_: "# A stand-in for the rooms' bar.\n") 6250)
+            );
           } script
         )
       } \
@@ -638,11 +644,11 @@ onLinux {
         touch $out
       '';
 
-  # A provider built with that token program reads what a make asks of
-  # the cloud around its create by the API: the image, the data
-  # snapshot and, at the most, the list it counts by in one curl before
-  # the create, and the disks it made in one after, gcloud asked for
-  # the create alone; each guard holds on what the API said, what the
+  # A provider built with that token program asks what a make asks of
+  # the cloud by the API: the image, the data snapshot and, at the
+  # most, the list it counts by in one curl before the create, the
+  # create by one POST and one wait on its insert, and the disks it
+  # made in one curl after; each guard holds on what the API said, what the
   # API doesn't answer for is gcloud's with a line in `stops` saying
   # why, and how long the make took is written there. Told to clone,
   # it gives the machine its data disk by a clone of the one disk its

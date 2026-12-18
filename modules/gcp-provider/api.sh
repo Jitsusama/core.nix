@@ -1,8 +1,7 @@
 # shellcheck shell=bash # package.nix reads it into provider.sh, before its dispatch.
 # gcp-provider's road to Compute Engine's API over HTTPS, which a start
-# and a stop take in place of gcloud, and a make for what it reads
-# around its create, where package.nix names a program that says the
-# agents' account's token.
+# a stop and a make take in place of gcloud, where package.nix names
+# a program that says the agents' account's token.
 #
 # Each call of gcloud is a Python process that mints a token of its own,
 # three to four seconds before the cloud hears anything. A start made
@@ -38,8 +37,19 @@
 # each 2.4 to 2.5 s at home on 18 December where the API answered the
 # same reads in 0.26 to 0.32 s. So a make reads them by this road too:
 # the image, the snapshot and the list in one curl before it takes
-# make's lock, and the two disks in one after its create. The create
-# itself is gcloud's still.
+# make's lock, and the two disks in one after its create.
+#
+# The create was gcloud's too until 18 December: one more Python
+# process before the cloud heard it, then another every five seconds
+# asking after the insert, since gcloud holds no wait on one, 68.7
+# and 110.4 CPU s a make at home (GEC99M d760df82). So a make asks
+# its create by one POST and waits on the insert by the cloud's own
+# held wait (provider.sh's asks_create). Its body is made of the
+# words gcloud's create is given, by create-body.jq, which is held
+# to the bodies gcloud itself wrote for those words
+# (a-create-by-the-api-asks-what-gcloud-asks.sh), so a word it holds
+# no translation of is never left out of a VM: such a create is
+# gcloud's.
 #
 # Most of a make was none of those: the cloud fills the data disk of
 # the kept snapshot before the VM boots, and a 200 GB one took it
@@ -66,6 +76,11 @@
 # and then ended with an error is its refusal here, and isn't asked
 # again. Where package.nix names no token program there is no such
 # road, and nothing is said of it.
+#
+# Long because package.nix reads it into provider.sh as one file, and
+# each of its asks, reads and waits judges the one set of answers the
+# asks before it kept (api_said, api_op), which shellcheck reads in
+# this file alone: split, each half would name what the other sets.
 
 # What provider.sh, which holds this, sets above it, each asked for
 # here, so shellcheck takes any other name left unset for a mistake.
@@ -674,9 +689,14 @@ api_says() {
 # $2, made of the words gcloud's `instances create` would be given
 # for it, those after $2, by the program package.nix names
 # (create-body.jq), which says how each is translated. A file a
-# --metadata-from-file word names is read whole, as gcloud reads it.
-# Fails, saying nothing, at a word that program holds no translation
-# of and at a file that can't be read: the create is then gcloud's.
+# --metadata-from-file word names is read whole, as gcloud reads it,
+# and given to that program on its input, never as a word of its
+# command: a startup script is larger than the one word a command
+# may be given (home's is 133,768 bytes against 131,072), and the
+# body is as large, so it is said on the output for its caller to
+# keep in a file. Fails, saying nothing, at a word that program
+# holds no translation of and at a file that can't be read: the
+# create is then gcloud's.
 api_body() {
   local name=$1 zone=$2 word pair files='' pairs=()
   shift 2
@@ -688,9 +708,8 @@ api_body() {
       files+=$'\n'
     done
   done
-  files=$(jq -cs . <<<"${files}") || return 1
   jq -nce --arg name "${name}" --arg zone "${zone}" --arg project "${project}" --arg api "${api}" \
-    --argjson files "${files}" --from-file "${api_body_by}" --args -- "$@" 2>/dev/null
+    --slurpfile files /dev/stdin --from-file "${api_body_by}" --args -- "$@" 2>/dev/null <<<"${files}"
 }
 
 # Asks the cloud's API, by a POST to $2 under the zone $1, for what $3

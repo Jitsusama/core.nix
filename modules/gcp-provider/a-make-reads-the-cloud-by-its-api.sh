@@ -2,9 +2,10 @@
 # shellcheck disable=SC2310,SC2312 # each is a test: a command that fails gives what fails its comparison.
 # The check a-make-reads-the-cloud-by-its-api: a gcp-provider built
 # with a program that says the agents' account's token reads what a
-# make asks of the cloud around its create by Compute Engine's API,
-# through stand-in-curl.sh and stand-in-api-token.sh, and asks gcloud
-# for the create alone; stand-in-gcloud.sh is the cloud behind both.
+# make asks of the cloud by Compute Engine's API, its create and
+# the wait on it too, through stand-in-curl.sh and
+# stand-in-api-token.sh, and asks gcloud for nothing the API
+# answers; stand-in-gcloud.sh is the cloud behind both.
 #
 # Long because each make here is judged against the cloud the makes
 # before it left, the disks kept filled, the places made and the
@@ -12,8 +13,19 @@
 # with the same helpers.
 #
 # - A make asks for one token and reads the image it boots by one GET
-#   before its create, and the boot disk it made by one after: gcloud
-#   is asked for the create and nothing else. With a data snapshot
+#   before its create, and the boot disk it made by one after. The
+#   create is one POST of the body its words translate to, given
+#   thirty seconds at the most and holding a startup script larger
+#   than one word of a command whole, and one wait the cloud holds until
+#   the insert ends; the insert is written in the place's folder and
+#   the VM's id is the one it says. An insert the cloud ends with an
+#   error is its refusal, in the cloud's words, a zone out of stock
+#   among them. A create the API refuses is asked of gcloud; one it
+#   answers nothing to may have been taken, so gcloud is asked after
+#   the VM first, which is the make's where its insert ends done and
+#   the create's refusal where it ends with an error, and for the
+#   create where there is none; a wait the API refuses is waited out
+#   by gcloud: a line in `stops` says each. With a data snapshot
 #   kept, the snapshot rides the image's curl and the data disk the
 #   boot disk's. How long the make took to ask its create, and to end,
 #   is written in `stops`.
@@ -217,6 +229,10 @@ grep -qxE 'POST instances ([1-9]|[12][0-9]|30)' "${ASKED}.within" ||
   fail "its create's ask was given for its answer: $(<"${ASKED}.within")"
 grep -qxE 'POST operations/operation-insert-[0-9]+/wait ([1-9]|[1-9][0-9]|1[0-2][0-9]|130)' "${ASKED}.within" ||
   fail "its wait on its create was given: $(<"${ASKED}.within")"
+# Its startup script, larger than one word of a command may be, is
+# in the body whole.
+[[ "$(jq -r '.[] | select(.key == "startup-script") | .value | length' "${CLOUD}-beside/${place}.metadata")" = 206250 ]] ||
+  fail "its create's body didn't hold its startup script of 206,250 bytes whole"
 # The VM's id is the one the cloud's insert said it made.
 [[ "$(<"${places}/${place}/id")" = "$(jq -r .targetId "${CLOUD}-beside/operations"/operation-insert-*)" ]] ||
   fail "its make kept $(<"${places}/${place}/id") for its VM's id, not the one its insert said"
@@ -663,7 +679,7 @@ taken() {
 taken 0
 filled_for "a make here took ${zone}'s filled disk inside the last 40 s"
 landed "${left}" "${zone}" "${fills}" || fail "its make with every zone taken left the first zone"
-! grep -q '^curl	POST	' "${ASKED}" || fail "its make with every zone taken asked for a clone"
+! grep -q '^curl	POST	.*/disks[?]' "${ASKED}" || fail "its make with every zone taken asked for a clone"
 # A turn forty seconds old is none, nor is one of a second yet to
 # come, as a clock set back leaves: the first zone is cloned in.
 for each in -41 1000; do

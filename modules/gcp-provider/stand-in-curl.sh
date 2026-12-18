@@ -18,7 +18,8 @@
 # connect and on each answer, its URLs asked at once, each with a file
 # of its own for its body, in a folder beside the places, which URL it was and its status written
 # after each on a line of its own that ends ` answered`, and for a
-# POST the JSON content type and a body. As Compute Engine's API does, it says an
+# POST the JSON content type and a body, in its words or, with
+# `--data-binary @FILE`, in a file in a place's folder. As Compute Engine's API does, it says an
 # error's body on many lines though asked for one, and every body so
 # while $API_PRETTY is set. Any other word is refused, as is a header
 # in its words, where a token would be read by any process: the token
@@ -78,6 +79,15 @@
 #   with the cloud's refusal as its error where it refused; a start
 #   whose answer is lost ($START_ANSWER_LOST) starts the VM and answers
 #   nothing, ending 28 as a curl cut off does.
+# - `POST instances` creates a VM of its body, which it reads back
+#   into the words gcloud's create takes and asks the stand-in cloud
+#   with, so each fault a check plants in a create is the API's too:
+#   a body gcloud wouldn't send, a field more or less, is refused
+#   with 400. It answers with an insert that names the VM's id, or
+#   one that ends with the cloud's refusal as its error, the code a
+#   zone out of stock says where that is why; in a zone $TAKEN
+#   names the VM is made and the ask answered nothing. The metadata
+#   asked is kept beside the cloud, in `NAME.metadata`.
 # - `POST instances/NAME/setLabels` lays the labels its body holds that
 #   the VM lacks or holds with another value, where the body names
 #   each the VM has and their fingerprint as last read; else 412, or
@@ -144,6 +154,15 @@ while (($#)); do
     ;;
   --data)
     data=${2:-}
+    with_data=yes
+    shift 2
+    ;;
+  --data-binary)
+    # A body too large for a word, read whole from a file in a
+    # place's folder, as curl reads one named after an `@`.
+    [[ "${2:-}" = @*/places/*/body ]] ||
+      refuse "asked with the body ${2:-nothing}, not a file in a place's folder"
+    data=$(<"${2#@}")
     with_data=yes
     shift 2
     ;;
