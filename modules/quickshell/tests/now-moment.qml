@@ -304,6 +304,18 @@ ShellRoot {
         function windowedOf(session) {
             return !!session?.window;
         }
+
+        // His answers that reached nobody, as Agents' answersUngiven lists the
+        // daemon's records of them, which a case sets; each ask to clear some kept
+        // as its keys were sent, and answered as the case says the daemon does,
+        // null for a daemon that isn't there (Agents' clearUngiven).
+        property var answersUngiven: []
+        property var ungivenAsked: []
+        property var ungivenReply: ({ read: 1 })
+        function clearUngiven(keys, then) {
+            ungivenAsked = ungivenAsked.concat([keys]);
+            then(ungivenReply);
+        }
     }
 
     // The launcher's placing of an answered thing, as Launcher.qml's
@@ -6935,6 +6947,7 @@ ShellRoot {
         clearedSessionStaysOut(forYou, lookAt);
         putOffSessionIsSeen();
         standingSessionShows(forYou);
+        answerThatReachedNobodyIsRead(toDo);
         changedThingsShowAgain(toDo, lookAt);
         trayLightsForWhatNeedsHim(toDo, lookAt);
         forYouIsFourMenus(toDo, lookAt);
@@ -9615,6 +9628,221 @@ ShellRoot {
     // a look whose deadline comes within the day, his to read today with
     // nobody stuck (VV0WMB, 2026-12-15), and it lights as a to-do comes,
     // and for the sessions to reopen before Agents has made its row.
+    // An answer of his that was let go with no ask left to bear it is a row to
+    // read under To Read, made of the agents daemon's record alone (kind
+    // `answer-ungiven`, stood in here as ruled on 2026-12-17): whose it was, what
+    // was asked, what he answered, or when where his answer is held no more, and
+    // why it reached nobody. It asks nothing of him: the tray, every count, home's
+    // row and the letter pile stand as they did, and his to-do beside it still
+    // leads. His own Return clears it by the daemon's ask and the row goes at
+    // once; where the daemon read fewer than sent, refused or wasn't there, the
+    // row stays and the foot says so, and a walk from outside is refused in
+    // words. Go To is offered only while its session still has a window or is
+    // parked. The shell counts each it showed and each he cleared, and none of
+    // what it says outside the row and its drawer holds a word of his answer. One
+    // the daemon marks as sent may have arrived: its row, its drawer's eyebrow and
+    // the heading over its why say that, and nowhere that it reached nobody.
+    function answerThatReachedNobodyIsRead(toDo) {
+        // A moment of another year, which reads the same whenever this runs.
+        const at = Date.parse("2025-11-13T19:12:00.000Z");
+        const clock = when => now.forYouSaid(Date.now()).clock(when);
+        const said = Words.of("on:waiting:ungiven").said;
+        const ask = (address, title) => ({ key: `want:agents:${address}`, kind: "want",
+            address: address, title: title, asked: "Which way?", said: "Which way?",
+            whole: "Which way?\n\nNorth is shorter.", wants: "question",
+            since: "2025-11-13T19:00:00.000Z", unheard: true });
+        const record = (address, title, fields) => Object.assign({ kind: "answer-ungiven",
+            key: `answer-ungiven:agents:${address}:question@2025-11-13T19:00:00.000Z:${at}`,
+            address: address, ask: ask(address, title), answeredAt: at,
+            answerRefused: "its session ended before it asked again",
+            letGoAt: at + 60000 }, fields);
+        // His own words, which only the row and its drawer may say: the check reads
+        // the shell's whole log for them after.
+        const own = "zephyr quill take the northern road past the mill and then the second left";
+        const chosen = record("GONEB", "Session Ended", { answerLabel: "North" });
+        const worded = record("GONEC", "", { answerWords: own });
+        const unheld = record("GONED", "Session Moved", {});
+        const keyOf = one => `on:ungiven:${one.key}`;
+        const toRead = () => laid().find(row => row.key === "on:waitingOnYou:kind:read")
+            ?.verbs() ?? [];
+        const rowOf = one => toRead().find(row => row.key === keyOf(one)) ?? null;
+        // The tray's number, whether it's lit and wants the margin, how many For You
+        // holds, how many need him and wait on his answer, its row's side, home's
+        // row, what needs him now and the letters of the pile.
+        const stands = () => [inTray.value, inTray.active, inTray.wants, ForYouHolds.count,
+            ForYouHolds.needs, ForYouHolds.asks, now.waiting.side, now.homeSays(),
+            now.forYouBands.all.map(item => item.is),
+            now.letters.things().map(thing => thing.is)];
+        WaitingOnYou.now = [toDo("Sign In")];
+        Sessions.wanting = [];
+        Sessions.running = [];
+        Sessions.parked = [];
+        const before = stands();
+        const shownBefore = now.ungivenCount.now.shown;
+        agents.answersUngiven = [chosen, worded, unheld];
+        const row = rowOf(chosen);
+        // It wears the mark of what is only to read, muted: never an ask's, which
+        // on a row says it wants him (Y2YBTS's ruling, 2026-12-17).
+        expect("an answer that reached nobody is a row under To Read: whose, what was asked,"
+            + " what he answered and that it reached nobody, in the mark of what is to read",
+            row !== null && row.name === "Session Ended" && row.note === "Which way?"
+                && row.side === "you answered North \u00b7 it reached nobody"
+                && row.forYou.kind === "read" && row.hue === "muted" && toRead().length === 3
+                && row.glyph === Words.glyph("for-you:kind:read")
+                && row.glyph !== Words.glyph("for-you:menu:needs"),
+            JSON.stringify([row?.name, row?.note, row?.side, row?.forYou, toRead().length,
+                row?.glyph, Words.glyph("for-you:kind:read")]));
+        expect("it rings nothing and counts nowhere: the tray, the counts, home's row, what"
+            + " needs him and the letters stand as they did, his to-do leading still",
+            JSON.stringify(stands()) === JSON.stringify(before) && before[8].length === 1,
+            JSON.stringify([before, stands()]));
+        const facts = one => (rowOf(one)?.drawer().facts ?? [])
+            .map(fact => [fact.label, fact.value]);
+        const drawer = row.drawer();
+        expect("its drawer says whose it was, the ask whole, his answer, when, why and when"
+            + " it was let go",
+            drawer.eyebrow === "from Session Ended \u00b7 an answer that reached nobody"
+                && drawer.title === "Which way?"
+                && drawer.body === "Which way?\n\nNorth is shorter."
+                && JSON.stringify(facts(chosen)) === JSON.stringify([["Your Answer", "North"],
+                    ["Answered", clock(at)],
+                    ["Why It Reached Nobody", "its session ended before it asked again"],
+                    ["Let Go", clock(at + 60000)]]),
+            JSON.stringify([drawer.eyebrow, drawer.title, drawer.body, facts(chosen)]));
+        const wordedRow = rowOf(worded);
+        expect("one whose ask has no title is named by its address, his own words cut short"
+            + " at its side and whole in its drawer",
+            wordedRow?.name === "GONEC"
+                && wordedRow.side === "you answered zephyr quill take the northern road past"
+                    + " the mill and then\u2026 \u00b7 it reached nobody"
+                && JSON.stringify(facts(worded)[0]) === JSON.stringify(["Your Answer", own]),
+            JSON.stringify([wordedRow?.name, wordedRow?.side, facts(worded)[0]]));
+        expect("one whose answer the daemon holds no more says when he gave it, and why",
+            rowOf(unheld)?.side === `you answered ${clock(at)} \u00b7 it reached nobody`
+                && JSON.stringify(facts(unheld).slice(0, 3)) === JSON.stringify([
+                    ["Your Answer", `given ${clock(at)} \u00b7 its words are held no more`],
+                    ["Answered", clock(at)],
+                    ["Why It Reached Nobody", "its session ended before it asked again"]]),
+            JSON.stringify([rowOf(unheld)?.side, facts(unheld)]));
+        expect("asked again as its record reads the same, its row is the one kept",
+            rowOf(chosen) === row, rowOf(chosen)?.key);
+        const actsOf = one => rowOf(one).verbs().map(act => act.key);
+        const clears = one => `verb:on:waiting:ungiven:clear:${keyOf(one)}`;
+        expect("with its session gone it offers Clear It alone, Return's own act",
+            JSON.stringify(actsOf(chosen)) === JSON.stringify([clears(chosen)])
+                && row.verbs()[0].name === "Clear It" && row.verb === "clear"
+                && row.stays === true && row.refusesWalks === true,
+            JSON.stringify([actsOf(chosen), row.verbs()[0].name, row.verb]));
+        // Its session still here with a window, Go To opens it; parked, Go To wakes
+        // it; here with no window and not parked, there is nothing to open.
+        const windowed = { address: "GONEB", title: "Session Ended", window: { id: 7 },
+            presence: { session: "s-b", addresses: ["GONEB"] } };
+        Sessions.running = [windowed];
+        const goes = `verb:on:waiting:go:${keyOf(chosen)}`;
+        const going = rowOf(chosen).verbs()[1];
+        going?.run();
+        expect("while its session runs with a window, Go To stands after Clear It and goes there",
+            JSON.stringify(actsOf(chosen)) === JSON.stringify([clears(chosen), goes])
+                && going.side === "Session Ended" && Sessions.wentTo === windowed,
+            JSON.stringify([actsOf(chosen), going?.side, Sessions.wentTo?.address]));
+        Sessions.running = [Object.assign({}, windowed, { window: null })];
+        const windowless = actsOf(chosen);
+        Sessions.running = [];
+        Sessions.parked = [Object.assign({}, windowed, { window: null })];
+        rowOf(chosen).verbs()[1]?.run();
+        expect("one with no window offers none, and one parked is woken to go to",
+            JSON.stringify(windowless) === JSON.stringify([clears(chosen)])
+                && JSON.stringify(actsOf(chosen)) === JSON.stringify([clears(chosen), goes])
+                && Sessions.woke === Sessions.parked[0],
+            JSON.stringify([windowless, actsOf(chosen), Sessions.woke?.address]));
+        Sessions.parked = [];
+        Sessions.wentTo = null;
+        Sessions.woke = null;
+        // A walk from outside clears nothing and is told why in words a session reads.
+        const foot = [theLauncher.said, theLauncher.saidLoose];
+        theLauncher.walking = true;
+        theLauncher.walkTold = [];
+        rowOf(worded).run();
+        const walked = theLauncher.walkTold;
+        theLauncher.walking = false;
+        theLauncher.walkTold = null;
+        expect("a walk's Return on it asks the daemon nothing and is told why, with no word"
+            + " of his answer",
+            agents.ungivenAsked.length === 0 && JSON.stringify(walked)
+                === JSON.stringify([said.outside]) && said.outside.startsWith("the launcher"
+                + " clears an answer that reached nobody only at the person's own Return")
+                && rowOf(worded) !== null,
+            JSON.stringify([agents.ungivenAsked, walked]));
+        // His Return where the daemon read fewer than sent, refused, or wasn't there:
+        // the row stays, and the foot says so, the machine first and ending on a way.
+        const told = reply => {
+            theLauncher.said = [];
+            agents.ungivenReply = reply;
+            rowOf(worded)?.run();
+            return [theLauncher.said[0]?.[0] ?? "",
+                theLauncher.said.length > 0 && theLauncher.saidLoose, rowOf(worded) !== null];
+        };
+        const fewer = told({ read: 0 });
+        const refused = told({ error: { code: "not-kept", message: "no such answer is kept" } });
+        const unasked = told(null);
+        expect("read fewer than sent, refused or with no daemon there, its row stays and the"
+            + " foot says so",
+            JSON.stringify([fewer, refused, unasked]) === JSON.stringify([
+                ["the agents daemon didn't clear it, so its row stays \u00b7 press Return to"
+                    + " try again", true, true],
+                ["the agents daemon refused to clear it: no such answer is kept \u00b7 its row"
+                    + " stays", true, true],
+                ["the agents daemon isn't answering, so it wasn't cleared \u00b7 press Return"
+                    + " once it is", true, true]])
+                && now.ungivenCount.now.cleared === 0,
+            JSON.stringify([fewer, refused, unasked, now.ungivenCount.now.cleared]));
+        expect("each asked the daemon to clear that row's key alone, whole",
+            JSON.stringify(agents.ungivenAsked) === JSON.stringify([[worded.key], [worded.key],
+                [worded.key]]), JSON.stringify(agents.ungivenAsked));
+        // Cleared, its row goes at once, before the daemon's watch lets its record
+        // go, the others stay, and nothing is said on the foot.
+        agents.ungivenAsked = [];
+        const cleared = told({ read: 1 });
+        expect("his Return clears it by the daemon's read ask: its row goes at once, the"
+            + " others stay, and the foot says nothing",
+            JSON.stringify(cleared) === JSON.stringify(["", false, false])
+                && JSON.stringify(agents.ungivenAsked) === JSON.stringify([[worded.key]])
+                && toRead().length === 2 && rowOf(chosen) !== null && rowOf(unheld) !== null
+                && agents.answersUngiven.length === 3,
+            JSON.stringify([cleared, agents.ungivenAsked, toRead().map(one => one.key)]));
+        expect("the shell counts each it showed as a row once and each he cleared",
+            now.ungivenCount.now.shown === shownBefore + 3 && now.ungivenCount.now.cleared === 1,
+            JSON.stringify([now.ungivenCount.now.shown - shownBefore,
+                now.ungivenCount.now.cleared]));
+        expect("through all of it nothing rang and nothing was counted",
+            JSON.stringify(stands()) === JSON.stringify(before),
+            JSON.stringify([before, stands()]));
+        // The daemon serving them no more, To Read holds none.
+        agents.answersUngiven = [];
+        expect("served no more, they are listed no more", toRead().length === 0,
+            JSON.stringify(toRead().map(one => one.key)));
+        // The daemon's mark, never its why's sentence, says one may have gone: this
+        // one's why is the other records' own.
+        const sent = record("GONEE", "Session Sent", { answerLabel: "North",
+            answerRefusedBy: "sent" });
+        agents.answersUngiven = [sent];
+        const sentSays = [rowOf(sent)?.side, rowOf(sent)?.drawer().eyebrow, facts(sent)[2]];
+        expect("one marked as sent says it may not have arrived, on its row and in its drawer,"
+            + " and nowhere that it reached nobody",
+            JSON.stringify(sentSays) === JSON.stringify([
+                "you answered North \u00b7 it may not have arrived",
+                "from Session Sent \u00b7 an answer that may not have arrived",
+                ["Why It May Not Have Arrived", "its session ended before it asked again"]])
+                && JSON.stringify(stands()) === JSON.stringify(before),
+            JSON.stringify(sentSays));
+        agents.answersUngiven = [];
+        theLauncher.said = foot[0];
+        theLauncher.saidLoose = foot[1];
+        agents.ungivenReply = { read: 1 };
+        agents.ungivenAsked = [];
+        WaitingOnYou.now = [];
+    }
+
     function trayLightsForWhatNeedsHim(toDo, lookAt) {
         const given = (kind, name, hours) => ({ row: { key: `agent:${kind}:${name}`, name: name,
             forYou: { kind: kind, source: "sessions" } }, thing: { kind: kind, since: Date.now(),
