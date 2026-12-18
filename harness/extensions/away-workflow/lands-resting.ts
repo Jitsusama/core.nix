@@ -4,7 +4,7 @@
  *
  * A node starts a session it carried with a line on pi's command
  * line, the launcher opens one again with the same words, and the
- * carry's own program tells it of its arrival by a steer. Pi reads
+ * carry's own program tells it of its carry by steers. Pi reads
  * each as it reads a typed line, so each began a run. A session that
  * rested on an ask had nothing to carry on with: on 18 December 2026
  * one carried with a `Needs you:` line standing answered three times
@@ -19,9 +19,9 @@
  * and so does any line that is no arrival's: a person's, a peer's, a
  * job's result.
  *
- * Where a run begins all the same, since one was under way as the
- * line came or something else starts one, the first run to end after
- * the arrival is the landing's. Where it ends on the ask that stands,
+ * Where a run begins all the same, the landing's run is the one
+ * under way as the line came, or the first begun within a minute of
+ * it, as a peer's question that waited begins one. Where it ends on the ask that stands,
  * the ask stands as it stood: nothing is sent back over it while the
  * person is away, and the log says the ask was said again at a
  * landing ({@link SAID_AGAIN_ENTRY}), which the ask sensor counts.
@@ -49,35 +49,52 @@ export const LANDED_RESTING_MESSAGE = "away-landed-resting";
 /** How the node's line for a session it carried gives its reason. */
 const NODE_CARRIED = `${PI_CARRY} carried this session here from `;
 
-/** How the launcher's line for a session it opened again gives its reason. */
+/**
+ * How the launcher opens what it says to a session it opened again:
+ * as the reason of the line it starts one with, and as the words of
+ * the steer it lays for one that already runs.
+ */
 const LAUNCHER_REOPENED =
-	"the machine restarted, and the launcher reopened this session";
+	"Reopen Them All in the launcher reached this session";
 
-/** How the reason of a steer the carry's program wrote opens. */
-const CARRY_SAID = `said by this machine's ${PI_CARRY}`;
+/** How the reason of a steer this machine laid opens. */
+const MACHINE_SAID = "said by this machine's ";
 
-/** How the carry's program opens what it tells a session of its arrival. */
-const ARRIVALS: readonly string[] = [
-	"This session arrived here",
-	"This session was carried here from ",
-];
+/**
+ * How the reason of a steer the carry's program wrote opens. Each is
+ * a telling of the carry: where the session landed, what came with it
+ * and what stayed, or that it never left.
+ */
+const CARRY_SAID = `${MACHINE_SAID}${PI_CARRY}`;
+
+/**
+ * How long after an arrival a run may begin and still be the
+ * landing's: a peer's question or a job's result that waited on the
+ * session begins its run as the session starts, within seconds. A run
+ * begun later is no landing's, and is judged as any run is.
+ */
+export const LANDING_RUN_BEGINS_MS = 60_000;
 
 /**
  * Whether `text` is a line that says a session landed: the node's for
- * one it carried, the launcher's for one it opened again, or the
- * carry's own telling of the arrival. Each opens with the harness's
+ * one it carried, the launcher's for one it opened again, or what the
+ * carry's own program tells a session. Each opens with the harness's
  * header, so no line a person wrote is one.
  */
 export function isArrivalLine(text: string): boolean {
 	const reason = automatedReasonOf(text);
 	if (reason === undefined) return false;
-	if (reason.startsWith(NODE_CARRIED) || reason === LAUNCHER_REOPENED) {
+	if (
+		reason.startsWith(NODE_CARRIED) ||
+		reason.startsWith(LAUNCHER_REOPENED) ||
+		reason.startsWith(CARRY_SAID)
+	) {
 		return true;
 	}
-	if (!reason.startsWith(CARRY_SAID)) return false;
+	if (!reason.startsWith(MACHINE_SAID)) return false;
 	const opening = text.trimStart();
 	const body = opening.slice(opening.indexOf(".]") + 2).trimStart();
-	return ARRIVALS.some((arrival) => body.startsWith(arrival));
+	return body.startsWith(LAUNCHER_REOPENED);
 }
 
 /** What a session is laid in place of a run: its arrival line, and the ask that stands. */
@@ -115,8 +132,9 @@ export interface LandsResting {
 	/**
 	 * A run settled on `text`, stopped or not: whether it is the
 	 * landing's run ending on the ask that stood, which is then counted
-	 * and stands as it stood. Only the first run to settle after an
-	 * arrival line is the landing's.
+	 * and stands as it stood. The landing's run is the one under way as
+	 * an arrival line came, or the first begun within
+	 * {@link LANDING_RUN_BEGINS_MS} of it.
 	 */
 	saidAgain(text: string, aborted: boolean): boolean;
 }
@@ -131,16 +149,24 @@ export function landsResting(
 	wanting: Kept,
 	seen: (ctx: ExtensionContext) => void,
 ): LandsResting {
-	/** Whether an arrival line came while an ask stood, its run not yet settled. */
-	let landed = false;
+	/** When an arrival line came while an ask stood, until a run answers for it. */
+	let arrived: number | undefined;
+	/** Whether the run under way is the landing's. */
+	let landing = false;
+	pi.on("agent_start", () => {
+		if (arrived === undefined || landing) return;
+		if (Date.now() - arrived <= LANDING_RUN_BEGINS_MS) landing = true;
+		else arrived = undefined;
+	});
 	pi.on("input", (event, ctx) => {
 		if (!isArrivalLine(event.text)) return undefined;
 		seen(ctx);
 		const ask = standingAsk(wanting);
 		if (ask === undefined) return undefined;
-		landed = true;
+		arrived = Date.now();
 		// A run under way takes the line as it takes any, and is the landing's.
-		if (!rests(ctx)) return undefined;
+		landing = !rests(ctx);
+		if (landing) return undefined;
 		pi.sendMessage(
 			{
 				customType: LANDED_RESTING_MESSAGE,
@@ -153,8 +179,9 @@ export function landsResting(
 	});
 	return {
 		saidAgain(text, aborted) {
-			if (!landed) return false;
-			landed = false;
+			if (!landing) return false;
+			landing = false;
+			arrived = undefined;
 			const stood = standingAsk(wanting);
 			if (aborted || stood === undefined) return false;
 			const asked = saidAgainIn(wanting, stood, text);

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import awayWorkflow from "../../../../extensions/away-workflow/index.ts";
 import {
 	LANDED_RESTING_MESSAGE,
+	LANDING_RUN_BEGINS_MS,
 	SAID_AGAIN_ENTRY,
 } from "../../../../extensions/away-workflow/lands-resting.ts";
 import { machineAwayPath } from "../../../../lib/internal/away/machine.ts";
@@ -49,11 +50,24 @@ const CARRIED =
 	"[Automated message, no human input: pi-carry carried this session " +
 	"here from kestrel.] Carry on from where you left off: " +
 	"your plan's next open item.";
-/** What the launcher starts a session with that it opened again. */
+/** What the launcher says to a session it opened again (`Sessions.qml`). */
+const REOPENING =
+	"Reopen Them All in the launcher reached this session, one it listed " +
+	"to bring back, which says nothing of when or why it was listed";
+/** What the launcher starts such a session with. */
 const REOPENED =
-	"[Automated message, no human input: the machine restarted, and the " +
-	"launcher reopened this session.] Carry on from where you left off: " +
-	"your plan's next open item.";
+	`[Automated message, no human input: ${REOPENING}.] Carry on from ` +
+	"where you left off: your plan's next open item.";
+/** The same laid as a steer for one that already runs, as a steer reads. */
+const REOPENED_STEER =
+	"[Automated message, no human input: said by this machine's mycelium " +
+	`node, not the person's steer.]\n\n${REOPENING}. Carry on from where ` +
+	"you left off: your plan's next open item.";
+/** Another telling of the carry's program, of trees that stayed behind. */
+const TREES_LEFT =
+	"[Automated message, no human input: said by this machine's pi-carry, " +
+	"not the person's steer.]\n\nThis session arrived on this machine " +
+	"without some of the local branches 2 trees held on kestrel.";
 /** What the carry's own program tells a session of its arrival, as a steer reads. */
 const ARRIVED =
 	"[Automated message, no human input: said by this machine's pi-carry, " +
@@ -273,10 +287,22 @@ describe("a session carried while it rests on an ask to its person", () => {
 		]);
 	});
 
-	it("begins no run on the words the launcher opens it again with", async () => {
+	it.each([
+		["starts it with", REOPENED, "interactive"],
+		["steers it with as it runs", REOPENED_STEER, "extension"],
+	])(
+		"begins no run on the words the launcher %s",
+		async (_how, line, source) => {
+			await lands([QUESTION]);
+
+			expect(await session.reads(line, source)).toBe("no run");
+		},
+	);
+
+	it("begins no run on any other telling of the carry's program", async () => {
 		await lands([QUESTION]);
 
-		expect(await session.reads(REOPENED)).toBe("no run");
+		expect(await session.reads(TREES_LEFT, "extension")).toBe("no run");
 	});
 });
 
@@ -353,6 +379,33 @@ describe("a run that begins at a landing all the same, its person away", () => {
 		await session.runEnds("Carried on with the plan.");
 
 		expect(session.sentBack).toHaveLength(1);
+		expect(session.saidAgain()).toBe(0);
+	});
+
+	it("is sent back by nothing where what waited on it began the run as it landed", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await lands([QUESTION]);
+		await session.leaves();
+		await session.reads(CARRIED);
+		vi.setSystemTime(Date.now() + 5_000);
+
+		await session.runEnds(`Answered the peer.\n\nNeeds you: ${ASK}`);
+
+		expect(session.sentBack).toEqual([]);
+		expect(session.saidAgain()).toBe(1);
+	});
+
+	it("is judged as any run is where it began long after the landing", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await lands([QUESTION]);
+		await session.leaves();
+		await session.reads(CARRIED);
+		vi.setSystemTime(Date.now() + LANDING_RUN_BEGINS_MS + 1);
+
+		await session.runEnds(`A peer wrote.\n\nNeeds you: ${ASK}`);
+		await session.runEnds(`Another did.\n\nNeeds you: ${ASK}`);
+
+		expect(session.sentBack).not.toEqual([]);
 		expect(session.saidAgain()).toBe(0);
 	});
 

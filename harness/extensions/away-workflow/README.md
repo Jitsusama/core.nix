@@ -1132,9 +1132,9 @@ an ask by its count takes it for a new one. A session resting on no
 ask, or on an answer kept for you to read, lands as it always did,
 and so does any other line: yours, a peer's, a job's result.
 
-Where a run begins all the same, since one was under way or
-something else starts one, the first run to end after the arrival is
-the landing's. Where it ends on the ask that stands, on its line or
+Where a run begins all the same, the landing's run is the one under
+way as the line came, or the first begun within a minute of it, as a
+peer's question that waited on the session begins one. Where it ends on the ask that stands, on its line or
 in near words for a question and word for word for a `Blocked:`, the
 ask stands as it stood and nothing is sent back over it while you
 are away. The session's log says it was said again
