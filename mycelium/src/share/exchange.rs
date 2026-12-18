@@ -15309,6 +15309,7 @@ mod tests {
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
+    mod word_held_back;
 
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is
     // said with them escaped, so a newline in a quest id, a gate's key or
