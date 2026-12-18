@@ -22,6 +22,14 @@
 # them here would be one that falls behind, and whether a folder is
 # there and root's alone is the machine's to keep and the harness's to
 # weigh, each time a fence is laid.
+#
+# The names of the person's own runtime folder a machine lets through the
+# fence, a daemon's socket that the person's account keeps there, are
+# written the same way, from each module that keeps such a daemon, as
+# /etc/pi-sandbox/fence-through.json
+# (harness/lib/internal/fence/fence-machine-through.ts weighs it). Laid
+# by the module that keeps the daemon, a name comes in the same system
+# as the daemon that judges its callers, never ahead of it.
 {
   config,
   lib,
@@ -30,6 +38,7 @@
 }:
 let
   doors = config.jitsusama.pi.fenceDoors;
+  through = lib.unique (lib.sort lib.lessThan config.jitsusama.pi.fenceThrough);
   # A door's name as the harness takes one: one path part, begun by a
   # letter or a digit.
   named = name: builtins.match "[A-Za-z0-9][A-Za-z0-9._-]{0,63}" name != null;
@@ -41,8 +50,27 @@ let
     folder:
     builtins.match "/run(/[A-Za-z0-9_+@-][A-Za-z0-9._+@-]*)+" folder != null
     && builtins.match "/run/user(/.*)?" folder == null;
+  # A name within the runtime folder as the harness takes one: parts
+  # joined by single slashes, each begun by a letter or a digit, so
+  # never absolute, never `..` and never hidden.
+  within = name: lib.all named (lib.splitString "/" name);
 in
 {
+  options.jitsusama.pi.fenceThrough = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    example = [ "daemons/net.sock" ];
+    description = ''
+      The names within the person's own runtime folder this machine lets
+      through pi's agent fence: each a socket or a folder a daemon of the
+      person's account keeps there, which a fenced command then reaches.
+      Each module that keeps such a daemon names its own, and they are
+      written together as `/etc/pi-sandbox/fence-through.json`. Only the
+      ordinary fence takes one. The fence lets a name through whole, so
+      what a fenced caller may do there is the daemon's to judge.
+    '';
+  };
+
   options.jitsusama.pi.fenceDoors = lib.mkOption {
     type = lib.types.attrsOf lib.types.str;
     default = { };
@@ -61,19 +89,33 @@ in
     '';
   };
 
-  config = lib.mkIf (doors != { }) {
-    assertions = lib.mapAttrsToList (name: folder: {
-      assertion = named name && plain folder;
-      message = "jitsusama.pi.fenceDoors.${builtins.toJSON name} = ${builtins.toJSON folder}: a door's name is one path part begun by a letter or a digit, and its folder a plain path under /run in no account's runtime folder, or the harness refuses every door of the machine. A name of that shape that the fence itself lays or keeps out, and a folder that holds a socket it keeps out, are refused by the harness alone.";
-    }) doors;
+  config = lib.mkMerge [
+    (lib.mkIf (through != [ ]) {
+      assertions = map (name: {
+        assertion = within name;
+        message = "jitsusama.pi.fenceThrough holds ${builtins.toJSON name}: a name is parts joined by single slashes, each begun by a letter or a digit and of at most 64 letters, digits, dots, underscores and hyphens, or the harness refuses every name of the machine. A name the fence lays, keeps out or holds as pi's own is refused by the harness alone.";
+      }) through;
 
-    # A copy, mode 0644, since the harness refuses a link. Given as a
-    # file and not as text, which the module system joins line after
-    # line: a second writer of the file then fails the build, where two
-    # texts made one file no reader takes, and every door went unsaid.
-    environment.etc."pi-sandbox/fence-doors.json" = {
-      source = pkgs.writeText "fence-doors.json" (builtins.toJSON { inherit doors; });
-      mode = "0644";
-    };
-  };
+      # A copy, as the doors' file is, and for the same reasons.
+      environment.etc."pi-sandbox/fence-through.json" = {
+        source = pkgs.writeText "fence-through.json" (builtins.toJSON { inherit through; });
+        mode = "0644";
+      };
+    })
+    (lib.mkIf (doors != { }) {
+      assertions = lib.mapAttrsToList (name: folder: {
+        assertion = named name && plain folder;
+        message = "jitsusama.pi.fenceDoors.${builtins.toJSON name} = ${builtins.toJSON folder}: a door's name is one path part begun by a letter or a digit, and its folder a plain path under /run in no account's runtime folder, or the harness refuses every door of the machine. A name of that shape that the fence itself lays or keeps out, and a folder that holds a socket it keeps out, are refused by the harness alone.";
+      }) doors;
+
+      # A copy, mode 0644, since the harness refuses a link. Given as a
+      # file and not as text, which the module system joins line after
+      # line: a second writer of the file then fails the build, where two
+      # texts made one file no reader takes, and every door went unsaid.
+      environment.etc."pi-sandbox/fence-doors.json" = {
+        source = pkgs.writeText "fence-doors.json" (builtins.toJSON { inherit doors; });
+        mode = "0644";
+      };
+    })
+  ];
 }
