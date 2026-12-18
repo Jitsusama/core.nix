@@ -911,12 +911,12 @@ taken: the journal a session on it keeps of a day,
 four digits, a dash, two digits, a dash and two digits, and WORKER the
 worker's name whole, as this machine names its link to it. A day's
 journal is kept in parts, so that an entry writes one part and not the
-whole day: the harness begins a part where the one before it would
+whole day. The harness begins a part where the one before it would
 pass a size, and names it with a dot and its number after the date,
 `YYYY-MM-DD.N-from-WORKER.md`, N counting from 2, in digits alone with
 no zero first. The day's first file says no number. Each part is the
 worker's journal of that day as the first file is, by the one reading
-of the name, so it is taken of a worker given the quest only to read
+of the name, so it is taken of a worker given the hypha only to read
 and joined by entry as a day's journal is (below). A name that says
 `.1`, a zero first as `.02`, no digit after the dot or anything beside
 digits there names no part and no journal, and is read as any other
