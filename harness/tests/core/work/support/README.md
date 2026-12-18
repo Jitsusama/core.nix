@@ -18,4 +18,4 @@ record and a host's roster written under a test's own state, which the
 cases of a session its node says ended share with the work extension's,
 and a machine holding trees a carry brought (a checkout, the work
 tool's records, what its node and hyphae say and a pass over them),
-which the three files of the carried pass's cases stand on.
+which the four files of the carried pass's cases stand on.

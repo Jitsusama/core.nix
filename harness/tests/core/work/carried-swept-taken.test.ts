@@ -8,6 +8,7 @@
  */
 
 import {
+	copyFileSync,
 	readFileSync,
 	rmSync,
 	symlinkSync,
@@ -24,6 +25,7 @@ import {
 } from "../../../lib/core/exec/index.ts";
 import type { GiveBackGit } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { CARRIED } from "../../../lib/internal/work-records.ts";
+import { git } from "../../support/git-fixture.ts";
 import {
 	A_DAY_ON,
 	carriedPassRig,
@@ -324,7 +326,7 @@ describe("a carried tree whose take left it standing", () => {
 		});
 
 		expect(lineOf(told, path)).toContain(
-			"stays, since it holds uncommitted work",
+			"stays, since its work couldn't be put aside first, so it stands:",
 		);
 		expect(standing(join(path, "notes.txt"))).toBe("stands");
 		expect(keys(logged)).toEqual(["carriedTreeAsked", "carriedTreeKept"]);
@@ -384,6 +386,34 @@ describe("a carried tree a pass was stopped as it removed", () => {
 		expect(read(record)).toMatchObject({ sessions: [SESSION] });
 		expect(read(record).going, "the mark of its removal").toBeUndefined();
 		expect(told.join("\n")).toContain("listed now and left standing");
+	});
+
+	it("has the index a keep of its work had staged put back, where the pass was stopped as it kept that work", async () => {
+		const path = await carriedTree();
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const own = (await git(path, "rev-parse", "--absolute-git-dir")).trim();
+		// As a keep leaves a tree it was stopped in: a copy of its index
+		// beside it, its work staged, and the lock its git held.
+		copyFileSync(join(own, "index"), join(own, "index.before-aside"));
+		await git(path, "add", "-A");
+		writeFileSync(join(own, "index.lock"), "");
+		leftMarked(path);
+
+		const { told, logged } = await pass(MADE);
+
+		expect(told.join("\n")).toContain(
+			`carried tree ${path}: a pass was stopped as it removed this tree, so its records read again as they did before it, and it is judged afresh; the index a keep of its work had staged is put back as it was before that keep.`,
+		);
+		expect(logged[0]).toMatchObject({ carriedTreeMarkEnded: path });
+		expect(logged[0]?.unstaged, "what the log says of its index").toContain(
+			"is put back",
+		);
+		expect(
+			await git(path, "--no-optional-locks", "status", "--porcelain"),
+			"its work, as unstaged as it was",
+		).toBe("?? notes.txt");
+		expect(standing(join(own, "index.before-aside"))).toBe("gone");
+		expect(standing(join(own, "index.lock"))).toBe("gone");
 	});
 
 	it("is forgotten where it has gone", async () => {

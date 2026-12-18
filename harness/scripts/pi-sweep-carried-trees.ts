@@ -9,9 +9,12 @@
  * nothing of each other: the node's word of how a session stands and
  * the hyphae's word of whose a tree is are the hypha workflow's, and
  * the check of how that node is asked, what a take is paced and logged
- * by and what stands it down are the tree sweep's.
+ * by, what stands it down and the note of a checkout that holds a
+ * tree's kept work, by which that work is deleted when its days are
+ * up, are the tree sweep's.
  */
 
+import { join } from "node:path";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
 import { nodeSays } from "../extensions/quest-workflow/sessions/lanes-node.ts";
 import { hyphaeOfCarried } from "../extensions/quest-workflow/sessions/trees/carried-hyphae.ts";
@@ -20,7 +23,12 @@ import { logSweep } from "../extensions/work-integration/sweep.ts";
 import { ON_A_CALL } from "../extensions/work-integration/sweep-call.ts";
 import { callLook } from "../extensions/work-integration/sweep-passes.ts";
 import { carriedTreesPass } from "../lib/core/work/carried-swept.ts";
+import {
+	ASIDE_CHECKOUTS,
+	noteAsideCheckout,
+} from "../lib/core/work/kept-work/aside-refs.ts";
 import { armedAct } from "../lib/core/work/sweep-armed.ts";
+import { stateDir } from "../lib/internal/paths.ts";
 
 /** The argument that asks for this pass alone. */
 const ALONE = "--carried-trees";
@@ -56,6 +64,11 @@ export interface CarriedTreesRun {
 	readonly says?: typeof nodeSays;
 	/** What the hyphae say of the trees; the hypha workflow's by default. */
 	readonly hyphae?: typeof hyphaeOfCarried;
+	/**
+	 * Notes a checkout that holds a tree's kept work, throwing where
+	 * the note can't be written; among the tree sweep's own by default.
+	 */
+	readonly asides?: (checkout: string) => void;
 }
 
 /**
@@ -71,6 +84,10 @@ export async function carriedTreesRun({
 	pass = carriedTreesPass,
 	says = nodeSays,
 	hyphae = hyphaeOfCarried,
+	// Written outright, since a note that fails must be heard: the
+	// pass puts nothing aside in a checkout it couldn't note.
+	asides = (checkout) =>
+		noteAsideCheckout(join(stateDir("work"), ASIDE_CHECKOUTS), checkout),
 }: CarriedTreesRun): Promise<number> {
 	try {
 		const root = await questsRoot();
@@ -82,6 +99,7 @@ export async function carriedTreesRun({
 			node: (sessions) => says({ env, frees }, sessions),
 			hyphae: (trees) => hyphae({ questsRoot: root, env, frees }, trees),
 			log: logSweep,
+			asides,
 			between,
 			standsDownFor: async () =>
 				armedAct(env, Date.now()) ??

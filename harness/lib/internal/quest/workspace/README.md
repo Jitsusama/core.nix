@@ -23,7 +23,13 @@ hypha would do to all of that, with its record and its documents,
 is said to a session that asks with a dry run, from what the seal's
 own judging read and with nothing changed (`close-previewed.ts`).
 A tree a carry brought is judged and given back by `carried-here.ts`,
-at a hypha's end and by the machine's sweep alike; the git a hypha's
+at a hypha's end and by the machine's sweep alike; the sweep alone
+has a worktree's work that its remote lacks put aside in its
+checkout first, by `carried-kept.ts`, which also looks at the tree
+once more before it goes and puts its index back where it stands
+after all, where a hypha's end leaves such a tree standing for its
+session to push; both read where git keeps a tree from its files
+alone, by `git-folders.ts`; the git a hypha's
 end runs it by, inside its session's fence where one is laid, is made
 by `carried-git.ts`, apart, since a fence's start reads pi's shell and
 the sweep is a script that loads no pi.
