@@ -56,9 +56,9 @@ What `../wire.rs` keeps apart from itself for its length:
   its sessions are stuck on.
 - `fork.rs`: a session to fork and the session forked, as a socket
   is asked for one and answers it.
-- `hypha.rs`: a quest as the node that holds it answers an ask for
-  it, and as a node's own socket says one a machine beside it
-  answered; one document of it as that answer says it, whole, kept
+- `hypha.rs`: a quest as a node is asked for it, as the node that
+  holds it answers, and as a node's own socket says one a machine
+  beside it answered; one document of it as that answer says it, whole, kept
   or a piece, the ask for a piece, and who asked over a link with
   how that is read; where a node keeps the quests it shares, as it
   says among the folders it was started with; and the hyphae a node
@@ -160,7 +160,8 @@ What `../wire.rs` keeps apart from itself for its length:
   said in a terminal, and the ask a node takes to ask it of another
   machine.
 - `start.rs`: a program to start held, and where, as a client or a
-  node asks it of a node, and the title a start may name.
+  node asks it of a node, the title a start may name, and a start
+  as the node that placed it relays it to the machine it starts on.
 - `started.rs`: a program started held, as a node answers the start
   that began it, the words a link's end opens with where a
   carried session's arrival started nothing, and what a node's book
@@ -170,6 +171,8 @@ What `../wire.rs` keeps apart from itself for its length:
   such holds, and how a frame of a link says them as they move.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
+- `take.rs`: a signed build a machine is asked to take, as a client
+  or the end of a link asks it of a node.
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.

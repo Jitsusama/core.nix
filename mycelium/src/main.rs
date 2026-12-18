@@ -3996,7 +3996,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             onward,
             onward_to_all,
         } => {
-            let take = Request::Take {
+            let take = Request::Take(mycelium::wire::TakeAsked {
                 machine,
                 kind,
                 path,
@@ -4004,7 +4004,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 passed: false,
                 vouched: None,
                 onward: onward_said(onward, onward_to_all)?,
-            };
+            });
             print_reply(&socket, &take)
         }
         Action::Follow {

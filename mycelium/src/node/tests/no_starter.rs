@@ -114,12 +114,12 @@ async fn a_start_a_proved_session_or_the_person_asked_is_answered_with_no_word_o
 async fn a_start_relayed_to_a_machine_is_answered_there_with_no_word_of_a_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
-    let relayed = Request::Relayed {
+    let relayed = Request::Relayed(crate::wire::RelayedStart {
         from: BESIDE.to_owned(),
         start: declaring_none(&fenced),
         proven: true,
         made: false,
-    };
+    });
     let Answer::Ok(Response::Started(began)) = answered(&link, Ok(relayed)).await else {
         panic!("a proven relay from the machine beside begins a session");
     };

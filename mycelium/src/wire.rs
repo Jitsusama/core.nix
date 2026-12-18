@@ -9,8 +9,6 @@
 //! here, with what it may read back said once in the files beside it, so
 //! the node, its clients and PROTOCOL.md hold to one shape.
 
-use std::path::PathBuf;
-
 use serde::{Deserialize, Serialize};
 
 use crate::flow::Crossing;
@@ -63,8 +61,8 @@ mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
 pub use hypha::{
-    AskedBy, Document, FROM_ITS_START, Hypha, HyphaFrom, HyphaPiece, Kept, Piece, Shares, Taken,
-    TakenUp,
+    AskedBy, Document, FROM_ITS_START, Hypha, HyphaAsked, HyphaFrom, HyphaPiece, Kept, Piece,
+    Shares, Taken, TakenUp,
 };
 mod joined;
 pub use joined::{Afar, Joined};
@@ -124,13 +122,15 @@ pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout};
 mod stands;
 pub use stands::{FailedCarry, Stands, StandsOn, StandsSaid};
 mod start;
-pub use start::{Start, TITLE_LONGEST, title_refused};
+pub use start::{RelayedStart, Start, TITLE_LONGEST, title_refused};
 mod started;
 pub use started::{CutTree, NOTHING_STARTED, Started, StartsAct, nothing_started};
 mod started_on;
 pub use started_on::{StartedOn, StartedOnSaid};
 mod stay;
 pub use stay::Stay;
+mod take;
+pub use take::TakeAsked;
 mod tell;
 pub use tell::Tell;
 mod tends;
@@ -238,52 +238,8 @@ pub enum Request {
     /// its own, since a node too old to know it refuses it, where one
     /// would start a start whose field it didn't know.
     Takes(Taking),
-    /// Start a program here that the node of the linked machine `from`
-    /// was asked to start, has judged, counted and booked, and placed
-    /// here, so it starts here alone, where this machine's facts as they
-    /// are now still take it. Only this node's own process, or one judged
-    /// the person's, as a link's end is, relays it, and neither does
-    /// where no person works and it is marked `proven`. From any other
-    /// asker, and so marked there, it is taken as an agent's start:
-    /// counted and limited here, started here or nowhere, and never read
-    /// for a carry. Where a person works, one marked as the person's
-    /// carry is refused instead.
-    Relayed {
-        /// The machine whose node was asked.
-        from: String,
-        /// What it was asked to start.
-        start: Start,
-        /// Whether the link's key proved `from` the machine asking, or
-        /// this node's own dial reached it, a sibling by a line of its SSH
-        /// file or a worker that sprouts here by its provider's program,
-        /// said by the link's end. A node where no person works takes it,
-        /// or a worker's that keeps which machine made it, of a relay its
-        /// end doesn't say that maker sent, only of an asker that speaks
-        /// for a link, where its sessions run as an account of their own,
-        /// so only its own account, as the link's end runs, opens its
-        /// socket. Left out when not, so an older node still reads the
-        /// start.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        proven: bool,
-        /// Whether the link's end says `from` is the machine that made
-        /// this one: its link's key proved `from`, and this machine's
-        /// record of its maker names it. What that machine relays, its
-        /// node has judged, counted and booked, its person's and its
-        /// agents' alike, so by this word a node that takes no asker
-        /// for the person may tell it from any other machine's relay.
-        /// Left out when not, so an older node still reads the start.
-        /// Only a link's end says it. A worker's node that keeps which
-        /// machine made it believes it, and takes such a start as the
-        /// person's; it takes every other relay as an agent's. It
-        /// believes it only of an asker that may say it: where a
-        /// person works, the node's own process or one judged the
-        /// person's, as a link's end is; where none does, one that
-        /// speaks for a link, and only where its sessions run as an
-        /// account of their own. A node that keeps no such record, or
-        /// is no worker's, reads nothing in it.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        made: bool,
-    },
+    /// A start another machine's node placed here ([`RelayedStart`]).
+    Relayed(RelayedStart),
     /// Start a session of new work, held in no window, as `mycelium
     /// sprout` says: the node finds its folder as the asker would see it,
     /// and starts it there as a [`Start`] would.
@@ -329,31 +285,8 @@ pub enum Request {
     /// answered with [`Response::ReadsAsHere`], by this node's book
     /// of starts alone. It changes nothing.
     ReadsAsHere(ReadsAsHere),
-    /// One quest this node's store holds, and one document of it by the
-    /// name the quest's hypha lists it under, if one is named: answered
-    /// with [`Response::Hypha`], the quest's record and the document
-    /// whole or kept and why, and refused for a quest this node doesn't
-    /// hold or a document its hypha doesn't name.
-    Hypha {
-        /// The quest's id.
-        quest: String,
-        /// The document's name, as the hypha's `documents` name it;
-        /// none asks for the quest's record alone.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        document: Option<String>,
-        /// Who asked, as the link's end handing the other machine's ask
-        /// to this node says; absent where a client asks for itself.
-        /// It is logged with the ask where the node takes its asker
-        /// for a link's end, and decides nothing: said once, as JSON
-        /// of any shape but its own, it is read as absent, never as
-        /// an ask that can't be read.
-        #[serde(
-            default,
-            deserialize_with = "hypha::asked_by",
-            skip_serializing_if = "Option::is_none"
-        )]
-        asked_by: Option<AskedBy>,
-    },
+    /// A quest this node's store holds, asked for ([`HyphaAsked`]).
+    Hypha(HyphaAsked),
     /// One piece of a document too long for one answer
     /// ([`HyphaPiece`]): answered with [`Response::Hypha`], the
     /// document a piece of it ([`Piece`]), or as [`Request::Hypha`]
@@ -560,57 +493,8 @@ pub enum Request {
     /// fixed words and the value let go, overwritten. A client that
     /// says no `from` is refused: no session hands one in.
     Secret(Secret),
-    /// Have `machine` take the signed build of `kind` at the store path
-    /// `path`, and say how that ended ([`crate::take`]). Nothing in it
-    /// names a key or a cache: the machine's own nix fetches the path and
-    /// says whether a key it trusts signed it. Another machine is asked
-    /// only through a link that reaches it directly, whichever end
-    /// dialled it, and takes it only where something proved which
-    /// machine asked: the key its link came in by, or between two
-    /// machines this node's own dial of a line of its SSH file.
-    Take {
-        /// The machine to take it.
-        machine: String,
-        /// Which build it is.
-        kind: crate::take::Kind,
-        /// Its store path.
-        path: PathBuf,
-        /// The machine whose node asked, as the link's end handing its
-        /// take to this node says; absent where a client asks for
-        /// itself. It is logged with the take, and decides nothing.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        from: Option<String>,
-        /// Whether the take is one passed on, as the link's end
-        /// handing it heard of any end but the machine that made
-        /// this one: the node of `from` proved the build by its own
-        /// health and passes it on, or the take names this machine
-        /// among the machines the build goes onward to. A build of the
-        /// revision this node runs is then left, and the mark that keeps
-        /// this machine on the build it runs holds it, so it only ever has
-        /// less taken.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        passed: bool,
-        /// Whether a machine beside this one vouched for the build, as
-        /// the link's end handing the take knows: `true` where it held its
-        /// asker as a machine beside this one and heard it say its node
-        /// proved the build and passes it on; `false` where the take said
-        /// no such thing and only names this machine; left out where the
-        /// end can't tell, the asker having said so while the end held it
-        /// as no such machine, and by an end older than the word. Read only
-        /// beside `passed`, and kept, never judged by: every take
-        /// told as `passed` is held alike
-        /// ([`crate::take::Passed`]).
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        vouched: Option<bool>,
-        /// Whether the build is to go onward, and to which machines: once
-        /// `machine` proves it, its node asks those of them beside it to
-        /// take it too, each asked the same ([`crate::take::Onward`]).
-        /// Machines are named as `to`, every machine as `onward` with
-        /// `to_all`, and a bare `onward` is refused. Absent, the take is of
-        /// `machine` alone.
-        #[serde(flatten)]
-        onward: crate::take::Onward,
-    },
+    /// A signed build a machine is asked to take ([`TakeAsked`]).
+    Take(TakeAsked),
     /// Says that the session asking heads the orchestrating quest
     /// `heads` and orchestrates `quests`, or with neither that it does
     /// no more. No node keeps who orchestrates what: it is answered
