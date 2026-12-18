@@ -67,6 +67,26 @@ describe("a seat asked to start again now", () => {
 		expect(left, "nothing is left for a start that isn't made").toBe(0);
 	});
 
+	it("starts again inside the bar where its asker says it is past it, as a thaw does", async () => {
+		const { now, went } = seat({ lag: () => "inside" });
+
+		expect(await now(undefined, undefined, true)).toEqual({ leaving: true });
+		expect(went).toEqual(["/store/now"]);
+	});
+
+	it("stays, saying why, where something keeps a seat said to be past the bar", async () => {
+		const { now, went } = seat({
+			judge: () => ({ laid: "/store/now", why: "a reload waits" }),
+			lag: () => "inside",
+		});
+
+		expect(await now(undefined, undefined, true)).toEqual({
+			leaving: false,
+			why: "a reload waits",
+		});
+		expect(went).toEqual([]);
+	});
+
 	it("reads its lag only once it has judged what is laid", async () => {
 		const order: string[] = [];
 		const { now } = seat({

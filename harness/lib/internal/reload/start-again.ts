@@ -64,8 +64,16 @@ export interface StartAgain {
 	 * that bar the carry goes on the code it runs; a room's seat is
 	 * placed against the bar by its own follower, whatever it is told,
 	 * since its carry can read no installer's record of a store folder.
+	 * `past` says the seat has just thawed from a park its node froze it
+	 * at (lib/mesh/own-freeze.ts): a wake from a park starts on the
+	 * harness laid however lately it was laid, so the bar is passed over
+	 * and a room's seat starts again by every other check.
 	 */
-	now(before?: () => void, behind?: string): Promise<StartAgainAnswer>;
+	now(
+		before?: () => void,
+		behind?: string,
+		past?: boolean,
+	): Promise<StartAgainAnswer>;
 	/**
 	 * Whether the seat is on its way out by this follower's doing, from
 	 * the moment that is decided until it has gone or failed to. A

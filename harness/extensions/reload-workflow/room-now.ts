@@ -17,6 +17,10 @@
  * seat is leaving. A seat that has quit already for a start is
  * waited for all the same, one whose node is being asked says so,
  * as before, and one whose lag can't be read starts again, as before.
+ *
+ * A seat just thawed from a park its node froze it at is past the bar
+ * whatever its lag: frozen, it would have woken from that park on the
+ * harness laid, so it starts again on it now (park-workflow's freeze.ts).
  */
 
 import type { Lag } from "../../lib/internal/reload/lacked.ts";
@@ -47,7 +51,7 @@ export interface SeatHands {
 
 /** What answers an ask to start the seat again now, through `hands`. */
 export function startsNow(hands: SeatHands): StartAgain["now"] {
-	return async (before): Promise<StartAgainAnswer> => {
+	return async (before, _behind, past): Promise<StartAgainAnswer> => {
 		if (hands.leaving()) {
 			try {
 				before?.();
@@ -60,7 +64,7 @@ export function startsNow(hands: SeatHands): StartAgain["now"] {
 		if (busy !== undefined) return { leaving: false, why: busy };
 		const { laid, why } = hands.judge();
 		// Inside the bar it goes as it is, whatever would keep it here.
-		if (laid === undefined || hands.lag() === "inside") {
+		if (laid === undefined || (past !== true && hands.lag() === "inside")) {
 			return { leaving: false };
 		}
 		if (why !== undefined) return { leaving: false, why };

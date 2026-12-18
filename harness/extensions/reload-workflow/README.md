@@ -194,7 +194,10 @@ loads the install and the install is `main`.
     the next one's follower leaves its own. A room's seat answers
     the same ask by its own follower's reading of that bar, since
     a store folder has no installer's record for the carry to read
-    (`room-now.ts`, below).
+    (`room-now.ts`, below). A seat just thawed from a park its node
+    froze it at is past that bar whatever its lag: a wake from a
+    park starts on the harness laid, so one laid while it stood
+    frozen is started on at once.
   - It does not wait for the cache: pi sends tool and section
     changes without rewriting it, now that no hook forces the system
     prompt (agentic-harness.pi#641).
