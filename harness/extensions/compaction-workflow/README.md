@@ -229,7 +229,8 @@ whole prompts, at list prices.
   writes nothing. What is handed over always says the budget the
   session draws on, read from its own environment under a host too,
   since no host holds it where it lands; one on its machine's
-  default says none, and its landing lays no carry for it.
+  default says none, and its landing lays a carry for it only where
+  its node says one machine made both.
 - **While it is parked:** a pi host warms on the carries of the
   conversations it parks. A session no host runs is warmed on by its
   live neighbours: every such session on the machine looks each 45

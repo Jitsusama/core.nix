@@ -204,8 +204,10 @@ start where the node keeps presences marks, and which, landed where
 none does and carried back here within a day, a start here reads
 over what the session said since; and a session on its machine's
 default budget says no budget's name, since a default has none, so
-the landing lays no carry for it and one that then rests past the
-hour wakes to a cold cache.
+the landing lays its carry only where its node says one machine
+made both and a live session there draws on that machine's default
+and looks; moved between any other pair and resting past the hour,
+it wakes to a cold cache.
 
 On arrival, `pi-carry arrive --by --why` tells the session by a
 steer from the machine's pi-carry who carried it and why, never

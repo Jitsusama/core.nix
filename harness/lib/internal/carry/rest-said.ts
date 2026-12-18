@@ -61,8 +61,11 @@
  *   since it names no time for that;
  * - a session on its machine's default budget says no budget's
  *   name, since a default has none, and two machines' defaults may
- *   be two keys: the landing lays no carry for it, so one that then
- *   rests past the hour wakes to a cold cache.
+ *   be two keys: the landing lays its carry only where its node says
+ *   one machine made both and a live session there draws on that
+ *   machine's default and looks (parked-warm.ts), so moved between
+ *   any other pair and resting past the hour it wakes to a cold
+ *   cache.
  */
 
 import { mkdtempSync, renameSync, statSync, utimesSync } from "node:fs";

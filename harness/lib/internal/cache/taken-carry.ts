@@ -30,7 +30,9 @@
  * machine it lands on no host holds it, so only a neighbour on that
  * budget may warm it. One on its machine's default says null, since a
  * default has no name two machines could compare, and a landing lays
- * no carry for it rather than warm it on a key nobody showed equal.
+ * a carry for it only where its node says one machine made both
+ * (../carry/parked-warm.ts), rather than warm it on a key nobody
+ * showed equal.
  *
  * The ask goes on the session's bus and is answered as it is emitted,
  * since the warming's state is its extension's alone
