@@ -615,6 +615,33 @@ impl Real {
     }
 }
 
+/// The branches of the net's own that origin holds: what `land` pushes,
+/// and what an earlier build pushed for the reverts it then made.
+const OWN_BRANCHES: &str = "refs/heads/merge-net/*";
+
+impl Real {
+    /// What a land that ends at `why`, with `branch` pushed and no change
+    /// of its own left open, says once the branch is taken from origin.
+    /// Nothing else ends a branch that never merges: on 18 December 25 of
+    /// the net's stood on origin, the oldest three weeks old.
+    fn given_up(&self, branch: &str, why: String) -> String {
+        let _ = branch;
+        why
+    }
+
+    /// Take from origin each branch of the net's own, but the one about
+    /// to land, whose change `closed` says closed unmerged with the
+    /// branch's commit as its head, and give what was done, a line each.
+    fn swept(
+        &self,
+        but: &str,
+        closed: &dyn Fn(&str, &str) -> Result<Option<u64>, String>,
+    ) -> Vec<String> {
+        let _ = (but, closed, OWN_BRANCHES);
+        Vec::new()
+    }
+}
+
 impl Real {
     /// Open a PR for the branch of `made`, or take up the one already
     /// open for it, and merge it at its commit, the net's own yes written
@@ -3515,6 +3542,127 @@ mod tests {
         assert!(
             said.contains("doesn't read, so nothing is added"),
             "the writer's refusal didn't say why: {said}"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_land_given_up_takes_its_branch_from_origin_and_says_so() {
+        let (net, root) = a_net("given-up", &json!([]));
+        let origin = root.join("origin.git");
+        let other = net.checkout().join("other");
+        let change = || {
+            fs::write(&other, "o\n").unwrap();
+            net.git(&["add", "other"]).map(|_| ())
+        };
+        let cut_from = net.git(&["rev-parse", &net.followed()]).unwrap();
+        let branch = "merge-net/quarantine-broken";
+        net.cut(branch, &cut_from, "quarantine", &change).unwrap();
+        net.git(&["push", "--quiet", "--force", "-u", "origin", branch])
+            .unwrap();
+        assert_eq!(
+            net.given_up(branch, "its checks failed, a.log".to_owned()),
+            "its checks failed, a.log; the net took merge-net/quarantine-broken from origin, \
+             since nothing lands from it, and cuts it again at its next try",
+            "a land given up didn't say that its branch went with it"
+        );
+        assert_eq!(
+            git_in(&origin, &["branch", "--list", branch]),
+            "",
+            "a land given up left its branch on origin"
+        );
+        fs::rename(&origin, root.join("gone.git")).unwrap();
+        let kept = net.given_up(branch, "its checks failed, a.log".to_owned());
+        assert!(
+            kept.starts_with(
+                "its checks failed, a.log; merge-net/quarantine-broken stays on origin, since \
+                 git wouldn't take it away: "
+            ),
+            "a branch git couldn't take from origin wasn't said to stay there: {kept}"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_branch_whose_change_closed_unmerged_goes_and_no_other_branch_does() {
+        let (net, root) = a_net("swept", &json!([]));
+        let (main, origin) = (root.join("main"), root.join("origin.git"));
+        let tip = git_in(&main, &["rev-parse", "HEAD"]);
+        for branch in [
+            "merge-net/quarantine-closed",
+            "merge-net/quarantine-landing",
+            "merge-net/quarantine-open",
+            "merge-net/quarantine-unasked",
+            "merge-net/revert-moved",
+            "someone/work",
+        ] {
+            git_in(
+                &main,
+                &["push", "-q", "origin", &format!("HEAD:refs/heads/{branch}")],
+            );
+        }
+        let asked = std::cell::RefCell::new(Vec::new());
+        let closed = |branch: &str, at: &str| {
+            asked.borrow_mut().push((branch.to_owned(), at == tip));
+            match branch {
+                "merge-net/quarantine-closed" => Ok(Some(7)),
+                "merge-net/quarantine-open" => Ok(None),
+                "merge-net/quarantine-unasked" => Err("gh pr list: no answer".to_owned()),
+                "merge-net/revert-moved" => {
+                    // Pushed anew between GitHub's answer and the taking.
+                    listed(&main, &json!([{"test": "anew"}]));
+                    git_in(
+                        &main,
+                        &["push", "-q", "origin", &format!("HEAD:refs/heads/{branch}")],
+                    );
+                    Ok(Some(9))
+                }
+                other => Err(format!("{other} is no branch of the net's to end")),
+            }
+        };
+        let said = net.swept("merge-net/quarantine-landing", &closed);
+        assert_eq!(
+            asked.into_inner(),
+            [
+                ("merge-net/quarantine-closed".to_owned(), true),
+                ("merge-net/quarantine-open".to_owned(), true),
+                ("merge-net/quarantine-unasked".to_owned(), true),
+                ("merge-net/revert-moved".to_owned(), true),
+            ],
+            "GitHub wasn't asked of each branch of the net's own at the commit it stands \
+             at, or was asked of the one landing or of another's branch"
+        );
+        assert_eq!(
+            said.get(..2),
+            Some(
+                &[
+                    "took merge-net/quarantine-closed from origin: its change #7 closed \
+                     unmerged, and nothing was pushed to it since"
+                        .to_owned(),
+                    "merge-net/quarantine-unasked stays on origin: GitHub didn't say whether \
+                     its change closed (gh pr list: no answer)"
+                        .to_owned(),
+                ][..]
+            ),
+            "a branch taken, or one GitHub didn't answer for, wasn't said so: {said:?}"
+        );
+        assert!(
+            said.len() == 3
+                && said[2].starts_with(
+                    "merge-net/revert-moved stays on origin, though its change #9 closed \
+                     unmerged: git wouldn't take it away, as where it was pushed to since ("
+                ),
+            "a branch pushed anew while GitHub was asked wasn't said to stay: {said:?}"
+        );
+        assert_eq!(
+            git_in(
+                &origin,
+                &["for-each-ref", "--format=%(refname:short)", "refs/heads"]
+            ),
+            "main\nmerge-net/quarantine-landing\nmerge-net/quarantine-open\n\
+             merge-net/quarantine-unasked\nmerge-net/revert-moved\nsomeone/work",
+            "another branch than the one whose change closed unmerged went from origin, \
+             or that one stayed"
         );
         fs::remove_dir_all(&root).unwrap();
     }

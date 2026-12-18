@@ -118,6 +118,34 @@ fn pull_at_in(listed: &str, owner: &str, head: &str) -> Asked {
         .transpose()
 }
 
+/// The pull request from `branch` of the repository `slug` that closed
+/// unmerged and left the branch standing at `tip` ([`closed_in`]).
+pub fn closed_at(slug: &str, branch: &str, tip: &str) -> Result<Option<u64>, String> {
+    let out = gh(&[
+        "pr",
+        "list",
+        "--repo",
+        slug,
+        "--head",
+        branch,
+        "--state",
+        "all",
+        "--json",
+        "number,state,headRefOid,headRepositoryOwner",
+    ])?;
+    closed_in(&out, slug.split('/').next().unwrap_or_default(), tip)
+}
+
+/// The pull request of `owner`'s own, in GitHub's list `listed` of every
+/// one a branch ever headed, that closed unmerged with `tip` as its
+/// head, where none of the branch's is open. A branch pushed since its
+/// pull request closed stands at another commit and is a change under
+/// way, and one with an open pull request may merge yet.
+fn closed_in(listed: &str, owner: &str, tip: &str) -> Result<Option<u64>, String> {
+    let _ = (listed_of(listed)?, owner, tip);
+    Ok(None)
+}
+
 /// GitHub's answer `listed` as the list it is, or why it isn't one.
 fn listed_of(listed: &str) -> Result<Vec<Value>, String> {
     match serde_json::from_str(listed) {
@@ -247,6 +275,75 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// A branch's pull requests as GitHub lists them, each by its number,
+    /// its state, its head and the owner of the repository it is from.
+    fn pulls(each: &[(u64, &str, &str, &str)]) -> String {
+        let listed: Vec<Value> = each
+            .iter()
+            .map(|(number, state, head, owner)| {
+                json!({
+                    "number": number,
+                    "state": state,
+                    "headRefOid": head,
+                    "headRepositoryOwner": {"login": owner},
+                })
+            })
+            .collect();
+        Value::Array(listed).to_string()
+    }
+
+    #[test]
+    fn a_branch_is_ended_only_by_its_own_pull_request_closed_unmerged_where_it_stands() {
+        let closed = (7, "CLOSED", "tip", "owner");
+        let told = [
+            closed_in(&pulls(&[closed]), "owner", "tip"),
+            closed_in(
+                &pulls(&[(9, "MERGED", "old", "owner"), closed]),
+                "owner",
+                "tip",
+            ),
+            closed_in(
+                &pulls(&[(8, "OPEN", "tip", "owner"), closed]),
+                "owner",
+                "tip",
+            ),
+            closed_in(&pulls(&[closed]), "owner", "pushed-since"),
+            closed_in(&pulls(&[(7, "MERGED", "tip", "owner")]), "owner", "tip"),
+            closed_in(&pulls(&[(7, "CLOSED", "tip", "a-fork")]), "owner", "tip"),
+            closed_in(&pulls(&[]), "owner", "tip"),
+        ];
+        assert_eq!(
+            told,
+            [
+                Ok(Some(7)),
+                Ok(Some(7)),
+                Ok(None),
+                Ok(None),
+                Ok(None),
+                Ok(None),
+                Ok(None)
+            ],
+            "a branch wasn't told as ended by its pull request closed unmerged at its \
+             head, alone or after an older one merged, or was told so with one open, \
+             pushed since, merged, closed from a fork, or with none"
+        );
+    }
+
+    #[test]
+    fn a_branchs_pull_requests_that_dont_read_end_no_branch() {
+        assert!(
+            closed_in("<html>busy</html>", "owner", "tip").is_err(),
+            "an answer that isn't GitHub's list read as no pull request closed"
+        );
+        let stateless = json!([{
+            "number": 7, "headRefOid": "tip", "headRepositoryOwner": {"login": "owner"},
+        }]);
+        assert!(
+            closed_in(&stateless.to_string(), "owner", "tip").is_err(),
+            "a pull request whose state didn't read was taken as not open"
+        );
+    }
 
     // #6821, open at its head, was read as closed at 16:35 on 26 November
     // when a call to GitHub failed.
