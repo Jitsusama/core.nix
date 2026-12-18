@@ -88,8 +88,8 @@ import { layingInto, type ScratchLaid } from "./scratch-laid.ts";
 import type { Stands } from "./scratch-laid-stands.ts";
 import { PART_BOUNDS, type Part, partsFolderOf } from "./scratch-parts.ts";
 import {
+	laidRecordOf,
 	type Remembered,
-	recordOf,
 	remember,
 	stoodIn,
 } from "./scratch-parts-record.ts";
@@ -193,8 +193,8 @@ export function partsLaid(
 	}
 	const { machine, scratch, now, session, carry } = landing;
 	const from = partsFolderOf(scratch, machine);
-	const file = recordOf(scratch, machine, session);
-	const record = carry === undefined ? undefined : { file, carry };
+	const kept = laidRecordOf(scratch, machine, session);
+	const record = carry === undefined || !kept ? undefined : { ...kept, carry };
 	return layParts({ parts: named, from, scratch, now, record });
 }
 

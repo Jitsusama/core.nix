@@ -57,11 +57,11 @@ const part = (n: number) => `bulk/skiff/${named(n)}`;
 /** What ends the word of a part the laying ended in. */
 const STAYS = "and it stays here, as does each part after it";
 
-/** Where a laying of one carry's parts is remembered, made for a case. */
-const remembered = (carry = "2026-12-16T19:00:00.000Z") => ({
-	file: join(folder(made, "state"), "laid.json"),
-	carry,
-});
+/** The carry a laying of parts is remembered as, made for a case. */
+const remembered = (carry = "2026-12-16T19:00:00.000Z") => ({ carry });
+
+/** The name a case's laying is remembered under, in its scratch. */
+const REMEMBERED = `${SESSION}@tern.parts.json`;
 
 /** Writes each of `parts` in `from`; what a done file says of them. */
 function partsIn(from: string, parts: readonly (readonly RawEntry[])[]) {
@@ -86,7 +86,9 @@ const laid = (
 		now: NOW,
 		synced: () => true,
 		...(bounds && { bounds }),
-		...(record && { record }),
+		...(record && {
+			record: { scratch: at.scratch, name: REMEMBERED, ...record },
+		}),
 	});
 
 /** The first of what `said` says stayed, and whether anything was laid. */

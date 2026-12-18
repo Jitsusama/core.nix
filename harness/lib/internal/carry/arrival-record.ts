@@ -17,6 +17,11 @@
  * ended and the files it lacked. One that comes whole takes it away.
  * Both records of one that didn't come whole also say what a hand
  * types to try it again ({@link triedAgainBy}).
+ *
+ * How far a laying of a scratch's parts came is written beside the
+ * arrivals' records, in that same folder, under a name no session's
+ * own record has (scratch-parts-record.ts): {@link writeBeside} and
+ * {@link readBeside} write and read there through no link.
  */
 
 import { lstatSync, mkdirSync, rmSync } from "node:fs";
@@ -283,10 +288,23 @@ export function untoldOf(
  * Throws where there is no record, or none that reads so.
  */
 export function recordRead(scratch: string, session: string): unknown {
-	folderStill(join(scratch, ARRIVALS), "so no record is read through it");
-	return JSON.parse(
-		readPlain(arrivalRecordOf(scratch, session), RECORD_LIMIT) ?? "",
-	);
+	return JSON.parse(readBeside(scratch, `${session}.json`, RECORD_LIMIT) ?? "");
+}
+
+/**
+ * What the file `name` beside `scratch`'s records of its arrivals
+ * holds, read with the care {@link recordRead} says and no further
+ * than `most` bytes; nothing where no plain file is there. Throws
+ * where the folder is a link or no folder.
+ */
+export function readBeside(
+	scratch: string,
+	name: string,
+	most: number,
+): string | undefined {
+	const folder = join(scratch, ARRIVALS);
+	folderStill(folder, "so no record is read through it");
+	return readPlain(join(folder, name), most);
 }
 
 /**
@@ -477,30 +495,47 @@ export function leaveArrival(
 }
 
 /**
- * Records `session`'s arrival in `scratch`, over any before it. Throws,
- * writing nothing, where the folder the records go in is a link or no
- * folder: a fenced command of the quest can make it one, and an
- * arrival runs outside that fence, so it would write wherever the link
- * led. The folder is made here by itself, so one made as a link since
- * the look fails as it exists, and it is looked at again once the
- * record is written: one that became a link meanwhile throws too, so
- * no caller names a record that may lie wherever that link led.
+ * Records `session`'s arrival in `scratch`, over any before it, as
+ * {@link writeBeside} writes a record there and throws.
  *
  * A record whose lines would take it past {@link RECORD_LIMIT} is
  * written without the first of them, saying how many, so that what it
- * carries on is still read by the next arrival. A `durable` one is
- * flushed to the disk before it takes its name, and the folder it
- * takes that name in after, so the name is on the disk too.
- *
- * What it doesn't do: keep a record from being written where such a
- * link led, where the folder was swapped for one between the first
- * look and the write. The second look finds that out after the
- * bytes have landed, as a file of this session's name there.
+ * carries on is still read by the next arrival.
  */
 export function recordArrival(
 	scratch: string,
 	session: string,
 	record: ArrivalRecord,
+	durable = false,
+): void {
+	const text = fitting(record);
+	writeBeside(scratch, `${session}.json`, text, "this arrival", durable);
+}
+
+/**
+ * Writes `text` whole as the file `name` beside `scratch`'s records
+ * of its arrivals, over any before it: the record of `whose`, as
+ * "this arrival". Throws, writing nothing, where the folder the
+ * records go in is a link or no folder: a fenced command of the quest
+ * can make it one, and an arrival runs outside that fence, so it
+ * would write wherever the link led. The folder is made here by
+ * itself, so one made as a link since the look fails as it exists,
+ * and it is looked at again once the record is written: one that
+ * became a link meanwhile throws too, so no caller names a record
+ * that may lie wherever that link led. A `durable` one is flushed to
+ * the disk before it takes its name, and the folder it takes that
+ * name in after, so the name is on the disk too.
+ *
+ * What it doesn't do: keep a record from being written where such a
+ * link led, where the folder was swapped for one between the first
+ * look and the write. The second look finds that out after the
+ * bytes have landed, as a file of that name there.
+ */
+export function writeBeside(
+	scratch: string,
+	name: string,
+	text: string,
+	whose: string,
 	durable = false,
 ): void {
 	const folder = join(scratch, ARRIVALS);
@@ -511,12 +546,12 @@ export function recordArrival(
 		// Already there, as whatever the look below finds it to be.
 		if (errnoOf(error) !== "EEXIST") throw error;
 	}
-	folderStill(folder, "so this arrival isn't recorded through it");
-	writeWhole(arrivalRecordOf(scratch, session), fitting(record), { durable });
+	folderStill(folder, `so ${whose} isn't recorded through it`);
+	writeWhole(join(folder, name), text, { durable });
 	if (durable) syncFolder(folder);
 	folderStill(
 		folder,
-		"by the time this arrival's record was written, so where that record lies isn't known",
+		`by the time ${whose}'s record was written, so where that record lies isn't known`,
 	);
 }
 

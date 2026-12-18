@@ -39,7 +39,11 @@ import { BULK, saidOf } from "./scratch-goes.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import { type Part, partsFolderOf } from "./scratch-parts.ts";
 import { layParts, partsLaid } from "./scratch-parts-laid.ts";
-import { type Remembered, recordOf, stoodIn } from "./scratch-parts-record.ts";
+import {
+	laidRecordOf,
+	type Remembered,
+	stoodIn,
+} from "./scratch-parts-record.ts";
 
 const MIB = 1024 * 1024;
 
@@ -95,8 +99,8 @@ export function partsStand(
 /** Where the laying of the parts that land for `landing` is remembered. */
 function rememberedIn(landing: PartsLanding): Remembered | undefined {
 	const { machine, scratch, session, carry } = landing;
-	const file = recordOf(scratch, machine, session);
-	return carry === undefined ? undefined : { file, carry };
+	const kept = laidRecordOf(scratch, machine, session);
+	return carry === undefined || !kept ? undefined : { ...kept, carry };
 }
 
 /**
