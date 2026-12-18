@@ -105,6 +105,23 @@ mod tests {
         format!("1: {arrow}{kind}  ADVISORY  WRITE 4242 {major:02x}:{minor:02x}:{inode} 0 EOF\n")
     }
 
+    // Read as written: a device's two numbers in hex, the file's own
+    // in tens, which a case on whatever disk the suite runs on can't
+    // hold, its numbers being what they happen to be.
+    #[test]
+    fn the_list_names_a_device_in_hex_and_a_file_in_tens() {
+        use crate::linux::locked;
+        let listed = "7: FLOCK  ADVISORY  WRITE 911 fd:1a:4660 0 EOF\n\
+                      8: POSIX  ADVISORY  READ 912 10:11:12 0 EOF\n";
+        let files = [(253, 26, 4661), (253, 1, 4660), (253, 26, 4660)];
+        assert_eq!(locked(listed, &files), Some(2), "by all three numbers");
+        assert_eq!(locked(listed, &[(10, 11, 12)]), None, "10 and 11 in tens");
+        assert_eq!(locked(listed, &[(16, 17, 12)]), Some(0), "10 and 11 in hex");
+        assert_eq!(locked(listed, &[(16, 17, 18)]), None, "a file's in hex");
+        assert_eq!(locked("", &files), None, "an empty list");
+        assert_eq!(locked(listed, &[]), None, "no file asked after");
+    }
+
     #[test]
     fn a_file_another_holds_locked_holds_and_one_waited_for_leased_or_unnamed_doesnt() {
         let dir = tempfile::tempdir().unwrap();

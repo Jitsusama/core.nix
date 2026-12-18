@@ -2508,7 +2508,10 @@ name.
   where its machine declares one (`part`: one word of the letters a to
   z, as `trees` or `store`, refused at the config check otherwise), so
   a reader that knows none of the machine's paths sums the classes'
-  own bytes by it; a class of no part says none. A count that met less
+  own bytes by it; a class of no part says none. A workstation's
+  classes say four (`nixos.nix`): `trees` for the agents' work trees,
+  `scratch` for the quests' scratch, `logs` for pi's session logs and
+  `store` for the Nix store. A count that met less
   than it was asked of says `"whole": false`: a walk that left a root
   unread, couldn't read something beneath one or came to the most it
   keeps in mind, whose notes say which, so its classes hold more than

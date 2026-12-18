@@ -316,9 +316,12 @@
       pi = "${home.xdg.stateHome}/pi/agentic-harness.pi";
       compiled = home.home.sessionVariables.NODE_COMPILE_CACHE;
       made = home.home.activation.piKeepsItsFolderPrivate.data;
+      parts = lib.filterAttrs (_: part: part != null) (
+        lib.mapAttrs (_: class: if class == null then null else class.part or null) classes
+      );
     in
     holds "disk-account-names-what-a-home-holds"
-      "A workstation's account of its disks no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, pi's session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it; or it no longer names pi's state by its keepers and then by folder, programs' state and data by folder, or an account's toolchains; or the account's guard no longer empties, as the first of its caches, the folder pi's module has node compile into."
+      "A workstation's account of its disks no longer says which part of the disk its work trees, its quests' scratch, pi's session logs and the Nix store are, or says one of another class; or it no longer names the agents' work trees, the quests' scratch, the checkouts, the caches, the agents' packages, pi's session logs, the package stores, the containers, the call transcriber's models or cargo's builds as classes of their own, the first five folder by folder, or names one where its owner doesn't keep it; or it no longer names pi's state by its keepers and then by folder, programs' state and data by folder, or an account's toolchains; or the account's guard no longer empties, as the first of its caches, the folder pi's module has node compile into."
       (
         reclaimed.installs.roots == (
           classes.checkouts.roots ++ classes."agents' work trees".roots ++ classes."quests' scratch".roots
@@ -356,6 +359,13 @@
           (at ".rustup")
           (at ".debug")
         ]
+        &&
+          parts == {
+            "agents' work trees" = "trees";
+            "quests' scratch" = "scratch";
+            "pi's session logs" = "logs";
+            "Nix store" = "store";
+          }
       );
 
   # What a home holds is declared to fit the machine. One without

@@ -14,6 +14,7 @@ use disk_guard::accounting::kept;
 use disk_guard::daemon::{Counter, Guard};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -82,13 +83,53 @@ fn reading(guard: &mut Guard, heard: &Arc<Mutex<Vec<String>>>) -> Arc<Reading> {
     reading
 }
 
+/// A file `home`'s machine names for its lock, as a run in hand keeps
+/// one, and the kernel's list of locks as its guard reads it. A lock
+/// is the hold these cases lay: it stands for as many steps as a case
+/// takes, where a mark holds four hours of the guard's own time and a
+/// case's every step moves that on.
+struct Run {
+    /// The folder the machine names, and the list of locks.
+    runs: PathBuf,
+    listing: PathBuf,
+    /// The list's line for the run's file held locked.
+    held: String,
+}
+
+impl Run {
+    fn of(home: &Home) -> Self {
+        let runs = home.root.join("runs");
+        fs::create_dir(&runs).unwrap();
+        let run = runs.join("1797500000.4242.7.run");
+        fs::write(&run, "").unwrap();
+        let found = fs::metadata(&run).unwrap();
+        let (major, minor) = (
+            rustix::fs::major(found.dev()),
+            rustix::fs::minor(found.dev()),
+        );
+        let inode = found.ino();
+        Self {
+            runs,
+            listing: home.root.join("proc/locks"),
+            held: format!("1: FLOCK  ADVISORY  WRITE 4242 {major:02x}:{minor:02x}:{inode} 0 EOF\n"),
+        }
+    }
+
+    /// Has the run's file held locked, or let go: the file stays
+    /// behind either way, as a run's does until its door next looks.
+    fn locked(&self, locked: bool) {
+        fs::write(&self.listing, if locked { &self.held } else { "" }).unwrap();
+    }
+}
+
 #[test]
 fn a_walking_machine_s_count_rests_through_a_writers_hold_and_goes_on_where_it_was() {
     let home = Home::new();
-    let mark = home.root.join("hold");
+    let run = Run::of(&home);
+    run.locked(false);
     let mut config = declaring(&home);
     config.account.walks = true;
-    config.writer_holds = vec![mark.clone()];
+    config.writer_locks = vec![run.runs.clone()];
     let mut guard = home.guard(config);
     let heard = hearing(&mut guard);
     let reading = reading(&mut guard, &heard);
@@ -98,7 +139,7 @@ fn a_walking_machine_s_count_rests_through_a_writers_hold_and_goes_on_where_it_w
     until(&mut guard, NIGHT, &|| {
         reading.is_back.load(Ordering::Relaxed)
     });
-    crate::writers_marks::laid_at(&mark, NIGHT);
+    run.locked(true);
     until(&mut guard, NIGHT, &|| heard.lock().unwrap().len() == 1);
     heard_only(&heard, &[RESTS]);
     reading.kept_back.store(false, Ordering::Relaxed);
@@ -110,7 +151,7 @@ fn a_walking_machine_s_count_rests_through_a_writers_hold_and_goes_on_where_it_w
     reading.done.store(true, Ordering::Relaxed);
     assert_eq!(walks(&home, "account"), [0u8; 0], "nothing is cut short");
     assert_eq!(kept(&home.root.join("state")), [], "and nothing kept yet");
-    fs::remove_file(&mark).unwrap();
+    run.locked(false);
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     heard_only(&heard, &[RESTS, GOES_ON]);
     assert!(
@@ -130,10 +171,11 @@ fn a_walking_machine_s_count_rests_through_a_writers_hold_and_goes_on_where_it_w
 #[test]
 fn a_count_at_rest_stands_down_as_its_hours_end_and_says_the_hours_and_not_the_hold() {
     let home = Home::new();
-    let mark = home.root.join("hold");
+    let run = Run::of(&home);
+    run.locked(false);
     let mut config = declaring(&home);
     config.account.walks = true;
-    config.writer_holds = vec![mark.clone()];
+    config.writer_locks = vec![run.runs.clone()];
     let [morning, evening] = halves();
     let in_morning = disk_guard::counting::may_go(Some(&morning), NIGHT, false);
     config.account.hours = Some(if in_morning { morning } else { evening });
@@ -143,11 +185,10 @@ fn a_count_at_rest_stands_down_as_its_hours_end_and_says_the_hours_and_not_the_h
     until(&mut guard, NIGHT, &|| {
         reading.asked.load(Ordering::Relaxed) == 1
     });
-    crate::writers_marks::laid_at(&mark, NIGHT);
+    run.locked(true);
     until(&mut guard, NIGHT, &|| heard.lock().unwrap().len() == 1);
-    // The hold stands still, touched afresh, as the hours end.
+    // The hold stands still as the hours end.
     let after = NIGHT + 12.0 * 3600.0;
-    crate::writers_marks::laid_at(&mark, after);
     until(&mut guard, after, &|| !walks(&home, "account").is_empty());
     heard_only(
         &heard,
@@ -165,38 +206,25 @@ fn a_count_at_rest_stands_down_as_its_hours_end_and_says_the_hours_and_not_the_h
 // What ends a count on a machine that doesn't walk is as it was: such
 // a count goes on from the subvolumes it finished, so it stands down
 // for a hold and never rests (`counting_by_night`). Here, that a lock
-// is a hold: no count begins while a file the machine names, or one
-// straight in a folder it names, is held locked, by the kernel's list
+// is a hold to such a machine too: no count begins while a file
+// straight in a folder it names is held locked, by the kernel's list
 // of locks as the guard's own folder of processes gives it.
 #[test]
 fn no_count_begins_while_a_file_the_machine_names_is_held_locked() {
     let home = Home::new();
-    let runs = home.root.join("runs");
-    fs::create_dir(&runs).unwrap();
-    let run = runs.join("1797500000.4242.7.run");
-    fs::write(&run, "").unwrap();
+    let run = Run::of(&home);
+    run.locked(true);
     let mut config = declaring(&home);
-    config.writer_locks = vec![runs];
+    config.writer_locks = vec![run.runs.clone()];
     let mut guard = home.guard(config);
     counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);
-    let found = fs::metadata(&run).unwrap();
-    let (major, minor) = (
-        rustix::fs::major(found.dev()),
-        rustix::fs::minor(found.dev()),
-    );
-    let held = format!(
-        "1: FLOCK  ADVISORY  WRITE 4242 {major:02x}:{minor:02x}:{} 0 EOF\n",
-        found.ino()
-    );
-    let listing = home.root.join("proc/locks");
-    fs::write(&listing, held).unwrap();
     assert!(
         !begins(&mut guard, NIGHT),
         "a count began with a run's file held locked"
     );
     // The run over, its file stays behind unlocked until its door
     // next looks: the lock is what held, never the file.
-    fs::write(&listing, "").unwrap();
+    run.locked(false);
     assert!(
         begins(&mut guard, NIGHT),
         "no count began once the lock was let go, the file still there"
