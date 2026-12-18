@@ -473,9 +473,12 @@ would miss what another binds over it.
   no fence laid; the same folder by another name the machine's mount
   table gives its disk; and a kept folder the machine swaps whole for
   another, which loses its bind in every fence laid before, so the
-  machine changes one in place. A harness older than the key reads a
-  file that names it as of another shape and keeps nothing, saying
-  so: name `folders` only once every pi on the machine reads it. A
+  machine changes one in place. A key the harness doesn't know is
+  passed over and said once, and what the keys it knows name is kept.
+  A harness from before 18 December 2026 reads a file that names such
+  a key as of another shape and keeps nothing, saying so: name
+  `folders`, or a key newer still, only once every pi on the machine
+  is from that day or later. A
   Mac's profile is read from the same mounts, which no test here
   runs with a keep.
 - **`fence-kept-git.ts`**: what the agent fence lays in each of those
