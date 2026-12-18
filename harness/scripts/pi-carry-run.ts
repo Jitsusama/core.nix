@@ -263,7 +263,7 @@ const {
 } = asked.values;
 // First of all: a form that passed either word over would start the pi it was said to spare.
 const asParked = parkedAsked(asked.positionals, asked.values, refuse);
-retireAsked(asked.positionals, asked.values);
+retireAsked(asked.positionals, asked.values, process.pid);
 const values = {
 	...told,
 	landed: typeof landed === "string" ? landed : undefined,

@@ -112,6 +112,7 @@ function left(parkedAt: string | undefined = PACKED) {
 			keptAt: "/kept/name",
 		},
 		from,
+		self: 4242,
 	};
 	const said: Said[] = [];
 	const retires = (words: Parameters<typeof retireAnswered>[1] = {}) =>

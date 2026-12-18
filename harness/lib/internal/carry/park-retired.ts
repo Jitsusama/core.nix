@@ -111,8 +111,8 @@ const coded = (error: unknown, code: string): boolean =>
  * linked back stays aside for that sweep, never removed, and the
  * link's error is thrown.
  */
-function markerTaken(path: string, packed: string): boolean {
-	const aside = `${path}.${process.pid}.${randomUUID()}.clearing`;
+function markerTaken(path: string, packed: string, self: number): boolean {
+	const aside = `${path}.${self}.${randomUUID()}.clearing`;
 	try {
 		renameSync(path, aside);
 	} catch (error) {
@@ -148,6 +148,7 @@ export function parkRetired(
 	session: string,
 	done: unknown,
 	from: RetiresFrom,
+	self: number,
 ): ParkRetired {
 	const kept = (why: string, well = true): ParkRetired => ({
 		line: { kind: "park", session, did: "kept", why },
@@ -171,7 +172,7 @@ export function parkRetired(
 		takeWarmingCarry(from.warming, session);
 		takePendingWarms(from.pending, session);
 		dropWill(from.flow, session);
-		if (!markerTaken(parkedPath(session, from.park), packed))
+		if (!markerTaken(parkedPath(session, from.park), packed, self))
 			return kept(again);
 		return { line: { kind: "park", session, did: "retired" }, well: true };
 	} catch (error) {
@@ -195,6 +196,8 @@ export interface RetiresAt {
 	readonly workspaces: string;
 	readonly names: NamesHere;
 	readonly from: RetiresFrom;
+	/** The asking process's id, which the marker it sets aside is named by. */
+	readonly self: number;
 }
 
 const RETIRES = "pi-carry settle <hypha> --retire <id>";
@@ -238,7 +241,7 @@ export function retireAnswered(
 		"untold" in found
 			? undefined
 			: readHandover(doneFileOf(found.from, session));
-	const retired = parkRetired(session, done, at.from);
+	const retired = parkRetired(session, done, at.from, at.self);
 	say(retired.line);
 	return retired.well ? 0 : 1;
 }
@@ -247,6 +250,7 @@ export function retireAnswered(
 export function retireAsked(
 	positionals: readonly string[],
 	words: RetireWords,
+	self: number,
 ): void {
 	const code = retireAnswered(
 		positionals,
@@ -256,6 +260,7 @@ export function retireAsked(
 			workspaces: questWorkspacesRoot(),
 			names: namesHere(),
 			from: retiresHere(),
+			self,
 		},
 	);
 	if (code !== undefined) process.exit(code);

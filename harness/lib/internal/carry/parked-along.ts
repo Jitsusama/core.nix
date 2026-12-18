@@ -36,6 +36,7 @@
  * taken back where no done file comes to name it.
  */
 
+import { randomUUID } from "node:crypto";
 import {
 	mkdirSync,
 	readdirSync,
@@ -141,7 +142,7 @@ export const stagingOfPack = (into: string): string =>
 function placed(into: string, name: string, held: Buffer): void {
 	const staging = stagingOfPack(into);
 	mkdirSync(staging, { recursive: true, mode: 0o700 });
-	const staged = join(staging, `${name}.${process.pid}`);
+	const staged = join(staging, `${name}.${randomUUID()}`);
 	writeFileSync(staged, held, { mode: 0o600 });
 	renameSync(staged, join(into, name));
 }
