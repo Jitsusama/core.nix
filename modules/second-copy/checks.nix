@@ -35,6 +35,8 @@ in
     let
       agent = keeperMac.launchd.agents.second-copy-keeps-a-machine;
       starts = agent.config.ProgramArguments;
+      # launchd's interval carries every field, null where none is said.
+      each = lib.filterAttrs (_: said: said != null) (lib.head agent.config.StartCalendarInterval);
     in
     holds "second-copy-is-fetched-by-a-mac"
       "a Mac's account that keeps a machine's copies doesn't ask it each hour at the minute named, with second-copy-keep run and its settings, at the lowest priority and saying how each run went in ~/Library/Logs/second-copy-keeps-a-machine.log."
@@ -43,7 +45,8 @@ in
         && lib.length starts == 3
         && lib.hasSuffix "/bin/second-copy-keep" (lib.head starts)
         && lib.elemAt starts 1 == "run"
-        && agent.config.StartCalendarInterval == [ { Minute = 7; } ]
+        && lib.length agent.config.StartCalendarInterval == 1
+        && each == { Minute = 7; }
         && agent.config.ProcessType == "Background"
         && agent.config.LowPriorityIO
         && agent.config.Nice == 19
@@ -117,11 +120,11 @@ in
         && copy.bounds.MemoryMax == "3G"
         && lib.hasPrefix ''restrict,command="${program "second-copy"} serve /nix/store/'' copy.keptBy.line
         && lib.hasSuffix ''.json" ssh-ed25519 AAAAkeeper'' copy.keptBy.line
-        && lib.hasPrefix "${program "second-copy"} check " looks.ExecStart
+        && lib.hasPrefix "${program "second-copy"} check " (toString looks.ExecStart)
         && named.systemd.user.timers.second-copy.Timer.Persistent
         && asks.Service.Slice == "background.slice"
         && asks.Service.SuccessExitStatus == "75"
-        && lib.hasPrefix "${program "second-copy-keep"} run " asks.Service.ExecStart
+        && lib.hasPrefix "${program "second-copy-keep"} run " (toString asks.Service.ExecStart)
         && asks.Unit.X-RestartIfChanged == false
         && timer.OnCalendar == "*-*-* *:07:00"
         && timer.Persistent

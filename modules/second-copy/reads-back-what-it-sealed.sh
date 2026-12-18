@@ -183,8 +183,9 @@ read_back Documents/deep/letter.txt -on-
 read_back .keys/id -full
 
 # A copy laid with the keeper by another hand, sealed to the same key
-# under a kept copy's name, is refused: by a restore, which unpacks none
-# of it, and by the next ask, which names it and fails the check.
+# under a kept copy's name, is refused: by a restore, which opens none
+# of it, its sum not being the signed one, and by the next ask, which
+# names it and fails the check.
 newest=$(find "${far}" -name '*-on-*.age')
 cp "${newest}" "${here}/true-copy"
 mkdir "${here}/forged"
@@ -199,8 +200,9 @@ grep -q "changed or removed" "${here}/said" || fail "the run didn't name the cop
 # The copy brought as the keeper would bring it, past the ask that names it.
 [[ $(SSH_ORIGINAL_COMMAND="bring ${newest##*/}" "${program}" serve "${settings}" <"${newest}" 2>"${here}/said") == next ]] ||
   fail "a forged copy was read: $(<"${here}/said")"
-grep -q "not as it was sent\|doesn't both open" "${here}/said" || fail "the restore didn't say why the forged copy is refused: $(<"${here}/said")"
-[[ ! -e ${here}/back ]] || fail "a forged copy's file was left unpacked"
+grep -q "not as it was sent; nothing of it is opened" "${here}/said" || fail "the restore opened a forged copy, or didn't say why it is refused: $(<"${here}/said")"
+[[ ! -e ${here}/back && ! -e ${here}/back.part ]] || fail "a forged copy's file was left unpacked"
+[[ ! -e ${here}/state/brought.part ]] || fail "a forged copy was left in the state folder"
 cp "${here}/true-copy" "${newest}"
 [[ $(fetches) == 0 ]] || fail "the run after the true copy was put back failed: $(<"${here}/said")"
 [[ $(ends "${program}" check "${settings}") == 0 ]] || fail "the check still fails with the true copy back: $(<"${here}/said")"

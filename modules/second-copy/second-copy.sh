@@ -33,7 +33,9 @@
 #   signature NAME  this machine's signature over that copy's name and sum.
 #   bring NAME      its input is a kept copy, read for the path a restore
 #                   here asked for; the answer is `restored`, `next` or
-#                   `none`.
+#                   `none`. The copy lies sealed in the state folder
+#                   while it is read, and is opened only once its sum is
+#                   the one signed here.
 #
 # A full copy is followed by differentials against it, each holding all
 # that moved since that full, so a restore reads the full and the newest
@@ -124,9 +126,12 @@ mkdir -p "${state}/signatures"
 [[ -e ${kept} ]] || : >"${kept}"
 work=$(mktemp -d)
 watching=
-# The watcher goes with the run however it ends, and so does its folder.
+brought=
+# The watcher goes with the run however it ends, and so do its folder and
+# the copy a restore had it bring.
 cleaned_up() {
   [[ -z ${watching} ]] || kill "${watching}" 2>/dev/null || true
+  [[ -z ${brought} ]] || rm -f "${brought}"
   rm -rf "${work}"
 }
 trap cleaned_up EXIT
@@ -451,30 +456,30 @@ restored() {
   say "$1"
 }
 
-# Unpacks the path $1 into the folder $2 out of the sealed copy on the
-# input, leaving the sum of the bytes it read in ${work}/brought.sum.
+# Unpacks the path $2 into the folder $3 out of the sealed copy in the
+# file $1.
 unpacked() {
-  local identity summing failed=0
+  local identity
   local -a open=(age --decrypt)
   while read -r identity; do
     if [[ -r ${identity} ]]; then
       open+=(--identity "${identity}")
     fi
   done < <(setting '.identities[]')
-  mkfifo "${work}/brought"
-  sha256sum <"${work}/brought" >"${work}/brought.sum" &
-  summing=$!
-  tee "${work}/brought" | "${open[@]}" 2>"${work}/age.err" | zstd -dc 2>/dev/null |
-    tar --extract --file=- --directory="$2" -- "$1" 2>"${work}/tar.err" || failed=$?
-  wait "${summing}" || failed=1
-  return "${failed}"
+  : >"${work}/age.err"
+  : >"${work}/tar.err"
+  "${open[@]}" <"$1" 2>"${work}/age.err" | zstd -dc 2>/dev/null |
+    tar --extract --file=- --directory="$3" -- "$2" 2>"${work}/tar.err"
 }
 
 # Reads the path a restore asked for out of the kept copy on the input,
-# once this machine's own signature is good over the sum it sent it with;
-# what was unpacked is thrown away where the bytes read had another sum.
+# once this machine's own signature is good over the sum it sent it with.
+# The copy is laid in the state folder first, a byte past its counted
+# length at most, and nothing opens or unpacks it until its sum is the
+# signed one: tar reads no stream this machine didn't make. It costs room
+# for one copy while a restore runs.
 bring() {
-  local name=$1 path into sha
+  local name=$1 path into sha bytes
   if [[ ! -s ${state}/wanted.json ]]; then
     say "no restore waits here, so ${name} is not read"
     exit 1
@@ -482,6 +487,9 @@ bring() {
   path=$(jq -r .path "${state}/wanted.json")
   into=$(jq -r .into "${state}/wanted.json")
   sha=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .sha256 // empty' "${kept}")
+  bytes=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .bytes // 0' "${kept}")
+  brought=${state}/brought.part
+  rm -f "${brought}"
   echo "second-copy $(setting .sign.signer)" >"${work}/signers"
   rm -rf "${into}.part"
   mkdir -p "${into}.part"
@@ -490,14 +498,16 @@ bring() {
   elif ! signed_line "${name}" "${sha}" | ssh-keygen -q -Y verify -f "${work}/signers" \
     -I second-copy -n second-copy -s "${state}/signatures/${name}.sig" >&2; then
     say "${name} carries no good signature of ${machine}'s over its sum ${sha}; nothing of it is unpacked"
-  elif ! unpacked "${path}" "${into}.part"; then
+  elif ! head -c "$((bytes + 1))" >"${brought}" ||
+    [[ $(sha256sum <"${brought}" | cut -d' ' -f1) != "${sha}" ]]; then
+    say "${name} as ${keeper} brought it is not as it was sent; nothing of it is opened"
+  elif ! unpacked "${brought}" "${path}" "${into}.part"; then
     say "${name} doesn't both open and hold ${path}: $(tail -qn 1 "${work}/age.err" "${work}/tar.err" | tr '\n' ' ')"
-  elif [[ $(cut -d' ' -f1 "${work}/brought.sum") != "${sha}" ]]; then
-    say "${name} as ${keeper} brought it is not as it was sent; what was unpacked is thrown away"
   elif [[ -e ${into} ]]; then
     say "${into} is there now, so ${path} is not read over it"
   else
     mv "${into}.part" "${into}"
+    rm -f "${brought}"
     restored "read ${path} out of ${name} into ${into}"
     echo restored
     return 0
@@ -506,6 +516,7 @@ bring() {
   # closes on an answer and not on a broken stream.
   cat >/dev/null || true
   rm -rf "${into}.part"
+  rm -f "${brought}"
   jq -c --arg name "${name}" '.tried += [$name] | .tried |= unique' "${state}/wanted.json" >"${work}/wanted"
   cp "${work}/wanted" "${state}/wanted.json"
   if [[ $(jq -rs --slurpfile wanted "${state}/wanted.json" \
