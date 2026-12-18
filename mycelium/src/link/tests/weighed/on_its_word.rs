@@ -127,7 +127,7 @@ async fn a_sessions_own_arrival_is_let_on_the_asking_machines_word_where_none_of
     let as_agents = |one: &crate::wire::Request| {
         matches!(
             one,
-            crate::wire::Request::Relayed { from, start, proven: true, made: false }
+            crate::wire::Request::Relayed(crate::wire::RelayedStart { from, start, proven: true, made: false })
                 if from == "tern" && !start.carries
         )
     };

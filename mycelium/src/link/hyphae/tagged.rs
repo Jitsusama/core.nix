@@ -155,11 +155,11 @@ pub(super) fn read(
             (unreached, _) => Err(unreached),
         });
     }
-    let ask = Request::Hypha {
+    let ask = Request::Hypha(crate::wire::HyphaAsked {
         quest,
         document,
         asked_by,
-    };
+    });
     Client::connect_within(node, NODE_WITHIN)?.ask(&ask).map(Ok)
 }
 
@@ -175,11 +175,11 @@ fn id_of(
     tag: String,
     asked_by: Option<AskedBy>,
 ) -> io::Result<(String, Option<String>)> {
-    let ask = Request::Hypha {
+    let ask = Request::Hypha(crate::wire::HyphaAsked {
         quest: tag.clone(),
         document: None,
         asked_by,
-    };
+    });
     let said = Client::connect_within(node, NODE_WITHIN)?.ask(&ask)?;
     Ok(match said {
         // Only a whole id is judged by: a folder named as a tag is
