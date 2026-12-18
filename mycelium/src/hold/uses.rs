@@ -38,6 +38,8 @@
 
 mod log;
 
+pub mod trees;
+
 use std::collections::HashMap;
 use std::io::Read as _;
 use std::path::{Component, Path, PathBuf};
