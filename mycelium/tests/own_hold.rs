@@ -303,6 +303,91 @@ fn a_hold_told_a_worker_socket_asks_it_to_end_the_hold_it_runs_in_and_names_none
     );
 }
 
+/// A stand-in worker socket in `dir` that answers each first line
+/// asked of it `answer`, and every line it was asked.
+fn worker(dir: &Path, answer: &'static str) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
+    let socket = dir.join("worker.sock");
+    let listener = UnixListener::bind(&socket).expect("the worker socket binds");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&asked);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut line = String::new();
+            let read = BufReader::new(&stream).read_line(&mut line);
+            if read.is_ok_and(|read| read > 0) {
+                kept.lock().expect("kept").push(line.trim().to_owned());
+                let _ = stream.write_all(format!("{answer}\n").as_bytes());
+            }
+        }
+    });
+    (socket, asked)
+}
+
+// IYQJPY's measure of 18 December 2026: a parked session's wake on a
+// cloud machine took three seconds, most of it pi starting cold. A
+// session that has said it parks asks its node, by this command, to
+// have its program frozen where it stands; refused, it quits to park
+// as it did before, so each refusal fails and ends on that.
+#[test]
+fn a_hold_told_a_worker_socket_asks_it_to_freeze_its_own_program_and_parks_where_refused() {
+    let home = tempfile::tempdir().expect("a home");
+    let (socket, asked) = worker(home.path(), r#"{"Ok":"Frozen"}"#);
+    let told = [("MYCELIUM_WORKER_SOCKET", socket.as_path())];
+
+    let ran = held(home.path(), &["holds", "self", "freeze"], &told);
+
+    let why = said(&ran.stderr);
+    assert!(ran.status.success(), "its program is frozen: {why}");
+    assert_eq!(
+        *asked.lock().expect("kept"),
+        [r#"{"FreezeOwn":{}}"#],
+        "the worker socket is asked once, naming no hold"
+    );
+    assert!(
+        said(&ran.stdout).contains("Frozen"),
+        "what the node answered is printed once it runs again: {}",
+        said(&ran.stdout)
+    );
+
+    // Another hold's program is frozen by none but itself, so naming
+    // one asks the node nothing.
+    let other = held(home.path(), &["holds", "5e551011", "freeze"], &told);
+    assert!(
+        !other.status.success() && said(&other.stderr).contains("by holds self freeze"),
+        "another's is refused: {}",
+        said(&other.stderr)
+    );
+    assert_eq!(
+        asked.lock().expect("kept").len(),
+        1,
+        "and the node is asked nothing"
+    );
+
+    // A node's refusal fails with its why, which ends on the park.
+    let short = tempfile::tempdir().expect("a home");
+    let refusal = r#"{"Err":"skiff is short of memory, so 5e551011's program isn't kept frozen: park instead"}"#;
+    let (socket, _) = worker(short.path(), refusal);
+    let told = [("MYCELIUM_WORKER_SOCKET", socket.as_path())];
+    let refused = held(short.path(), &["holds", "self", "freeze"], &told);
+    let why = said(&refused.stderr);
+    assert!(
+        !refused.status.success() && why.trim_end().ends_with("park instead"),
+        "a refusal fails, ending on what to do: {why}"
+    );
+    assert!(said(&refused.stdout).is_empty(), "and prints nothing");
+
+    // Only a machine's node has a program frozen, so a hold told no
+    // worker socket is told to park.
+    let alone = held(home.path(), &["holds", "self", "freeze"], &[]);
+    let why = said(&alone.stderr);
+    assert!(
+        !alone.status.success() && why.contains("so park instead"),
+        "with no worker socket named it fails, saying what to do: {why}"
+    );
+    assert!(said(&alone.stdout).is_empty(), "and prints nothing");
+}
+
 // KP0L6A 5b10b930, 8 December 2026, on Joel's word of the day before
 // that every machine does every thing: `holds self again` typed in a
 // hold on his own machine answered "no worker socket is named here, so

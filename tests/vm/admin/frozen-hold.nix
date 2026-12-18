@@ -7,8 +7,8 @@
 # manager that delegates a scope to the holder and says so when the holder
 # asks it, which the manager of an account marks nowhere, a control group to freeze
 # and a kernel to stop the processes in it, which is why this is a VM test.
-# No node runs: the test says to the holder's socket the frame its node
-# would. The tests are frozen-hold-vm-test.py, which pytest runs inside the
+# No node asks for a freeze: the test says to the holder's socket the
+# frame its node would, and starts a node only to end a hold. The tests are frozen-hold-vm-test.py, which pytest runs inside the
 # driver.
 { self, pkgs }:
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {

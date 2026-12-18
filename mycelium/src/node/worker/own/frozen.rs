@@ -66,7 +66,9 @@ impl Memory {
         let (total, free) = read("MemTotal:").zip(read("MemAvailable:"))?;
         let share = |kind: &str, window: &str| {
             let line = pressure.lines().find_map(|line| line.strip_prefix(kind))?;
-            let said = line.split_whitespace().find_map(|one| one.strip_prefix(window))?;
+            let said = line
+                .split_whitespace()
+                .find_map(|one| one.strip_prefix(window))?;
             said.parse::<f64>().ok().filter(|share| share.is_finite())
         };
         let stalls = share("full ", "avg60=").is_some_and(|share| share > 0.0)
@@ -85,7 +87,10 @@ impl Memory {
             return None;
         };
         let read = |name: &str| fs::read_to_string(procs.join(name)).ok();
-        Self::said(&read("meminfo")?, &read("pressure/memory").unwrap_or_default())
+        Self::said(
+            &read("meminfo")?,
+            &read("pressure/memory").unwrap_or_default(),
+        )
     }
 
     /// Whether the machine is short of memory, so nothing is frozen.
@@ -115,7 +120,9 @@ pub(in super::super) fn shed(frozen: &[Standing], memory: Memory) -> usize {
 /// the log that it was `why`, with the bytes it kept.
 fn ends<S>(shared: &Shared<S>, one: &Standing, why: &str) {
     if frozen::end(&shared.held, &one.id) {
-        let kept = one.keeps.map_or_else(String::new, |bytes| format!(" ({bytes} bytes)"));
+        let kept = one
+            .keeps
+            .map_or_else(String::new, |bytes| format!(" ({bytes} bytes)"));
         said!("hold {}'s frozen program was ended {why}{kept}", one.id);
     }
 }
@@ -194,7 +201,8 @@ async fn freeze<S: Store>(
     }
     let asked = frozen::ask(held, &id).await;
     asked.map_err(|why| format!("{machine} didn't freeze {id}: {why}"))?;
-    let kept = frozen::keeps(held, &id).map_or_else(String::new, |bytes| format!(" ({bytes} bytes)"));
+    let kept =
+        frozen::keeps(held, &id).map_or_else(String::new, |bytes| format!(" ({bytes} bytes)"));
     said!("{id}, held here, is parked with its program frozen where it stands{kept}");
     Ok(id)
 }

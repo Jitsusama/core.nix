@@ -35,58 +35,6 @@ use super::{
 use super::super::delegated;
 use super::super::frozen::{self, Freezer};
 
-/// The freeze's code as main holds it: none. The calls the cases
-/// below are held to, each answering as code that knows of no freeze
-/// does, so the cases are built and run on the code the freeze is
-/// added to, and fail there for what it adds. The commit that points
-/// the cases at the holder's own calls takes this away.
-mod before {
-    use std::io;
-    use std::path::Path;
-    use std::sync::Arc;
-
-    /// Where a holder stops its program and lets it run again.
-    #[expect(dead_code, reason = "code that knows of no freeze asks none of them")]
-    pub(super) trait Freezer: Send + Sync {
-        fn freeze(&self, program: u32) -> io::Result<()>;
-        fn thaw(&self) -> io::Result<()>;
-        fn kill(&self) -> io::Result<()>;
-    }
-
-    pub(super) mod stand_in {
-        use super::{Arc, Freezer, Path};
-
-        /// No holder takes a freezer.
-        pub(in super::super) fn give(_record: &Path, _stood: Arc<dyn Freezer>) {}
-    }
-
-    /// No holder says it freezes.
-    pub(super) fn honoured(_dir: &Path, _id: &str) -> bool {
-        false
-    }
-
-    /// No record names a frozen program.
-    pub(super) fn frozen_pid(_dir: &Path, _id: &str) -> Option<u32> {
-        None
-    }
-
-    /// Nothing frozen is there to end.
-    pub(super) fn end(_dir: &Path, _id: &str) -> bool {
-        false
-    }
-
-    /// Nothing frozen keeps any memory.
-    pub(super) fn keeps(_dir: &Path, _id: &str) -> Option<u64> {
-        None
-    }
-
-    /// No holder is asked to freeze.
-    #[expect(clippy::unused_async, reason = "shaped as the holder's own call is")]
-    pub(super) async fn ask(_dir: &Path, _id: &str) -> Result<(), String> {
-        Err("no holder freezes its program".to_owned())
-    }
-}
-
 /// The id every hold of these cases is held as.
 const ID: &str = "trial1";
 
@@ -191,7 +139,9 @@ fn ended(pid: u64) -> bool {
         return true;
     }
     let said = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-    said.rsplit(')').next().is_some_and(|rest| rest.trim_start().starts_with('Z'))
+    said.rsplit(')')
+        .next()
+        .is_some_and(|rest| rest.trim_start().starts_with('Z'))
 }
 
 /// Waits until the process `pid` has ended.
@@ -357,7 +307,9 @@ async fn a_program_that_has_not_said_it_parks_is_never_frozen() {
     window.types("echo up $((6 * 7))\r").await;
     window.sees("up 42").await;
 
-    let refused = frozen::ask(&dir, ID).await.expect_err("it never said it parks");
+    let refused = frozen::ask(&dir, ID)
+        .await
+        .expect_err("it never said it parks");
 
     assert!(
         refused.ends_with("park first"),

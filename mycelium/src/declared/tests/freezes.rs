@@ -76,7 +76,11 @@ fn a_machine_that_says_nothing_of_it_or_says_it_in_another_shape_freezes_none() 
             "wanted a machine that says {what} read as freezing none"
         );
         let said = serde_json::to_value(&read).expect("what was read says itself");
-        assert_eq!(said.get("freezes"), None, "wanted nothing said on by {what}");
+        assert_eq!(
+            said.get("freezes"),
+            None,
+            "wanted nothing said on by {what}"
+        );
         assert_eq!(
             said.get("reach"),
             Some(&json!(["internet"])),

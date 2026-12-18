@@ -2,8 +2,9 @@
 
 frozen-hold.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py).
 Each hold is a terminal's, started detached in the account's own manager, whose program counts in
-a file five times a second, so a count that stops and goes on says the program did. No node runs:
-a frame of tag 4 said to the holder's socket is what its node says to have the program frozen.
+a file five times a second, so a count that stops and goes on says the program did. No node runs
+while a program is frozen or thawed: a frame of tag 4 said to the holder's socket is what its node
+says to have the program frozen. One is started only to end a hold, which a node alone does.
 """
 
 from __future__ import annotations
@@ -17,12 +18,15 @@ import pytest
 from vm_helpers import as_account
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from test_driver.machine import BaseMachine
 
 ACCOUNT = "someone"
 HOME = f"/home/{ACCOUNT}"
 REALM = "frozen"
 HELD = f"/run/user/1000/mycelium/{REALM}.held"
+NODE = f"/run/user/1000/mycelium/{REALM}.sock"
 # What each hold runs: a count written whole five times a second, with the process that counts.
 COUNTS = 'n=0; while :; do n=$((n + 1)); echo "$$ $n" > "$0.tmp"; mv "$0.tmp" "$0"; sleep 0.2; done'
 # A holder answers a frame, a wake or an end within seconds on a host busy with other tests.
@@ -37,11 +41,11 @@ def own(machine: BaseMachine, command: str, *, succeed: bool = True) -> str:
 class Hold:
     """One hold of the account's, by its id, and the file its program counts in."""
 
-    def __init__(self, machine: BaseMachine, name: str) -> None:
-        """Start a hold whose program counts in a file of this name."""
+    def __init__(self, machine: BaseMachine, name: str, first: str = "") -> None:
+        """Start a hold whose program counts in a file of this name, after what it does first."""
         self.machine = machine
         self.counts = f"{HOME}/{name}"
-        run = f"sh -c {shlex.quote(COUNTS)} {shlex.quote(self.counts)}"
+        run = f"sh -c {shlex.quote(first + COUNTS)} {shlex.quote(self.counts)}"
         self.id = own(machine, f"mycelium --realm {REALM} hold --detached -- {run}").strip()
         machine.wait_until_succeeds(f"test -s {self.counts}", timeout=FOLLOWING)
         # Read while the scope stands: its manager says none of a scope that has ended.
@@ -85,7 +89,9 @@ class Hold:
         answer = self.freezes()
         assert answer == "Frozen", f"the holder answered {answer!r}"
         record = self.record()
-        assert record.get("parked") is True, f"a frozen hold's record says it isn't parked: {record}"
+        assert record.get("parked") is True, (
+            f"a frozen hold's record says it isn't parked: {record}"
+        )
         pid = record.get("frozen_pid")
         assert isinstance(pid, int), f"the record names no frozen process: {record}"
         return pid
@@ -101,6 +107,16 @@ def hold(machine: BaseMachine) -> Hold:
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("user@1000.service")
     return Hold(machine, "counts")
+
+
+@pytest.fixture
+def node(machine: BaseMachine) -> Iterator[None]:
+    """Run the realm's node for the account while a test ends a hold, and stop it after."""
+    run = f"mycelium --realm {REALM} node --machine skiff"
+    own(machine, f"systemd-run --user --unit=frozen-node --collect -- {run}")
+    machine.wait_until_succeeds(f"test -S {NODE}", timeout=FOLLOWING)
+    yield
+    own(machine, "systemctl --user stop frozen-node")
 
 
 def test_a_holder_in_a_delegated_scope_says_it_freezes(hold: Hold) -> None:
@@ -162,6 +178,7 @@ def test_a_frozen_program_ended_leaves_its_hold_parked_and_a_wake_starts_it(hold
     hold.counts_on()
 
 
+@pytest.mark.usefixtures("node")
 def test_a_frozen_program_ends_with_its_hold(hold: Hold) -> None:
     """An end asked of a hold whose program is frozen leaves no process of it."""
     pid = hold.frozen()
@@ -170,11 +187,15 @@ def test_a_frozen_program_ends_with_its_hold(hold: Hold) -> None:
     hold.machine.wait_until_fails(f"test -e {hold.group}", timeout=FOLLOWING)
 
 
+@pytest.mark.usefixtures("node")
 def test_a_frozen_program_whose_holder_was_killed_ends_with_its_hold(machine: BaseMachine) -> None:
     """A holder killed while its program is frozen leaves it for the hold's end, which ends it."""
-    left = Hold(machine, "left")
+    # The kernel hangs up a killed holder's terminal, which ends a frozen program that takes the
+    # hang-up as most do. One that takes none, as this one, is left frozen with no holder.
+    left = Hold(machine, "left", first="trap '' HUP; ")
     pid = left.frozen()
     machine.succeed(f"kill -KILL {left.record()['holder']}")
     machine.succeed(f"test -e /proc/{pid}")
+    assert left.stands_still(), "the program counted on once its holder was killed"
     own(machine, f"mycelium --realm {REALM} holds {left.id} end")
     machine.wait_until_fails(f"test -e /proc/{pid}", timeout=FOLLOWING)

@@ -32,21 +32,35 @@ async fn a_session_frozen_as_it_parks_is_kept_as_one_that_quit_to_park() {
     let parking = connects(&shared, &holdings, Some(500));
     said_as(&parking, "parked").expect("it is present, parked");
     parking.leave();
-    assert!(!mark.exists(), "nothing is kept for a hold whose program runs");
-    assert!(stands(&shared.store, "05f6"), "its presence stands meanwhile");
+    assert!(
+        !mark.exists(),
+        "nothing is kept for a hold whose program runs"
+    );
+    assert!(
+        stands(&shared.store, "05f6"),
+        "its presence stands meanwhile"
+    );
 
     let (_, parked) = asked(client_with(&shared, &holdings), json!({"ParkOwn": {}})).await;
     assert_eq!(parked, json!({"Ok": "Parked"}), "its hold is marked parked");
     let (_, frozen) = asked(client_with(&shared, &holdings), json!({"FreezeOwn": {}})).await;
     assert_eq!(frozen, json!({"Ok": "Frozen"}), "and its program frozen");
     let kept = fs::read_to_string(&mark).unwrap_or_default();
-    assert_eq!(kept.trim(), "05f6", "the node marks the presence it keeps, at once");
+    assert_eq!(
+        kept.trim(),
+        "05f6",
+        "the node marks the presence it keeps, at once"
+    );
     assert!(stands(&shared.store, "05f6"), "which stands, parked");
 
     // Its holder thaws it at a wake: the record says its program runs
     // again, and the program presents as the session it is.
     rests(&hold, false);
     let thawed = connects(&shared, &holdings, Some(500));
-    assert_eq!(said_as(&thawed, "idle"), Ok(()), "the same session, taken over");
+    assert_eq!(
+        said_as(&thawed, "idle"),
+        Ok(()),
+        "the same session, taken over"
+    );
     assert!(stands(&shared.store, "05f6"), "present as before");
 }

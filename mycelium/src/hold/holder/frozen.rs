@@ -335,7 +335,13 @@ pub(super) async fn thawed(
     };
     if let Ok(Some(status)) = child.try_wait() {
         *freezing.frozen() = Some(frozen);
-        dead(holding, record, command, child.id().unwrap_or_default(), Some(status));
+        dead(
+            holding,
+            record,
+            command,
+            child.id().unwrap_or_default(),
+            Some(status),
+        );
         return false;
     }
     let pid = frozen.pid;
@@ -449,7 +455,11 @@ pub async fn ask(dir: &Path, id: &str) -> Result<(), String> {
     };
     // What a joining terminal is shown comes first, and is passed over.
     let said = String::from_utf8_lossy(&said);
-    let last = said.trim_end_matches('\n').rsplit('\n').next().unwrap_or("");
+    let last = said
+        .trim_end_matches('\n')
+        .rsplit('\n')
+        .next()
+        .unwrap_or("");
     match last {
         FROZEN => Ok(()),
         why if why.ends_with("instead") || why.ends_with("first") => Err(why.to_owned()),
@@ -503,7 +513,11 @@ pub fn standing(dir: &Path) -> Vec<Standing> {
         .filter_map(|one| {
             let pid = frozen_pid(dir, &one.id)?;
             let (since, keeps) = (scope::since(pid, &one.id), scope::keeps(pid, &one.id));
-            Some(Standing { id: one.id, since, keeps })
+            Some(Standing {
+                id: one.id,
+                since,
+                keeps,
+            })
         })
         .collect();
     frozen.sort_by(|one, other| (one.since, &one.id).cmp(&(other.since, &other.id)));
@@ -547,8 +561,8 @@ mod scope {
         let said = fs::read_to_string(Path::new("/proc").join(pid).join("cgroup")).ok()?;
         let group = said.lines().find_map(|line| line.strip_prefix("0::/"))?;
         let group = Path::new(group);
-        let below = (group.components())
-            .all(|part| matches!(part, std::path::Component::Normal(_)));
+        let below =
+            (group.components()).all(|part| matches!(part, std::path::Component::Normal(_)));
         below.then(|| Path::new(MOUNTED).join(group))
     }
 

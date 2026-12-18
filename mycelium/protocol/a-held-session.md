@@ -1584,7 +1584,10 @@ Anything that may write in the group ends it the same way, as its
 node does for the memory it keeps (The Worker Socket): the holder
 reads the program's end, tells the journal as of any run's end, says
 `hold <id>'s frozen program ended while frozen, so it is parked with
-none`, and the hold stays parked. A hold ended by its id whose holder
+none`, and the hold stays parked. A holder that is killed has its
+terminal hung up by the kernel, which ends a frozen program that
+neither handles a hang-up nor ignores it; one that does either is
+left frozen with no holder. A hold ended by its id whose holder
 was killed has the program its record names as frozen ended first, by
 that group and only where the kernel says the process stands in it,
 so none outlives its hold stopped. A service manager that reloads

@@ -108,12 +108,16 @@ pub(in super::super) fn holder(held: &Path, answer: &'static str) -> Heard {
             let mut frame = [0_u8; 3];
             let read = dialled.read_exact(&mut frame).await;
             let sent = read.map(|_| frame.to_vec()).unwrap_or_default();
-            said.lock().unwrap_or_else(PoisonError::into_inner).push(sent);
+            said.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(sent);
             if answer == "Frozen" {
                 records(&held, OWN, FROZEN);
             }
             // What a joining terminal is shown comes before the answer.
-            let _ = dialled.write_all(format!("\u{1b}[2J\n{answer}\n").as_bytes()).await;
+            let _ = dialled
+                .write_all(format!("\u{1b}[2J\n{answer}\n").as_bytes())
+                .await;
         }
     });
     heard
@@ -132,9 +136,12 @@ async fn parks_and_freezes(machine: &Shared<Store>) -> Value {
 /// What `machine`'s node answers this process as it asks its hold's
 /// program frozen, on a connection of its own.
 async fn freezes(machine: &Shared<Store>) -> Value {
-    asked(client_with(machine, &Holdings::default()), json!({"FreezeOwn": {}}))
-        .await
-        .1
+    asked(
+        client_with(machine, &Holdings::default()),
+        json!({"FreezeOwn": {}}),
+    )
+    .await
+    .1
 }
 
 /// What a stand-in holder heard, taken.
@@ -155,7 +162,11 @@ async fn a_parked_sessions_program_is_frozen_by_its_holder_as_its_node_asks() {
     let machine = machine(dir.path(), true);
     let holder = holder(&machine.held, "Frozen");
     let frozen = parks_and_freezes(&machine).await;
-    assert_eq!(frozen, json!({"Ok": "Frozen"}), "answered once it is frozen");
+    assert_eq!(
+        frozen,
+        json!({"Ok": "Frozen"}),
+        "answered once it is frozen"
+    );
     assert_eq!(
         heard_by(&holder),
         [vec![4, 0, 0]],
@@ -179,10 +190,16 @@ async fn a_hold_that_isnt_marked_parked_is_not_frozen() {
     let holder = holder(&machine.held, "Frozen");
     let refused = freezes(&machine).await;
     assert!(
-        refuses(&refused, "skiff freezes only the program of a hold marked parked"),
+        refuses(
+            &refused,
+            "skiff freezes only the program of a hold marked parked"
+        ),
         "the machine first, and why: {refused}"
     );
-    assert!(refuses(&refused, "5e551011 isn't: park first"), "ending on what to do: {refused}");
+    assert!(
+        refuses(&refused, "5e551011 isn't: park first"),
+        "ending on what to do: {refused}"
+    );
     assert!(heard_by(&holder).is_empty(), "its holder is asked nothing");
 }
 
@@ -202,7 +219,10 @@ async fn a_machine_that_doesnt_declare_that_its_holders_freeze_freezes_none() {
         "the machine first: {refused}"
     );
     let why = refused["Err"].as_str().unwrap_or_default();
-    assert!(why.ends_with("so park instead"), "ending on what to do: {why}");
+    assert!(
+        why.ends_with("so park instead"),
+        "ending on what to do: {why}"
+    );
     assert!(why.len() < 240, "short enough to be read whole: {why}");
     assert!(heard_by(&holder).is_empty(), "its holder is asked nothing");
 }
@@ -223,7 +243,10 @@ async fn a_holder_that_doesnt_say_it_freezes_is_never_asked() {
         "the machine first, and which holder: {refused}"
     );
     let why = refused["Err"].as_str().unwrap_or_default();
-    assert!(why.ends_with("so park instead"), "ending on what to do: {why}");
+    assert!(
+        why.ends_with("so park instead"),
+        "ending on what to do: {why}"
+    );
     assert!(heard_by(&holder).is_empty(), "its holder is asked nothing");
 }
 
@@ -270,18 +293,31 @@ async fn a_program_frozen_after_its_asker_hung_up_is_ended_and_its_hold_left_par
     let ends = {
         let ended = ended.clone();
         move |pid| {
-            ended.lock().unwrap_or_else(PoisonError::into_inner).push(pid);
+            ended
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(pid);
             true
         }
     };
     ends_by(&machine.held.join(format!("{OWN}.json")), Arc::new(ends));
 
     let mut client = client_with(&machine, &holdings);
-    client.writing.write_all(b"{\"FreezeOwn\":{}}\n").expect("it asks");
+    client
+        .writing
+        .write_all(b"{\"FreezeOwn\":{}}\n")
+        .expect("it asks");
     drop(client);
     let by = Instant::now() + Duration::from_secs(10);
-    while ended.lock().unwrap_or_else(PoisonError::into_inner).is_empty() {
-        assert!(Instant::now() < by, "the program frozen for nobody was never ended");
+    while ended
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .is_empty()
+    {
+        assert!(
+            Instant::now() < by,
+            "the program frozen for nobody was never ended"
+        );
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert_eq!(
@@ -311,7 +347,10 @@ async fn a_freeze_asked_on_the_connection_that_holds_a_presence_is_refused() {
     assert_eq!(parked, json!({"Ok": "Parked"}), "its hold is marked parked");
     let (_, refused) = asked(session, json!({"FreezeOwn": {}})).await;
     assert!(
-        refuses(&refused, "asked on a connection of its own, every other closed first"),
+        refuses(
+            &refused,
+            "asked on a connection of its own, every other closed first"
+        ),
         "{refused}"
     );
     assert!(heard_by(&holder).is_empty(), "its holder is asked nothing");
@@ -337,7 +376,11 @@ async fn a_machine_short_of_memory_freezes_none() {
     uses(dir.path(), 60, AT_EASE);
     let _holder = holder(&machine.held, "Frozen");
     let frozen = parks_and_freezes(&machine).await;
-    assert_eq!(frozen, json!({"Ok": "Frozen"}), "at three fifths it still freezes");
+    assert_eq!(
+        frozen,
+        json!({"Ok": "Frozen"}),
+        "at three fifths it still freezes"
+    );
 }
 
 /// A hold frozen `minutes` ago that keeps `mebibytes` of memory.
@@ -366,16 +409,36 @@ fn the_longest_frozen_end_first_and_no_more_than_the_machine_needs_back() {
     };
     for (memory, ends, what) in [
         (over(0, false), 0, "under its floor and at ease, none ends"),
-        (over(1, false), 1, "a byte past its floor ends the one frozen longest"),
+        (
+            over(1, false),
+            1,
+            "a byte past its floor ends the one frozen longest",
+        ),
         (over(300, false), 1, "which gives back all it is over by"),
-        (over(301, false), 2, "and the next goes where that isn't enough"),
-        (over(2000, false), 3, "every one, where all of them aren't enough"),
+        (
+            over(301, false),
+            2,
+            "and the next goes where that isn't enough",
+        ),
+        (
+            over(2000, false),
+            3,
+            "every one, where all of them aren't enough",
+        ),
         (over(0, true), 1, "tasks waiting on memory end one a look"),
-        (over(400, true), 2, "and no more than the floor asks where it asks more"),
+        (
+            over(400, true),
+            2,
+            "and no more than the floor asks where it asks more",
+        ),
     ] {
         assert_eq!(shed(&frozen, memory), ends, "{what}");
     }
-    assert_eq!(shed(&[], over(500, true)), 0, "nothing frozen, nothing to end");
+    assert_eq!(
+        shed(&[], over(500, true)),
+        0,
+        "nothing frozen, nothing to end"
+    );
     let unsaid = Standing {
         keeps: None,
         ..standing("0d0d0d0d", 120, 0)
@@ -392,24 +455,50 @@ fn a_machines_memory_is_read_from_what_its_kernel_says() {
     let meminfo = |free: u64| format!("MemTotal: 1000000 kB\nMemAvailable: {free} kB\n");
     let read = |free: u64, pressure: &str| Memory::said(&meminfo(free), pressure);
     let (under, over) = (read(400_000, AT_EASE), read(350_000, AT_EASE));
-    assert_eq!(under, Some(Memory { over: 0, stalls: false }), "at its floor");
+    assert_eq!(
+        under,
+        Some(Memory {
+            over: 0,
+            stalls: false
+        }),
+        "at its floor"
+    );
     assert_eq!(
         over,
-        Some(Memory { over: 50_000 << 10, stalls: false }),
+        Some(Memory {
+            over: 50_000 << 10,
+            stalls: false
+        }),
         "what it uses past three fifths, in bytes"
     );
     let full = "some avg10=0.50 avg60=0.20 avg300=0.00 total=1\n\
                 full avg10=0.00 avg60=0.01 avg300=0.00 total=1\n";
     for (pressure, stalls, what) in [
-        (STALLING, true, "some task waiting over a hundredth of ten seconds"),
-        (full, true, "every task at once waiting at all in the last minute"),
-        ("some avg10=1.00 avg60=9.00 avg300=9.00 total=1\n", false, "a hundredth, and no more"),
+        (
+            STALLING,
+            true,
+            "some task waiting over a hundredth of ten seconds",
+        ),
+        (
+            full,
+            true,
+            "every task at once waiting at all in the last minute",
+        ),
+        (
+            "some avg10=1.00 avg60=9.00 avg300=9.00 total=1\n",
+            false,
+            "a hundredth, and no more",
+        ),
         ("", false, "a kernel that says nothing of waiting"),
     ] {
         let said = read(900_000, pressure).map(|memory| memory.stalls);
         assert_eq!(said, Some(stalls), "{what}");
     }
-    assert_eq!(Memory::said("MemTotal: 1000 kB\n", AT_EASE), None, "no word of what is free");
+    assert_eq!(
+        Memory::said("MemTotal: 1000 kB\n", AT_EASE),
+        None,
+        "no word of what is free"
+    );
 }
 
 /// Has each of `machine`'s two holds stand parked with its program
@@ -422,7 +511,10 @@ fn both_frozen(machine: &Shared<Store>) -> Arc<Mutex<Vec<&'static str>>> {
         records(&machine.held, id, FROZEN);
         let ended = ended.clone();
         let ends = move |_| {
-            ended.lock().unwrap_or_else(PoisonError::into_inner).push(id);
+            ended
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(id);
             true
         };
         ends_by(&machine.held.join(format!("{id}.json")), Arc::new(ends));
@@ -447,7 +539,10 @@ async fn a_look_ends_the_frozen_a_machine_short_of_memory_needs_back() {
     let ended = both_frozen(&machine);
     let holdings = Holdings::default();
     holdings.let_go_ended(&machine);
-    assert!(taken(&ended).is_empty(), "at ease and under its floor, none ends");
+    assert!(
+        taken(&ended).is_empty(),
+        "at ease and under its floor, none ends"
+    );
 
     uses(dir.path(), 40, STALLING);
     holdings.let_go_ended(&machine);
@@ -462,7 +557,11 @@ async fn a_look_ends_the_frozen_a_machine_short_of_memory_needs_back() {
     // on, and every one ends.
     uses(dir.path(), 75, AT_EASE);
     holdings.let_go_ended(&machine);
-    assert_eq!(taken(&ended), [OWN, BESIDE], "past its floor: each, in turn");
+    assert_eq!(
+        taken(&ended),
+        [OWN, BESIDE],
+        "past its floor: each, in turn"
+    );
 }
 
 // Term 3 of the ask: a program stopped under one harness would wake
@@ -487,7 +586,10 @@ async fn a_harness_laid_anew_ends_every_frozen_program() {
     let holdings = Holdings::default();
     let ended = both_frozen(&machine);
     holdings.let_go_ended(&machine);
-    assert!(taken(&ended).is_empty(), "under the harness they froze on, none ends");
+    assert!(
+        taken(&ended).is_empty(),
+        "under the harness they froze on, none ends"
+    );
 
     lays("two");
     holdings.let_go_ended(&machine);

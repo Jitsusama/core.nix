@@ -422,11 +422,11 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         _ => None,
     })
     .collect();
-    let stuck = stuck.join("; ");
     if stuck.is_empty() {
         return Ok(());
     }
-    Err(io::Error::other(format!("what the hold left couldn't all be taken away: {stuck}")))
+    let left = "what the hold left couldn't all be taken away";
+    Err(io::Error::other(format!("{left}: {}", stuck.join("; "))))
 }
 
 /// The process `raw` names, if it names one.
