@@ -1,7 +1,8 @@
 //! One built version's swap: asked of its guard where the package names
 //! one, warmed, made unless the guard or a hold says it waits, then read
-//! and turned back where the reading says to (guard.rs), with what
-//! became of it kept among the package's lines (moves.rs).
+//! and turned back where the reading says to (guard.rs), with that it
+//! goes and how it comes back kept among the package's lines before it
+//! is made, and what became of it after (moves.rs).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -143,14 +144,18 @@ impl<'a> Guarded<'a> {
         }
     }
 
-    /// A line of what became of the swap at `now`.
-    fn line(&self, now: SystemTime, what: What, restarts: bool) -> Move {
+    /// A line of what became of the swap, timed as it is made: an
+    /// update's own time is when it began, and a build, a warm and a
+    /// reading of minutes lie between that and its lines, so one timed
+    /// by it said a swap went minutes before `current` moved.
+    fn line(&self, what: What, restarts: bool) -> Move {
+        let now = SystemTime::now();
         Move::of(now, what, Some(self.from_commit), self.built.commit).restarting(Some(restarts))
     }
 
     /// The swap waiting for `why`, kept among the package's lines.
-    fn waits(&self, now: SystemTime, restarts: bool, why: String) -> Gate {
-        let line = self.line(now, What::Waits, restarts).because(&why);
+    fn waits(&self, restarts: bool, why: String) -> Gate {
+        let line = self.line(What::Waits, restarts).because(&why);
         let unkept = moves::keep(self.place, &line).err();
         let done = Done::Waits {
             commit: self.built.commit.to_owned(),
@@ -161,21 +166,21 @@ impl<'a> Guarded<'a> {
     }
 
     /// Ask the guard whether the swap goes.
-    fn asked(&self, now: SystemTime) -> Gate {
+    fn asked(&self) -> Gate {
         match guard::asked(self.guard, &self.swap()) {
             Asked::Goes { restarts } => Gate::Goes {
                 restarts,
                 before: None,
             },
-            Asked::Waits { restarts, why } => self.waits(now, restarts, why),
+            Asked::Waits { restarts, why } => self.waits(restarts, why),
         }
     }
 
     /// Ask the guard again, as the last thing before the swap, and make
     /// its reading before: the warm between the first asking and here
     /// takes minutes, and what the swap waited on may have come back.
-    fn ready(&self, now: SystemTime) -> Gate {
-        let restarts = match self.asked(now) {
+    fn ready(&self) -> Gate {
+        let restarts = match self.asked() {
             Gate::Goes { restarts, .. } => restarts,
             waits @ Gate::Waits(..) => return waits,
         };
@@ -185,7 +190,7 @@ impl<'a> Guarded<'a> {
                 Ok(file) => Some(file),
                 Err(why) => {
                     let why = format!("its reading before the swap couldn't be made: {why}");
-                    return self.waits(now, restarts, why);
+                    return self.waits(restarts, why);
                 }
             },
         };
@@ -195,13 +200,60 @@ impl<'a> Guarded<'a> {
     /// Note, before `current` moves, that the swap is to be read: a
     /// run that ends between the two leaves the note, and the next run
     /// keeps the swap as one that went unread (owed.rs).
-    fn owe(&self, now: SystemTime, restarts: bool) -> Result<(), String> {
+    fn owe(&self, restarts: bool) -> Result<(), String> {
         let line = self
-            .line(now, What::Unread, restarts)
+            .line(What::Unread, restarts)
             .because("the update ended before its reading after was made");
         owed::owe(self.place, &line).map_err(|why| {
             format!("that it is to be read couldn't be noted first, so nothing moved: {why}")
         })
+    }
+
+    /// How the swap comes back, as it is said before `current` moves: by
+    /// itself where a reading after stands behind it, which `read` says,
+    /// and the link it leaves can be put back, and otherwise that
+    /// nothing turns it back.
+    fn comes_back(&self, read: bool) -> &'static str {
+        match (read, &self.back) {
+            (false, _) => "nothing reads it after, so nothing turns it back by itself",
+            (true, None) => "what current led to is gone, so nothing can turn it back",
+            (true, Some(_)) => {
+                "it comes back by itself: where its reading after says to, current is turned \
+                 back to what it left"
+            }
+        }
+    }
+
+    /// Keep, as the last thing before `current` moves, that the swap
+    /// goes and how it comes back. It is kept once the guard was asked
+    /// the last time and no hold stands, so a swap that waits is never
+    /// said to go, and one whose line can't be kept isn't made: a swap
+    /// that may end sessions says so first or doesn't go. The note that
+    /// it is to be read is taken away with it, nothing having moved.
+    fn goes(&self, restarts: bool, read: bool) -> Result<(), String> {
+        let line = self
+            .line(What::Goes, restarts)
+            .because(self.comes_back(read));
+        moves::keep(self.place, &line).map_err(|why| {
+            owed::read(self.place);
+            format!("that it goes couldn't be kept first, so nothing moved: {why}")
+        })
+    }
+
+    /// Keep that the swap said to go wasn't made, where `current` still
+    /// doesn't name the version built: left as it was, the line that it
+    /// goes would stand as the newest, and status would say a swap was
+    /// going, with a turn back behind it, that never moved. Where the
+    /// link did move before `error`, the note stands and the next run
+    /// keeps the swap as unread (owed.rs).
+    fn unmade(&self, restarts: bool, error: &str) {
+        if self.place.current_commit().as_deref() == Some(self.built.commit) {
+            return;
+        }
+        let why = format!("it was to go, and current couldn't be moved: {error}");
+        // Its own failure is said by the error the update ends on.
+        let _ = moves::keep(self.place, &self.line(What::Waits, restarts).because(&why));
+        owed::read(self.place);
     }
 
     /// Turn `current` back to the link `back`, with `to` kept as
@@ -236,7 +288,7 @@ impl<'a> Guarded<'a> {
             _ => Read::Kept(None),
         };
         let kept = |what, why: Option<&str>| {
-            let line = self.line(now, what, restarts);
+            let line = self.line(what, restarts);
             let line = why.map_or(line.clone(), |why| line.because(why));
             moves::keep(self.place, &line).err()
         };
@@ -291,13 +343,11 @@ pub(crate) fn swap_built(
     let guarded = Guarded::of(package, place, built);
     // Asked before the warm, so a swap that waits costs each run that
     // finds it waiting a few reads and no pi.
-    if let Some(Gate::Waits(done, unkept)) = guarded.as_ref().map(|guarded| guarded.asked(now)) {
+    if let Some(Gate::Waits(done, unkept)) = guarded.as_ref().map(Guarded::asked) {
         return Ok(Swapped::unwarmed(done, unkept));
     }
     let unwarmed = warm::warm(config, package, built.path, &warm::pis(config), env);
-    let gate = guarded
-        .as_ref()
-        .map(|guarded| (guarded, guarded.ready(now)));
+    let gate = guarded.as_ref().map(|guarded| (guarded, guarded.ready()));
     let read = match gate {
         Some((_, Gate::Waits(done, unkept))) => {
             return Ok(Swapped {
@@ -321,15 +371,21 @@ pub(crate) fn swap_built(
             noted: None,
         });
     }
-    if let Some((guarded, restarts, _)) = &read {
-        guarded.owe(now, *restarts)?;
+    if let Some((guarded, restarts, before)) = &read {
+        guarded.owe(*restarts)?;
+        guarded.goes(*restarts, before.is_some())?;
     }
     let crossing = built
         .from
         .filter(|_| built.crosses && built.again.is_none())
         .map(|from| (from, built.commit));
     let target = Path::new("versions").join(built.folder);
-    swap_in(config, package, place, &target, now, crossing)?;
+    if let Err(error) = swap_in(config, package, place, &target, now, crossing) {
+        if let Some((guarded, restarts, _)) = &read {
+            guarded.unmade(*restarts, &error);
+        }
+        return Err(error);
+    }
     let (done, unkept, noted) = match (read, built.again) {
         (Some((guarded, restarts, before)), _) => guarded.read(now, restarts, before.as_deref()),
         (None, Some(Again::Rebuilt)) => (Done::Rebuilt { commit }, None, None),
