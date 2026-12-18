@@ -104,6 +104,31 @@ describe("pi-carry packing a parked session", () => {
 		).toBe(true);
 	});
 
+	it("retires a park by the moment its node says it was made, with no done file here to read", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await leaving(true);
+
+		const retired = await piCarry(
+			one.env,
+			"settle",
+			QUEST,
+			"--retire",
+			SESSION,
+			"--parked-at",
+			"2026-11-07T21:00:00.000Z",
+		);
+
+		expect(retired.code, JSON.stringify(retired.lines)).toBe(0);
+		expect(retired.lines, "one line, saying it is retired").toEqual([
+			{ kind: "park", session: SESSION, did: "retired" },
+		]);
+		expect(
+			existsSync(parkedPath(SESSION, parkOf(one.home))),
+			"its marker here is gone",
+		).toBe(false);
+	});
+
 	it("retires the park it left with settle --retire, saying one line and ending well, twice over", {
 		timeout: 60_000,
 	}, async () => {
@@ -237,12 +262,12 @@ describe("pi-carry asked wrongly with --parked or --hypha", () => {
 		[
 			"--retire with --session beside it",
 			["settle", QUEST, "--retire", SESSION, "--session", SESSION],
-			"--retire names its session itself and takes no --session, --tree or --landed: pi-carry settle <hypha> --retire <id>.",
+			"--retire names its session itself and takes no --session, --tree or --landed: pi-carry settle <hypha> --retire <id> [--parked-at <moment>].",
 		],
 		[
 			"--retire on an arrival",
 			["arrive", QUEST, "--from", ELSEWHERE, "--retire", SESSION],
-			"Only a settle takes --retire: pi-carry settle <hypha> --retire <id>.",
+			"Only a settle takes --retire: pi-carry settle <hypha> --retire <id> [--parked-at <moment>].",
 		],
 	])(
 		"ends 64 on %s, saying how to ask",
