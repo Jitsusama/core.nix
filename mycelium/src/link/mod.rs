@@ -7812,7 +7812,7 @@ mod tests {
     use crate::steer;
     use crate::store::memory::Memory;
     use crate::wire::{By, Ran, Run, Start, Started};
-    use makers::{dialled_starting, made_by_tern, skiffs_end};
+    use makers::{dialled_starting, made_by_tern, skiffs_end, tern_unreached};
 
     #[test]
     fn a_runs_quest_crosses_the_link_as_its_node_said_it() {
@@ -44873,17 +44873,6 @@ mod tests {
         .await
         .expect("skiff's node reaches tern through the link");
         (lines, far_writing)
-    }
-
-    /// Waits until no link reaches tern through `asks`.
-    async fn tern_unreached(asks: &starts::Asks) {
-        tokio::time::timeout(PATIENCE, async {
-            while asks.there("tern").is_some() {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("the link to tern ends");
     }
 
     /// A run to ask of a machine.
