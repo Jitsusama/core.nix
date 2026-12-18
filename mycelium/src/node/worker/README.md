@@ -106,6 +106,8 @@ What a session asks the node to start or carry:
 - `carry.rs`: a carry a room's seat asks of itself.
 - `starts_of.rs`: a machine's starts stopped, resumed or listed,
   asked of the machine that made its own.
+- `moves.rs`: the hour's moves, asked of the machine that made its
+  own, and the node's own where that machine can't be asked.
 
 Its tests:
 

@@ -348,6 +348,7 @@ async fn serve_session<S: Store>(
         Ok(Asked::Senseable(asked)) => sensed::senseable(&asked, &shared, client, writing).await,
         Ok(Asked::Lend(asked)) => lend::answer(&shared, client, &asked, writing).await,
         Ok(Asked::StartsOf(asked)) => starts_of::answer(&shared, client, asked, writing).await,
+        Ok(Asked::Moves(asked)) => moves::answer(&shared, client, asked, writing).await,
         Ok(
             Asked::Send { .. }
             | Asked::End { .. }
@@ -494,6 +495,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::StartsOf(_)) => {
                         Err("a machine's starts are asked on a connection of their own".to_owned())
                     }
+                    Ok(Asked::Moves(_)) => Err(moves::OPENS.to_owned()),
                     Ok(Asked::Tends(_)) => Err(tends::after_a_presence(&self.shared.machine)),
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
@@ -707,6 +709,7 @@ mod glimpse;
 mod hyphae;
 mod leases;
 mod lend;
+mod moves;
 mod own;
 pub(super) mod parks;
 mod reads;
