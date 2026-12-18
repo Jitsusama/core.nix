@@ -67,6 +67,11 @@ interface Met {
 	readonly root?: string;
 	/** Whether its log refuses an entry an extension appends. */
 	readonly logRefuses?: boolean;
+	/**
+	 * Whether its extensions are starting still as this answers: its
+	 * start then ends when the case says `started`.
+	 */
+	readonly starting?: boolean;
 }
 
 /**
@@ -153,8 +158,14 @@ export function sessionOver(log: Entry[], met: Met) {
 	onTurnEnd(m.pi, steerer.wordsHeard);
 	tell("session_start", { reason: met.reason ?? "startup" });
 	steerer.steer(root);
+	// pi asks for resources once every extension's start has finished.
+	const started = () =>
+		tell("resources_discover", { reason: met.reason ?? "startup" });
+	if (!met.starting) started();
 	return {
 		root,
+		/** Every extension's start has finished, as pi says it. */
+		started,
 		sent,
 		said,
 		reached,
