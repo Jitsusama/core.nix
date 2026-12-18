@@ -35,7 +35,10 @@
  * those words, as it does another's words handed to a paused session;
  * and off a worker machine the cut-off notice is said as the session
  * starts, so words handed over again there may be read a round after
- * the notice.
+ * the notice, as they may on a worker machine whose start takes
+ * longer than that notice waits. A start a reload replaces before its
+ * inboxes are steered hands none over, and the next process does.
+ * Words kept say nothing of how long they were kept.
  */
 
 import { basename } from "node:path";
@@ -247,6 +250,9 @@ export function createNoTurn(m: MeshState) {
 	 */
 	const handKept = () => {
 		if (!began) return;
+		// A session that takes nothing: its log is leaving, as in `hand`.
+		const session = m.peer?.session ?? "";
+		if (session !== "" && turnedAway(session) !== undefined) return;
 		began = false;
 		let branch: readonly unknown[];
 		try {
@@ -256,7 +262,12 @@ export function createNoTurn(m: MeshState) {
 			return;
 		}
 		for (const { kept, content } of keptUnwritten(branch)) {
-			give(kept, content, true);
+			try {
+				give(kept, content, true);
+			} catch {
+				// A pi that takes no message now: the log keeps the words for
+				// the next start, and this one goes on to steer its inboxes.
+			}
 		}
 	};
 

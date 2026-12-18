@@ -218,7 +218,7 @@ describe("a steer whose words ask no turn", () => {
 			one.stop();
 		}
 
-		expect(handedIn(log), "handed over").toEqual([]);
+		expect(log, "kept or handed over").toEqual([]);
 		const lines = talkEvents(inboxOf(one.root, ADDRESS), "t2");
 		expect(lines.map(({ stage }) => stage)).toEqual(["delivered", "failed"]);
 		expect(lines[1]).toMatchObject({

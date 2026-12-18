@@ -65,6 +65,8 @@ interface Met {
 	readonly bus?: Bus;
 	/** The inboxes a process before it read, where it starts on those. */
 	readonly root?: string;
+	/** Whether its log refuses an entry an extension appends. */
+	readonly logRefuses?: boolean;
 }
 
 /**
@@ -119,8 +121,10 @@ export function sessionOver(log: Entry[], met: Met) {
 				const one = entry({ type: "custom_message", ...message });
 				(met.idle ? log : pending).push(one);
 			},
-			appendEntry: (customType: string, data: unknown) =>
-				log.push(entry({ type: "custom", customType, data })),
+			appendEntry: (customType: string, data: unknown) => {
+				if (met.logRefuses) throw new Error("the log can't be written");
+				log.push(entry({ type: "custom", customType, data }));
+			},
 			on: (name: string, handler: (event: unknown, ctx: unknown) => void) =>
 				lives.set(name, [...(lives.get(name) ?? []), handler]),
 			events: {

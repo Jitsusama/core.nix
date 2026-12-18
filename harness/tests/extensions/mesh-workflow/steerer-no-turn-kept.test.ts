@@ -171,8 +171,9 @@ describe("words that ask no turn, handed into a run whose process ends", () => {
 		giveSteerRaw(before.root, words());
 		await before.look();
 
+		// At rest, so a second handing would be written at once.
 		const reloaded = sessionOver(log, {
-			idle: false,
+			idle: true,
 			root: before.root,
 			reason: "reload",
 		});
@@ -195,6 +196,17 @@ describe("words that ask no turn, handed into a run whose process ends", () => {
 		sessionOver(log, { idle: true, root: before.root }).stop();
 
 		expect(handedIn(log), "what pi wrote, alone").toHaveLength(1);
+	});
+
+	it("are handed over all the same where the log can't keep them", async () => {
+		const log = newLog();
+		const one = sessionOver(log, { idle: true, logRefuses: true });
+		giveSteerRaw(one.root, words());
+		await one.look();
+		one.stop();
+
+		expect(keptIn(log), "kept by a log that refuses").toEqual([]);
+		expect(wordsIn(log), "handed over").toHaveLength(1);
 	});
 
 	it("are not handed over again where they came to a session at rest", async () => {
@@ -224,8 +236,12 @@ describe("a starter's words sent before its ask to begin again", () => {
 
 	it("are in the log's keeping by the time the seat's follower is asked", async () => {
 		const { one, asked } = seatInARun();
-		const said = giveSteerRaw(one.root, words());
-		giveSteerRaw(one.root, { act: "again", from: STARTER });
+		// Each says when, the words the earlier, as their sender writes
+		// them: two put in one millisecond are then taken in that order.
+		const now = Date.now();
+		const at = (ms: number) => new Date(now + ms).toISOString();
+		const said = giveSteerRaw(one.root, words({ at: at(0) }));
+		giveSteerRaw(one.root, { act: "again", from: STARTER, at: at(1) });
 		await one.look();
 		one.stop();
 
