@@ -9,14 +9,11 @@
 //!
 //! Each wrap of a membership says the whole of it again: one held
 //! off, one a key proved, one whose key was pinned from a way and
-//! one passed on. Where a machine's hold is kept is
-//! `membership/held_off.rs`, the wrap that keeps copies is
-//! `membership/keeps_copies.rs`, and its tests are
+//! one passed on. Where a machine's hold is kept, and the wrap that
+//! holds one off, is `membership/held_off.rs`, the wrap that keeps
+//! copies is `membership/keeps_copies.rs`, and its tests are
 //! `membership/tests.rs`.
 
-use std::sync::OnceLock;
-
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 mod held_off;
@@ -24,8 +21,7 @@ mod keeps_copies;
 mod passers;
 mod withdrawn;
 
-use held_off::{BY_A_WORD_ON, HELD_OFF_UNTIL};
-pub use held_off::{HELD_OFF_MOST, HOLD_OFF, HeldOff, held_off_until};
+pub use held_off::{HELD_OFF_MOST, HOLD_OFF, HeldOff, Holding, held_off_until};
 pub use keeps_copies::{KeepsCopies, said_to_keep_copies};
 pub use passers::{PassedOnBy, names_a_passer};
 pub(crate) use withdrawn::withdrawn;
@@ -498,87 +494,6 @@ pub trait Membership: Send + Sync + 'static {
     /// turned away once admitted, unless the membership says so.
     fn withdrawn(&self) -> Option<String> {
         None
-    }
-}
-
-/// A membership that admits what `by` admits but for a machine held
-/// off ([`HeldOff`]), which it refuses in words saying until when, and
-/// which withdraws the machine it admitted once that is held off.
-/// Each is one link's: a clone has heard none yet.
-#[derive(Debug)]
-pub struct Holding<M> {
-    by: M,
-    holds: HeldOff,
-    /// The link's other end, once `by` admitted it: held off as it
-    /// said hello or not.
-    other: OnceLock<String>,
-}
-
-impl<M> Holding<M> {
-    /// What `by` admits, less each machine `holds` holds off.
-    pub const fn new(by: M, holds: HeldOff) -> Self {
-        Self {
-            by,
-            holds,
-            other: OnceLock::new(),
-        }
-    }
-}
-
-impl<M: Clone> Clone for Holding<M> {
-    fn clone(&self) -> Self {
-        Self::new(self.by.clone(), self.holds.clone())
-    }
-}
-
-impl<M: Membership> Holding<M> {
-    /// Why `machine` is refused as of now, if it is held off.
-    fn held_off(&self, machine: &str) -> Option<String> {
-        let until = self.holds.until(machine, Timestamp::now())?;
-        Some(format!(
-            "{machine}{HELD_OFF_UNTIL}{until}{BY_A_WORD_ON}{} {HOLD_OFF}",
-            self.by.hello().machine
-        ))
-    }
-}
-
-impl<M: Membership> Membership for Holding<M> {
-    fn hello(&self) -> Hello {
-        self.by.hello()
-    }
-
-    fn admit(&self, other: &Hello) -> Result<(), String> {
-        self.by.admit(other)?;
-        // The first `by` admits is the link's other end, kept though it
-        // is held off now, so the link's end can be read as a hold's.
-        let _ = self.other.set(other.machine.clone());
-        self.held_off(&other.machine).map_or(Ok(()), Err)
-    }
-
-    fn proves(&self) -> bool {
-        self.by.proves()
-    }
-
-    fn pinned(&self) -> Pinned {
-        self.by.pinned()
-    }
-
-    fn keeps_copies(&self) -> bool {
-        self.by.keeps_copies()
-    }
-
-    fn keyed_to(&self) -> Option<&str> {
-        self.by.keyed_to()
-    }
-
-    fn passed_on_by(&self) -> Option<&str> {
-        self.by.passed_on_by()
-    }
-
-    fn withdrawn(&self) -> Option<String> {
-        (self.other.get())
-            .and_then(|other| self.held_off(other))
-            .or_else(|| self.by.withdrawn())
     }
 }
 
