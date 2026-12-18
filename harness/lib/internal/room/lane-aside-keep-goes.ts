@@ -15,9 +15,10 @@
  *   given back to a living session and lies nowhere aside;
  * - the time its own name says, where it holds no note of what was
  *   kept: a pass cut short left it;
- * - the day of the freshest keep beside it, where that is later: a
- *   keep left where a fresher one differs never goes before the
- *   fresher could.
+ * - the latest day any keep beside it goes by, where that is later
+ *   than its own: a keep left where a fresher one differs never
+ *   goes before the fresher could, nor a fresher one before the
+ *   older keep a pass wrote the folder's going in.
  *
  * It may go {@link KEPT_FOR_MS} after that day, and never before the
  * day its own notes promise. While a folder of its name lies set
@@ -28,20 +29,30 @@
  * names it: in the pass's line, in its hypha's Journey, and with a
  * mark in the keep, {@link GOES_NOTE}, saying when it was named and
  * the moment it goes by. A pass takes it only where that mark is
- * {@link NAMED_FOR_MS} old and says the same moment still; a mark
- * that says another, or stands in a keep no longer past its days, is
- * removed, and the keep is named afresh when it is next due. So the
- * first pass on any machine only names, and a session or a person
- * who reads the Journey has a day to copy the keep elsewhere. The
- * line that it is taken is written in its hypha's Journey before it
- * goes, and names the keep, its bytes and each repository's heads by
- * their commits: once it is gone that line is the only word left of
- * it.
+ * {@link NAMED_FOR_MS} old, says the same moment still, and counts
+ * as many hours in which a pass of this machine found it standing
+ * named, one each {@link SEEN_EACH_MS} at most: wall time alone
+ * never takes one, so a machine stopped through the day takes none
+ * at its first pass after, when no session could have copied it. A
+ * mark that says another moment, or stands in a keep no longer past
+ * its days, is removed, and the keep is named afresh when it is
+ * next due. So the first pass on any machine only names, and a
+ * session or a person who reads the Journey has a day of the
+ * machine's running to copy the keep elsewhere. The mark is written
+ * before the Journey's line and says whether the Journey took it: a
+ * keep named while this machine kept no record of its hypha is
+ * named afresh, not taken, once it keeps one. The line that it is
+ * taken is written in its hypha's Journey before it goes, and names
+ * the keep, its bytes and each repository's heads by their commits:
+ * once it is gone that line is the only word left of it. Where the
+ * removal then fails, a line after says so, the mark goes, and the
+ * pass takes no more.
  *
  * Every reading that fails keeps. A note that lies in a keep and
- * doesn't read, or names no day, keeps it, said in the pass's line;
- * so does a Journey that doesn't take a line, where this machine
- * keeps the hypha's record. Only a real folder named as a keep's own
+ * doesn't read, or names no day, keeps it and every keep beside it,
+ * said in the pass's line; so does a Journey that doesn't take a
+ * line, where this machine keeps the hypha's record, and records
+ * that can't be read to tell whether it does. Only a real folder named as a keep's own
  * is ever removed, with the folder of its session's name once that
  * is empty: anything else lying there is a person's, as a clone made
  * beside a keep to bring it back into, and stays.
@@ -54,8 +65,11 @@
  * a keep whose removal was cut short is named again by what is left
  * of it and goes a day later; where this machine keeps no record of
  * the keep's hypha only the pass's line names it; a note that
- * doesn't read keeps its keep for good, said at every pass; and a
- * line names every head a keep's note lists, however many, so a
+ * doesn't read keeps its keep for good, said at every pass; a disk
+ * with no room for a mark names no keep, so none past its days goes
+ * until a little is freed by hand; the hours are counted by passes
+ * that take, so a machine whose passes stand down counts none; and
+ * a line names every head a keep's note lists, however many, so a
  * repository kept with hundreds of branches no remote had makes a
  * long one.
  */
@@ -84,6 +98,12 @@ export const GOES_NOTE = "goes.json";
 /** How long a keep stands named before a pass takes it. */
 export const NAMED_FOR_MS = 24 * 60 * 60 * 1000;
 
+/** How often, at most, a pass counts an hour that a keep stood named with this machine running. */
+export const SEEN_EACH_MS = 60 * 60 * 1000;
+
+/** The hours of this machine's running a keep stands named through before it goes. */
+const HOURS_NAMED = NAMED_FOR_MS / SEEN_EACH_MS;
+
 /** How many keeps one pass takes unless told. */
 const TAKEN_A_PASS = 6;
 
@@ -99,6 +119,17 @@ const BY_KEPT =
 /** A keep's day, where it is the time its own name says. */
 const BY_STAMP =
 	"the time it is named for, since it holds no note of what was kept";
+
+/** The mark in a keep, where it reads and says the moment the keep goes by now. */
+interface KeepMark {
+	/** When a pass named the keep. */
+	readonly named: string;
+	/** When a pass last counted an hour of it standing named, and how many have. */
+	readonly seen: number;
+	readonly hours: number;
+	/** Whether its hypha's Journey took the line that named it. */
+	readonly told: boolean;
+}
 
 /** A keep as a pass reads it. */
 export interface KeepRow {
@@ -118,8 +149,8 @@ export interface KeepRow {
 	readonly from?: string;
 	readonly by?: string;
 	readonly goesAfter?: string;
-	/** When a pass named it, where its mark says the moment it goes by still. */
-	readonly named?: string;
+	/** What a pass that named it marked, where its mark says the moment it goes by still. */
+	readonly mark?: KeepMark;
 	/** Whether a mark lies in it, whatever it says. */
 	readonly marked: boolean;
 	/** What its notes say of the folder it was kept from. */
@@ -147,7 +178,7 @@ export interface KeepsWent {
 	readonly stand: number;
 	/** Those past their days it named now, none of them taken. */
 	readonly named: readonly KeepSaid[];
-	/** Those a pass before named, not yet a day ago. */
+	/** Those a pass before named, not yet through a day of this machine's running. */
 	readonly waiting: number;
 	readonly gone: readonly KeepSaid[];
 	/** Those past their days that stay, each with why. */
@@ -168,7 +199,12 @@ export interface KeepsGoing {
 	readonly lies: (name: string) => string | undefined;
 	/** Writes a line in the Journey of the hypha whose record is given. */
 	readonly journal: (record: string, line: string) => boolean;
-	/** The record of the hypha a folder named `name` was made for, where a keep's notes name none. */
+	/**
+	 * The record of the hypha a folder named `name` was made for,
+	 * asked where a keep's notes name none this machine keeps: nothing
+	 * where its records read whole and hold none. It throws where they
+	 * can't be read, and the keep then stays.
+	 */
 	readonly recordOf?: (name: string) => Promise<string | undefined>;
 	/** Why no keep is taken now, or nothing where one may be. */
 	readonly standsDown?: () => Promise<string | undefined>;
@@ -293,15 +329,59 @@ function ownOf(at: string, stamp: string): KeepOwn {
 	};
 }
 
-/** When a pass named the keep at `at` as going by `goesAfter`, or nothing where no mark there says so. */
-function namedOn(at: string, goesAfter: string): string | undefined {
+/**
+ * What a pass marked in the keep at `at` as it named it going by
+ * `goesAfter`; nothing where no mark there says so, or one says a
+ * time ahead of `now`.
+ */
+function markIn(
+	at: string,
+	goesAfter: string,
+	now: number,
+): KeepMark | undefined {
 	const mark = noteIn(at, GOES_NOTE);
 	if (mark === undefined || typeof mark === "string") return undefined;
 	const named = text(mark.named);
-	return mark.goesAfter === goesAfter && timeOf(named) !== undefined
-		? named
-		: undefined;
+	const since = timeOf(named);
+	const seen = timeOf(mark.seen) ?? since;
+	if (
+		mark.goesAfter !== goesAfter ||
+		named === undefined ||
+		since === undefined ||
+		seen === undefined ||
+		since > now ||
+		seen > now ||
+		seen < since
+	) {
+		return undefined;
+	}
+	const hours =
+		typeof mark.hours === "number" &&
+		Number.isInteger(mark.hours) &&
+		mark.hours > 0
+			? mark.hours
+			: 0;
+	return { named, seen, hours, told: mark.told === true };
 }
+
+/** Writes in the keep `row` the mark `mark`, of the moment the keep goes by. */
+function markWritten(row: KeepRow, mark: KeepMark): void {
+	writeWhole(
+		join(row.at, GOES_NOTE),
+		`${JSON.stringify({ named: mark.named, seen: new Date(mark.seen).toISOString(), hours: mark.hours, told: mark.told, from: row.from, by: row.by, goesAfter: row.goesAfter }, null, 2)}\n`,
+		{ durable: true },
+	);
+	try {
+		// The folder the mark was written through, empty now.
+		rmdirSync(join(row.at, WRITING));
+	} catch {
+		// Something of another write lies in it still: it stays.
+	}
+}
+
+/** Whether a pass at `now` counts an hour more of the keep marked `mark` standing named. */
+const hourMore = (mark: KeepMark, now: number): boolean =>
+	now - mark.seen >= SEEN_EACH_MS;
 
 /** The real folders right in `at` whose names `shaped` passes, in order. */
 function foldersIn(at: string, shaped: (name: string) => boolean): string[] {
@@ -322,7 +402,7 @@ function keepsOf(
 	const own = foldersIn(place, (stamp) => STAMPED.test(stamp)).map((stamp) =>
 		ownOf(join(place, stamp), stamp),
 	);
-	const freshest = own.at(-1);
+	const unread = own.find((one) => one.unread !== undefined);
 	const aside = lies(name);
 	return own.map((one): KeepRow => {
 		const told = {
@@ -347,17 +427,20 @@ function keepsOf(
 				says: `a folder of its name lies at ${aside}`,
 			};
 		}
-		if (freshest === undefined || freshest.unread !== undefined) {
+		if (unread !== undefined) {
 			return {
 				...told,
 				is: "unread",
-				says: `the freshest keep beside it, by whose day it goes, doesn't read: ${freshest?.unread ?? "none lies there"}`,
+				says: `a keep beside it, by whose day it may go, doesn't read: ${unread.unread}`,
 			};
 		}
-		const later = freshest.at !== one.at && freshest.day > one.day;
-		const day = later ? freshest.day : one.day;
+		// Not the last by name: a pass writes a folder's going in the
+		// keep it answered, which may be an older one of the same work.
+		const latest = own.reduce((a, b) => (b.day > a.day ? b : a), one);
+		const later = latest.day > one.day;
+		const day = latest.day;
 		const by = later
-			? `the day the fresher keep beside it at ${freshest.at} goes by`
+			? `the later day the keep beside it at ${latest.at} goes by`
 			: one.by;
 		const from = new Date(day).toISOString();
 		const after = Math.max(day + KEPT_FOR_MS, one.promised);
@@ -370,24 +453,29 @@ function keepsOf(
 				says: `it goes after ${goesAfter}, ${DAYS} days from ${by}`,
 			};
 		}
-		const named = namedOn(one.at, goesAfter);
-		const since = timeOf(named);
-		if (named === undefined || since === undefined || since > now) {
+		const mark = markIn(one.at, goesAfter, now);
+		if (mark === undefined) {
 			return { ...counted, is: "due", says: `it is past ${goesAfter}` };
 		}
+		const hours = mark.hours + (hourMore(mark, now) ? 1 : 0);
 		return {
 			...counted,
-			named,
-			is: now - since >= NAMED_FOR_MS ? "goes" : "named",
-			says: `it is past ${goesAfter}, and a pass named it on ${named}`,
+			mark,
+			is:
+				now - Date.parse(mark.named) >= NAMED_FOR_MS && hours >= HOURS_NAMED
+					? "goes"
+					: "named",
+			says: `it is past ${goesAfter}, and a pass named it on ${mark.named}`,
 		};
 	});
 }
 
 /**
  * Every keep in the place `kept`, as a pass at `now` reads it:
- * reading only, so nothing is written or removed. It throws where
- * the place stands and can't be listed.
+ * reading only, so nothing is written or removed. A folder there
+ * whose keeps can't be read is one row that doesn't read, and the
+ * rest are judged all the same. It throws where the place stands
+ * and can't be listed.
  */
 export function keepsRead(
 	kept: string,
@@ -402,7 +490,23 @@ export function keepsRead(
 		if (isRecord(error) && error.code === "ENOENT") return [];
 		throw error;
 	}
-	return names.flatMap((name) => keepsOf(kept, name, lies, now));
+	return names.flatMap((name): KeepRow[] => {
+		try {
+			return keepsOf(kept, name, lies, now);
+		} catch (error) {
+			const says = `the keeps in it couldn't be read (${oneLine(messageOf(error))})`;
+			return [
+				{
+					at: join(kept, name),
+					name,
+					is: "unread",
+					says,
+					marked: false,
+					heads: [],
+				},
+			];
+		}
+	});
 }
 
 /** Whose folder the keep `row` names was kept from, as a line says it. */
@@ -433,9 +537,10 @@ const headsSaid = (heads: readonly string[]): string =>
 		: `its repositories' heads by their commits: ${heads.join(", ")}`;
 
 /**
- * Names the keeps past their days, takes those named a day ago and
- * past them still, and answers what it did. Its caller holds the
- * pass's lock. It never throws.
+ * Names the keeps past their days, counts an hour for those that
+ * stand named, takes those named a day ago and past them still, and
+ * answers what it did. Its caller holds the pass's lock. It never
+ * throws.
  */
 export async function keepsGo(going: KeepsGoing): Promise<KeepsWent> {
 	const { kept, lies } = going;
@@ -444,6 +549,7 @@ export async function keepsGo(going: KeepsGoing): Promise<KeepsWent> {
 	const stayed: { at: string; why: string }[] = [];
 	let waiting = 0;
 	let notTaken: string | undefined;
+	let failed = false;
 	let rows: KeepRow[];
 	try {
 		rows = keepsRead(kept, lies, going.now());
@@ -451,53 +557,87 @@ export async function keepsGo(going: KeepsGoing): Promise<KeepsWent> {
 		const why = `the keeps there couldn't be listed (${oneLine(messageOf(error))})`;
 		return { stand: 0, named, waiting, gone, stayed: [{ at: kept, why }] };
 	}
-	/** The record of the hypha `row`'s folder was made for, where one is known. */
-	const recordOf = async (row: KeepRow): Promise<string | undefined> =>
-		row.record ?? (await going.recordOf?.(row.name));
-	/** Says `line` in the Journey of `row`'s hypha; whether a record kept here didn't take it. */
-	const unsaid = async (row: KeepRow, line: string): Promise<boolean> => {
-		const record = await recordOf(row);
-		return recordHere(record) && !going.journal(record, line);
+	const said = (row: KeepRow): KeepSaid => ({
+		at: row.at,
+		bytes: bytesOf(row.at),
+		from: row.from ?? "",
+		by: row.by ?? "",
+		heads: row.heads,
+	});
+	/**
+	 * The record of `row`'s hypha, where this machine keeps it: the
+	 * one its notes name, else the one its folder was named for. It
+	 * throws where this machine's records can't be read to tell.
+	 */
+	const recordOf = async (row: KeepRow): Promise<string | undefined> => {
+		if (recordHere(row.record)) return row.record;
+		let found: string | undefined;
+		try {
+			found = await going.recordOf?.(row.name);
+		} catch (error) {
+			throw new Error(
+				`whether this machine keeps its hypha's record can't be told (${oneLine(messageOf(error))})`,
+			);
+		}
+		return recordHere(found) ? found : undefined;
+	};
+	/**
+	 * Names `row`, past its days. Its mark is written first, saying
+	 * the Journey took no line yet, so a mark that can't be written
+	 * says nothing there, and a pass cut short before the line leaves
+	 * a mark no pass takes by while this machine keeps `record`.
+	 */
+	const name = (row: KeepRow, record: string | undefined): void => {
+		const one = said(row);
+		const now = going.now();
+		const mark = { named: new Date(now).toISOString(), seen: now, hours: 0 };
+		markWritten(row, { ...mark, told: false });
+		if (record !== undefined) {
+			const line = `The git work kept at ${row.at}, of ${whoseSaid(row)}, is past the ${DAYS} days it is kept for, counted from ${one.from}, ${one.by}: this machine's sweep names it now, ${one.bytes} bytes, and takes it whole at a pass a day or more after this one, once this machine has run ${HOURS_NAMED} hours with it named. Until then ${join(row.at, KEEP_NOTE)} says how each repository in it comes back, and a copy of the keep made elsewhere stays. It holds ${headsSaid(row.heads)}.`;
+			if (!going.journal(record, line)) {
+				rmSync(join(row.at, GOES_NOTE), { force: true });
+				stayed.push({
+					at: row.at,
+					why: "its hypha's Journey didn't take the line that names it, so a pass after this one names it",
+				});
+				return;
+			}
+			markWritten(row, { ...mark, told: true });
+		}
+		named.push(one);
 	};
 	for (const row of rows) {
 		try {
-			const said = (): KeepSaid => ({
-				at: row.at,
-				bytes: bytesOf(row.at),
-				from: row.from ?? "",
-				by: row.by ?? "",
-				heads: row.heads,
-			});
 			if (row.is === "unread") {
 				stayed.push({ at: row.at, why: row.says });
 			} else if (row.is === "stands" || row.is === "waits") {
 				// A mark in a keep that is past no day now says a day it goes by no more.
 				if (row.marked) rmSync(join(row.at, GOES_NOTE), { force: true });
 			} else if (row.is === "named") {
+				const now = going.now();
+				if (row.mark !== undefined && hourMore(row.mark, now)) {
+					// One hour for this pass, however long the machine was
+					// stopped: by the hour where the passes ran on, so a pass
+					// a little late costs the keep no hour of the day.
+					const on = row.mark.seen + SEEN_EACH_MS;
+					markWritten(row, {
+						...row.mark,
+						hours: row.mark.hours + 1,
+						seen: now - on < SEEN_EACH_MS ? on : now,
+					});
+				}
 				waiting += 1;
 			} else if (row.is === "due") {
-				const one = said();
-				const line = `The git work kept at ${row.at}, of ${whoseSaid(row)}, is past the ${DAYS} days it is kept for, counted from ${one.from}, ${one.by}: this machine's sweep names it now, ${one.bytes} bytes, and takes it whole at a pass a day or more after this one. Until then ${join(row.at, KEEP_NOTE)} says how each repository in it comes back, and a copy of the keep made elsewhere stays. It holds ${headsSaid(row.heads)}.`;
-				if (await unsaid(row, line)) {
-					stayed.push({
-						at: row.at,
-						why: "its hypha's Journey didn't take the line that names it, so a pass after this one names it",
-					});
+				name(row, await recordOf(row));
+			} else {
+				const record = await recordOf(row);
+				if (record !== undefined && row.mark?.told !== true) {
+					// Its Journey never took the line that named it: the day
+					// begins where it does.
+					name(row, record);
 					continue;
 				}
-				writeWhole(
-					join(row.at, GOES_NOTE),
-					`${JSON.stringify({ named: new Date(going.now()).toISOString(), from: row.from, by: row.by, goesAfter: row.goesAfter }, null, 2)}\n`,
-					{ durable: true },
-				);
-				try {
-					// The folder the mark was written through, empty now.
-					rmdirSync(join(row.at, WRITING));
-				} catch {
-					// Something of another write lies in it still: it stays.
-				}
-				named.push(one);
-			} else {
+				if (failed) continue;
 				if (gone.length >= (going.most ?? TAKEN_A_PASS)) {
 					notTaken ??= `a pass takes ${going.most ?? TAKEN_A_PASS} keeps at most, and a pass after this one goes on`;
 					continue;
@@ -507,15 +647,17 @@ export async function keepsGo(going: KeepsGoing): Promise<KeepsWent> {
 					notTaken ??= down;
 					continue;
 				}
-				// Read afresh: only a keep that may go still, by the same
-				// moment and the same mark, with no folder of its name aside.
+				// Read afresh: only a keep that may go still, with no folder
+				// of its name aside. That it goes by the same moment and the
+				// same mark is asked for whoever writes there outside the
+				// pass's lock: nothing under it changes either.
 				const fresh = keepsOf(kept, row.name, lies, going.now()).find(
 					(one) => one.at === row.at,
 				);
 				if (
 					fresh?.is !== "goes" ||
 					fresh.goesAfter !== row.goesAfter ||
-					fresh.named !== row.named
+					fresh.mark?.named !== row.mark?.named
 				) {
 					stayed.push({
 						at: row.at,
@@ -523,9 +665,9 @@ export async function keepsGo(going: KeepsGoing): Promise<KeepsWent> {
 					});
 					continue;
 				}
-				const one = said();
-				const line = `The git work kept at ${row.at}, of ${whoseSaid(row)}, is taken whole now, ${one.bytes} bytes: it stood past the ${DAYS} days it is kept for, counted from ${one.from}, ${one.by}, a pass of this machine's sweep named it on ${row.named}, and it lay there still a day or more after. It held ${headsSaid(row.heads)}. Nothing of it is kept.`;
-				if (await unsaid(row, line)) {
+				const one = said(row);
+				const line = `The git work kept at ${row.at}, of ${whoseSaid(row)}, is taken whole now, ${one.bytes} bytes: it stood past the ${DAYS} days it is kept for, counted from ${one.from}, ${one.by}, a pass of this machine's sweep named it on ${row.mark?.named}, and it lay there still a day or more after, through ${HOURS_NAMED} hours of this machine's running. It held ${headsSaid(row.heads)}. Nothing of it is kept.`;
+				if (record !== undefined && !going.journal(record, line)) {
 					stayed.push({
 						at: row.at,
 						why: "its hypha's Journey didn't take the line that it goes",
@@ -534,10 +676,25 @@ export async function keepsGo(going: KeepsGoing): Promise<KeepsWent> {
 				}
 				const left = keepTidied(row.at);
 				if (left !== undefined) {
-					stayed.push({
-						at: row.at,
-						why: `it couldn't be removed whole (${oneLine(left)}), and a pass after this one names what is left of it`,
-					});
+					const why = `it couldn't be removed whole (${oneLine(left)}), and a pass after this one names what is left of it`;
+					stayed.push({ at: row.at, why });
+					// One that fails may fail them all, each a long wait on a disk that stalls.
+					failed = true;
+					notTaken ??=
+						"a keep couldn't be removed whole, and this pass tries no more";
+					try {
+						// Its line said it went: the Journey is told it didn't, and
+						// the mark goes, so what is left is named before it is tried again.
+						rmSync(join(row.at, GOES_NOTE), { force: true });
+						if (record !== undefined) {
+							going.journal(
+								record,
+								`The git work kept at ${row.at} was not taken after all: ${why}.`,
+							);
+						}
+					} catch {
+						// Neither could be done: the pass's line says why it stays all the same.
+					}
 					continue;
 				}
 				gone.push(one);
@@ -576,5 +733,5 @@ export function keepsSaid(went: KeepsWent, kept: string): string {
 			: `: ${went.stayed.map((one) => `${one.at}, since ${one.why}`).join("; ")}`;
 	const notTaken =
 		went.notTaken === undefined ? "" : `; took no more keeps: ${went.notTaken}`;
-	return `${went.stand} keeps of their git work stood in ${kept} (${went.named.length} past the ${DAYS} days they are kept for named now, which a pass a day or more after this one takes${eachSaid(went.named)}; ${went.waiting} named before, not yet a day ago; ${went.gone.length} taken now, holding ${went.gone.reduce((sum, one) => sum + one.bytes, 0)} bytes${eachSaid(went.gone)}; ${went.stayed.length} past them that stay${stayed})${notTaken}`;
+	return `${went.stand} keeps of their git work stood in ${kept} (${went.named.length} past the ${DAYS} days they are kept for named now, which a pass a day or more after this one takes${eachSaid(went.named)}; ${went.waiting} named before, not yet through a day of this machine's running; ${went.gone.length} taken now, holding ${went.gone.reduce((sum, one) => sum + one.bytes, 0)} bytes${eachSaid(went.gone)}; ${went.stayed.length} past them that stay${stayed})${notTaken}`;
 }

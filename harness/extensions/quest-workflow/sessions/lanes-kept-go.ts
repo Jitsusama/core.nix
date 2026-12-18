@@ -17,7 +17,8 @@
  * Journey of the hypha its folder was named for, read from this
  * realm's records by the short id a folder's name opens with; where
  * this machine keeps no such record, the pass's line alone names
- * the keep.
+ * the keep. Where its records can't be read that isn't known, and
+ * the keep stays, as no folder is judged then (`lanes-swept.ts`).
  */
 
 import { join } from "node:path";
@@ -50,23 +51,22 @@ export interface KeptSight {
 /**
  * Where this realm keeps the record of the hypha the folder `name`
  * was named for, by the short id its name opens with; nothing where
- * it keeps none, or its records can't be read.
+ * its records read whole and it keeps none. It throws where they
+ * can't be read: a keep named or taken then would go with no line
+ * in a Journey this machine may well keep.
  */
 async function recordNamedFor(
 	name: string,
 	questsRoot: () => Promise<string>,
 ): Promise<string | undefined> {
-	try {
-		const root = await questsRoot();
-		if (whyQuestsUnread(root) !== undefined) return undefined;
-		const [tag] = name.split("-");
-		for (const store of storesOf(root)) {
-			for (const { dir, doc } of discoverQuests(store).index.quests.values()) {
-				if (doc.frontMatter.id.toLowerCase().endsWith(`-${tag}`)) return dir;
-			}
+	const root = await questsRoot();
+	const unread = whyQuestsUnread(root);
+	if (unread !== undefined) throw new Error(unread);
+	const [tag] = name.split("-");
+	for (const store of storesOf(root)) {
+		for (const { dir, doc } of discoverQuests(store).index.quests.values()) {
+			if (doc.frontMatter.id.toLowerCase().endsWith(`-${tag}`)) return dir;
 		}
-	} catch {
-		// Its records don't read: the pass's line alone names the keep.
 	}
 	return undefined;
 }

@@ -59,7 +59,7 @@ describe("the keeps and the rows of who asked a folder back, at the sweep's pass
 		expect(asked).toEqual([ask.standsDown]);
 		expect(passed.keeps).toEqual(NONE);
 		expect(lanesLine(passed)).toContain(
-			`gone now after their quiet days, holding 0 bytes), 2 keeps of their git work stood in ${KEPT} (0 past the 30 days they are kept for named now, which a pass a day or more after this one takes; 1 named before, not yet a day ago; 0 taken now, holding 0 bytes; 0 past them that stay); 1 rows dropped of who asked back a folder that lies nowhere now: /room/trees/abc123-1205082752-3b885b54, 1 of living sessions`,
+			`gone now after their quiet days, holding 0 bytes), 2 keeps of their git work stood in ${KEPT} (0 past the 30 days they are kept for named now, which a pass a day or more after this one takes; 1 named before, not yet through a day of this machine's running; 0 taken now, holding 0 bytes; 0 past them that stay); 1 rows dropped of who asked back a folder that lies nowhere now: /room/trees/abc123-1205082752-3b885b54, 1 of living sessions`,
 		);
 	});
 

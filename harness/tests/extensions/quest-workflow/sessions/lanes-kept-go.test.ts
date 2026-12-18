@@ -2,9 +2,11 @@
  * What outlasts a folder set aside, as a machine reads itself for
  * it: a real keep, made before its notes named its hypha, is named
  * in the Journey of the hypha its folder was named for and taken a
- * day later by a pass under the room's lock; the row of who asked a
- * folder back goes with the folder; and nothing of it by a pass
- * that stands down.
+ * day later by a pass under the room's lock, never while a folder
+ * of its name lies in either place a pass moves one to, nor where
+ * the machine's records of hyphae can't be read; the row of who
+ * asked a folder back goes with the folder; and nothing of it by a
+ * pass that stands down.
  */
 
 import {
@@ -21,7 +23,11 @@ import { passAlone } from "../../../../extensions/quest-workflow/sessions/lanes-
 import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import { WENT_NOTE } from "../../../../lib/internal/room/lane-aside.ts";
 import { KEPT_FOR_MS } from "../../../../lib/internal/room/lane-aside-keep.ts";
-import { NAMED_FOR_MS } from "../../../../lib/internal/room/lane-aside-keep-goes.ts";
+import {
+	GOES_NOTE,
+	NAMED_FOR_MS,
+	SEEN_EACH_MS,
+} from "../../../../lib/internal/room/lane-aside-keep-goes.ts";
 import { folderBytes } from "../../../../lib/internal/room/lane-aside-sums.ts";
 import { workKept } from "../../../../lib/internal/room/lane-aside-work.ts";
 import { askedBackAt } from "../../../../lib/internal/room/lane-asked-back.ts";
@@ -108,7 +114,14 @@ async function roomKept() {
 		};
 		return passAlone(work, places[1] ?? "", ask);
 	};
-	return { keep, head, kept, trees, backAt, journey, passAt };
+	/** The machine runs on through the day after `named`: a pass each hour, the last an hour short of the day. */
+	const aDay = async (named: number) => {
+		for (let hour = 1; hour < 24; hour += 1) {
+			await passAt(named + hour * SEEN_EACH_MS);
+		}
+	};
+	const lie = { kept, trees, places, quests, backAt };
+	return { keep, head, ...lie, journey, passAt, aDay };
 }
 
 describe("a keep past its thirty days, at a machine's own sweep", () => {
@@ -118,6 +131,7 @@ describe("a keep past its thirty days, at a machine's own sweep", () => {
 
 		const [early] = await at.passAt(due - 1);
 		const [named] = await at.passAt(due);
+		await at.aDay(due);
 		const [within] = await at.passAt(due + NAMED_FOR_MS - 1);
 		const said = at.journey();
 		const bytes = folderBytes(at.keep.at);
@@ -129,7 +143,9 @@ describe("a keep past its thirty days, at a machine's own sweep", () => {
 		expect(named).toContain(
 			`(1 past the 30 days they are kept for named now, which a pass a day or more after this one takes: ${at.keep.at}, `,
 		);
-		expect(within).toContain("1 named before, not yet a day ago; 0 taken now");
+		expect(within).toContain(
+			"1 named before, not yet through a day of this machine's running; 0 taken now",
+		);
 		expect(said).toContain(
 			`The git work kept at ${at.keep.at}, of the folder ${NOTE.stood} on kestrel, which a spawn made for session ${NOTE.session}, is past the 30 days it is kept for`,
 		);
@@ -143,6 +159,58 @@ describe("a keep past its thirty days, at a machine's own sweep", () => {
 		);
 		expect(lies(at.keep.at)).toBe("gone");
 		expect(lies(join(at.kept, NAME))).toBe("gone");
+	});
+
+	it.each([
+		["set aside", [".pi-work/.lanes-aside"]],
+		// A pass puts such a folder back unless something lies under its name.
+		["moved before its capture", [".pi-work/.lanes-ended", "."]],
+	])(
+		"is not taken, though named a day ago, while a folder of its name lies %s, and the row of who asked that folder back stays",
+		async (_where, lying) => {
+			const at = await roomKept();
+			const due = NOW + KEPT_FOR_MS;
+			await at.passAt(due);
+			await at.aDay(due);
+			for (const place of lying) mkdirSync(join(at.trees, place, NAME));
+			writeFileSync(
+				at.backAt,
+				JSON.stringify({ [join(at.trees, NAME)]: [ASKER] }),
+			);
+
+			const stands = (await at.passAt(due + NAMED_FOR_MS)).at(-1);
+			const later = (await at.passAt(due + 3 * NAMED_FOR_MS)).at(-1);
+
+			for (const line of [stands, later]) {
+				expect(line).toContain(
+					"(0 past the 30 days they are kept for named now",
+				);
+				expect(line).toContain("; 0 taken now, holding 0 bytes; ");
+				expect(line).toContain(
+					"0 rows dropped of who asked back a folder that lies nowhere now,",
+				);
+			}
+			expect(at.journey()).not.toContain("is taken whole now");
+			expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
+			expect(lies(join(at.keep.at, GOES_NOTE))).toBe("gone");
+			expect(askedBackAt(at.backAt)).toEqual(
+				new Map([[join(at.trees, NAME), [ASKER]]]),
+			);
+		},
+	);
+
+	it("is neither named nor taken where this machine's records of hyphae can't be read, since whether it keeps the keep's hypha can't be told", async () => {
+		const at = await roomKept();
+		rmSync(at.quests, { recursive: true });
+		writeFileSync(at.quests, "no folder of records\n");
+
+		const [line] = await at.passAt(NOW + 2 * KEPT_FOR_MS);
+
+		expect(line).toContain("(0 past the 30 days they are kept for named now");
+		expect(line).toContain(
+			`1 past them that stay: ${at.keep.at}, since whether this machine keeps its hypha's record can't be told (`,
+		);
+		expect(lies(join(at.keep.at, GOES_NOTE))).toBe("gone");
 	});
 
 	it("drops the row of who asked back a folder that lies nowhere, at the same pass, and keeps it while the folder stands in the trees", async () => {

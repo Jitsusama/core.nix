@@ -158,7 +158,7 @@ describe("the work a repository in a folder set aside holds that no remote has",
 			}),
 		);
 
-		expect("record" in unnamed).toBe(false);
+		expect(Object.keys(unnamed)).not.toContain("record");
 		expect(named.record).toBe(record);
 	});
 

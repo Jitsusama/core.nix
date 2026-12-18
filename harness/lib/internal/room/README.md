@@ -88,12 +88,15 @@ reached are a place's, told in its machines' config.
 - **`lane-aside-keep-goes.ts`**: such a keep taken once it is past
   the thirty days nothing takes it for: counted from the day its
   folder went, from the day it was kept where the folder was given
-  back, and never before the freshest keep beside it could go; none
-  while a folder of its name lies aside; named in the pass's line,
-  its hypha's Journey and by a mark in the keep, and taken only by
-  a pass a day or more after, which says its path, its bytes and
-  its repositories' heads; a keep whose note doesn't read stays,
-  and nothing is removed but a keep's own folder.
+  back, and never before the latest day a keep beside it goes by;
+  none while a folder of its name lies aside; named by a mark in
+  the keep, in the pass's line and in its hypha's Journey, and
+  taken only by a pass a day or more after, once passes have
+  counted twenty-four hours of this machine's running with it
+  named, which says its path, its bytes and its repositories'
+  heads; a keep whose note doesn't read stays, as does one whose
+  hypha's record can't be told to be kept here or not, and nothing
+  is removed but a keep's own folder.
 - **`lane-asked-back.ts`**: the file of who asked for which folder
   back: read, a row added for a session that asks, and a row
   dropped once its folder lies neither in the trees nor where a
