@@ -1118,7 +1118,8 @@ On a cell's page as the daemon makes it today:
   unknown or unread. Read whole it says its counts as Delivered does
   ("4 live · 1 merged, not live · 2 open") and copies them; short of
   that it says the floor of those live, or "…" with none known live. Its
-  drawer says Hyphae Under It, those live, merged and open, what
+  drawer says Hyphae Under It where it counts any, those live (the
+  same floor where it is short of whole), merged and open, what
   isn't known, Read in Part where `under` doesn't say `whole` or
   leaves a count or an amount out, Spent Under It ("about $138", the
   two amounts together, said as the harness's own count is) and the
@@ -1127,7 +1128,10 @@ On a cell's page as the daemon makes it today:
   why.
 - Delivered's drawer says A Landing Costs ("about $30"): what the
   quest and the hyphae under it spent, over the changes of both that
-  are live. It is said only where the quest and its `under` were both
+  are live. What the quest spent is its own row's `here` and `said`,
+  the dollars its sessions took in the measuring machine's logs and
+  as sessions on other machines said them; a row that says either as
+  no amount leaves the line out. It is said only where the quest and its `under` were both
   read whole, a row with no `under` in a file that says `unplaced`
   counting as nothing under it, and one or more change is live; else
   the line is left out, with no mark and no nought, as it is of a

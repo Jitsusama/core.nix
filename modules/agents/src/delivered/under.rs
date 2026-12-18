@@ -122,21 +122,26 @@ pub(super) fn landing(quest: &Quest, sharing: bool) -> Option<String> {
     about((spent(quest.row)? + beneath) / f64::from(live))
 }
 
-/// The drawer of an `under` the file says: how many hyphae, what of
-/// theirs is live, merged and open, what isn't known, that it is in
-/// part where it is, what they spent and the days counted.
+/// The drawer of an `under` the file says: how many hyphae, where it
+/// counts any, what of theirs is live, merged and open, what isn't
+/// known, that it is in part where it is, what they spent and the days
+/// counted. Of an `under` not known whole those live are the floor the
+/// row says, never a count that reads as all of them; those merged and
+/// open stand as counted, beside what isn't known or that it is in
+/// part.
 fn drawer(spoken: &Spoken, quest: &Quest, under: &Value, (title, sharing): (&str, bool)) -> Value {
     let own = |id: &str| spoken.name(&format!("{THING}:{id}"));
     let shared = |id: &str| spoken.name(&format!("agents:delivered:{id}"));
     let whole = whole(under);
     let mut facts = Vec::new();
-    if under["quests"].is_u64() {
-        let hyphae = spoken.whole(count(under, "quests"));
-        facts.push(fact(own("hyphae"), hyphae));
+    let hyphae = count(under, "quests");
+    if hyphae > 0 {
+        facts.push(fact(own("hyphae"), spoken.whole(hyphae)));
     }
     let live = count(under, "live");
     if live > 0 {
-        facts.push(fact(shared("live"), counted(spoken, "live", live)));
+        let word = if whole { "live" } else { "liveAtLeast" };
+        facts.push(fact(shared("live"), counted(spoken, word, live)));
     } else if whole {
         let none = spoken.word("agents:delivered/noneLive");
         facts.push(fact(shared("live"), none));

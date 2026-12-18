@@ -198,7 +198,7 @@ fn an_under_not_read_whole_says_a_floor_of_those_live_or_the_unread_mark() {
             &json!([{"key": "verb:details", "step": "drawer"}]),
             vec![
                 ("Hyphae Under It", "3"),
-                ("Live", "4 live"),
+                ("Live", "4+ live"),
                 ("Open Changes", "2 open"),
                 (
                     "Not Known",
@@ -213,8 +213,9 @@ fn an_under_not_read_whole_says_a_floor_of_those_live_or_the_unread_mark() {
                 ("Counted Over", "the last seven days, as of 2026-12-14"),
             ]
         ),
-        "the four known live are said as a floor, which is not copied, and its drawer \
-         says what is known, what isn't and that it is in part"
+        "the four known live are said as a floor, which is not copied and which its \
+         drawer says as a floor too, with what is known, what isn't and that it is in \
+         part"
     );
     let misshapen = [
         json!({"whole": false}),
@@ -264,12 +265,72 @@ fn an_under_not_read_whole_says_a_floor_of_those_live_or_the_unread_mark() {
     assert_eq!(
         facts(&looped),
         vec![
-            ("Hyphae Under It", "0"),
             ("Read in Part", "not every hypha under it was read whole"),
             ("Counted Over", "the last seven days, as of 2026-12-14"),
         ],
-        "of a row in a loop the drawer says no hypha, that it is in part, and no amount \
-         of none"
+        "of a row in a loop the drawer says that it is in part: no count of hyphae \
+         that reads as none under it, and no amount of none"
+    );
+}
+
+#[test]
+fn an_under_is_read_whole_only_as_an_object_that_says_every_count() {
+    let said = |says: Value| saids(&beneath(counting(json!({"under": under(says)})))).join("");
+    let counts = ["quests", "merged", "unknown", "open", "unread"];
+    assert_eq!(
+        counts.map(|count| said(json!({count: null}))),
+        ["4+ live"; 5],
+        "an under that leaves any one count out is not whole, so those live are a floor"
+    );
+    let no_under = [json!("3"), json!(7), json!(true), json!([]), json!({})];
+    let rows = no_under.map(|under| beneath(counting(json!({"under": under}))));
+    let in_part = || {
+        (
+            "\u{2026}".to_owned(),
+            vec![
+                ("Read in Part", "not every hypha under it was read whole"),
+                ("Counted Over", "the last seven days, as of 2026-12-14"),
+            ],
+        )
+    };
+    assert_eq!(
+        rows.each_ref().map(|row| (saids(row).join(""), facts(row))),
+        std::array::from_fn::<_, 5, _>(|_| in_part()),
+        "an under that is no object, or one that says nothing, is read in part with \
+         none known live: the unread mark, never none"
+    );
+}
+
+#[test]
+fn hyphae_under_it_that_landed_nothing_say_none_live_and_never_none() {
+    let nothing = json!({"live": 0, "merged": 0, "open": 0});
+    let row = beneath(counting(json!({"under": under(nothing)})));
+    assert_eq!(
+        (saids(&row), facts(&row)[..2].to_vec(), &row["acts"][0]),
+        (
+            vec!["none live"],
+            vec![("Hyphae Under It", "3"), ("Live", "none live")],
+            &json!({"key": "verb:copy", "copy": "none live"}),
+        ),
+        "three hyphae read whole with nothing landed say none live, on the row and in \
+         its drawer: none is said only where no hypha is under it"
+    );
+    let beside = beneath(counting(json!({"whole": false, "under": under(json!({}))})));
+    assert_eq!(
+        saids(&beside),
+        vec!["4 live", "1 merged, not live", "2 open"],
+        "an under read whole says its counts beside a quest's own row read in part"
+    );
+    let spent = |here: f64| {
+        let amounts = json!({"here": here, "said": 0});
+        let row = beneath(counting(json!({"under": under(amounts)})));
+        let mut facts = facts(&row).into_iter();
+        facts.any(|(name, _)| name == "Spent Under It")
+    };
+    assert_eq!(
+        [spent(0.004), spent(0.005)],
+        [false, true],
+        "an amount is said from half a cent, and under that it is none"
     );
 }
 
