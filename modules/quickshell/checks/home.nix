@@ -90,6 +90,7 @@ in
     in
     pkgs.runCommandLocal "super-n-opens-the-next-letter" { } ''
       cp ${../tests/letters.qml} letters.qml
+      cp ${../launcher/AskChanged.js} AskChanged.js
       cp ${../launcher/Letters.js} Letters.js
       cp ${../launcher/Order.js} Order.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

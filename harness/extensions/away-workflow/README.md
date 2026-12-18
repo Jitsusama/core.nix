@@ -462,16 +462,25 @@ to a pick is not listed as answering you):
     `away-ask-asked-again` entry that says `changed`, with the
     line that gave way, so how often a session changes what it
     asks can be counted. Where a line or a pick of yours came
-    for the first question since it rose, the second is a new
-    ask in full: the first ends, the second begins at the second
-    it changed and rings as a new ask does, and it says when
+    for the first question since it rose, or your key answered
+    an approval of the session's while it stood, the second is
+    a new ask in full: the first ends, the second begins at the
+    second it changed, rings as a new ask does and says when
     yours came (`changedAfterPersonsWord`, a time and never your
     words, on the want and in that log entry), so a launcher can
     say on its row that it changed. Where nothing of yours came since
     it rose, it is a rewording of an ask you have not met: the
     row keeps its start, shows the new words and says no such
-    time. Your key on an approval of the session's is not yet
-    read as something of yours. A session reloaded in place onto this
+    time. Your key is read from the entry an approval's panel
+    writes as it settles (`approval-key.ts`): a key in its
+    window, a pick from your list, or a pick where pi draws no
+    panel, whichever way you answered and whatever the approval
+    was for. A panel a stop or its asker took is no key of
+    yours, nor is one that never had a screen, which its entry
+    calls rejected. Only the second your key was heard is kept,
+    in the session's file (`heardAt`): it marks nothing on the
+    row and nothing is said or logged of it until the question
+    changes. A session reloaded in place onto this
     keeps saying another question under the old count until it
     starts again, though its log says `changed`; a `Blocked:`
     line said over another keeps its count; and a question

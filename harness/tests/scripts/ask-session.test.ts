@@ -82,6 +82,22 @@ describe("sessionReader", () => {
 		expect(asks[0]?.outcome).toBe("taken-back");
 	});
 
+	it("reads an ask taken back by its own line's reason", () => {
+		const outcomes = (nothing: string) =>
+			read([
+				reply(0, "Needs you: may I post the reply in your name."),
+				reply(1, nothing),
+			]).asks.map((ask) => ask.outcome);
+		expect(
+			outcomes(
+				"Needs you: nothing, carried to another machine and asked again there",
+			),
+		).toEqual(["carried"]);
+		expect(
+			outcomes("Needs you: nothing, the write was approved and it is posted."),
+		).toEqual(["answered"]);
+	});
+
 	it("ends a blocked run's ask when a later run says nothing is left", () => {
 		const { asks } = read([
 			reply(0, "Blocked: the sign-in only you can do."),
