@@ -12,9 +12,9 @@
  * again: nothing waits, since a carry that waited would be no move
  * of seconds.
  *
- * The hold is a file beside the record it guards, in this machine's
- * state, made new or not at all, holding a word only its maker
- * knows. It is told by its time and not by a pid, as a laying's
+ * The hold is a file beside the record it guards, in the scratch
+ * (scratch-ahead-record.ts), made new or not at all, holding a word
+ * only its maker knows. It is told by its time and not by a pid, as a laying's
  * claim is (scratch-lay-claim.ts): a node runs these in fences of
  * their own, where another's pid names nothing. As a claim's is,
  * its time is kept fresh by a thread of its own for as long as it
