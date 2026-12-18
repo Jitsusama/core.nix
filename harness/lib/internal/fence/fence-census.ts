@@ -24,6 +24,11 @@
  * which a command can set itself. A fork of the keeper is judged, so a
  * command run in the keeper's subshell as builtins is seen.
  *
+ * A session its starter began with none, or began again with none, says
+ * that why beside it (fence-begun.ts): an agent's fresh start on the
+ * person's own machine is fenced by default, so each one that isn't
+ * shows whose word that was. It is judged as any other all the same.
+ *
  * A session running no command is judged by what its environment asks,
  * read through the stage's own rules (`fence-stage.ts`), with the fence
  * lifted as its pi lifts it from all but subagents (`fence-lifted.ts`),
@@ -58,6 +63,7 @@ import { basename, join } from "node:path";
 import type { FenceKind, Presence } from "../../mesh/presence.ts";
 import { SANDBOX_NAMES, STRICT } from "../sandbox/sandbox.ts";
 import { KEEP_VARIABLE, KEEPING_STUB } from "../shell/kept.ts";
+import { begunAs } from "./fence-begun.ts";
 import {
 	childrenOf,
 	entriesOf,
@@ -75,6 +81,7 @@ import {
 	inFirstStageUnder,
 	type LeftOut,
 	leftOutUnder,
+	startedSession,
 } from "./fence-stage.ts";
 import { sudoRelay } from "./fence-sudo.ts";
 
@@ -86,6 +93,11 @@ export interface CensusPlace {
 	readonly presences: readonly Presence[];
 	/** The fence's first stage's folder, as `fence-stage.ts` keeps it. */
 	readonly stage: string;
+	/**
+	 * Where each start's beginning is listed (`fence-begun.ts`); left
+	 * out, no session is read as begun with none.
+	 */
+	readonly begun?: string;
 	/** Clock ticks per second, which a process's start is counted in. */
 	readonly ticksPerSecond: number;
 	/** The person's home folder, as every process names it. */
@@ -130,6 +142,8 @@ export interface CensusRow {
 	readonly why: string;
 	/** Its presence's claim, where the claim and its environment differ. */
 	readonly differs?: string;
+	/** Why its starter began it with no fence, and who that was, where one is listed. */
+	readonly none?: string;
 	/**
 	 * Why the fence's first stage leaves it out (`leftOutUnder`), or
 	 * nothing where the stage takes it or its environment asks a fence of
@@ -331,6 +345,7 @@ function judged(
 		...(presence.quest ? { quest: presence.quest } : {}),
 		...(presence.title ? { title: presence.title } : {}),
 		...(asks?.outside === undefined ? {} : { outside: asks.outside }),
+		...noneOf(presence.session, place),
 		pid: owner.pid,
 		command: owner.name,
 	};
@@ -404,6 +419,14 @@ function judged(
 	};
 }
 
+/** The why `session`'s starter began it with none by, where one is listed. */
+function noneOf(session: string, place: CensusPlace): { none?: string } {
+	const begun =
+		place.begun === undefined ? undefined : begunAs(session, place.begun);
+	if (begun?.fence !== "none") return {};
+	return { none: begun.by ? `${begun.why} (${begun.by})` : begun.why };
+}
+
 /** What a session's environment asks, read as its pi reads it. */
 interface Asks {
 	/** Its environment, as its pi sees it once it lifted the fence. */
@@ -458,7 +481,15 @@ function askedOf(
 			: undefined;
 	// /proc shows the environment the pi started with, before it lifted
 	// the fence from itself (fence-lifted.ts), so the census lifts it too.
-	const lifted = liftFence(env);
+	// A session listed as begun with none lifts a declared fence too.
+	const lifted = liftFence(
+		env,
+		undefined,
+		undefined,
+		(each) =>
+			place.begun !== undefined &&
+			begunAs(startedSession(each, argv), place.begun)?.fence === "none",
+	);
 	const outside = leftOutUnder(env, argv, place.stage, host, onTerminal);
 	const { name: asked, note } = askedSandbox(env, SANDBOX_NAMES, (each) =>
 		inFirstStageUnder(each, argv, place.stage, startedIn),

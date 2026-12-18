@@ -596,10 +596,11 @@ that last held her window while niri parks its tile (a real niri,
 after, nothing packed). Known wrong: where she can't be borne (her
 window's new place inside another or off the screen, or she'd set off
 already) she drops to the floor and walks to her seat, and the puppy
-packs and goes after her as before; a puppy afoot that rode with her
-and is set down on her top before she has sat finds no way along it,
-and springs off by the screen's top and drops in by her; and a puppy
-waiting apart on a top of its own doesn't ride hers.
+packs and goes after her as before; and a puppy waiting apart on a
+top of its own doesn't ride hers. A puppy afoot that rode with her
+runs on along her top to the bag's place and lays out there (a real
+niri, 2026-12-18): set down a hair off her seat it found no way along
+it, and sprang off by the screen's top.
 
 Her window made narrower than the row is no ground gone: her seat is
 level with it yet, and it goes to her along her top. Known wrong: a

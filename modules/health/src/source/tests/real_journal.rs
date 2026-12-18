@@ -20,13 +20,13 @@ use super::super::*;
 use crate::{asks, launcher, launches};
 
 /// The boot before a reboot, and the boot after.
-const BOOTS: [&str; 2] = [
+pub(super) const BOOTS: [&str; 2] = [
     "11111111111111111111111111111111",
     "22222222222222222222222222222222",
 ];
 
 /// How long a follower may take to say a line already written.
-const FOLLOWING: Duration = Duration::from_secs(10);
+pub(super) const FOLLOWING: Duration = Duration::from_secs(10);
 
 /// How long a follower that has said its lines must go on saying nothing
 /// and keep its output open, as one following does.
@@ -37,16 +37,16 @@ const DAY: i64 = 1_794_891_600;
 
 /// A line of the day: its boot, when it says it was written, in seconds
 /// since 1970, and its fields.
-struct Line {
-    boot: &'static str,
-    at: i64,
-    fields: Vec<String>,
+pub(super) struct Line {
+    pub(super) boot: &'static str,
+    pub(super) at: i64,
+    pub(super) fields: Vec<String>,
 }
 
 /// A journal journal-remote wrote from the day's lines, in the order
 /// journald would have written them.
-struct Journal {
-    folder: tempfile::TempDir,
+pub(super) struct Journal {
+    pub(super) folder: tempfile::TempDir,
 }
 
 /// systemd's journal-remote, beside the journalctl on PATH, so the
@@ -74,15 +74,25 @@ fn journal_remote() -> PathBuf {
 }
 
 impl Journal {
-    fn of(lines: &[Line]) -> Self {
-        let folder = tempfile::tempdir().expect("a folder for the journal");
+    pub(super) fn of(lines: &[Line]) -> Self {
+        let journal = Self {
+            folder: tempfile::tempdir().expect("a folder for the journal"),
+        };
+        journal.add(lines, 0);
+        journal
+    }
+
+    /// Write `lines` after the `before` this journal holds, as journald
+    /// writes on in a journal that's followed.
+    pub(super) fn add(&self, lines: &[Line], before: usize) {
+        let folder = &self.folder;
         let mut export = String::new();
         for (written, line) in lines.iter().enumerate() {
             write!(
                 export,
                 "__REALTIME_TIMESTAMP={}\n__MONOTONIC_TIMESTAMP={}\n_BOOT_ID={}\n",
                 line.at * 1_000_000,
-                written + 1,
+                before + written + 1,
                 line.boot
             )
             .expect("a string takes what's written");
@@ -109,7 +119,6 @@ impl Journal {
             String::from_utf8_lossy(&written.stderr)
         );
         fs::remove_file(&exported).expect("the export is removed");
-        Self { folder }
     }
 
     /// `command` reading this journal rather than the machine's.
@@ -179,7 +188,7 @@ impl Journal {
 }
 
 /// `command` reading the journal in `folder` rather than the machine's.
-fn here_in(folder: &Path, command: &Command) -> Command {
+pub(super) fn here_in(folder: &Path, command: &Command) -> Command {
     let mut here = Command::new(command.get_program());
     here.args(command.get_args())
         .arg(format!("--directory={}", folder.display()));
@@ -196,12 +205,12 @@ fn ending_in(folder: &Path, command: &Command) -> Command {
 }
 
 /// A line's message and cursor, as journalctl wrote it.
-struct Said {
-    message: String,
+pub(super) struct Said {
+    pub(super) message: String,
     cursor: String,
 }
 
-fn said(line: &str) -> Said {
+pub(super) fn said(line: &str) -> Said {
     let line: Value = serde_json::from_str(line).expect("journalctl writes JSON");
     let field = |name: &str| line[name].as_str().unwrap_or_default().to_owned();
     Said {

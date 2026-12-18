@@ -361,6 +361,14 @@ export interface RunReviewerOptions {
 	 * folder's `.pi` is never loaded as the subagent's code.
 	 */
 	readonly ignoreProject?: boolean;
+	/**
+	 * When true, ask pi to load no extension its settings
+	 * name, or that it finds or builds in
+	 * (`--no-extensions`), even when not isolated: only
+	 * `extraExtensions` load, as in a session started
+	 * that way. Skills and context files still load.
+	 */
+	readonly namedExtensionsOnly?: boolean;
 	/** Cancellation hook; propagates to the subprocess. */
 	readonly signal?: AbortSignal;
 	/** Subprocess runner. Inject a fake for tests. */
