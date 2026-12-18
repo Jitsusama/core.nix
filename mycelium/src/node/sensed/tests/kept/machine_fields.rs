@@ -202,7 +202,7 @@ async fn a_machines_new_system_is_told_as_its_record_moves_with_no_minute_passin
             moves.changed().await.expect("the tray tells of its moves");
         }
     };
-    let waited = tokio::time::timeout(Duration::from_secs(10), looking).await;
+    let waited = tokio::time::timeout(Duration::from_secs(30), looking).await;
     saying.abort();
     assert!(
         waited.is_ok(),

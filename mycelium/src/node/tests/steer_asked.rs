@@ -22,10 +22,13 @@
 //! session's machine out of reach, is answered there
 //! (`steer_asked/unreached.rs`). And what a steer asked there bears
 //! of the surface its client says asks it (`steer_asked/surfaced.rs`).
+//! And what a cleared answer bears and grants as it is told
+//! (`steer_asked/cleared.rs`).
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 
+mod cleared;
 mod no_steer;
 mod passed;
 mod surfaced;

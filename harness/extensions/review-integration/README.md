@@ -1716,6 +1716,21 @@ that session has ended before the change lands, a session still
 running on its hypha says the landing with the line the note kept
 (`lib/mesh/looks/untold.ts`).
 
+What is known wrong with what lands is the merge's to say too. A
+`review_offer merge` is refused, before anything merges, unless
+`wrong` says it in one line, worst first: what never ran on a real
+machine, what no check covers, what is left undone; or the one word
+`none` (`lib/internal/session/landing-wrong.ts`). It is kept with
+the landing in one line of at most 600 characters, any credential
+taken out, and the mesh's note to the repository's network says it
+with the commit and what undoes it. The merge's answer says so, and
+that no landing line is to be written by hand after: on one cloud
+machine in under seven hours of 18 December 2026, 129 sessions
+wrote 330 such lines beside 361 of the mesh's notes, to 1,114
+addresses. A queued change keeps it with its note. A merge handed
+to another is not asked for it, since a keeper's loop copies only
+the lines it knows, and a merge the mesh found carries none.
+
 A merge typed in the shell says no landing, so on github.com, the
 one host `review_offer` reaches through `gh`, it is refused and
 sent here (the

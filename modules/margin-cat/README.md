@@ -130,7 +130,12 @@ its run with no drawing held and eases out of the ten it flew at,
 eight pixels the first frames and on down through its bolt's six, no
 frame faster than the one before (`Trots.alit`; E6N55C, 2026-12-18:
 "ease 10, 8, 6 and on down to his halt"); going out it's at its bolt
-by her top's end (`Trots.banded`) and pushes off into the ten. Either
+by her top's end (`Trots.banded`) and pushes off into the ten. Landed
+from any jump its legs turn as it eases: its gather for a drawing's
+hold, then its gallop's four in turn, three frames or four each, up to
+the next push of the gallop its strides count back from its stop
+(`Trots.strode`; until 2026-12-18 it held the gather until that push,
+eleven frames over 60 pixels, a slide on one pose). Either
 side of the air no drawing is shown under three frames: one it would
 be in for less is its neighbour's (`Trots.launched`). A side with
 ground all the way is taken before a bound, and no

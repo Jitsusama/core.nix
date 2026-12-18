@@ -623,8 +623,21 @@ fence, by its own word in `<id>.fenced`: a hold it said no fence of
 may be one a terminal started with no launcher, and one it says is
 strict may have been started looser, its session saying strict
 since, so a command named for either could start within less than
-the hold's session runs in. And it is refused unless the command is
-pi reopening a session and nothing more: `pi`, named bare,
+the hold's session runs in. And it is refused of a hold whose
+holder was told no launcher or no login shell of its own: the node
+reads the words the holder itself was started with, those before
+its `--`, where the kernel shows them, and names a start only where
+they hold both `--within` and `--login`, as every start a node
+makes in a fence tells its holder. A holder replaces only its
+command with the one named, so a hold begun with the launcher's
+words written into its command, as a hand's `holds add` begins one,
+would start the named `pi` as its holder's own account, or find
+none by that name; the word in `<id>.fenced` can't tell such a hold
+from the node's own, since whoever may write there may say it. A
+holder whose words can't be read, or a process that is no holder
+of that hold, vouches for no start, and it is refused too. A
+session so refused runs on as it is. And it is refused unless the
+command is pi reopening a session and nothing more: `pi`, named bare,
 `--session` and the session's bare id, of letters, digits, `-` and
 `_` and opening with no `-`, or its record's whole path, a word
 that opens with `/`, ends `.jsonl` after a name, and is of letters,
