@@ -67,7 +67,7 @@ fn say_goes_to_the_session_he_reads_the_cell_shown_or_the_one_whose_record_is() 
     );
     // What the window told him is no session's.
     runs(&mut opened, "messages");
-    opened.until("telling");
+    opened.until("all said in --notes");
     runs(&mut opened, "Say mend the tide's flake");
     assert_eq!(sent(&said), [], "over the window's own page");
     notes(
@@ -90,7 +90,7 @@ fn a_line_that_can_t_be_said_from_here_says_why_and_where_it_is_typed() {
     // A session the node holds no cell for now is told nothing.
     runs(&mut opened, "Record 2");
     opened.until("all said in s2");
-    let gone = json!({"removed": ["cell:MIRROR"]});
+    let gone = json!({"gone": ["cell:MIRROR"]});
     let heard = Told::Node(Heard::Answer(gone));
     opened.window.hear(heard).expect("it hears");
     runs(&mut opened, "Say mend it");
