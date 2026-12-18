@@ -592,16 +592,29 @@ The harness mesh's messages and presence, carried between machines:
   and keeps no count of its own, so a node begun again counts what
   stands. The mark only starts: no machine is stopped, cordoned or
   emptied for bearing it, and a mark taken off a machine stops
-  nothing. What vouches for a machine is its provider and never
-  the mark, which says who labelled a machine and not who made it:
-  the program says only places it would start for ASKER, and says
-  none where a machine bears the mark that it wouldn't. The node
+  nothing. A machine so started is stopped by what stops any
+  machine the file doesn't name: its own node, where root armed
+  that node to ask for its own stop, or a hand. Until one of the
+  two stops it, the mark adds the cost of as many as MOST
+  machines. What vouches for a machine is its provider and never
+  the mark, which says who labelled a machine and not who made
+  it: the program says only places it would start for ASKER, and
+  passes over a machine that bears the mark and that it wouldn't
+  start, naming it beside its answer.
+  The node's log says which were passed over, once for as long as
+  the program's words stand; such a machine is counted and started
+  by nothing, and stops no start of the others. The node
   passes over its own machine, one the file names and one cordoned
   outright, and starts none while its taints file is unread. The
   provider is asked before every such start, and after an answer
   that began none no sooner than a minute on. A machine so started
   is dialled as its start ends and filled as its link is let in,
-  for as long as the node keeps the way to it. `mark` alone, or
+  for as long as the node keeps the way to it. A node that begins
+  again holds no answer, so the look that finds it keeping such a
+  way asks the provider which places bear the mark, with no need
+  said, and lets go the way to a machine the answer leaves out
+  that doesn't say itself; once an answer is taken no look asks.
+  `mark` alone, or
   with a place and an asker, is a machine's line; one of its four
   words that could be no mark, count or asker is a file not taken,
   and so is a file holding the line to a node from before it.
