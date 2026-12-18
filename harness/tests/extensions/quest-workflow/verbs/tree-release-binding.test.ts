@@ -1,11 +1,4 @@
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -326,7 +319,7 @@ describe("tree-release of a tree its provider answers for and leaves", () => {
 		if (!created.ok) throw new Error(created.guidance);
 		const treePath = join(tmpRoot, "some-tree");
 		mkdirSync(join(treePath, ".git"), { recursive: true });
-		writeFileSync(join(treePath, "kept.txt"), "work\n");
+		mkdirSync(join(treePath, "kept"));
 		addTreeToQuest(state.questDir ?? "", {
 			path: treePath,
 			providerId: "leaving",
@@ -345,6 +338,7 @@ describe("tree-release of a tree its provider answers for and leaves", () => {
 	it("says the folder stands, and keeps its record", async () => {
 		const { state, treePath } = await hyphaWithTree();
 
+		// Its words count the folder's entries off the disk after the release.
 		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
 			action: "tree-release",
 			target: treePath,
@@ -354,7 +348,6 @@ describe("tree-release of a tree its provider answers for and leaves", () => {
 			ok: false,
 			guidance: `\u2298 Tree at ${displayPath(treePath)} is not released: its provider, leaving, answered the release as done, but its folder still stands there, holding 2 entries at its top, its .git among them. The hypha's record of it is kept, so tree-release names it again. Release it again; where its folder stands after that too, the fault is in that provider's release, so say this to whoever keeps the leaving provider.`,
 		});
-		expect(existsSync(treePath), "the tree's folder").toBe(true);
 		expect(recorded(state.questDir), "the trees the hypha records").toEqual([
 			treePath,
 		]);
