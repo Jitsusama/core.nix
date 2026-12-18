@@ -758,3 +758,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "cells_place_afar_tests.rs"]
+mod afar_tests;

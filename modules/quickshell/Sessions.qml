@@ -35,6 +35,7 @@ import Quickshell.Io
 import QtQuick
 import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
+import "HeardOf.js" as HeardOf
 import "Hearing.js" as Hearing
 import "HeldListing.js" as HeldListing
 import "Kept.js" as Kept
@@ -46,6 +47,7 @@ import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
+import "StartHolder.js" as StartHolder
 import "StartRealm.js" as StartRealm
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
@@ -370,6 +372,14 @@ Singleton {
     // (launcher/OnceGone.js's press), by which the start says he chose
     // its realm where two or more are linked (chose); a start no row was
     // pressed for is given none.
+    // A start on a quest asks the decider first whatever the config says
+    // (startAsked), since a session may hold that quest already, here or
+    // on another machine: then that one is gone to, woken first where
+    // it is parked, and none is started (holderGoneTo). Joel, 17 Dec
+    // 2026: "No session is started onto a hypha another live session
+    // extends, except to take that session's place". It costs a start
+    // the half second the decider takes to answer, which a start on no
+    // quest, asking nothing, still doesn't pay.
     function start(quest, folder, title, press) {
         root.begin(quest, folder, title, root.chose(press));
     }
@@ -377,22 +387,70 @@ Singleton {
     // which says nothing of its realm: `chose` is what the pi it begins
     // is left to say of it, his start's own (chose) or none.
     function begin(quest, folder, title, chose) {
-        if (startsHosted) {
-            startAsked.createObject(root, { quest, folder, title: String(title ?? ""), chose });
+        // Said by its quest's name as the launcher gave it, else by
+        // its folder's, since one on no quest has no other. The press
+        // is read here, as he makes it, since the decider's answer
+        // comes between it and the start and his keys may move
+        // meanwhile.
+        const said = { address: quest, machine: "", name: String(title ?? "")
+            || (quest ? "" : String(folder || home).split("/").pop()) };
+        const what = quest ? `on ${quest}` : `in ${folder || home}`;
+        const press = root.pressSaid("his start of a session", what, said);
+        if (startsHosted || quest !== "") {
+            root.asksStart({ quest, folder, title: String(title ?? ""), chose, press });
             return;
         }
+        root.begunHere(quest, folder, chose, press);
+    }
+    // What asks the decider of a start, given what startAsked takes, and
+    // of who holds a quest alone, given the quest and what starts it
+    // where nobody does (holderAsked): each a process of its own, off
+    // the shell's thread, so the frame of his Return never waits on it.
+    // Named apart, as asksNode is, so a case of what a start does once
+    // the decider has left it stands in one that answers as it is asked.
+    property var asksStart: asked => startAsked.createObject(root, asked)
+    property var asksHolder: (quest, none) => holderAsked.createObject(root, { quest, none })
+    // A start nothing holds back and no host takes, begun here: with no
+    // window where what the launcher begins is shown in an ostiole
+    // (showsHeld), by the press begin read, else in its own window.
+    function begunHere(quest, folder, chose, press) {
         if (root.showsHeld()) {
-            // Said by its quest's name as the launcher gave it, else by
-            // its folder's, since one on no quest has no other.
-            const said = { address: quest, machine: "", name: String(title ?? "")
-                || (quest ? "" : String(folder || home).split("/").pop()) };
-            const what = quest ? `on ${quest}` : `in ${folder || home}`;
-            root.begunHeld({ quest, cwd: folder || home, chosen: chose.length > 0 },
-                root.pressSaid("his start of a session", what, said),
+            root.begunHeld({ quest, cwd: folder || home, chosen: chose.length > 0 }, press,
                 "", () => root.startWindow(quest, folder, chose));
             return;
         }
         startWindow(quest, folder, chose);
+    }
+    // A start on `quest` that the decider answered by naming the session
+    // holding it (`held`, StartHolder.js's said) starts none: the
+    // row of that session is gone to as any Go To's is, one parked woken
+    // first (wakeToGo), so his Return on a hypha a session holds ends
+    // in that session. One the decider names that no row here is, as a
+    // presence the node hasn't told the shell of yet, starts none
+    // either, since a second session on its hypha is what he forbade:
+    // it is said at the launcher's foot by `footed`, as unhosted takes
+    // a session, with the machine the decider said it is on where it
+    // said one, and whether it went is answered.
+    function holderGoneTo(quest, held, footed) {
+        const found = StartHolder.among(root.running, root.parked, held);
+        const id = Viewers.idSaid(quest, wordsShown);
+        if (found === null) {
+            console.info(`sessions: started none on ${id}: the harness says a session holds `
+                + "it, and none listed here is that one: "
+                + Viewers.wordsSaid([held.address, held.machine, held.id]
+                    .filter(word => word !== "").join(" "), wordsShown));
+            Report.say(`started none on ${quest}, which a session not listed here holds`);
+            root.unhosted(Object.assign({}, footed, { machine: held.machine }),
+                held.machine !== "" ? "holderUnlisted" : "holderUnplaced");
+            return false;
+        }
+        const address = PiSource.capitals(found.session.address);
+        console.info(`sessions: started none on ${id}: ${address} holds it, `
+            + (found.resting !== null ? "parked, so it is woken and gone to"
+                : "so it is gone to"));
+        Report.say(`went to ${address}, which holds ${quest}, and started none`);
+        return found.resting !== null ? root.wakeToGo(found.resting, found.resting)
+            : root.goTo(found.session);
     }
     // Whether what the launcher begins is begun with no window of its own
     // and shown in an ostiole: where sessions are held, so one begun so
@@ -4296,8 +4354,10 @@ Singleton {
     // host: its quest-workflow.startHost, "attended" for it, under sections,
     // where the harness keeps each extension's settings
     // (lib/internal/config/loader.ts; 85PKB2, 2026-11-19 [ff8188f0]). Said
-    // nothing of, a start opens its window at once, never asking, since
-    // asking costs every start about 550 ms (5KBYD7: 544, 615 and 552 ms).
+    // nothing of, a start on no quest opens its window at once, never
+    // asking, since asking costs a start about 550 ms (5KBYD7: 544, 615
+    // and 552 ms); one on a quest asks all the same, for who holds it
+    // (start).
     readonly property bool startsHosted: {
         try {
             const said = JSON.parse(harnessConfig.text() || "{}");
@@ -4318,12 +4378,17 @@ Singleton {
     }
 
     // One start on a quest asked of the decider, in its folder, as the
-    // harness's contract says: `hosted <host> <session>` last, on exit 0,
+    // harness's contract says: `held <address> <machine> <session>
+    // <live|parked>` last, on exit 0, goes to the session that holds the
+    // quest and starts none (holderGoneTo), whatever the config says of
+    // hosts; `hosted <host> <session>` last, on exit 0,
     // opens a viewer of it in the host, focused, and no window of pi's;
     // kept out (exit 3), failing, or no word of opening in time, its window
     // opens as it always did, told why where the decider says. Once it's
     // said it's opening, no window opens unless it fails, however long the
-    // host takes.
+    // host takes. Where the config sends no start to a host, one the
+    // decider leaves is begun as begin's own would be (begunHere), by the
+    // press begin read.
     Component {
         id: startAsked
 
@@ -4338,6 +4403,8 @@ Singleton {
             required property string folder
             // What his start says of its realm (chose), or none.
             property var chose: []
+            // His press, as begin read it.
+            required property var press
             property bool opening: false
             property bool settled: false
             property string last: ""
@@ -4346,6 +4413,11 @@ Singleton {
                 if (settled)
                     return;
                 settled = true;
+                const held = hosted ? StartHolder.said(last) : null;
+                if (held !== null) {
+                    root.holderGoneTo(quest, held, footed);
+                    return;
+                }
                 const [said, host, id] = last.split(" ");
                 const started = hosted && said === "hosted";
                 // A host's name begins with a letter or digit, so it can't
@@ -4369,6 +4441,10 @@ Singleton {
                         + `host ${host}, as ${id}`
                         + (listed ? ", its viewer already open" : ""));
                     Report.say(`started a session on ${quest} in pi's host`);
+                    return;
+                }
+                if (!root.startsHosted) {
+                    root.begunHere(quest, folder, chose, press);
                     return;
                 }
                 if (last.startsWith("quest-workflow.startHost ")) {
@@ -6068,9 +6144,12 @@ Singleton {
     // words to wait with; "opening", its viewer was asked for moments ago
     // (heldBack); "unworded", its id is no plain word, so no shell is
     // told it (wordable); "unviewable", started in pi's host under an id
-    // it can't view by, or "unviewableHost", a host's name it can't. Each
-    // is said in the launcher's foot, since a press is never met with
-    // nothing.
+    // it can't view by, or "unviewableHost", a host's name it can't. A
+    // start on a quest tells it too: "holderUnlisted", a session holds
+    // the quest that no row here is, so none was started (holderGoneTo),
+    // or "holderUnplaced" where the decider named no machine it is on.
+    // Each is said in the launcher's foot, since a press is never met
+    // with nothing.
     signal unhosted(var session, string why)
     // A window Go To opens goes where the session would reopen (goesTo),
     // never on whichever workspace Joel is on. Whether it went: false only
@@ -7920,9 +7999,74 @@ Singleton {
         }
         if (!holds || starting.running)
             return;
+        if (quest === "") {
+            root.startedThere(on, quest, folder, to);
+            return;
+        }
+        // On a quest, the decider is asked first who holds it, and only
+        // that (StartHolder.js's asked): one that holds it is
+        // gone to and none is started, there or anywhere (holderGoneTo).
+        root.asksHolder(quest, () => root.startedThere(on, quest, folder, to));
+    }
+    // Asks the node for the start startOn was asked for, one at a time.
+    function startedThere(on, quest, folder, to) {
+        if (starting.running)
+            return;
         starting.asked = { on: on, quest: quest };
         starting.command = root.startsElsewhere(on, quest, folder, to);
         starting.running = true;
+    }
+    // One ask of the decider for who holds a quest, before a start on
+    // another machine or wherever the node places it: `held ...` last, on
+    // exit 0, goes to that session (holderGoneTo); anything else, a
+    // decider that fails or knows no such ask among them, or no answer
+    // in time (decidesWithin), starts it as it was asked (`none`).
+    Component {
+        id: holderAsked
+
+        Process {
+            id: holder
+
+            required property string quest
+            // What starts it where no session holds it.
+            required property var none
+            property bool settled: false
+            property string last: ""
+
+            function settle(held) {
+                if (settled)
+                    return;
+                settled = true;
+                if (held !== null)
+                    root.holderGoneTo(quest, held, { address: quest, machine: "", name: "" });
+                else
+                    none();
+            }
+
+            command: StartHolder.asked(root.decider, quest)
+            running: true
+            stdout: SplitParser {
+                onRead: line => {
+                    holder.last = line.trim();
+                }
+            }
+            onExited: code => {
+                holder.settle(code === 0 ? StartHolder.said(holder.last) : null);
+                holder.destroy();
+            }
+
+            property Timer patience: Timer {
+                running: true
+                interval: root.decidesWithin
+                onTriggered: {
+                    if (holder.settled)
+                        return;
+                    holder.settle(null);
+                    // Ended by the terminate signal, so it goes nowhere.
+                    holder.running = false;
+                }
+            }
+        }
     }
     // The words startOn asks the node with for a start on another machine,
     // or wherever the node places it: its pi left the word that he chose
@@ -8025,12 +8169,35 @@ Singleton {
         return false;
     }
 
+    // The machine the session at `address` lives on, where this machine only
+    // hears of it (HeardOf.js), else "": such a session takes no words from
+    // here, so none are sent it.
+    function livesOn(address) {
+        const upper = PiSource.capitals(address);
+        const goes = one => PiSource.capitals(one.address) === upper;
+        return upper === "" ? ""
+            : HeardOf.livesOn((running.find(goes) ?? parked.find(goes))?.presence);
+    }
+
+    // The sessions a field for words may be made for: each running or parked
+    // but one this machine only hears of, which takes none from here.
+    function takingWords() {
+        return running.concat(parked).filter(one => HeardOf.livesOn(one.presence) === "");
+    }
+
     // Talks to a session: the words go with an id, so the session writes
-    // what became of them where the launcher reads its talks.
+    // what became of them where the launcher reads its talks. None go to a
+    // session this machine only hears of, which the node hands no words:
+    // its caller, told false, keeps them in its field.
     function talk(address, words) {
         const text = words.trim();
         if (text === "")
             return false;
+        const on = livesOn(address);
+        if (on !== "") {
+            console.info(HeardOf.keptBack(address, on, "a talk", wordsShown));
+            return false;
+        }
         // Talk gives a parked session a turn, as a question would: the node
         // wakes one parked here once its words are in its inbox.
         steer(address, { text: text, id: `talk-${Date.now()}` });
@@ -8084,6 +8251,11 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
+    // The last ask told of each session this machine only hears of, by its
+    // address, so what it asks next is said as that in the journal as it
+    // goes by the bell (HeardOf.js's heardNext): such a session's next ask
+    // is heard of only once its first has left.
+    property var farTold: ({})
     // The raisings heard of each want, its first and its newest, and
     // the highest that went by the bell here, so an ask that comes up
     // from beneath one that did rings for nothing and one raised over a
@@ -8667,6 +8839,10 @@ Singleton {
                 const before = raisings;
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
                 const was = told[known] || (raising !== "" && told[raising]) || went;
+                // Whether it is the next ask of a session only heard of,
+                // read before it is told.
+                const far = HeardOf.heardNext(farTold, session.address, thing);
+                farTold = far.told;
                 told[known] = true;
                 if (raising !== "")
                     told[raising] = true;
@@ -8698,11 +8874,18 @@ Singleton {
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).
-                if (Date.parse(thing.since ?? "") < began && !over)
+                // One of a session this machine only hears of is weighed
+                // by when it reached here: what such a session asks next
+                // is heard of once its first has left, however long ago
+                // it was raised (HeardOf.js's stoodBefore).
+                if (HeardOf.stoodBefore(thing, began) && !over)
                     continue;
-                if (beneath || again) {
+                // Nor is such a session's ask ever from beneath one that
+                // went by the bell: it rings as the raising it is.
+                const hushed = HeardOf.hushed(thing, beneath, again);
+                if (hushed !== "") {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
-                        wordsShown, again ? "again" : "beneath"));
+                        wordsShown, hushed));
                     // One a start said again under another sum than the
                     // one that went by says both, so how often a start
                     // moves a sum is counted (WantMoves.js's sumWent).
@@ -8731,12 +8914,18 @@ Singleton {
                 rung = WantRaisings.wantKeptBy(session.address, thing);
                 // One that sounds, its sum gone by the bell under another
                 // want before, is a pain of the bell's own, said in fixed
-                // words for the machine's count (WantMoves.js's pain).
+                // words for the machine's count (WantMoves.js's pain). A next
+                // ask of a session only heard of says so as it goes by the
+                // bell, so the hour counts them.
+                const address = session.address;
                 root.sounds(session, thing, bell => {
-                    const pain = bell === "rung"
-                        ? WantMoves.pain(before, session.address, under) : "";
+                    const pain = bell === "rung" ? WantMoves.pain(before, address, under) : "";
                     if (pain !== "")
                         console.info(WantMoves.painSaid(pain));
+                    const line = far.next
+                        ? HeardOf.nextSaid(bell, address, thing, wordsShown) : "";
+                    if (line !== "")
+                        console.info(line);
                 });
             }
         }

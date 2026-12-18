@@ -41,6 +41,7 @@ import Quickshell.Io
 import QtQuick
 import KeyTimes
 import "../Fuzzy.js" as Fuzzy
+import "../HeardOf.js" as HeardOf
 import "../Places.js" as Places
 import "../QuestId.js" as QuestId
 import "../SessionTalks.js" as Said
@@ -510,13 +511,18 @@ Provider {
             given: words => {
                 const text = words.trim();
                 if (text === "")
-                    return;
+                    return undefined;
+                // Its session came to live where no words reach it since the row was
+                // served: they go nowhere, and stay in the field (wordsStay).
+                if (provider.livesOn(one.ask.address) !== "")
+                    return provider.wordsStay(one.ask.address, "a served Talk");
                 ready.asked(key, Object.assign({}, one, {
                     ask: Object.assign({}, one.ask, { text })
                 }));
                 talk.said(text);
                 provider.told = (Words.of("orchestrators").said ?? {}).sent
                     ?.replace("{name}", whom) ?? "";
+                return undefined;
             }
         });
     }
@@ -1385,6 +1391,52 @@ Provider {
         rowsKind?.ask({ ask: "heard", address });
     }
 
+    // The machine the session at `address` lives on, where this machine only hears of it
+    // (HeardOf.js), else "": the node hands such a session a pick of a choice it shows and
+    // no other word, so no field for words is made for it, and words handed for it all the
+    // same are sent nowhere (wordsStay).
+    function livesOn(address) {
+        return Sessions.livesOn(address);
+    }
+    // What is said of words kept from going to the session at `address`, which lives on
+    // such a machine (HeardOf.js's stays): on a row of its own, that Go To opens it too,
+    // where its row offers that; on any other line, as Disk's talk row and the talk line
+    // are, where no Go To is at hand, that they are kept and where it lives (keptSaid).
+    function staysSaid(address) {
+        const session = heldAt(address);
+        return HeardOf.stays(Words.of("agents:machine").said, String(address).toUpperCase(),
+            livesOn(address), session ? offeredOf(session).ids : []);
+    }
+    function keptSaid(address) {
+        return HeardOf.stays(Words.of("agents:machine").said, String(address).toUpperCase(),
+            livesOn(address), []);
+    }
+    // Words handed for such a session went nowhere: its row says so from then on (`told`),
+    // the journal says that it happened, for whom and `through` which hand, never a word
+    // of his, and the field that asked is told they stay in it (Launcher.qml's give),
+    // whole and with their caret, kept as typed.
+    function wordsStay(address, through) {
+        told = footKept(address, staysSaid(address));
+        console.info(HeardOf.keptBack(String(address).toUpperCase(), livesOn(address), through,
+            Sessions.wordsShown));
+        return HeardOf.STAYS;
+    }
+    // Says `said` of words kept from going to such a session where he reads it as his
+    // Return lands: on the foot, in the keys' place until his next key, since a field that
+    // asks draws no row to say it on, and only while the launcher is up, where he typed
+    // them (a line elsewhere says it itself). A walk from a terminal is told so, as
+    // nothing went. Gives `said`. keptOnFoot says so of words typed on a line that is no
+    // row of the session's own, as Disk's talk row is (Machine.qml).
+    function footKept(address, said) {
+        if (launcher?.open === true)
+            launcher.tellOnOpen([[said, ""]], true, String(address));
+        launcher?.walkRefused?.(said);
+        return said;
+    }
+    function keptOnFoot(address) {
+        return footKept(address, keptSaid(address));
+    }
+
     // What the foot says once words have gone to a session.
     property string told: ""
 
@@ -1638,6 +1690,11 @@ Provider {
     // the choices it takes only are let go, the foot saying what it takes, so they're never
     // given back to answer a later ask.
     function answerIn(session, text, answers, his) {
+        // Nothing typed goes to a session this machine only hears of, a choice's name
+        // included: what it asks is picked from on its row in For You. Sent on, words
+        // naming no choice were let go below, typed and gone.
+        if (livesOn(session.address) !== "")
+            return wordsStay(session.address, "an answer in Talk");
         const to = String(session.address).toUpperCase();
         const said = Words.of("verb:agent:talk").said ?? {};
         const answer = TalkAnswers.answerOf(text, answers);
@@ -1648,7 +1705,7 @@ Provider {
             launcher?.drafts?.settle({ [to]: [{ words: text.trim(), stage: "answered" }] });
             // A walk from a terminal is told so, as nothing went (Launcher.qml's walkedRun).
             launcher?.walkRefused?.(told);
-            return;
+            return undefined;
         }
         told = TalkAnswers.filled((Words.of("orchestrators").said ?? {}).sent ?? "",
             { name: session.title });
@@ -1682,6 +1739,7 @@ Provider {
             if (foot !== null)
                 told = foot;
         }, his);
+        return undefined;
     }
 
     // Who hears a line said from anywhere (TalkLine.qml), `{ to, name }`: the one standing at
@@ -1741,8 +1799,16 @@ Provider {
     // The line is no press in the launcher, so what it says bears no word of a key
     // (Pressed.js), as what Take It Back tells the void bears none (talkTo).
     // Said `now`, it goes into the run under way after its tool rather than waiting for the
-    // turn to end (modules/agents/src/acts.rs).
+    // turn to end (modules/agents/src/acts.rs). Nothing is said to one this machine only
+    // hears of, which the node hands no words: the line is told they stay with it
+    // (HeardOf.STAYS), and lays them back where they were typed.
     function say(heard, text, now) {
+        const on = livesOn(heard.to);
+        if (on !== "") {
+            console.info(HeardOf.keptBack(String(heard.to).toUpperCase(), on, "the talk line",
+                Sessions.wordsShown));
+            return HeardOf.STAYS;
+        }
         const said = Object.assign({ ask: "talk", address: heard.to, text },
             now ? { now: true } : {});
         Sessions.visit(heard.to);
@@ -1750,6 +1816,7 @@ Provider {
             rowsKind.ask(said, answer => Sessions.steered(heard.to, answer));
         else
             Sessions.steered(heard.to, null);
+        return undefined;
     }
 
     // Joel's talks with the session at `address`, as Orchestrators.qml folds them.
@@ -1781,7 +1848,12 @@ Provider {
         });
         const act = whom.to === "session" ? sessionAct(held(whom.address), "talk")
             : whom.to === "void" ? lineOpened("verb:agent:talk") : null;
-        return { whom, act };
+        // One this machine only hears of has no Talk: what asked is told where it is
+        // talked to, and no field opens.
+        const far = whom.to === "session" ? held(whom.address).address : "";
+        const stays = livesOn(far) === "" ? "" : HeardOf.lives(Words.of("agents:machine").said,
+            String(far).toUpperCase(), livesOn(far));
+        return { whom, act, stays };
     }
 
     // The session running or parked at `address`, in capitals, as a link names it: the one
@@ -1990,10 +2062,16 @@ Provider {
     // agents daemon serves its row (SessionRow.offered), so its drawer and
     // its step in list the same; while its row isn't held, SessionRow.js's
     // own for how it stands.
+    // One this machine only hears of is offered no act that steers it, whatever its row
+    // serves, and Go To alone while its row isn't held (HeardOf.js).
     function offeredOf(session) {
         const row = rowsKind?.held?.[`row:agents:${session.address}`]?.row ?? null;
-        return SessionRow.offered(row?.acts, row?.held?.returns,
-            SessionRow.acts(stateOf(session), windowedOf(session), session.here));
+        const on = HeardOf.livesOn(session.presence);
+        const offered = SessionRow.offered(row?.acts, row?.held?.returns, on !== ""
+            ? HeardOf.acts(windowedOf(session))
+            : SessionRow.acts(stateOf(session), windowedOf(session), session.here));
+        const ids = offered.ids.filter(id => HeardOf.offers(on, id));
+        return { ids, marked: ids.includes(offered.marked) ? offered.marked : ids[0] ?? "" };
     }
 
     // A session's own acts, in the order its row offers them, each steering
@@ -2112,7 +2190,11 @@ Provider {
     // it in the launcher (Pressed.his), which its caller reads as its act
     // starts: only true says so to the daemon, so one that reads nothing,
     // or acts in a later turn, says no key made it.
+    // Words for a session this machine only hears of are sent nowhere, and their field
+    // is told they stay in it (wordsStay).
     function actOn(session, id, fields, took, his) {
+        if (typeof fields?.text === "string" && livesOn(session.address) !== "")
+            return wordsStay(session.address, "Talk");
         const acts = rowsKind?.held?.[`row:agents:${session.address}`]?.row?.acts ?? [];
         const ask = acts.find(one => one.key === `verb:agent:${id}`)?.ask
             ?? { ask: id, address: session.address };
@@ -2122,11 +2204,12 @@ Provider {
         Sessions.visit(session.address);
         if (!rowsKind) {
             Sessions.steered(session.address, null, id);
-            return;
+            return undefined;
         }
         provider.pressSaid(said);
         rowsKind.ask(said, answer => took?.(answer)
             || Sessions.steered(session.address, answer, id));
+        return undefined;
     }
 
     // Says in the shell's report what a press goes as, as it's sent
@@ -2175,7 +2258,12 @@ Provider {
     // the old one (Y2YBTS's review of #2521).
     // `as` is the act it's worded as where that isn't its own, as the Talk
     // that answers what a cell asks is served as its Answer.
+    // One this machine only hears of has no act that steers it, Talk among them: no field
+    // is made for words the node would hand nobody (HeardOf.js's offers).
     function sessionAct(session, id, as) {
+        if (!HeardOf.offers(HeardOf.livesOn(session?.presence), id)
+            || !HeardOf.offers(livesOn(session?.address), id))
+            return null;
         const current = () => provider.sessionAt(session.address) ?? session;
         const act = (id, fields) => thing(Object.assign({
             key: as ?? `verb:agent:${id}`,
@@ -2213,7 +2301,7 @@ Provider {
                 given: words => {
                     const text = words.trim();
                     if (text === "")
-                        return;
+                        return undefined;
                     // What the Talk showed it asking when he pressed Return, while that Talk is
                     // the one held, else what it asks now. An answer goes as Joel's, so only
                     // his own Return gives one: a walk from outside, which any program of his
@@ -2226,16 +2314,17 @@ Provider {
                         provider.told = TalkAnswers.filled(talkWords.said?.answerWalked ?? "",
                             { name: session.title });
                         provider.launcher?.walkRefused?.(provider.told);
-                        return;
+                        return undefined;
                     }
-                    if (ret.act === "answer") {
-                        provider.answerIn(current(), text, ret.answers, his);
-                        return;
-                    }
-                    provider.actOn(session, "talk", { text }, null, his);
+                    if (ret.act === "answer")
+                        return provider.answerIn(current(), text, ret.answers, his);
+                    // Words that went nowhere stay in the field, and show as no talk.
+                    if (provider.actOn(session, "talk", { text }, null, his) === HeardOf.STAYS)
+                        return HeardOf.STAYS;
                     talk.said(text);
                     provider.told = (Words.of("orchestrators").said ?? {}).sent
                         ?.replace("{name}", session.title) ?? "";
+                    return undefined;
                 }
             });
         };
@@ -3775,8 +3864,11 @@ Provider {
         const session = provider.landerOf(one);
         if (session === null)
             return [];
+        // One this machine only hears of gives Go To alone: it has no Talk (sessionAct).
+        const on = HeardOf.livesOn(session.presence);
         return SessionRow.behindActs(stateOf(session), windowedOf(session),
-            SessionRow.asks(session.presence)).map(id => sessionAct(session, id));
+            SessionRow.asks(session.presence)).filter(id => HeardOf.offers(on, id))
+            .map(id => sessionAct(session, id));
     }
     // Joel reads a landing, which the daemon keeps, and tells as its record
     // moves; one read already is asked nothing.

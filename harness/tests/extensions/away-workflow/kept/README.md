@@ -6,4 +6,6 @@ taken up by its next start (`extensions/away-workflow/kept-wants.ts`),
 and a session that lands on one after a carry or a reopening, which
 rests on it and says nothing anew
 (`extensions/away-workflow/lands-resting.ts`,
-`extensions/away-workflow/kept-raised.ts`).
+`extensions/away-workflow/kept-raised.ts`), and reads in the message
+laid for it what ended with the session it was, with the job
+workflow running beside it (`landing-names-what-ended.test.ts`).

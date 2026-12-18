@@ -21,6 +21,14 @@
  * what stood before there was a hold, and each cut still looks at
  * what it moved into place (trees-ahead-cut.ts).
  *
+ * A machine lets few asks cut at once, whoever's sessions they
+ * name. Its launcher runs an ask outside every session's own limits,
+ * at any fenced session's word and under any name it gives, so asks
+ * for many names at once would each bring their gits beside the
+ * rest. An ask that holds its session so takes a turn too, one of
+ * {@link ASKS_AT_ONCE} held as a session is, and where none comes
+ * free within its time it cuts nothing.
+ *
  * An ask that was killed also leaves its staged trees, whole and
  * with their files, for a session that may never ask again. So each
  * ask looks for the staging folders of other sessions that no ask
@@ -71,9 +79,20 @@ const HOLD_BYTES = 256;
 /** How many staging folders an ask that was killed left are handed to one ask. */
 const LEFT_STAGED_MOST = 4;
 
+/**
+ * How many asks cut at once on a machine: two sessions landing
+ * while two more are named ahead, each with as many gits at once as
+ * half its cores.
+ */
+const ASKS_AT_ONCE = 4;
+
 /** The file that holds `session` on the machine whose trees are cut in `trees`. */
 const holdOf = (trees: string, session: string) =>
 	join(trees, STAGE, HOLDS, session);
+
+/** The file that holds the turn `at` there, named as no session is. */
+const turnOf = (trees: string, at: number) =>
+	join(trees, STAGE, HOLDS, `.turn-${at}`);
 
 /** Whether a process `pid` runs here, as far as this account can tell. */
 function runs(pid: number): boolean {
@@ -155,38 +174,74 @@ function letGo(trees: string, file: string): void {
 	}
 }
 
+/** Makes this ask's hold at `file`, only where none stands; whether it did. */
+function made(file: string): boolean {
+	// Made again each time: an ask that ended takes the folder away.
+	mkdirSync(dirname(file), { recursive: true });
+	try {
+		const fd = openSync(file, "wx", 0o600);
+		try {
+			writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() }));
+		} finally {
+			closeSync(fd);
+		}
+		return true;
+	} catch (error) {
+		const code = errnoOf(error);
+		if (code !== "EEXIST" && code !== "ENOENT") throw error;
+		return false;
+	}
+}
+
+/**
+ * Holds the first of `files` that no ask holds, looking until
+ * `until` and taking over each an ask that was killed left. Answers
+ * what lets it go, or nothing where asks still held them all then.
+ */
+async function heldBy(
+	trees: string,
+	files: readonly string[],
+	until: number,
+): Promise<(() => void) | undefined> {
+	for (;;) {
+		for (const file of files) {
+			if (made(file)) return () => letGo(trees, file);
+			takenOver(file, Date.now());
+		}
+		if (Date.now() >= until) return undefined;
+		await later(HOLD_LOOK_MS);
+	}
+}
+
 /**
  * Holds `session` for one ask on the machine whose trees are cut in
  * `trees`, waiting `waits` milliseconds at most for another ask of
  * it to end. Answers what lets it go, or nothing where another
  * still held it then.
  */
-export async function askHeld(
+export function askHeld(
 	trees: string,
 	session: string,
 	waits = HOLD_WAITED_MS,
 ): Promise<(() => void) | undefined> {
-	const file = holdOf(trees, session);
-	const until = Date.now() + waits;
-	for (;;) {
-		// Made again each time: an ask that ended takes the folder away.
-		mkdirSync(dirname(file), { recursive: true });
-		try {
-			const fd = openSync(file, "wx", 0o600);
-			try {
-				writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() }));
-			} finally {
-				closeSync(fd);
-			}
-			return () => letGo(trees, file);
-		} catch (error) {
-			const code = errnoOf(error);
-			if (code !== "EEXIST" && code !== "ENOENT") throw error;
-		}
-		takenOver(file, Date.now());
-		if (Date.now() >= until) return undefined;
-		await later(HOLD_LOOK_MS);
-	}
+	return heldBy(trees, [holdOf(trees, session)], Date.now() + waits);
+}
+
+/**
+ * Holds one of the machine's turns to cut for an ask that began
+ * waiting at `since`, `waits` milliseconds at most from then, so
+ * what it waited for its session counts. Answers what lets the turn
+ * go, or nothing where {@link ASKS_AT_ONCE} asks still cut then.
+ */
+export function turnHeld(
+	trees: string,
+	since: number,
+	waits = HOLD_WAITED_MS,
+): Promise<(() => void) | undefined> {
+	const turns = Array.from({ length: ASKS_AT_ONCE }, (_, at) =>
+		turnOf(trees, at),
+	);
+	return heldBy(trees, turns, since + waits);
 }
 
 /**

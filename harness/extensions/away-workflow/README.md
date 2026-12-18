@@ -1148,6 +1148,20 @@ an ask by its count takes it for a new one. A session resting on no
 ask, or on an answer kept for you to read, lands as it always did,
 and so does any other line: yours, a peer's, a job's result.
 
+One more line is held so: the job workflow's notice of what ended
+with the session, where it names a job that died with it or an
+approval a call stood waiting on. It was said as a job's result, so
+a session laid its arrival line began a run on that notice all the
+same, and the message laid for it named none of what ended. Now the
+message an arrival line is laid in names each job that ended by its
+label and each approval by its title, says that such an approval
+asks you nothing now, and says what a later run does about each. A
+notice that comes ahead of the arrival line, or with none, is laid
+beside the ask by itself, and the line after it reads as it always
+did. Either way the job workflow says nothing of them, so no job is
+named twice (`lib/internal/session/ended-at-landing.ts`). A notice
+of a run cut off that names neither still begins its run.
+
 Where a run begins all the same, the landing's run is the one under
 way as the line came, or the first begun within a minute of it, as a
 peer's question that waited on the session begins one. Where it ends on the ask that stands, on its line or
@@ -1160,8 +1174,11 @@ Any other ending is judged as it always was.
 
 What is left: a start the session asked for itself, as a reload onto
 a tree or a hypha's inoculation, is no landing here and begins its
-run; and a count kept on a machine whose clock ran ahead of the one
-it lands on is counted anew there.
+run; a count kept on a machine whose clock ran ahead of the one
+it lands on is counted anew there; a run cut off while an ask stood,
+its notice laid, is carried on only once something begins the
+session's next turn; and a job a kill ended, which left no record,
+is still said as its own result, which begins a run.
 
 ## Where It Lives
 

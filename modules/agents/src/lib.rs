@@ -75,6 +75,7 @@
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
 //! - `cell_spend`: what one cell spent, the watch's word or its own floor, for its page and row.
+//! - `day_figures`: a cell's own, its runs and a turn, as the watch's book of today keeps them.
 //! - `started_by`: who started a cell, as the node reads it, for its page.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
@@ -89,6 +90,7 @@
 //! - `spend_spans`: a network's and a machine's cells' spend by hour, week, month.
 //! - `spend_book`: spend-watch's books as a sum reads them, and whom they name a cell by.
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
+//! - `kinds`: the kinds of record a watch may name, which the daemon is known by.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
 //! - `spoken`: the launcher's words for the places below, by a thing's id.
@@ -146,6 +148,7 @@ pub mod closed;
 pub mod closed_row;
 #[cfg(test)]
 pub mod contract;
+pub mod day_figures;
 pub mod delivered;
 pub mod desk;
 pub mod drawer;
@@ -163,6 +166,7 @@ pub mod inputs;
 pub mod joels;
 pub mod kept_places;
 pub mod kept_titles;
+pub mod kinds;
 pub mod landed;
 pub mod last_spoke;
 pub mod lens;

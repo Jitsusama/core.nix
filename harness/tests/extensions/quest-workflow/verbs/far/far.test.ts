@@ -760,7 +760,7 @@ describe("the quest tool on a machine with a node to ask", () => {
 		expect(asked).toEqual([]);
 	});
 
-	it("says its node's words where the node knows no such quest either", async () => {
+	it("says its node's words where the node knows no such quest by either of its ids", async () => {
 		const { asked, run } = await room();
 		const other = "QEST-20261101-ZZZZZZ";
 
@@ -768,6 +768,7 @@ describe("the quest tool on a machine with a node to ask", () => {
 
 		expect(asked).toEqual([
 			{ Hyphae: { quest: other, document: "README.md" } },
+			{ Hyphae: { quest: "HYPH-20261101-ZZZZZZ", document: "README.md" } },
 		]);
 		expect(answer.guidance).toBe(
 			`⊘ This room's files hold no ${other}, and its node says: this node's index holds no such quest`,

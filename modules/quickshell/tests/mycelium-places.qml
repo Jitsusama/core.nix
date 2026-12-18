@@ -1054,16 +1054,15 @@ ShellRoot {
             named(rows, "Go To").returns?.key, "verb:agent:switch");
         Expect.same("Landed on a page is Agents' own too", named(rows, "Landed").key,
             "agents:landed");
+        // The spend watch says a cell's own spend, so the page serves no figure that
+        // nothing reads: Its Own copies as any figure read does, and Return on it is
+        // held by nothing. A row left with no act is a line at the top (Start New Work
+        // and AI Spend there), by the one rule for a page's rows and the top's.
         const spend = named(rows, "AI Spend");
-        Expect.same("a figure nothing reads yet does nothing, where the part holding it does",
-            [named(spend.verbs(), "Its Own")?.idle, spend.idle], [true, undefined]);
-        // Return on it is held still with why, by the launcher's own rule for a held row
-        // (Arming.js's holdsStill: still, and no run), where it shut the launcher; the part
-        // holding it, which Return steps into, is never held.
-        const unread = named(spend.verbs(), "Its Own");
-        Expect.same("so Return on it holds still and says there's nothing more",
-            [unread?.still, unread?.stillWhy, typeof unread?.run, spend.still],
-            [true, "nothing more here", "undefined", undefined]);
+        const own = named(spend.verbs(), "Its Own");
+        Expect.same("a figure the spend watch says is no line, nor is the part holding it",
+            [own?.name, own?.idle, own?.still, own?.stillWhy, spend.idle, spend.still],
+            ["Its Own", undefined, undefined, undefined, undefined, undefined]);
         const quest = named(named(rows, "Work").verbs(), "Hypha");
         Expect.same("a figure whose place the launcher holds none for copies, so it's no line",
             [quest.figure, quest.watches === undefined, quest.idle, quest.still],

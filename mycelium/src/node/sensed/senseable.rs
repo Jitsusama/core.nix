@@ -41,7 +41,7 @@ pub(in crate::node) const ANSWERED_BY: &str = "what is sensed is answered by `of
 pub(in crate::node) fn is_one(of: &Request) -> bool {
     matches!(
         of,
-        Request::Found { .. } | Request::Sensed { .. } | Request::Senseable(_)
+        Request::Found(_) | Request::Sensed(_) | Request::Senseable(_)
     )
 }
 
@@ -77,8 +77,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Answers `of`, an ask of what is sensed ([`is_one`]).
     pub(in crate::node) async fn of_a_sense(&self, of: Request) -> Reply {
         match of {
-            Request::Found { source, lines } => self.found(source, lines).await,
-            Request::Sensed { cell, after } => self.sensed(cell, after).await,
+            Request::Found(crate::wire::ReceptorFound { source, lines }) => {
+                self.found(source, lines).await
+            }
+            Request::Sensed(crate::wire::SensedAsked { cell, after }) => {
+                self.sensed(cell, after).await
+            }
             Request::Senseable(asked) => Ok(self.senseable(asked).await),
             _ => Err(ANSWERED_BY.to_owned()),
         }
@@ -165,11 +169,17 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// What may be sensed here by an asker judged by `fence`, or by
     /// the person where none is given, under the table as the node
-    /// last read it; one it hasn't read yet opens no row.
+    /// last read it; one it hasn't read yet opens no row. With it, as
+    /// `unmet`, what the sessions here want and are refused, the same
+    /// to every asker, where any is ([`Self::unmet`]).
     fn senseable_by(&self, fence: Option<Kind>) -> Response {
         let open = self.sensing.tray.open();
         let shut = Open::shut();
         let open = open.as_deref().unwrap_or(&shut);
-        Response::Senseable(crate::sense::senseable(open, fence, &self.machine))
+        let mut said = crate::sense::senseable(open, fence, &self.machine);
+        if let Some(unmet) = self.unmet(open) {
+            said["unmet"] = unmet;
+        }
+        Response::Senseable(said)
     }
 }

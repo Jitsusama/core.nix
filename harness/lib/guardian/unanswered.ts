@@ -222,6 +222,9 @@ function forget(known: Quiet): void {
 const UNANSWERED_WANT =
 	"A panel here went unanswered, so calls that need a yes are refused until you are seen here";
 
+/** What the mark says of itself beside its line: that it asks nothing new. */
+const WENT_UNANSWERED = { unanswered: true } as const;
+
 /**
  * Ends what a panel left unanswered began, once the person has been
  * seen: whatever sees them says so here, so the want that marks the
@@ -355,9 +358,12 @@ export function askInTime(asking: Asking): AskInTime {
 			// Where nobody could be seen the next call asks, so nothing is marked.
 			if (told && known.lower === undefined) {
 				// Beneath what stands, so a look's choices stay answerable; a
-				// look that only shows something waits beneath the mark.
+				// look that only shows something waits beneath the mark. Said
+				// as the panel's ask gone unanswered, which asks nothing new,
+				// so nothing rings for it a second time; wants from before
+				// that word say it as any approval.
 				const lower =
-					wants.raiseBeneath?.("approval", UNANSWERED_WANT) ??
+					wants.raiseBeneath?.("approval", UNANSWERED_WANT, WENT_UNANSWERED) ??
 					wants.raise("approval", UNANSWERED_WANT);
 				const unlisten = settleOnReturn;
 				settleOnReturn = undefined;

@@ -929,6 +929,7 @@ fn gather(
         landings,
         follower,
         failing_elsewhere: elsewhere::failing_in(machines),
+        listed_elsewhere: down::listed(&args.realms, machines),
         runs: records::parse_runs(
             &fs::read_to_string(state_home.join("nix-offload/there.jsonl")).unwrap_or_default(),
             now - DAY,

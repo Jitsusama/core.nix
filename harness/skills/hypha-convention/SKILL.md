@@ -560,14 +560,18 @@ again, it goes through, for the rare time the raw file is
 what you need.
 
 A hypha another machine keeps is read with `show` through
-this machine's node, and never written here. A document of
-it is read in one call by naming its hypha before it
-(`id: F0BKO3/PLAN-20261128-IIMUVI`), what it attaches is
-listed with `id: F0BKO3/attachments`, and one attachment
-is read by the name that list gives. Which cell extends
-it is answered by `sessions` with its id: the cells the
-mesh shows on it, each by the address `mesh_send` writes
-to, with its state and its machine.
+this machine's node, and never written here. It is read by
+its tag or by either of its long ids, the `QEST-` one or
+the `HYPH-` one, whichever the machine that keeps it knows
+it by. A document of it is read in one call by naming its
+hypha before it (`id: F0BKO3/PLAN-20261128-IIMUVI`), or by
+the document's id alone (`id: PLAN-20261128-IIMUVI`) where
+no hypha here names that id; what it attaches is listed
+with `id: F0BKO3/attachments`, and one attachment is read
+by the name that list gives. Which cell extends it is
+answered by `sessions` with its id: the cells the mesh
+shows on it, each by the address `mesh_send` writes to,
+with its state and its machine.
 
 Ending a hypha cascades so it leaves nothing live behind:
 its growth drops to `latent` and every document still

@@ -108,9 +108,10 @@
  * for good, so work they took up after it was made would close on
  * the session's word, and the log is read as it closes, as it was
  * as the hypha was made. So are the logs of its other sessions
- * (lib/internal/quest/sessions/wrote-in-another.ts): a line of theirs in any of them
- * holds it the same way. One of them this machine can't read says
- * nothing either way, and a maybe is no reason to ask them: the hypha
+ * (lib/internal/quest/sessions/wrote-in-another.ts): the newest line
+ * they typed in one holds it where it has no finished reply. One
+ * this machine can't read says nothing either way, and a maybe is no
+ * reason to ask them: the hypha
  * stays open with no row, and its session is told to have it closed
  * where the log can be read. And one whose record names no asker, read
  * as a cell's by the cell its work split from, is held as theirs

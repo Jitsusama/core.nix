@@ -61,6 +61,7 @@ mod range;
 mod said;
 mod senseable;
 pub mod sources;
+mod unmet;
 mod wanted;
 
 pub use cover::cover;
@@ -68,6 +69,7 @@ pub use open::Open;
 pub use said::said_on_worker;
 pub use senseable::senseable;
 pub use sources::Sources;
+pub use unmet::{Refusal, unmet};
 pub use wanted::{WANTED, source, wanted, wanted_on_worker};
 
 /// The kind of standing want a sense is, as a presence says it.

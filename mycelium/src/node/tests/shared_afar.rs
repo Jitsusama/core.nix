@@ -57,7 +57,11 @@ fn stands_here(store: &Memory, socket: &Path, session: &str, address: &str, pid:
 async fn ends_it(socket: &Path, pid: i32) -> Reply {
     asks_below(socket, pid);
     let held = HELD.to_owned();
-    ask(socket.to_owned(), Request::End { held, tree: None }).await
+    ask(
+        socket.to_owned(),
+        Request::End(crate::wire::EndAsked { held, tree: None }),
+    )
+    .await
 }
 
 /// Skiff's node, whose book says ASKER1 started [`HELD`] on tern,

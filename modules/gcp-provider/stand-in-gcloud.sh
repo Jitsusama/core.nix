@@ -7,7 +7,8 @@
 # which it refuses as over quota, or in $TAKEN, where it makes the VM and
 # then fails, as a create cut off by a timeout does, or in $SLOW, where it
 # makes the VM and ends 124, as one whose wait ran out while Compute
-# Engine still made it does; its insert, listed by `operations list`
+# Engine still made it does, and but for a VM its zone holds already,
+# which it refuses as existing; its insert, listed by `operations list`
 # for the zone, is said done by `operations describe`, its status and a
 # tab as gcloud says one with no error, unless its zone is named in
 # $LATE_RUNNING, where the first describe of it says it runs yet and
@@ -80,7 +81,8 @@
 # first says on its error output that it acts as the agents' account,
 # as gcloud does on every call that acts as another, and then, of a VM
 # that isn't there, that it wasn't found, both in the words gcloud said
-# on 1 December 2026; or, while $DESCRIBE_REFUSED is set, that the
+# on 1 December 2026; or, while $DESCRIBE_REFUSED is set, or the first
+# time one is asked while $DESCRIBE_REFUSED_ONCE is, that the
 # account's token can't be had; or, while $ZONE_UNKNOWN is set, that its
 # zone wasn't found, in the words for a VM not found, which are nearer
 # a VM's than the `Unknown zone` gcloud says of one today; or, asked for
@@ -631,6 +633,13 @@ create)
       "${asked_of}" "${zone}" "${fills_as}" >&2
     exit 1
   fi
+  # A VM the zone holds already is no second one's name.
+  if grep -qsx -- "${zone}" "${CLOUD:?}/${name}"; then
+    asked_of=$(flag project "$@")
+    printf "ERROR: (gcloud.compute.instances.create) The resource 'projects/%s/zones/%s/instances/%s' already exists\n" \
+      "${asked_of}" "${zone}" "${name}" >&2
+    exit 1
+  fi
   wait_said create
   printf '%s\n' "${zone}" >>"${CLOUD:?}/${name}"
   mkdir -p "${CLOUD}-beside"
@@ -896,6 +905,12 @@ describe)
     printf 'describe within\t%s\n' "${within%% gcloud *}" >>"${ASKED}"
     [[ /proc/self/fd/0 -ef /dev/null ]] || printf 'describe with input\n' >>"${ASKED}"
     [[ -z "${DESCRIBE_TIMED_OUT:-}" ]] || exit 124
+  fi
+  if [[ -n "${DESCRIBE_REFUSED_ONCE:-}" && ! -e "${CLOUD:?}-beside/describe-refused" ]]; then
+    mkdir -p "${CLOUD}-beside"
+    : >"${CLOUD}-beside/describe-refused"
+    printf 'ERROR: (gcloud.compute.instances.describe) There was a problem refreshing your current auth tokens\n' >&2
+    exit 1
   fi
   if [[ -n "${DESCRIBE_REFUSED:-}" || -e "${CLOUD:?}-beside/${name}.undescribed" ]]; then
     printf 'ERROR: (gcloud.compute.instances.describe) There was a problem refreshing your current auth tokens\n' >&2

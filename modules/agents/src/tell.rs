@@ -8,7 +8,13 @@
 //! (`in`), which the shell carries to the void as one of its Attached
 //! rows. The shell asks before he sends, without words, to say who will
 //! hear it, and again with them; the line goes as a talk does, through
-//! the node's steer, so it reaches a session on any machine.
+//! the node's steer, so it reaches a session on any machine this one's
+//! node links to. One this machine only hears of (wants/relayed.rs)
+//! hears no line: the node passes on a pick alone and refuses every
+//! other word, so a line that named it was typed and gone. Such a
+//! session is passed over for whoever orchestrates its quest, and words
+//! asked for it by its address are refused before the node is asked
+//! ([`Routes::lives_on`]), in a line that says where they are said.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -19,6 +25,7 @@ use serde_json::{Value, json};
 use crate::acts;
 use crate::address::{capitals, shaped};
 use crate::session::{Lives, Session};
+use crate::wants::relayed;
 use crate::windows;
 
 /// How far up its quest's parents a line looks for one to hear it, past
@@ -39,6 +46,10 @@ struct Map {
     sessions: Vec<Hears>,
     /// Every quest, by its id.
     quests: HashMap<String, Quest>,
+    /// The machine each session this one only hears of lives on, by
+    /// every address it goes by, in reach or out of it: no words go to
+    /// one, whatever its reach.
+    afar: HashMap<String, String>,
 }
 
 #[cfg_attr(test, derive(Debug, PartialEq))]
@@ -120,10 +131,19 @@ impl Routes {
         served: impl Iterator<Item = &'a Value>,
     ) {
         let text = |value: &Value| value.as_str().unwrap_or("").to_owned();
+        let living: Vec<Session<'a>> = sessions
+            .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
+            .collect();
+        let afar = living
+            .iter()
+            .filter_map(|one| Some((one, relayed::on(one.presence())?)))
+            .flat_map(|(one, on)| one.addresses().map(move |own| (capitals(own), on.clone())))
+            .collect();
         let map = Map {
             windows: in_windows(served),
-            sessions: sessions
-                .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
+            afar,
+            sessions: living
+                .into_iter()
                 .filter(|one| one.reachable() && !one.address().is_empty())
                 .map(|one| Hears {
                     addresses: one.addresses().map(capitals).collect(),
@@ -178,6 +198,16 @@ impl Routes {
         };
         map.by_address(map.windows.get(&key)?, "window")
     }
+
+    /// The machine the session at `address` lives on, where this one
+    /// only hears of it, so no words of the person's go to it from
+    /// here: none for any other session, and for an address nobody
+    /// running or parked goes by.
+    pub fn lives_on(&self, address: &str) -> Option<String> {
+        let map = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let address = Some(address).filter(|one| shaped(one)).map(capitals)?;
+        map.afar.get(&address).cloned()
+    }
 }
 
 impl Map {
@@ -208,9 +238,18 @@ impl Map {
             .or_else(|| self.sessions.iter().find(lists))
     }
 
+    /// Whether `one` hears a line: any but a session this machine only
+    /// hears of, which the node passes no words on to.
+    fn hears(&self, one: &Hears) -> bool {
+        !self.afar.contains_key(&one.addresses[0])
+    }
+
     /// The session standing at Agents' top, the void.
     fn at_top(&self) -> Option<Heard> {
-        let one = self.sessions.iter().find(|one| one.top)?;
+        let one = self
+            .sessions
+            .iter()
+            .find(|one| one.top && self.hears(one))?;
         Some(Heard {
             to: one.addresses[0].clone(),
             name: one.name.clone(),
@@ -237,8 +276,9 @@ impl Map {
             let one = self
                 .sessions
                 .iter()
+                .filter(|one| self.hears(one))
                 .find(|one| one.quest == id || one.addresses[0] == address)
-                .or_else(|| self.going_by(&address))?;
+                .or_else(|| self.going_by(&address).filter(|one| self.hears(one)))?;
             Some(Heard {
                 to: one.addresses[0].clone(),
                 name: one.name.clone(),
@@ -250,7 +290,10 @@ impl Map {
         }
         for _ in 0..DEPTH {
             let quest = self.quests.get(&id)?;
-            if let Some(heard) = self.by_address(&quest.orchestrator, "orchestrator") {
+            let leads = self
+                .by_address(&quest.orchestrator, "orchestrator")
+                .filter(|heard| !self.afar.contains_key(&heard.to));
+            if let Some(heard) = leads {
                 return Some(heard);
             }
             id.clone_from(&quest.parent);
@@ -509,6 +552,73 @@ mod tests {
             routes(&sessions, &quests, &[]).by_address("REEF"),
             None,
             "nor is it reached by its address"
+        );
+    }
+
+    /// A line naming the quest of a session this machine only hears of
+    /// goes to whoever orchestrates it, never to that session, which
+    /// the node hands no words: it went there, and was typed and gone.
+    /// The session is named where a window shows it, and its machine is
+    /// said by each address it goes by, in reach or out of it.
+    #[test]
+    fn a_session_only_heard_of_hears_no_line_and_says_where_it_lives() {
+        let quests = [json!({"id": "QEST-1-REEF", "address": "REEF",
+            "orchestrator": "QUAY"})];
+        let mut far = session(&["REEF", "SHOAL"], "QEST-1-REEF", "running");
+        let linked = [far.clone(), session(&["QUAY"], "QEST-1-QUAY", "running")];
+        far["presence"]["relayedFrom"] = json!("kestrel");
+        let served = [json!({"kind": windows::KIND, "address": "REEF", "window": "window:7"})];
+        let sessions = [far.clone(), session(&["QUAY"], "QEST-1-QUAY", "running")];
+        let held = routes(&sessions, &quests, &served);
+        let to = |routes: &Routes, quest: &str| routes.heard(quest).map(|heard| heard.to);
+        assert_eq!(
+            (
+                to(&routes(&linked, &quests, &[]), "QEST-1-REEF"),
+                to(&held, "QEST-1-REEF"),
+                to(&held, "REEF"),
+                to(&routes(&sessions[..1], &quests, &[]), "QEST-1-REEF"),
+            ),
+            (
+                Some("REEF".to_owned()),
+                Some("QUAY".to_owned()),
+                Some("QUAY".to_owned()),
+                None
+            ),
+            "one the node links to hears its quest's line; one only heard of is passed \
+             over for its orchestrator, by its quest and by its address, and with \
+             nobody above it nobody hears"
+        );
+        assert_eq!(
+            held.in_window(&json!(7)).map(|heard| heard.to),
+            Some("REEF".to_owned()),
+            "a line said over its window still names it, as words go to the void"
+        );
+        far["state"] = json!("unreachable");
+        let lost = routes(&[far, the_void()], &[], &[]);
+        assert_eq!(
+            (
+                held.lives_on("reef"),
+                held.lives_on("SHOAL"),
+                lost.lives_on("REEF"),
+                held.lives_on("QUAY"),
+                held.lives_on("not an address"),
+            ),
+            (
+                Some("kestrel".to_owned()),
+                Some("kestrel".to_owned()),
+                Some("kestrel".to_owned()),
+                None,
+                None
+            ),
+            "its machine is said by each address it goes by, out of reach too, and \
+             none for a session of a machine linked from here"
+        );
+        let mut top = the_void();
+        top["presence"]["relayedFrom"] = json!("kestrel");
+        assert_eq!(
+            routes(&[top], &[], &[]).heard(""),
+            None,
+            "one at the top that is only heard of hears no line naming no quest"
         );
     }
 

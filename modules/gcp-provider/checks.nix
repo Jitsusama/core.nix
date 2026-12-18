@@ -206,6 +206,20 @@ let
       "clone_within=6\n"
       "ask_every=1\n"
     ] text;
+  # The provider's script with one word more in its create than the
+  # API's body holds a translation of (create-body.jq), as a make
+  # comes to say one before that program learns it, so the case sees
+  # such a create asked of gcloud. Refused when the word it is put
+  # after is no longer written as it is here.
+  wordy =
+    script:
+    let
+      text = builtins.readFile script;
+      written = "      --enable-nested-virtualization\n";
+    in
+    assert lib.assertMsg (writtenIn written text)
+      "provider.sh no longer writes --enable-nested-virtualization on a line of its own, which the check adds a word after";
+    lib.replaceStrings [ written ] [ "      --enable-nested-virtualization --can-ip-forward\n" ] text;
   # The check's commands for the provider's let-read, read and unread,
   # given its script.
   reads = script: ''
@@ -225,11 +239,16 @@ let
       ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
       ${lib.getExe (provider script)}
   '';
-  # The check's commands for a make's reads by Compute Engine's API,
+  # The check's commands for a make by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
   # token program and told to clone its data disks, `spot`'s own, one
   # with the token program that isn't told to clone, and one told to
-  # that gives a clone two seconds.
+  # that gives a clone two seconds; then two with the token program,
+  # one whose makes have twenty seconds for the cloud and one whose
+  # create says a word more than the API's body is made of. The first names a startup script
+  # of 206,250 bytes, as home's is larger than the 131,072 one word of
+  # a command may be, so a create's body that went to curl as a word
+  # would make no VM by the API there.
   makes = script: ''
     ${lib.getExe pkgs.bash} ${./a-make-reads-the-cloud-by-its-api.sh} \
       ${
@@ -237,17 +256,24 @@ let
           providerOn false {
             apiToken = standInApiToken;
             dataClones = true;
+            roomBar = pkgs.writeText "room-bar-large-stand-in.sh" (
+              lib.concatStrings (lib.genList (_: "# A stand-in for the rooms' bar.\n") 6250)
+            );
           } script
         )
       } \
       ${lib.getExe (provider script)} \
       ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
-      ${lib.getExe (
-        providerOn false {
-          apiToken = standInApiToken;
-          dataClones = true;
-        } (hastyClone script)
-      )}
+      ${
+        lib.getExe (
+          providerOn false {
+            apiToken = standInApiToken;
+            dataClones = true;
+          } (hastyClone script)
+        )
+      } \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (hurried 20 script))} \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (wordy script))}
   '';
   # The check's commands for a tunnel's kept file, given the provider's
   # script, whose text it reads the tunnel's bash from.
@@ -638,11 +664,11 @@ onLinux {
         touch $out
       '';
 
-  # A provider built with that token program reads what a make asks of
-  # the cloud around its create by the API: the image, the data
-  # snapshot and, at the most, the list it counts by in one curl before
-  # the create, and the disks it made in one after, gcloud asked for
-  # the create alone; each guard holds on what the API said, what the
+  # A provider built with that token program asks what a make asks of
+  # the cloud by the API: the image, the data snapshot and, at the
+  # most, the list it counts by in one curl before the create, the
+  # create by one POST and one wait on its insert, and the disks it
+  # made in one curl after; each guard holds on what the API said, what the
   # API doesn't answer for is gcloud's with a line in `stops` saying
   # why, and how long the make took is written there. Told to clone,
   # it gives the machine its data disk by a clone of the one disk its
@@ -654,6 +680,20 @@ onLinux {
     pkgs.runCommandLocal "a-make-reads-the-cloud-by-its-api" inputs
       ''
         ${makes ./provider.sh}
+        touch $out
+      '';
+
+  # The program a create's body is made by makes, of the words gcloud's
+  # create is given, the body gcloud itself sent for them, for each
+  # kind of machine a make asks for, and none of words it holds no
+  # translation of, which are gcloud's to ask
+  # (modules/gcp-provider/a-create-by-the-api-asks-what-gcloud-asks.sh).
+  a-create-by-the-api-asks-what-gcloud-asks =
+    pkgs.runCommandLocal "a-create-by-the-api-asks-what-gcloud-asks"
+      { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        ${lib.getExe pkgs.bash} ${./a-create-by-the-api-asks-what-gcloud-asks.sh} \
+          ${./create-body.jq} ${./gcloud-creates.json}
         touch $out
       '';
 

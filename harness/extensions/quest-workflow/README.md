@@ -1110,8 +1110,12 @@ while it waits its turn leaves without running.
   that machine in turn: it answers the hypha's record, its
   documents by name and its README's outline, one section or
   item with `title` or `query`, and a document of a hypha
-  shown this way by that document's id. A tag no folder here
-  ends in is given the one long id ending in it that the
+  shown this way by that document's id. A long id the node
+  knows no hypha by is asked for once more as the hypha's
+  other id, `QEST-` for `HYPH-` and back, so a hypha renamed
+  where it is kept is still read by the id it had. A tag no
+  folder here ends in is given the one long id ending in it
+  that the
   session holds, asking nothing: a hypha it was shown this
   way, the one such a record sits under, or the one a cell
   the mesh shows is on. With two, the refusal names them.
@@ -1316,11 +1320,17 @@ while it waits its turn leaves without running.
   letter (`heldCounted` in `lib/mesh/told-theirs.ts`): one
   line a hold, by its case, whichever of the two holds first,
   so the count of such holds reads both. The logs
-  of the hypha's other sessions are read without how each reply
-  ended, so a line of their own in one holds the close as before
-  (`lib/internal/quest/sessions/wrote-in-another.ts`): each
-  its record lists and each another machine keeps beside its
-  README. A line that only answered what its session asked them
+  of the hypha's other sessions are read the same way
+  (`unansweredInAnother` in
+  `lib/internal/quest/sessions/wrote-in-another.ts`): each its
+  record lists and each another machine keeps beside its
+  README holds the close only where the newest line they typed
+  there has no finished reply, and the refusal and the row name
+  that session by its address; a line that had its reply holds
+  nothing, whatever it said, and one whose log this machine
+  can't read leaves the hypha open with no row, as before. In a
+  hypha whose record names nobody, a line that only answered
+  what its session asked them
   takes nothing up and holds no close: an answer picked from
   their look list, and a plain yes or a plain no said while an
   ask of the session's stood, which a reply marked `Needs you:`
