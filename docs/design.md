@@ -3570,7 +3570,10 @@ Not Now and the safe word's Resume and Leave It, each marked `lasts` in
 its words, since taking a row out is what its rows stand there for
 beside opening them. At 1440 by 900 its foot read "- up · : commands ·
 Space ? keys · ↵ open" and never named the d (2026-12-07), a day after
-Joel called its rows "not removable". On held
+Joel called its rows "not removable". The ss that saves a row for later
+outlasts the colon as well and gives way just before that d
+(2026-12-18): first to go, it left a look's foot at 1.5 naming no way
+to save it. On held
 notices d stays too, and the position gives way whole before any of them.
 Return's place holds the widest verb among the rows it may name: on the
 find those the text typed now lists, measured again at each letter or

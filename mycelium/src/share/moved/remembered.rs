@@ -1,0 +1,298 @@
+//! What a state's marks said as a look last asked the disk of them,
+//! remembered with the table that hears them move, so a look that
+//! asks again is answered from memory.
+//!
+//! A link's whole look asks who was given what a hypha at a time,
+//! and each ask went to the disk though the table had heard no mark
+//! move: of a node with 37 links, half of what its whole looks cost.
+//! So what an ask found is kept here, one keeping a table and so
+//! one for every link of a state, and an ask is answered from it
+//! while the table can say what moved since it was kept: a gift
+//! moved forgets that machine's gifts, a ledger moved what is kept
+//! of that hypha's, and anything else all of it. Where the table
+//! can't say, as its watch doesn't hear every folder, more moved
+//! than it keeps or a folder was made and the watch is not asked
+//! for it yet, nothing is remembered and the disk answers, as it
+//! always did.
+//!
+//! Only a look is answered so ([`Looking`]): whatever else asks of
+//! a mark, as a person's command or a word heard, asks the disk. A
+//! look that hears of a change a moment late says it a look later,
+//! as one that began a moment sooner would. And what this process
+//! itself writes holding the gifts is heard by no wait: while one
+//! holds them nothing is remembered, and what was is forgotten as
+//! it lets them go ([`writing`]), or as a look that writes marks
+//! holding nothing says it did ([`wrote`]).
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+
+use super::{Moved, What};
+use crate::store::folders::plain::Named;
+
+/// What this process writes of one state's gifts, counted.
+#[derive(Default)]
+pub(super) struct Writes {
+    /// How many hold the gifts now ([`writing`]).
+    writing: AtomicUsize,
+    /// How many have let them go, or wrote holding nothing, in all.
+    written: AtomicU64,
+}
+
+/// What is counted so of each state, by its folder: one, for a node.
+static WRITES: LazyLock<Mutex<HashMap<PathBuf, Arc<Writes>>>> = LazyLock::new(Mutex::default);
+
+/// What this process writes of the gifts of the state `state`,
+/// counted: the one count for its tables and for all that write.
+pub(super) fn writes_of(state: &Path) -> Arc<Writes> {
+    let mut writes = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(of) = writes.get(state) {
+        return Arc::clone(of);
+    }
+    // The counts of states nothing holds any longer go as one is added.
+    writes.retain(|_, of| Arc::strong_count(of) > 1);
+    Arc::clone(writes.entry(state.to_owned()).or_default())
+}
+
+thread_local! {
+    /// The table of the look this thread makes now ([`Looking`]).
+    static TABLE: RefCell<Option<Arc<Moved>>> = const { RefCell::new(None) };
+}
+
+/// A look made on this thread, until this drops: what it asks of
+/// the marks may be answered from what its table remembers.
+pub(in crate::share) struct Looking(Option<Arc<Moved>>);
+
+impl Moved {
+    /// Has the thread that calls it look by this table until what
+    /// is answered drops.
+    #[must_use]
+    pub(in crate::share) fn looking(self: &Arc<Self>) -> Looking {
+        Looking(TABLE.replace(Some(Arc::clone(self))))
+    }
+}
+
+impl Drop for Looking {
+    fn drop(&mut self) {
+        TABLE.set(self.0.take());
+    }
+}
+
+/// One in this process that holds a state's gifts ([`writing`]).
+pub(in crate::share) struct Writing(Arc<Writes>);
+
+/// Counts one more in this process as holding the gifts of the
+/// state `state`, until what is answered says it
+/// [`Writing::written`]: every look of that state asks the disk of
+/// each mark meanwhile.
+pub(in crate::share) fn writing(state: &Path) -> Writing {
+    let writes = writes_of(state);
+    writes.writing.fetch_add(1, Ordering::SeqCst);
+    Writing(writes)
+}
+
+impl Writing {
+    /// Counts this one as having let the gifts go, which it says
+    /// once: each table of the state forgets what it remembers at
+    /// the next ask.
+    pub(in crate::share) fn written(&self) {
+        // Counted as written before it is counted out, so a look
+        // that finds nobody writing finds this one's writing told.
+        self.0.written.fetch_add(1, Ordering::SeqCst);
+        self.0.writing.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Says that this process wrote marks of the state `state` just
+/// now holding nothing, as a look that takes an ended hypha back
+/// from every machine does: each table of the state forgets what
+/// it remembers at the next ask, where the watch would tell of it
+/// a moment after.
+pub(in crate::share) fn wrote(state: &Path) {
+    writes_of(state).written.fetch_add(1, Ordering::SeqCst);
+}
+
+/// What a mark of a gift held: none where no mark was there.
+#[derive(Clone)]
+pub(in crate::share) struct Held(pub(in crate::share) Option<Vec<u8>>);
+
+/// What one machine's marks of its gifts said.
+#[derive(Default)]
+struct Given {
+    /// The names in its folder, where they were listed whole.
+    named: Option<Arc<Named>>,
+    /// Whether the mark of each hypha asked of stands.
+    stands: HashMap<String, bool>,
+    /// What the mark of each hypha asked of holds.
+    holds: HashMap<String, Held>,
+}
+
+/// What a state's marks said as a look last asked the disk of them.
+#[derive(Default)]
+pub(in crate::share) struct Marks {
+    /// Where the table stood as this was last held against it.
+    at: u64,
+    /// How many in this process had let the gifts go by then.
+    written: u64,
+    /// What each machine's gifts said, by its name.
+    given: HashMap<String, Given>,
+    /// The machines that have a folder of gifts.
+    machines: Option<Arc<Named>>,
+    /// The marks of hyphae workers began that were found standing.
+    begun: HashSet<PathBuf>,
+    /// Whether a person's stop of each hypha asked of is marked.
+    stopped: HashMap<String, bool>,
+}
+
+impl Marks {
+    /// Whether what is remembered may answer now, with all the
+    /// table says moved since forgotten. Where the table can't say
+    /// what moved, or one in this process holds the gifts, nothing
+    /// may and nothing is remembered on.
+    fn stands(&mut self, table: &Moved) -> bool {
+        let writing = table.writes.writing.load(Ordering::SeqCst) != 0;
+        let written = table.writes.written.load(Ordering::SeqCst);
+        let heard = table.heard_since(self.at).filter(|_| !writing);
+        let Some((moved, at)) = heard else {
+            *self = Self::as_of(table.count(), written);
+            return false;
+        };
+        if written != self.written {
+            *self = Self::as_of(at, written);
+        }
+        for what in moved {
+            match what {
+                // Every name that reads as the one heard, since a
+                // disk that folds letters keeps one folder for all.
+                What::Gift(machine) => {
+                    let heard = |name: &String| name.eq_ignore_ascii_case(&machine);
+                    self.given.retain(|name, _| !heard(name));
+                    self.machines = None;
+                }
+                What::Ledger(hypha) => {
+                    self.stopped.remove(&hypha);
+                }
+                What::Anything => *self = Self::as_of(at, written),
+            }
+        }
+        self.at = at;
+        true
+    }
+
+    /// Nothing remembered, as of the table's count `at` and of
+    /// `written` in this process having let the gifts go.
+    fn as_of(at: u64, written: u64) -> Self {
+        Self {
+            at,
+            written,
+            ..Self::default()
+        }
+    }
+
+    /// The names in `machine`'s folder of gifts, where remembered.
+    pub(in crate::share) fn named(&self, machine: &str) -> Option<Arc<Named>> {
+        self.given.get(machine)?.named.clone()
+    }
+
+    /// Remembers `named` as the names in `machine`'s folder of gifts.
+    pub(in crate::share) fn keep_named(&mut self, machine: &str, named: Arc<Named>) {
+        self.of(machine).named = Some(named);
+    }
+
+    /// Whether `machine`'s mark of `hypha` stands, where remembered:
+    /// one its folder's names, listed whole, don't hold stands not.
+    pub(in crate::share) fn gift_stands(&self, machine: &str, hypha: &str) -> Option<bool> {
+        let given = self.given.get(machine)?;
+        let unnamed = |named: &Arc<Named>| !named.names.contains(OsStr::new(hypha));
+        if given.named.as_ref().is_some_and(unnamed) {
+            return Some(false);
+        }
+        given.stands.get(hypha).copied()
+    }
+
+    /// Remembers whether `machine`'s mark of `hypha` `stands`.
+    pub(in crate::share) fn keep_gift_stands(&mut self, machine: &str, hypha: &str, stands: bool) {
+        self.of(machine).stands.insert(hypha.to_owned(), stands);
+    }
+
+    /// What `machine`'s mark of `hypha` holds, where remembered.
+    pub(in crate::share) fn gift_holds(&self, machine: &str, hypha: &str) -> Option<Held> {
+        self.given.get(machine)?.holds.get(hypha).cloned()
+    }
+
+    /// Remembers what `machine`'s mark of `hypha` `holds`.
+    pub(in crate::share) fn keep_gift_holds(&mut self, machine: &str, hypha: &str, holds: Held) {
+        self.of(machine).holds.insert(hypha.to_owned(), holds);
+    }
+
+    /// The machines that have a folder of gifts, where remembered.
+    pub(in crate::share) fn machines(&self) -> Option<Arc<Named>> {
+        self.machines.clone()
+    }
+
+    /// Remembers `named` as the machines with a folder of gifts.
+    pub(in crate::share) fn keep_machines(&mut self, named: Arc<Named>) {
+        self.machines = Some(named);
+    }
+
+    /// Whether the mark at `mark`, of a hypha a worker began, is
+    /// remembered standing: one found not there is never kept, so
+    /// none is read as missing by this.
+    pub(in crate::share) fn began(&self, mark: &Path) -> Option<()> {
+        self.begun.contains(mark).then_some(())
+    }
+
+    /// Remembers that the mark at `mark` stands.
+    pub(in crate::share) fn keep_began(&mut self, mark: &Path) {
+        self.begun.insert(mark.to_owned());
+    }
+
+    /// Whether a person's stop of `hypha` is marked, where remembered.
+    pub(in crate::share) fn stopped(&self, hypha: &str) -> Option<bool> {
+        self.stopped.get(hypha).copied()
+    }
+
+    /// Remembers whether a person's stop of `hypha` is `marked`.
+    pub(in crate::share) fn keep_stopped(&mut self, hypha: &str, marked: bool) {
+        self.stopped.insert(hypha.to_owned(), marked);
+    }
+
+    /// What is remembered of `machine`'s gifts, to add to.
+    fn of(&mut self, machine: &str) -> &mut Given {
+        self.given.entry(machine.to_owned()).or_default()
+    }
+}
+
+/// What a look on this thread is answered of a mark of the state
+/// `state`: what `kept` finds remembered, and else what `read`
+/// reads of the disk, which `keep` then remembers. None where
+/// nothing may be answered from memory, as no look is made on this
+/// thread, its table is another state's or can't say what moved,
+/// or `read` found nothing to keep: its caller then asks the disk
+/// as it always did. The memory is held while the disk is read, so
+/// links that ask beside wait and take that reading.
+pub(in crate::share) fn recalled<T: Clone>(
+    state: &Path,
+    kept: impl FnOnce(&Marks) -> Option<T>,
+    read: impl FnOnce() -> Option<T>,
+    keep: impl FnOnce(&mut Marks, T),
+) -> Option<T> {
+    let table = TABLE.with_borrow(Clone::clone)?;
+    if table.told.state[0] != state {
+        return None;
+    }
+    let mut marks = table.marks.lock().unwrap_or_else(PoisonError::into_inner);
+    if !marks.stands(&table) {
+        return None;
+    }
+    if let Some(found) = kept(&marks) {
+        return Some(found);
+    }
+    let found = read()?;
+    keep(&mut marks, found.clone());
+    Some(found)
+}

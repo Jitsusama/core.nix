@@ -55,6 +55,25 @@ fn line(by: &str, sessions: &[Value]) -> Value {
     })
 }
 
+/// The steps a move of the carry [`line`] and [`moved`] say keeps,
+/// in order, where its third step and its handover's fourth are
+/// named unplainly.
+const NAMED_PLAINLY: [&str; 8] = [
+    "find",
+    "push.told",
+    "push.session",
+    "push.tree",
+    "push.tree",
+    "start",
+    "close",
+    "answer",
+];
+
+/// The steps `one` says, by name and in order.
+fn steps_named(one: &Move) -> Vec<&str> {
+    (one.steps.iter()).map(|took| took.step.as_str()).collect()
+}
+
 /// `line` as a carry.
 fn carry(line: &Value) -> Carry {
     serde_json::from_value(line.clone()).expect("a carry's line")
@@ -342,23 +361,9 @@ fn another_machines_claim_is_said_on_only_in_plain_names() {
         1,
         "a line that names anything unplainly is no line: {moves:?}"
     );
-    let named: Vec<&str> = moves[0]
-        .steps
-        .iter()
-        .map(|took| took.step.as_str())
-        .collect();
     assert_eq!(
-        named,
-        [
-            "find",
-            "push.told",
-            "push.session",
-            "push.tree",
-            "push.tree",
-            "start",
-            "close",
-            "answer"
-        ],
+        steps_named(&moves[0]),
+        NAMED_PLAINLY,
         "a step named unplainly is left out"
     );
 }

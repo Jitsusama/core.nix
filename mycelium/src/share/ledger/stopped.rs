@@ -10,6 +10,7 @@ use std::io;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use super::super::moved::recalled;
 use super::super::tree::Place;
 use super::part::Column;
 use super::{Entry, Ledger, Ledgers, README, State, is_quest, shared_of};
@@ -25,6 +26,26 @@ pub struct Stopped {
     /// holding another since changed it after the end.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub held: BTreeSet<String>,
+}
+
+impl Ledgers {
+    /// Whether the mark of a person's stop of `quest` is there for
+    /// sure, for the look that asks it of every quest it serves
+    /// ([`Ledgers::end_stopped`]): answered from what the table of
+    /// what moved under this state remembers, where it may be
+    /// ([`recalled`]), and else by the disk, which whoever then
+    /// holds the quest's ledger asks again.
+    pub(super) fn stop_recalled(&self, quest: &str) -> bool {
+        let marked = || self.unshared_mark(quest).try_exists();
+        let state = self.folder.parent().unwrap_or(&self.folder);
+        let kept = recalled(
+            state,
+            |marks| marks.stopped(quest),
+            || marked().ok(),
+            |marks, marked| marks.keep_stopped(quest, marked),
+        );
+        kept.unwrap_or_else(|| matches!(marked(), Ok(true)))
+    }
 }
 
 /// The other files of a quest's record, as they are kept beside what

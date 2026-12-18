@@ -39,6 +39,7 @@ mod by_night {
     use crate::config::{Class, Scope};
     #[cfg(target_os = "linux")]
     use crate::counting::disk as trees;
+    use crate::counting::rests::Rests;
     use crate::daemon::routine::Powered;
     use crate::disk_reads::Walk;
     use crate::journal::Line;
@@ -342,7 +343,8 @@ mod by_night {
         /// Starts the thread a pass of `night` reads on from `now`: the
         /// `classes`' disks, with the kernel's list of swap files and
         /// the state folder at `places`, `under` the lock the machine
-        /// names where it does. The lock is the thread's own, let go as
+        /// names where it does, resting while a file among `rests`
+        /// is held locked. The lock is the thread's own, let go as
         /// its pass ends, and the pass says what it read as it ends
         /// where it said that it began.
         fn starts(
@@ -351,7 +353,7 @@ mod by_night {
             (swaps, state): (PathBuf, PathBuf),
             now: f64,
             night: Night,
-            (under, walks): (Option<(PathBuf, Under)>, bool),
+            (under, walks, rests): (Option<(PathBuf, Under)>, bool, Vec<PathBuf>),
         ) -> io::Result<JoinHandle<Pass>> {
             let stop = Arc::new(AtomicBool::new(false));
             self.stop = Arc::clone(&stop);
@@ -370,11 +372,16 @@ mod by_night {
                         lost.unwrap_or_else(|| Arc::new(move |root| reads_there(root, walks)));
                     let placing = placing.unwrap_or_else(|| Arc::new(placed));
                     let began = std::cell::Cell::new(false);
+                    // The kernel's list of locks, beside its list of
+                    // swap files.
+                    let listing = swaps.with_file_name("locks");
+                    let tells = |line: &str| said(hears.as_ref(), line);
+                    let rests = Rests::through(&rests, &listing, &tells);
                     let with = With {
                         by: &counter,
                         lost: &lost,
                         placing: &placing,
-                        stop: &|| stop.load(Ordering::Relaxed),
+                        stop: &|| rests.stops(&|| stop.load(Ordering::Relaxed)),
                         hears: hears.as_ref(),
                         under: under.as_ref().map(|(path, under)| (path.as_path(), under)),
                         walks,
@@ -623,7 +630,8 @@ mod by_night {
             let night = left.unwrap_or_else(|| Night::beginning(now, self.counts.short.clone()));
             self.counts.began = night.began;
             let unstarted = night.clone();
-            let asked = (under, self.config.account.walks);
+            let account = &self.config.account;
+            let asked = (under, account.walks, account.rests_while_locked.clone());
             match self.counts.starts(classes, places, now, night, asked) {
                 Ok(thread) => self.counts.thread = Some(thread),
                 Err(error) => {

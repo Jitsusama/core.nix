@@ -1396,10 +1396,12 @@ fn says_what_it_takes() {
         println!("{}", there::BUILDS_ITSELF);
     }
     // Nor a thing it takes: where it evaluates no changed-checks run at
-    // all, so changed-checks runs none there for `--here`. Only a
-    // machine that builds for itself is asked: one that sends its runs
-    // away turns none back, and would say here what it never acts on.
-    if builds_itself() && holds_sessions().is_some() {
+    // all, so changed-checks runs none there for `--here`. Said whether
+    // or not the machine builds for itself: kept to one that does, the
+    // word left `--here` to evaluate beside the sessions of every
+    // machine that sends its runs away, and of one whose own files had
+    // gone wrong together.
+    if holds_sessions().is_some() {
         println!("{}", there::HOLDS_SESSIONS);
     }
 }
@@ -2482,7 +2484,8 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
 
 /// How a changed-checks run that went to no builder ends, for `why`: its
 /// caller runs it here, unless it's kept to the lent builders, which
-/// leaves nothing to run here.
+/// leaves nothing to run here, or the machine holds sessions, which it
+/// then says with where its runs go ([`told_last`]).
 fn unsent(why: &str) -> Failure {
     if there::lent_only() {
         return ended::backs_off(
@@ -2490,9 +2493,20 @@ fn unsent(why: &str) -> Failure {
             format!("{why}, and --lent-only runs nothing here"),
         );
     }
-    ended::backs_off(
-        taken_nowhere(),
-        format!("{why}, so changed-checks runs here"),
+    let last = told_last("and ", "so changed-checks runs here");
+    ended::backs_off(taken_nowhere(), format!("{why}, {last}"))
+}
+
+/// What a changed-checks run that wasn't sent is told last of running
+/// on this machine: `unheld` where it holds no sessions, and where it
+/// does, `joined` to what it is told before, that it holds them and
+/// where its runs go. changed-checks evaluates nothing beside them,
+/// asked `--here` or not, so a run told that changed-checks runs it
+/// there was sent to a way that is refused.
+fn told_last(joined: &str, unheld: &str) -> String {
+    holds_sessions().map_or_else(
+        || unheld.to_owned(),
+        |held| format!("{joined}{}", held.turns_away()),
     )
 }
 
@@ -2503,10 +2517,13 @@ fn unsent(why: &str) -> Failure {
 /// evaluate here for 8 minutes. So none runs here unasked.
 fn none_answered(lending: bool) -> Failure {
     if lending {
+        let last = told_last("", "changed-checks --here runs it on this machine");
         return ended::backs_off(
             left_unbuilt(),
-            "no builder or evaluator answered, and a lender runs, so nothing was evaluated \
-             here; changed-checks --here runs it on this machine",
+            format!(
+                "no builder or evaluator answered, and a lender runs, so nothing was \
+                 evaluated here; {last}"
+            ),
         );
     }
     unsent("no builder or evaluator answered")
@@ -3560,7 +3577,8 @@ impl Sent<'_> {
     /// (`changed/itself.rs`), and else away, as `away` has it. Such a
     /// machine that holds sessions runs it nowhere, saying where the
     /// machine sends it (`changed/sessions.rs`): it sends nothing
-    /// away, and evaluates nothing beside them.
+    /// away, and evaluates nothing beside them. One that sends its runs
+    /// away sends this one as ever, sessions or none.
     fn somewhere(
         &self,
         arguments: &[String],
