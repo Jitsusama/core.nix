@@ -2,6 +2,7 @@
 //! node's asks one that said so can read.
 
 use super::Carried;
+use crate::link::asks::older;
 pub use crate::wire::Newer;
 use crate::wire::Request;
 
@@ -90,9 +91,7 @@ impl Carries {
             && by.starter.is_some()
             && !self.0.contains(&Newer::CarriesStarts)
         {
-            return Err(crate::link::asks::older::link_from_before_a_starters_carry(
-                machine,
-            ));
+            return Err(older::link_from_before_a_starters_carry(machine));
         }
         if matches!(carried.0, Carried::LayAhead(_)) && !self.0.contains(&Newer::LaysAhead) {
             return Err(crate::link::asks::lay_ahead::link_from_before(machine));
