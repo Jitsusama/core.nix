@@ -249,7 +249,7 @@ mod tests {
     fn item(id: &str, minute: u8) -> Value {
         json!({"quest": "QEST-1", "id": id, "title": "Sign in to the registry",
             "why": "The push waits on your key.", "minutes": 5, "ready": true,
-            "machine": "optimus", "steps": ["Open the page", "Press the key"],
+            "machine": "skiff", "steps": ["Open the page", "Press the key"],
             "raisedAt": format!("2026-12-14T01:{minute:02}:00.250Z"), "said": 3,
             "done": "person"})
     }
@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(look.offers.names, Some((names, Some(3))));
         let told = [
             "The push waits on your key.",
-            "about 5 min \u{b7} on optimus",
+            "about 5 min \u{b7} on skiff",
             "",
             "1. Open the page",
             "2. Press the key",
@@ -448,7 +448,7 @@ mod tests {
         long["why"] = json!("w".repeat(500));
         let steps: Vec<String> = (0..10).map(|nth| format!("step {nth}\nmore")).collect();
         long["steps"] = json!(steps);
-        long["machine"] = json!("optimus\u{1b}[2J");
+        long["machine"] = json!("skiff\u{1b}[2J");
         let all = listed(&[saying(&json!([long]))]);
         let look = &all[0];
         assert!(!look.title.contains(['\n', '\u{7}']), "{:?}", look.title);
