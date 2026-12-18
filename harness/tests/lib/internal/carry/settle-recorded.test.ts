@@ -56,6 +56,7 @@ async function carried() {
 		say: (line) => lines.push(line),
 		self: process.pid,
 		names: NAMES,
+		state: join(folder(made, "state"), "carry-settle"),
 	};
 	return { asked, scratch, from, tree, lines };
 }

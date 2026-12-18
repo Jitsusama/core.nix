@@ -64,7 +64,7 @@ import {
 import { needRead } from "./need.ts";
 import { sayNotMine } from "./need-sent-on.ts";
 import * as noAnswer from "./no-answer.ts";
-import { peersNamed, reach, unheardOf } from "./reach.ts";
+import { peersNamed, reach, unheardOf, withParks } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
 import { askerWent, writtenAs } from "./send-gone-asker.ts";
 import { knownLately } from "./send-known-lately.ts";
@@ -548,14 +548,14 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 				]
 			: []),
 	];
-	// Read once, and afresh for an address it may be written to that
-	// no presence names: everything below decides by this one list.
-	const standing = await censusFor(at, [
+	const addressed = [
 		...named,
 		...(ownReplaced?.to ?? []),
 		...(ended.hold?.to ?? []),
 		...(asker && toNowhere ? [homeOf(asker.from)] : []),
-	]);
+	];
+	const census = await censusFor(at, addressed);
+	const standing = await withParks(at, census, addressed);
 	const everyone = standing.present;
 	// A question for the person's hands, put to the steward that takes
 	// it to him, by the word or by its address, counts his acts first
@@ -899,7 +899,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		...(supersedes ? { supersedes } : {}),
 		...(ended.hold && re === ended.hold.id ? { endsHold: true as const } : {}),
 	});
-	at.sent(message);
+	at.sent(message, standing.marked);
 	// A peer reads what it writes to: overnight Skynet listened to one
 	// channel while it spoke in others, so an objection there went unheard.
 	const notHeard = to.filter(

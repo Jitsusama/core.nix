@@ -13,8 +13,13 @@
 # after `vitest run` to $SCEN/asked-<stage>. Where $SCEN/<stage>.none is
 # there, the run fails having counted no test, as vitest does when it
 # won't start: a report of none, and nothing more. What PI_HOST_WORKERS
-# the run was given goes to $SCEN/workers-<stage>, or `unset`.
-[[ "$1 $2 $3" == "exec vitest run" ]] || exit 0
+# the run was given goes to $SCEN/workers-<stage>, or `unset`, and what
+# PI_UNIT_WORKERS to $SCEN/unit-workers-<stage>. Every
+# other command's first word goes to $SCEN/commands, a line each.
+if [[ "$1 $2 $3" != "exec vitest run" ]]; then
+  echo "$1" >> "$SCEN/commands"
+  exit 0
+fi
 out=""
 files=()
 for word in "$@"; do
@@ -30,6 +35,7 @@ fi
 echo "$stage" >> "$SCEN/log"
 echo "${*:4}" > "$SCEN/asked-$stage"
 echo "${PI_HOST_WORKERS-unset}" > "$SCEN/workers-$stage"
+echo "${PI_UNIT_WORKERS-unset}" > "$SCEN/unit-workers-$stage"
 if [[ -e $SCEN/$stage.none ]]; then
   echo '{"numTotalTests":0,"success":true,"testResults":[]}' > "$out"
   exit 1

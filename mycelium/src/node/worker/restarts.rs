@@ -188,7 +188,7 @@ impl Holdings {
         let stands = own.is_some_and(|own| {
             own.body.get("ended").is_some_and(|ended| !ended.is_null())
                 && !left_for_a_carry(shared, session, &own.body)
-                && !shared.carried_past_close().contains(session)
+                && !shared.carried_past_close().took(session)
         });
         if stands {
             let now = Instant::now();

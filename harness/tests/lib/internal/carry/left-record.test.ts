@@ -3,7 +3,8 @@
  * (lib/internal/carry/left-record.ts): what it says of a carry from
  * both ends' words, each thing it names as keeping the session from
  * being whole elsewhere, what its landing counted of a scratch sent
- * ahead, and what is read back of one on disk.
+ * ahead, what a letting-go of its scratch adds to that, and what is
+ * read back of one on disk.
  */
 
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
@@ -16,6 +17,7 @@ import {
 	leftRecordSaid,
 	recordLine,
 	recordOf,
+	type ScratchShed,
 	writeLeftRecord,
 } from "../../../../lib/internal/carry/left-record.ts";
 import type { SettleLine } from "../../../../lib/internal/carry/settle.ts";
@@ -68,15 +70,40 @@ const record = (
 	over: {
 		done?: Handover;
 		landing?: LandingHanded | undefined;
-		settled?: SettleLine[];
+		settled?: SettleLine[] | undefined;
+		shed?: ScratchShed;
 	} = {},
 ) =>
 	recordOf({
 		done: over.done ?? done(),
 		landing: "landing" in over ? over.landing : landing(),
-		settled: over.settled ?? SETTLED,
+		settled: "settled" in over ? over.settled : SETTLED,
+		shed: over.shed,
 		now: NOW,
 	});
+
+/** The archive the session's scratch went in, as tern took it. */
+const TAKEN = {
+	file: `${SESSION}.scratch.tar`,
+	bytes: 10_240,
+	sha256: "b".repeat(64),
+};
+
+/** What both ends say of a scratch of two files that crossed in that archive. */
+const CROSSED = {
+	done: done({
+		scratch: {
+			file: TAKEN.file,
+			files: 2,
+			bytes: 9,
+			stayed: [],
+			stayedNeeded: 0,
+		},
+	}),
+	landing: landing({
+		scratch: { laid: true, files: 2, bytes: 9, stayed: [], stayedNeeded: 0 },
+	}),
+};
 
 describe("the record a machine keeps of a session that left it", () => {
 	it("says whole of one whose scratch held nothing, landed whole and settled", () => {
@@ -480,6 +507,121 @@ describe("the record of a session whose scratch followed a pass sent ahead", () 
 
 		expect(said.whole, "the word is of another carry").toBe(false);
 		expect("counted" in said, "no count is kept as holding").toBe(false);
+	});
+});
+
+describe("the record of a session whose scratch was let go of", () => {
+	it("says whole of a scratch that crossed where its landing took this machine's own archive and no entry stays", () => {
+		const said = record({
+			...CROSSED,
+			shed: {
+				entries: [
+					{ path: "/scratch/notes.md", did: "let go" },
+					{ path: "/scratch/runs", did: "listed", why: "named, not taken" },
+				],
+				taken: TAKEN,
+			},
+		});
+
+		expect(said.lacks).toEqual([]);
+		expect(said.whole, "a sum holds both ends and nothing stays").toBe(true);
+		expect(said.taken).toEqual(TAKEN);
+	});
+
+	it("names each entry that stays here, and one whose removal didn't finish, with why", () => {
+		const said = record({
+			...CROSSED,
+			shed: {
+				entries: [
+					{ path: "/scratch/notes.md", did: "let go" },
+					{
+						path: "/scratch/snap",
+						did: "stays",
+						why: "A repository lies in it.",
+					},
+					{ path: "/scratch/runs", did: "kept", why: "rm refused it" },
+					{ path: "/scratch/odd", did: "stays" },
+				],
+				taken: TAKEN,
+			},
+		});
+
+		expect(said.whole, "entries of its scratch stay").toBe(false);
+		expect(said.lacks).toEqual([
+			"/scratch/snap of its scratch stays here: A repository lies in it.",
+			"/scratch/runs of its scratch stays here: rm refused it",
+			"/scratch/odd of its scratch stays here: its letting-go said no why",
+		]);
+		expect(said.taken, "the archive is still the one it took").toEqual(TAKEN);
+	});
+
+	it("names sixteen entries that stay and counts the rest", () => {
+		const entries = Array.from({ length: 18 }, (_, n) => ({
+			path: `/scratch/e${n}`,
+			did: "stays",
+			why: "written since",
+		}));
+
+		const { lacks } = record({ ...CROSSED, shed: { entries, taken: TAKEN } });
+
+		expect(lacks).toHaveLength(17);
+		expect(lacks.at(-1)).toBe("2 more entries of its scratch stay here.");
+	});
+
+	it("says why of a scratch its letting-go kept whole, and names no archive", () => {
+		const said = record({
+			...CROSSED,
+			shed: {
+				stays: "This machine's own copy of the archive is gone.",
+				entries: [],
+				taken: TAKEN,
+			},
+		});
+
+		expect(said.lacks).toEqual([
+			"Its scratch isn't known whole where it landed: This machine's own copy of the archive is gone.",
+		]);
+		expect("taken" in said, "no archive is named as held").toBe(false);
+	});
+
+	it("takes no letting-go that names no archive for a sum", () => {
+		const said = record({ ...CROSSED, shed: { entries: [] } });
+
+		expect(said.lacks).toEqual([
+			"Its letting-go names no archive its landing took, so no sum holds what was laid against what left.",
+		]);
+	});
+
+	it("names no archive where the landing's word is an earlier carry's", () => {
+		const said = record({
+			done: CROSSED.done,
+			landing: landing({ at: new Date(LEFT - 3_600_000).toISOString() }),
+			shed: { entries: [], taken: TAKEN },
+		});
+
+		expect(said.whole, "the word is of another carry").toBe(false);
+		expect("taken" in said, "no archive is named as held").toBe(false);
+	});
+
+	it("says whole of a scratch that held nothing, whatever its letting-go said", () => {
+		const said = record({
+			shed: {
+				stays: "This carry's done file names no one archive.",
+				entries: [],
+			},
+		});
+
+		expect(said.lacks).toEqual([]);
+		expect(said.whole, "nothing went, so nothing is to hold").toBe(true);
+	});
+
+	it("says its trees aren't known let go where no settle of the whole carry is known of", () => {
+		const said = record({ settled: undefined });
+
+		expect(said.whole, "no settle said what became of its trees").toBe(false);
+		expect(said.lacks).toEqual([
+			"No settle of its whole carry is known of on this machine, so its trees aren't known let go.",
+		]);
 	});
 });
 

@@ -102,6 +102,7 @@ mod left_out;
 mod let_go;
 mod moved;
 mod parked;
+mod raise_waits;
 pub(super) mod rolled;
 mod rousing;
 mod sensed_by;
@@ -1239,8 +1240,9 @@ impl Sensing {
     /// this gathering, of how many cells. What a cell newly senses, or
     /// is newly refused, is taken whole or not at all: where there is
     /// no room to say it, it isn't taken, and until there is the cell
-    /// holds only what it both sensed and senses. That is said once in
-    /// that time: of the cell where its own bound is what lacks, and
+    /// holds only what it both sensed and senses, at the fence it is
+    /// judged at as it waits ([`raise_waits::stood`]). That is said once
+    /// in that time: of the cell where its own bound is what lacks, and
     /// else of the machine, with how much waits. Room under the
     /// machine's bound goes to the cell that has waited longest, and to
     /// none after it until it is taken, so no cell waits for more than
@@ -1362,7 +1364,7 @@ impl Sensing {
                 waiting += raised.len();
                 waiting_of += 1;
             }
-            match stood(before, after) {
+            match raise_waits::stood(before, after) {
                 Some(stands) => cells.insert(session.clone(), stands),
                 None => cells.remove(&session),
             };
@@ -1527,20 +1529,6 @@ fn seconds_left(left: i64) -> usize {
 fn counted(count: usize, of: &str) -> String {
     let more = if count == 1 { "" } else { "s" };
     format!("{count} {of}{more}")
-}
-
-/// What a cell holds while senses it newly says wait to be taken: what
-/// it sensed `before` and senses `after`, taken and refused, under the
-/// address it has now. None where that is nothing.
-fn stood(before: Option<&Cell>, after: Option<&Cell>) -> Option<Cell> {
-    let (before, after) = before.zip(after)?;
-    let mut stands = before.clone();
-    stands.address.clone_from(&after.address);
-    stands.taken.retain(|wanted| after.taken.contains(wanted));
-    stands
-        .refused
-        .retain(|refused| after.refused.contains(refused));
-    (!stands.taken.is_empty() || !stands.refused.is_empty()).then_some(stands)
 }
 
 /// The sessions two or more of `standing` name, each by the session
@@ -1731,6 +1719,7 @@ mod tests {
     mod marked;
     mod parked;
     mod parked_in_a_hold;
+    mod raise_waits;
     mod sensed_by;
     mod sensing_node;
     mod shut_said;

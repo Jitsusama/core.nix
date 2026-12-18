@@ -4134,6 +4134,255 @@ ShellRoot {
         theLauncher.stayAsked = wholeStood[2];
         theLauncher.heard = [];
         theLauncher.toldShut = stood[0];
+        // A room's look that names a place of the launcher's own, as a look laid on this
+        // machine may, is shown that place from its row, inside the launcher, as a door
+        // goes through: before, no row read one, so a far session's look of Footprint
+        // was refused where it was laid (V668RG, 2026-12-18). The doors are stood in,
+        // saying what they were asked to go to and going as the case sets.
+        const placeWant = target => ({ address: "ROOMP1", title: "Room P", presence: {
+            quest: wholeQuest, wants: { kind: "approval", since: "2026-11-08T16:00:00.000Z",
+                said: "Look: Its Footprint", asked: "It grew.",
+                ask: { look: { kind: "page", title: "Its Footprint", target: target },
+                    choices: [{ value: "seen", label: "Seen" }] } } } });
+        const placeAsked = [];
+        const placeDoors = { settings: { name: "doors" }, goes: "went",
+            withCell: acts => acts,
+            toPlace: said => {
+                placeAsked.push(said);
+                return placeDoors.goes;
+            } };
+        const placeSources = theLauncher.sources;
+        const placeStood = [agents.answered, theLauncher.hereTold, theLauncher.stayAsked,
+            theLauncher.toldShut, theLauncher.walkTold, now.lookAnswers, theLauncher.open];
+        theLauncher.sources = placeSources.concat([placeDoors]);
+        const placeLooked = target => {
+            now.lookAnswers = {};
+            Sessions.wanting = [placeWant(target)];
+            return now.looks.reading.find(one => one.title === "Its Footprint") ?? null;
+        };
+        const placeLook = placeLooked("mycelium:footprint");
+        root.same("a room's look naming a place of the launcher's is his to read, of that place",
+            [placeLook?.kind, placeLook?.target, placeLook?.place],
+            ["page", "mycelium:footprint", "footprint"]);
+        // What a press on `look` did, the doors going as `goes`: whether it opened, what
+        // the doors were asked, what the desktop was, whom was answered, what his foot
+        // was told and how, what a walk was, and what its session was told as the
+        // machine's own line. One `walked` is asked from outside.
+        const placePressed = (look, goes, walked) => {
+            placeDoors.goes = goes;
+            now.lookAnswers = {};
+            theLauncher.toldShut = [];
+            theLauncher.heard = [];
+            theLauncher.walkTold = walked === true ? [] : null;
+            theLauncher.walking = walked === true;
+            theLauncher.open = true;
+            const from = [placeAsked.length, Niri.spawned.length, agents.answered.length,
+                Sessions.steeredUnasked.length];
+            const opened = now.openLook(look);
+            const walk = theLauncher.walkTold;
+            theLauncher.walking = false;
+            theLauncher.walkTold = null;
+            theLauncher.open = placeStood[6];
+            return { opened, walk, asked: placeAsked.slice(from[0]),
+                opens: Niri.spawned.slice(from[1]),
+                answers: agents.answered.slice(from[2]).map(one => one.fields.value),
+                told: theLauncher.toldShut.map(one => one[0][0][0]),
+                heard: theLauncher.heard,
+                tells: Sessions.steeredUnasked.slice(from[3]).map(one => [one.address,
+                    one.fields.from, one.fields.text]) };
+        };
+        const placeRow = now.lookRow(placeLook, Date.now());
+        const placeActs = placeRow.verbs();
+        // Its act that opens it, among its row's, which holds what it offers first.
+        const placeOpens = row => row.verbs().find(act =>
+            String(act.key).startsWith("verb:on:look:open:")) ?? {};
+        const placeAct = placeOpens(placeRow);
+        root.same("its row's Return shows its place with the launcher kept, only going "
+            + "somewhere and changing nothing, never opened once the launcher is gone",
+            [placeRow.verb, placeRow.stays, placeRow.changes, placeRow.through,
+                placeRow.now, placeRow.later],
+            ["show", true, false, true, false, false]);
+        root.same("inside, its act is named for the collection its place is in and goes as "
+            + "its Return does, the : line naming it so, none is named Open, and it ends "
+            + "with Put It Off, since a press may show nothing and then answers nothing",
+            [placeAct.name, placeAct.verb, placeAct.stays, placeAct.through,
+                placeAct.wordsId, placeAct.fill, placeActs.some(act => act.name === "Open"),
+                placeActs[placeActs.length - 1].name, placeRow.unended ?? null],
+            ["Show in Agents", "show", true, true, "verb:on:look:place", { place: "Agents" },
+                false, "Put It Off", null]);
+        root.same("a hypha's is shown in Hyphae and a budget's in AI Spend",
+            ["mycelium:quest/QEST-1-ABCDEF", "mycelium:budget/claude"].map(target =>
+                placeOpens(now.lookRow(placeLooked(target), Date.now())).name),
+            ["Show in Hyphae", "Show in AI Spend"]);
+        const placeFact = Words.name("on:waiting:target");
+        root.same("its drawer says its place by its steps, as the crumbs would, a cell's, a "
+            + "hypha's and a budget's by what its link names, the link whole in the nerdy "
+            + "bits",
+            ["mycelium:", "mycelium:health", "mycelium:footprint", "mycelium:footprint/node",
+                "mycelium:cell/TIDE01/page", "mycelium:quest/QEST-1-ABCDEF",
+                "mycelium:budget/claude"].map(target => {
+                const drawn = now.lookDrawer(placeLooked(target));
+                return [drawn.facts.find(each => each.label === placeFact)?.value ?? null,
+                    drawn.nerd[0].value];
+            }),
+            [["Agents", "mycelium:"], ["Agents \u203a Health", "mycelium:health"],
+                ["Agents \u203a Footprint", "mycelium:footprint"],
+                ["Agents \u203a Footprint \u203a The Node Itself", "mycelium:footprint/node"],
+                ["Agents \u203a Cells \u203a TIDE01", "mycelium:cell/TIDE01/page"],
+                ["Hyphae \u203a QEST-1-ABCDEF", "mycelium:quest/QEST-1-ABCDEF"],
+                ["AI Spend \u203a claude", "mycelium:budget/claude"]]);
+        const placeTexts = now.lookTexts;
+        now.lookTexts = Object.assign({}, placeTexts, { "placed.json": JSON.stringify({ v: 1,
+            id: "placed", kind: "page", at: root.lookedAt, target: "mycelium:cell/TIDE01/page",
+            title: "Read Placed", why: "Because.", state: "waiting", asks: false }) });
+        const placeHome = now.looks.reading.find(one => one.id === "placed");
+        root.same("and so does the drawer of one laid on this machine, which its link opens",
+            [(placeHome === undefined ? [] : now.lookDrawer(placeHome).facts)
+                .find(each => each.label === placeFact)?.value ?? null],
+            ["Agents \u203a Cells \u203a TIDE01"]);
+        now.lookTexts = placeTexts;
+        placeLooked("mycelium:footprint");
+        now.wholeTold = {};
+        const placeWent = placePressed(placeLook, "went");
+        root.same("his Return goes to its place by the doors, what follows its link's scheme "
+            + "said, never by the desktop's handler, which a launcher in use refuses; "
+            + "shown, it is answered as seen and nothing is told",
+            placeWent, { opened: true, walk: null, asked: ["footprint"], opens: [],
+                answers: ["seen"], told: [], heard: [], tells: [] });
+        // A place this launcher has none of now, or a walk that stopped short of it,
+        // showed him nothing: nothing is answered, the look stays his, his foot says so
+        // and the launcher stays, and its session is told once, as the machine's line.
+        const placeUnlisted = placePressed(placeLook, "unlisted");
+        root.same("a place that isn't here opens nothing and answers nothing; his foot says "
+            + "what isn't here in the launcher's words, that its session is told and that "
+            + "Return tries again, and the launcher stays",
+            [placeUnlisted.opened, placeUnlisted.opens, placeUnlisted.answers,
+                placeUnlisted.told, placeUnlisted.heard, placeUnlisted.tells.length],
+            [false, [], [], ["Agents \u203a Footprint isn't here to show \u00b7 its session is "
+                + "told \u00b7 \u21b5 tries again"], ["stayed"], 1]);
+        root.same("its session is told, as the machine's, that the place wasn't shown and "
+            + "stands unseen, why, and that a later press shows it once Agents has read it",
+            placeUnlisted.tells, [["ROOMP1", "machine", "The launcher couldn't show the place "
+                + "of your look \"Its Footprint\" when the person pressed it: its Agents "
+                + "hasn't read Footprint from the agents daemon yet. He was shown nothing "
+                + "at that press, and the look stayed on his list unseen; a later press of "
+                + "his tries it again. It reads it by itself, and then a press shows it "
+                + "with nothing done; if none does, that is his machine's to mend and "
+                + "nothing of your look's: put it to the network as a need, with what "
+                + "this line says."]]);
+        const placeAgain = placePressed(placeLook, "unlisted");
+        const placeShort = placePressed(placeLook, "short");
+        root.same("pressed again, its session is told nothing more and his foot says no "
+            + "longer that it is; a walk that stopped short of it is another way, told "
+            + "once too, as his machine's to mend",
+            [placeAgain.tells, placeAgain.told, placeAgain.answers, placeShort.told,
+                placeShort.tells.map(one => one[2])],
+            [[], ["Agents \u203a Footprint isn't here to show \u00b7 \u21b5 tries again"], [],
+                ["Agents \u203a Footprint isn't here to show \u00b7 its session is told \u00b7 "
+                    + "\u21b5 tries again"],
+                ["The launcher couldn't show the place of your look \"Its Footprint\" when "
+                    + "the person pressed it: it stopped on the way to Agents \u203a "
+                    + "Footprint. He was shown nothing at that press, and the look stayed "
+                    + "on his list unseen; a later press of his tries it again. That is "
+                    + "his machine's to mend and nothing of your look's: put it to the "
+                    + "network as a need, with what this line says."]]);
+        // One whose line the node didn't take is told at his next press, as one never
+        // told; and one shown since is as one never told.
+        now.wholeTold = {};
+        Sessions.puts = false;
+        const placeUntaken = placePressed(placeLook, "unlisted").tells.length;
+        Sessions.puts = true;
+        const placeRetold = [placePressed(placeLook, "unlisted").tells.length,
+            placePressed(placeLook, "unlisted").tells.length];
+        placePressed(placeLook, "went");
+        root.same("one whose line wasn't taken is told at his next press, then no more, and "
+            + "one shown since is told anew where a later press shows nothing",
+            [placeUntaken, placeRetold, placePressed(placeLook, "unlisted").tells.length],
+            [1, [1, 0], 1]);
+        // His foot names a cell, a hypha or a budget in the launcher's words, never by
+        // the name its session chose, which would put a session's words on his foot;
+        // its session is told what its look can mend, by the name it gave.
+        const placeNamed = ["mycelium:cell/TIDE01/page", "mycelium:quest/QEST-1-ABCDEF",
+            "mycelium:budget/claude"].map(target => {
+            now.wholeTold = {};
+            const pressed = placePressed(placeLooked(target), "unlisted");
+            return [pressed.told[0], pressed.tells[0]?.[2].split(": ")[1].split(". He was")[0],
+                pressed.tells[0]?.[2].split("tries it again. ")[1]];
+        });
+        root.same("a cell, a hypha or a budget that isn't here is named on his foot in the "
+            + "launcher's words alone, and its session is told which, why, and what of its "
+            + "look mends it",
+            placeNamed, [["the cell it names isn't here to show \u00b7 its session is told "
+                + "\u00b7 \u21b5 tries again", "no session his machine lists goes by TIDE01",
+                "Where that cell has ended, no press shows it: lay the look at something "
+                + "that stands, its hypha or a page on the web, or say it in your reply. "
+                + "Where it runs still, his machine lists it again by itself, and a later "
+                + "press shows it."],
+                ["the hypha it names isn't here to show \u00b7 its session is told \u00b7 "
+                    + "\u21b5 tries again", "its Hyphae lists no hypha QEST-1-ABCDEF, and one "
+                    + "that has ended is listed only once searched for",
+                    "Where the hypha has ended or its id is another, no press shows it: lay "
+                    + "the look at a hypha that grows or a page on the web, or say it in "
+                    + "your reply."],
+                ["the budget it names isn't here to show \u00b7 its session is told \u00b7 "
+                    + "\u21b5 tries again", "its AI Spend lists no budget claude just now",
+                    "Where claude isn't a budget's name as AI Spend says it, no press shows "
+                    + "it: lay the look again with the budget's own name, or say it in your "
+                    + "reply."]]);
+        // One lowered, or raised anew under its id, since its row was made has its
+        // session told nothing: the look its line would speak of stands no longer.
+        now.wholeTold = {};
+        placeLooked("mycelium:health");
+        const placeOther = placePressed(placeLook, "unlisted");
+        Sessions.wanting = [];
+        const placeLowered = placePressed(placeLook, "unlisted");
+        root.same("one raised anew under its id, or lowered, since its row was made tells its "
+            + "session nothing, and his foot says only that it isn't here",
+            [placeOther.tells, placeOther.told, placeLowered.tells, placeLowered.told],
+            [[], ["Agents \u203a Footprint isn't here to show \u00b7 \u21b5 tries again"], [],
+                ["Agents \u203a Footprint isn't here to show \u00b7 \u21b5 tries again"]]);
+        // Asked from outside it goes nowhere, since a walk would move his launcher to a
+        // place under his next Return: the walk is told why, in the act's own words, and
+        // nothing is asked of the doors, answered or told.
+        placeLooked("mycelium:footprint");
+        const placeWalked = placePressed(placeLook, "went", true);
+        root.same("a walk from outside is shown no place and told why; nothing goes, is "
+            + "answered or told",
+            placeWalked, { opened: false, walk: ["a look's place is shown only by Return on "
+                + "its row in the launcher \u00b7 nothing asked from outside shows one"],
+                asked: [], opens: [], answers: [], told: [], heard: [], tells: [] });
+        // A launcher that holds no doors into Agents has none to go by.
+        theLauncher.sources = placeSources;
+        now.wholeTold = {};
+        const placeDoorless = placePressed(placeLook, "went");
+        root.same("in a launcher with no doors into Agents, its place isn't here to show",
+            [placeDoorless.opened, placeDoorless.answers, placeDoorless.told.length,
+                placeDoorless.tells.length], [false, [], 1, 1]);
+        // One that waits on a pick still steps into its choices at Return, its place
+        // shown from inside, where it is answered nothing: only a pick answers it.
+        theLauncher.sources = placeSources.concat([placeDoors]);
+        const placePicks = placeWant("mycelium:health");
+        placePicks.presence.wants.ask.choices = [{ value: "yes", label: "Do It" },
+            { value: "no", label: "Leave It" }];
+        Sessions.wanting = [placePicks];
+        const placePicked = now.looks.waiting.find(one => one.title === "Its Footprint") ?? null;
+        const placePickRow = placePicked === null ? null : now.lookRow(placePicked, Date.now());
+        const placeInside = placePickRow?.verbs().map(act => act.name) ?? [];
+        const placeShownFrom = placePicked === null ? null : placePressed(placePicked, "went");
+        root.same("one with choices is stepped into at Return, Show in Agents after them; "
+            + "shown from there it is answered nothing",
+            [placePickRow?.verb, placeInside.slice(0, 3), placeShownFrom?.asked,
+                placeShownFrom?.answers],
+            ["pick", ["Do It", "Leave It", "Show in Agents"], ["health"], []]);
+        theLauncher.sources = placeSources;
+        now.wholeTold = {};
+        agents.answered = placeStood[0];
+        theLauncher.hereTold = placeStood[1];
+        theLauncher.stayAsked = placeStood[2];
+        theLauncher.toldShut = placeStood[3];
+        theLauncher.walkTold = placeStood[4];
+        now.lookAnswers = placeStood[5];
+        theLauncher.heard = [];
         // The sessions are said anew at each step and each focus move, the
         // same ones wanting Joel; only who wants him is what a look reads.
         Sessions.wanting = [];
@@ -7965,6 +8214,46 @@ ShellRoot {
         WaitingOnYou.settled = {};
         Facts.all = [];
         agents.forYou = [];
+        farDone(toDo);
+    }
+
+    // A to-do a session on another machine says leaves For You the moment
+    // he says done, and stays away however long that session takes: so
+    // History's done row is where he reads whether his done reached it,
+    // as the to-do daemon's record says it stands, that first at its
+    // side, and counted among the to-dos done (DM2UB0, 2026-12-18).
+    function farDone(toDo) {
+        const at = Date.now();
+        const far = (title, stands, ago) => Object.assign(toDo(title), {
+            far: { done: true, answered: { at: at - ago * 60000, stands: stands } } });
+        WaitingOnYou.afarDone = [far("Ended", "resting", 4), far("Adrift", "owed", 3),
+            far("Handed", "handed", 2), far("Taken", "", 1)];
+        const rows = now.historyRows().filter(row => row.key.startsWith("on:waiting:done:"));
+        const plain = rows.find(row => row.name === "Taken")?.side ?? "";
+        // Each side ends on when he said it, as the clock says that.
+        const said = "done by you";
+        const led = side => side.slice(0, side.indexOf(said) + said.length);
+        same("History holds each far to-do he said done, the newest first, saying where his"
+            + " done stands before that he said it and when",
+            rows.map(row => [row.name, led(row.side)]),
+            [["Taken", said],
+                ["Handed", `handed to its session, which has said nothing of it \u00b7 ${said}`],
+                ["Adrift", `kept, its session is out of reach \u00b7 ${said}`],
+                ["Ended", `kept for its hypha's next session \u00b7 ${said}`]]);
+        expect("and counts them among the to-dos done, each saying when",
+            now.resolvedCount === 4 && plain.startsWith(`${said} `) && plain.length > said.length + 1,
+            JSON.stringify([now.resolvedCount, plain]));
+        // One the folder holds too, as a session carried to another
+        // machine leaves it, is the folder's: one row for one to-do.
+        WaitingOnYou.asked = [toDo("Taken")];
+        WaitingOnYou.settled = { done: { "Taken": at - 4 * 60000 } };
+        const both = now.historyRows().filter(row => row.key === "on:waiting:done:Taken");
+        expect("a far to-do the folder holds too has the folder's done row alone",
+            both.length === 1 && now.resolvedCount === 4,
+            JSON.stringify([both.length, now.resolvedCount]));
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
+        WaitingOnYou.afarDone = [];
     }
 
     // History's drawer says what its row's count is made of, a fact for

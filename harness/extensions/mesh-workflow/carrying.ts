@@ -128,7 +128,10 @@ import {
 } from "../../lib/internal/carry/stayed-said.ts";
 import { scratchHere } from "../../lib/internal/carry/stays-scratch.ts";
 import { tellOfUnnamedBy } from "../../lib/internal/carry/stays-unnamed.ts";
-import { toldWhatStays } from "../../lib/internal/carry/stays-unsaid.ts";
+import {
+	type TellsFirst,
+	toldWhatStays,
+} from "../../lib/internal/carry/stays-unsaid.ts";
 import {
 	type Act,
 	keepTiming,
@@ -628,7 +631,7 @@ async function carriedOnceTold(
 	places: CarryingPlaces,
 	gathered: Gathered,
 	handover: Act,
-	tell: () => Promise<void>,
+	tell: TellsFirst,
 ): Promise<string> {
 	const { to } = going;
 	const { id, quest } = gathered;
@@ -740,7 +743,7 @@ interface Gathered extends Pick<Along, "left" | "placed"> {
 /**
  * Carries the session `id` into `quest`'s handover with the trees and
  * notes gathered for it, each step on `watch`, naming `harness` if any,
- * what stays said by `tellsFirst` once its trees are packed.
+ * what stays read and said as `telling` is asked (stays-unsaid.ts).
  */
 async function carryWatched(
 	ctx: CarriedContext,
@@ -749,7 +752,7 @@ async function carryWatched(
 	watch: Stopwatch,
 	going: Going,
 	harness: RanBehind | undefined,
-	tellsFirst: () => Promise<void>,
+	telling: TellsFirst,
 ) {
 	const sessions = ctx.sessionManager;
 	const file = sessions.getSessionFile();
@@ -788,7 +791,7 @@ async function carryWatched(
 		// saying why.
 		whole: true,
 		watch,
-		tellsFirst,
+		...telling,
 		...(places.notBefore === undefined ? {} : { notBefore: places.notBefore }),
 	});
 }

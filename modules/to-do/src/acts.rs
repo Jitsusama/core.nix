@@ -26,7 +26,9 @@
 //! stay, whether or not the to-do has turned ready since; where its
 //! session gives no address and name, only a put-off is taken. An act
 //! that names nobody is on the folder's, as the shell asks of what it
-//! lists itself, and goes in the file whatever is told under its key.
+//! lists itself, and goes in the file whatever is told under its key;
+//! his done there is owed that to-do's session too, and kept here
+//! for it, marked as the folder's (acts/home.rs).
 //! The loop is woken to tell a word kept here, as a write of the file
 //! wakes it.
 //!
@@ -54,7 +56,7 @@ use serde_json::{Value, json};
 
 use crate::interface::{Act, DOMAIN, Drawn, LookSettled, act_of, drawn_of, look_settled_of};
 use crate::laid::Lays;
-use crate::looked::{iso, settle_look};
+use crate::looked::settle_look;
 use crate::owed::Done;
 use crate::sends::{self, Sends};
 use crate::settle::{CLEARED, Saying, field_of, settle};
@@ -68,8 +70,9 @@ pub type Wake = Box<dyn Fn() + Send + Sync>;
 /// saying of the to-do it was given on, and what settled.json would
 /// keep of it; how that to-do was `known` done then, where it said;
 /// `since` when its session said it waited, where he gave this word
-/// in this run of the daemon; and whether it is a done `borne` on to
-/// a saying he never pressed (acts/borne.rs).
+/// in this run of the daemon; whether it is a done `borne` on to
+/// a saying he never pressed (acts/borne.rs); and whether it is his
+/// done on a to-do of this machine's folder (`home`, acts/home.rs).
 struct Far {
     raised: u64,
     field: &'static str,
@@ -78,6 +81,7 @@ struct Far {
     known: Option<String>,
     since: Option<String>,
     borne: bool,
+    home: bool,
 }
 
 impl Far {
@@ -177,7 +181,8 @@ pub struct Acts {
 /// reaches it; what the to-do says (stream.rs's `said`); how it is
 /// `known` done, where it says (stream.rs's `done_word`); and `since`
 /// when it waits, as its session says it (`raisedAt`), empty where
-/// it says none.
+/// it says none; and whether it says a to-do of this machine's folder
+/// (`home`, acts/home.rs), which only his done on the folder's is for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sayer {
     pub of: String,
@@ -187,6 +192,7 @@ pub struct Sayer {
     pub said: String,
     pub known: Option<String>,
     pub since: String,
+    pub home: bool,
 }
 
 impl Sayer {
@@ -221,6 +227,7 @@ pub fn sayer(item: &Value) -> Sayer {
         said: said(item),
         known: done_word(item),
         since: item["raisedAt"].as_str().unwrap_or_default().to_owned(),
+        home: false,
     }
 }
 
@@ -329,24 +336,27 @@ impl Acts {
         let awaited = awaited.unwrap_or_default();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let dones = far.iter().filter(|(_, word)| word.field == "done");
-        let answered = dones.map(|((key, of), word)| {
-            let its = |(done, _): &&(Done, bool)| (&done.key, &done.of) == (key, of);
-            let rests = owed.iter().find(its).map(|(_, rests)| *rests);
-            let awaits = |(done, _): &&(Done, String)| (&done.key, &done.of) == (key, of);
-            let id = awaited.iter().find(awaits).map(|(_, id)| id.clone());
-            Answered {
-                key: key.clone(),
-                of: of.clone(),
-                raised: word.raised,
-                said: word.said.clone(),
-                at: word.at,
-                owed: rests.is_some(),
-                rests: rests.unwrap_or(false),
-                id,
-                known: word.known.clone(),
-                borne: word.borne,
-            }
-        });
+        // The folder's is kept in the file of his word, never here.
+        let answered = dones
+            .filter(|(_, word)| !word.home)
+            .map(|((key, of), word)| {
+                let its = |(done, _): &&(Done, bool)| (&done.key, &done.of) == (key, of);
+                let rests = owed.iter().find(its).map(|(_, rests)| *rests);
+                let awaits = |(done, _): &&(Done, String)| (&done.key, &done.of) == (key, of);
+                let id = awaited.iter().find(awaits).map(|(_, id)| id.clone());
+                Answered {
+                    key: key.clone(),
+                    of: of.clone(),
+                    raised: word.raised,
+                    said: word.said.clone(),
+                    at: word.at,
+                    owed: rests.is_some(),
+                    rests: rests.unwrap_or(false),
+                    id,
+                    known: word.known.clone(),
+                    borne: word.borne,
+                }
+            });
         answered.collect()
     }
 
@@ -366,6 +376,7 @@ impl Acts {
                 known: one.known.clone(),
                 since: None,
                 borne: one.borne,
+                home: false,
             };
             let done = word.done(&one.key, &one.of);
             far.insert((one.key.clone(), one.of.clone()), word);
@@ -389,55 +400,20 @@ impl Acts {
 
     /// Makes `records` ready to tell and takes them as told: each to-do
     /// of `afar` marked as one said elsewhere ([`marked`]), each giving
-    /// the ask that clears it or takes his word on it back, one whose
-    /// done is owed and late saying so, and all of them kept for the
-    /// acts to come.
+    /// the ask that clears it or takes his word on it back, his done on
+    /// one of the folder's owed its session (acts/home.rs), one whose
+    /// done is owed and late, rests or awaits its session's word saying
+    /// so, and all of them kept for the acts to come.
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
         marked(records, afar);
         back::offered(records, afar);
         self.owners(records, afar);
-        self.owing(records, afar);
+        let all = self.homing(records, afar);
+        self.owing(records, &all);
+        self.rested(records, &all);
+        self.awaited(records, &all);
         self.turning(records);
-        self.told(records, afar);
-    }
-
-    /// Marks each record whose done is owed its session and late with
-    /// `owed`: since when he gave it, and on which machine that session
-    /// runs where the node says one, so its row says his done hasn't
-    /// reached its session. A done there sends it anew. One whose
-    /// session has ended is never marked: his done on it is owed the
-    /// session that has its hypha loaded (acts/passed.rs), which he
-    /// never pressed it for, so nothing of it comes back to him. One
-    /// borne on to a saying he never pressed (acts/borne.rs) is marked
-    /// as any is, though it stays his word and its row away: a done
-    /// that reached no session is never read as plain done.
-    fn owing(&self, records: &mut [Value], afar: &Afar) {
-        let late = self.late();
-        if late.is_empty() {
-            return;
-        }
-        let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
-        for record in records {
-            let key = record["key"]
-                .as_str()
-                .and_then(|key| key.strip_prefix("to-do:"));
-            let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
-                continue;
-            };
-            if afar.get(key).is_some_and(|says| says.gone && says.of == of) {
-                continue;
-            }
-            let at = (key.to_owned(), of.to_owned());
-            let word = far.get(&at).filter(|word| word.field == "done");
-            let Some(word) = word.filter(|_| late.contains(&at)) else {
-                continue;
-            };
-            let mut owed = json!({"since": iso(i64::try_from(word.at).unwrap_or(0))});
-            if let Some(machine) = record["item"]["owner"]["machine"].as_str() {
-                owed["machine"] = json!(machine);
-            }
-            record["owed"] = owed;
-        }
+        self.told(records, afar, &all);
     }
 
     /// Joel's word as the to-dos are told it now: `file`'s, settled.json's,
@@ -455,7 +431,9 @@ impl Acts {
         let late = self.late();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let mut here = Settled::default();
-        for (at, word) in &*far {
+        // His done on the folder's is the file's word, and no word on
+        // a far to-do its session says under the same key.
+        for (at, word) in far.iter().filter(|(_, word)| !word.home) {
             let (key, of) = at;
             let done = word.field == "done";
             let says = afar.get(key);
@@ -472,8 +450,9 @@ impl Acts {
     }
 
     /// Takes the records told, keeping the to-dos of them, and `afar`,
-    /// which of their keys sessions on other machines say, with who.
-    fn told(&self, records: &[Value], afar: &Afar) {
+    /// which of their keys sessions on other machines say, with who;
+    /// `all` says the folder's too, whose sessions a done is owed.
+    fn told(&self, records: &[Value], afar: &Afar, all: &Afar) {
         let to_dos = records
             .iter()
             .filter_map(|record| {
@@ -490,11 +469,12 @@ impl Acts {
             // act holds the two, so no act of his lands between what is
             // let go here and what is forgotten of it.
             let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
-            let says = |done: &Done| afar.get(&done.key).filter(|says| says.of == done.of);
+            let says = |done: &Done| all.get(&done.key).filter(|says| says.of == done.of);
             let unsent = sends.keep(|done| {
                 let word = far.get(&(done.key.clone(), done.of.clone()));
                 says(done).zip(word).is_some_and(|(says, word)| {
-                    says.raised == done.raised && steady(&says.said) == steady(&word.said)
+                    let same = steady(&says.said) == steady(&word.said);
+                    says.home == word.home && says.raised == done.raised && same
                 })
             });
             // One that ends without reaching its session is his word no
@@ -502,8 +482,8 @@ impl Acts {
             // said again after would be told done with nothing sent and
             // no row to come back.
             for done in unsent {
-                sends.say(&sends::unsent(&done));
-                far.remove(&(done.key, done.of));
+                let word = far.remove(&(done.key.clone(), done.of.clone()));
+                sends.say(&home::unsent(word.is_some_and(|word| word.home), &done));
             }
             // A session that has ended takes nothing: what is owed it
             // rests, sent nowhere and still his word, as a done given
@@ -686,6 +666,7 @@ impl Acts {
             known: says.known.clone(),
             since: Some(says.since.clone()),
             borne: false,
+            home: false,
         };
         let owed = (field == "done").then(|| word.done(item, &says.of));
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
@@ -693,6 +674,7 @@ impl Acts {
         if let Some(sends) = self.sends.get() {
             sends.keep(|done| (done.key.as_str(), &done.of) != (item, &says.of));
             if let Some(done) = owed {
+                home::room(&mut far, sends);
                 owe(&mut far, sends, done, says.gone);
             }
         }
@@ -772,9 +754,12 @@ fn now_ms() -> u64 {
 mod back;
 mod borne;
 mod clear;
+mod home;
+mod owing;
 mod owner;
 mod passed;
 mod turned;
+pub use home::reheld;
 pub use passed::Holds;
 pub use turned::{Turned, receipts};
 

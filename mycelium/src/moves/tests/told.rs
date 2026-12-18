@@ -187,7 +187,7 @@ fn a_told_carry_that_says_no_time_is_a_move_whose_end_wasnt_said() {
     );
 }
 
-// A carry that failed is a move too, wherever it failed: its node
+// A carry that failed once it began is a move too: its node
 // tells what it took once it ended, whether its session left or not.
 #[test]
 fn a_failed_carry_told_says_the_step_it_failed_at() {

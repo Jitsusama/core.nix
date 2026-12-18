@@ -402,7 +402,7 @@ ShellRoot {
             },
             // The name is read back: left a socket, or left nothing, the
             // steps from here on would be the nothing-there steps again.
-            saw: () => Object.assign(root.came(), { name: GoToCases.nameRead(name) }),
+            saw: () => Object.assign(root.came(), { name: GoToCases.nameRead(Sessions, at.path) }),
             meant: () => ({ raised: [], begun: [root.opens],
                 said: [root.waits, root.openedAway], lists: 15,
                 coming: "opened true, came null", name: "nothing listens here" }),
@@ -413,7 +413,8 @@ ShellRoot {
                 coming: "opened true, came null" }) },
         { path: "the one opened has its window, the name taking none still", unpressed: true,
             sets: () => root.gains(64, 810, "kitty"),
-            saw: () => ({ coming: root.came().coming, name: GoToCases.nameRead(name) }),
+            saw: () => ({ coming: root.came().coming,
+                name: GoToCases.nameRead(Sessions, at.path) }),
             meant: () => ({ coming: "opened true, came 64", name: "nothing listens here" }) },
         // Past the wait for its window the one opened was let go, and
         // with nothing to list those open each press opened one more.
@@ -524,16 +525,6 @@ ShellRoot {
         path: at.path
         preload: false
         blockWrites: true
-        printErrors: false
-    }
-    // Reads the name back, apart from the view that laid it, which holds
-    // the words it was given whether or not they reached the name.
-    FileView {
-        id: name
-
-        path: at.path
-        preload: false
-        blockLoading: true
         printErrors: false
     }
 

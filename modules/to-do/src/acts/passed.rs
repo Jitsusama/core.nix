@@ -19,11 +19,20 @@
 //! an hour the journal is told how many rest, each with its age, and
 //! how many rest for a session that has not ended, which should be
 //! none: a done is laid to rest only for one that has.
+//!
+//! The ended session's to-do is told done throughout, his row away,
+//! so its record says where his done stands for a reader to show him:
+//! `resting` while it rests ([`Acts::rested`]), and `owed` once it is
+//! owed the session with the hypha loaded and late (acts.rs's `owing`;
+//! DM2UB0, 2026-12-18: told done alone it "says delivered").
 
 use std::collections::BTreeMap;
 use std::sync::PoisonError;
 
-use super::{Acts, Afar, owe};
+use serde_json::{Value, json};
+
+use super::{Acts, Afar, home, owe};
+use crate::looked::iso;
 use crate::owed::Done;
 use crate::sends;
 
@@ -43,6 +52,12 @@ pub(super) fn hypha_of(key: &str) -> &str {
 /// loaded, where one does.
 pub(super) fn holder<'a>(holds: &'a Holds, done: &Done) -> Option<&'a String> {
     holds.get(hypha_of(&done.key))
+}
+
+/// Whether no session has the hypha of the to-do `key` loaded, so a
+/// done on it for a session that has ended rests.
+pub(super) fn unheld(holds: &Holds, key: &str) -> bool {
+    !holds.contains_key(hypha_of(key))
 }
 
 /// How long ago `at` was at `now`, both in milliseconds of the epoch,
@@ -90,7 +105,11 @@ impl Acts {
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         for (done, rests) in sends.owed() {
             let says = afar.get(&done.key).filter(|says| says.of == done.of);
-            if !says.is_some_and(|says| says.gone) {
+            // His done on the folder's is for a session that says the
+            // folder's, a far one's for one elsewhere (acts/home.rs).
+            let word = far.get(&(done.key.clone(), done.of.clone()));
+            let home = word.is_some_and(|word| word.home);
+            if !says.is_some_and(|says| says.gone && says.home == home) {
                 continue;
             }
             let holder = holder(holds, &done).filter(|holder| rests || **holder != done.address);
@@ -100,6 +119,42 @@ impl Acts {
             sends.say(&sends::passed_on(&done, holder));
             let address = holder.clone();
             owe(&mut far, sends, Done { address, ..done }, false);
+        }
+    }
+
+    /// Says on each of `records` whose done rests that it does
+    /// (`resting`), since when he gave it: one given on the saying its
+    /// session (`afar`) ended under, while no session has its hypha
+    /// loaded. It is weighed here as [`Acts::told`] lays one to rest,
+    /// not read from the book, which that telling hasn't laid yet. The
+    /// folder's to-do says it as a far one does, for a done on the
+    /// folder's alone (acts/home.rs).
+    pub(super) fn rested(&self, records: &mut [Value], afar: &Afar) {
+        let Some(sends) = self.sends.get() else {
+            return;
+        };
+        let owed = sends.owed();
+        if owed.is_empty() {
+            return;
+        }
+        let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        let holds = self.holds.lock().unwrap_or_else(PoisonError::into_inner);
+        for record in records {
+            let Some((key, of)) = home::place(record) else {
+                continue;
+            };
+            let says = afar.get(key).filter(|says| says.of == of && says.gone);
+            let Some(says) = says.filter(|_| unheld(&holds, key)) else {
+                continue;
+            };
+            let word = far.get(&(key.to_owned(), of.clone()));
+            if word.is_none_or(|word| word.home != says.home) {
+                continue;
+            }
+            let its = |done: &&Done| done.key == key && done.of == of && done.raised == says.raised;
+            if let Some(done) = owed.iter().map(|(done, _)| done).rfind(its) {
+                record["resting"] = json!({"since": iso(i64::try_from(done.at).unwrap_or(0))});
+            }
         }
     }
 

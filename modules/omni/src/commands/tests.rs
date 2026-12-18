@@ -7,6 +7,10 @@ use terminal_kit::{Ending, Environment, Exit, run, run_os};
 use super::{answer, help_for};
 use crate::testing::{core, words};
 
+// A leaf's help once the command it runs has said its own, apart since
+// it changes with what that command says, not with omni's table.
+mod leaf;
+
 /// What the kit answers a line, never starting omni's body, given the
 /// help omni gives it for that line. Into a pipe, so help is set at the
 /// 80 columns commands-agree reads it at.

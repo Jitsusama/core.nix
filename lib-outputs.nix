@@ -430,6 +430,16 @@
   everyScriptMeetsShellcheckAtItsStrictest =
     pkgs: pkgs.callPackage ./tests/rules/every-script-meets-shellcheck-at-its-strictest.nix { };
 
+  # How a repository built on core keeps its shell from reading a file as it
+  # was before a reload, as core does:
+  # `core.lib.everyReadAfterAReloadWaitsForIt pkgs { src = ./.; waiting = {
+  # ... }; }` is a check that fails on a QML or JavaScript file holding more
+  # reads of a FileView taken right after its reload, with nothing waiting
+  # for that reload's load, than it waits with, and on one holding fewer
+  # until its count is lowered.
+  everyReadAfterAReloadWaitsForIt =
+    pkgs: pkgs.callPackage ./tests/rules/every-read-after-a-reload-waits-for-it.nix { };
+
   # How a repository built on core keeps each function in its test code
   # once, as core does: `core.lib.everyTestFunctionLivesOnce pkgs { src =
   # ./.; waiting = { ... }; }` is a check that fails on a test file holding

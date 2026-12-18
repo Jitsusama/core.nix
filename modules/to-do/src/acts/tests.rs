@@ -15,6 +15,8 @@ mod back;
 mod borne;
 mod clear;
 mod drawn;
+mod held;
+mod home;
 mod owed;
 mod owner;
 mod passed;
@@ -60,6 +62,7 @@ fn saying(of: &str, raised: u64) -> Sayer {
         said,
         known: None,
         since: String::new(),
+        home: false,
     }
 }
 

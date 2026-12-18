@@ -162,7 +162,7 @@ export function storePath(): string | undefined {
  * room, and ends as `ends` says.
  */
 const gateOf = (whose: string, ends = 0): string =>
-	`#!/usr/bin/env bash\necho "${whose} gate judged $1 in $PWD, installed: $(cat installed)"\necho "state: $XDG_STATE_HOME, judging: $GATE_THERE_JUDGING, runtime: \${PI_HOST_RUNTIME-none}"\nexit ${ends}\n`;
+	`#!/usr/bin/env bash\necho "${whose} gate judged $1 in $PWD, installed: $(cat installed)"\necho "state: $XDG_STATE_HOME, judging: $GATE_THERE_JUDGING, runtime: \${PI_HOST_RUNTIME-none}"\necho "cores asked: \${HARNESS_GATE_CORES:-none}"\nexit ${ends}\n`;
 
 /**
  * An origin whose main holds a gate of the test's own, under `pkg`
