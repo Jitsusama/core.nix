@@ -79,27 +79,15 @@ pub(super) fn book_node(
 /// folders under `dir`.
 fn kestrel_addressed(dir: &std::path::Path, node: PathBuf) -> (Memory, Starting) {
     let kestrel = Memory::default();
-    let held = dir.join("held");
-    std::fs::create_dir(&held).expect("the held folder");
+    std::fs::create_dir(dir.join("held")).expect("the held folder");
     kestrel.start_here(
         "0e50",
         json!({"session": "0e50", "addresses": ["OAR001", "no address"], "groups": []}),
         true,
     );
     let starting = Starting {
-        guarded: Guarded::of(&[]).into(),
-        node,
-        held,
         asking: None,
-        steers: dir.join("steer"),
-        parked: dir.join("parked"),
-        health: None,
-        sources: None,
-        measure: None,
-        lender: None,
-        gates: None,
-        relays: false,
-        shown: None,
+        ..dialled_starting(dir, node)
     };
     (kestrel, starting)
 }
