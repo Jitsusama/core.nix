@@ -117,6 +117,15 @@ QtObject {
                 Grounds.reads(unsat, Object.assign({}, wanders, { departing: true,
                     tiles: [west] }), null).falls],
             [true, true, false, true]);
+        // A real niri, 2026-12-18: her window put out of its stack, she rode it
+        // and pile, bag and puppy fell to the floor.
+        const rides = Object.assign({}, wanders, { borne: true, place: { x: 438, y: 236 } });
+        expect("her own window moved with her on it, she borne by it: a row that's hers is "
+            + "at her place, and one that isn't, or she not borne or nowhere, is left be",
+            [Grounds.borne(rides, true), Grounds.borne(rides, false),
+                Grounds.borne(wanders, true),
+                Grounds.borne(Object.assign({}, rides, { place: null }), true)],
+            [{ x: 438, y: 236 }, null, null, null]);
         expect("she's away, as in the overview, with no place: it holds to nothing",
             Grounds.reads(unsat, Object.assign({}, sat, { place: null, tiles: [west, half, lower] }),
                 lower).holds, false);

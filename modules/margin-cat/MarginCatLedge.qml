@@ -361,6 +361,24 @@ Item {
         return true;
     }
 
+    // Her own window moves with her on it: the row goes where it goes,
+    // drawn at her place for as long as she's borne (Grounds.borne), on
+    // her window's tile from then; what the puppy was about plays on,
+    // and nothing is settled until her ride is done. Whether it is so.
+    function rides(): bool {
+        const hers = up && lies !== null && tailed === "" && fall === null
+            && (perch === null || Grounds.afoot(stands));
+        const to = Grounds.borne(doing, hers);
+        if (to === null)
+            return false;
+        if (Math.abs(to.x - drawnAt.x) >= 0.5)
+            bears(to.x - drawnAt.x);
+        if (Math.abs(to.y - drawnAt.y) >= 0.5)
+            drawnAt = { x: drawnAt.x, y: to.y };
+        [laidAt, drawnOn, perch] = [laidAt && drawnAt, column, null];
+        return true;
+    }
+
     // Her seat to be where the puppy can run after her to it in sight,
     // as she does `now`: the one her screen says, or the one it last
     // said once she has sat there, `laid`.
@@ -404,7 +422,7 @@ Item {
     function strays(next: var): bool {
         const one = doing.bound ?? null;
         const runs = next.beat === "follows" && !next.done && drawnAt !== null
-            && (next.puppy.lifted ?? 0) === 0;
+            && (next.puppy.lifted ?? 0) === 0 && !doing.borne;
         const unsaid = home === null && one === null && Boolean(doing.sitting && doing.place)
             && Letters.there(drawnAt, doing.place);
         const off = runs && !blink.running && !unseen(true) && !unsaid
@@ -465,7 +483,7 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        if (rode.on)
+        if (rode.on || (!read && rides()))
             return;
         const [hid, now] = [unseen(false), Grounds.arrives(Grounds.leaves(
             Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt),

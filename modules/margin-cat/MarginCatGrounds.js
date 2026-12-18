@@ -113,6 +113,19 @@ function stays(now) {
         && !(now.departing || now.moving || now.riding || now.held || now.landed);
 }
 
+// Where a row that's `hers` (laid by her, or the puppy afoot on her
+// top) is drawn as niri moves her own window with her on it, from what
+// she does `now`: at her place, each frame, for as long as her screen
+// says she's `borne` by it, so the row is on her window and goes where
+// her window goes, nothing fallen and nothing packed (Joel, 2026-12-16
+// 06:19Z: "instead of staying fixed on the window it is perched on,
+// same with the dog & mail &etc"; a real niri, 2026-12-18: her window
+// put out of its stack, she rode it and pile, bag and puppy fell to the
+// floor). Null where she isn't, or the row isn't hers.
+function borne(now, hers) {
+    return hers && Boolean(now.borne && now.place) ? { x: now.place.x, y: now.place.y } : null;
+}
+
 // What the ledge makes of the ground under a row that's up, drawn `on`
 // a tile with no top of the puppy's own apart from it (`kept`: that
 // tile, what the row `spans` of a screen so far `across`, and whether
