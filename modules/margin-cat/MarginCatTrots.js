@@ -12,21 +12,19 @@
 .import "MarginCatPuppy.js" as Puppy
 .import "MarginCatRuns.js" as Runs
 
-// One clock for everything on the ledge: a display's frame at sixty to the second, in
-// ms. Every drawing is held a whole number of them, so none is shown a frame short
-// on one pass and a frame long on the next.
+// One clock for the ledge: a display's frame, sixty to the second, in ms. Every drawing
+// is held a whole number of them, so none shows a frame short one pass and long the next.
 const TICK = 1000 / 60;
 // A step beside the pile, as the page he saw stepped it: two of the drawing's pixels a
-// drawing, each held four frames, fifteen drawings a second. Nothing on the ledge
-// moves further than this between two drawings.
+// drawing, each held four frames. Nothing there moves further between two drawings.
 const STEP = 2;
 const HOLDS = 4;
-// The frames each of those drawings is held as it hurries after her (near()): no
-// stride's drawing is shown under 50 ms, as none of hers is (E6N55C, 2026-12-18).
+// The frames each is held as it hurries after her (near()): no stride's drawing is shown
+// under 50 ms, as none of hers is (E6N55C, 2026-12-18); or, PACES, it goes a pixel a frame.
 const BRISK = 3;
-// How many of a trot's eight drawings there are, and the two a stop and a start are
-// counted from: it stops in the stride before the one its stand takes the place of
-// (Puppy.STOOD), so the stand is its next step, and sets off in the stride after it.
+const PACES = 1;
+// A trot's eight drawings, and the two a stop and a start count from: it stops in the
+// stride before the one its stand takes the place of (Puppy.STOOD), and sets off in the next.
 const STRIDES = Puppy.TROTS.length;
 const STOOD = Puppy.TROTS.indexOf(Puppy.STOOD);
 const ARRIVES = (STOOD + STRIDES - 1) % STRIDES;
@@ -41,9 +39,8 @@ const LEAVES = (STOOD + 1) % STRIDES;
 // what's further off than FAR it covers at her chase's pace (Runs.PACE), four pixels a
 // frame, its trot's drawings turning by the clock as her gallop's do, slowing over
 // SLOWS to its trot. Nothing moves over two pixels a frame within FAR of the pile.
-// His laptop's top is 1,280 of her pixels, where no way is over five seconds at
-// that; his monitor's is 3,840 of them, finer ones, and a window across it would
-// keep him eleven. So past FURTHER it bolts, six pixels a frame over QUICKENS, and
+// A window across his monitor, 3,840 finer pixels, would keep him eleven seconds at
+// that. So past FURTHER it bolts, six pixels a frame over QUICKENS, and
 // on a long way races past that at eight, 480 a second and 24 pixels a drawing, its
 // fastest over the ground (E6N55C, 2026-12-18; at ten its drawings turned too slowly
 // for the ground under them, Joel, 2026-12-17: "way less care and attention than the
@@ -86,32 +83,40 @@ const HURRIES = 64;
 // backing in LEAVES; going on, it strides from `first`. `brisk`, it hurries after her
 // (Joel, 2026-12-15: "follow after the kitty when I move windows"): the same steps,
 // each drawing held three frames and its first and last four, so it sets off and
-// stops a little slower than it goes.
+// stops a little slower than it goes; or, `brisk` as PACES, each step between those four
+// pixels, one a frame in the one drawing: half her walk's pace, as its trot further off.
 function near(from, to, how) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
     const head = how.starts ? [1, 1] : [];
     const tail = how.stops ? [1, 1] : [];
     const short = head.length + tail.length;
+    const paced = how.brisk === PACES;
+    const unit = paced ? 2 * STEP : STEP;
     let sizes = [];
     if (span <= short) {
         sizes = Array.from({ length: span }, () => 1);
     } else {
-        const odd = (span - short) % STEP;
-        const whole = Array.from({ length: (span - short - odd) / STEP }, () => STEP);
-        sizes = head.concat(odd ? [1] : [], whole, tail);
+        const odd = (span - short) % unit;
+        const whole = Array.from({ length: (span - short - odd) / unit }, () => unit);
+        sizes = head.concat(odd ? [paced ? odd : 1] : [], whole, tail);
     }
     const turn = how.backing ? -1 : 1;
     const last = how.backing ? LEAVES : ARRIVES;
     const first = how.stops ? last - turn * (sizes.length - 1)
         : how.first ?? (how.backing ? ARRIVES : LEAVES);
     let x = from;
-    return sizes.map((size, step) => {
-        x += along * size;
+    return sizes.reduce((steps, size, step) => {
         const edge = step === 0 || step === sizes.length - 1;
-        return { x, stride: wrapped(first + turn * step),
-            frames: how.brisk ? (edge ? BRISK + 1 : BRISK) : HOLDS };
-    });
+        const held = how.brisk ? (edge ? BRISK + 1 : BRISK) : HOLDS;
+        // A pixel a frame, its last of them as long as leaves the drawing held whole.
+        const frames = Array.from({ length: paced ? size : 1 }, (_, nth) =>
+            (!paced ? held : nth < size - 1 ? 1 : Math.max(1, held - size + 1)));
+        return steps.concat(frames.map(each => {
+            x += along * (paced ? 1 : size);
+            return { x, stride: wrapped(first + turn * step), frames: each };
+        }));
+    }, []);
 }
 
 // A stride's place in the trot's eight, whatever it's counted to.
@@ -121,9 +126,8 @@ function wrapped(stride) {
 
 // How far from a stand each of its paces goes, the last without end, where it's at
 // its gallop from `runs` off; and which of them it has that far `off` one. Told the
-// ground it has `within` which to be at its bolt, as her top's end is where it bounds
-// off it or lands on it, its run is so much the shorter, so it's at the pace it
-// flies at there and neither surges off the top nor brakes on it (2026-12-17).
+// ground it has `within` which to be at its bolt, as her top's end is where it bounds off
+// or lands, its run is so much the shorter: it neither surges off nor brakes on it.
 function banded(runs, within) {
     const run = Math.max(0, Math.min(FURTHER - FAR - SLOWS,
         (within ?? Number.POSITIVE_INFINITY) - runs - SLOWS - QUICKENS));
@@ -137,9 +141,8 @@ function band(off, runs) {
 }
 
 // A drawing's place in its gallop's four (Joel, 2026-12-15: "follow after the kitty";
-// the theme draws it pushing off its hind legs, stretched out, landing on its fore
-// legs and gathered): it sets off in the first, from whichever stride its trot was in,
-// and comes down to its trot from the last.
+// the theme draws it pushing off its hind legs, stretched out, landing on its fore legs
+// and gathered): it sets off in the first, whatever its trot's stride, and slows from the last.
 const GALLOPS = 4;
 function galloped(drawing) {
     return ((drawing % GALLOPS) + GALLOPS) % GALLOPS;
@@ -246,8 +249,7 @@ function far(from, to, how) {
     return beside.concat(steps);
 }
 
-// How many frames the drawing at one end of some `steps` is shown: their first's, or
-// their `last`'s.
+// How many frames the drawing at one end of some `steps` is shown: the first's, or the `last`'s.
 function shown(steps, last) {
     const run = last ? steps.slice().reverse() : steps;
     const held = run.findIndex(step => step.stride !== run[0].stride);
@@ -376,15 +378,13 @@ function way(from, to, at) {
         strides, halts ? [held(SETS.settles, at.gait[STOOD], to)] : []);
 }
 
-// How high off the ground it lands on it is through each of a long
-// bound's `frames`, and what share of the bound its peak is at: a thing
-// thrown that tops out `high`, at `how.gravity`. Where that's lower than
-// so long a fall rises, as right under the screen's top, it starts low
-// rather than fly flat (2026-12-17, the first real pictures: flat, it
-// hung at one height and slid): from under that ground, up to its peak
-// late and down onto it; no further under than `how.low`, past which it
-// falls the lighter. Where it `how.falls` it's the same turned about:
-// off the ground, its peak early, and away down under it.
+// How high off the ground it lands on it is through each of a long bound's `frames`,
+// and what share of the bound its peak is at: a thing thrown that tops out `high`, at
+// `how.gravity`. Where that's lower than so long a fall rises, as right under the
+// screen's top, it starts low rather than fly flat (2026-12-17, the first real pictures:
+// flat, it hung at one height and slid): from under that ground, up to its peak late
+// and down onto it; no further under than `how.low`, past which it falls the lighter.
+// Where it `how.falls` it's the same turned about: up, its peak early, and away down.
 function arcs(frames, high, how) {
     const span = frames / 60;
     const even = (8 * high) / (span * span);
