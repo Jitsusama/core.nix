@@ -26,9 +26,16 @@
  * whole, and a walk of the scratch, which a carry makes again as it
  * packs it.
  *
- * The note is written before the carry is known to go, since it must
- * be in the log the carry takes. So where the carry then doesn't go,
- * a second note says so (toldWhatStays): the first is in a
+ * What it says is read while the carry packs its trees, and written
+ * once they are packed, before the carry takes its log: the reading
+ * was all that stood between a move's order and its packing, 0.2 s
+ * of it for four trees and 0.6 s for twenty on 18 December 2026, and
+ * nothing it reads is changed by a tree's packing. A carry a tree
+ * keeps here is so told nothing of what stays.
+ *
+ * The note is still written before the carry is known to go, since it
+ * must be in the log the carry takes. So where the carry then doesn't
+ * go, a second note says so (toldWhatStays): the first is in a
  * conversation nothing is taken out of, and would otherwise tell a
  * session that never left to make its files again. A carry doesn't
  * go in two ways: it throws before its done file is written, or it
@@ -199,52 +206,107 @@ export async function tellWhatStays(
 	leaving: LeavingHere,
 	note: Note | undefined,
 ): Promise<boolean> {
-	if (note === undefined) return false;
-	try {
-		const said = await whatStaysUnsaid({
-			...leaving,
-			loose: leaving.loose ?? looseHere,
-		});
-		if (said === undefined) return false;
-		await note(automatedText(TAKES_NONE, said));
-		return true;
-	} catch {
-		// Said or not, the carry goes on: what stays is no reason to stay.
-		return false;
-	}
+	return noted(await readWhatStays(leaving, note), note);
+}
+
+/** A carry that tells its session something before it takes its log. */
+export interface TellsFirst {
+	/**
+	 * Asked once the carry's trees are packed and it is known to go so
+	 * far, before its session's log is taken: what that log must hold
+	 * is written by the time this answers. A carry given one packs its
+	 * trees first, since what is told is read beside them; any other
+	 * takes its log first.
+	 */
+	readonly tellsFirst?: (() => Promise<void>) | undefined;
 }
 
 /**
- * Runs `carry` once its session is told what the carry `leaving`
- * leaves here unsaid, answering what it answers. Where `carry` throws
- * after that note was written, or after another its caller wrote of
- * the move and says so with `told`, a second says the carry didn't go,
- * and what `carry` threw is thrown on, whether or not the second was
- * written.
+ * Runs `carry` beside the reading of what the carry `leaving` leaves
+ * here unsaid, answering what it answers. `carry` is handed, second,
+ * what tells its session of it (a carry's `tellsFirst`): asked, it
+ * waits for the reading and writes the note, once however often it
+ * is asked. A carry that answers without asking has it told then.
  *
- * `carry` is handed how to say the same later, for a carry found
- * never to have left only once it answered: asked, it writes that
- * second note where the first was written and none was since, and
- * never throws.
+ * Where `carry` throws after that note was written, or after another
+ * its caller wrote of the move and says so with `told`, a second says
+ * the carry didn't go, and what `carry` threw is thrown on, whether or
+ * not the second was written. One that throws before it asked is
+ * told nothing of what stays, and its reading is waited out, so no
+ * git of it outlasts the carry.
+ *
+ * `carry` is handed first how to say the same later, for a carry
+ * found never to have left only once it answered: asked, it writes
+ * that second note where the first was written and none was since,
+ * and never throws.
  */
 export async function toldWhatStays<T>(
 	leaving: LeavingHere,
 	note: Note | undefined,
-	carry: (didntGo: () => Promise<void>) => Promise<T>,
+	carry: (
+		didntGo: () => Promise<void>,
+		tells: () => Promise<void>,
+	) => Promise<T>,
 	told = false,
 ): Promise<T> {
-	const stays = await tellWhatStays(leaving, note);
-	let owed = stays || told;
+	const read = readWhatStays(leaving, note);
+	let stays = false;
+	let asked: Promise<void> | undefined;
+	const tells = (): Promise<void> => {
+		asked ??= read.then(async (said) => {
+			stays = await noted(said, note);
+		});
+		return asked;
+	};
+	let taken = false;
 	const didntGo = async (): Promise<void> => {
-		if (!owed) return;
-		owed = false;
+		if (taken || !(stays || told)) return;
+		taken = true;
 		await takeBack(leaving, note, stays);
 	};
 	try {
-		return await carry(didntGo);
+		const carried = await carry(didntGo, tells);
+		await tells();
+		return carried;
 	} catch (error) {
+		await (asked ?? read);
 		await didntGo();
 		throw error;
+	}
+}
+
+/**
+ * What the session of the carry `leaving` is to be told stays, read
+ * now; nothing where it leaves none, has no way to be told, or the
+ * reading throws, since what stays is no reason to stay.
+ */
+async function readWhatStays(
+	leaving: LeavingHere,
+	note: Note | undefined,
+): Promise<string | undefined> {
+	if (note === undefined) return undefined;
+	try {
+		return await whatStaysUnsaid({
+			...leaving,
+			loose: leaving.loose ?? looseHere,
+		});
+	} catch {
+		return undefined;
+	}
+}
+
+/** Writes `said` of what stays through `note`, answering whether it was written. */
+async function noted(
+	said: string | undefined,
+	note: Note | undefined,
+): Promise<boolean> {
+	if (said === undefined || note === undefined) return false;
+	try {
+		await note(automatedText(TAKES_NONE, said));
+		return true;
+	} catch {
+		// Said or not, the carry goes on.
+		return false;
 	}
 }
 
