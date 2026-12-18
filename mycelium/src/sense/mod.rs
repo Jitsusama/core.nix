@@ -383,6 +383,11 @@ pub struct Refused {
     /// `why` holds what its cell alone may read; none where any reader
     /// of the refusal may read `why`.
     pub named: Option<String>,
+    /// Whether the sense is sound and one its source could answer, its
+    /// unit shut to its cell as things stand: judged again at each
+    /// gathering, it is taken once the unit is open. Not where the
+    /// sense itself is refused, which stands while it is said so.
+    pub shut: bool,
 }
 
 /// What one cell's presence says it senses.
@@ -431,6 +436,7 @@ pub fn asked(presence: &Value) -> Asked {
                 id: id.to_owned(),
                 why,
                 named: None,
+                shut: false,
             }),
         }
     }

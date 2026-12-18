@@ -1671,7 +1671,15 @@ JSON line a sense:
            "fields": {"checks": "failing", "failing": "2"}}]}
 ```
 
-`state` is `taken`, `refused`, with `why`, or `ended`. Each unit told
+`state` is `taken`, `refused`, with `why`, or `ended`. A refusal that
+says `"shut": true` is of a sense that is sound and that its source
+could answer, whose unit is shut to its cell as things stand: by the
+table, by a fence that can't be told or by the machine that made this
+one. The node judges it again at each gathering and takes it once the
+unit is open, in a record at a new count, so its cell leaves it said
+and is told by that record. A refusal that says no `shut` is of the
+sense itself, malformed, past the 64 or one its source can never
+answer, and stands for as long as the sense is said so. Each unit told
 carries the count it was told at, and `fields` what the sense is shown
 of what the unit holds now, a count as its digits and the names as a
 list. `--after N` leaves out the records that haven't moved since the

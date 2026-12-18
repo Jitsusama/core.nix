@@ -258,6 +258,7 @@ pub fn open_where_shut(
                 id: wanted.id,
                 why,
                 named: None,
+                shut: false,
             }),
         }
     }

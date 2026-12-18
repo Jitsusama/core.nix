@@ -32,6 +32,7 @@ pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
                 id: wanted.id,
                 why,
                 named: None,
+                shut: true,
             });
         }
         (session.id.clone(), cell)

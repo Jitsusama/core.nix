@@ -465,6 +465,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
                     id: wanted.id,
                     why,
                     named: None,
+                    shut: false,
                 }),
             }
             continue;
@@ -475,6 +476,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
             id: wanted.id,
             why,
             named,
+            shut: true,
         };
         if waits {
             cell.unshown.push(refused);
@@ -1115,6 +1117,7 @@ impl Sensing {
                             id: wanted.id,
                             why,
                             named: None,
+                            shut: true,
                         });
                     }
                     None => taken.push(wanted),
@@ -2048,6 +2051,7 @@ mod tests {
                          that runs {fence} wants {SKIFF}/3"
                     ),
                     named: None,
+                    shut: true,
                 }],
                 "a unit shut to its fence is refused by its id, saying so"
             );
@@ -2546,6 +2550,7 @@ mod tests {
                      a cell whose fence can't be told wants {SKIFF}/3"
                 ),
                 named: None,
+                shut: true,
             }],
             "what the look alone shuts to a cell never looked at waits, with why it \
              would be refused"
