@@ -23,10 +23,13 @@
 //! and in bytes ([`MOST`]): a telling is written whole where it is
 //! kept at every change of it.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
+use super::super::Shared;
 use crate::carry::kept::Kept;
-use crate::timings::Carry;
+use crate::share::exchange::Places;
+use crate::store::Store;
+use crate::timings::{Carry, Moved, Timed};
 
 /// The key of a carry as it is told that says what it took.
 pub(super) const TIMED: &str = "timed";
@@ -38,13 +41,94 @@ pub(super) const TIMED: &str = "timed";
 /// says whether it ran where it went.
 const MOST: usize = 768;
 
+/// How the log's line opens, said once until they read, where this
+/// node's timings can't be read.
+const UNTIMED: &str =
+    "the machine that made this one couldn't be told what this machine's carries took";
+
+/// `timed` as it is told: what the one reader of an act keeps of it.
+fn bounded(timed: &Timed) -> Option<Map<String, Value>> {
+    let kept = Timed::said(&serde_json::to_value(timed).ok()?)?;
+    match serde_json::to_value(kept).ok()? {
+        Value::Object(said) => Some(said),
+        _ => None,
+    }
+}
+
+/// What the carry's `line` and what it says of the session `moved`
+/// are told as, within [`MOST`].
+fn said(line: &Carry, moved: &Moved) -> Option<Value> {
+    let record = &line.record;
+    let whole = Timed {
+        ms: record.ms,
+        steps: record.steps.clone(),
+        failed: record.failed.clone(),
+    };
+    let mut said = bounded(&whole)?;
+    said.insert("asked".to_owned(), Value::from(moved.asked.clone()?));
+    if let Some(told) = moved.told {
+        said.insert("told".to_owned(), Value::from(told));
+    }
+    if let Some(handover) = moved.handover.as_ref().and_then(bounded) {
+        said.insert("handover".to_owned(), Value::Object(handover));
+    }
+    let fits =
+        |said: &Map<String, Value>| serde_json::to_vec(said).is_ok_and(|bytes| bytes.len() <= MOST);
+    for left_out in ["handover", "told"] {
+        if !fits(&said) {
+            said.remove(left_out);
+        }
+    }
+    if !fits(&said) {
+        let steps = said.get_mut("steps").and_then(Value::as_array_mut)?;
+        let last = steps.pop();
+        *steps = last.into_iter().collect();
+    }
+    Some(Value::Object(said))
+}
+
 /// What `lines`, this node's timings of its carries, say the carry
 /// `kept` took, as it is told under [`TIMED`]: nothing until a line
 /// of them is that carry's, which none is before it has ended.
 pub(super) fn timed(lines: &[Carry], kept: &Kept) -> Option<Value> {
-    // Nothing reads the lines yet, so no carry says what it took.
-    let _ = (lines, kept);
-    None
+    let (session, to) = (kept.said("session"), kept.said("to"));
+    let time = |at: &str| at.parse::<jiff::Timestamp>().ok();
+    let its = |line: &Carry| line.record.to.as_deref() == Some(to) && !session.is_empty();
+    let its = lines.iter().filter(|line| its(line)).filter_map(|line| {
+        let moved = (line.sessions.iter()).find(|moved| moved.session == session)?;
+        let asked = time(moved.asked.as_deref()?)?;
+        let ended = time(&line.record.at)?;
+        (asked <= kept.at && kept.at <= ended).then_some((asked, line, moved))
+    });
+    let (_, line, moved) = its.max_by_key(|(asked, ..)| *asked)?;
+    said(line, moved)
+}
+
+impl<S: Store> Shared<S> {
+    /// This node's timings of its carries from the day before
+    /// `since`, for [`timed`] to read: none on a machine nothing
+    /// made, or where the record of which made it can't be read,
+    /// and none, said once, where the timings can't be.
+    pub(super) fn carries_timed(&self, since: jiff::Timestamp) -> Vec<Carry> {
+        let maker = self.shares.as_deref().map(Places::maker);
+        if !matches!(maker, Some(Ok(Some(_)))) {
+            return Vec::new();
+        }
+        let day = since.to_zoned(jiff::tz::TimeZone::system()).date();
+        match self.timings.carries(day.yesterday().unwrap_or(day)) {
+            Ok(lines) => {
+                self.unreadable.read_again(UNTIMED);
+                lines
+            }
+            Err(error) => {
+                let line = format!("{UNTIMED}: {error}; said once until it is told");
+                if self.unreadable.first_of(UNTIMED, &line) {
+                    said!("{line}");
+                }
+                Vec::new()
+            }
+        }
+    }
 }
 
 #[cfg(test)]

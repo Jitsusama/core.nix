@@ -316,6 +316,21 @@ impl Log {
         self.keep_as_today(carry, &carry.record);
     }
 
+    /// The carries kept from the day `since` on, the oldest day's
+    /// first, each as its line says it.
+    ///
+    /// # Errors
+    ///
+    /// When the folder is there and can't be listed, or a day's file
+    /// can't be read.
+    pub fn carries(&self, since: jiff::civil::Date) -> io::Result<Vec<Carry>> {
+        let lines: Vec<Carry> = crate::kept::lines(&self.folder, since)?;
+        let carries = lines
+            .into_iter()
+            .filter(|line| line.record.act == Act::Carry);
+        Ok(carries.collect())
+    }
+
     /// Keeps `line`, which is `record` and may say more, as a line of
     /// today's file.
     fn keep_as_today(&self, line: &impl Serialize, record: &Record) {
