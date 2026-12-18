@@ -5,14 +5,16 @@
 //! the cell its work comes from, and the shape of the seed that
 //! names it; and the id a sprout names for its session's quest to
 //! be made under, how it is held and where it goes, with the
-//! models its asker said the person named, which go the same way.
+//! models its asker said the person named, which go the same way,
+//! and the lane's command that carries each.
 
+use super::kind::{Handed, KIND_GOES_WITH_ITS_SEED};
 use super::{
     RefusedAt, SEED_VARIABLE, SEED_VERSION, Seed, Sprouted, origin_cell, said_back, seed_hash,
     sprout_id, start_as,
 };
 use crate::flow::{Code, Refusal};
-use crate::wire::{PersonsModel, Sprout};
+use crate::wire::{KindOfWork, PersonsModel, Sprout};
 
 /// What a session is told where its sprout names the `quest` it
 /// works, in place of the words that have it make one: to extend that
@@ -201,8 +203,9 @@ impl Sprouted {
 
     /// The command of a lane a worker's session sprouts by `words`
     /// that names no quest to work, with the id its quest is made
-    /// `under` and the `models` the person named, where it says
-    /// either, and what its seed leaves out, each with why. A
+    /// `under`, the `models` the person named and the kind of work
+    /// it hands over (`handed`), where it says any, and what its
+    /// seed leaves out, each with why. A
     /// worker socket proves the cell
     /// that `asks`, so the command is the one a sprout at the node's
     /// own socket naming that cell as its asker starts
@@ -210,23 +213,23 @@ impl Sprouted {
     /// lane is, its seed naming that cell as the one it came from
     /// where the sprout names no other (`from`), told `note` after
     /// its first words and in its seed where there is one, and the
-    /// id laid in that seed ([`Self::made_under`]) and the models
-    /// beside it ([`Self::names_models`]). No command where the
-    /// seed is left out, for words past what one holds or for what
-    /// it was told after: the id and the models went with it, so
-    /// the lane is told its first words alone.
+    /// id laid in that seed ([`Self::made_under`]), the kind beside
+    /// it, unless the lane names a model ([`Self::seeded_too`]),
+    /// and the models beside those ([`Self::names_models`]). No
+    /// command where the seed is left out, for words past what one
+    /// holds or for what it was told after: the id, the kind and
+    /// the models went with it, so the lane is told its first
+    /// words alone.
     pub(crate) fn lane_made_under(
         (asks, from): (&str, Option<&str>),
         words: &str,
         note: Option<&str>,
-        (under, models): (Option<&str>, &PersonsModel),
+        (under, models, handed): (Option<&str>, &PersonsModel, Handed<'_>),
     ) -> (Option<Vec<String>>, Vec<String>) {
         let seed = Seed::Words(words.to_owned());
         let said = (from, note, None);
         let mut lane = start_as(Some(asks), None, None, &seed, said, &sprout_id());
-        if let Some(under) = under {
-            lane.made_under(under);
-        }
+        lane.seeded_too(under, handed);
         if !models.unsaid() && !Self::names_models(&mut lane.start.command, models) {
             lane.left_out
                 .reasons
@@ -267,7 +270,7 @@ const MODELS_GO_WITH_ITS_SEED: &str = "the models its asker said the person name
 /// The seed `command` hands its session, read as the object it is,
 /// and the word of the command that holds it; none where it hands
 /// none that reads so.
-fn its_seed(
+pub(super) fn its_seed(
     command: &mut [String],
 ) -> Option<(&mut String, serde_json::Map<String, serde_json::Value>)> {
     command.iter_mut().find_map(|word| {
@@ -303,13 +306,16 @@ fn goes_with_its_seed(id: &str) -> String {
 /// What the seed `data`, left out for what its session was told
 /// after, leaves to that session's first words
 /// ([`left_to_first_words`]), and that the id it named for its
-/// quest to be made under went with it, where it named one.
+/// quest to be made under went with it, where it named one, and
+/// the kind of work it handed over, where it said one.
 pub(super) fn left_with(data: &serde_json::Map<String, serde_json::Value>) -> String {
-    let first = left_to_first_words(data.contains_key("quest"));
-    match data.get("quest_as").and_then(serde_json::Value::as_str) {
-        Some(id) => format!("{first}, {}", goes_with_its_seed(id)),
-        None => first.to_owned(),
-    }
+    let first = left_to_first_words(data.contains_key("quest")).to_owned();
+    let under = data.get("quest_as").and_then(serde_json::Value::as_str);
+    let under = under.map(goes_with_its_seed);
+    let kind = data.contains_key(KindOfWork::KEY);
+    let kind = kind.then(|| KIND_GOES_WITH_ITS_SEED.to_owned());
+    let went: Vec<String> = [Some(first), under, kind].into_iter().flatten().collect();
+    went.join(", ")
 }
 
 /// How a socket's asker said the quest its sprout names

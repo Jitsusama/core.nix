@@ -150,6 +150,7 @@ impl<S: Store> Shared<S> {
                 }
                 said => self.steer_crossed(said?).await,
             },
+            Request::SteerPassed(said) => self.steer_passed(said.0?).await,
             _ => Err("only an ask to lay a mark or of one is answered so".to_owned()),
         }
     }

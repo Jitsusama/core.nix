@@ -472,17 +472,17 @@ function frame(route, t) {
     return off === 0 ? at : Object.assign(at, { y: at.y + off, carried: off });
 }
 
-// What a walk set off from `drawn`, a frame as frame() gives it, takes
-// from it: the way it faces, the stride it's drawn in, how far into it,
-// whether at its pace and how far past where it's drawn it had gone, so
-// a way found again strides on (Ways.timed); the side she's turned to (Falls.holding); and,
-// set against a corner, what's left of it (`rounding`, as Posed.remains says it).
+// What a walk set off from `drawn`, a frame as frame() gives it, takes from it: the way it
+// faces, the stride it's drawn in, how far into it, whether at its pace and how far past where
+// it's drawn it had gone, so a way found again strides on (Ways.timed); the side she's turned
+// to (Falls.holding); set against a corner, what's left of it (`rounding`, as Posed.remains
+// says it); and, falling, how long she has fallen, so she falls on as fast (Ways.falls).
 function setOffFrom(drawn) {
     return {
         facing: drawn?.facing ?? 0, drawnTurn: drawn?.turn ?? 0, rounding: drawn?.rest ?? null,
         drawnIn: drawn?.pose ?? null, drawnInto: drawn?.into ?? null,
         drawnAtPace: drawn?.atPace ?? false, drawnPast: drawn?.past ?? 0,
-        drawnAboard: drawn?.aboard === true
+        drawnAboard: drawn?.aboard === true, drawnFell: drawn?.fell ?? 0
     };
 }
 

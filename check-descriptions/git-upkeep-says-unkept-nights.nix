@@ -7,8 +7,9 @@
   before it was due counts for nothing, as does one opened under four hours ago with no end yet;
   a night that said a failure stays unfinished whichever side of a good last line it lies; no
   word the log holds is passed on; a night that said two mebibytes keeps its opening in view,
-  and one opened over eight back isn't judged; a log that is a link, a folder or unreadable is
-  said through the program with the word unread; it refuses a program that isn't one and a wrong
-  call, and says so where the program fails, on a Mac as on Linux; and a Mac builds the program
-  that says the line, which refuses each wrong call
+  as does one opened after a run of NUL bytes, and one opened over eight back isn't judged; the
+  program is told even where the reader's own line can't be written; a log that is a link, a
+  folder, a pipe or unreadable is said through the program with the word unread; it refuses a
+  program that isn't one and a wrong call, and says so where the program fails, on a Mac as on
+  Linux; and a Mac builds the program that says the line, which refuses each wrong call
 ''

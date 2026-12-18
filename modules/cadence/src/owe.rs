@@ -9,7 +9,9 @@
 //! does, with `--done`. The owner
 //! of a finding of cadence's own says what fixed it the same way, with the
 //! change or why it's expected after its key, and it closes once its
-//! figure is back two days, never on its figure alone. Once its owner
+//! figure is back two days, never on its figure alone. One that was no
+//! finding is withdrawn by cadence's keeper with `--withdraw` and why,
+//! which closes it at once as no fix (findings/withdrawn.rs). Once its owner
 //! isn't on it, or its outside time passes, the orchestrator hears of it
 //! once, as of any finding, and its owner, who filed it, is told
 //! nothing. On 12 November the security owner asked for a way to file its
@@ -38,12 +40,13 @@ pub struct Owed {
     pub kind: String,
 }
 
-/// What `cadence owe` was asked: to file a must, or to close one, or a
-/// finding with what fixed it.
+/// What `cadence owe` was asked: to file a must, to close one, or a
+/// finding with what fixed it, or to withdraw a finding that was none.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Asked {
     Owe(Owed),
     Done { key: String, fix: Option<String> },
+    Withdraw { key: String, why: String },
 }
 
 /// Reads what was asked, its due read as a time in `zone`. A must is
@@ -61,6 +64,22 @@ pub fn parse(mut args: impl Iterator<Item = String>, zone: &TimeZone) -> Result<
         let fix = fix.join(" ");
         let fix = (!fix.trim().is_empty()).then_some(fix);
         return Ok(Asked::Done { key, fix });
+    }
+    if key == "--withdraw" {
+        let key = args.next().ok_or("--withdraw needs a key")?;
+        let why: Vec<String> = args.collect();
+        if let Some(flag) = why.iter().find(|word| word.starts_with("--")) {
+            return Err(format!(
+                "--withdraw takes no {flag}: what follows its key is why it was no finding"
+            ));
+        }
+        let why = why.join(" ");
+        if why.trim().is_empty() {
+            return Err(format!(
+                "--withdraw {key} needs why it was no finding after its key"
+            ));
+        }
+        return Ok(Asked::Withdraw { key, why });
     }
     // The hour files its asks under `hour:`, each under a key it chose,
     // and Joel's order ranks them by it. A must filed over one made it a
@@ -253,6 +272,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         said_past: None,
         shown: Shown::default(),
         most_told: None,
+        withdrawn: None,
     });
 }
 
@@ -510,6 +530,18 @@ pub fn run(args: impl Iterator<Item = String>, now: i64) -> Result<(), Failure> 
             format!("cadence: {key} is owed, open until `cadence owe --done {key}`")
         }
         Asked::Done { key, fix } => done(&mut ledger, &key, fix.as_deref(), now)?,
+        Asked::Withdraw { key, why } => {
+            if !findings::withdrawn::withdraw(&mut ledger, &key, &why, now) {
+                return Err(Failure::new(
+                    Exit::NotFound,
+                    format!("no open finding of cadence's own is filed as {key}"),
+                ));
+            }
+            format!(
+                "cadence: {key} is withdrawn as no finding and closed, counted as no fix; \
+                 the day's note says it once"
+            )
+        }
     };
     findings::keep(&kept_at, &ledger).map_err(|err| {
         Failure::new(Exit::Failed, format!("keeping {}", kept_at.display()))
@@ -532,6 +564,35 @@ mod tests {
 
     fn asked(words: &[&str]) -> Result<Asked, String> {
         parse(words.iter().map(|w| (*w).to_owned()), &TimeZone::UTC)
+    }
+
+    #[test]
+    fn a_withdrawal_takes_its_key_then_why_and_no_flag() {
+        assert_eq!(
+            asked(&["--withdraw", "K", "a thin day", "read as a slowdown"]),
+            Ok(Asked::Withdraw {
+                key: "K".to_owned(),
+                why: "a thin day read as a slowdown".to_owned(),
+            }),
+            "what follows a withdrawal's key wasn't taken whole as its why"
+        );
+        for (words, refused) in [
+            (&["--withdraw"][..], "--withdraw needs a key"),
+            (
+                &["--withdraw", "K", " "],
+                "--withdraw K needs why it was no finding after its key",
+            ),
+            (
+                &["--withdraw", "K", "why", "--owner"],
+                "--withdraw takes no --owner: what follows its key is why it was no finding",
+            ),
+        ] {
+            assert_eq!(
+                asked(words),
+                Err(refused.to_owned()),
+                "{words:?} was taken as a withdrawal, or refused in other words"
+            );
+        }
     }
 
     /// A switch hold's holder, naming its fix, is told it closes once the

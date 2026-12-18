@@ -6,6 +6,8 @@ What `../wire.rs` keeps apart from itself for its length:
   run is between nodes.
 - `agent_machines.rs`: the machines made for agents to share, as a
   socket is asked of them and answers by the word they are to have.
+- `answer.rs`: the node's answer to a request a flow may refuse: a
+  reply's `Ok` or `Err`, or the flow's refusal.
 - `arrange.rs`: what the person arranges with an author, as a
   surface asks the node to keep it.
 - `asked.rs`: who asked a start, as the node that counted it says
@@ -63,6 +65,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
   stands in.
+- `kind.rs`: the kind of work a sprout hands over, one small word,
+  as a sprout says it and its start's seed holds it, and how that
+  word is read or refused; a module of `sprout.rs`.
 - `laid.rs`: a run that is laid, as it crosses the wire: the word
   that lays one, the word that asks of one laid before, and the one
   line each is answered.
@@ -89,6 +94,12 @@ What `../wire.rs` keeps apart from itself for its length:
   wire's own such an ask names its view by.
 - `or_none.rs`: how a word said key by key is read where any other
   shape reads as none, which the words of who asked a start share.
+- `passed.rs`: a pick passed on: what the end of a node's link
+  with the machine a pick was made on hands that node, for a
+  session living on another machine again, read whatever its shape
+  with the words it is refused in and each word's bound; and the
+  words a node opens with where it handed the pick nowhere for
+  reach.
 - `persons_model.rs`: the models a sprout's asker says the person
   named, each with when they typed it, as a sprout says them and its
   start's seed holds them, and how that word is read whole or

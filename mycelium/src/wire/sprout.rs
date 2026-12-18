@@ -1,6 +1,7 @@
 //! New work to start a session on, as either socket of a node is
-//! asked for it, what it says of the screen its session has, and
-//! the models it says the person named ([`PersonsModel`]).
+//! asked for it, what it says of the screen its session has, the
+//! models it says the person named ([`PersonsModel`]) and the kind
+//! of work it hands over ([`KindOfWork`]).
 
 use std::path::PathBuf;
 
@@ -9,9 +10,12 @@ use serde::{Deserialize, Serialize};
 use super::{Model, Typed, Unattended};
 use crate::placement::Need;
 
+#[path = "kind.rs"]
+mod kind;
 #[path = "persons_model.rs"]
 mod persons_model;
 
+pub use kind::KindOfWork;
 pub use persons_model::PersonsModel;
 
 /// New work to start a session on: the session's first words come from
@@ -201,6 +205,24 @@ pub struct Sprout {
     /// session is told none.
     #[serde(default, skip_serializing_if = "PersonsModel::unsaid")]
     pub persons_model: PersonsModel,
+    /// The kind of work the sprout hands over, where its asker says
+    /// one ([`KindOfWork`]): one word, such as `build`, and no
+    /// hypha's kind nor a document's. It is its asker's word alone,
+    /// laid in the seed its start hands its session, of either
+    /// shape, and nowhere else: where it names no `model`, its
+    /// session's harness may choose one by the word, and where it
+    /// names one that model stands and the seed says no kind. No
+    /// node lists kinds, keeps one or judges by one. Left out where
+    /// it says none, and any other shape is no sprout. A node from
+    /// before it refuses a sprout that says it, as any field it
+    /// doesn't know, naming the field, so its asker asks again
+    /// without it and the session is handed none.
+    #[serde(
+        default,
+        deserialize_with = "KindOfWork::said",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub kind: Option<KindOfWork>,
 }
 
 impl Sprout {

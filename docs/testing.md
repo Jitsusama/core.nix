@@ -223,18 +223,42 @@ A run that builds Intel Linux's checks itself leaves some unbuilt for a
 change to mycelium's crate: those `tools/merge-net/left-to-the-gate.txt`
 names at the change's merge base, which build the crate again to run the
 tests its writers' gate runs at the head. It leaves them where the tree is
-its commit and the change moves a path under `mycelium/` and none outside
-it, no `Cargo.toml`, `Cargo.lock`, `build.rs`, toolchain file, `.cargo`
+its commit and the change moves a path under `mycelium/`, none of them a
+`Cargo.toml`, `Cargo.lock`, `build.rs`, toolchain file, `.cargo`
 folder, Nix file or file of `mycelium/nix/`, and adds or removes no line
 holding `cfg(`, `cfg!(` or `cfg_attr(` in the crate's Rust other than
-`#[cfg(test)]` alone. The gate's run is a dev build, so what only an
-optimised or a static build shows is found on what merged. It says
+`#[cfg(test)]` alone. A path the change moves outside `mycelium/` keeps one
+of them built only where it reaches what that check's evaluation read, by
+the record kept of each check's reads at the head of main nearest the
+change's base, judged over all that moved since that head: a page or a list
+no test reads keeps none, and a crate the tests build with, an input of the
+lock's they read, or no record to judge by, keeps it built
+(`tools/changed-checks/src/left/reach.rs`). The gate's run is a dev build,
+so what only an optimised or a static build shows is found on what merged.
+It says
 which it left in a line opening `changed-checks: left to the writers' gate:`,
 names each as `left` where it names what moved, and keeps their names in its
 line of `runs.jsonl`; nix-offload keeps no pass of a check so named. Any
 other change has them built, with why said. `merge-net ready` holds such a
 change to its gate's pass (`docs/net.md`), and the checks are built on what
 merged (`tools/changed-checks/src/left.rs`).
+
+Where such a run must build them, it builds the tests in a debug build
+alone: each check `tools/merge-net/left-to-the-merge.txt` names first on a
+line at the change's merge base, the optimised tests and the static ones, is
+left to the main that holds the merge, and the line's second name, its twin,
+is built. Not for a change that can part one build of the tests from
+another: one that moves a `Cargo.toml`, a `Cargo.lock`, `flake.lock`, a
+`build.rs`, a toolchain file, a `.cargo` folder, a Nix file under
+`mycelium/` or a line of conditional compilation in the crate's Rust, or
+the list itself, has each of them built, as has a tree that is no commit and
+a check whose twin the run leaves to the writers' gate. The run says each
+check it left so in the line it says one left to the net by, and why where
+it builds one all the same. The net builds such a check at the main that
+moved it, and mycelium's keeper's set at each main that moved the crate,
+which is where a fault only an optimised or a static build of the tests
+shows is found, and is the merge's writer's to take back
+(`tools/changed-checks/src/left/merge.rs`).
 
 A run that builds and no VM test, as a gate before a merge, begins its
 build once the ordinary checks are evaluated and compared, and ends when

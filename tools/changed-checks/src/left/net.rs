@@ -40,19 +40,19 @@ const LIST: &str = "tools/merge-net/left-to-the-net.txt";
 /// What opens the line that says a check is left, after this program's
 /// name: `merge-net ready` finds the line by it
 /// (`tools/merge-net/src/ready/own/left.rs`).
-const SAID: &str = "left to the net at main: ";
+pub(super) const SAID: &str = "left to the net at main: ";
 
 /// A check left to the net, and the twin a run builds in its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Pair {
-    left: String,
-    twin: String,
+pub(super) struct Pair {
+    pub(super) left: String,
+    pub(super) twin: String,
 }
 
 /// The pairs a list of `text` names: a line of two names each. A line
 /// of one name, or of more than two, names no pair, so it leaves
 /// nothing; main's rule fails a list that holds one.
-fn pairs(text: &str) -> Vec<Pair> {
+pub(super) fn pairs(text: &str) -> Vec<Pair> {
     named(text)
         .iter()
         .filter_map(|line| {
@@ -77,7 +77,7 @@ fn said_left(pair: &Pair) -> String {
 }
 
 /// What is said of `name`, a listed check built here all the same.
-fn said_kept(name: &str, why: &str) -> String {
+pub(super) fn said_kept(name: &str, why: &str) -> String {
     format!("{name} is built here, not left to the net at main, since {why}")
 }
 

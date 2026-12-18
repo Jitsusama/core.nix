@@ -28,6 +28,10 @@ pub struct Held {
     /// making something of what's held knows by one number whether it may
     /// need making again.
     taken: u64,
+    /// The count `taken` stood at as each record last read otherwise,
+    /// by key, so a reader that keeps something made of one record
+    /// knows by one number whether that record moved since.
+    moved: BTreeMap<String, u64>,
 }
 
 /// What one answer moved: the keys it made or changed, and those gone.
@@ -62,6 +66,13 @@ impl Held {
     /// something again only once what it's made from moved.
     pub fn taken(&self) -> u64 {
         self.taken
+    }
+
+    /// What [`Held::taken`] read as the record at `key` last moved: the
+    /// same while that record reads as it did, whatever else moves, and
+    /// more once it reads otherwise. None for a key not held.
+    pub fn moved_at(&self, key: &str) -> Option<u64> {
+        self.moved.get(key).copied()
     }
 
     /// Takes one answer to a watch: its records whole, which stand for
@@ -124,6 +135,15 @@ impl Held {
         }
         if !moved.is_empty() {
             self.taken += 1;
+        }
+        for key in &moved.gone {
+            self.moved.remove(key);
+        }
+        for key in &moved.changed {
+            // One both changed and gone in an answer is gone.
+            if self.records.contains_key(key) {
+                self.moved.insert(key.clone(), self.taken);
+            }
         }
         moved
     }

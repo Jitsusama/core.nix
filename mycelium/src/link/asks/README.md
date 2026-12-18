@@ -85,9 +85,11 @@ folder for each thing asked.
 - `passed_on.rs`: a steer for a session that lives on another
   machine than the one its link reaches, which the far end's node
   is to pass on. Why only a pick goes this way, and what the end
-  that hears one answers: nothing of it is written on its own
+  that hears one does: nothing of it is written on its own
   machine, one for a session it told no stub of from that machine
-  is refused, and none is passed on yet.
+  is refused, and any other is handed to its machine's node with
+  what only the end knows of it, the node's answer said back as it
+  came.
 - `quests.rs`: a quest the other end asks of this machine's node.
   How an end that asks stands to this one, why one is answered no
   quest, and the end's answer, handed on to what answers by what
