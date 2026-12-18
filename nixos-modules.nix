@@ -37,7 +37,7 @@
   dbus = ./modules/dbus/nixos.nix;
   ddcutil = ./modules/ddcutil/nixos.nix;
   desk-facts = ./modules/desk-facts/nixos.nix;
-  desktop-acts = ./modules/desktop-acts/nixos.nix;
+  desktop-acts = ./modules/desktop-acts/system.nix;
   device-check = ./modules/device-check/nixos.nix;
   dictation = ./modules/dictation/nixos.nix;
   disk-dirtiers = ./modules/disk-dirtiers/nixos.nix;
