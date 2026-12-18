@@ -75,6 +75,13 @@ ShellRoot {
     // The to-do its session raised as it ended with its work unfinished,
     // which that session asks him itself too while its want is served.
     readonly property var ends: far("ends-unfinished-KTT752", { minutes: 4 })
+    // Another session's, whose own ask never had its bell here: one that
+    // stood before this shell began, say.
+    readonly property var unrung: far("ends-unfinished-REEF22", { minutes: 6,
+        owner: { session: "s-reef", address: "REEF22" } })
+    // The first end hold as its session raises it anew, under the same
+    // id, set as it is told.
+    property var endsAnew: null
     // One he puts off, as its session then says it in other words, and
     // as it then asks something else of him.
     readonly property var edit: far("edit", { minutes: 6 })
@@ -97,7 +104,7 @@ ShellRoot {
     // record among them, which For You never reads from it.
     readonly property var toDoRecords: [{ key: "to-do:slack:home", kind: "to-do", state: "now",
         order: 0, ready: true, item: { id: "home", quest: "slack", title: "Home" } }]
-        .concat(again ? [sign, review, fresh, anewRaised] : [sign, wait, third, ends])
+        .concat(again ? [sign, review, fresh, anewRaised] : [sign, wait, third, ends, unrung])
 
     property var nodeWatches: ({})
     property var toDoWatch: null
@@ -196,8 +203,11 @@ ShellRoot {
             Expect.same("those not ready wait under Later, though the index holds no such quest",
                 ids(WaitingOnYou.later), ["wait", "third"]);
             Expect.same("only the folder's own rang: those standing as the daemon's were first"
-                + " heard are remembered as said", [notices, Object.keys(WaitingOnYou.noticed).sort()],
-                [["Home"], [`${quest}:sign`, "slack:home"]]);
+                + " heard are remembered as said, and the end hold held back with them, its"
+                + " session's ask being its notice, but not the one whose session's ask had no"
+                + " bell here",
+                [notices, Object.keys(WaitingOnYou.noticed).sort()],
+                [["Home"], [`${quest}:${ends.item.id}`, `${quest}:sign`, "slack:home"]]);
             Expect.same("and that first hearing is written down", typeof onDisk().heard, "number");
             Expect.same("one is from its quest by the index's title, else its session's",
                 [WaitingOnYou.questOf(item("third")), WaitingOnYou.questOf(item("sign")),
@@ -309,19 +319,34 @@ ShellRoot {
             return true;
         },
         "an end hold to stand once its session asks him no more": () => {
-            if (notices.length < 3 || drawn.length < 6)
+            if (drawn.length < 7)
                 return false;
-            Expect.same("with no want of its session served, it stands as any other: drawn,"
-                + " counted, rung once and said as drawn",
-                [ids(WaitingOnYou.now), notices[2], drawn[5]],
-                [["home", ends.item.id], "Do ends-unfinished-KTT752", drawnOf(ends)]);
+            Expect.same("with no want of its session served, each stands as any other, drawn,"
+                + " counted and said as drawn",
+                [ids(WaitingOnYou.now), drawn.slice(5)],
+                [["home", ends.item.id, unrung.item.id], [drawnOf(ends), drawnOf(unrung)]]);
+            root.waiting = "the same end hold raised anew to be drawn again";
+            root.endsAnew = far(ends.item.id, { minutes: 4, said: 4,
+                raisedAt: new Date(Date.now() + 60000).toISOString() });
+            tell(toDoWatch, [endsAnew]);
+            return true;
+        },
+        "the same end hold raised anew to be drawn again": () => {
+            if (drawn.length < 8)
+                return false;
+            Expect.same("raised anew under the same id, it is said as drawn again",
+                drawn[7], drawnOf(endsAnew));
             root.waiting = "one more to ring and be put off";
             tell(toDoWatch, [edit]);
             return true;
         },
         "one more to ring and be put off": () => {
-            if (notices.length < 4)
+            if (!notices.includes("Do edit"))
                 return false;
+            Expect.same("the end hold whose session's ask had no bell here rang once as it rose;"
+                + " the one whose ask had rang nothing then, that ask being its one notice, and"
+                + " rang once its session raised it anew; then the next to-do rang",
+                notices.slice(2), [`Do ${unrung.item.id}`, `Do ${ends.item.id}`, "Do edit"]);
             root.waiting = "his put-off on it to be kept";
             root.answers = [{ done: true, tells: [told(edit, "later", { said: "not now", at: 1,
                 current: true })] }];
@@ -370,10 +395,10 @@ ShellRoot {
             return true;
         },
         "another to ring and be said done": () => {
-            if (notices.length < 5)
+            if (notices.length < 6)
                 return false;
             Expect.same("the one back for a changed ask rang nothing: the next bell is the next"
-                + " to-do's", notices.slice(3), ["Do edit", "Do anew"]);
+                + " to-do's", notices.slice(4), ["Do edit", "Do anew"]);
             root.waiting = "his done on that one to be kept";
             root.answers = [{ done: true, tells: [told(anew, "done")] }];
             WaitingOnYou.settle(item("anew"), "done");
@@ -387,11 +412,11 @@ ShellRoot {
             return true;
         },
         "one raised anew after his done to ring": () => {
-            if (notices.length < 6)
+            if (notices.length < 7)
                 return false;
             const back = item("anew").back;
             Expect.same("raised anew since his done, it waits again, says so, and rings once more",
-                [ids(WaitingOnYou.now).includes("anew"), back?.how, back?.anew, notices[5]],
+                [ids(WaitingOnYou.now).includes("anew"), back?.how, back?.anew, notices[6]],
                 [true, "done", true, "Do anew"]);
             root.waiting = "the folder's own raised anew after his done to ring";
             WaitingOnYou.settle(item("home"), "done");
@@ -402,12 +427,12 @@ ShellRoot {
             return true;
         },
         "the folder's own raised anew after his done to ring": () => {
-            if (notices.length < 7)
+            if (notices.length < 8)
                 return false;
             const back = item("home").back;
             Expect.same("the folder's own, raised anew since his done, waits again, says so, and"
                 + " rings once more, though it was said as a notice before",
-                [ids(WaitingOnYou.now).includes("home"), back?.how, back?.anew, notices[6]],
+                [ids(WaitingOnYou.now).includes("home"), back?.how, back?.anew, notices[7]],
                 [true, "done", true, "Home"]);
             root.waiting = "";
             console.info("every case holds");
@@ -441,7 +466,9 @@ ShellRoot {
     // The agents daemon serves a want of the session whose end hold the
     // first run holds back.
     Component.onCompleted: {
-        Sessions.wants = again ? {} : { KTT752: { kind: "want", address: "KTT752" } };
+        Sessions.wants = again ? {} : { KTT752: { kind: "want", address: "KTT752" },
+            REEF22: { kind: "want", address: "REEF22" } };
+        Sessions.wantsNoticed = "KTT752";
         Sessions.running = [{ address: "KTT752", title: "Skiff Ready",
             presence: { session: "s-ktt", addresses: ["KTT752"] } }];
     }
