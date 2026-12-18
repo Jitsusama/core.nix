@@ -24,6 +24,7 @@ mod held_none;
 mod in_no_hold;
 pub(super) mod older;
 mod own_socket;
+mod shared;
 mod viewed;
 
 const KESTRL: &str = "QEST-20261116-KESTRL";

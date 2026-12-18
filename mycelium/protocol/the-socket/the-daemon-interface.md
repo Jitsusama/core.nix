@@ -1679,7 +1679,8 @@ the cell's address, as [Forages](forages.md#forages) says; its live fields are
 
 The `hypha` kind holds each quest this machine's quest store holds,
 keyed by the quest's id, as [Hyphae](hyphae.md#hyphae) says; its live fields
-are `title`, `status`, `priority`, `parent`, `documents` and `more`.
+are `title`, `status`, `priority`, `parent`, `documents`, `more` and
+`shared`.
 
 A team's `glyph` is the shape every view draws it by: `square`,
 `triangle`, `plus`, `hexagon`, `circle`, `down-triangle` or `star`.

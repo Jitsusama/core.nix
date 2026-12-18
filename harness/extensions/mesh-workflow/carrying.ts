@@ -111,7 +111,7 @@ import {
 	type LeavingFrom,
 	roomRefusesOrdered,
 } from "../../lib/internal/carry/room-takes.ts";
-import { partsFor } from "../../lib/internal/carry/scratch-parts-packed.ts";
+import { laysFor } from "../../lib/internal/carry/scratch-parts-packed.ts";
 import {
 	byHand,
 	leftUnsaid,
@@ -616,7 +616,7 @@ async function carriedOut(
 			here: thisMachine(),
 			folder: ctx.sessionManager.getCwd(),
 			loose: places.loose,
-			scratch: scratchHere(quest),
+			scratch: scratchHere(quest, going.takes),
 		},
 		places.note,
 		async (didntGo) => ({
@@ -780,7 +780,7 @@ async function carryWatched(
 		// On a room a fenced command writes a tree's own settings, which
 		// this git, run outside every fence, puts aside.
 		room: roomLeftFor(going.to, roomShared()),
-		...partsFor(going, thisMachine()),
+		...laysFor(going, thisMachine()),
 		...rollsFor(sessions, going.to, going.takes),
 		// A snapshot git reads no tree in stays here and keeps nothing back.
 		pinned: keptSnapshots(),

@@ -4,6 +4,8 @@ use crossterm::event::KeyEventKind;
 
 use super::*;
 
+mod keyed;
+
 /// Has the node's watch of its cells say the gate runs on
 /// `machine`: its record field for field as a node said a
 /// session's cell on 12 December 2026, which names its machine,

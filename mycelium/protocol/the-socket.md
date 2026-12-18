@@ -2975,6 +2975,33 @@ node starts from then on: a session already held keeps the words it
 was started with, a kit since refused among them, until it ends, and
 one held by an older node keeps the folder it was started with.
 
+A session the node holds within a launcher its machine declares has
+its holder told where that launcher is declared, beside the
+launcher's words (`holder --within-follows`): the file, the accounts
+that may write it, the fence it is declared for and how many of the
+words are the launcher's. The holder reads the launcher there as each
+start of its program begins, the first too, held to all the node
+holds one to, and starts the program within it in place of the words
+its hold was begun with. So a machine laid anew is one whose held
+sessions start within its launcher from their next start on, and with
+it whatever that launcher names, the pi and the tools among them,
+with no hold ended. The words after the launcher's, which cut or
+enter the session's tree, and its login shell stay as the hold was
+begun with them. The node's log says a start within another launcher
+than the last: `` hold 1a2b3c4d starts its program within the
+launcher ``, the file, `` declares now, ``, that launcher's words,
+`` , where its last start ran within `` or `` , where its node began
+it within ``, before any start, and the words before. Where the
+launcher can't be read as a start begins, that start runs within the
+one its last start ran within, or the one its node began it within
+before any, and the log says so and why, once until the launcher
+reads again; each start asks for it again, and nothing is parked or
+ended for it. A pi that fences its own commands, and a hold from a
+terminal, run within no launcher a machine declares and are told
+nothing to follow. A holder is the build that began its hold, so a
+hold that a node from before this began keeps the launcher it began
+within until that hold ends.
+
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
 `memory_available` in bytes, `pressure` (`cpu`, `memory` and `io`, the

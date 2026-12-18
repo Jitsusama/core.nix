@@ -166,7 +166,9 @@ mapped, paused, resumed, woken, carried home, stopped and closed, and an
 ended one reopened from Cells' Ended; a hypha can start a session,
 orchestrate, go first in the queue and conclude. A cell once said to be
 working is moving, one listening is quiet and one parked is dormant. The
-trees, checkouts and changes agents work in are [Code](#code)'s words.
+trees, checkouts and changes agents work in are [Code](#code)'s words. The
+mycelium's wire keeps two older words as names, a machine's `room` and a
+session's `seat`: prose and what is shown say machine and session.
 
 | Word | Means | Not | In code |
 | ---- | ----- | --- | ------- |
