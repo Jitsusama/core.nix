@@ -505,7 +505,7 @@
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
       "PICTURED_SLOWDOWN=4"
-      "PICTURED_ONLY=setup+pace"
+      "PICTURED_ONLY=ground"
     ];
   };
   # SCRATCH too: his one bound in to a lone half column and out, thirty-two
@@ -526,7 +526,7 @@
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
       "PICTURED_SLOWDOWN=16"
-      "PICTURED_ONLY=bound"
+      "PICTURED_ONLY=ground"
     ];
   };
 
