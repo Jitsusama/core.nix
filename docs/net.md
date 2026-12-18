@@ -489,7 +489,8 @@ crate's folder builds no library there: the gate lets it off the library's
 tests, the command's and the doc tests
 (`mycelium/scripts/writers-gate-left.sh`), and its log holds a line opening
 `left to the landed run:` in that build's place, which `ready` takes as it
-takes the build's and says with its yes. What that gives up: no test of the
+takes the build's, where the head the line names is the one asked of, and
+says with its yes. What that gives up: no test of the
 library runs on such a head before its merge, so the checks left to the
 gate first run on the main that holds the merge, where a red is one revert
 by the head's writer; and the line is taken at the log's word, as the rest

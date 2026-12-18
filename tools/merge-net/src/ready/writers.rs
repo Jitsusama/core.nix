@@ -70,7 +70,8 @@
 //! let off the library's tests by main's copy of the gate
 //! (`mycelium/scripts/writers-gate-left.sh`), which then builds no
 //! library and says in a line opening `left to the landed run: `
-//! what it left. That line stands in the build's place, and the yes
+//! what it left, at which head. That line stands in the build's
+//! place where the head it names is the one asked of, and the yes
 //! says that the checks changed-checks left to the gate are then run
 //! by nothing before the merge: the run on the main that holds it
 //! speaks for them, and a red there is one revert by the head's
@@ -120,6 +121,10 @@ const BUILT: &str = "lib-build-rc=0 ";
 /// library, having let off its tests a head that moves nothing
 /// compiled under the crate's folder.
 const LET_OFF: &str = "left to the landed run: ";
+
+/// What stands in that line ahead of the head it was let off at,
+/// the first twelve of its name.
+const LET_OFF_AT: &str = " neither built nor run at ";
 
 /// Whether `files`, a head's change, moves what the writers' gate
 /// judges.
@@ -468,11 +473,24 @@ fn leaves(repo: &Path, commit: &str, main: &str) -> bool {
         .is_ok_and(|list| names_one(&list))
 }
 
-/// What `log`, a pass's own, says of the library's build: what is
-/// told where main's copy of the gate ran and built it, or let the
-/// head off it, and what is wrong where nothing says so. A pass that
-/// names its copy names one of main's (`passed`).
-fn library(log: &str) -> Result<&'static str, String> {
+/// The head a line of a gate's log says it let off the library's
+/// tests: the hex after the words that stand ahead of it, or none
+/// where the line is no such line.
+fn let_off_at(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix(LET_OFF)?;
+    let named = &rest[rest.find(LET_OFF_AT)? + LET_OFF_AT.len()..];
+    let ends = named
+        .find(|letter: char| !letter.is_ascii_hexdigit())
+        .unwrap_or(named.len());
+    Some(&named[..ends])
+}
+
+/// What `log`, the pass of `commit`'s own, says of the library's
+/// build: what is told where main's copy of the gate ran and built
+/// it, or let that head off it, and what is wrong where nothing
+/// says so. A pass that names its copy names one of main's
+/// (`passed`).
+fn library(log: &str, commit: &str) -> Result<&'static str, String> {
     let says = |opens: &str| log.lines().any(|line| line.starts_with(opens));
     if !says(RAN) {
         return Err(format!(
@@ -483,12 +501,26 @@ fn library(log: &str) -> Result<&'static str, String> {
     }
     if says(BUILT) {
         Ok("; that run built the library, which the checks changed-checks left to it stand on")
-    } else if says(LET_OFF) {
+    } else if log
+        .lines()
+        .any(|line| let_off_at(line) == Some(short(commit)))
+    {
         Ok(
             "; that run built no library, since the head moves nothing compiled under the \
              crate's folder, so the checks changed-checks left to it first run on the main \
              that holds the merge, where a red is one revert by the head's writer",
         )
+    } else if let Some(line) = log.lines().find(|line| line.starts_with(LET_OFF)) {
+        Err(format!(
+            "its log's line opening «{}» names {} as the head let off the library's tests, \
+             and this head is {}, so nothing says that run let this head off, and \
+             changed-checks leaves to it the checks {LEFT} names",
+            LET_OFF.trim_end(),
+            let_off_at(line)
+                .filter(|head| !head.is_empty())
+                .map_or_else(|| "no head".to_owned(), super::plainly),
+            short(commit)
+        ))
     } else {
         Err(format!(
             "its log holds no line opening «{}», so that run didn't build the library, \
@@ -510,7 +542,7 @@ fn built_whole(
         return Ok(Some(told));
     }
     let left = left_in(folder, commit);
-    match library(left.log.as_deref().unwrap_or_default()) {
+    match library(left.log.as_deref().unwrap_or_default(), commit) {
         Ok(built) => Ok(Some(format!("{told}{built}"))),
         Err(wrong) => Err(refusal(
             commit,
