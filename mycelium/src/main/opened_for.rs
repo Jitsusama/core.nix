@@ -59,6 +59,20 @@ pub(super) fn unsaid(machine: &str, what: &str, why: &io::Error) -> Unopened {
     }
 }
 
+/// Why no machine is read as the one that made this one where its
+/// node keeps no record of any: a machine nothing made, as one that
+/// lends others is.
+pub(super) const MADE_BY_NONE: &str = "no machine is kept as the one that made this one";
+
+/// Whether `kept`, why a key was read as no maker's, says this
+/// machine was made by none ([`MADE_BY_NONE`]), and not by another
+/// machine or by one whose word of it no hand has checked.
+pub(super) fn made_by_none(kept: &str) -> bool {
+    // A stand-in, until the code its case asks for is written.
+    let _ = (kept, MADE_BY_NONE);
+    false
+}
+
 /// The words that join, from this machine, the session held by the
 /// id on the machine `asked` names in its realm, as the node at
 /// `socket` says them, for `from`, a machine that didn't make this
@@ -118,7 +132,8 @@ mod tests {
 
     use mycelium::record::Session;
 
-    use super::{OPENS_FOR_A_HAND, Stands, by_a_hand, by_its_program};
+    use super::super::OPENS_ONLY_FOR;
+    use super::{MADE_BY_NONE, OPENS_FOR_A_HAND, Stands, by_a_hand, by_its_program, made_by_none};
 
     fn words(said: &str) -> Vec<String> {
         said.split(' ').map(str::to_owned).collect()
@@ -229,7 +244,32 @@ mod tests {
         );
         let longest = none(&"h".repeat(63), "7bf12940");
         assert!(longest.len() < 240, "under 240 characters: {longest}");
-        assert!(longest.starts_with("this machine opens a session on another "));
+        assert!(
+            longest.starts_with("this machine opens a session on another "),
+            "it opens as what a maker's key alone is given does: {longest}"
+        );
+    }
+
+    // A machine another made opens a session for that one alone,
+    // and one whose maker no hand has checked, or whose node shares
+    // nothing, for none: a hand's key is opened one only by a
+    // machine none made.
+    #[test]
+    fn a_hands_key_is_opened_a_session_only_by_a_machine_none_made() {
+        assert!(
+            made_by_none(&format!("{OPENS_ONLY_FOR}, and {MADE_BY_NONE}")),
+            "a machine that keeps no maker"
+        );
+        for why in [
+            "which osprey isn't: kestrel is kept as that one",
+            "and kestrel is kept as the one that did on its own first word",
+            "and this machine's node shares nothing",
+        ] {
+            assert!(
+                !made_by_none(&format!("{OPENS_ONLY_FOR}, {why}")),
+                "a machine refusing since {why}"
+            );
+        }
     }
 
     // A way's key is the word of whichever machine passed the way
