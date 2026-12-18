@@ -972,6 +972,30 @@ ShellRoot {
                 JSON.stringify(found.map(row => [row.notice, row.name])));
             expect("and listed again, it isn't made again",
                 pastNotices.search("parcel").rows[0] === found[0], "made again");
+            // A letter typed on is answered anew, mostly with what the answer
+            // before it found: the same notice under other words is the row
+            // already made of it, and one that reads otherwise is made anew.
+            const answered = pastNotices.answers.kept;
+            const first = answered.find(one => one.words === "parcel");
+            const key = first.keys[0];
+            const brought = (words, row) => ({ words: words, keys: [key], rows: { [key]: row },
+                made: {}, found: 1, at: first.at });
+            const same = JSON.parse(JSON.stringify(first.rows[key]));
+            const other = Object.assign({}, same, { name: "Parcel delivered twice" });
+            pastNotices.answers.kept = answered.concat([brought("parcel d", same),
+                brought("parcel t", other)]);
+            const madeSoFar = pastNotices.tally.rows;
+            const again = pastNotices.search("parcel d").rows;
+            expect("a notice an answer before it brought is the row that answer made, made once",
+                again[0] === found[0] && pastNotices.tally.rows === madeSoFar,
+                `${again[0] === found[0] ? "the same row" : "another row"}, `
+                    + `${pastNotices.tally.rows - madeSoFar} made`);
+            const anew = pastNotices.search("parcel t").rows;
+            expect("a notice an answer brought reading otherwise is made anew",
+                anew[0] !== found[0] && anew[0]?.name === "Parcel delivered twice"
+                    && pastNotices.tally.rows === madeSoFar + 1,
+                `${anew[0]?.name}, ${pastNotices.tally.rows - madeSoFar} made`);
+            pastNotices.answers.kept = answered;
             // Two asks typed over, then typed back to what's kept: neither
             // answer is searched again for, and only the last to come says
             // it was dropped, which ends a key's wait on the notices.
