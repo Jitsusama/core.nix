@@ -347,14 +347,29 @@ Pieces, so a change to one piece touches that piece's note.
     census a send reads, and on its mission by the hypha group
     its work puts it in, never one it only joined. It ends at a
     later call, once a cell they were put to answered; with
-    `carryOn` it forgets them instead. Remains put stand for an
+    `carryOn` it forgets them instead. As it ends so, it keeps in
+    its own hypha's record who carries them, as `hypha tie` would:
+    it `draws` from the hypha the answering cell extends, read
+    from that cell's presence (`lib/mesh/remains-carried.ts`). The
+    record of open work reads who carries a hypha from a tie and
+    never from a Journey's prose, so until 18 December 2026 each
+    such end read there as work nobody holds. A cell that extends
+    no hypha, one no presence here speaks of and one on the same
+    hypha get no tie, a tie that can't be written stops no end,
+    and the Journey line says which of these it was. Any answer
+    that is no proposal, from a cell they were put to, reads as
+    holding them: an answer can't yet say they are not its own.
+    Remains put stand for an
     end for a day, and only while the call brings no words they
     don't hold: otherwise they are put anew.
   - With no cell live on its mission, or none answering in two
     hours, the remains as they were put go to the network as a
     need, as a finding about the hypha's title, and it ends in
     the same call, the hypha left open with a Journey line that
-    says who holds them. Its own process tells it once the two
+    says who holds them. No tie is written then, since the cell
+    is gone before any answer: a cell that takes such remains up
+    ties `nourishes` to the ended hypha on its own, by hand. Its
+    own process tells it once the two
     hours have passed (standing-widget's `flow.ts`). A need the
     network took and found no other cell for is put all the same
     (`lost` in the send's details says which); one that could not

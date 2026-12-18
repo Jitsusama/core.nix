@@ -31,9 +31,10 @@
  *   or says it should carry on, which the session then says here;
  * - with no cell live on its mission, or none answering in two hours,
  *   they go to the network as a need, and it ends in the same call;
- * - it keeps the line of its end in the machine's fallow record, writes
- *   who holds its remains in its quest's Journey, and closes once its
- *   turn is over.
+ * - it keeps the line of its end in the machine's fallow record, keeps
+ *   in its hypha's record who carries its remains where a cell took
+ *   them (lib/mesh/remains-carried.ts), writes who holds them in its
+ *   quest's Journey, and closes once its turn is over.
  *
  * A session on no quest holds nothing a record names, so it closes at
  * once, as it did before 16 December 2026. One told the person has
@@ -193,6 +194,12 @@ export interface OwnEnding {
 	 * stands to type in.
 	 */
 	typed?(since: string): void;
+	/**
+	 * Keep in its hypha's record that the hypha the cell `taker` extends
+	 * carries its remains, and say what came of it as its Journey holds
+	 * it (lib/mesh/remains-carried.ts). Left out, nothing is kept.
+	 */
+	carried?(taker: string): string;
 	/** Add a line to its quest's Journey; whether it was written. */
 	journal(line: string): boolean;
 	/** Whether its quest's Journey holds `line` already. */
@@ -711,7 +718,9 @@ async function endOnceSaid(
 	if (!keepFlow(own.dir, line)) {
 		return "Nothing ended: the line of its end could not be kept in this machine's fallow record, and no end is made that the record doesn't hold.";
 	}
-	const where = whereSaid(went);
+	// A tie that can't be written stops no end: what it says does.
+	const tie = taker === undefined ? undefined : own.carried?.(taker);
+	const where = [whereSaid(went), ...(tie ? [tie] : [])].join(" ");
 	if (kept !== undefined) {
 		const undone = ownLines(params.undone);
 		// Remains no cell took are held whole, as they were put: a later

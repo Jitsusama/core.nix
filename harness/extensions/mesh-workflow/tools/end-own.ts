@@ -35,6 +35,7 @@ import {
 	saidAt,
 	toldTheirs,
 } from "../../../lib/mesh/remains.ts";
+import { carriedSaid } from "../../../lib/mesh/remains-carried.ts";
 import { starterOf } from "../../../lib/mesh/started-by.ts";
 import {
 	cellAskedStart,
@@ -314,6 +315,7 @@ export async function endingOf(
 	const says = quest === undefined ? undefined : saysOf(places.quests, quest);
 	const left =
 		quest === undefined ? undefined : ownLeft(places, quest, await reach());
+	const record = left?.dir;
 	const asker =
 		reading.asker.by === "cell" && reading.asker.address !== undefined
 			? reading.asker.address
@@ -388,6 +390,20 @@ export async function endingOf(
 		put: (to, text) => putFrom(at, to, text, left?.title),
 		row: rowOf(at, quest),
 		...(own.typed === undefined ? {} : { typed: own.typed }),
+		// Read as the end is made: the cell that answered may have come
+		// onto its hypha since this call began.
+		...(quest === undefined || record === undefined
+			? {}
+			: {
+					carried: (taker) =>
+						carriedSaid({
+							dir: record,
+							own: quest,
+							taker,
+							seen: at.presences.all(),
+							now: Date.now(),
+						}),
+				}),
 		journal: (line) =>
 			left?.dir !== undefined && appendJourneyByPath(left.dir, line),
 		counted: (line) =>
