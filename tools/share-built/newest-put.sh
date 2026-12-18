@@ -29,6 +29,13 @@
 # of the mains merged in the last hour that any row names, how many are
 # put, how many of those inside twenty minutes, and the middle lag.
 #
+# A machine whose nix signs nothing it builds hands on nothing another
+# takes, and its follower's row of a call made as its key went begins
+# «does not sign». Such a last row is no second owed: the main is put
+# where every other last row says its second, and by nobody where no
+# other machine has a row of it. The line then names each such machine
+# and how many of the hour's mains it was counted out of.
+#
 # A row «wide» is no main's hand-on and is counted with none. One with no
 # second names a main whose merge moved a file that makes every machine
 # build a kernel or Qt; one with a second says when kernels or Qt modules
@@ -168,12 +175,17 @@ awk -F '\t' -v now="$now" -v swept="$swept" '
   }
   {
     merged[$1] = $2
-    last[$1 "\t" $7 "\t" $8] = $5
+    last[$1 "\t" $7 "\t" $8] = ($10 ~ /^does not sign/) ? -1 : $5
   }
   END {
     for (key in last) {
       split(key, field, "\t")
-      if (last[key] == 0) waits[field[1]] = 1
+      if (last[key] < 0) {
+        if (merged[field[1]] >= now - 3600 && !((field[2] "\t" field[1]) in out)) {
+          out[field[2] "\t" field[1]] = 1
+          unsigned[field[2]]++
+        }
+      } else if (last[key] == 0) waits[field[1]] = 1
       else if (last[key] > latest[field[1]]) latest[field[1]] = last[key]
     }
     for (main in merged) {
@@ -196,6 +208,10 @@ awk -F '\t' -v now="$now" -v swept="$swept" '
         substr(wide_main, 1, 12), clock(wide_merged), (now - wide_merged) / 60, why)
     else if (wide_put > 0)
       tail = sprintf("; wide rebuild put %s (%s)", clock(wide_put), what)
+    machines = asorti(unsigned, who)
+    for (at = 1; at <= machines; at++)
+      tail = tail sprintf("; %s does not sign what it builds: counted out of %d of the hour\047s" \
+        " mains", who[at], unsigned[who[at]])
     tail = tail swept
     if (best == "") {
       printf "newest-put: no main is put yet: none has all it handed on standing%s\n", tail

@@ -112,8 +112,15 @@
 # «built» left waiting. It takes up no build that was in hand, whose
 # main then has no row «built», and no row «wide» left waiting: what
 # either would have handed on goes with a later main's call or pass.
-# Whether this store signs is read from nix.conf alone, so a key named
-# only in a file it includes reads as none.
+#
+# A store whose nix signs nothing it builds hands on nothing another
+# machine takes, so while nix.conf names no key the follower hands on
+# and builds for no main and step 4 rests: it says so once, looks again
+# each minute, and once a key is named takes up the mains whose records
+# came meanwhile. On 18 December a switch took one machine's key, and
+# for eighty minutes each row it wrote said a push that failed. Whether
+# it signs is read from nix.conf alone, so a key named only in a file it
+# includes reads as none.
 #
 # Long because its four steps are one loop over one folder's files, each
 # writing its rows through the same wait for the listing, and a seventh
@@ -150,7 +157,7 @@ ENVIRONMENT
   FOLLOW_MAIN_WAITS      how long a row waits for its paths, in seconds
 
 EXIT
-  0 another follower runs in the folder, or this store signs nothing
+  0 another follower runs in the folder
   1 it couldn't begin, or a step of its own ended: follow.log says which
   64 asked wrongly
 EOF
@@ -275,10 +282,9 @@ set -E
 trap 'say "a step of its own ended $? at line $LINENO"' ERR
 
 say "begins, pid $$, as $name, turn $turn of $of that share the mains' builds"
-if ! grep -q '^secret-key-files' "$conf" 2> /dev/null; then
-  say "this machine's nix signs nothing it builds ($conf names no secret-key-files): ends"
-  exit 0
-fi
+# A line of nix's own settings that names a key to sign with: one that
+# names none, as a switch leaves it, signs nothing.
+signing='^secret-key-files[[:blank:]]*=[[:blank:]]*[^[:blank:]]'
 if [ ! -r "$share_built" ]; then
   say "no share-built.sh stands beside this ($share_built): ends"
   exit 1
@@ -492,7 +498,14 @@ row() {
   paths=$(grep -c . "$log.handed" 2> /dev/null || true)
   if [ -r "$log.line" ]; then line=$(< "$log.line"); fi
   if [ -r "$log.ended" ]; then ended=$(< "$log.ended"); fi
-  if [ "$ended" != handed ]; then short=yes; fi
+  if [ "$ended" != handed ]; then
+    short=yes
+    # The key went while the call ran: the row says so first, and
+    # newest-put counts it out and waits on no second of it.
+    if ! grep -q "$signing" "$conf" 2> /dev/null; then
+      line="does not sign: this machine's nix signs nothing it builds; $line"
+    fi
+  fi
   # One look first, so the row stands at once and a restart loses none.
   stood=0
   if [ -z "$short" ]; then stood_by "$log.all" 1; fi
@@ -755,6 +768,27 @@ fi
 fetched_at=0
 while :; do
   carry_rows
+  # While this store's nix signs nothing it builds, no main is handed on
+  # or built for and step 4 rests, said once: a row of such a hand-on
+  # would wait for a second that can't come. Its records are kept, so
+  # their mains are taken up, newest first, once a key is named again.
+  if ! grep -q "$signing" "$conf" 2> /dev/null; then
+    if [ ! -e not-signing ]; then
+      date +%s > not-signing
+      say "this machine's nix signs nothing it builds ($conf names no key in" \
+        "secret-key-files): it hands on and builds for no main until it does"
+    fi
+    sleep 60
+    continue
+  fi
+  if [ -e not-signing ]; then
+    now=$(date +%s)
+    since=$(< not-signing)
+    if [[ ! $since =~ ^[0-9]+$ ]]; then since=$now; fi
+    say "this machine's nix signs what it builds again, $(((now - since) / 60)) min after it" \
+      "was found not to: mains are handed on for again"
+    rm -f not-signing
+  fi
   wide 9>&- &
   # The sixty newest records kept here, of mains not handed on for yet,
   # newest first, and the second each was met.
@@ -840,6 +874,13 @@ while :; do
     say "main ${main:0:12}: $line; it is handed on for again"
     rm -f "done/$main"
     sleep 30
+    continue
+  fi
+  if [ "$ended" != handed ] && ! grep -q "$signing" "$conf" 2> /dev/null; then
+    # The key went while the call ran: its row says so, and the main is
+    # handed on for again once a key is named.
+    rm -f "done/$main"
+    row "$main" "$merged" "$met" had "$holds" "$log" 9>&- &
     continue
   fi
   echo "handed on for at $now" > "done/$main"

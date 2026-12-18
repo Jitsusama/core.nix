@@ -10,5 +10,7 @@
   the carries a newer one of the same file replaced, leaving one under two minutes old, a
   folder that holds more than the rows and a fuller carry that one cut short would replace,
   and without it removes nothing; neither reads nor sweeps a carry whose folder's name holds a
-  tab; and ends 64 with no folder or one that doesn't stand
+  tab; counts out a last row that begins «does not sign», so its main is put by the machines
+  that sign or by nobody, and names its machine once with the hour's mains it was counted out
+  of; and ends 64 with no folder or one that doesn't stand
 ''

@@ -19,6 +19,9 @@
 # and not twice in five minutes; a row left waiting at a restart waited
 # for again; a listing that fails said once, and asked once in the age
 # given however many rows wait; a second follower in the folder ending;
+# a machine whose key goes handing on for no main and no kernel, said
+# once, until a key is named again, the row of the call it went under
+# saying so;
 # and newest-put, beside it, reading the rows it wrote. It holds it too
 # to what it does where something fails: a store that doesn't answer
 # never read as a main that stands or has nothing to build; a main whose
@@ -80,8 +83,8 @@ await() {
   done
 }
 
-mkdir bin tool home store nixstore cache hub conf unsigned beneath lacked unheard
-mkdir push-refuses
+mkdir bin tool home store nixstore cache hub conf beneath lacked unheard
+mkdir push-refuses key-goes
 export HOME=$work/home FOLLOW_MAIN_TEST=$work
 unset XDG_CACHE_HOME XDG_STATE_HOME
 # Git reads no settings but the made repository's own, as in a check's
@@ -92,7 +95,6 @@ state=$HOME/.local/state/share-built
 mkdir -p "$records" "$state"
 cp "$script" tool/follow-main.sh
 echo 'secret-key-files = /a/key' > conf/nix.conf
-echo 'substituters = https://cache.example.org' > unsigned/nix.conf
 
 # The path of a main's N-th output, as every stand-in spells it.
 printf '#!%s\n' "$BASH" > bin/out
@@ -111,7 +113,9 @@ printf '#!%s\nexec %s 0.1\n' "$BASH" "$sleep" > bin/sleep
 # hand-on lock, which hands on a path of its own meanwhile; every call
 # for one under held-always finds it held. The push a cut-short line
 # names is as long as a store's path makes one, so the words that say
-# it was cut short lie past what a row keeps of the line.
+# it was cut short lie past what a row keeps of the line. The call for
+# one under key-goes, once, finds its push refused whole, as the switch
+# that took the machine's key leaves nix's settings naming none.
 cat > tool/share-built.sh << 'EOF'
 set -euo pipefail
 at=$FOLLOW_MAIN_TEST
@@ -128,6 +132,13 @@ if [ -e "$at/held-always/$main" ] || { [ -e "$at/held-once/$main" ] && [ "$calls
     >> "$HOME/.local/state/share-built/handed-on"
   echo "share-built: handed on nothing: another share-built hands on or bounds this store's" \
     "outputs now"
+  exit 0
+fi
+if [ -e "$at/key-goes/$main" ]; then
+  rm "$at/key-goes/$main"
+  echo 'secret-key-files = ' > "$at/conf/nix.conf"
+  echo "share-built: handed on 0 of ${main:0:12}'s 4 outputs this store built; the push ended" \
+    "3, so the rest are dropped until a later run; closures asked in 0 s"
   exit 0
 fi
 if [ -e "$at/nothing/$main" ]; then
@@ -784,15 +795,57 @@ if [ "$times" != "$builds" ] || [ "$count" != 1 ] || [ "$calls_of" != 4 ]; then
   fail "a machine that only hands on built for a main, or didn't hand on for it"
 fi
 
-# A machine whose nix signs nothing is followed on by none: it ends 0,
-# says so, and clones nothing.
-status=0
-NIX_CONF_DIR=$work/unsigned FOLLOW_MAIN_FOLDER=$work/unsigned-kept \
-  timeout 60 bash tool/follow-main.sh -- "$work/bin/push" || status=$?
-[ "$status" = 0 ] || fail "the follower on a machine that signs nothing ended $status, not 0"
-if ! grep -q 'signs nothing it builds' unsigned-kept/follow.log || [ -e unsigned-kept/core.git ]
-then
-  fail "the follower on a machine that signs nothing didn't say so, or cloned"
+# The machine's key goes, as where a switch took it, while the newest
+# main is handed on for once more: the row of that call says so first
+# and nothing more is handed on, no main's and no kernel's, said once
+# however many turns pass. Once a key is named again the main is handed
+# on for and the kernels go, with no new follower begun.
+read_rows "$m3" had
+rows_before=$count
+pushes_before=$(grep -c . push-calls || true)
+: > "key-goes/$m3"
+rm "kept/done/$m3"
+unsigned_said() {
+  grep -q 'it hands on and builds for no main until it does' "$log"
+}
+# Whether m3 was handed on for a sixth time and has that call's row, a
+# kernel was offered since the key went, and the follower said that it
+# signs again.
+taken_up() {
+  local calls pushes had
+  calls=$(grep -c "^$m3 " calls || true)
+  pushes=$(grep -c . push-calls || true)
+  had=$(awk -F '\t' -v main="$m3" '$1 == main && $8 == "had"' "$rows" | grep -c . || true)
+  [ "$calls" = 6 ] && [ "$pushes" -gt "$pushes_before" ] && [ "$had" = $((rows_before + 2)) ] &&
+    grep -q 'signs what it builds again' "$log"
+}
+begins
+await "the follower saying that this machine's nix signs nothing" unsigned_said
+rm -f kept/wide.last
+pushes_before=$(grep -c . push-calls || true)
+# Nothing marks a turn that does nothing, so the follower is given a
+# second, ten turns of its waits as the stand-in cuts them, to do what
+# it mustn't.
+"$sleep" 1
+kill -0 "$follower" 2> /dev/null || fail "the follower ended where the machine's key went"
+times=$(grep -c 'it hands on and builds for no main until it does' "$log" || true)
+calls_of=$(grep -c "^$m3 " calls || true)
+pushes=$(grep -c . push-calls || true)
+read_rows "$m3" had
+said=$(tail -n 1 <<< "$found" | cut -f 5,10)
+if [ "$times" != 1 ] || [ "$calls_of" != 5 ] || [ "$pushes" != "$pushes_before" ] ||
+  [ -e "kept/done/$m3" ] || [ "$count" != $((rows_before + 1)) ] ||
+  [[ $said != $'0\tdoes not sign: this machine'* ]]; then
+  fail "a machine whose key went handed on for a main or a kernel, said so $times times," \
+    "left the main as handed on for, or its row doesn't say so first: $calls_of calls, $said"
+fi
+echo 'secret-key-files = /a/key' > conf/nix.conf
+await "the main and the kernels being handed on once a key is named again" taken_up
+stop
+read_rows "$m3" had
+said=$(tail -n 1 <<< "$found" | cut -f 10)
+if [ -e kept/not-signing ] || [[ $said == 'does not sign'* ]]; then
+  fail "a machine that signs again still says that it doesn't: $said"
 fi
 
 # Asked wrongly it ends 64 and begins nothing: one that began all the

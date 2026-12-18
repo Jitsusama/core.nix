@@ -23,8 +23,10 @@
   row with no second for a merge that moved a kernel patch and none for another file; hands
   the carry the file of its rows, not twice in five minutes, never the rows it took last, and
   a row written between two once their time has passed; says a listing that fails once, and
-  asks it once in its age however many rows wait; ends 0 where another follower holds the
-  folder or nix signs nothing, 64 asked wrongly, and 1 where a step of its own fails, saying
-  its line; while share-built.sh still says the four things the follower reads its line for,
-  and newest-put reads the rows as the follower wrote them
+  asks it once in its age however many rows wait; where the machine's key goes, hands on for
+  no main and no kernel until one is named again, saying so once, the row of the call it went
+  under saying so first and its main handed on for again; ends 0 where another follower holds
+  the folder, 64 asked wrongly, and 1 where a step of its own fails, saying its line; while
+  share-built.sh still says the four things the follower reads its line for, and newest-put
+  reads the rows as the follower wrote them
 ''
