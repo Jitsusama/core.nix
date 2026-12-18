@@ -23,7 +23,17 @@ presence and said nothing lately: the node takes a presence
 file away and makes it again while its session lives. A send
 that was not sent, for any reason, is the tool's error and
 not its answer, with the same words.
-An address no presence holds that the records know as a
+
+A direct send to an address missing from the list checks this
+machine's park markers first. After a carry back to a room a
+session lost its presence as it parked, and the sender found
+only the old carry. A standing marker names the session and its
+addresses, not the groups it joined. Where the session has no
+presence, a send to those addresses counts it as parked here.
+A question wakes it as usual unless it parked paused. On a room
+only the node can wake its hold, so check `mesh_read` for receipt.
+
+An address no presence or park marker holds that the records know as a
 cell's is said as it stands, not as one nobody goes by: its hypha's
 record in the hyphae's folder on this machine, or one this
 machine's node names for the tag inside the three seconds a

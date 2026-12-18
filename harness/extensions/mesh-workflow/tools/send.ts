@@ -64,7 +64,7 @@ import {
 import { needRead } from "./need.ts";
 import { sayNotMine } from "./need-sent-on.ts";
 import * as noAnswer from "./no-answer.ts";
-import { peersNamed, reach, unheardOf } from "./reach.ts";
+import { peersNamed, reach, unheardOf, withParks } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
 import { askerWent, writtenAs } from "./send-gone-asker.ts";
 import { knownLately } from "./send-known-lately.ts";
@@ -899,7 +899,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		...(supersedes ? { supersedes } : {}),
 		...(ended.hold && re === ended.hold.id ? { endsHold: true as const } : {}),
 	});
-	at.sent(message);
+	at.sent(message, standing.marked);
 	// A peer reads what it writes to: overnight Skynet listened to one
 	// channel while it spoke in others, so an objection there went unheard.
 	const notHeard = to.filter(
@@ -1049,10 +1049,10 @@ export async function censusFor(
 		"presences" | "heldAsk" | "transport" | "goneElsewhere" | "blinkWait"
 	>,
 	addressed: readonly string[],
-): Promise<Census> {
+) {
 	let standing = await peers(at);
 	const wait = at.blinkWait;
-	if (wait === undefined) return standing;
+	if (wait === undefined) return withParks(standing, addressed);
 	const blinked = (census: Census): boolean => {
 		const nowhere = unheardOf(addressed, census);
 		const lately = knownLately(at, nowhere, Date.now());
@@ -1062,7 +1062,7 @@ export async function censusFor(
 		await wait();
 		standing = await peersAfresh(at);
 	}
-	return standing;
+	return withParks(standing, addressed);
 }
 
 /**

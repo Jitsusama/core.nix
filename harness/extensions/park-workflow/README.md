@@ -476,7 +476,9 @@ leave it out.
    rather than refusing it.
 2. It writes its marker,
    `park-workflow/parked/<session-id>.json`, naming its log, its
-   folder, its addresses, its hypha, when it parked, the idle limit
+   folder, its addresses, whether it parked paused (so a sender
+   without its presence still knows not to wake it on a question),
+   its hypha, when it parked, the idle limit
    it parked under (`afterMs`, 0 in a host's drain) and, as `wake`,
    the file its holder wakes it on.
 3. When its holder names a file for steers (`MYCELIUM_STEERS`), it

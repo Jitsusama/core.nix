@@ -9,6 +9,7 @@ import { MACHINE_SENDER } from "../../../lib/mesh/crossing.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
 import { overNow, roomLeft } from "../../../lib/mesh/load.ts";
+import { markedPeers } from "../../../lib/mesh/marked-peers.ts";
 import {
 	clock,
 	isHomeTo,
@@ -44,6 +45,21 @@ export function unheardOf(
 		),
 	]);
 	return groups.filter((group) => group.startsWith("@") && !homes.has(group));
+}
+
+/** A direct send counts a park here before an old record of a carry away. */
+export function withParks(standing: Census, addressed: readonly string[]) {
+	const missing = new Set(unheardOf(addressed, standing));
+	if (missing.size === 0) return { ...standing, marked: [] };
+	const listed = new Set(
+		[...standing.present, ...standing.gone].map((one) => one.session),
+	);
+	const marked = (markedPeers() ?? []).filter(
+		(one) =>
+			!listed.has(one.session) &&
+			one.addresses.some((address) => missing.has(homeOf(address))),
+	);
+	return { ...standing, marked, present: [...standing.present, ...marked] };
 }
 
 /**
