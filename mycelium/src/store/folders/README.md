@@ -35,8 +35,9 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   file doesn't hold yet. A word that moved only its `at` and what it
   says of its run and of the work it shows is held in memory, read
   in the file's place and the file touched; the file is written
-  whole as any other word moves, and once it has been five minutes
-  behind, at its machine's next word or its link's next keep. The
+  whole as any other word moves, as its state moves to parked or
+  from it, and once it has been five minutes behind, at its
+  machine's next word or its link's next keep. The
   one list of the words that may stand behind is here. Its cases are
   in `tests/lagged.rs`.
 - `laid.rs`: messages where another account may write in `messages/`.

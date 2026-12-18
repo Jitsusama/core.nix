@@ -727,10 +727,11 @@ run it is in and of the work it shows, which are `began`, `busy`,
 `state`, `step`, `stepDetail`, `strip`, `title`, `trees`, `usage`,
 `waits` and `worksOn`. Any other word that moves is written at
 once, one no list names among them, with all the file was behind
-in, and so is a word whose `at` is five minutes on from the file's,
-and one that moves more than its `at` under one no later than the
-file's. What reads through the node reads each word as it was said
-meanwhile. A node that
+in, and so is a `state` that moves to `parked` or from it, a word
+whose `at` is five minutes on from the file's, and one that moves
+more than its `at` under one no later than the file's. What reads
+through the node reads each word as it was said meanwhile. A node
+that
 ended holding one so starts again reading that much further behind;
 a mark of out of reach made while it ran wrote it. That is so only
 where the mesh's root and its folder of presences are that node's

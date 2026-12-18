@@ -20,6 +20,9 @@
 //! - at once where any other word moved, one no list names among
 //!   them, so a word a presence comes to say is written at once
 //!   until it is ruled to lag;
+//! - at once where its `state` moved to parked or from it
+//!   ([`PARKED`]), the one thing a session acts on among the words
+//!   that may lag;
 //! - once what it lacks has stood [`TICKS_FOR`], at the first word
 //!   its machine says of the session after that or at the keep its
 //!   link makes each minute ([`Folders::owed`]), whichever comes
@@ -62,7 +65,8 @@ pub(super) const TICKS_FOR: Duration = Duration::from_secs(5 * 60);
 /// file ([`TICKS_FOR`]), beside its `at`: what a session says of the
 /// run it is in, which ticks as it works, and of the work it shows,
 /// its hypha's and its trees' words among them, none of which a
-/// program acts on as read from the file. Every other word
+/// program acts on as read from the file but whether its `state`
+/// says it is parked ([`PARKED`]). Every other word
 /// is written as it moves, a word none here knows among them: what a
 /// message is routed by, what wakes or fences a session, the hypha
 /// it is on, what it asks of its person, its end, where a stub says
@@ -93,6 +97,18 @@ pub(super) const LAGS: [&str; 23] = [
     "waits",
     "worksOn",
 ];
+
+/// What a `state` says of a session that is parked: the one thing a
+/// session acts on among the words [`LAGS`] names, as read from the
+/// file. By it a far session counts as present, answers to its
+/// address and is live on its hypha, so a `state` that moves to it
+/// or from it is written as it moves, as a word outside the list is.
+const PARKED: &str = "parked";
+
+/// Whether `body`, a presence, says its session is parked.
+fn parked(body: &serde_json::Map<String, Value>) -> bool {
+    body.get("state").and_then(Value::as_str) == Some(PARKED)
+}
 
 /// The marks this store lays in a far session's file itself, which no
 /// machine says: they stay the file's under a word read over it.
@@ -190,7 +206,9 @@ pub(super) struct Saying {
 /// and under [`TICKS_FOR`] after it: where they differ and either
 /// reads as no time, it is written. With that it moves nothing else,
 /// or it moves only what [`LAGS`] names, under an `at` that is the
-/// later, and the file has lacked words for less than [`TICKS_FOR`].
+/// later, with its session parked in both or in neither
+/// ([`PARKED`]), and the file has lacked words for less than
+/// [`TICKS_FOR`].
 /// Of 992 presences one machine's node wrote in a minute, 464 were
 /// the size they had been, as one whose stamp alone moved is.
 fn lacks(written: &Value, said: &Value, lacked: Option<Instant>, now: Instant) -> Option<Lacks> {
@@ -210,7 +228,8 @@ fn lacks(written: &Value, said: &Value, lacked: Option<Instant>, now: Instant) -
         return (was == at || on.is_some()).then_some(Lacks::Stamp);
     }
     let later = on.is_some_and(|on| on > 0);
-    if !later || moved.any(|word| !LAGS.contains(&word.as_str())) {
+    let parks = parked(kept) != parked(says);
+    if !later || parks || moved.any(|word| !LAGS.contains(&word.as_str())) {
         return None;
     }
     let since = lacked.unwrap_or(now);
