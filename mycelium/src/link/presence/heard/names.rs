@@ -187,6 +187,11 @@ impl<S: Store> End<S> {
     /// other session, so it takes no name either: the store keeps the
     /// worker's own word in the stub's place
     /// ([`store::Store::put_presence`]).
+    /// Nor does that very session standing through another worker
+    /// whose node told of its carry to the worker's machine
+    /// ([`Self::moved_from`]): it has come up there before it ends
+    /// where it was, and its presence there is let go for the
+    /// worker's word as that is kept ([`Self::lets_go_moved`]).
     /// It is judged by `standing`, the presences the store holds, and
     /// `carried`, whether this node carried a session to it, and can't
     /// be where `carried` can't say.
@@ -226,6 +231,10 @@ impl<S: Store> End<S> {
                 continue;
             }
             if presence.session == session && stub_naming(presence, &self.other) {
+                continue;
+            }
+            let one = std::slice::from_ref(presence);
+            if presence.session == session && self.moved_from(one, session).is_some() {
                 continue;
             }
             // Asked of what it says before its names are built: nearly
