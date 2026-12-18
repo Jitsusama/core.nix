@@ -623,8 +623,21 @@ fence, by its own word in `<id>.fenced`: a hold it said no fence of
 may be one a terminal started with no launcher, and one it says is
 strict may have been started looser, its session saying strict
 since, so a command named for either could start within less than
-the hold's session runs in. And it is refused unless the command is
-pi reopening a session and nothing more: `pi`, named bare,
+the hold's session runs in. And it is refused of a hold whose
+holder was told no launcher or no login shell of its own: the node
+reads the words the holder itself was started with, those before
+its `--`, where the kernel shows them, and names a start only where
+they hold both `--within` and `--login`, as every start a node
+makes in a fence tells its holder. A holder replaces only its
+command with the one named, so a hold begun with the launcher's
+words written into its command, as a hand's `holds add` begins one,
+would start the named `pi` as its holder's own account, or find
+none by that name; the word in `<id>.fenced` can't tell such a hold
+from the node's own, since whoever may write there may say it. A
+holder whose words can't be read, or a process that is no holder
+of that hold, vouches for no start, and it is refused too. A
+session so refused runs on as it is. And it is refused unless the
+command is pi reopening a session and nothing more: `pi`, named bare,
 `--session` and the session's bare id, of letters, digits, `-` and
 `_` and opening with no `-`, or its record's whole path, a word
 that opens with `/`, ends `.jsonl` after a name, and is of letters,
@@ -1226,13 +1239,37 @@ more than one such machine is reached, nothing says which was meant,
 so none is asked, and the refusal says so where the machine hung from
 gave no answer. While that machine says nothing with its link
 standing, each view waits its own ten seconds and holds one of the
-node's turns as it does. No other machine beside is asked for a view;
+node's turns as it does. Where a link says the word, no other machine
+beside is asked for a view;
 a record and a document are asked as before, the word changing nothing
 for them; and the ask tells that machine which quest was viewed and by
 which hold, as it tells the machine hung from. Who can bring the word
 about is said with the line that carries it ([A Link](../a-link.md#a-link)): on a
 worker machine that is its root, and whoever writes what its root fills
 its file of keys from.
+
+Where no link here says that word of any machine, a view the machine
+hung from gives no answer to is read from a copy all the same, inside
+the same ninety seconds: where that machine is asked nothing or says
+nothing, as above, or once it has been asked and has said nothing for
+two seconds with its link standing. The copy is this machine's own
+where its node's index holds the quest, and reading it asks no machine
+anything. Else the machines beside are asked the view as they are
+asked a record: those this machine's record says were given the
+quest, where it names any a link here reaches, else each machine a
+link here proves. They are asked eight at once and thirty-two at
+most, and the first to answer a view of the quest is taken. None of
+them is asked for a minute after such a round found none to hold it,
+which the refusal then says. The machine hung from is asked nothing
+more for this, and its word is the one taken where it comes before a
+machine beside answers. A copy so read is said with the same three
+words, `from`, `asked` and `asOf`, `from` being this machine's own
+name where the copy is its own, and is as much a copy: nothing in
+mycelium acts on one. Known wrong: who works on the quest is said
+only as the answering machine's node knows; this machine's own copy
+is read ahead of any newer one a machine beside may hold; and a
+machine beside answers by its own word alone, so it may say a view of
+a quest it was never given, as it may a record.
 
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,

@@ -1252,17 +1252,17 @@ enum Action {
     ///
     /// What is said goes into the steer inbox of the session going by
     /// ADDRESS, on whichever machine it runs. The steer is read from
-    /// input, as the harness writes one: `{"text": "..."}`, words for the
-    /// session, with `"now": true` to say them in the turn under way, or
-    /// an `id` to open a talk whose replies come back. Or it does something,
+    /// input, as the harness writes one: `{"text": "..."}`, words for the session, with
+    /// `"now": true` to say them in the turn under way, `"no_turn": true` to ask no turn
+    /// for them, or an `id` to open a talk whose replies come back. Or it does something,
     /// as its `act`: pause, resume, stop or close; fill, putting its `text`
     /// in the prompt; park, saying when it was asked as `at` and nothing but
     /// who it is `from`; again, said as a park is, asking it to begin again on its own
-    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a
-    /// choice's `value`, or a want's words as `other`; laid, naming the `want` now at the
-    /// person's side; move, `to` attended, background or pi; or carry, `to` a machine. An
-    /// ordered-carry, an orchestrator's, says `why` and may name sessions going `with` it;
-    /// the node names who it is `by` from its own record, and takes it only from the
+    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a choice's
+    /// `value`, a want's words as `other`, or `"cleared": true` to clear a want; laid, naming the
+    /// `want` now at the person's side; move, `to` attended, background or pi; or carry, `to` a
+    /// machine. An ordered-carry, an orchestrator's, says `why` and may name sessions going `with`
+    /// it; the node names who it is `by` from its own record, and takes it only from the
     /// orchestrating session, on the machine both run on. A self-carry is a session's
     /// own, `to` a machine and saying `why`, taken only from it.
     #[command(after_help = "Example:\n  echo '{\"text\": \"ship it\"}' | mycelium steer HARBOR")]
@@ -2857,11 +2857,11 @@ fn sensed(socket: &Path, asked: SensedAsked, unasked: Option<&str>) -> io::Resul
     // it: one that answered at once would read as nothing having
     // moved, and a caller that waits again would ask on and on.
     let request = match asked.wait {
-        Some(within) => Request::SensedWithin {
+        Some(within) => Request::SensedWithin(mycelium::wire::SensedWithin {
             cell,
             after,
             within,
-        },
+        }),
         None => Request::Sensed { cell, after },
     };
     let reply = match answered(&mut client, &request) {

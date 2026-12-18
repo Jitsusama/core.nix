@@ -391,6 +391,27 @@ looks_at() {
 	fi
 }
 
+# Sets `follows` where the lines of what stayed of a session's scratch
+# (`scratch_came`'s, from its third on) say the archive of that
+# scratch, by the session's id, is awaited, and empties it where they
+# don't; it is run on its own line, so a fault in it ends the run: its laying named it as
+# one that may be needed and that wasn't there. An arrival names it
+# so where the session came on ahead of the archive, and the
+# session's own pi lays it at a later look. One that landed and
+# wasn't laid is named with another why, and no pi reads that one
+# again by itself, so it follows nothing; nor does another session's
+# archive, a file a session named alike under a folder of its
+# scratch, or a scratch that went in parts, whose row no run ends.
+archive_follows() {
+	local line
+	follows=""
+	for line in "${@:2}"; do
+		if [[ "$line" == "awaited$tab$1.scratch.tar" ]]; then
+			follows=1
+		fi
+	done
+}
+
 # What comes of the carry of an id, looked at for the last time: where
 # its session stood by the list then and what it said of this carry.
 # One that refused is asked again as the run next goes round, however
@@ -398,11 +419,14 @@ looks_at() {
 # ordinary. One not read back on the landing machine, whose arrival's
 # file doesn't say it came whole, or whose scratch that file says
 # wasn't laid there or says in a way that doesn't read, stops the
-# run's asking. Any other moved.
+# run's asking. Any other moved, and so did one whose scratch isn't
+# laid there and whose arrival names that scratch's own archive
+# among what stayed (`archive_follows`): the row kept of the archive
+# bars the machine left until a run reads it laid (laid-late.sh).
 ends_one() {
 	local id=$1 stood=$2 its=$3 said took asked whole scratch kept ended=""
 	local address=${out_address[$id]} quest=${out_quest[$id]}
-	local began=${out_began[$id]} under=${out_under[$id]} brought=()
+	local began=${out_began[$id]} under=${out_under[$id]} brought=() follows=""
 	if [[ -n "${out_why[$id]}" ]]; then
 		stands_no_more "$address" "$quest"
 	fi
@@ -463,10 +487,19 @@ ends_one() {
 		# quest's scratch too. One brought and not laid where the
 		# session landed, or said in a way that doesn't read, is a
 		# move not whole: the session stands there without its files.
+		# One that came on ahead of its archive is no such move: its
+		# own pi lays the archive once it lands, and stopping here
+		# would end an emptying at its first large scratch.
 		scratch=$(scratch_came "$quest" "$id")
 		mapfile -t brought <<<"$scratch"
+		if [[ "${brought[0]}" == unlaid ]]; then
+			archive_follows "$id" "${brought[@]:2}"
+			if [[ -n "$follows" ]]; then
+				brought[0]=follows
+			fi
+		fi
 		case "${brought[0]}" in
-		laid | unsaid) ;;
+		laid | unsaid | follows) ;;
 		unlaid)
 			say "STOPS: $address stands on $to after $took s, and its arrival's file says" \
 				"its scratch wasn't laid there (${brought[1]})"
@@ -509,6 +542,13 @@ ends_one() {
 	laid)
 		came=$((came + 1))
 		say "of $address's scratch ${brought[1]} came to $to"
+		stays "$address" "$quest" "${brought[@]:2}"
+		;;
+	follows)
+		awaited=$((awaited + 1))
+		say "of $address's scratch the archive is still to land on $to (${brought[1]} laid" \
+			"there): the session's pi lays it as a turn of the session next begins there," \
+			"and a later run here ends the row kept of it"
 		stays "$address" "$quest" "${brought[@]:2}"
 		;;
 	unsaid)

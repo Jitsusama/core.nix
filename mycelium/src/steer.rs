@@ -17,6 +17,7 @@ mod answering;
 mod asked;
 mod marked;
 mod node_lays;
+mod turns;
 mod waking;
 
 use std::fs::{self, OpenOptions};
@@ -36,20 +37,21 @@ use acts::{ACTS, AGAIN, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
 pub use marked::{Named, Written, sum};
 pub use node_lays::{BULK, TAKES, TAKES_UNSAID};
+pub use turns::ask_no_turn;
 pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:
-/// `now` sends words into the turn under way, rather than after it, and
-/// `by` and `why` say who ordered an orchestrator's carry and for what,
-/// `by` alone the program that wrote a steer from the machine
-/// ([`MACHINE`]), and `takes` and `bulk` what the node that tells an
-/// ordered carry lays of the machine it goes to ([`node_lays`]). An answer's
-/// `raised` is written beside them ([`answering::keep_showing`]), and
-/// who asked, which only the node lays, once it proved it
-/// ([`Steer::asked_by`]).
-const FIELDS: [&str; 15] = [
+/// `now` sends words into the turn under way, rather than after it, `no_turn`
+/// has them read with the next and take none ([`turns`]), `cleared` clears an
+/// answer's ask and gives nothing, and `by` and `why` say who ordered an
+/// orchestrator's carry and for what, `by` alone the program that wrote a
+/// steer from the machine ([`MACHINE`]), and `takes` and `bulk` what the node
+/// that tells an ordered carry lays of the machine it goes to ([`node_lays`]).
+/// An answer's `raised` is written beside them ([`answering::keep_showing`]),
+/// and who asked, which only the node lays, once it proved it ([`Steer::asked_by`]).
+const FIELDS: [&str; 17] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
-    TAKES, BULK,
+    TAKES, BULK, "no_turn", "cleared",
 ];
 
 /// The stages that end a talk; after one, nothing more is followed.
@@ -119,13 +121,7 @@ impl Steer {
             return Err("a fill has words to put in the prompt".to_owned());
         }
         acts::bare_as_said(&body, act)?;
-        // Only words go into a turn under way, so only a talk says now,
-        // and only as true, since words wait for the turn without it.
-        if let Some(now) = body.get("now")
-            && (now != &Value::Bool(true) || act.is_some())
-        {
-            return Err("only words are said now, as `\"now\": true`".to_owned());
-        }
+        turns::held_to(&body, act)?;
         answering::held_to(&body, act)?;
         names_its_writer(&body, act)?;
         if body.contains_key(TAKES) && act != Some(ordered::ACT) {
@@ -770,7 +766,9 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 mod tests {
     mod again;
     mod asleep;
+    mod cleared;
     mod laid;
+    mod no_turn;
     mod sends_parts;
     mod unread;
     use super::*;

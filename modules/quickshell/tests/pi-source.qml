@@ -298,6 +298,52 @@ QtObject {
         expect("lists and records are alike only where their JSON would be",
             missaid.length === 0, JSON.stringify(missaid));
 
+        // A change that moves only whether a session works, and what of its
+        // presence nothing reading Sessions' lists reads, is one they are
+        // handed in place; one moving anything they read, or which sessions
+        // there are, makes them again. Each record as Sessions.qml keeps one.
+        const keeps = (file, presence, more) => Object.assign({ file, presence,
+            held: null, kitty: { socket: "unix:@kitty-1", window: 1 }, opened: "" }, more);
+        const was = { session: "s-one", addresses: ["ONE111"], busy: false, state: "listening",
+            title: "One", wants: [], step: "read", usage: { turns: 3 } };
+        const still = keeps("s-two", { session: "s-two", addresses: ["TWO222"] });
+        const turns = now => Pi.stirred([keeps("s-one", was), still],
+            [keeps("s-one", Object.assign({}, was, now)), still]);
+        const works = { busy: true, state: "working", step: "edit", at: "2026-12-18T07:00:00Z",
+            usage: { turns: 4 }, footer: ["edit"], waits: ["a job"] };
+        expect("a session turning to work, its step and what it used moving with it, stirs",
+            JSON.stringify(turns(works)) === "[0]", JSON.stringify(turns(works)));
+        const read = [["wants", { wants: [{ kind: "question" }] }], ["title", { title: "Other" }],
+            ["looks", { looks: [{ id: "a" }] }], ["wanting", { wanting: [{ id: "w" }] }],
+            ["addresses", { addresses: ["ONE111", "ALSO11"] }], ["parked", { state: "parked" }],
+            ["unreachableSince", { unreachableSince: 5 }]];
+        const unstirred = read.filter(([, now]) => turns(Object.assign({}, works, now)) !== null)
+            .map(([name]) => name);
+        expect("one moving what a reader of the lists reads beside its turn doesn't",
+            unstirred.length === 0, `stirred alone with ${unstirred.join(", ")} moved`);
+        const wakes = Pi.stirred([keeps("s-one", Object.assign({}, was, { state: "parked" }))],
+            [keeps("s-one", was)]);
+        expect("nor one no longer parked", wakes === null, JSON.stringify(wakes));
+        const beside = [["reachable", { reachable: false }], ["attach", { attach: ["join"] }],
+            ["kitty", { kitty: { socket: "unix:@kitty-1", window: 2 } }],
+            ["stuck", { stuck: { on: "a key" } }], ["file", { file: "s-other" }]];
+        const laid = beside.filter(([, more]) => Pi.stirred([keeps("s-one", was)],
+            [keeps("s-one", Object.assign({}, was, works), more)]) !== null)
+            .map(([name]) => name);
+        expect("nor one whose record moves beside its presence", laid.length === 0,
+            `stirred alone with ${laid.join(", ")} moved`);
+        const far = Pi.stirred([keeps("s-one", was, { here: false, changed: 1 })],
+            [keeps("s-one", Object.assign({}, was, works), { here: false, changed: 2 })]);
+        expect("when one elsewhere changed moves with its turn", JSON.stringify(far) === "[0]",
+            JSON.stringify(far));
+        const fewer = Pi.stirred([keeps("s-one", was), still], [still]);
+        const other = Pi.stirred([keeps("s-one", was)], [still]);
+        expect("a session come, gone or another's in its place is no stirring",
+            fewer === null && other === null, JSON.stringify([fewer, other]));
+        const none = Pi.stirred([still], [still]);
+        expect("and lists holding the same records stir nowhere",
+            Array.isArray(none) && none.length === 0, JSON.stringify(none));
+
         const states2 = [null, { state: "starting" }, { state: "not answering" },
             { state: "running" }].map(link => Pi.state(link)).join(" ");
         expect("the source says whether it answers",

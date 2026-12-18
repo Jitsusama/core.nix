@@ -9324,6 +9324,11 @@ def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
 
     Said in place is the rows where they stood and the cursor on its row. The seam's pace is
     a second and a round trip; the case gives it five, on a builder shared with other checks.
+
+    What's found is waited for as it was laid, roomy: a cell laid anew under a name the case
+    before filled is found as that case left it until its new record is heard. On a builder
+    at load it was found reading the 84% of the case before, and the case failed on what it
+    had not yet done (core#15027's road, 18 December).
     """
     today = datetime.now().astimezone().date().isoformat()
     roomy = {**FULL, "day": today, "context": {"used": 100000, "limit": 1000000}}
@@ -9342,6 +9347,7 @@ def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
             lambda shown: (
                 shown["typed"] == "ebbing"
                 and sorted(shown["rows"]) == ["Ebbing Quest", "Ebbing Tide"]
+                and not fills(shown)
             )
         )
         shell.down_to("Ebbing Tide")

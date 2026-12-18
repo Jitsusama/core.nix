@@ -437,3 +437,53 @@ file bears is believed for this one word, since saying it only takes
 away. Known and kept: a steer read by its name whose file names no
 surface reads as his own line, a page's among them where the words
 reached the inbox unmarked.
+
+## An Answer Kept Before It Was Handed On
+
+The person can answer an ask while its session can't be reached: its
+node is off, or it is parked. The machine's daemon keeps the answer
+and hands it on once the session can take it, and the steer's `at` is
+that handing. So a kept answer read as a line typed the second it
+arrived, and one kept for hours would be acted on as fresh. It is
+their word of the second they gave it, for what the ask showed them
+then ([`lib/mesh/steer-kept.ts`](../../../lib/mesh/steer-kept.ts)).
+
+Only the daemon's kept handing lays the word,
+`"kept": {"given", "since", "hash"}`, on a steer that claims the
+person: `given` is the second the answer was given, as an ISO time;
+`since` the `since` of the ask their row showed; `hash` the daemon's
+sum of what that ask said, which the harness reads past. `since` and
+`hash` are left out where the keep has none. A steer with no `kept`,
+or whose `given` reads as no time, reads as it did before the word,
+and so does one that reached its session no more than ten seconds
+after it was given: that is a steer handed at once, give or take two
+machines' clocks.
+
+Past that, their frame says so after who asks: that they gave the
+answer at that second, how long before it reached the session and at
+which second it did, the ask it answered by when that ask began, and
+that it is their word of that second and no line typed now, to weigh
+as any yes of that age. Both seconds are in the line the session's
+log keeps. The frame still opens as it did, so whatever reads whose a
+line is reads it as theirs: a page's where a page said it, a
+program's where it opens with the harness's header.
+
+The daemon judges whether an ask changed, by its sum, and hands on no
+answer to one that did. So where the `since` the steer names is not
+the one in its `want`'s id, the ask was said again in the same words,
+as a session that started again says it: the frame says that as a
+fact, with both seconds, and that it is still their answer. The
+harness makes no sum and refuses nothing for a moved `since`.
+
+A pick reaches its ask alone, with no line of theirs to frame. Where
+an ask took a kept answer so, a panel's or a gate's pick or an answer
+to a look, the session is handed a message of the harness's with no
+turn of its own, which says the same seconds and to stop where what
+the answer acts on has moved since
+([`peer/steer-kept-told.ts`](../peer/steer-kept-told.ts)). Known and
+kept: it follows the ask's result and is not that result, so what a
+gate held has run by the time it is read. A node from before the word
+drops it from the steers it relays, and the frame then stays as it
+was. Nothing else of a steer moves: its `at`, the order it is taken
+in, what its talk and the bus say of it, and every row, count and
+bell are as they were.

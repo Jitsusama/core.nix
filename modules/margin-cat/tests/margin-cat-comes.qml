@@ -336,10 +336,38 @@ QtObject {
             [14, 14, 8, 6, 0]);
         const ran = came.to.slice(air.length, air.length + 40).map(on => on.stands.puppy);
         const strides = ran.slice(1).map((on, nth) => ran[nth].x - on.x);
-        // How many frames the briefest drawing of some frames is in, but their last's.
-        const briefest = all => Math.min.apply(null, all.reduce((runs, on, nth) =>
+        // How many frames each drawing of some frames is in, but their last's, and
+        // the briefest of them.
+        const shown = all => all.reduce((runs, on, nth) =>
             (on.pose === all[nth - 1]?.pose ? runs.slice(0, -1).concat(runs[runs.length - 1] + 1)
-                : runs.concat(1)), []).slice(0, -1));
+                : runs.concat(1)), []).slice(0, -1);
+        const briefest = all => Math.min.apply(null, shown(all));
+        // His gather was held eleven frames over 60 pixels of her top until 2026-12-18,
+        // a slide on one pose (E6N55C: "legs turning the whole way down to the stand").
+        const turns = ran.map(on => on.pose.replace("puppyBolting", ""))
+            .filter((pose, nth, all) => pose !== all[nth - 1]);
+        expect("landed, his legs turn as he eases: his gather for three frames, then his "
+            + "gallop's four in turn, upright short of his bolt, none shown over four frames",
+            [turns.slice(0, 6), shown(ran)[0], Math.max.apply(null, shown(ran))],
+            [["D", "A", "Upright", "C", "D", "A"], 3, 4]);
+        // Wherever in its turn his gallop is as he lands: `push` frames short of its
+        // next push, at his canter's pace, with `frames` of his run before him.
+        const lit = (push, frames) => Trots.strode(Array.from({ length: frames }, (_, nth) =>
+            ({ x: 400 - 4 * nth, pose: Mail.DRAWN.canters[Math.floor(
+                ((((nth - push) % 12) + 12) % 12) / 3)] })),
+        { gallops: Mail.DRAWN.gallops, canters: Mail.DRAWN.canters, glass: 1 });
+        const all = Array.from({ length: 12 }, (_, push) => lit(push, 60));
+        const order = [3, 0, 1, 2, 3].map(nth => Mail.DRAWN.canters[nth]);
+        expect("so it is whichever stride his gallop was in as he landed, with run enough "
+            + "before him: gather, push, upright, then on, no drawing under three frames nor "
+            + "over four; and with too little run his strides are left as they were",
+            [all.every(way => way.map(on => on.pose).filter((pose, nth, each) =>
+                pose !== each[nth - 1]).slice(0, 5).join() === order.join()),
+                Math.min.apply(null, all.map(way => briefest(way.slice(0, 36)))),
+                Math.max.apply(null, all.map(way => Math.max.apply(null, shown(way)))),
+                lit(7, 12).map(on => on.pose).join() === lit(7, 12).map((on, nth) =>
+                    Mail.DRAWN.canters[Math.floor((((nth - 7) % 12) + 12) % 12 / 3)]).join()],
+            [true, 3, 4, true]);
         const eased = [air[air.length - 1].x - ran[0].x].concat(strides);
         expect("he lands into his gallop with no drawing held, and eases along her top from "
             + "the ten pixels a frame he flew at, eight, eight again, then his bolt's six: no "

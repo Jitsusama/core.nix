@@ -30,9 +30,12 @@
 //! other machine runs here or nowhere.
 //!
 //! An act whose row says it hands a file has that file sent to the
-//! machine that asked, by the bulk road ([`handed`]).
+//! machine that asked, by the bulk road ([`handed`]). An act whose
+//! row holds it to the person's line runs only for a session this
+//! node saw them write to ([`typed_within`]).
 
 mod handed;
+mod typed_within;
 
 use tokio::sync::mpsc;
 
@@ -221,6 +224,7 @@ impl<S: Store> Shared<S> {
                 .inspect_err(|why| refused(why))?;
             (self.lets_its_hypha(&declared, &name, (cell.as_deref(), by), &started))
                 .inspect_err(|why| refused(why))?;
+            self.lets_its_line(&declared, &name, (cell.as_deref(), by), (&started, dialled))?;
             // Judged before anything runs, by the machine whose row
             // names what its word may be, and handed on as the last.
             let takes = declared.takes.as_ref();

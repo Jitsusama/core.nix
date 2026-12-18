@@ -2,6 +2,8 @@
  * What a folder read as asked keeps of a kind's files: one only ever
  * laid whole is answered unread while it is the file it was, and
  * everything kept goes once what the kind's parses go by says other.
+ * And what a listing off the thread costs: each file's stat is taken on
+ * the thread, and a file two listings want at once is read once.
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -10,7 +12,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { folderRead } from "../../../../lib/internal/files/folder-mirror.ts";
 import type { MirroredFiles } from "../../../../lib/internal/files/mirrored-files.ts";
-import { born } from "./support/born.ts";
+import { born, stats } from "./support/born.ts";
 import { lay as layAt, touch as touchAt } from "./support/laid.ts";
 
 // Each stat says the birth a case sets, whatever its disk would say of one.
@@ -44,6 +46,7 @@ describe("what a folder read as asked keeps", () => {
 	beforeEach(() => {
 		dir = mkdtempSync(join(tmpdir(), "folder-kept-"));
 		reads = [];
+		stats.off = 0;
 		goesBy = "kestrel";
 		born.at = Date.UTC(2026, 11, 17, 9);
 	});
@@ -132,6 +135,55 @@ describe("what a folder read as asked keeps", () => {
 		goesBy = "osprey";
 
 		expect(folder.file(join(dir, "a.txt"))).toBe("first by osprey");
+	});
+
+	it("takes no file's stat off the thread for a listing off it", async () => {
+		const folder = folderRead(dir, WHOLE);
+		lay("a.txt", "first");
+		lay("b.txt", "second");
+
+		const listed = [...(await folder.refresh()).values()];
+		touch("a.txt", 1);
+		await folder.refresh();
+
+		expect(listed.sort()).toEqual(["first by kestrel", "second by kestrel"]);
+		expect(stats.off, "stats sent to the thread pool").toBe(0);
+		expect(reads.sort(), "each read once, off the thread").toEqual([
+			"a.txt",
+			"b.txt",
+		]);
+	});
+
+	it("reads a file once for two listings off the thread that ask at once", async () => {
+		const folder = folderRead(dir, WHOLE);
+		lay("a.txt", "first");
+
+		const both = await Promise.all([folder.refresh(), folder.refresh()]);
+
+		expect(both.map((listed) => [...listed.values()])).toEqual([
+			["first by kestrel"],
+			["first by kestrel"],
+		]);
+		expect(reads).toEqual(["a.txt"]);
+	});
+
+	it("reads a file again for a listing after one whose read failed", async () => {
+		let fails = true;
+		const folder = folderRead(dir, {
+			...WHOLE,
+			readOff: async (path) => {
+				if (fails) throw new Error("the disk said no");
+				return said(path, await readFile(path, "utf8"));
+			},
+		});
+		lay("a.txt", "first");
+		await expect(folder.refresh()).rejects.toThrow("the disk said no");
+
+		fails = false;
+
+		expect([...(await folder.refresh()).values()]).toEqual([
+			"first by kestrel",
+		]);
 	});
 
 	it("keeps what it read while its parses go by what they did", () => {
