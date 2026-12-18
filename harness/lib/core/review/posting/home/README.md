@@ -17,7 +17,14 @@ says and writes it.
 - **`asked.ts`**: the refused machine's side of a review. What it
   asks its node, the act `review-post` with the pull's page as its
   word and the draft on standard input, and what it says where
-  nothing was posted.
+  nothing was posted. It asks again only where its node says a post
+  is under way there for another, in the one sentence a node says of
+  that; a refusal by the node that names any other reason ends at
+  the first ask, and a later publish of the same draft asks once.
+- **`asks-kept.ts`**: the record the refused machine keeps of each
+  such ask, a line an ask with how it ended and the draft by its
+  digest, so the asks of one review are counted and a draft the node
+  refused for a reason is known at its next publish.
 - **`wire.ts`**: the draft and the answer as they cross, each read
   whole or not at all, and how each program ends.
 - **`judge.ts`**: the rule the person's machine judges a post by,
@@ -58,6 +65,10 @@ write that first needs it (`../posted.ts` says where):
   post.
 - **`written.jsonl`**: each pass and each refusal of the two branch
   acts.
+
+The machine that asks keeps a record of its own, `asked-home.jsonl`
+in its review state folder: each ask it made for a review and how
+that ask ended (`asks-kept.ts`), and no word of the draft.
 
 The folder is their own so that a node running one of these programs
 in a fence can let it write there and nowhere else. A node lets a

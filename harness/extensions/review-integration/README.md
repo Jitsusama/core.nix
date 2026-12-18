@@ -902,9 +902,26 @@ refusal says the machine, the cause and a way on. One held
 because nothing lets a post go is sent to the person's steward
 (`mesh_send` to `person`), which posts it from a machine the
 host answers; no row is laid for the person and no word is
-asked of them. Only the review goes by this road: a reply, a
-resolution, a reaction and every read of the change still ask
-the host from the refused machine, and are refused there.
+asked of them. The asking machine asks again, six times at most
+and twenty seconds apart, only where its node says a post is
+under way on the person's machine for another, in the sentence
+a node says of an act of that name running. On 18 December a
+node refused a review for what its ask carried, in words that
+ended by saying how to ask it again, and three publishes asked
+it eighteen times over eight minutes. So a refusal by the node
+that names any other reason ends at the first ask: the session
+is told the reason in the node's words, that nothing was posted
+and the draft is kept, to publish no more for that cause, and
+to put the act, the pull, its head and the time of the person's
+line to the steward as a question. A later publish of the same
+draft asks the node once, however that ask ends. Each ask and
+how it ended is a line in the asking machine's record
+(`asked-home.jsonl`, in the review state folder;
+`lib/core/review/posting/home/asks-kept.ts`), which holds the
+draft by a digest and none of its words. Only the review goes
+by this road: a reply, a resolution, a reaction and every read
+of the change still ask the host from the refused machine, and
+are refused there.
 
 ## A Pull's Branch Brought Up From Its Base
 
