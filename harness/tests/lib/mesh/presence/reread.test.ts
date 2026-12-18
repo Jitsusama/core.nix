@@ -8,6 +8,12 @@
  *
  * A presence is scrubbed as it is parsed, by the credentials the
  * process knows then, so one kept stands only while those do.
+ *
+ * What is kept is the folder's, not one reader's: on 18 December a
+ * session's first answer waited on three parses of the 522 presences a
+ * cloud machine held, 146, 167 and 111 ms of its thread, since the
+ * mesh's reader, the one asking what the machines run and the one
+ * naming who is on a hypha each kept their own.
  */
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, statSync, utimesSync } from "node:fs";
@@ -77,6 +83,33 @@ describe("a presence file replaced", () => {
 		expect(presences.of("s-2")).toBe(weighed);
 	});
 
+	it("reads as the one presence to every reader of its folder, while it stands", async () => {
+		publish(said(), 0);
+
+		const [first] = createPresences(dir).all();
+		const [again] = createPresences(dir).all();
+		const [listed] = await createPresences(dir).listed();
+
+		expect(first?.session).toBe("s-2");
+		expect(again).toBe(first);
+		expect(listed).toBe(first);
+		expect(createPresences(dir).of("s-2")).toBe(first);
+	});
+
+	it("reads as what it now says to a reader made before it changed", () => {
+		const before = createPresences(dir);
+		publish(said(), 0);
+		const [first] = before.all();
+
+		publish(said({ at: "2026-12-16T20:02:00.000Z", worksOn: "its tests" }), 2);
+		const [next] = createPresences(dir).all();
+
+		expect(first?.worksOn).toBe("the mesh");
+		expect(next?.worksOn).toBe("its tests");
+		expect(before.all()[0]).toBe(next);
+		expect(before.of("s-2")).toBe(next);
+	});
+
 	it("reads as what it now says, where its words changed", () => {
 		const presences = createPresences(dir);
 		publish(said(), 0);
@@ -117,6 +150,23 @@ describe("a presence file replaced", () => {
 			`sends ${scrubbedMark("KESTREL_TOKEN")}`,
 		);
 		expect(held).toBe(after);
+	});
+
+	it("is scrubbed for a reader made after the process learnt a credential", () => {
+		const token = `z9${randomBytes(19).toString("hex")}`;
+		publish(said({ strip: { now: { text: `sends ${token}`, at } } }), 0);
+		const [before] = createPresences(dir).all();
+		const shown = before?.strip?.now?.text;
+
+		// The file stands untouched: only what the process knows has moved.
+		process.env.KESTREL_TOKEN = token;
+		const [after] = createPresences(dir).all();
+
+		expect(shown).toBe(`sends ${token}`);
+		expect(after?.strip?.now?.text).toBe(
+			`sends ${scrubbedMark("KESTREL_TOKEN")}`,
+		);
+		expect(createPresences(dir).of("s-2")).toBe(after);
 	});
 
 	it("shows a credential learnt between two listings in no answer of the second", async () => {

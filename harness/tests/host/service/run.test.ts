@@ -14,11 +14,13 @@ import {
 	mkdir,
 	mkdtemp,
 	readFile,
+	realpath,
 	rm,
+	symlink,
 	writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import {
 	afterEach,
 	beforeEach,
@@ -31,6 +33,13 @@ import {
 import type { SessionHost } from "../../../host/engine/index.ts";
 import { hostKey } from "../../../host/service/address.ts";
 import type { ConversationEngine } from "../../../host/service/backend.ts";
+import {
+	cameBackPath,
+	NOT_BACK,
+	SAYS_IT,
+	sayCameBack,
+	waitsOnBackground,
+} from "../../../host/service/came-back.ts";
 import { childHost } from "../../../host/service/child.ts";
 import { controlRequest } from "../../../host/service/client.ts";
 import type {
@@ -281,6 +290,8 @@ describe("a child host", () => {
 		}));
 		const signals = new EventEmitter();
 		let hosting: SessionHost | undefined;
+		// Its supervisor is the host a realm's other host waits on.
+		const cameBack = vi.fn();
 		const run = await runHost({
 			argv: ["--child"],
 			env: { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: runtime },
@@ -289,6 +300,7 @@ describe("a child host", () => {
 			sweeps: () => {
 				throw new Error("a child never sweeps the heap snapshots");
 			},
+			cameBack,
 			engine: (host) => {
 				hosting = host;
 				started.hosts(host);
@@ -309,6 +321,7 @@ describe("a child host", () => {
 				attended: false,
 			});
 			expect(reply.ok, "the child opened its conversation").toBe(true);
+			expect(cameBack, "a child says nothing came back").not.toHaveBeenCalled();
 			expect(policy, "nobody asked the key's policy").not.toHaveBeenCalled();
 			expect(units.started, "no unit started for it").toEqual([]);
 			// Busy, so a heap snapshot is refused as one, which it is only
@@ -1009,6 +1022,123 @@ describe("runHost", () => {
 		expect(
 			await heldSessionStatus(sessionId, { dir: join(dir, "rosters") }),
 		).toBe("held");
+	});
+
+	/** A background host whose readiness goes as `ready` does, saying it came back to `cameBack`. */
+	function comingBack(
+		signals: EventEmitter,
+		ready: () => Promise<void>,
+		cameBack: NonNullable<HostRunOptions["cameBack"]>,
+	) {
+		return runHost({
+			argv: ["background"],
+			env: env(),
+			engine,
+			signals,
+			ready,
+			cameBack,
+			say: () => {},
+			report: () => {},
+			places: places(),
+		});
+	}
+
+	it("says it came back once it has said it is ready, as the host its list names", async () => {
+		const signals = new EventEmitter();
+		const order: string[] = [];
+		const cameBack = vi.fn(() => {
+			order.push("came back");
+		});
+		const run = await comingBack(
+			signals,
+			async () => {
+				order.push("ready");
+			},
+			cameBack,
+		);
+		expect(order).toEqual(["ready", "came back"]);
+		expect(cameBack).toHaveBeenCalledExactlyOnceWith(run.serving.identity);
+		signals.emit("SIGTERM");
+		await run.stopped;
+	});
+
+	// The whole road between a realm's two hosts: what a real background
+	// host says of itself, and what the attended host makes of its answer.
+	it("is the host its realm's attended host goes after, by what it said and what its socket answers", async () => {
+		const install = join(await realpath(dir), "install");
+		const version = (name: string) => join(install, "versions", name);
+		for (const [name, body] of [
+			["one", "export const a = 1;\n"],
+			["two", "export const a = 2;\n"],
+		] as const) {
+			await mkdir(join(version(name), "scripts"), { recursive: true });
+			await mkdir(join(version(name), dirname(SAYS_IT)), { recursive: true });
+			await writeFile(join(version(name), "scripts", "pi-host.ts"), body);
+			await writeFile(join(version(name), SAYS_IT), "export {};\n");
+		}
+		await symlink(version("two"), join(install, "current"));
+		const runtime = join(dir, "run");
+		const attended = waitsOnBackground({
+			realm: "work",
+			root: version("one"),
+			runtimeDir: runtime,
+		});
+		// The background host on the code the install left, then on its own.
+		for (const [runs, held] of [
+			["one", true],
+			["two", false],
+		] as const) {
+			const signals = new EventEmitter();
+			const run = await comingBack(
+				signals,
+				async () => {},
+				(host) =>
+					sayCameBack(cameBackPath(host.key, runtime), {
+						host,
+						root: version(runs),
+					}),
+			);
+			const why = await attended();
+			if (held)
+				expect(why).toBe(
+					`${NOT_BACK}: pid ${process.pid} answers at ${socket()} and says it came back on one, whose host code is not that of two, which the install names`,
+				);
+			else expect(why, "back on the install's code").toBeUndefined();
+			signals.emit("SIGTERM");
+			await run.stopped;
+			expect(await attended(), "down, whatever it last said").toContain(
+				`${NOT_BACK}: nothing listens at ${socket()}`,
+			);
+		}
+	});
+
+	it("never says it came back when readiness can't be said, since systemd then stops it", async () => {
+		const signals = new EventEmitter();
+		const cameBack = vi.fn();
+		const run = await comingBack(
+			signals,
+			async () => {
+				throw new Error("systemd-notify failed");
+			},
+			cameBack,
+		);
+		expect(cameBack).not.toHaveBeenCalled();
+		signals.emit("SIGTERM");
+		await run.stopped;
+	});
+
+	it("never says it came back when a stop began before it was ready", async () => {
+		const signals = new EventEmitter();
+		const cameBack = vi.fn();
+		const run = await comingBack(
+			signals,
+			async () => {
+				signals.emit("SIGTERM");
+			},
+			cameBack,
+		);
+		await run.stopped;
+		expect(cameBack).not.toHaveBeenCalled();
 	});
 
 	// A `launchctl stop` while a Mac's host parks to restart keeps it down.

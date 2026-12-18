@@ -3,6 +3,8 @@
 //! node that names it has its way dialled once more, and no more
 //! than once a minute however many name it: a machine started again
 //! with what names it left as it was is named afresh by nothing.
+//! One whose line in the links file has a note that says it is
+//! stopped stands aside so from the node's start, undialled.
 
 use super::*;
 
@@ -477,5 +479,110 @@ async fn a_way_not_linked_in_this_run_stands_aside_by_the_name_kept_over_it() {
         at_rest.may_bring("wren"),
         "two ways are kept to wren now and one stands aside"
     );
+    keeping.abort();
+}
+
+/// How long a case leaves a way undialled to show no clock dials it:
+/// many times as long as a way that rested before is left
+/// ([`refused::looked_after`]).
+const NO_CLOCK: Duration = Duration::from_secs(6 * 3600);
+
+/// A node of skiff's in `dir` keeping `way`, whose line in the links
+/// file has a note that says its machine is stopped: what keeps it
+/// and what names its machine.
+fn kept_noted_stopped(
+    way: Saying,
+    dir: &Path,
+    refusals: Refusals,
+) -> (tokio::task::JoinHandle<Linked>, link::discovery::Naming) {
+    let (naming, named) = link::discovery::naming(1);
+    let noted = Whose::Given(named.said_stopped());
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let carries = (None, starting_in(dir), refusals);
+    let keeping = keep_linked(
+        Arc::new(way),
+        Memory::default(),
+        membership,
+        carries,
+        noted,
+        || false,
+    );
+    (tokio::spawn(keeping), naming)
+}
+
+// A links file that keeps each stopped machine's line, under a note
+// that says it is stopped: a node that started dialled every one of
+// them, a program run and a tunnel begun for each, to hear what the
+// note under its line had said already.
+#[tokio::test(start_paused = true)]
+async fn a_way_whose_line_is_noted_stopped_isnt_dialled_until_named_afresh() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let (keeping, naming) = kept_noted_stopped(stopped(dialled), dir.path(), Refusals::default());
+    assert!(
+        tokio::time::timeout(NO_CLOCK, dials.recv()).await.is_err(),
+        "a way noted stopped isn't dialled as the node starts, nor by any clock after"
+    );
+    naming.afresh(2);
+    tokio::time::timeout(PATIENCE, dials.recv())
+        .await
+        .expect("named afresh, as its note changing names it, it is dialled")
+        .expect("the link is kept");
+    keeping.abort();
+}
+
+// One that said stopped before the node stopped is dialled once some
+// minutes after the start, since a hand may have started it and left
+// what names it as it was. A note is what that hand's provider says
+// of it now, so one noted stopped has no such dial.
+#[tokio::test(start_paused = true)]
+async fn a_way_noted_stopped_that_said_so_before_a_restart_has_no_dial_by_the_clock() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let refusals = || Refusals::kept_in(dir.path().join("refused"));
+    let before = stopped(dialled.clone());
+    dialled_once_before_a_restart(before, dir.path(), refusals(), &mut dials).await;
+
+    let (keeping, naming) = kept_noted_stopped(stopped(dialled), dir.path(), refusals());
+    assert!(
+        tokio::time::timeout(NO_CLOCK, dials.recv()).await.is_err(),
+        "noted stopped, it waits on its note and on no clock"
+    );
+    naming.afresh(2);
+    tokio::time::timeout(PATIENCE, dials.recv())
+        .await
+        .expect("named afresh, it is dialled")
+        .expect("the link is kept");
+    keeping.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_way_noted_stopped_is_dialled_as_a_take_names_its_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let way = Saying {
+        named: true,
+        ..stopped(dialled)
+    };
+    let refusals = Refusals::default();
+    let asks = Asks::default().resting(refusals.at_rest.clone());
+    let (keeping, _naming) = kept_noted_stopped(way, dir.path(), refusals);
+    assert!(
+        tokio::time::timeout(NO_CLOCK, dials.recv()).await.is_err(),
+        "a way noted stopped isn't dialled by itself"
+    );
+
+    assert_eq!(
+        asks.take("wren", take()).await,
+        unreached(),
+        "no link reaches wren, so the take is answered so"
+    );
+    tokio::time::timeout(PATIENCE, dials.recv())
+        .await
+        .expect("named by a take, it is dialled")
+        .expect("the link is kept");
     keeping.abort();
 }

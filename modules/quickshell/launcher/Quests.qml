@@ -18,9 +18,10 @@
 // terminal, autoloaded as the harness's spawn does, in the folder the
 // harness picks and its lists say; the right arrow steps into what's known
 // of it, its purpose and each line its session says among them, each fact
-// a row Return copies, then its parts, the open hyphae under it and those
-// its cell asked for, those held up first, each its own row to step into,
-// and who asked for it. Start a Session there lists the
+// a row Return copies, how many of its changes are merged and how many of
+// those aren't on his machines yet, then its parts, the open hyphae under
+// it and those its cell asked for, those held up first, each its own row
+// to step into, how many parts ended, and who asked for it. Start a Session there lists the
 // machines the node places on, each saying how it stands as Machines says
 // it, from the same records.
 import qs
@@ -343,7 +344,11 @@ Provider {
             // more it has than it lists.
             asked: held.asked ?? null,
             parts: held.parts?.parts ?? [],
-            partsMore: held.parts?.more ?? 0
+            partsMore: held.parts?.more ?? 0,
+            partsEnded: held.parts?.ended ?? 0,
+            // How many of the changes it proposed are merged and how far
+            // those came against his machines, in the daemon's words.
+            changes: held.changes ?? ""
         };
     }
 
@@ -492,9 +497,13 @@ Provider {
             stands.standsAs ? fact("stands", stands.standsAs) : null,
             line("waiting", stands.waiting),
             line("now", stands.now),
-            line("landed", stands.landed)
+            line("landed", stands.landed),
+            // A merge is not a delivery: beside what its cell says it
+            // landed, what the records hold of every change it proposed.
+            quest.changes ? fact("changes", quest.changes) : null
         ].concat(provider.partsOf(quest), [
             quest.partsMore > 0 ? fact("more", String(quest.partsMore)) : null,
+            quest.partsEnded > 0 ? fact("ended", String(quest.partsEnded)) : null,
             quest.updated ? fact("updated", quest.day) : null,
             quest.parent ? fact("parent", quest.parent.name, quest.parent.id) : null,
             quest.asked?.person ? fact("asked", provider.saidAs("asked", "person"))

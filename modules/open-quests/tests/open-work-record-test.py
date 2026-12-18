@@ -610,6 +610,50 @@ def an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them(kept: Kept) 
     assert "[GGGGGG]" not in record, "an ended hypha that left nothing is in no part"
 
 
+def lines_a_seal_put_to_cells_are_settled_while_a_message_reaches_each(kept: Kept) -> None:
+    def sealed(name: str, put: object) -> Json:
+        ended = quest(name, 2, ended=True, status="concluded", moved="2026-01-04T08:00Z")
+        return ended | {"put": put}
+
+    kept.lists(
+        [],
+        [
+            sealed("AAAAAA", {"to": ["ASKERS"], "as": "ab12cd34"}),
+            sealed("BBBBBB", {"to": ["askers", "ASLEEP"]}),
+            sealed("CCCCCC", {"to": ["ASKERS", "NOBODY"], "as": "ab12cd35"}),
+            sealed("DDDDDD", {"to": []}),
+            sealed("EEEEEE", {"to": "ASKERS"}),
+            sealed("FFFFFF", ["ASKERS"]),
+            sealed("GGGGGG", {"to": ["NOBODY"]}),
+            sealed("HHHHHH", {"to": ["ASKERS"], "as": "not an id"}),
+        ],
+    )
+    kept.said(
+        {
+            "GGGGGG": {"as": "closed", "said": "Closed on his word."},
+            "HHHHHH": {"as": "named", "said": "Told to a cell that has not answered."},
+        }
+    )
+    kept.node_says([session("ASKERS", "ZZZZZZ"), session("ASLEEP", "YYYYYY", "dormant")])
+    record = kept.written()
+    assert record.split("\n")[2] == "ENDED WITH LINES LEFT AND NO OWNER: 8 items in 4 hyphae"
+    settled = "ENDED WITH LINES LEFT THAT A KEPT WORD SETTLES: 8 items in 4 hyphae"
+    unowned, worded = record.split(f"\n\n2. {settled}\n")
+    for name in ("CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF"):
+        assert f"[{name}]" in unowned, f"{name}'s lines were put to no cell a message reaches"
+    assert "    2 left, put to ASKERS at its seal (ab12cd34)\n" in worded
+    assert "    2 left, put to ASKERS and ASLEEP at its seal\n" in worded
+    assert "    2 left, kept as closed\n" in worded, "a word kept of it is said before its seal's"
+    assert (
+        "    2 left, put to ASKERS at its seal\n"
+        "    Said of it: Told to a cell that has not answered.\n"
+    ) in worded, "a word that settles nothing leaves the seal's to settle it"
+    figures = json.loads(kept.figures.read_text())["ended_with_lines_left"]
+    assert figures["no_owner"] == {"items": 8, "quests": 4}
+    assert figures["settled"] == {"items": 8, "quests": 4}
+    assert figures["put_at_seal"] == {"items": 6, "quests": 3}
+
+
 def what_the_person_said_to_a_quest_no_live_cell_holds_is_listed(kept: Kept) -> None:
     quests = [quest("AAAAAA", 1), quest("BBBBBB", 1), quest("CCCCCC"), quest("DDDDDD", 1)]
     quests.append(quest("EEEEEE"))
@@ -806,6 +850,7 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
         "ended_with_lines_left": {
             "no_owner": {"items": 1, "quests": 1},
             "settled": {"items": 2, "quests": 1},
+            "put_at_seal": {"items": 0, "quests": 0},
         },
         "marked_open_with_nobody_and_nothing_left": 1,
         "sessions": 3,
@@ -1134,6 +1179,7 @@ def main() -> None:
         a_quest_its_owner_put_down_is_listed_apart_and_not_counted,
         a_quest_whose_documents_stay_home_is_counted_by_its_id_alone,
         an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them,
+        lines_a_seal_put_to_cells_are_settled_while_a_message_reaches_each,
         what_the_person_said_to_a_quest_no_live_cell_holds_is_listed,
         a_quest_marked_open_with_nothing_left_and_nobody_near_is_listed,
         quests_are_listed_by_their_mark_then_the_last_touched_first,

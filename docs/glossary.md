@@ -279,6 +279,7 @@ session's `seat`: prose and what is shown say machine and session.
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | crossing | pi-packages moving a package's current version to a commit of a branch that no longer holds the one it left, as after the branch was made again or wound back; said once by the update and kept on file for `pi-packages status` | a step back on a branch that holds what is installed, which is refused | `crossings` |
 | package guard | the commands an account says of one pi package, which pi-packages asks before it moves the package's current version: whether the move restarts something the person meets, what it waits on, and how it went once made; not the disk guard | | `jitsusama.pi-packages.guards` |
+| host generation | the number a harness version names for the pi host its conversations can run in: a move between two versions that name the same one goes in with the person at the machine, where its hosts wait for them to leave before they restart, and one across two waits for that itself | host epoch, protocol version | `harness/host/generation` |
 | turned back | a pi package's current version put back where it was because its guard read the move as bad; the commit, and each that holds it, is taken by no update until one names it | rolled back, reverted | `turned-back/<commit>` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
 | background command | a command a session runs without waiting on it | background job | the `jobs` tool |
@@ -701,6 +702,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | speed test | eero measuring the most the internet carries each way, from the gateway node | speedtest | `speedtest` |
 | traffic | how much data the machine's link, the home network, a node, a profile or a device moved | data usage | `usage`, `data_usage`, `wifi:carried` |
 | tally | the firewall's count of the machine's traffic by kind, each way: TCP, UDP, ICMP, other and forwarded, adding up to all a link carries, with what went through a VPN beside them | | `tally`, `/run/tally/counters.json` |
+| slice tally | the firewall's count of what each slice's programs sent and received, and each scope's or unit's in a slice, by the control group of each packet's socket: on a link that leaves the machine and, apart, here, on one that never does | | `slice-tally`, `/run/slice-tally/counters.json` |
 | read | one figure taken of a link at a moment, of those a spark draws, as WARP's Reads count and the internet's Last Read says when, apart from mail read | | `WarpSeen.js`'s samples |
 | profile | a group of devices eero lets through or holds off together | | `profiles` |
 | light | a node's status light, on or off and how bright | | eero's `led_on`, `led_brightness` |

@@ -36,6 +36,21 @@
  *   names, so a base that has moved a file of the change's since is a
  *   pair nothing weighed. This reads paths alone, not what a moved
  *   neighbour means to the change: the minutes are the cover for that.
+ * - Where the change moves a path the repository names as weighed
+ *   against the whole tree, that commit is where the base stands on
+ *   origin now, and nothing less. On 18 December a change lowered a
+ *   held count to main's own figure; two merges after its yes added
+ *   repeated lines in files it never touched, the yes was taken a
+ *   minute old, and main failed the count for six minutes. So the
+ *   file may hold a third key:
+ *
+ *     "wholeTree": ["counts/held.txt", "rules/"]
+ *
+ *   paths whose checks weigh the whole tree, so a change that moves
+ *   one keeps a yes only for the very base it was said with. Each is a
+ *   path from the repository's top, a file or a folder with all under
+ *   it, and no pattern. A session from before the key reads a file
+ *   that holds it as no yes at all, and runs the gate at every merge.
  *
  * The file is read as the gate's is (../repo-gate.ts): from the commit of
  * origin's own branch the gate was read at, so never in a sandboxed
@@ -47,12 +62,13 @@
  * or a commit is still lacking, the gate runs instead.
  *
  * A base that moves while the gate itself reads the head is weighed
- * the same way (`movedUnder`, asked by offer-merge.ts): core's main
- * took a merge every minute that day and refused a head three times
- * in nine minutes that no landing had touched. There a move that
- * couldn't be read is refused, and one that moved a path of the
- * change's has the gate read the head again (offer-gate-reads.ts):
- * neither is told to rebase, which costs the head its gate.
+ * the same way (`movedUnder`, asked by offer-gate-reads.ts): core's
+ * main took a merge every minute that day and refused a head three
+ * times in nine minutes that no landing had touched. There a move
+ * that couldn't be read is refused, and one that moved a path of the
+ * change's, or any path under a change that moves a path weighed
+ * against the whole tree, has the gate read the head again: neither
+ * is told to rebase, which costs the head its gate.
  *
  * Whoever holds the host's token can write the status by hand, as
  * they could merge by hand: the host holds the gate, and this spares
@@ -94,7 +110,15 @@ const SHORT = 12;
 const MOST_WORDS = 300;
 
 /** The keys the file may hold. */
-const YES_KEYS = new Set(["status", "minutes"]);
+const YES_KEYS = new Set(["status", "minutes", "wholeTree"]);
+
+/** What a repository says of its gate's yes. */
+interface YesNamed {
+	readonly status: string;
+	readonly minutes: number;
+	/** The paths it names as weighed against the whole tree, no slash ending one. */
+	readonly whole: readonly string[];
+}
 
 /** What a merge is asked of a yes on its head. */
 export interface YesAsked {
@@ -124,15 +148,18 @@ export interface BaseMoved {
 	readonly run: RunGate;
 	/** What the base's earlier commit is, said after the base's name. */
 	readonly was: string;
+	/** The paths the repository names as weighed against the whole tree. */
+	readonly whole: readonly string[];
 }
 
 /**
  * Why a base's move can't be passed: it `moved` under the change, by
- * a path of the change's or by no longer holding where it was, or
- * whether it did went `unread`.
+ * a path of the change's or by no longer holding where it was; it
+ * moved at all, and the change moves a path `weighed` against the
+ * whole tree; or whether it did went `unread`.
  */
 export interface Unpassed {
-	readonly kind: "moved" | "unread";
+	readonly kind: "moved" | "weighed" | "unread";
 	readonly why: string;
 }
 
@@ -142,8 +169,18 @@ export type Standing =
 	| { readonly kind: "unnamed" }
 	/** It stands: what the merge's answer says of it. */
 	| { readonly kind: "stands"; readonly said: string }
-	/** It doesn't, or that couldn't be told: why. */
-	| { readonly kind: "not"; readonly why: string };
+	/**
+	 * It doesn't, or that couldn't be told: why. `whole` is the paths
+	 * the repository names as weighed against the whole tree, where
+	 * its file was read, and `weighed` is set where the yes stood but
+	 * for one of them, which a gate that then passes says too.
+	 */
+	| {
+			readonly kind: "not";
+			readonly why: string;
+			readonly whole: readonly string[];
+			readonly weighed?: true;
+	  };
 
 /** A commit as a sentence names it. */
 function short(commit: string): string {
@@ -156,13 +193,26 @@ function words(status: CommitStatus): string {
 }
 
 /**
- * The status and minutes `text` names, or why it names none that can
- * be read; `where` is how that is said.
+ * Whether `named` is a path from a repository's top: words between
+ * slashes, none of them empty or a step up or in place, with at most
+ * one slash ending it.
  */
-function yesNamed(
-	text: string,
-	where: string,
-): { status: string; minutes: number } | string {
+function fromTheTop(named: unknown): named is string {
+	if (typeof named !== "string") return false;
+	const steps = named.replace(/\/$/, "").split("/");
+	return steps.every((step) => step !== "" && step !== "." && step !== "..");
+}
+
+/** Whether the repository names `path`, or a folder over it, in `whole`. */
+function weighedWhole(path: string, whole: readonly string[]): boolean {
+	return whole.some((named) => path === named || path.startsWith(`${named}/`));
+}
+
+/**
+ * What `text` says of a gate's yes, or why it says none that can be
+ * read; `where` is how that is said.
+ */
+function yesNamed(text: string, where: string): YesNamed | string {
 	let named: unknown;
 	try {
 		named = JSON.parse(text);
@@ -174,6 +224,7 @@ function yesNamed(
 		: [];
 	const status = isRecord(named) ? named.status : undefined;
 	const minutes = isRecord(named) ? named.minutes : undefined;
+	const whole = (isRecord(named) ? named.wholeTree : undefined) ?? [];
 	if (
 		typeof status !== "string" ||
 		status.trim() === "" ||
@@ -181,11 +232,17 @@ function yesNamed(
 		!Number.isInteger(minutes) ||
 		minutes < 1 ||
 		minutes > MOST_YES_MINUTES ||
+		!Array.isArray(whole) ||
+		!whole.every(fromTheTop) ||
 		stray.length > 0
 	) {
-		return `${where} should be { "status": ..., "minutes": ... } and nothing else, with status the name of the commit status the gate's yes is written as and minutes a whole number from 1 to ${MOST_YES_MINUTES}`;
+		return `${where} should be { "status": ..., "minutes": ... } and may hold "wholeTree" beside them, with status the name of the commit status the gate's yes is written as, minutes a whole number from 1 to ${MOST_YES_MINUTES} and wholeTree a list of paths from the repository's top, each a file or a folder with all under it`;
 	}
-	return { status: status.trim(), minutes };
+	return {
+		status: status.trim(),
+		minutes,
+		whole: whole.map((path) => path.replace(/\/$/, "")),
+	};
 }
 
 /** A minute as a sentence says it, from the host's own time. */
@@ -211,7 +268,9 @@ function pathsOf(listed: string): string[] {
  */
 export async function standingYes(asked: YesAsked): Promise<Standing> {
 	const { own, head, base, run } = asked;
-	const not = (why: string): Standing => ({ kind: "not", why });
+	// None until the file is read: a no before then names none.
+	let whole: readonly string[] = [];
+	const not = (why: string): Standing => ({ kind: "not", why, whole });
 	const where = `${REPO_YES_FILE} on ${own.tracking}`;
 	const held = await heldAt(own, REPO_YES_FILE, run);
 	if (held.kind === "absent") return { kind: "unnamed" };
@@ -220,6 +279,7 @@ export async function standingYes(asked: YesAsked): Promise<Standing> {
 	const named = yesNamed(held.text, where);
 	if (typeof named === "string") return not(named);
 	const { status, minutes } = named;
+	whole = named.whole;
 	const on = `on ${short(head)}`;
 
 	if (asked.statuses === undefined) {
@@ -272,9 +332,12 @@ export async function standingYes(asked: YesAsked): Promise<Standing> {
 	}
 
 	const moved = await movedUnder(
-		{ cwd: own.cwd, head, base, run, was: "the yes was said with" },
+		{ cwd: own.cwd, head, base, run, was: "the yes was said with", whole },
 		saidWith,
 	);
+	if (moved?.kind === "weighed") {
+		return { kind: "not", why: moved.why, whole, weighed: true };
+	}
 	if (moved !== undefined) return not(moved.why);
 	return {
 		kind: "stands",
@@ -286,7 +349,8 @@ export async function standingYes(asked: YesAsked): Promise<Standing> {
  * Why a yes said with the base at `saidWith` can't stand now the base
  * has moved on origin, or nothing where it can: the base it named is
  * an ancestor of where the base stands now, and the base has moved no
- * path since that the change moves. Asked of the checkout's own
+ * path since that the change moves, and no path at all where the
+ * change moves one of `whole`. Asked of the checkout's own
  * objects, the base fetched from origin first where the checkout
  * doesn't hold where it stands now. A gate that read the head while
  * the base moved from `saidWith` asks the same.
@@ -369,13 +433,24 @@ export async function movedUnder(
 		return failed(`what ${short(head)} moves`, moves);
 	}
 	const changed = new Set(pathsOf(moves.stdout));
-	const both = pathsOf(since.stdout).filter((path) => changed.has(path));
-	const [first, ...rest] = both;
-	if (first === undefined) return undefined;
-	const more = rest.length === 0 ? "" : ` and ${rest.length} more`;
-	return under(
-		`${base.name} has moved ${first}${more} since ${from}, and the change moves ${rest.length === 0 ? "it" : "them"} too`,
-	);
+	const theirs = pathsOf(since.stdout);
+	const both = theirs.filter((path) => changed.has(path));
+	/** That the base has moved `paths`, the first named and the rest counted. */
+	const hasMoved = ([first, ...rest]: string[]) =>
+		`${base.name} has moved ${first}${rest.length === 0 ? "" : ` and ${rest.length} more`} since ${from}`;
+	if (both.length > 0) {
+		return under(
+			`${hasMoved(both)}, and the change moves ${both.length === 1 ? "it" : "them"} too`,
+		);
+	}
+	// A tree the base left as it was is the one the head was weighed with.
+	if (theirs.length === 0) return undefined;
+	const weighed = [...changed].find((path) => weighedWhole(path, moved.whole));
+	if (weighed === undefined) return undefined;
+	return {
+		kind: "weighed",
+		why: `the change moves ${weighed}, which ${REPO_YES_FILE} names as weighed against the whole tree, and ${hasMoved(theirs)}`,
+	};
 }
 
 /**

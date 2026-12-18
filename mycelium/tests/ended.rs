@@ -87,7 +87,7 @@ fn a_hold_that_stands_says_by_its_id_what_its_holder_tried() {
         &folder,
         "--",
         "sleep",
-        "20",
+        "120",
     ];
     let started = holds(home.path(), &add);
     let id = String::from_utf8_lossy(&started.stdout).trim().to_owned();
@@ -110,16 +110,22 @@ fn a_hold_that_stands_says_by_its_id_what_its_holder_tried() {
         String::from_utf8_lossy(&asked.stdout),
         String::from_utf8_lossy(&asked.stderr),
     );
-    let line: serde_json::Value = serde_json::from_str(printed.trim())
-        .unwrap_or_else(|error| panic!("wanted the hold's line, {error}: {printed}{said}"));
-    assert_eq!(line["id"], id.as_str(), "the hold's own record: {line}");
+    let line: serde_json::Value = serde_json::from_str(printed.trim()).unwrap_or_default();
+    // Its program is ended before anything is judged, and its holder
+    // ends with it, so a case that fails leaves none behind either.
+    // The program runs four times as long as a case may, so no load
+    // on the machine has it end by itself under the asking.
+    let ended = Command::new("kill").arg(line["pid"].to_string()).status();
+
+    assert_eq!(
+        line["id"],
+        id.as_str(),
+        "wanted the hold's own record: {printed}{said}"
+    );
     assert_eq!(
         line["unstarted"], tried,
         "with what its holder tried under `unstarted`: {line}"
     );
-    // Its program is ended once judged, and its holder ends with it;
-    // one a failed case leaves ends by itself in seconds.
-    let ended = Command::new("kill").arg(line["pid"].to_string()).status();
     assert!(
         ended.is_ok_and(|ended| ended.success()),
         "its program ran still, under the number its line gives: {line}"

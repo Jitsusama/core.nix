@@ -1915,12 +1915,12 @@ pub(super) async fn answer(
 ) -> Result<Reply, NoNode> {
     start.work.needs.push(Need::Machine(here));
     start.may_cost = false;
-    let relayed = Request::Relayed {
+    let relayed = Request::Relayed(crate::wire::RelayedStart {
         from,
         start,
         proven,
         made,
-    };
+    });
     let asked = tokio::task::spawn_blocking(move || {
         let mut node = Client::connect(&node).map_err(|error| (false, error))?;
         node.ask(&relayed).map_err(|error| (true, error))
@@ -1944,7 +1944,7 @@ pub(super) struct NoNode(pub(super) String);
 /// to this machine's node at `node`, which ends it only where it booked
 /// that start as relayed from `from`.
 pub(super) async fn end_start(node: PathBuf, from: String, held: String, cell: String) -> Reply {
-    let ending = Request::EndStart { held, from, cell };
+    let ending = Request::EndStart(crate::wire::EndStartAsked { held, from, cell });
     let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&ending)).await;
     match asked {
         Ok(Ok(reply)) => reply,
@@ -2202,7 +2202,7 @@ pub(super) async fn take(
     let (kind, restarting) = (take.kind, Taken::now(&take, RESTARTING, None));
     let asked = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&node).map_err(|error| (false, error))?;
-        let take = Request::Take {
+        let take = Request::Take(crate::wire::TakeAsked {
             machine: here,
             kind: take.kind,
             path: take.path,
@@ -2210,7 +2210,7 @@ pub(super) async fn take(
             passed: passed.is_some(),
             vouched: passed.and_then(crate::take::Passed::vouched),
             onward: take.onward,
-        };
+        });
         client.ask(&take).map_err(|error| (true, error))
     })
     .await;

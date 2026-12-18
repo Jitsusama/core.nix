@@ -90,7 +90,9 @@ export function peersNamed(
  * presence hadn't reached the desktop told its sender no peer went by it,
  * and the sender took the send for refused. `lately` are those taken
  * as heard because they spoke within the hour, said with their own
- * line.
+ * line. `kept` are those written to as cells no record says ended,
+ * which the send says of itself (unheard.ts), so nothing is said of
+ * them here.
  */
 export function reach(
 	message: Message,
@@ -100,6 +102,7 @@ export function reach(
 	refusal: Refusal,
 	known: readonly string[] = [],
 	lately: readonly string[] = [],
+	kept: readonly string[] = [],
 ): { notes: string[]; reached: string[]; gone: string[] } {
 	const everyone = standing.present;
 	const reaching = everyone
@@ -114,7 +117,9 @@ export function reach(
 	const gone = addressed
 		.filter((group) => !there.has(group) && ended.has(group))
 		.map((group) => group.slice(1));
-	const unheard = unheardOf(addressed, standing);
+	const unheard = unheardOf(addressed, standing).filter(
+		(group) => !kept.includes(group),
+	);
 	const unknown = unheard
 		.filter((group) => !known.includes(group) && !lately.includes(group))
 		.map((group) => group.slice(1));

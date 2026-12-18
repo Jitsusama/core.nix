@@ -204,7 +204,7 @@ onLinux {
       grammar = builtins.fromJSON (builtins.readFile ./senses.json);
       said = {
         units = map (shape: [ [ "desk" ] ] ++ shape) grammar.units;
-        inherit (grammar) fields;
+        inherit (grammar) fields about means;
       };
       round = (services sensing).sense-reader-calls;
       started = lib.splitString " " (toString round.Service.ExecStart);

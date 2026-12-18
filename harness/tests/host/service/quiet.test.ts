@@ -2,6 +2,7 @@
  * What holds a host's restart for the person: a call on, a meeting near,
  * read from the probes the unit names.
  */
+import { existsSync } from "node:fs";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -135,6 +136,49 @@ describe("quietFrom", () => {
 			JSON.stringify([{ while: "a call is on", run: [join(dir, "missing")] }]),
 		);
 		await expect(quiet?.()).rejects.toThrow(/missing/);
+	});
+
+	// A heap past three-fifths drains the host while its restart is held,
+	// so a probe that holds for as long as someone sits at the machine
+	// would park every conversation until they left.
+	it("asks a probe that holds only a restart onto other code of no restart the heap asks for", async () => {
+		const asked = join(dir, "asked");
+		const there = await probe("there", {
+			sh: `echo asked >> ${asked}; exit 0`,
+		});
+		const call = await probe("call", 1);
+		const quiet = quietFrom(
+			JSON.stringify([
+				{ while: "a call is on", run: [call] },
+				{ while: "someone is at the machine", run: [there], holds: "code" },
+			]),
+		);
+		expect(await quiet?.({ heap: true }), "the heap's").toBeUndefined();
+		expect(existsSync(asked), "the probe never ran").toBe(false);
+		expect(await quiet?.({ heap: false }), "other code's").toBe(
+			"someone is at the machine",
+		);
+		expect(await quiet?.(), "one that says nothing of its heap").toBe(
+			"someone is at the machine",
+		);
+	});
+
+	it("asks a probe that says nothing of what it holds of the heap's restart too", async () => {
+		const call = await probe("call", 0);
+		const quiet = quietFrom(
+			JSON.stringify([{ while: "a call is on", run: [call] }]),
+		);
+		expect(await quiet?.({ heap: true })).toBe("a call is on");
+	});
+
+	it("can't tell when a probe holds something it doesn't know", async () => {
+		const call = await probe("call", 1);
+		const quiet = quietFrom(
+			JSON.stringify([{ while: "a call is on", run: [call], holds: "heap" }]),
+		);
+		await expect(quiet?.()).rejects.toThrow(
+			/probe 1 holds "heap", not "code" or every restart/,
+		);
 	});
 
 	it("can't tell when the probes it names don't read as probes", async () => {

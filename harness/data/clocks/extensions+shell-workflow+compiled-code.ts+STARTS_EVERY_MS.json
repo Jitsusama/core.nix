@@ -1,0 +1,7 @@
+{
+	"name": "STARTS_EVERY_MS",
+	"where": "extensions/shell-workflow/compiled-code.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long after a session started a pass over the compiled code pis share before it starts another, whatever the stamps say. An hour, the least time between two passes over either cache: a program that can't run leaves no stamp, and then costs each session one start an hour and no more."
+}

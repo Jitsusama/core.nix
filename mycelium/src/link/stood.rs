@@ -41,7 +41,7 @@ use super::membership::Pinned;
 use super::{Dialled, End, Housed};
 use crate::client::Client;
 use crate::store::Store;
-use crate::wire::{Reply, Request};
+use crate::wire::{Reply, Request, TakeStood};
 
 /// How many asks of how this machine's take went an end has with its
 /// node at once: whoever judges a build asks one at a time, and a
@@ -56,7 +56,7 @@ pub(super) const AT_ONCE: usize = 2;
 /// does.
 async fn stood_here(node: PathBuf, here: String) -> Reply {
     let asked = tokio::task::spawn_blocking(move || {
-        Client::connect(&node)?.ask(&Request::Stood { machine: here })
+        Client::connect(&node)?.ask(&Request::Stood(TakeStood { machine: here }))
     })
     .await;
     match asked {

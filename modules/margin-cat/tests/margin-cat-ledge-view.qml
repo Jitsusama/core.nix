@@ -39,11 +39,102 @@ ShellRoot {
     // The tile of the window her seat is counted from, as niri's layout
     // says it, once a case scrolls the strip (scrolls()).
     property var tile: null
+    // Her window is moved under her as she's strolled off her seat at play, the
+    // row laid at that seat: it goes as far as she goes, from where it lay. Borne
+    // to her place it leapt its lead of her in the ride's first turn, past her
+    // window's edge, where it was cut (a real niri, 2026-12-18: 120 px).
+    function strolled(): void {
+        const slid = { left: 356, top: 400, width: 344 };
+        const lay = [ledge.lie, ledge.bagAt, ledge.puppyAt];
+        const plays = (x, more) => does(Object.assign({ place: { x, y: 336 }, sitting: false,
+            walking: false, tiles: [slid] }, more));
+        const before = cuts;
+        seen = [];
+        blank = 0;
+        doing = does({ place: { x: 566, y: 336 }, sitting: false, walking: false,
+            tiles: [west, east] });
+        after(300, () => {
+            // Moved a column over, which is no scroll of the strip (Waits.scrolled).
+            column = slid;
+            home = { x: 586, y: 336 };
+            tile = { id: 1, column: 1, row: 1, left: 356, top: 400, width: 344, height: 200 };
+            doing = plays(566, { borne: true });
+            after(40, () => {
+                const first = ledge.drawnAt.x;
+                doing = plays(546, { borne: true });
+                after(40, () => {
+                    const next = ledge.drawnAt.x;
+                    doing = plays(526, {});
+                    after(600, () => {
+                        expect("her ride begun strolled off her seat: the row is where it lay "
+                            + "in its first turn, goes as far as she goes and is set down at "
+                            + "her seat there, all as it lay, nothing packed and never cut",
+                            [first, next, ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt],
+                                blank, cuts - before, ledge.drawnOn, seen.some(on =>
+                                    /^(packs|sweeps|loads|falls|lands|follows|goes)$/
+                                        .test(on.beat))],
+                            [626, 606, { x: 586, y: 336 }, lay, 0, 0, slid, false]);
+                        doing = does({ tiles: [slid] });
+                        MarginSays.letters = 0;
+                        until("gone from her window where it rests",
+                            () => ledge.showing === null && !ledge.up, downs);
+                    });
+                });
+            });
+        });
+    }
+
+    // A tall window in the east column, its top level with the loft.
+    readonly property var tall: ({ left: 396, top: 200, width: 344 })
+
+    // From a top in the next column down to a stack's lower row he goes round
+    // by the screen's edge, out along the top over her column, so he waits on
+    // ground past her top's far end: drawn there, not cut away at her top's
+    // end (a real niri, 2026-12-18: gone for five seconds as he waited, and
+    // back as he crossed onto the top over hers). And in no case was he cut.
+    function downs(): void {
+        const tiles = [loft, west, tall];
+        const bound = { x: 280, y: 336, left: 9000, column: west, tops: null, tiles };
+        column = tall;
+        home = { x: 660, y: 136 };
+        doing = does({ tiles });
+        MarginSays.letters = 2;
+        until("laid out on the tall window", () => rests(2), () => {
+            seen = [];
+            blank = 0;
+            const before = cuts;
+            doing = does({ sitting: false, departing: true, place: { x: 380, y: 250 }, bound });
+            until("his wait to go round down planned", () => ledge.lifted === 100
+                && ledge.showing === null && ledge.stands.puppy.waits === true, () => {
+                doing = does({ sitting: false, departing: true, place: { x: 300, y: 336 },
+                    bound });
+                until("his way round down planned", () => ledge.showing !== null, () => {
+                    column = west;
+                    home = { x: 280, y: 336 };
+                    doing = does({ tiles });
+                    until("laid out beside her on the lower row", () => rests(2), () => {
+                        expect("down to the next column's lower row he waits past her top's "
+                            + "far end and goes round by the edge: drawn all the way, on his "
+                            + "own top or hers, never cut away, and in no case before",
+                            [blank, cuts - before, before, seen.every(on => Math.abs(on.up) < 12
+                                || Math.abs(on.up - 100) < 12), seen.some(on => on.up === 100
+                                && on.pose === "puppyPostingSat"), flew(), ledge.lie.length],
+                            [0, 0, 0, true, true, false, 2]);
+                        ends();
+                    });
+                });
+            });
+        });
+    }
     property var home: ({ x: 300, y: 336 })
     property var doing: does({})
     // Where the puppy was drawn, each time it changed, and what failed.
     property var seen: []
     property int blank: 0
+    // How many times over half of it, on the glass, lay outside the stretch the
+    // row draws it within, where it's cut away (MarginCatRow.qml). Half and two
+    // of its pixels is its rump past the end of a top too short for the row.
+    property int cuts: 0
     // How many runs after her were planned, since last set to none.
     property int runs: 0
     property var failures: []
@@ -130,6 +221,15 @@ ShellRoot {
             // that isn't stalled, and the case is done in good time.
             fetchEvery: 6000
             onStandsChanged: {
+                const lies = ledge.lies;
+                const left = lies === null ? 0 : lies.side > 0
+                    ? lies.middle + ledge.puppyAt * lies.pixel
+                    : lies.middle - (ledge.puppyAt + 32) * lies.pixel;
+                const middle = left + ledge.wide / 2;
+                const slack = 2 * ledge.pixel;
+                if (ledge.pose !== "" && lies !== null && middle > 0 && middle < root.across
+                    && (middle < ledge.reach.from - slack || middle > ledge.reach.to + slack))
+                    root.cuts += 1;
                 if (ledge.pose !== "")
                     root.seen.push({ beat: ledge.beat, past: ledge.past, from: ledge.reach.from,
                         to: ledge.reach.to, x: ledge.puppyAt, up: ledge.lifted, pose: ledge.pose });
@@ -314,10 +414,11 @@ ShellRoot {
         const rest = seen.filter(on => on.beat !== "comes");
         // The pile lies on her left here, so his way in is by the screen's
         // left edge, 20 pixels past her top's end.
-        expect("he's drawn past her top's end only on his way in, to the screen's edge",
-            [ledge.side, way.length > 0,
-                way.every(on => on.past === 1 && on.from === 0 && on.to === 740),
-                rest.every(on => on.past === 0 && on.from === 20 && on.to === 740), ledge.within],
+        expect("he's drawn past her top's end only on his way in, to the screen's edge, "
+            + "or off her ground",
+            [ledge.side, way.length > 0, way.every(on => on.past === 1 && on.from === 0
+                && on.to >= 740), rest.every(on => on.up !== 0
+                || (on.past === 0 && on.from === 20 && on.to === 740)), ledge.within],
             [-1, true, true, true, { from: 20, to: 740 }]);
         // Her seat is said on a top above, as niri lays her window out anew, for longer
         // than any blink: she sits by the row yet, and it packed at that word.
@@ -392,7 +493,8 @@ ShellRoot {
     // no longer moving (MarginCatScreen.qml's rodeHome(), then arrive()).
     function returns(): void {
         expect("the pile lies on her new window, and he was drawn within its top all the way",
-            [ledge.within, seen.every(on => on.past === 0 && on.from === 200 && on.to === 560)],
+            [ledge.within, seen.every(on => on.up !== 0
+                || (on.past === 0 && on.from === 200 && on.to === 560))],
             [{ from: 200, to: 560 }, true]);
         doing = does({ departing: true, moving: true, sliding: true });
         const drew = seen.length;
@@ -1460,7 +1562,7 @@ ShellRoot {
                                     + "gone, never by the screen's top",
                                     [blank, flew(), seen.some(on => on.beat === "falls"),
                                         ledge.drawnOn], [0, false, false, east]);
-                                ends();
+                                strolled();
                             });
                         });
                     });

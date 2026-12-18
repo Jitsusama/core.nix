@@ -158,3 +158,86 @@ fn a_pick_the_node_handed_nowhere_is_kept_for_its_row() {
         "a pick the node handed nowhere wasn't kept for its row, with the node's why"
     );
 }
+
+/// What the daemon answers a talk of words for the session at
+/// `address`, the routes holding ABCDEF as living on kestrel and
+/// SKIFFS as linked from here, and what the stand-in node was asked,
+/// nothing where the daemon asked it nothing.
+fn talked(name: &str, address: &str) -> (Value, String) {
+    let folder =
+        std::env::temp_dir().join(format!("agents-far-talk-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the node's socket");
+    let at_node = folder.join("node.sock");
+    let node = UnixListener::bind(&at_node).expect("a node's socket");
+    let standing_in = thread::spawn(move || {
+        let (stream, _) = node.accept().expect("the wait is ended by the case");
+        let mut answering = stream.try_clone().expect("a stream to answer on");
+        let mut asks = BufReader::new(stream).lines();
+        let Some(Ok(first)) = asks.next() else {
+            return String::new();
+        };
+        let ask = first.contains("hello").then(|| asks.next()).flatten();
+        let took = json!({"id": 2, "steered": {"machine": "skiff"}});
+        writeln!(answering, "{took}").expect("the steer answered");
+        ask.and_then(Result::ok).unwrap_or(first)
+    });
+    let sessions = [
+        json!({"standing": "running", "machine": "kestrel", "presence": {
+            "addresses": ["ABCDEF"], "relayedFrom": "kestrel"}}),
+        json!({"standing": "running", "presence": {"addresses": ["SKIFFS"]}}),
+    ];
+    let routes = Routes::default();
+    routes.hold(
+        sessions.iter().map(agents::session::Session),
+        [].iter(),
+        [].iter(),
+    );
+    let (told, _heard) = mpsc::channel();
+    let own = own(
+        told,
+        Some(at_node.clone()),
+        routes,
+        (Landings::default(), Wants::default()),
+        folder.join("feedback"),
+    );
+    let talk = json!({"ask": "talk", "address": address, "text": "take the ebb"});
+    let said = own(&talk, None).unwrap_or(Value::Null);
+    drop(UnixStream::connect(&at_node));
+    let asked = standing_in.join().expect("the node stood in");
+    let _ = std::fs::remove_dir_all(&folder);
+    (said, asked)
+}
+
+/// Words for a session this machine only hears of are refused by the
+/// daemon itself, before the node is asked, in the one line that says
+/// where they are said: the shell lays them back where they were
+/// typed on that code. Handed the node, they were refused there in
+/// words naming no field, after the shell had let them go. Words for
+/// a session linked from here go to the node as they did.
+#[test]
+fn words_for_a_session_only_heard_of_are_refused_before_the_node_is_asked() {
+    let (said, asked) = talked("afar", "abcdef");
+    assert_eq!(
+        (said, asked.as_str()),
+        (
+            json!({"error": {"code": "refused", "message":
+                "abcdef lives on kestrel, and only the choices it shows can be picked from \
+                 here: say this on kestrel"}}),
+            ""
+        ),
+        "words for a session on another machine weren't refused in the line that says \
+         where they are said, or the node was asked"
+    );
+    let (said, asked) = talked("linked", "SKIFFS");
+    assert!(
+        said.get("error").is_none() && asked.contains("take the ebb"),
+        "words for a session linked from here no longer reach the node: {said} {asked}"
+    );
+    assert_eq!(
+        wants::relayed::kept_back("ABC\nDEF", "kestrel"),
+        "agents: words of the person's for a session on another machine, ABC DEF on \
+         kestrel: sent nowhere, refused and said",
+        "the journal's line names the session and its machine, on one line, and no word typed"
+    );
+}

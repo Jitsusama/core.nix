@@ -22,11 +22,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::io::{AsyncBufRead, AsyncRead, AsyncWrite, AsyncWriteExt as _, BufReader};
 
-use super::done::parts_said;
+use super::done::{Named, parts_said};
 use super::ground::{Folder, Ground, Unopened};
 use super::landing::BULK;
 use super::lines::{self, Answered, Chunk, HANDED, Part, Sent, is_name, sum_of};
-use super::{CHUNK, CHUNK_TRIES, unsent};
+use super::{CHUNK, CHUNK_TRIES, ahead, unsent};
 use crate::carry::through::short_host;
 
 /// How one part fared, as its sender tells whoever asks.
@@ -149,18 +149,57 @@ impl Sending {
     pub fn of(ground: &impl Ground, to: &str, quest: &str, session: &str) -> Result<Self, String> {
         let here = short_host(ground.here()).to_owned();
         let unsaid = || unsent::no_parts_said(&here, session);
+        Self::named(ground, to, (quest, session), unsaid, |quest| {
+            parts_said(quest, &here, session)
+        })
+    }
+
+    /// The parts of `session`'s pass ahead `pass` to send to `to`,
+    /// as the ahead file `ground`'s machine holds in its own
+    /// handover of `quest` names them ([`ahead::parts_of`]).
+    ///
+    /// # Errors
+    ///
+    /// The words no pass is sent in, where this machine holds no
+    /// such ahead file at that pass or it names a part that is
+    /// shaped as none.
+    pub fn ahead(
+        ground: &impl Ground,
+        to: &str,
+        (quest, session): (&str, &str),
+        pass: u64,
+    ) -> Result<Self, String> {
+        let here = short_host(ground.here()).to_owned();
+        let unsaid = || unsent::not_bound(&here, session, to);
+        Self::named(ground, to, (quest, session), unsaid, |quest| {
+            ahead::parts_of(quest, &here, session, pass)
+        })
+    }
+
+    /// The parts of `session` to send to `to`, as `said` reads them
+    /// named in the scratch of `quest` on `ground`'s machine; or
+    /// what `unsaid` says, where it reads none or one that is shaped
+    /// as no part.
+    fn named(
+        ground: &impl Ground,
+        to: &str,
+        (quest, session): (&str, &str),
+        unsaid: impl Fn() -> String,
+        said: impl FnOnce(&Folder) -> Option<Vec<Named>>,
+    ) -> Result<Self, String> {
+        let here = short_host(ground.here()).to_owned();
         if !is_name(quest) || !is_name(session) {
             return Err(unsaid());
         }
         let named = Folder::at(ground.scratch())
             .ok()
             .and_then(|scratch| scratch.within(quest).ok())
-            .and_then(|quest| parts_said(&quest, &here, session))
-            .ok_or_else(unsaid)?;
+            .and_then(|quest| said(&quest))
+            .ok_or_else(&unsaid)?;
         let sum = named
             .iter()
             .try_fold(0u64, |sum, one| sum.checked_add(one.bytes))
-            .ok_or_else(unsaid)?;
+            .ok_or_else(&unsaid)?;
         let parts: Vec<Part> = named
             .into_iter()
             .map(|one| Part {

@@ -1,0 +1,7 @@
+{
+	"name": "READ_MS",
+	"where": "lib/internal/carry/trees-ahead-git.ts",
+	"number": 10000,
+	"unit": "ms",
+	"why": "How long the reading of a repository's settings may take before a cut's fetch, which carries the machine's login: the same ten seconds the reading that puts its programs aside is given (sandbox/own-settings.ts), since it is the same listing, and one that takes longer leaves the fetch unrun and the tree to its arrival."
+}

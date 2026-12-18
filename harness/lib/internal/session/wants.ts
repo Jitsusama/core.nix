@@ -114,9 +114,12 @@ export const SESSION_WANTS = "session:wants:v1";
  */
 export type WantKind = "question" | "approval" | "blocked" | "secret-ask";
 
-/** What `SESSION_WANTS` carries: a want standing, or one kind ended. */
+/**
+ * What `SESSION_WANTS` carries: a want standing, with its marks as
+ * first-since.ts says each, or one kind ended.
+ */
 export type WantEvent =
-	| {
+	| (Readonly<WantMarks> & {
 			readonly kind: WantKind;
 			/** When it started, as an ISO time. */
 			readonly since: string;
@@ -156,15 +159,7 @@ export type WantEvent =
 			 * reply said any under its mark (see `want-parts.ts`).
 			 */
 			readonly parts?: WantParts;
-			/**
-			 * When a line of the person's came for this ask, as an ISO
-			 * time: said from that line until the reply to it settles the
-			 * ask, and with nothing else of the want moved meanwhile.
-			 */
-			readonly writtenTo?: string;
-			/** When what of theirs it changed after came (first-since.ts). */
-			readonly changedAfterPersonsWord?: string;
-	  }
+	  })
 	| { readonly kind: WantKind; readonly said: null };
 
 /** What a want may say beside its line, its whole and its start, and what may answer it. */
@@ -650,10 +645,11 @@ export interface Wants {
 	/**
 	 * Raise a want of this kind beneath every raising of it standing
 	 * but those that only show something, so it marks the session and
-	 * covers no ask's line or choices: it is said once those above it
-	 * are lowered. A copy from before this was kept has no such method.
+	 * covers no ask's line or choices, said once those above it are
+	 * lowered; one `more` says went unanswered keeps the start of the
+	 * ask its want says. A copy from before this has no such method.
 	 */
-	raiseBeneath?(kind: WantKind, said: string): () => void;
+	raiseBeneath?(kind: WantKind, said: string, more?: WantMore): () => void;
 	/**
 	 * Change the look the raising `lower` lowers says to what `change`
 	 * makes of it, where it stands and says one: the want keeps its
@@ -871,6 +867,9 @@ function panelOf(ask: AskedWant): { panel?: SaidPanel } {
 	return { panel: panelSaid(title, body, panel.cut) };
 }
 
+/** What a raising beneath is: no ask, no whole, beneath, not held, no answer. */
+const BENEATH = [undefined, undefined, true, false, false] as const;
+
 /** Whether `ask` takes `given`: a choice it offers, or words it allows. */
 function offers(ask: WantAsk, given: GivenAnswer): boolean {
 	if ("value" in given) {
@@ -989,6 +988,7 @@ export function createWants(from = Date.now()): Wants {
 			answer,
 			shows: onlyShows(kind, ask),
 			raised: countOf(more),
+			...(more?.unanswered && before?.under ? { under: before.under } : {}),
 		};
 		// Over those that only show, which stand first, and under the rest.
 		// A held call goes there too: nobody can answer it until back, so
@@ -1055,8 +1055,8 @@ export function createWants(from = Date.now()): Wants {
 			answer = false,
 			more = undefined,
 		) => raise(kind, said, now, ask, asked, false, held, answer, more),
-		raiseBeneath: (kind, said) =>
-			raise(kind, said, new Date(), undefined, undefined, true, false, false),
+		raiseBeneath: (kind, said, more = undefined) =>
+			raise(kind, said, new Date(), ...BENEATH, more),
 		relook(lower, change) {
 			const place = places.get(lower);
 			if (place === undefined || standing.get(place.kind) !== place.want) {
@@ -1306,10 +1306,9 @@ export const WANT_AFTER_MS = 5_000;
 
 /**
  * Wait for an answer, raising a want of this kind if it has not come
- * within {@link WANT_AFTER_MS}. The want dates from when the wait began,
- * and is lowered however the wait ends. An `ask` says its choices with
- * the want, and takes an answer given away from the panel; `asked` is the
- * whole of what it asks, said beside its line.
+ * within {@link WANT_AFTER_MS}, dated from when the wait began and
+ * lowered however it ends. An `ask` says its choices and takes an answer
+ * given away from the panel; `asked` is its whole, `more` the rest said.
  */
 export async function waitedOn<T>(
 	kind: WantKind,
@@ -1319,11 +1318,12 @@ export async function waitedOn<T>(
 	afterMs: number = WANT_AFTER_MS,
 	ask: AskedWant | undefined = undefined,
 	asked: string | undefined = undefined,
+	more: WantMore | undefined = undefined,
 ): Promise<T> {
 	const began = new Date();
 	let lower: (() => void) | undefined;
 	const timer = setTimeout(() => {
-		lower = wants.raise(kind, said, began, ask, asked);
+		lower = wants.raise(kind, said, began, ask, asked, false, false, more);
 	}, afterMs);
 	timer.unref?.();
 	try {

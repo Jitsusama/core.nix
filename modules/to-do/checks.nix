@@ -109,7 +109,11 @@ onLinux {
   # that says that saying as its own, nothing read back from that file
   # naming a check or a file to look for, no more than 256 kept that no
   # session says, and the journal told of each that is listed, kept,
-  # said again and gone by its id, its hypha's and its address alone.
+  # said again and gone by its id, its hypha's and its address alone;
+  # and each to-do's record saying why it rose to wait on him while it
+  # does, a rising a surface says it noticed spent, both kept through a
+  # start in a file of the daemon's, and the journal told of each to-do
+  # of the folder's as it is listed and as it leaves.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });
@@ -117,7 +121,8 @@ onLinux {
   # systemctl named, its checks on the user manager's environment as it is
   # when each runs, its socket systemd's and the looks, Joel's word and
   # what the receptors keep read beside it, its verdicts kept in a folder
-  # of its own, and a switch restarts it; and it's told where the reviews
+  # of its own, why each to-do rose kept in a file beside its clone, and
+  # a switch restarts it; and it's told where the reviews
   # receptor's changes open only where the account says a place, which
   # the account may say only as the daemon takes one, https and a host's
   # name, since a place the daemon refused would stop it whole; and it
@@ -174,7 +179,7 @@ onLinux {
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
     in
     holds "to-do-runs-in-each-account"
-      "The to-do daemon lacks a tool, its socket, a folder, its realm's node or where reviews open."
+      "The to-do daemon lacks a tool, its socket, a folder, a file, its node or where reviews open."
       (
         lib.hasInfix "--git /nix/store/" started
         && lib.hasInfix "--journalctl /nix/store/" started
@@ -182,6 +187,8 @@ onLinux {
         && lib.hasInfix "--socket %t/daemons/to-do.sock" started
         && lib.hasInfix "/pi/agentic-harness.pi/looks" started
         && lib.hasInfix "/mission/settled.json" started
+        && lib.hasInfix "--rose " started
+        && lib.hasInfix "/to-do/rose.json" started
         && lib.hasInfix "--caught " started
         && lib.hasInfix "/mycelium/receptors" started
         && !lib.hasInfix "--reviews-at" started

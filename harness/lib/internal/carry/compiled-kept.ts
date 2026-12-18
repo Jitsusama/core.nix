@@ -37,8 +37,8 @@
  * step, and `mycelium moves` counts it in the time pi took to answer.
  *
  * What it writes, about 3 MB for each harness laid, lies beside what
- * every pi's node writes there, and is swept with it by a pi host as
- * it starts (fence/compile-cache-sweep.ts).
+ * every pi's node writes there, and is swept with it by the pass a
+ * session starts as a run of its ends (fence/compile-cache-sweep.ts).
  */
 
 import {

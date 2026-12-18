@@ -1,0 +1,7 @@
+{
+	"name": "HELD_FOR_MS",
+	"where": "lib/internal/carry/scratch-ahead-held.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long a hold on a session's passes ahead that nothing let go keeps other processes out. One process at a time packs, lays or places a session's passes, and whoever comes second is refused at once and asks again. A pass of gigabytes is packed or laid in about a minute, so a hold older than this was left by a process that died: it is moved aside and taken away, and the next ask goes on. Shorter, a slow disk's pass would be taken from under the process still laying it; longer, a session whose pass died would wait that long for its next."
+}

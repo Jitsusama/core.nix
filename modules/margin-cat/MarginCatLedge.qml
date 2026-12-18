@@ -92,10 +92,11 @@ Item {
     // Whether the tile it's drawn on is no longer hers, so her screen is
     // asked for every tile (`scouts`), and the row's fall while its
     // ground is gone (Grounds.falls), with how the ledge stood then;
-    // and whether she was borne by her window the turn before (rides()).
+    // and, where she was borne by her window the turn before (rides()),
+    // the lead the row had of her as that ride began (Grounds.borne).
     property bool astray: false
     property var fall: null
-    property bool bore: false
+    property var bore: null
     // The way she was last going across the screen (Letters.trails), the
     // side she came to her seat from, and the side she left the ledge's top
     // by, null while she's on it yet (Letters.went): the puppy comes in by
@@ -210,10 +211,17 @@ Item {
     readonly property real lip: lies && shut >= 0
         ? lies.middle + side * shut * lies.pixel : side > 0 ? within.to : within.from
     // The stretch the puppy is drawn within, and the letter in its jaws:
-    // her top, and on to the screen's edge past the end it bounds over.
+    // her top, and on to the screen's edge past the end it bounds over;
+    // the whole screen while it's off her ground, on a top of its own,
+    // in the air or whole past her top's end, so nothing hides it (a
+    // real niri, 2026-12-18: waiting on the next column's top to go
+    // round, it was cut away at her top's end, gone five seconds).
+    readonly property real stoodAt: lies ? Letters.put(lies, puppyAt) : 0
+    readonly property bool afield: perch !== null || lifted !== 0
+        || (lies !== null && (stoodAt >= within.to || stoodAt + wide <= within.from))
     readonly property var reach: ({
-        from: past * side < 0 ? 0 : within.from,
-        to: past * side > 0 ? across : within.to
+        from: past * side < 0 || afield ? 0 : within.from,
+        to: past * side > 0 || afield ? across : within.to
     })
 
     // Said as a letter comes to lie or goes, or the puppy changes its
@@ -364,7 +372,8 @@ Item {
     }
 
     // Her own window moves with her on it: the row goes where it goes,
-    // drawn at her place for as long as she's borne (Grounds.borne), on
+    // drawn as far from her as it lay for as long as she's borne, at
+    // her place where she rode from her seat (Grounds.borne), on
     // her window's tile from then; what the puppy was about plays on,
     // and nothing is settled until her ride is done. Whether it is so:
     // set down, the row is set down with her, to the pixel, and for good
@@ -375,8 +384,8 @@ Item {
     function rides(settles: bool): bool {
         const hers = up && lies !== null && tailed === "" && fall === null
             && (perch === null || Grounds.afoot(stands));
-        const to = Grounds.borne(doing, hers, bore);
-        bore = to !== null && (doing.borne === true || !settles);
+        const to = Grounds.borne(doing, hers, bore, drawnAt);
+        bore = to !== null && (doing.borne === true || !settles) ? { lead: to.lead } : null;
         if (to === null)
             return false;
         if (to.x !== drawnAt.x)

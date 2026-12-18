@@ -369,7 +369,18 @@ jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
 reaching down, ten pixels up and 64 over the ground in 19 frames from
-its trot, flatter and sooner from its gallop, then its landing. Its
+its trot, then its landing. From its
+run of four pixels a frame up a gap between tops is taken in its
+stride (`Follows.strides`; E6N55C, 2026-12-18): off its push,
+its flying drawing over the gap four pixels up, down on its forelegs
+three frames, gathered and on, no frame slower than it came. At its
+run, where the gap nearest her lies on his thirds, that is a bound in
+three, its push as long as its flight and its forelegs down four
+frames, since one drawing held a quarter of a second there would read
+as a slide. It stood seven frames in its landing at each gap, stopped
+dead from its race, and squatted and hopped a second from her, the
+stutter in the one place he looks (a real niri, 2026-12-18). In over
+the screen's edge it comes in that stride too. Its
 pack hangs across its trunk, so nothing stands over its head and the
 three have eleven rows clear over each with a letter in its jaws: on
 his laptop a top window's top is one of its squares under the screen's,
@@ -480,8 +491,8 @@ ledge is drawn there and it runs to her along that top
 (`Hops.back`); for another window its way is found again from where
 it sits; with no way it goes by the air (`Leaps.quits`).
 
-Between the rows of its own column, and up from a lower row to
-another column's top, it goes round by the screen's edge
+Between the rows of its own column, and between a top and another
+column's at another level, up or down, it goes round by the screen's edge
 (`Comes.rounds`, `Leaps.goes`): she climbs the side because she has
 claws, and a dog goes round. It sprang a window's height straight up
 beside the side, one drawing all the way, a thing hoisted on a wire,
@@ -502,7 +513,11 @@ under 0.3 s nor over 0.8 (`Leaps.HIDES`): 0.8 s between his laptop's
 two rows on his halves and where it bounds from a stack alone, its
 bolt taking longer than that over either height,
 since out at the foot and in at the head a fifth of a second later is
-two dogs. Of two edges it takes the nearer. A stack in a middle column
+two dogs. Of two edges it takes the nearer. Off her ground, or whole
+past her top's end, it's drawn anywhere across the screen
+(`MarginCatLedge.qml`'s `reach`): waiting on the next column's top to
+go round down, it was cut away at her top's end, gone five seconds (a
+real niri, 2026-12-18). A stack in a middle column
 has no way to an edge from its lower row, and there it hops yet:
 
 - Down or up its own column it goes to the column's end that's the
@@ -516,9 +531,11 @@ has no way to an edge from its lower row, and there it hops yet:
   top only at the fall's foot, in two frames, and out from under it as
   it springs in two, no higher there than its drawing has rows clear
   (`Leaps.UNDER`): over six its head was behind that window's corner.
-- To the next column it goes forward all the way: off the inner end of
-  its top, down or up beside the next column's side in the gap, onto
-  that top's end; level tops between it jumps as in its run.
+- To the next column where no edge serves both tops it goes forward all
+  the way (down, it fell a window's height in the gap where an edge
+  would serve, until 2026-12-18): off the inner end of its top, down or
+  up beside the next column's side in the gap, onto that top's end; level tops between
+  it jumps as in its run.
 - To or from a window that floats it goes in one arc, of at most 1.3
   seconds and 480 pixels across, from as near where it stands as leaves
   it a leap of 64, down as near the bag's place as that leap is easy.
@@ -604,10 +621,16 @@ The row is on her window and goes where her window goes (Joel,
 perched on, same with the dog & mail &etc"). Her own window moved
 with her on it, put out of its stack or made another size, she rides
 it to where it rests on niri's own spring and her screen says she's
-`borne`; for as long as it does, the ledge is drawn at her place in
-the turn she's there (`Grounds.borne`, the ledge's `rides()`), and
+`borne`; for as long as it does, the ledge is drawn as far from her
+as it lay, in the turn she's there (`Grounds.borne`, the ledge's
+`rides()`), so at her place where she rode from her seat, and
 once more the turn she's set down, niri's slide ending between two
-frames: letters, bag and puppy keep their places to her, what the
+frames. Strolled off her seat as the ride began, the row drawn at
+her place leapt that far in one frame, past her window's edge (a real
+niri, 2026-12-18: 120 px, the letter out of sight, the bag cut in
+half); set down so far off her seat that it isn't the row's, the
+puppy lays out anew by its standing ways. Letters, bag and puppy keep
+their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the

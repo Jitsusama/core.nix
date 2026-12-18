@@ -230,7 +230,7 @@ in
     description = ''
       The addresses a meeting's notes are sent to this account from
       after it, as a calling service mails them. Mail from one is sensed
-      as `mail/WORD/inbox/summary`, whatever its headers say, so a cell
+      as `mail/WORD/sorted/summary`, whatever its headers say, so a cell
       that works on what was said in meetings is told of that mail and
       no other. None by default: which service writes the notes is the
       machine's to say, and with none that part of the inbox is always
@@ -247,7 +247,7 @@ in
           units =
             map (shape: [ [ senseAccount ] ] ++ shape) source.said.units
             ++ map (word: [ [ word ] ]) (lib.tail (words name));
-          inherit (source.said) fields;
+          inherit (source.said) fields about means;
         }) sources
       );
     })

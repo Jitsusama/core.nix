@@ -110,10 +110,7 @@ feed speaks.
   this month, or in the last seven days, by its whole id: the sum of
   what each session spent while on that hypha, with the runs it
   started then, whatever the sessions' ids and across every machine
-  `machinesRead` names. On 16 December nothing reads it yet: it is
-  there so a reader can take a cell's spend by its hypha, since a
-  cell outlives its sessions and by its newest session's id reads
-  that session's alone. It is the hypha's own spend and none of a
+  `machinesRead` names. It is the hypha's own spend and none of a
   hypha under it. The id is a log's word, held against no hypha's
   record. A turn is on the hypha its log last named, and until it
   names one on the hypha whose workspace it began in, or on none. A
@@ -141,6 +138,9 @@ feed speaks.
   reader holds a cell's sessions to the session's rule before it
   says a hypha's figure as the cell's whole. A watch on hold holds
   `questsOver` empty and leaves the names' key out.
+  Neither it nor `sessionsOver` says whose money a figure is. One
+  served only on a plan is in neither, its turns costing nothing.
+  Known wrong: one on a key of the person's own is named.
   Spend is
   kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach

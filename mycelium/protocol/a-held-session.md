@@ -1239,7 +1239,16 @@ above, its record keeping the command named, and its terminal says
 the program, the error and the file. The file stands through a
 fall-back's start, and goes when a command named for the hold next
 starts, when a hold is taken again as that id, or past a week, as
-`<id>.ended` does. It crosses no link. `mycelium holds <id>` says it
+`<id>.ended` does. It crosses no link. A worker's node tells its
+`at`, `program` and `error` to the sessions it tells of a session not
+said again, once for each failure and of any one hold at most once in
+five minutes: in its notice of a session let go as its hold parks, or
+in a notice of its own, of a hold that runs a program, as it was held
+before or another, that stays parked under a session kept for it, or
+that the node reads no session of. It marks the `at` it told in
+`<id>.unstarted.told` beside the file, so a node started after it
+tells none twice, and the mark goes when the file does.
+`mycelium holds <id>` says it
 as `unstarted` in the hold's line, and of a hold that has ended it
 and `attach` say, after how it ended, `its last start that failed was
 of PROGRAM at TIME: ERROR`, to a machine asking over its link key

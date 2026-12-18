@@ -220,6 +220,9 @@ pub enum Response {
     Arrangement(Box<crate::record::arrangement::Arrangement>),
     /// The bearing the node keeps ([`super::Request::LayBearing`]), summed.
     Bearing(Box<Bearing>),
+    /// The session whose fence was asked lowered, and the lowering
+    /// the node keeps of it ([`super::Request::LowerFence`]).
+    FenceLowered(Box<super::FenceLowered>),
     /// The machines named for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -299,7 +302,8 @@ pub enum Response {
     Sensed(Vec<serde_json::Value>),
     /// What may be sensed here by who asked
     /// ([`Senseable`](super::Senseable)): the fence its units were
-    /// judged by, and each source by name.
+    /// judged by, each source by name and, as `unmet`, what the
+    /// sessions there want and are refused, where any is.
     #[serde(deserialize_with = "super::words::word")]
     Senseable(serde_json::Value),
     /// What a machine is told of the units it said its cells sense,

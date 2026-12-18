@@ -24,8 +24,12 @@ ahead for it, on the pi a session of a machine that takes the harness as a
 path runs, by the `.sh` of its name here.
 `pi-windowed-loads-the-built-harness-as-its-source` holds, on that same
 pi, that the harness's extensions as its build built them register what
-their source registers, by the harness's own script
-(../harness-whole/built-registers-as-source.sh).
+their source registers and that neither load turns a file again, by the
+`.sh` of its name here, which runs the harness's own script
+(../harness-whole/built-registers-as-source.sh) once it has held that this
+way of loading runs a module two extensions share once for a small package
+that says `pi.sessionStateKeyed`, twice for one that doesn't, and that the
+harness's manifest says it, so the loads go the keyed way.
 
 `on-1-10/` keeps the two windowed patches as they apply to pi 1.10.0,
 and nothing else of the build above: what each adds and removes is what

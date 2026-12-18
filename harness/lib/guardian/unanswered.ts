@@ -65,6 +65,7 @@ import {
 	onTyping,
 	saidHereAt,
 } from "../internal/away/state.ts";
+import { takeFirstStood } from "../internal/session/stood-before.ts";
 import { sessionWants } from "../internal/session/wants.ts";
 import { keysWatched, lastSeenAt } from "../ui/dock.ts";
 import { OUTCOME_GLYPH } from "../ui/outcome-glyphs.ts";
@@ -221,6 +222,9 @@ function forget(known: Quiet): void {
 const UNANSWERED_WANT =
 	"A panel here went unanswered, so calls that need a yes are refused until you are seen here";
 
+/** What the mark says of itself beside its line: that it asks nothing new. */
+const WENT_UNANSWERED = { unanswered: true } as const;
+
 /**
  * Ends what a panel left unanswered began, once the person has been
  * seen: whatever sees them says so here, so the want that marks the
@@ -317,6 +321,8 @@ export function askInTime(asking: Asking): AskInTime {
 		// A call that ends with its panel standing, as a script ended at
 		// its limit does, fires no signal and leaves nobody to answer.
 		const unhearEnd = onCallEnded(callStopped);
+		// Where a cut left this act standing, it is the ask it was.
+		const before = takeFirstStood(act);
 		const self: Stood = {
 			ask: {
 				title: asking.title,
@@ -325,6 +331,7 @@ export function askInTime(asking: Asking): AskInTime {
 			},
 			takeBack: () => takeBack("withdrawn"),
 			...(act !== undefined ? { act } : {}),
+			...(before !== undefined ? { first: before } : {}),
 			...(under ? { under } : {}),
 		};
 		// It stands no longer, whatever took it down.
@@ -351,9 +358,12 @@ export function askInTime(asking: Asking): AskInTime {
 			// Where nobody could be seen the next call asks, so nothing is marked.
 			if (told && known.lower === undefined) {
 				// Beneath what stands, so a look's choices stay answerable; a
-				// look that only shows something waits beneath the mark.
+				// look that only shows something waits beneath the mark. Said
+				// as the panel's ask gone unanswered, which asks nothing new,
+				// so nothing rings for it a second time; wants from before
+				// that word say it as any approval.
 				const lower =
-					wants.raiseBeneath?.("approval", UNANSWERED_WANT) ??
+					wants.raiseBeneath?.("approval", UNANSWERED_WANT, WENT_UNANSWERED) ??
 					wants.raise("approval", UNANSWERED_WANT);
 				const unlisten = settleOnReturn;
 				settleOnReturn = undefined;
@@ -387,6 +397,9 @@ export function askInTime(asking: Asking): AskInTime {
 				listed: true,
 				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
 				...(keptToWindow(asking.guard ?? "") ? { atWindow: true } : {}),
+				...(before !== undefined
+					? { firstSince: new Date(before).toISOString() }
+					: {}),
 				get verdict() {
 					return `${OUTCOME_GLYPH.cancelled} ${VERDICT[taken.cause ?? "unanswered"]}`;
 				},

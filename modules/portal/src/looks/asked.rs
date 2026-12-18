@@ -11,9 +11,15 @@
 //! wants.ts, `answerWant`, and harness/extensions/mesh-workflow/
 //! steer.ts, `answerSteered`). An ask of several questions, and a
 //! reply that ended on a question, raise the same kind with no
-//! choices: each is answered in its cell, and is none here. So is
-//! an approval, whatever it carries: a yes that lets a session act
-//! is given where it is given today.
+//! choices: each is answered in its cell, and is none here.
+//!
+//! An approval, a yes or a no that lets a session act, is read the
+//! same way where it carries its choices, and its answer is named
+//! apart (`Names::Approval`): it goes by the agents daemon where
+//! one is there, which vouches the window it was keyed in to the
+//! node (answer/keyed.rs). One that offers only that it was seen
+//! shows him a look and asks nothing: it is the list of looks' to
+//! take, and none here.
 //!
 //! A question that points at a look is none either, where the list
 //! of looks takes it: it is listed there and answered there. A
@@ -40,12 +46,16 @@
 use serde_json::Value;
 use terminal_kit::layout::one_line;
 
+use super::answer::Names;
 use super::offers::Choice;
 use super::{Kind, Look, Offers, answer};
 use crate::cells;
 
 /// The kind of want a session's own question is.
 const QUESTION: &str = "question";
+
+/// The kind of want a yes or a no that lets a session act is.
+const APPROVAL: &str = "approval";
 
 /// The most answers a question is taken to offer: one that says
 /// more is answered in its cell, where all of them are drawn.
@@ -123,10 +133,20 @@ fn body(panel: &Value) -> Option<(Vec<String>, usize)> {
     Some((lines, unread.saturating_add(left_out(panel))))
 }
 
+/// Whether the approval that carries `ask` only shows him
+/// something, as its session's harness tells one that does: it
+/// offers the one answer that it was seen, and takes no words.
+fn shows(ask: &Value) -> bool {
+    let offered = ask["choices"].as_array().map(Vec::as_slice);
+    let seen = matches!(offered, Some([only]) if only["value"] == answer::SEEN);
+    seen && ask["allowOther"] != Value::Bool(true)
+}
+
 /// The question the session `session` asks him, where it is one
 /// answered from here: a want of the kind a session's own question
-/// is, carrying answers to pick from, that the list of looks takes
-/// none of and something here names to its session. `cell` is the
+/// is, or an approval that asks, carrying answers to pick from,
+/// that the list of looks takes none of and something here names
+/// to its session. `cell` is the
 /// address and the name of that session's cell, and `now` is in
 /// seconds since 1970. A session only heard of here asks none: no
 /// answer of it is taken from here (elsewhere.rs).
@@ -134,11 +154,16 @@ fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look
     let wants = &session["wants"];
     let ask = &wants["ask"];
     let heard = super::elsewhere::machine(session).is_some();
-    if wants["kind"] != QUESTION || super::pointed(session).is_some() || heard {
+    let approves = wants["kind"] == APPROVAL && !shows(ask);
+    let asks = wants["kind"] == QUESTION || approves;
+    if !asks || super::pointed(session).is_some() || heard {
         return None;
     }
     let choices = choices(ask)?;
-    let names = answer::wanted(wants)?;
+    let names = match answer::wanted(wants)? {
+        (Names::Want(want), raised) if approves => (Names::Approval(want), raised),
+        named => named,
+    };
     let panel = &wants["panel"];
     let titled = panel["title"]
         .as_str()
@@ -204,7 +229,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::looks::answer::Names;
     use crate::looks::tests::cut_to;
 
     /// A session that asks one question, as the node lists one.
@@ -359,10 +383,14 @@ mod tests {
         // the kind with no choices.
         none(&asking(&Value::Null), "a question that carries no ask");
         none(&asking(&json!({"choices": []})), "one that offers nothing");
-        // An approval is a yes that lets a session act.
-        let mut approval = asking(&picks);
-        approval["wants"]["kind"] = json!("approval");
-        none(&approval, "an approval");
+        // An approval that offers only that it was seen shows a
+        // look, and one with no choices is answered in its cell.
+        let mut shown = asking(&json!({"choices": [{"value": "seen", "label": "Seen"}]}));
+        shown["wants"]["kind"] = json!("approval");
+        none(&shown, "an approval that only shows him something");
+        let mut bare = asking(&Value::Null);
+        bare["wants"]["kind"] = json!("approval");
+        none(&bare, "an approval that carries no ask");
         let mut blocked = asking(&picks);
         blocked["wants"]["kind"] = json!("blocked");
         none(&blocked, "a session that is blocked");
@@ -387,6 +415,41 @@ mod tests {
         let mut untitled = asking(&picks);
         untitled["wants"]["said"] = json!("  ");
         none(&untitled, "one that says nothing");
+    }
+
+    #[test]
+    fn an_approval_with_answers_is_read_as_a_question_is_and_named_as_an_approval() {
+        let ask = json!({"choices": [
+            {"value": "yes-1f0c", "label": "Push It", "description": "It is done at once."},
+            {"value": "no-1f0c", "label": "Leave It"},
+        ], "raised": 4});
+        let mut session = asking(&ask);
+        session["wants"]["kind"] = json!("approval");
+        session["wants"]["panel"] = json!({"title": "Allow bash?", "body": ["git push"]});
+        let look = of(&session, NOW, cell()).expect("it asks for a yes or a no");
+        assert_eq!(look.kind, Kind::Asked, "listed where a question is");
+        assert_eq!(look.title, "Allow bash?", "its panel's title");
+        assert_eq!(look.offers.told, ["git push"], "its panel's body");
+        let labels: Vec<_> = look.offers.choices.iter().map(|one| &one.label).collect();
+        assert_eq!(labels, ["Push It", "Leave It"], "each answer, in order");
+        let names = Names::Approval("approval@2026-12-14T01:00:00.250Z".to_owned());
+        assert_eq!(
+            look.offers.names,
+            Some((names, Some(4))),
+            "what an answer names"
+        );
+        assert!(answer::offered(&look), "its answers are picked from here");
+        // One that offers that it was seen among other answers, or
+        // takes his words beside it, asks: only the harness's own
+        // shape of a look shown is none.
+        for asks in [
+            json!({"choices": [{"value": "seen"}, {"value": "no"}]}),
+            json!({"choices": [{"value": "seen"}], "allowOther": true}),
+            json!({"choices": [{"value": "Seen"}]}),
+        ] {
+            session["wants"]["ask"] = asks.clone();
+            assert!(of(&session, NOW, cell()).is_some(), "{asks} asks");
+        }
     }
 
     #[test]

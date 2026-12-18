@@ -1,7 +1,8 @@
 # Spend
 
 What the session spends and what is left of it, for `spend-workflow`
-and the status line.
+and the status line, and what `spend-workflow`'s reports are worked
+out from.
 
 ## Folders
 
@@ -14,6 +15,9 @@ and the status line.
 - **`claude-plan.ts`**: where a Claude plan's five-hour and weekly
   allowances stand, read from what the Claude Code provider says
   after each turn, for spend-workflow's budget item.
+- **`missions-under.ts`**: the one hypha each mission's row is under,
+  as its record says, and what the rows beneath a lead's row spent
+  and landed at every depth, for spend-workflow's missions.
 - **`resources.ts`**: the CPU, disk and memory this pi process and
   its work used, from the kernel's counters.
 - **`session-spend.ts`**: what a session's log says it has spent,

@@ -11,7 +11,8 @@ use mycelium::link::membership::Realm;
 use mycelium::store::folders::Folders;
 use mycelium::{itself, link, place};
 
-/// The allocator of the command built for `x86_64` Linux with glibc: jemalloc,
+/// The allocator of the command built for `x86_64` Linux, with glibc or
+/// linked whole against musl: jemalloc,
 /// whose own thread gives the memory a node frees back to its machine
 /// for as long as the node runs. Glibc's keeps what each thread freed
 /// for that thread to use again, and a change to a hypha a node shares
@@ -34,10 +35,30 @@ use mycelium::{itself, link, place};
 /// of more threads that allocate at once was not measured. It is
 /// every process's of the
 /// command, a session's holder and a short verb too, since a program
-/// has one allocator. The command built for a Mac, for aarch64 or
-/// linked statically keeps its system's, which no such measure was
-/// taken of; `Cargo.toml` says what else keeps aarch64 from it.
-#[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
+/// has one allocator.
+///
+/// The command linked whole against musl for `x86_64` Linux takes it
+/// too, thread and words alike, for the lock musl's own allocator
+/// has: one, taken by every thread at every ask. A node's one thread
+/// serves every link and every session, and waits on that lock while
+/// its other threads allocate. Of a node of 72 sessions linked whole,
+/// 7,112 samples of that thread in 70 seconds read it inside the
+/// allocator in 46.5% and at the lock in 16.2%, and it went to sleep
+/// on the lock 149,001 times, 2,100 a second: 19,000 a second in the
+/// second and a half round the node's minute, when its other threads
+/// took a processor and a half between them, and a line crossing the
+/// node then waited 370 to 660 milliseconds where it otherwise waits
+/// under 100. jemalloc keeps each thread what it asks for most, so
+/// most asks take no lock.
+///
+/// The command built for a Mac or for aarch64 keeps its system's,
+/// which no such measure was taken of; `Cargo.toml` says what else
+/// keeps aarch64 from it.
+#[cfg(all(
+    target_os = "linux",
+    target_arch = "x86_64",
+    any(target_env = "gnu", target_env = "musl")
+))]
 #[global_allocator]
 static FREES: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 

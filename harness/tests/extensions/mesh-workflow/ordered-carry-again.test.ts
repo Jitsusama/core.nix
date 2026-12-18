@@ -204,7 +204,8 @@ describe("an ordered carry of a seat that can start again first", () => {
 	it("refuses where something came to hold it while it was asked", async () => {
 		const one = seat({
 			again: () => ({ leaving: false }),
-			holding: (look) => (look === 3 ? "it holds a lease" : undefined),
+			// At rest it is looked at once before it is asked, then again.
+			holding: (look) => (look === 2 ? "it holds a lease" : undefined),
 		});
 
 		await one.ordering.order(ORDER, () => undefined);
@@ -261,7 +262,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 			"carry to skiff, holding 1",
 			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
-		expect(one.looks(), "looked at twice, never a third time").toBe(2);
+		expect(one.looks(), "looked at once, at rest, never again").toBe(1);
 	});
 
 	it("says, as it puts its order back, that it ended a run to go", async () => {
@@ -347,9 +348,9 @@ describe("an ordered carry of a seat that can start again first", () => {
 			followed: () => follows,
 			behind: () =>
 				"it runs harness aaaa, which its install left 60 minutes ago",
-			// Its follower stops while the carry looks a second time.
+			// Its follower stops while the carry looks.
 			holding: (look) => {
-				if (look === 2) follows = false;
+				if (look === 1) follows = false;
 				return undefined;
 			},
 		});
@@ -373,7 +374,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 			followed: () => follows,
 			behind: () => undefined,
 			holding: (look) => {
-				if (look === 2) follows = false;
+				if (look === 1) follows = false;
 				return undefined;
 			},
 		});

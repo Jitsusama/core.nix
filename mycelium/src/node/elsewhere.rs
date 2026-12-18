@@ -33,29 +33,29 @@ pub(super) fn said(asked: &Request) -> Reply {
         Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
         Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
         Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
-        Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
+        Request::Sense(_) => Err("a sense is answered by `keep_sensing`".to_owned()),
         Request::Present => Err("being present is answered by `be_present`".to_owned()),
         Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
         Request::Start(_) => Err("a start is answered by `start`".to_owned()),
         Request::Takes(_) => Err("answered by `would_take`".into()),
-        Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
+        Request::Relayed(_) => Err("a relayed start is answered by `relayed`".to_owned()),
         Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
         Request::EntriesFor(_) | Request::EntriesAs(_) => Err(ASKED_BY.into()),
         Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
         Request::Places {} => Err("places are answered by `places`".to_owned()),
-        Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
+        Request::Hypha(_) | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
         Request::Chemosense(_) => Err("answered by `chemosense`".into()),
         Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
         Request::Lend(_) | Request::LendBeside(_) => Err(LEND_BY.into()),
         Request::Offers => Err("offers are answered by `offers`".to_owned()),
         Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
-        Request::End { .. } => Err("an end is answered by `end`".to_owned()),
-        Request::EndStart { .. } => Err("a starter's end is answered by `end_start`".into()),
+        Request::End(_) => Err("an end is answered by `end`".to_owned()),
+        Request::EndStart(_) => Err("a starter's end is answered by `end_start`".into()),
         Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
         // A spawner by `spawned`, a tender by `tends::be_tending`.
         Request::Spawned(_) | Request::Tends(_) => Err(BEFORE.to_owned()),
         Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
-        Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
+        Request::Stood(_) => Err("how a take went is answered by `stood`".to_owned()),
         Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
         Request::Unbegun(_)
         | Request::SettleAsked(_)
@@ -65,11 +65,11 @@ pub(super) fn said(asked: &Request) -> Reply {
         | Request::RelayedEnded(_)
         | Request::EndedFrom(_)
         | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
-        Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
+        Request::Take(_) => Err("a take is answered by `take_build`".to_owned()),
         Request::Carry(_) => Err("carrying is answered by `carried`".to_owned()),
         Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-        Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
-        Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
+        Request::Found(_) => Err("what a receptor found is answered by `found`".to_owned()),
+        Request::Sensed(_) => Err("what a cell senses is answered by `sensed`".to_owned()),
         Request::SensedWithin(_) => Err("a cell's wait is answered by `serve`".to_owned()),
         other => kept(other),
     }
@@ -84,7 +84,9 @@ fn kept(asked: &Request) -> Reply {
         Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
         Request::BulkLanded(_) => Err(bulk_sent::LANDED_BY.into()),
         Request::EndOrphan(_) => Err(end_refused::ORPHANS_BY.into()),
-        Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
+        Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) | Request::LowerFence(_) => {
+            bidding::elsewhere()
+        }
         Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
         Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
         Request::Typed(_)

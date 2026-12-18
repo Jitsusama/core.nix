@@ -1,0 +1,7 @@
+{
+	"name": "SPOKE_AHEAD_MS",
+	"where": "extensions/mesh-workflow/tools/send-known-lately.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How far ahead of this machine's clock a message may be stamped and still count as its address speaking lately: clocks on two machines differ by seconds, and one stamped further ahead, by a clock gone wrong or on purpose, would speak for its address for as long as it was ahead."
+}
