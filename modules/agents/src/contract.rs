@@ -136,6 +136,34 @@ pub fn inputs_but(change: impl FnOnce(&mut Value)) -> Inputs {
     inputs_of(&realm)
 }
 
+/// What every source says of the contract's realm with what each of
+/// the node's answers says the session `id` uses changed by `said`.
+pub fn inputs_using(id: &str, said: impl Fn(&mut Value)) -> Inputs {
+    inputs_but(|realm| {
+        let answers = realm["uses"].as_array_mut().into_iter().flatten();
+        for answer in answers {
+            if let Some(uses) = answer.get_mut(id) {
+                said(uses);
+            }
+        }
+    })
+}
+
+/// What every source says of the contract's realm with `record` set
+/// on the session `id`, and its reading dropped from the node's
+/// answers from the one at `from` on.
+pub fn inputs_unlisted(id: &str, record: &Value, from: usize) -> Inputs {
+    inputs_but(|realm| {
+        for (key, value) in record.as_object().into_iter().flatten() {
+            realm["session"][id][key] = value.clone();
+        }
+        let answers = realm["uses"].as_array_mut().into_iter().flatten();
+        for answer in answers.skip(from) {
+            answer.as_object_mut().expect("an answer").remove(id);
+        }
+    })
+}
+
 /// What every source says of `realm`, with the launcher's words.
 fn inputs_of(realm: &Value) -> Inputs {
     let mut inputs = Inputs {

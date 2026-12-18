@@ -196,10 +196,12 @@
     "WaitingWord.js"
   ];
   "WaitingAfarBack.js" = [ "WaitingAfar.js" ];
+  "WaitingAsked.js" = [ "WaitingWord.js" ];
   "WaitingCleared.js" = [ "WaitingWord.js" ];
   "WaitingRises.js" = [
     "Waiting.js"
     "WaitingAfar.js"
+    "WaitingAsked.js"
     "WaitingWord.js"
   ];
   "WaitingWord.js" = [ "WaitingTurned.js" ];
@@ -298,6 +300,7 @@
   "launcher/Doors.qml" = [
     "launcher/Doors.js"
     "launcher/MeshAddress.js"
+    "launcher/Reached.js"
     "launcher/ReadyRows.js"
   ];
   "launcher/DrawerSaid.js" = [
@@ -368,6 +371,7 @@
     "launcher/ForYou.js"
     "launcher/LookCopies.js"
     "launcher/LookForm.js"
+    "launcher/LookPlaces.js"
     "launcher/Looks.js"
     "launcher/Raised.js"
     "launcher/Shows.js"
@@ -446,6 +450,7 @@
     "launcher/Letters.js"
     "launcher/LookCopies.js"
     "launcher/LookForm.js"
+    "launcher/LookPlaces.js"
     "launcher/LookStands.js"
     "launcher/LookWants.js"
     "launcher/Looks.js"

@@ -31,9 +31,9 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { namedGitFolder } from "../sandbox/tree-git.ts";
-import type { TreeCarried } from "./carry-away.ts";
 import type { RoomTrees } from "./room-git.ts";
 import { severalAtOnce } from "./several-at-once.ts";
+import type { TreeCarried } from "./tree-away.ts";
 
 /**
  * How many of a carry's trees are packed together whatever they
@@ -49,8 +49,11 @@ export const PACKED_AT_ONCE = 8;
 
 /**
  * How many plain trees a carry packs before each goes to a hand of
- * its own (tree-hand.ts): a hand takes half a second to start,
- * which three trees packed by the carry itself take in all.
+ * its own (tree-hand.ts): a hand takes a third of a second to
+ * start, which three trees packed by the carry itself take in all.
+ * Measured with a hand that still took 1.1 s to start: four trees
+ * left in 1.44 s packed by the carry and 1.15 s by hands, eight in
+ * 3.0 s and 1.3 s (18 December 2026, a machine at a load of 45).
  */
 export const HANDS_FROM = 4;
 

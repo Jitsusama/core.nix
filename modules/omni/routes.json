@@ -519,7 +519,7 @@
           "name": "lan",
           "about": "the network this machine is on",
           "actions": [
-            { "name": "show", "runs": ["net"], "about": "how the network stands" },
+            { "name": "show", "runs": ["net", "status"], "about": "how the network stands" },
             { "name": "list", "runs": ["net", "devices"], "about": "the devices on it" },
             { "name": "uplink", "runs": ["net", "uplink"], "about": "how the way out stands" },
             { "name": "shape", "runs": ["shaper", "status"], "about": "how traffic is shaped" }

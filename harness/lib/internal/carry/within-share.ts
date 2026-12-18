@@ -6,9 +6,9 @@
 
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import type { TreeCarried } from "./carry-away.ts";
 import { treeFiles } from "./handover.ts";
 import { sized } from "./log-copy.ts";
+import type { TreeCarried } from "./tree-away.ts";
 
 /**
  * A carried tree whose bundle or patch the share would refuse, refused

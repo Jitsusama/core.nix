@@ -21,6 +21,7 @@
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value, json};
 
@@ -108,6 +109,19 @@ impl Taken {
     }
 }
 
+/// Held by whichever of the daemon's threads changes the file, from
+/// its read to its rename: his act is kept on the thread that answers
+/// it, and a done on the folder's is moved or dropped on the loop's
+/// (acts/home.rs), so without it one would write over what the other
+/// kept between its own read and write, and his word would be lost
+/// with nothing said. A writer outside the daemon is not held by it.
+static CHANGING: Mutex<()> = Mutex::new(());
+
+/// The file as one thread's alone to change, until this is dropped.
+fn alone() -> MutexGuard<'static, ()> {
+    CHANGING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// All Joel said, as the file at `path` holds it now; nothing where
 /// there is no file yet.
 fn read(path: &Path) -> Result<Map<String, Value>, Refused> {
@@ -127,6 +141,7 @@ fn read(path: &Path) -> Result<Map<String, Value>, Refused> {
 /// given on, so the to-do is told by what else he said of it; where
 /// the file holds none for it, nothing is written.
 pub fn taken_back(path: &Path, taken: Taken, item: &str) -> Result<(), Refused> {
+    let _alone = alone();
     let mut word = read(path)?;
     let kept = word.get_mut(taken.field).and_then(Value::as_object_mut);
     if kept.and_then(|kept| kept.remove(item)).is_none() {
@@ -140,7 +155,16 @@ pub fn taken_back(path: &Path, taken: Taken, item: &str) -> Result<(), Refused> 
 /// `item`, which says `now`, at `at` milliseconds.
 pub fn settle(path: &Path, act: &str, item: &str, now: Saying, at: u64) -> Result<(), Refused> {
     let field = field_of(act)?;
+    let _alone = alone();
     let mut word = read(path)?;
+    put(&mut word, field, item, now, at);
+    written(path, &Value::Object(word).to_string())
+        .map_err(|error| refused("refused", error.to_string()))
+}
+
+/// Puts Joel's word in `field` on the to-do `item`, which says `now`,
+/// at `at` milliseconds, among all he said, `word`.
+fn put(word: &mut Map<String, Value>, field: &str, item: &str, now: Saying, at: u64) {
     for each in ["done", "notNow", field] {
         if !word.get(each).is_some_and(Value::is_object) {
             word.insert(each.to_owned(), json!({}));
@@ -159,7 +183,50 @@ pub fn settle(path: &Path, act: &str, item: &str, now: Saying, at: u64) -> Resul
     } else {
         word[field][item] = said;
     }
-    written(path, &Value::Object(word).to_string())
+}
+
+/// Whether the file's words `word` hold Joel's done on the to-do
+/// `item` as he gave it at `at`.
+fn done_at(word: &Map<String, Value>, item: &str, at: u64) -> bool {
+    let done = word.get("done").and_then(|done| done.get(item));
+    done.and_then(Value::as_u64) == Some(at)
+}
+
+/// Moves Joel's done on the to-do `item`, given at `at`, to what that
+/// to-do says `now`, so it holds under the raising said now
+/// (acts/home.rs); says whether it did. Where the file holds another
+/// done for it by now, or none, nothing is written.
+pub fn moved(path: &Path, item: &str, now: Saying, at: u64) -> Result<bool, Refused> {
+    let _alone = alone();
+    let mut word = read(path)?;
+    if !done_at(&word, item, at) {
+        return Ok(false);
+    }
+    put(&mut word, "done", item, now, at);
+    let written = written(path, &Value::Object(word).to_string());
+    written
+        .map(|()| true)
+        .map_err(|error| refused("refused", error.to_string()))
+}
+
+/// Drops Joel's done on the to-do `item`, given at `at`, and what was
+/// kept beside it, as its session turns that done back
+/// (acts/home.rs); says whether it did. Where the file holds another
+/// done for it by now, or none, nothing is written.
+pub fn undone(path: &Path, item: &str, at: u64) -> Result<bool, Refused> {
+    let _alone = alone();
+    let mut word = read(path)?;
+    if !done_at(&word, item, at) {
+        return Ok(false);
+    }
+    for field in ["done", "doneOn"] {
+        if let Some(kept) = word.get_mut(field).and_then(Value::as_object_mut) {
+            kept.remove(item);
+        }
+    }
+    let written = written(path, &Value::Object(word).to_string());
+    written
+        .map(|()| true)
         .map_err(|error| refused("refused", error.to_string()))
 }
 
@@ -263,6 +330,49 @@ mod tests {
             settle(&path, "forget", "Q:a", saying("[]"), 5).map_err(|refused| refused.code),
             Err("bad-act"),
             "an act no to-do takes"
+        );
+    }
+
+    #[test]
+    fn his_done_is_moved_to_a_raising_or_dropped_only_as_he_gave_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("settled.json");
+        let now = |raised| Saying {
+            said: r#"["A"]"#,
+            done: Some("person"),
+            raised: Some(raised),
+        };
+        settle(&path, "done", "Q:a", now("nine"), 5).expect("his done");
+        settle(&path, "done", "Q:z", saying("[]"), 6).expect("another's");
+        let other = (moved(&path, "Q:a", now("ten"), 4), undone(&path, "Q:a", 4));
+        assert_eq!(
+            (
+                other.0.ok(),
+                other.1.ok(),
+                &read(&path)["doneOn"]["Q:a"]["raised"]
+            ),
+            (Some(false), Some(false), &json!("nine")),
+            "a done given at another moment than the one named is another done of his: \
+             it is neither moved nor dropped"
+        );
+        assert_eq!(
+            (moved(&path, "Q:a", now("ten"), 5).ok(), read(&path)),
+            (
+                Some(true),
+                json!({"done": {"Q:a": 5, "Q:z": 6}, "doneOn": {
+                    "Q:a": {"at": 5, "said": "[\"A\"]", "done": "person", "raised": "ten"},
+                    "Q:z": {"at": 6, "said": "[]", "raised": null}}, "notNow": {}})
+            ),
+            "moved, it holds for the raising said now, given when he gave it"
+        );
+        assert_eq!(
+            (undone(&path, "Q:a", 5).ok(), read(&path)),
+            (
+                Some(true),
+                json!({"done": {"Q:z": 6}, "notNow": {},
+                    "doneOn": {"Q:z": {"at": 6, "said": "[]", "raised": null}}})
+            ),
+            "dropped, it leaves the file with what was kept beside it, and no other's"
         );
     }
 }

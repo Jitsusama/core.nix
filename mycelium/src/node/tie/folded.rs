@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::standing::Standing;
 use crate::daemon;
 use crate::node::hub;
-use crate::node::woven::Who;
+use crate::node::woven::{Ties, Who};
 use crate::record::Message;
 use crate::state::Taken;
 
@@ -46,8 +46,9 @@ pub trait Day {
 
 /// One fold of the day's messages.
 pub struct Fold {
-    /// The tie records it made.
-    pub ties: BTreeMap<String, daemon::Record>,
+    /// The tie records it made, shared, so a weaving knows the very
+    /// ones it was woven of.
+    pub ties: Arc<Ties>,
     /// How much each cell was heard lately, by the cell, as
     /// [`hub::heard`] reads its own record of talk.
     pub heard: HashMap<String, f64>,
@@ -102,6 +103,7 @@ impl Folded {
         let mut ties = talk.records().clone();
         let brought = day.brought(&mut ties, now);
         let heard = heard_in(&ties);
+        let ties = Arc::new(ties);
         let fold = Arc::new(Fold { ties, heard });
         *last = Some(Kept {
             told,
@@ -147,6 +149,7 @@ impl Kept {
             heard
         };
         self.brought = brought;
+        let ties = Arc::new(ties);
         self.fold = Arc::new(Fold { ties, heard });
         Some(Arc::clone(&self.fold))
     }

@@ -159,7 +159,7 @@ fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_asks_or_says_otherwise() {
     tell(&acts, &afar());
     asked(&acts, "done", "Q:far", skiffs);
     stood.turned_after(0);
-    acts.bear(&afar_as(asks_else()));
+    let _ = acts.bear(&afar_as(asks_else()));
     tell(&acts, &afar_as(asks_else()));
     assert_eq!(
         far(&acts, &Settled::default(), &afar()),
@@ -287,7 +287,7 @@ fn a_done_at_rest_ends_as_any_does_and_is_never_called_back_or_sent_twice() {
         let shown = shown();
         tell(&acts, &afar_as(gone()));
         asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
-        acts.bear(&afar_as(anew.clone()));
+        let _ = acts.bear(&afar_as(anew.clone()));
         tell(&acts, &afar_as(anew.clone()));
         let told = stood.turned_after(600);
         tell(&acts, &afar());
@@ -386,7 +386,7 @@ fn past_the_most_owed_the_longest_owed_is_his_word_no_longer() {
         .map(|key| json!({"key": format!("to-do:{key}"), "item": item}));
     let told: Vec<Value> = told.collect();
     let afar: Afar = (keys.iter().cloned().map(|key| (key, saying(SKIFF, 1)))).collect();
-    acts.told(&told, &afar);
+    acts.told(&told, &afar, &afar);
     let shown = shown();
     for key in &keys {
         assert_eq!(

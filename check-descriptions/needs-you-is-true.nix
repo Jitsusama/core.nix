@@ -34,8 +34,13 @@
   rings
   only where a bell is owed that return, which a done asking otherwise is, its time come
   or not; one standing so whose time alone moves rings nothing more, and his done's rings
-  again as what it asks him to do changes; and the journal is told each notice given and
-  each withheld, with why;
+  again as what it asks him to do changes; one he never answered that asks him to do
+  otherwise than as its last notice was given, its title, its steps or how it is known
+  done, rings once for each such change, as he can do it and as a run begins where it
+  changed while none ran, never for its time or deadline alone, and its row says what
+  changed since it first asked, adding up, where one back says its return; one remembered
+  with nothing kept of what it asked takes it as it stands, silently; and the journal is
+  told each notice given and each withheld, with why;
   and an ask he put off stays put off while its session stands on it or raises one of its
   kind anew within twelve hours of his putting it off, one of no kind held to its name, is
   let go once it asks something of another kind or one raised later, is from his being at its

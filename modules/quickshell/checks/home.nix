@@ -25,6 +25,7 @@ let
       "Waiting.js" = ../Waiting.js;
       "WaitingAfar.js" = ../WaitingAfar.js;
       "WaitingAfarBack.js" = ../WaitingAfarBack.js;
+      "WaitingAsked.js" = ../WaitingAsked.js;
       "WaitingCleared.js" = ../WaitingCleared.js;
       "WaitingRises.js" = ../WaitingRises.js;
       "WaitingTurned.js" = ../WaitingTurned.js;
@@ -186,7 +187,10 @@ in
   # does, is read back as a look that leads to that session, as
   # modules/quickshell/tests/look-cells.qml holds Looks.js and LookWants.js
   # to it in Qt's own engine, with For You's own words copied beside it as
-  # on.json, the drawer's words for a room's file being held to those shipped.
+  # on.json, the drawer's words for a room's file being held to those shipped,
+  # and the places a look may name by a link as places.txt, each of which a
+  # want's page naming it, whole and untrimmed, is read as, and nothing near
+  # it, LookPlaces.js's own list being held to that file's lines.
   a-look-leads-to-its-cell =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -198,6 +202,7 @@ in
       cp ${../launcher/ForYou.js} ForYou.js
       cp ${../launcher/LookCopies.js} LookCopies.js
       cp ${../launcher/LookForm.js} LookForm.js
+      cp ${../launcher/LookPlaces.js} LookPlaces.js
       cp ${../launcher/LookStands.js} LookStands.js
       cp ${../launcher/LookWants.js} LookWants.js
       cp ${../launcher/Shows.js} Shows.js
@@ -207,6 +212,7 @@ in
       cp ${../launcher/Raised.js} Raised.js
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${(import ../launcher/words.nix).places.on} on.json
+      cp ${../mycelium-link/places.txt} places.txt
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
@@ -498,8 +504,10 @@ in
   # no list of his and stands in History until it asks otherwise, his
   # press showing before the to-do daemon answers, as
   # modules/quickshell/tests/waiting-cleared.qml holds WaitingCleared.js
-  # to. A to-do's notice is given as its row rises on his list, once, as
-  # modules/quickshell/tests/waiting-rises.qml holds WaitingRises.js to.
+  # to. A to-do's notice is given as its row rises on his list, once, and
+  # once more for each change of what one he never answered asks him to
+  # do, as modules/quickshell/tests/waiting-rises.qml holds
+  # WaitingRises.js and WaitingAsked.js to.
   # And an ask the agents
   # daemon serves that stands on no row of his list is said once past its
   # bound, as modules/quickshell/tests/ask-life.qml holds
@@ -587,11 +595,14 @@ in
   # doesn't ring, one that left his list, was forgotten and rises again
   # does, one said again while its row stands doesn't, and one its
   # session renamed doesn't, whose notice the stand-in for the notices
-  # is told stands. Every run is made before any is judged, so
-  # each case that fails is read on its own, but the second over the
-  # one state folder, which is not made where the first failed: it
-  # would be read over half a state. The journal's lines are held to
-  # their words after each.
+  # is told stands. Two runs more over one state folder hold one he
+  # never answered whose ask changes: its steps changing rings once and
+  # its row is told what changed, its deadline alone rings nothing, and
+  # retitled while no shell ran it rings as the next begins. Every run
+  # is made before any is judged, so each case that fails is read on
+  # its own, but the second over a state folder two share, which is not
+  # made where the first failed: it would be read over half a state.
+  # The journal's lines are held to their words after each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -633,6 +644,13 @@ in
       ${ran "left" "left"}
       ${ran "resaid" "resaid"}
       ${ran "renamed" "renamed"}
+      ${ran "changed" "changed"}
+      case "$failed" in
+      *changed*) echo "the restarted run wasn't made: the changed, whose state it is, failed" ;;
+      *)
+        ${ran "changed" "restarted"}
+        ;;
+      esac
       ${ran "state" "first"}
       case "$failed" in
       *first*) echo "the again run wasn't made: the first, whose state it starts over, failed" ;;
@@ -652,6 +670,10 @@ in
       ${said "renamed" "no notice was given for a to-do slack:house of this machine's folder, one row"}
       ${said "renamed" "renamed: it took the place of a to-do slack:home of this machine's folder and asks"}
       ${said "renamed" "a notice was given for a to-do slack:garden of this machine's folder, new on the"}
+      ${said "changed" "for a to-do slack:home of this machine's folder that stands unanswered"}
+      ${saidTimes "changed" 1 "unanswered, since what it asks the person to do changed: its steps"}
+      ${saidTimes "changed" 1 "what it asks the person to do changed"}
+      ${saidTimes "restarted" 1 "since what it asks the person to do changed: its title"}
       ${said "first" "heard here for the first time, and the 1 that stood is remembered as said"}
       ${said "first" "a notice was given for a to-do QEST-20261215-KTT752:review of the session KTT752,"}
       ${said "first" ":anew of the session KTT752, back under the person's done (a)"}

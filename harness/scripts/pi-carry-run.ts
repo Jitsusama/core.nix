@@ -188,8 +188,8 @@ import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
+import { landedAsked } from "../lib/internal/carry/settle-landed-recorded.ts";
 import { settledRecorded } from "../lib/internal/carry/settle-recorded.ts";
-import { landedAsked } from "../lib/internal/carry/settle-scratch-here.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,

@@ -24,7 +24,9 @@ pragma ComponentBehavior: Bound
 // (WaitingRises.js), and remembered as said across restarts for as long
 // as it is told, so the agents never have to wait on a turn to tell him;
 // its notice goes, read, once it can't be done now any more, and one
-// told no longer is forgotten then.
+// told no longer is forgotten then. One he never answered is said once
+// more for each change of what it asks him to do, and its row says what
+// changed (WaitingAsked.js).
 // All of it is heard rather than read on a clock, and nothing goes by its
 // age. Nothing is said, or withdrawn, until the node has answered for
 // every kind, so nothing is said of an ended quest, or of one the to do
@@ -809,6 +811,22 @@ Singleton {
     // as said when it says it was raised, where that is later.
     property var noticed: ({})
     property bool remembered: false
+    // What each of those asked him to do as its last notice was given,
+    // and which things of it changed since where he hasn't answered it
+    // (WaitingAsked.js), kept in waiting-noticed-as.json: a restart
+    // would else take a change made meanwhile as what it always asked,
+    // and its row would say nothing of one it rang for.
+    property var noticedAs: ({})
+    property bool asRemembered: false
+    onAsRememberedChanged: stirred()
+    // Which things a to-do he never answered asks him to do otherwise
+    // than when it first asked, and when the last changed, as
+    // { names, at }; null where none has, and for one back under his
+    // word, whose row says that return in its place.
+    function changedOf(item) {
+        const kept = (item.back ?? null) === null ? noticedAs[identity(item)] : undefined;
+        return Array.isArray(kept?.changed) ? { names: kept.changed, at: kept.at } : null;
+    }
     // What the weighing before left of each row drawn, in memory alone
     // (WaitingRises.js's `stood`). Plain, so changing it notifies nothing.
     readonly property var rises: ({ stood: null })
@@ -841,7 +859,7 @@ Singleton {
     // where a bell is owed that return (backTend, weighed first).
     function notice(forget) {
         backTend();
-        if (!remembered || !heardAll)
+        if (!remembered || !asRemembered || !heardAll)
             return;
         hush();
         spend();
@@ -860,6 +878,7 @@ Singleton {
         const said = Rises.weighed(rises.stood, {
             lists: weighed,
             noticed: noticed,
+            noticedAs: noticedAs,
             told: told,
             whole: { home: heardNow, afar: afarNow },
             forget: forget === true,
@@ -878,6 +897,10 @@ Singleton {
         if (said.noticed !== noticed) {
             noticed = said.noticed;
             memory.setText(JSON.stringify(noticed));
+        }
+        if (said.noticedAs !== noticedAs) {
+            noticedAs = said.noticedAs;
+            asMemory.setText(JSON.stringify(noticedAs));
         }
         let kept = backKept;
         for (const id of said.rung)
@@ -966,7 +989,7 @@ Singleton {
         id: withdrawing
         interval: 1000
         onTriggered: {
-            if (!root.remembered || !root.heardAll)
+            if (!root.remembered || !root.asRemembered || !root.heardAll)
                 return;
             root.notice(true);
             const ends = root.rises.stood?.ends ?? null;
@@ -1041,5 +1064,21 @@ Singleton {
             root.remembered = true;
         }
         onLoadFailed: root.remembered = true
+    }
+
+    FileView {
+        id: asMemory
+        path: Quickshell.statePath("waiting-noticed-as.json")
+        printErrors: false
+        onLoaded: {
+            try {
+                const read = JSON.parse(asMemory.text());
+                root.noticedAs = typeof read === "object" && read !== null ? read : {};
+            } catch (error) {
+                root.noticedAs = {};
+            }
+            root.asRemembered = true;
+        }
+        onLoadFailed: root.asRemembered = true
     }
 }
