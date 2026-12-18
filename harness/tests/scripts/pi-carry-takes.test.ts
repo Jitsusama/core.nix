@@ -7,6 +7,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { takesSaid } from "../../lib/internal/carry/arrival-takes.ts";
+import { ROOM_BEFORE } from "../../lib/internal/room/layout-told-before.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import { linesOf, machineIn, piCarrySaid } from "./support/carry-machines.ts";
 
@@ -22,8 +23,10 @@ describe("pi-carry takes", () => {
 		expect(said.code).toBe(0);
 		expect(said.stderr).toBe("");
 		// The script reads the disk this test runs on, so it says of it
-		// what the library says here, on one line.
-		expect(said.stdout).toBe(`${takesSaid()}\n`);
+		// what the library says here, on one line. Run apart, it holds
+		// no layout of the suite's, and its home's config tells none, so
+		// it goes by the layout held before a config could tell.
+		expect(said.stdout).toBe(`${takesSaid(undefined, ROOM_BEFORE)}\n`);
 	});
 
 	it.each([

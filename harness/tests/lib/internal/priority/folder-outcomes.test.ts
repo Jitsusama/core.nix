@@ -19,6 +19,7 @@ import {
 	MOST_MEMORY_PRESSURE,
 	MOST_VMS,
 } from "../../../../lib/internal/priority/queue.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import {
 	dir,
 	freshFolderEachTest,
@@ -47,7 +48,7 @@ describe("the machine's queue folder", () => {
 		);
 		const fetch = (id: string, over: Partial<Job> = {}) =>
 			job(id, {
-				kind: "world-walk",
+				kind: WALK,
 				what: "git fetch -q origin main",
 				walk: "main-fetch",
 				...over,
@@ -128,7 +129,7 @@ describe("the machine's queue folder", () => {
 		);
 		const fetch = (id: string, over: Partial<Job> = {}) =>
 			job(id, {
-				kind: "world-walk",
+				kind: WALK,
 				what: "git fetch origin main",
 				walk: "main-fetch",
 				...over,

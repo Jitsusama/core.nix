@@ -44,7 +44,7 @@ import {
 	isQuest,
 	readmeFor,
 } from "../../../lib/internal/quest/workspace/above.ts";
-import { ROOM_BEFORE } from "../../../lib/internal/room/layout-told-before.ts";
+import { roomSaid } from "../../../lib/internal/room/said.ts";
 import { HOST_TOKEN_BEFORE } from "../../../lib/internal/sandbox/host-token-told-before.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
@@ -64,7 +64,6 @@ import {
 	strayed,
 } from "../../../lib/internal/workplace/own-config.ts";
 import {
-	type RoomTold,
 	settledRoom,
 	whyNoRoom,
 } from "../../../lib/internal/workplace/room.ts";
@@ -671,29 +670,6 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 		),
 		roomSaid(room.value, why(room.unread && whyNoRoom(room.unread))),
 	];
-}
-
-/**
- * Where a cloud machine keeps what its sessions share, on its line:
- * its root, the bare repository that marks it and how many further
- * folders of repositories it tells. Untold, or unread for `why`, it
- * says the layout held before a config could tell one
- * (`lib/internal/room/layout-told-before.ts`), since that is what the
- * machine then goes by.
- */
-function roomSaid(told: RoomTold | undefined, why: string | undefined): string {
-	const label = "Where a cloud machine keeps what its sessions share";
-	const further = (count: number) => {
-		if (count === 0) return "no further folder";
-		return count === 1 ? "1 further folder" : `${count} further folders`;
-	};
-	const where = ({ root, store, repositories }: RoomTold) =>
-		`under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories`;
-	if (told !== undefined) return `${label}: ${where(told)}`;
-	const before = `so as it was before a config could say, ${where(ROOM_BEFORE)}`;
-	return why === undefined
-		? `${label}: none told, ${before}`
-		: `${label}: none read, since ${why}, ${before}`;
 }
 
 /**
