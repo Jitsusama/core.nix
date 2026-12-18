@@ -588,6 +588,18 @@ when its timer was due and spends no turn on its move.
   asks: the fence and the ssh guard still hold, laid by the bash
   that runs it. The shape above is so the only gate on what runs
   this way, and is kept that narrow for it.
+- **A sleep that is no wait is told so.** A command that goes to
+  the background, sleeps somewhere in its words and is read as no
+  wait holds its session on its machine, and its answer says so
+  after how to stop it (`lib/internal/priority/held-sleep.ts`): why
+  it is not read as one (a backslash, a backquote or a `#`, or a
+  program a wait's steps don't run) and the words that are, a
+  `sleep SECONDS; echo WORD` that follows the session or a loop of
+  `grep`, `test` and `sleep` a carry stops. On 18 December a wake
+  written as `python3 -c "... time.sleep(...)"` kept an idle
+  session on a machine being emptied, and nothing had told it.
+  The readers are no wider for it: a command that sleeps nowhere
+  is told nothing.
 - **A sleep until a clock time is one too**
   (`lib/internal/priority/timed-wait.ts`), since on 16 December the
   wakers that still held their sessions were written that way. Read

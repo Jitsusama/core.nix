@@ -1,0 +1,7 @@
+{
+	"name": "ASK_WALL_MS",
+	"where": "extensions/review-integration/rounds-asked.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long one machine may take to answer for the rounds it holds on a change, before the own-council gate goes on without it. The act it runs reads a few files of one folder and ends in well under a second, and the row that declares it ends it in about ten, so twenty is the road there and back with room. The machines named are asked at once, so a refusal waits this long at most, however many are named, and says each machine that didn't answer."
+}

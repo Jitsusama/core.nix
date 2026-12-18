@@ -21,8 +21,13 @@
 //! The landing end alone chooses where bytes lie: a line names a
 //! quest, a session and a part's file, never a path, and a part is
 //! taken only where a done file this machine already holds names it
-//! so. `protocol/the-bulk-road.md` says the whole.
+//! so. One file more crosses the same way: the file an act handed
+//! its asker ([`crate::acts::handed`]), which its machine's node
+//! sends ([`sends::Sends::hand`]) and the landing end takes only
+//! where a session wrote that it awaits it ([`awaited`]).
+//! `protocol/the-bulk-road.md` says the whole.
 
+pub mod awaited;
 pub mod dialled;
 pub mod done;
 pub mod fetching;

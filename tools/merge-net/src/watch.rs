@@ -491,7 +491,9 @@ pub enum Round {
     Passed(String),
     /// A test failed for real at the head.
     Failed(String),
-    /// Some test wasn't taken, so the head is looked at again.
+    /// Nothing failed at the head and no builder took some test: it is
+    /// the next base all the same, and the next round is handed the
+    /// test (`handed.rs`).
     Unfinished(String),
 }
 
@@ -1507,9 +1509,9 @@ fn hand_skipped_macs(
         if world.mac_skipped(&merge) {
             skipped.push(merge.clone());
             let check = crate::macs::check(&world.parent(&merge)?);
-            // A round that ended unfinished hands its merges again, and one
-            // resting would lose its rest and its day; one already told and
-            // let go would start another day of tries.
+            // A round begun again after a restart cut it hands its merges
+            // again, and one resting would lose its rest and its day; one
+            // already told and let go would start another day of tries.
             if settler.keeps(&check) || settler.told(&check, &merge) {
                 continue;
             }
@@ -1750,22 +1752,25 @@ pub fn round_beside(
             }
         }
     }
-    if unfinished && !failed {
-        return Ok(Round::Unfinished(head));
-    }
     // A head that failed is the next base all the same, a folder's
-    // gate left unpassed or not: the next round runs what it is handed
-    // here, at its own head, beside what main moves, while the tests
-    // that passed here aren't run again at every head until the red
-    // is mended. What is handed is kept before the head becomes the
-    // base: a net stopped between the two begins this round again,
-    // where one stopped after a base with nothing handed would run
-    // none of what was left red.
-    if failed {
+    // gate left unpassed or not, and so is one where nothing failed
+    // and no builder took some test: the next round runs what it is
+    // handed here, at its own head, beside what main moves, while the
+    // tests that passed here aren't run again at every head until the
+    // red is mended, and no round is looked at again at its own head
+    // while main moves on. What is handed is kept before the head
+    // becomes the base: a net stopped between the two begins this
+    // round again, where one stopped after a base with nothing handed
+    // would run none of what was left red.
+    if failed || unfinished {
         handed::keep(state, &head, &left)?;
         state.set_heads(&head, &head)?;
-        trailing::failed_round(state, &head, (&ran, &outcomes));
-        return Ok(Round::Failed(head));
+        if failed {
+            trailing::failed_round(state, &head, (&ran, &outcomes));
+            return Ok(Round::Failed(head));
+        }
+        trailing::unsent_round(state, &head, (&ran, &outcomes));
+        return Ok(Round::Unfinished(head));
     }
     handed::keep(state, &head, &left)?;
     state.set_heads(&head, &head)?;
@@ -2142,7 +2147,7 @@ fn last_failed(hold: &Value) -> Option<&str> {
 /// does there says whether the break is mended: not a head from before
 /// the one the test was last seen failing at, or, for a hold an older
 /// build left naming none, from before the merge that broke it. A round
-/// taken up again, after ending unfinished or a restart, runs at its own
+/// taken up again after a restart cut it runs at its own
 /// older head while the quick look holds breaks at main's newest, and
 /// there the test passes, or isn't on main yet, with its break still to
 /// come. The failing head is asked before the merge, since a test can
@@ -4301,8 +4306,8 @@ mod tests {
 
     #[test]
     fn a_resting_mac_comparison_keeps_its_rest_when_its_merge_is_handed_again() {
-        // A round that ends unfinished hands its merges again from the same
-        // base, and one resting would lose its rest and its day.
+        // A round begun again after a restart cut it hands its merges again
+        // from the same base, and one resting would lose its rest and its day.
         let (state, check, world) = a_round_a_mac_compared_nothing_in("mac-rest-kept");
         let resting = state.settling();
         let settler = Settler::new(&world, &state);
@@ -5097,13 +5102,14 @@ mod tests {
             merges: names("h"),
             changed: changed("vm-a"),
             ..Stand::default()
-        }
-        .exits("h", "vm-a", &[UNSENT; SENDS as usize]);
+        };
+        unendable(&state);
+        let cut = round(&world, &state, "s");
         assert_eq!(
-            round(&world, &state, "s").unwrap(),
-            Round::Unfinished("h".into())
+            (cut.is_err(), state.under_way()),
+            (true, Some("h".into())),
+            "a round that didn't end isn't under way at its head still: {cut:?}"
         );
-        assert_eq!(state.under_way(), Some("h".into()));
     }
 
     #[test]
@@ -6952,14 +6958,16 @@ mod tests {
 
     #[test]
     fn a_test_that_passes_behind_a_round_begun_again_counts_for_its_head() {
-        // A round no builder took a test of is begun again at its
-        // head. What passed behind the first is heard once, before
-        // any round there passed, so the head waits on it from the
-        // hand and not from the pass.
+        // A round cut before it ended, as by a restart, is begun
+        // again at its head. What passed behind the first is heard
+        // once, before any round there passed, so the head waits on
+        // it from the hand and not from the pass.
         let state = long("green-begun-again");
-        let world = long_at("h").exits("h", "vm-a", &[UNSENT; SENDS as usize]);
+        let world = long_at("h");
         let settler = Settler::new(&world, &state);
-        let first = round_beside(&world, &state, "s", &settler);
+        let stood = unendable(&state);
+        let first = round_beside(&world, &state, "s", &settler).is_err();
+        fs::remove_dir(stood).unwrap();
         // What `green.json` keeps of the tests a head still waits on.
         let left = || {
             let kept = fs::read_to_string(state.root.join("green.json")).unwrap_or_default();
@@ -6989,14 +6997,7 @@ mod tests {
                      too: vm-long"
                 )
             ),
-            (
-                (
-                    Ok(Round::Unfinished("h".into())),
-                    Ok(Round::Passed("h".into()))
-                ),
-                json!("h"),
-                true
-            ),
+            ((true, Ok(Round::Passed("h".into()))), json!("h"), true),
             "a test that passed behind a round begun again wasn't counted for its head: {log}"
         );
     }
@@ -8896,7 +8897,7 @@ mod tests {
 
     #[test]
     fn a_round_taken_up_before_a_holds_break_leaves_the_hold_though_its_test_passes() {
-        // A round that ended unfinished is taken up again at its own
+        // A round a restart cut is taken up again at its own
         // head, while the quick look holds breaks at main's newest. The
         // test passes at the older head, where its break isn't yet, and
         // the hold was cleared as mended with main still red. A hold
@@ -12931,10 +12932,21 @@ mod tests {
         checks
     }
 
+    /// Keep the round about to run in `state` from ending, as a
+    /// restart cuts one: a folder stands where the round writes what
+    /// it hands on, so it stops there with its head still under way.
+    /// Answers the folder, to take away before the round begun again.
+    fn unendable(state: &State) -> std::path::PathBuf {
+        let stood = state.root.join("handed.json");
+        fs::create_dir(&stood).unwrap();
+        stood
+    }
+
     /// What the round that ended last handed the next of each folder's
     /// gate: the folder, and the names it left unpassed.
     fn left_of_gates(state: &State) -> Vec<(String, Vec<String>)> {
-        let gates = handed::read(state).gates;
+        let head = state.heads().0.unwrap_or_default();
+        let gates = handed::read(state, &head).gates;
         gates
             .into_iter()
             .map(|gate| (gate.folder, gate.names))
@@ -13413,16 +13425,25 @@ mod tests {
     }
 
     #[test]
-    fn a_check_owed_that_no_builder_took_leaves_the_round_unfinished() {
+    fn a_check_owed_that_no_builder_took_is_no_refusal_and_is_handed_on() {
         let state = state("gate-unsent");
         let world = folded_at("h").exits("h", "gate-a", &[UNSENT; SENDS as usize]);
         assert_eq!(
-            (round(&world, &state, "s"), unpassed(&state)),
-            (Ok(Round::Unfinished("h".into())), Vec::new()),
-            "a round whose owed check no builder took ended, or told it as a refusal"
+            (
+                round(&world, &state, "s"),
+                unpassed(&state),
+                left_of_gates(&state)
+            ),
+            (
+                Ok(Round::Unfinished("h".into())),
+                Vec::new(),
+                vec![(folded::FOLDERS[0].folder.to_owned(), names("gate-a"))]
+            ),
+            "a round whose owed check no builder took told it as a refusal, or didn't \
+             hand it to the next round"
         );
-        // Beside a test that failed the round ends, and what the head
-        // never ran of what was owed is handed to the next.
+        // Beside a test that failed the round fails, and what the head
+        // never ran of what was owed is handed to the next as well.
         let state = self::state("gate-unsent-beside-a-fail");
         let world = Stand {
             changed: changed("vm-a"),

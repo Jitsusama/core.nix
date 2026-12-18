@@ -24,9 +24,9 @@
 //!   than the presence goes, so the one ask landed before it could
 //!   say and a session that quit well was told as a lane lost;
 //! - one it can't say of a second time, gives no answer of, or can't
-//!   be asked of is told as before there was an ask, saying which. A
-//!   room's node answers `unknown` of an end it has yet to settle
-//!   and of every end while its park markers can't be read, so a
+//!   be asked of is told as before there was an ask, saying which. An
+//!   agents' machine's node answers `unknown` of an end it has yet to
+//!   settle and of every end while its park markers can't be read, so a
 //!   hush on anything but `ended` would tell such a loss to nobody.
 //!
 //! One lane is told on `ended` alone: a lane whose session's id a

@@ -14,7 +14,11 @@
  *
  *     node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
  *         <install>/scripts/pi-pull-update-at-home.ts \
- *         --host NAME [--host NAME]... PAGE
+ *         --host NAME [--host NAME]... [--repo OWNER/NAME]... PAGE
+ *
+ * A row that names repositories, each as OWNER/NAME or OWNER/* for
+ * every one of an owner's, holds the act to them; one that names
+ * none lets it go to any repository on a listed host.
  *
  * The sign-in never crosses, and the page is all the asker sends.
  * Whether the host is asked is judged here, from what the host says

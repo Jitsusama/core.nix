@@ -3,12 +3,12 @@
 //! where main moved the list too its program is still to run on the
 //! merge with the main read, as the road says beside it.
 
-use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 
 use super::super::tests::laid;
-use super::{Checked, Merge, RAN_WITH, over};
+use super::tests::lays;
+use super::{Checked, Merge, over};
 use crate::state::short;
 use crate::tests::{git_in, scratch};
 
@@ -49,7 +49,8 @@ pub(super) fn code(moved: usize) -> String {
 }
 
 /// What `head` is told in `repo` against `main`, `ran` named as the
-/// main its run was made with.
+/// main its run was made with, by an ask that says this machine
+/// lints a merged tree.
 pub(super) fn told(
     repo: &Path,
     head: &str,
@@ -57,7 +58,7 @@ pub(super) fn told(
     ran: Option<&str>,
     moves: &[&str],
 ) -> String {
-    let named = |word: &str| ran.filter(|_| word == RAN_WITH).map(OsString::from);
+    let named = |word: &str| lays(word, ran);
     let moves: Vec<String> = moves.iter().map(|&file| file.to_owned()).collect();
     let passes = |_: &Merge| Checked::Passed(7);
     over(repo, (head, main), &moves, &named, &passes)
@@ -91,7 +92,10 @@ fn a_line_main_lowered_beside_the_heads_in_the_list_fails_no_term_and_its_progra
                  from one the head changed, in the merged file; (3) passed: "
             )
             && said.contains(
-                "stands where (4) ends 0, and the head may land once its writer has run \
+                "; (4) passed: `lints-as-mycelium-passes-clippy --locked`, clippy over \
+                 every target as main's check asks it, ended 0 in 7 s in mycelium/ on that \
+                 tree, in the tree's own shell; so a green run of the library whole made on \
+                 that merge's tree stands, and the head may land once its writer has run \
                  `cargo test --test sources` on the tree "
             )
             && said.ends_with(&format!(

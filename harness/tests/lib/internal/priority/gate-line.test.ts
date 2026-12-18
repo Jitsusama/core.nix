@@ -26,6 +26,7 @@ import {
 	nextTurn,
 	RAMP_MS,
 } from "../../../../lib/internal/priority/queue.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { until } from "../../../support/until.ts";
 import {
 	job as asked,
@@ -58,7 +59,7 @@ function gateFolder(path: string): void {
 /** A walk of World's objects, fetching a branch, with `over` laid over it. */
 const walk = (id: string, over: Partial<Job> = {}): Job =>
 	job(id, {
-		kind: "world-walk",
+		kind: WALK,
 		what: "git fetch origin refs/heads/x",
 		walk: "other",
 		...over,
@@ -458,7 +459,7 @@ describe("the queue keeping World's push gate's line", () => {
 		for (const id of ["one", "two"]) {
 			queue.ask(
 				asked(id, {
-					kind: "world-walk",
+					kind: WALK,
 					what: "git fetch origin refs/heads/x",
 					walk: "other",
 					started: ran,
@@ -467,7 +468,7 @@ describe("the queue keeping World's push gate's line", () => {
 		}
 		queue.ask(
 			asked("three", {
-				kind: "world-walk",
+				kind: WALK,
 				what: "git rebase origin/main",
 				walk: "branch",
 			}),

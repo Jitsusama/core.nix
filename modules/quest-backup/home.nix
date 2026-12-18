@@ -1,4 +1,4 @@
-# The quest backup. Every hour it commits the quest records, the rules and
+# The hypha backup. Every hour it commits the quest records, the rules and
 # memory into a local git repository, then pushes what's new as one
 # age-encrypted git bundle onto this machine's own branch, age/<machine>, of
 # a remote repository. A module names the remote and who can open a bundle:
@@ -120,7 +120,7 @@
 #   until a remote found holding less holds the chain again.
 # - A retired machine: delete its age/<machine> branch once nothing will be
 #   restored from it.
-# - "The quest backup failed": nothing has landed for two hours, and the
+# - "The hypha backup failed": nothing has landed for two hours, and the
 #   log says why (journalctl --user -u quest-backup, or
 #   ~/Library/Logs/quest-backup.log on a Mac, which says so at every failed
 #   run). A run that's refused or can't push leaves everything as it was,

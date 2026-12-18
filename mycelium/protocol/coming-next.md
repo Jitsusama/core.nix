@@ -35,6 +35,12 @@ Each lands behind a seam above, or as a seam of its own:
   ([A Fetch](the-bulk-road.md#a-fetch)): until one is, no part
   crosses to a machine nothing can dial, as no worker a provider
   lent a laptop can dial it.
+- **A handed file's refusal said to its asker:** an act that hands a
+  file has it sent to the machine that asked, where a session awaits
+  it ([A File an Act Hands](the-bulk-road.md#a-file-an-act-hands));
+  next, what the machine sent to refuses once the stream runs is
+  said to the act's asker in words: until it is, the asker sees only
+  that the file doesn't come.
 - **Ending an idle cell:** a node tells the cells that started and own
   a session when it has sat idle half an hour and held its process
   five minutes more, and ends none; next, a rule that writes which

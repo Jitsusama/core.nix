@@ -147,10 +147,12 @@ fn fitted(words: &str, room: usize) -> String {
 /// What a look is in a word or a few: that it asks him to pick or
 /// wants words of his, both where it takes either, and where those
 /// are given, here only a pick of a look its session can be told
-/// of; and else its kind.
+/// of; and else its kind. A to-do says its kind alone: what it
+/// offers is that it is done, which is no pick among answers.
 fn kind(look: &Look) -> &'static str {
     let (picks, words) = (!look.offers.choices.is_empty(), look.offers.words);
     match (look.kind, look.cut) {
+        (Kind::ToDo, _) => look.kind.word(),
         (Kind::Asked, _) if answer::offered(look) && words => {
             "asks you to pick, or :Answer and your words"
         }
@@ -394,6 +396,18 @@ mod tests {
         let side = read(&said(&asked, On::Listed, 60));
         let told = ["", "The tree is clean.", "", "It takes ten minutes.", ""];
         assert_eq!(side[2..7], told, "two parts, one gap between: {side:?}");
+    }
+
+    #[test]
+    fn a_to_do_says_its_kind_and_not_that_it_asks_a_pick() {
+        let item = json!({"quest": "QEST-1", "id": "sign-in", "title": "Sign in",
+            "raisedAt": "2026-12-08T11:48:00Z"});
+        let presence = json!({"quest": "QEST-1", "toDos": [item]});
+        let session = json!({"key": "session:s1", "state": "working", "presence": presence});
+        let named = |_: &str| Some(("BAR001".to_owned(), "Mend the Status Bar".to_owned()));
+        let all = crate::looks::todos::beside(Vec::new(), &[session], 1_796_731_200, named);
+        let side = read(&said(&all[0], On::Listed, 60));
+        assert_eq!(side[0..2], ["To do: Sign in", "W to-do \u{b7} 12 min ago"]);
     }
 
     #[test]

@@ -131,7 +131,7 @@ async function judged(
  * Bring up the branch of the pull the `words` name, on this machine,
  * where the host says the pull is open and its author is the account
  * signed in here. The words are the act's row's, then the pull's page
- * last: `--host NAME [--host NAME]... PAGE`.
+ * last: `--host NAME [--host NAME]... [--repo OWNER/NAME]... PAGE`.
  */
 export async function updateAtHome(
 	deps: UpdateDeps,

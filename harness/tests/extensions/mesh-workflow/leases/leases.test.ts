@@ -7,6 +7,7 @@ import {
 	createLeasing,
 	leasesText,
 } from "../../../../extensions/mesh-workflow/leases.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { ALL } from "../../../../lib/mesh/group.ts";
 import {
 	createBoard,
@@ -536,7 +537,7 @@ describe("leases as listed", () => {
 		const since = "2026-11-27T22:24:00.000Z";
 		const walk = {
 			class: "bulk" as const,
-			kind: "world-walk" as const,
+			kind: WALK,
 			state: "waiting" as const,
 			owner: { session: "w", pid: 1 },
 			what: "git fetch origin main",

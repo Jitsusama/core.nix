@@ -62,6 +62,7 @@
  * session running where it is.
  */
 
+import type { RoomLayout } from "../room/layout.ts";
 import { type RoomDisk, roomShared } from "../room/place.ts";
 
 /** What stands for a room that declared nothing of its pi-carry. */
@@ -81,8 +82,11 @@ export type RoomTreesSaid = "made" | "not made" | "unsaid" | "unread";
  * `disk`, this one's by default: what this pi-carry's arrival takes
  * there.
  */
-export function takesSaid(disk?: Pick<RoomDisk, "isFolder">): string {
-	const made = roomShared(disk) !== undefined;
+export function takesSaid(
+	disk?: Pick<RoomDisk, "isFolder">,
+	layout?: RoomLayout,
+): string {
+	const made = roomShared(disk, layout) !== undefined;
 	// The older key goes once no harness that leaves a machine, and
 	// nothing that empties one, reads it alone.
 	return JSON.stringify({

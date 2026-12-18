@@ -79,7 +79,7 @@ describe("github handle type", () => {
 
 	it("matchAll captures handles from github URLs", () => {
 		const text =
-			"see https://github.com/DanaOk and https://github.com/quay/world";
+			"see https://github.com/DanaOk and https://github.com/quay/wharf";
 		// The URL with two path segments points at a repo,
 		// not a user; matchAll only captures bare user URLs.
 		// (Disambiguation by trailing path: a slash with

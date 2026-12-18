@@ -110,7 +110,7 @@ pub use saying::Saying;
 pub mod sessions_on;
 pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod sprout;
-pub use sprout::{PersonsModel, Screen, Sprout};
+pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
 mod start;

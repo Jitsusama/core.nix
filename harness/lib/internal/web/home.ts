@@ -12,16 +12,14 @@
  * of that, so a session under any other fence asks.
  */
 
-import { execFile } from "node:child_process";
 import {
 	type AsksHome,
 	askingHome,
 	type HomeRoad,
-	type Ran,
 } from "../../core/web/at-home.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isMachineName, thisMachine } from "../machine/machine.ts";
-import { isRecord } from "../record.ts";
+import { machinesIn, machinesListed, mycelium } from "../machine/node.ts";
 import { SANDBOX_VARIABLE } from "../sandbox/sandbox.ts";
 
 /** The most a page read at home is taken as: a whole DOM and eight tiles. */
@@ -33,65 +31,11 @@ const ASK_WALL_MS = 3 * 60_000;
 /** How long the node may take to list its machines. */
 const MACHINES_WALL_MS = 10_000;
 
-/** The most a listing of machines is read as. */
-const MACHINES_MOST_BYTES = 16 * 1024 * 1024;
-
-/**
- * Run `mycelium` with `words` from the root, and say how it ended.
- * `input` is written to its standard input, which is then closed.
- */
-function mycelium(
-	words: readonly string[],
-	limits: { wallMs: number; mostBytes: number },
-	signal?: AbortSignal,
-	input?: string | Uint8Array,
-): Promise<Ran> {
-	return new Promise((answer) => {
-		const child = execFile(
-			"mycelium",
-			[...words],
-			{
-				// From the root, as lib/mesh runs it, since a session's
-				// folder may be a tree a sweep has taken.
-				cwd: "/",
-				encoding: "utf8",
-				maxBuffer: limits.mostBytes,
-				timeout: limits.wallMs,
-				...(signal ? { signal } : {}),
-			},
-			(error, stdout, stderr) => {
-				if (error === null) return answer({ code: 0, stdout, stderr });
-				const code = typeof error.code === "number" ? error.code : null;
-				answer({
-					code,
-					stdout,
-					stderr: code === null ? `${stderr}${error.message}` : stderr,
-				});
-			},
-		);
-		if (input === undefined) return;
-		// A run that ends before it reads says why by how it ended.
-		child.stdin?.on("error", () => undefined);
-		child.stdin?.end(input);
-	});
-}
-
 /** The machine that made `machine`, as the node's listing says it. */
 export function madeBy(listing: string, machine: string): string | undefined {
-	let answer: unknown;
-	try {
-		answer = JSON.parse(listing);
-	} catch {
-		// No listing this reads: no machine is named.
-		return undefined;
-	}
-	const machines =
-		isRecord(answer) && isRecord(answer.Ok) ? answer.Ok.Machines : undefined;
-	if (!Array.isArray(machines)) return undefined;
-	const own = machines.find(
-		(one: unknown) => isRecord(one) && one.name === machine,
-	);
-	const maker = isRecord(own) ? own.made_by : undefined;
+	const maker = machinesIn(listing).find(
+		(one) => one.name === machine,
+	)?.made_by;
 	return isMachineName(maker) ? maker : undefined;
 }
 
@@ -100,13 +44,10 @@ export function homeRoad(env: NodeJS.ProcessEnv = process.env): HomeRoad {
 	return {
 		home: async (signal) => {
 			if (workerSocket(env) === undefined) return undefined;
-			const listed = await mycelium(
-				["machines", "-o", "json"],
-				{ wallMs: MACHINES_WALL_MS, mostBytes: MACHINES_MOST_BYTES },
-				signal,
-			);
-			if (listed.code !== 0) return undefined;
-			return madeBy(listed.stdout, thisMachine(env));
+			const listed = await machinesListed(MACHINES_WALL_MS, signal);
+			return listed === undefined
+				? undefined
+				: madeBy(listed, thisMachine(env));
 		},
 		acts: (words, signal, input) =>
 			mycelium(

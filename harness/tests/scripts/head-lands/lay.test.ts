@@ -362,6 +362,27 @@ describe("a lay's wait, as the road reads it", SLOW, () => {
 		expect(wordsOf(pid)).toBe("");
 	});
 
+	it("says a waiter anew where the one it said died under it", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const { ended } = waiting(on, head);
+		const waits = waitsOf(on, head);
+		const saidNow = () =>
+			existsSync(waits) ? readFileSync(waits, "utf8").trim() : "";
+		await until("the lay to say its waiter", () => saidNow() !== "", LONG);
+		const first = saidNow();
+		process.kill(Number(first), "SIGKILL");
+		await until(
+			"the lay to say another waiter",
+			() => !["", first].includes(saidNow()),
+			LONG,
+		);
+		expect(wordsOf(saidNow())).toContain(tagOf(head));
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		expect(await ended).toBe(0);
+		expect(readdirSync(join(on.road, "waits"))).toEqual([]);
+	});
+
 	it("waits and ends as the run did where waits/ can't be written", async () => {
 		const on = await holding();
 		const head = await pushed(on, MINE);

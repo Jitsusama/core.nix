@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Says on the desktop how the quest backup stands, in one notice: that it
+# Says on the desktop how the hypha backup stands, in one notice: that it
 # failed, which a later failure replaces rather than piling up beside, and
 # then, once a run succeeds, that it backed up again and when. The notice's
 # id is kept between runs for that, since each run is a unit of its own.

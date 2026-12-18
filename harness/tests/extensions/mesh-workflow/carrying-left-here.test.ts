@@ -39,7 +39,7 @@ import {
 } from "./support/carrying.ts";
 
 const QUEST = "QEST-20261208-LEFT00";
-const ROOM = "v2s-gcp-provider-lane-1";
+const ROOM = "skiff-cloud-room-lane-1";
 
 const made: string[] = [];
 afterEach(() => {
