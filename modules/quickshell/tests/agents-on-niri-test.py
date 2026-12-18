@@ -8190,8 +8190,7 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
         shell.down_to(trying)
         shell.launcher_until(
             lambda shown: (
-                (shown["drawer"] or {}).get("out") is True
-                and shown["drawer"]["title"] == trying
+                (shown["drawer"] or {}).get("out") is True and shown["drawer"]["title"] == trying
             )
         )
         stood = [*shell.showing()["held"], trying]
@@ -8247,7 +8246,9 @@ def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_po
     pointer having moved no selection. That it's unread is seen once the other's read has come
     back from the agents daemon, which was asked after it, so no wait is timed.
     """
-    rested, pressed = "Rest on what to try.", "Press Return on what to try."
+    # Each line opens with an act the agents daemon reads as asking him to try (landed.rs's
+    # ACTS), or it serves no try of it and the landing never waits in To Try.
+    rested, pressed = "Move past what to try.", "Press Return on what to try."
     landed = datetime.now(UTC)
     landings = [
         {
