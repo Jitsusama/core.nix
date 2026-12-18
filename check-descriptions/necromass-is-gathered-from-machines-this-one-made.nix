@@ -33,6 +33,9 @@
   another or answers it nothing and dials it again,
   gathers from that machine alone when the node says a session on it ended, tries an end it
   couldn't read and a machine a pass wasn't done with so often and says each it gives up,
+  one the node names to no such pass among them,
+  reads a machine being emptied and one whose work disk is too full for new work, though
+  neither's refusal names a flag, a log that one has no room to write a line for its own,
   gathers from a machine alone once the node lists it as taking work again after it was out
   of reach or unlisted at the first look or at two running, one its first look finds that
   its starting pass didn't name and one the node says booted since the pass kept of it,

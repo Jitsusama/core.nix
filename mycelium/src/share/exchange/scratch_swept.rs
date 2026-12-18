@@ -3,7 +3,9 @@
 //! another account than its node, by that account, asked for what
 //! the node's hand couldn't empty and for what lies where the node
 //! can't see; and that account told which hyphae this machine holds
-//! a session of, since it lets no scratch go under one.
+//! a session of, since it lets no scratch go under one. A scratch
+//! that holds the done file of a carry from this machine not settled
+//! yet stays until it is.
 
 use std::collections::BTreeSet;
 use std::time::Instant;
@@ -11,6 +13,7 @@ use std::time::Instant;
 use super::super::ended::{Removal, take_away_keeping_aside};
 use super::super::shed;
 use super::{Exchange, SWEEP_AGAIN};
+use crate::carry::settle::ended;
 
 impl Exchange {
     /// Says which hyphae this machine itself holds a session of, as
@@ -32,7 +35,11 @@ impl Exchange {
     /// shared, which are kept ([`take_away_keeping_aside`]). One a
     /// process works inside is let be, and tried again a minute on, with
     /// the quest still shared meanwhile; one that can't be removed is left
-    /// and said, since trying again won't help. Once this taking has
+    /// and said, since trying again won't help. One that a carry from
+    /// this machine waits on, for the done file its trees are let go
+    /// by, is let be the same way until that carry's settling is
+    /// answered ([`ended::holds`]), so the file is there when the
+    /// settling reads it. Once this taking has
     /// ended, the scratch gone, absent or stuck, the account this
     /// machine's sessions run as is asked of it, where that is another
     /// than this process's, which keeps the scratches ([`shed::here`],
@@ -46,6 +53,11 @@ impl Exchange {
             .get(id)
             .is_some_and(|again| Instant::now() < *again)
         {
+            return false;
+        }
+        if ended::holds(&self.places, id, &self.machine, jiff::Timestamp::now()) {
+            let again = Instant::now() + SWEEP_AGAIN;
+            self.sweep_again.insert(id.to_owned(), again);
             return false;
         }
         let scratch = self.places.scratch.join(id);

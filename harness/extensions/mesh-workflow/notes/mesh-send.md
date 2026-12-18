@@ -85,7 +85,8 @@ presence listed, the answer goes there and says so. Where no
 record says the asker's cell ended, the answer is written and
 kept as a plain send to such a cell is, and counts as the
 question answered. An asker a record says ended is refused in
-the words above.
+the words above, and an fyi or a finding so refused goes on as
+said below.
 A finding of its own, one that answers and replaces nothing,
 refused for one ended cell alone takes that way by itself: it
 is written to each other cell showing a presence on the
@@ -102,7 +103,17 @@ written; it answers no question its reader asked. The answer says why the cell w
 not written to, where the finding went and what that send
 answered, and is the tool's error only where that send went
 nowhere. A cell being carried is not sent on for, nor is a
-question or an fyi.
+question, a hold or an fyi that answers nothing.
+An answer refused for one ended cell alone, an fyi or a
+finding that names what it answers in `re`, goes on too, by a
+`to` naming the cell or as the answer to that cell's own
+question. It is written to each other cell showing a presence
+on the hypha, or with none to the cell a record names as
+starting the ended one: its hypha's `asker`, or else the cell
+its machine's node says started it. It goes as it was sent but
+for that opening, so it still names what it answers, and it
+is put to no need: with no such cell it stays refused in the
+words above.
 With `realm`, it goes into that realm through the node
 instead, if the node has a flow there (see Flow in [the map](../README.md)): refused
 here, naming the realms it may send to, when it has none,

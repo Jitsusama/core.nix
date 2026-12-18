@@ -16,6 +16,13 @@
 //! the ask, or says a word this build doesn't know, reads as no yes;
 //! one that gives no answer at all is said so, as it is of the quest's
 //! own ask, since asking again may find it there.
+//!
+//! A quest this machine holds no folder of is read so too where its
+//! node kept a copy of it, read from a machine that node hung from:
+//! it is judged by the README the copy keeps ([`read_in`]), and the
+//! node answers it of what it kept, to this end alone. So a session
+//! on a worker beside reads a quest neither holds while the machine
+//! both hang from gives no answer.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -26,7 +33,7 @@ use super::{
     Answering, Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached,
 };
 use crate::client::Client;
-use crate::node::document::{kept_home, says_it_is_of};
+use crate::node::document::{kept_home, says_it_is_of, stores_keeping};
 use crate::place::recorded_realm;
 use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
@@ -164,7 +171,11 @@ impl Reach {
         // quest to be its realm's but the quest's own: one whose
         // README doesn't name this machine's realm stays as one
         // that keeps its documents home, a person's own among them.
-        let shown = || says_it_is_of(&places.quests, quest, &recorded_realm(&places.state));
+        let shown = || {
+            let (stores, realm) = (read_in(places, quest), recorded_realm(&places.state));
+            let says = |store: &PathBuf| says_it_is_of(store, quest, &realm);
+            !stores.is_empty() && stores.iter().all(says)
+        };
         let by_book = match by_book {
             Ok(()) if matches!(self, Self::Proved(_)) && !shown() => Err(Unreached::KeptHome),
             by_book => by_book,
@@ -322,10 +333,31 @@ fn untaken(by_marks: Unreached, between: &Between, why: &str) -> Unreached {
     }
 }
 
+/// The stores whose README of `quest` says the marks it is read by:
+/// this machine's own, where it holds a folder of the quest; and
+/// else each folder its node kept a copy of the quest in, read from
+/// a machine that node hung from ([`stores_keeping`]), which a
+/// session here is read while that machine gives no answer. None
+/// where neither holds it.
+fn read_in(places: &Places, quest: &str) -> Vec<PathBuf> {
+    if places.quests.join(quest).is_dir() {
+        return vec![places.quests.clone()];
+    }
+    stores_keeping(&places.state, quest)
+}
+
+/// Whether `quest` keeps its documents home ([`kept_home`]) by any
+/// README it is read by ([`read_in`]), which it does where there is
+/// none: the node reads one of them, and nothing here says which.
+fn keeps_home(places: &Places, quest: &str) -> bool {
+    let stores = read_in(places, quest);
+    stores.is_empty() || stores.iter().any(|store| kept_home(store, quest))
+}
+
 /// Whether the session of `between.other` that runs where `reader`
 /// says is read `quest` as the same session would be on this machine:
 /// the node at `node` says of its book of starts that the hold reads
-/// so, and the quest doesn't keep its documents home ([`kept_home`]),
+/// so, and the quest doesn't keep its documents home ([`keeps_home`]),
 /// which is read as kept where its README can't be. The hold asked of
 /// is the one the reader's grew below, where its node says one; of
 /// a reader that says a session and no hold, as a conversation a pi
@@ -376,7 +408,7 @@ fn reads_as_here(
     };
     Ok(match said {
         Ok(Response::ReadsAsHere(ReadsAs::Yes))
-            if !is_quest(quest) || kept_home(&places.quests, quest) =>
+            if !is_quest(quest) || keeps_home(places, quest) =>
         {
             Err(Unreached::KeptHome)
         }

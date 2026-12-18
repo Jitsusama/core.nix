@@ -12,8 +12,14 @@
 //! mark is kept in memory alone and never rests: a node that starts
 //! again knows no unit as read here until a line said here tells it,
 //! and asks its maker of each meanwhile.
+//!
+//! A lane's word is no word that wakes a parked cell, so a unit whose
+//! last move a lane alone said, and that a parked cell senses, is told
+//! apart as well ([`Tray::lanes_alone_for`]): its maker is asked of it
+//! though a line said here told it, and the maker's word of the same
+//! wakes the cell.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -54,5 +60,26 @@ impl Tray {
             unit.source() == source && kept.here.is_some_and(|here| here >= since)
         });
         read.map(|(unit, _)| unit.clone()).collect()
+    }
+
+    /// Each unit of `source` held whose last move a lane alone said
+    /// ([`Sayer::Lanes`]) and that a sense of a cell of one of
+    /// `sessions` takes, lowest first: a move that wakes those cells
+    /// only once the node's own word or its maker's says the same.
+    pub(in crate::node) fn lanes_alone_for(
+        &self,
+        source: &str,
+        sessions: &BTreeSet<String>,
+    ) -> Vec<Unit> {
+        let held = self.lock();
+        let theirs = |unit: &Unit| {
+            (held.records.iter())
+                .any(|((session, _), record)| sessions.contains(session) && record.senses(unit))
+        };
+        let waiting = held
+            .units
+            .iter()
+            .filter(|(unit, kept)| unit.source() == source && kept.lanes_alone && theirs(unit));
+        waiting.map(|(unit, _)| unit.clone()).collect()
     }
 }

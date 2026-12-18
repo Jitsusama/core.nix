@@ -15,12 +15,21 @@
 # passes: where it couldn't, as with a pattern it can't read, that fails
 # as a line too many does. A row whose folder is gone fails until the row
 # is deleted, and so does a line that isn't a row.
-# usage: stands-alone-holds.sh <tree> <patterns> <rows>
+#
+# A name read apart from the rest has rows of its own, so the folder that
+# keeps the rows is said, for a refusal to name the list it judged by;
+# after it a sentence more for the way out of a refusal, or none, as a
+# name that is a plain word too wants one; and after that the files such
+# a name isn't read in, each as a glob of ripgrep's: a file one matches is
+# read past, as the checks' own are.
+# usage: stands-alone-holds.sh <tree> <patterns> <rows> [<list> [<more> [<past>...]]]
 set -euo pipefail
 
 tree=$1
 patterns=$2
 rows=$3
+list=${4:-tests/repository/stands-alone-holds-waiting/}
+more=${5:-}
 
 if ! kept=$(LC_ALL=C sort "${rows}"); then
   echo "stands-alone-holds: the rows, ${rows}, couldn't be read."
@@ -36,6 +45,9 @@ said=(
   rg --pcre2 --hidden --no-ignore --text --file "${patterns}"
   --glob '!/tests/repository/stands-alone*'
 )
+for past in "${@:6}"; do
+  said+=(--glob "!${past}")
+done
 
 # The tree is searched once, for each file that says a name and on how
 # many lines: a search a row took minutes over core's tree as its rows
@@ -83,10 +95,14 @@ while IFS= read -r row; do
   done
   if ((lines > held)); then
     "${said[@]}" --sort path --line-number --no-heading --with-filename -- "./${folder}" || true
-    echo "${folder} names what builds on core.nix on ${lines} lines, and its row holds ${held}."
-    echo "The lines above are all of them. A name of what builds on core belongs where"
-    echo "it is built: say the new line in core's own words, or take it out. A row of"
-    echo "tests/repository/stands-alone-holds-waiting/ is lowered as lines go, never raised."
+    echo "${folder} names a repository that builds on core.nix on ${lines} lines (the word"
+    echo "is in each line above), and its row holds ${held}."
+    echo "The lines above are all of them. Say the new line by what the thing is, in"
+    echo "core's own words, or move it to where what builds on core keeps its own notes."
+    if [[ -n ${more} ]]; then
+      echo "${more}"
+    fi
+    echo "A row of ${list} is lowered as lines go, never raised."
     failed=1
   fi
 done <<<"${kept}"
@@ -105,10 +121,14 @@ for file in "${files[@]}"; do
   unheld=1
 done
 if ((unheld == 1)); then
-  echo "The lines above name what builds on core.nix under no row of"
-  echo "tests/repository/stands-alone-holds-waiting/, and a folder with no row may say"
-  echo "none. A name of what builds on core belongs where it is built: say each line"
-  echo "in core's own words, or take it out. A row is never added for a new line."
+  echo "The lines above name a repository that builds on core.nix under no row of"
+  echo "${list} (the word is in each), and a folder with no"
+  echo "row may say none. Say each line by what the thing is, in core's own words, or"
+  echo "move it to where what builds on core keeps its own notes."
+  if [[ -n ${more} ]]; then
+    echo "${more}"
+  fi
+  echo "A row is never added for a new line."
   failed=1
 fi
 exit "${failed}"

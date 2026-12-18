@@ -298,6 +298,16 @@ data_type=${GCP_PROVIDER_DATA_TYPE:?package.nix names the kind of the data disk}
 # package.nix says it on every build, blank where it names none, so a
 # provider never takes one from whoever runs it.
 room_bar=${GCP_PROVIDER_ROOM_BAR?package.nix names the startup script, or says there is none}
+# The program run for each machine once its make has ended, where
+# package.nix names one, or none: what the realm hands a machine that
+# only a hand holding the cloud's account can lay, as a key wrapped to
+# its own TPM, which it can do only once the machine has booted and
+# said what to wrap to (after_make). Said on every build, blank where
+# none is named, as the startup script is.
+after_make=${GCP_PROVIDER_AFTER_MAKE?package.nix names the program run after each make, or says there is none}
+# The program that says a token for the cloud's API, handed on to the
+# program run after a make so it asks the cloud as the provider does.
+api_token_program=${GCP_PROVIDER_API_TOKEN?package.nix names the token program, or says there is none}
 # Files each machine made here is given as keys of its metadata, as
 # KEY=FILE words with commas between, passed beside the startup script,
 # where package.nix names any: what its image reads at its first boot,
@@ -1722,6 +1732,7 @@ make_machine() {
       [[ ! -s "${dir}/insert" ]] || running=", its insert running still"
       ! api_road ||
         make_says "${name}" "${by}" "${as}" "made in ${zone} ${took} s after it was asked${filled_said}${running}"
+      after_make "${name}" "${zone}" "${made_id}" "${by}" "${as}"
       jq -nc --arg place "${name}" --arg until "${until}" \
         '{place: $place, machine: $place, until: $until}'
       return 0
@@ -1755,6 +1766,37 @@ make_machine() {
   [[ "${unmade}" = 0 ]] || exit "${unmade}"
   rm -rf "${dir}"
   fail "${name} was made in no zone: ${tried[*]}"
+}
+
+# Starts the program package.nix names to run after each make, for the
+# VM $1 made in zone $2 as instance $3, for $4 said as $5: `PROGRAM
+# PLACE ZONE ID`, as a user unit of its own, gcp-provider-after-PLACE,
+# in background.slice, cut off after an hour. A unit of its own, not
+# a child of this make, so the make answers its node as soon as its VM
+# stands and the program goes on to wait for the machine to boot,
+# whatever ends the make's own process; and asked with --no-block, so
+# not even the unit's start is waited on. The unit starts with the user
+# manager's environment, so it is given this make's path and the
+# provider's project, account, token program and fed token file, by
+# which it may ask the cloud as the make did. Where no unit can be
+# started, as with no user manager to ask, nothing is run in its
+# place: a line in `stops` says so, and the make stands, since what
+# the program lays only adds to a machine already made.
+after_make() {
+  local name=$1 zone=$2 id=$3 by=$4 as=$5
+  [[ -n "${after_make}" ]] || return 0
+  if command -v systemd-run >/dev/null 2>&1 &&
+    timeout -k 1 10 systemd-run --user --quiet --collect --no-block \
+      --unit="gcp-provider-after-${name}" --slice=background.slice \
+      --property=RuntimeMaxSec=3600 \
+      --setenv=PATH="${PATH}" --setenv=HOME="${HOME}" \
+      --setenv=GCP_PROVIDER_PROJECT="${project}" --setenv=GCP_PROVIDER_ACTS_AS="${acts_as}" \
+      --setenv=GCP_PROVIDER_API_TOKEN="${api_token_program}" --setenv=GCP_PROVIDER_TOKEN_FILE="${token_file}" \
+      -- "${after_make}" "${name}" "${zone}" "${id}" </dev/null >/dev/null 2>&1; then
+    make_says "${name}" "${by}" "${as}" "make started gcp-provider-after-${name}"
+  else
+    make_says "${name}" "${by}" "${as}" "make started nothing after it: no unit gcp-provider-after-${name} could be started"
+  fi
 }
 
 # Asks the cloud to create the VM $1 in zone $2, made as the words

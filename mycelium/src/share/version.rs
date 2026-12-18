@@ -61,10 +61,13 @@ pub enum Standing {
 }
 
 impl Version {
-    /// The version after `machine` changes the file once more.
+    /// The version after `machine` changes the file once more. A count
+    /// at its top stays there: a version another machine says is
+    /// entered as said, so a count may come as any number, and one
+    /// counted past the top would begin again from nothing.
     #[must_use]
     pub fn changed_on(&self, machine: &str) -> Self {
-        self.counted(machine, |count| count + 1)
+        self.counted(machine, |count| count.saturating_add(1))
     }
 
     /// The version that has seen every change either has, as a file that
@@ -85,7 +88,7 @@ impl Version {
     /// and holds a lower one now: no version is said of two texts.
     #[must_use]
     pub fn changed_past(&self, machine: &str, said: u64) -> Self {
-        self.counted(machine, |count| count.max(said) + 1)
+        self.counted(machine, |count| count.max(said).saturating_add(1))
     }
 
     /// How many times `machine` has changed the file.
@@ -214,6 +217,28 @@ mod tests {
             first.against(&first.clone()),
             Standing::Same,
             "a version is the same as itself"
+        );
+    }
+
+    // A version another machine says is entered as said, this
+    // machine's own count in it among them, and the count is one
+    // number: counted past its top it would begin again from nothing
+    // in the command a machine takes, which checks no sum, and every
+    // copy held under a count of it would read as the newer.
+    #[test]
+    fn a_count_at_its_top_is_counted_no_further() {
+        let top = format!(r#"{{"skiff":{}}}"#, u64::MAX);
+        let top: Version = serde_json::from_str(&top).expect("a version read");
+        assert_eq!(
+            top.changed_on("skiff").count_of("skiff"),
+            u64::MAX,
+            "a change past the top count leaves it at the top"
+        );
+        let past = Version::default().changed_past("skiff", u64::MAX);
+        assert_eq!(
+            past.count_of("skiff"),
+            u64::MAX,
+            "and so does a change counted from above a count said at the top"
         );
     }
 

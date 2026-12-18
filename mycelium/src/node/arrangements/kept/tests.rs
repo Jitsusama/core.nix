@@ -336,33 +336,74 @@ fn an_arrangement_the_file_cant_take_is_refused_and_the_one_held_stands() {
     );
 }
 
-// A folder searched and written in but not read can't be opened to
-// be flushed, though the file in it is still written and renamed.
+// A folder searched and written in but not read can't be opened, as
+// a flush of it would open it. The file in it is written, renamed
+// and flushed under its own name, which opens no folder: a folder
+// flushed would empty each file another writer renamed into it
+// unflushed, where the machine stops before its disk settles.
 #[test]
-fn an_arrangement_whose_folder_cant_be_flushed_is_kept_and_the_log_says_so() {
+fn an_arrangement_is_kept_in_a_folder_that_cant_be_read_and_the_log_says_nothing_of_a_flush() {
     let dir = tempfile::tempdir().expect("a folder");
     let now = at("2026-12-14T15:00:01Z");
     let kept = arrangements(dir.path());
     let shut = Moded::shut(dir.path(), 0o300);
     if fs::read_dir(dir.path()).is_ok() {
         eprintln!(
-            "an_arrangement_whose_folder_cant_be_flushed_is_kept_and_the_log_says_so judged \
-             nothing: the folder's mode shuts nothing to this account"
+            "an_arrangement_is_kept_in_a_folder_that_cant_be_read_and_the_log_says_nothing_of_\
+             a_flush judged nothing: the folder's mode shuts nothing to this account"
         );
         return;
     }
     let asked = kept.arranged_here(arranged(TIDE, State::Stands, now), now);
     drop(shut);
-    let made = asked.expect("one its file took was refused for the folder's flush");
-    let logged = crate::lines::said_holding("folder can't be flushed to the disk");
+    let made = asked.expect("one its file took was refused in a folder that can't be read");
+    let logged = crate::lines::said_holding("can't be flushed to the disk");
+    assert!(
+        logged.is_empty(),
+        "the folder was opened to be flushed, or the file wasn't flushed: {logged:?}"
+    );
+    drop(kept);
+    assert_eq!(
+        of(&arrangements(dir.path()), TIDE),
+        Some(made),
+        "the next start doesn't read the one answered as kept"
+    );
+}
+
+// A name left beside the file links to one this account may write
+// and not read: the list is written through it and the link renamed
+// into place, so the file can't be opened under its name to be
+// flushed there, though it holds what was asked.
+#[test]
+fn an_arrangement_whose_file_cant_be_flushed_under_its_name_is_kept_and_the_log_says_so() {
+    if rustix::process::geteuid().is_root() {
+        eprintln!(
+            "an_arrangement_whose_file_cant_be_flushed_under_its_name_is_kept_and_the_log_says_so \
+             judged nothing: this account is uid 0, which a file's mode shuts nothing to"
+        );
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a folder");
+    let apart = tempfile::tempdir().expect("a folder apart");
+    let now = at("2026-12-14T15:00:01Z");
+    let kept = arrangements(dir.path());
+    let unread = apart.path().join("unread");
+    fs::write(&unread, b"").expect("a file apart");
+    fs::set_permissions(&unread, fs::Permissions::from_mode(0o200)).expect("moded");
+    std::os::unix::fs::symlink(&unread, dir.path().join("arrangements.json.new"))
+        .expect("a link beside the file");
+    let asked = kept.arranged_here(arranged(TIDE, State::Stands, now), now);
+    fs::set_permissions(&unread, fs::Permissions::from_mode(0o600)).expect("its own again");
+    let made = asked.expect("one its file took was refused for the file's flush");
+    let logged = crate::lines::said_holding("can't be flushed to the disk");
     assert_eq!(
         logged.len(),
         1,
-        "the log doesn't say the folder once: {logged:?}"
+        "the log doesn't say the flush once: {logged:?}"
     );
     let line = logged.first().map_or("", String::as_str);
     assert!(
-        line.contains("arrangements.json's folder"),
+        line.contains("arrangements.json can't be flushed to the disk under its name ("),
         "the log doesn't name the file: {logged:?}"
     );
     assert!(

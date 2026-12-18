@@ -34,7 +34,10 @@
 //! whose load the memory free and the machine's inactive file cache
 //! don't cover, by the figure the machine names, weighed here as the
 //! account's summarizer weighs it before it connects (ask.rs says
-//! what it guards against, and until when).
+//! what it guards against, and until when). And the asking ends
+//! once it has cost what any user touches a wait for memory past
+//! the most the machine names, as the account's own does (freed.rs
+//! says how that is read, and what it ends that it shouldn't).
 //!
 //! It runs for whoever connects to its socket (the machine's
 //! modules/call-transcripts/nixos.nix says who may), takes nothing
@@ -169,6 +172,11 @@ pub struct Machine<W: Write> {
     /// What a making's load must be covered by before it begins, or
     /// why what the machine names for it isn't read.
     covered: Result<u64, String>,
+    /// The most what a user touches may wait across a making's asks,
+    /// or why what the machine names for it isn't read.
+    most: Result<u64, String>,
+    /// How long what every user touches has waited, as last read.
+    touched: freed::Touched,
 }
 
 impl<W: Write> Machine<W> {
@@ -179,6 +187,7 @@ impl<W: Write> Machine<W> {
             least: freed::least_free_here(),
             counted: freed::idle_counted_here(),
             covered: freed::load_covered_here(),
+            most: freed::most_waited_here(),
             ..Self::in_tree(
                 Path::new(GROUPS),
                 Path::new("/proc"),
@@ -192,7 +201,7 @@ impl<W: Write> Machine<W> {
     /// A machine whose tree of groups is in `groups` and whose kernel
     /// says its memory in `proc`, ranking pages by `lists`, a making
     /// beginning with any memory free, counted on to free all the
-    /// idle cache and its load held to no cover.
+    /// idle cache, its load held to no cover and its asks to no wait.
     fn in_tree(groups: &Path, proc: &Path, lists: Lists, waits: W, stamp: &Path) -> Self {
         Self {
             groups: groups.to_owned(),
@@ -206,6 +215,8 @@ impl<W: Write> Machine<W> {
             least: Ok(0),
             counted: Ok(100),
             covered: Ok(0),
+            most: Ok(0),
+            touched: freed::Touched::default(),
         }
     }
 }
@@ -308,6 +319,17 @@ impl<W: Write> Memory for Machine<W> {
 
     fn reclaimed(&mut self) -> Result<Reclaimed, String> {
         freed::reclaimed_by(&self.proc)
+    }
+
+    /// What every user touches, since root's asks take from all of
+    /// them: each one's groups as the account's own asks read theirs.
+    fn waited(&mut self) -> Result<Option<u64>, String> {
+        let users = freed::users_in(&self.groups)?;
+        self.touched.read(&users)
+    }
+
+    fn most_waited(&mut self) -> Result<u64, String> {
+        self.most.clone()
     }
 }
 

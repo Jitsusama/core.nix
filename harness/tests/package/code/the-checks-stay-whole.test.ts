@@ -153,13 +153,7 @@ type Held = [is: string, ...holds: number[]];
  * the one it is about to have.
  */
 const HELD: Record<string, Held[]> = {
-	[CONFIG]: [
-		["8d7cbb850aeb65f6ab9505b79fe308e6", 5, 140],
-		// The text that lets a merge gate's own run on a cloud room name how
-		// many unit files run at once (`PI_UNIT_WORKERS`), which waits to
-		// land: every other run keeps four, and no test changes its lane.
-		["cadf6aedae47666adc58e107a500e1b4", 19, 140],
-	],
+	[CONFIG]: [["cadf6aedae47666adc58e107a500e1b4", 19, 140]],
 	"vitest.browser.config.ts": [["171255166b2a8c43bcbb02f8fadac2b0"]],
 	"tests/setup/scripts-as-text.ts": [["2d2139f2430a04d4a3ea5c1654558031"]],
 };

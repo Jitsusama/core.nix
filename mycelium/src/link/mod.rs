@@ -151,7 +151,7 @@ use asks::older::cannot_carry;
 use asks::running::{Runs, know_how_it_runs, runs_asked_anew};
 pub(crate) use asks::senses::{SENSED_LONGEST, SENSED_MOST, SENSES_MOST};
 use asks::senses::{SENSES_WITHIN, Sensing, fences_of};
-use asks::starting::{MARKS_AT_ONCE, MARKS_IN_HAND, Unlet, gates_of};
+use asks::starting::{Unlet, gates_of};
 use asks::talks::Unfollowed;
 pub use asks::{relayed_ends::Book, senses::Senses};
 use before::Before;
@@ -1455,8 +1455,7 @@ async fn run_paced<S: Store>(
         starters,
         returns,
         answering,
-        marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
-        marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
+        marks: asks::marks::Turns::default(),
         away: node_away::Away::new(took),
         going: presence::told::going::Going::default(),
         start_until: None,
@@ -3062,12 +3061,9 @@ struct End<S: Store> {
     returns: returns::Returns,
     /// Where the answers to starts asked of this machine go, to be sent.
     answering: mpsc::UnboundedSender<(u64, Reply)>,
-    /// The turns of the arrivals whose marks this end makes at once
-    /// ([`MARKS_AT_ONCE`]).
-    marks: Arc<tokio::sync::Semaphore>,
-    /// The places of the arrivals this end keeps in hand
-    /// ([`MARKS_IN_HAND`]).
-    marks_in_hand: Arc<tokio::sync::Semaphore>,
+    /// The turns of the marks this end makes of what the other end
+    /// asks, arrivals and lanes.
+    marks: asks::marks::Turns,
     /// What holds a start the other end asks while this machine's
     /// node is away, until it is back ([`node_away::Away`]).
     away: node_away::Away,
@@ -4034,8 +4030,7 @@ impl<S: Store> End<S> {
             Frame::Have { messages, living } => self.take_have(messages, living, writing).await?,
             Frame::Message { id, body, path } => self.take_message(id, body, path, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
-            // A patch is made whole as it was heard ([`Self::hear`]),
-            // so none comes.
+            // A patch is made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
             Frame::Entered { ask, entered } => self.runs.entered(ask, entered),
             Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {
@@ -4090,6 +4085,7 @@ impl<S: Store> End<S> {
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             of @ (Frame::Sessions { .. } | Frame::JoinBack(_)) => self.of_its_own(of),
             of @ (Frame::Settle { .. } | Frame::LayAhead(_)) => self.settle_or_lay(of),
+            Frame::SettleLanded(landed) => self.settle_landed(landed),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4319,7 +4315,7 @@ impl<S: Store> End<S> {
             // uses and which sessions run here are said to a machine that is the one it says.
             // As is an ask to settle a carry ([`Self::settle`]), and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
-            | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_)
+            | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_) | Frame::SettleLanded(_)
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
@@ -7746,6 +7742,7 @@ mod tests {
     mod let_go_told;
     pub(super) mod makers;
     mod marks_ahead;
+    mod marks_in_turn;
     mod nobody_attends;
     mod node_away;
     mod node_goes;
@@ -48738,60 +48735,7 @@ mod tests {
         );
     }
 
-    // HBZALA's 9f73a513 and council 000050, 7 December 2026: each
-    // let arrival took a thread that may block for as long as the
-    // gifts were another's, with no bound on how many waited, so a
-    // room that repeated one arrival while a stopped command held
-    // them could fill the threads a node reads documents on. Four
-    // marks are made at once, so 16 let here each had a turn given
-    // back to it.
-    #[tokio::test]
-    async fn an_end_keeps_16_arrivals_of_a_machines_in_hand_and_refuses_the_next() {
-        // The gifts are another's until skiff answers tern's 17th
-        // ask, which it refuses while those before it wait.
-        let held = SessionOwn {
-            gifts_held_until: Some(17),
-            ..SessionOwn::UNSAID
-        };
-        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(1)))];
-        let asked: Vec<Start> = (1..=17)
-            .map(|nth| arrival("tern", "skiff", &format!("s{nth}")))
-            .collect();
-        let keyed = (Proof::Key, false);
-        let (answers, handed, marked) =
-            arrivals_asked_own(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
-        let (let_in, refused) = answers.split_at(16);
-        assert!(
-            let_in.iter().all(Result::is_ok),
-            "each of 16 is let once the gifts are free: {let_in:?}"
-        );
-        assert_eq!(
-            refused,
-            [Err(
-                "skiff starts no arrival for tern: its hypha's handover can't be marked here \
-                 as taken from tern for a carry: 16 arrivals tern asked already wait for \
-                 their marks here, as many as this end keeps in hand, so the arrival of s17 in \
-                 QEST-20261124-SKIFF1 is refused: carry it again once one has ended"
-                    .to_owned()
-            )],
-            "it says how many wait, which this is, and what mends it"
-        );
-        assert!(
-            handed.len() == 16 && marked,
-            "each of the 16 is marked and handed on: {}",
-            handed.len()
-        );
-        let said = crate::lines::said();
-        assert!(
-            said.iter().any(|line| line.starts_with(
-                "carry: refused an arrival tern, a sibling room, asked: its hypha's handover \
-                 can't be marked here as taken from tern for a carry: 16 arrivals tern asked"
-            )),
-            "and the log says so: {said:?}"
-        );
-    }
-
-    // Council 000051, the same day: a turn was given back only by a
+    // Council 000051: a turn was given back only by a
     // task the link's own loop had yet to let run, so a fifth arrival
     // heard in one breath with four was refused whatever held the
     // gifts, and one refused is a session that ended on its room and

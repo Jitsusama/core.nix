@@ -62,6 +62,7 @@ use alacritty_terminal::term::TermMode;
 use crossterm::event::{Event, KeyEventKind, MouseEvent, MouseEventKind};
 
 use super::{Told, Window};
+use crate::journal::keys::By;
 use crate::modes::Mode;
 use crate::{keys, newer};
 
@@ -318,7 +319,7 @@ impl<Out: Write> Window<Out> {
     /// where that is known, and be without the focus as that one
     /// was, or with it where that one was left in `front`. The
     /// keys are the cell's where he left that one `typing`, which
-    /// the journal is told as any change of whose they are.
+    /// the journal is told as keys that stay so: no key of his.
     pub fn began_again(&mut self, now: Instant, build: Option<String>, typing: bool, front: bool) {
         self.focus = if front {
             Focus::taken(now)
@@ -327,7 +328,7 @@ impl<Out: Write> Window<Out> {
         };
         if typing {
             self.modes.mode = Mode::Cell;
-            self.says_who_he_types_to(false, "the portal before it");
+            self.says_who_he_types_to(false, By::Before);
         }
         let began = "the ostiole began again on a newer build".to_owned();
         let lost = "marks, registers and jumps are new".to_owned();

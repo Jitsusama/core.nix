@@ -11,7 +11,10 @@ it, and the records such a tray holds. The tests of a session's
 asks held true share `asks.ts`: a session with its looks clock in the
 test's hands, a look and a to-do to raise, and the steward above it;
 and `passes.ts`, which keeps each pass that session began, so a case
-waits for the pass to end. The tests of pausing share
+waits for the pass to end. The tests of a start over a Pause left
+for it share `left-steers.ts`: the session's inbox, what is left in
+it before it starts, and a Pause taken back while the start is open
+still. The tests of pausing share
 `pausing.ts`: a session on a host that records what pausing did to
 it and told it. The tests of a steered session's carry share
 `carrying.ts`: a session as its carry reads it, the hypha it is

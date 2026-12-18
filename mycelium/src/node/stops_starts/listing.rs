@@ -30,9 +30,12 @@
 //! itself, so every start for the lists is one of these and is
 //! counted.
 //!
-//! The lists are those of the other machines this node holds, each
-//! taken as a look takes it ([`RunsListed::reached`]): a node that
-//! stops and starts machines reads no list of its own machine here.
+//! The lists are those of the machines this node holds, its own
+//! among them, each taken as a look takes it
+//! ([`RunsListed::reached`]) and believed only as far as root's
+//! file of placers lets ([`super::believes`]): a list of a machine
+//! that file doesn't name is none, and a name the node holds no
+//! machine of names none and counts as none listed.
 
 use std::collections::BTreeSet;
 
@@ -55,7 +58,7 @@ pub(super) struct Lists<'a> {
     named: BTreeSet<&'a str>,
     /// How many the reading says are listed.
     listed: usize,
-    /// The other machines this node holds, as their records say.
+    /// The machines this node holds, as it believes their records.
     others: &'a [facts::Machine],
 }
 

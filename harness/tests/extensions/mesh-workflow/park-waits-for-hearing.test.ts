@@ -322,8 +322,7 @@ async function steeredSession(
 }
 
 describe("a whole session a Park is steered into while it hears a line", () => {
-	// any time: a session first looks at its inbox three seconds after it
-	// starts, and each of the three waits below may take its ten.
+	// any time: each of the three waits below may take its ten.
 	it("asks its park watch only once the line is handed over", {
 		timeout: 40_000,
 	}, async () => {
@@ -349,8 +348,7 @@ describe("a whole session a Park is steered into while it hears a line", () => {
 		expect(asked).toEqual([{ session }]);
 	});
 
-	// any time: the inbox's first look, three seconds on, and three waits
-	// of up to ten.
+	// any time: three waits of up to ten.
 	it("hands over at once what waited to act, and parks after", {
 		timeout: 40_000,
 	}, async () => {
@@ -370,8 +368,7 @@ describe("a whole session a Park is steered into while it hears a line", () => {
 		expect(sent, "handed over before the park").toHaveLength(1);
 	});
 
-	// any time: the inbox's first look, three seconds on, which the
-	// start's reading waits for, and a wait of up to ten.
+	// any time: a wait of up to ten.
 	it("is refused a park as it starts, while it reads what it missed", {
 		timeout: 20_000,
 	}, async () => {

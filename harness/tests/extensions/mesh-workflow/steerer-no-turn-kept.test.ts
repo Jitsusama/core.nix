@@ -55,9 +55,6 @@ const TYPED = "Put the change up.";
 /** Where a worker machine's environment names its node's socket. */
 const SOCKET = "/run/skiff/worker.sock";
 
-/** How long after a start the steerer first takes its inboxes. */
-const FIRST_LOOK_MS = 3000;
-
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
@@ -280,19 +277,31 @@ describe("the first run after a session is begun again", () => {
 	 * The session started again on a worker machine over `log`, its
 	 * mesh and its job workflow on one bus, up to the first look at its
 	 * inboxes: what its log holds then, and what it was told by then.
+	 * Its extensions are starting still, which is what the look waits on.
 	 */
 	async function begunAgain(log: Entry[], root?: string) {
 		vi.stubEnv(WORKER_SOCKET_VARIABLE, SOCKET);
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const jobs = activate(log, new EventEmitter(), SESSION);
 		await jobs.fire("session_start", { reason: "startup" });
-		const mesh = sessionOver(log, { idle: true, bus: jobs.events, root });
+		const mesh = sessionOver(log, {
+			idle: true,
+			bus: jobs.events,
+			root,
+			starting: true,
+		});
 		return { jobs, mesh };
 	}
 
-	/** The first look ends, and the notice held for it is said. */
-	async function firstLook(jobs: { said: string[] }) {
-		await vi.advanceTimersByTimeAsync(FIRST_LOOK_MS);
+	/**
+	 * Every extension has started, so the first look is made and ends,
+	 * and the notice held for it is said, with no time passed.
+	 */
+	async function firstLook(
+		jobs: { said: string[] },
+		mesh: { started: () => void },
+	) {
+		mesh.started();
 		await vi.waitFor(async () => {
 			await tick();
 			expect(jobs.said, "the cut-off notice").toHaveLength(1);
@@ -318,7 +327,7 @@ describe("the first run after a session is begun again", () => {
 		expect(wordsIn(log), "in the log before any run begins").toHaveLength(1);
 		expect(jobs.said, "the notice, held for the first look").toEqual([]);
 
-		await firstLook(jobs);
+		await firstLook(jobs, mesh);
 		mesh.stop();
 
 		const [notice] = jobs.said;
@@ -343,9 +352,9 @@ describe("the first run after a session is begun again", () => {
 		const { jobs, mesh } = await begunAgain(log);
 		giveSteerRaw(mesh.root, words());
 
-		await vi.advanceTimersByTimeAsync(FIRST_LOOK_MS - 1);
+		for (let turn = 0; turn < 5; turn += 1) await tick();
 		expect(jobs.said, "before its inboxes are read").toEqual([]);
-		await firstLook(jobs);
+		await firstLook(jobs, mesh);
 		mesh.stop();
 
 		expect(wordsIn(log), "written before the notice began its run").toEqual([

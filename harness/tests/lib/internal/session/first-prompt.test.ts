@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	afterFirstPrompt,
 	FIRST_PROMPT_MS,
 	firstPromptPending,
 	givesFirstPrompt,
@@ -81,6 +82,93 @@ describe("pi's first prompt", () => {
 			firstPromptPending(["--session", "01a1"], 1_000),
 			"nothing is pending for a session started without words",
 		).toBe(false);
+	});
+});
+
+describe("what waits until pi's first prompt is on its way no longer", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const words = ["--session", "01a1", "--", "Carry on"];
+
+	// A wake from a park starts pi on its log alone: on 18 December 2026
+	// six such starts each waited three seconds for a prompt that was
+	// never coming.
+	it("is told before the ask returns where the start was handed no words", () => {
+		vi.useFakeTimers();
+		let told = 0;
+
+		afterFirstPrompt(() => told++, ["--session", "01a1"], 1_000);
+
+		expect(told, "told with no time passed").toBe(1);
+		expect(vi.getTimerCount(), "and it waits on no clock").toBe(0);
+	});
+
+	it("is told before the ask returns once a run has started, as on a reload", () => {
+		runStarted();
+		let told = 0;
+
+		afterFirstPrompt(() => told++, words, 1_000);
+
+		expect(told).toBe(1);
+	});
+
+	it("is told as the run starts where the words are still on their way, and no sooner", () => {
+		vi.useFakeTimers();
+		let told = 0;
+		afterFirstPrompt(() => told++, words, 1_000);
+		vi.advanceTimersByTime(30_000);
+		expect(told, "nothing is told while the prompt is pending").toBe(0);
+
+		runStarted();
+
+		expect(told, "told in the step that says the run started").toBe(1);
+		runStarted();
+		vi.advanceTimersByTime(FIRST_PROMPT_MS);
+		expect(told, "and once only, the lapse let go").toBe(1);
+	});
+
+	it("is told as the wait lapses for words that never became a run", () => {
+		vi.useFakeTimers();
+		let told = 0;
+		afterFirstPrompt(() => told++, words, 1_000);
+
+		vi.advanceTimersByTime(FIRST_PROMPT_MS - 1_000 - 1);
+		expect(told, "not before the prompt counts as gone nowhere").toBe(0);
+		vi.advanceTimersByTime(1);
+
+		expect(told).toBe(1);
+		runStarted();
+		expect(told, "a run that starts later tells nobody again").toBe(1);
+	});
+
+	it("tells nobody once it is stopped, by the run or by the lapse", () => {
+		vi.useFakeTimers();
+		let told = 0;
+		const stop = afterFirstPrompt(() => told++, words, 1_000);
+
+		stop();
+		runStarted();
+		vi.advanceTimersByTime(FIRST_PROMPT_MS);
+
+		expect(told).toBe(0);
+	});
+
+	it("tells each that waits, though one of them throws", () => {
+		const told: string[] = [];
+		afterFirstPrompt(
+			() => {
+				throw new Error("gone with a reload");
+			},
+			words,
+			1_000,
+		);
+		afterFirstPrompt(() => told.push("second"), words, 1_000);
+
+		expect(runStarted, "the run that began goes on").not.toThrow();
+
+		expect(told).toEqual(["second"]);
 	});
 });
 

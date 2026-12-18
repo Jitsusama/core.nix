@@ -637,6 +637,10 @@
 # the hour. Repeated lines are held at 36600 from that day: under what
 # main was held at, and with room over what it counts, since a yes
 # weighed before a figure lands can still merge without counting again.
+# Four changes took 83 of that room inside an hour, the last leaving 8,
+# and two folds of the harness's tests gave back 219. Repeated lines
+# are held at 36500 from then: the figure follows main down, and keeps
+# room only for the changes weighed before it.
 # A machine's firewall counts what each agent's session sends and
 # receives by the control group of each packet's socket, and what that
 # rests on is the kernel's and systemd's doing, which the reader's case
@@ -684,9 +688,6 @@
 # command by hand is root's and no cargo case reaches it. VM tests'
 # lines are held 23 higher, at 52510: that one test and its names in
 # tests/vm/disks/disk-count-vm-test.py and no more.
-# The last of those three VM tests, For You's later, met a main whose
-# room others' lines had taken, so VM tests' lines are held 39 higher,
-# at 52549: the room main had, kept, and that test's own lines.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -701,9 +702,9 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36600;
+    duplicated-lines = 36500;
     suppressions = 715;
-    vm-test-lines = 52549;
+    vm-test-lines = 52510;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

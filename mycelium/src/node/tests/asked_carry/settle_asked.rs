@@ -9,6 +9,8 @@ use super::super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::super::starter_said::ends_link_with;
 use super::*;
 
+mod landed;
+
 /// Why skiff refuses an asker that says no machine asks.
 const NO_MACHINE: &str = "skiff lets a carried session's trees go only as the end of its link \
                           with the machine that session runs on asks it: ask it of the node \
@@ -135,7 +137,7 @@ pub(super) fn skiff_left_by_harbour(dir: &Path, answer: &str) -> Shared<Memory> 
 
 /// What skiff keeps in `dir` of what settling came to, a line each,
 /// without the carry and the time each names.
-fn kept_of_settling(dir: &Path) -> Vec<Value> {
+pub(super) fn kept_of_settling(dir: &Path) -> Vec<Value> {
     // No file is no line kept.
     let kept = fs::read_to_string(dir.join("settles.jsonl")).unwrap_or_default();
     kept.lines()

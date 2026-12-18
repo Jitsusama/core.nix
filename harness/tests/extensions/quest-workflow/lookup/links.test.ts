@@ -1,49 +1,22 @@
-import { appendFileSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { linksForLoaded } from "../../../../extensions/quest-workflow/lookup.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { homeFolder, recordedCtx } from "../_helpers.ts";
 
-let tmpRoot: string;
-
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: {
-			getSessionId: () => "sess-1",
-			isPersisted: () => true,
-			getEntries: () => [],
-		},
-	} as unknown as Parameters<typeof handle>[2];
-}
+const folder = homeFolder("quest-links-");
 
 function buildState() {
-	return createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	return createQuestState({ questsRoot: join(folder.root, "quests") });
 }
-
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "quest-links-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
-});
-afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
 
 describe("links projection", () => {
 	it("lists only real quests, not mentioned document ids", async () => {
 		const state = buildState();
-		await handle(state, fakePi(), fakeCtx(), {
+		await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "create",
 			kind: "quest",
 			title: "Target",
@@ -51,7 +24,7 @@ describe("links projection", () => {
 		const targetId = state.questId as string;
 
 		const home = buildState();
-		await handle(home, fakePi(), fakeCtx(), {
+		await handle(home, fakePi(), recordedCtx(folder.root), {
 			action: "create",
 			kind: "quest",
 			title: "Home",

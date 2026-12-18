@@ -122,25 +122,56 @@ function believed(kept) {
 }
 
 // Why no portal's file is read for a window (Sessions.qml's portalFile),
-// in words for the line under a bell: `portals` whether it is named as
-// one the launcher opened, `classed` whether it was opened under a
-// session's class, `pid` the one niri says draws it and `kitty` the
-// sessions' terminal's as its asker took it, "" for unread. One named a
-// portal's lands here only by that pid, unread or another's, which
-// reads otherwise as any window of a session's and was the one road a
-// bell for a cell on his screen could take unsaid.
+// as a kind the line under a bell has the words of: `portals` whether it
+// is named as one the launcher opened, `classed` whether it was opened
+// under a session's class, `pid` the one niri says draws it and `kitty`
+// the sessions' terminal's as its asker took it, "" for unread. One
+// named a portal's lands here only by that pid, unread or another's,
+// which reads otherwise as any window of a session's and was the one
+// road a bell for a cell on his screen could take unsaid.
 function unread(portals, classed, pid, kitty) {
     if (portals) {
-        return kitty === "" ? "named a portal's while the sessions' terminal's pid is unread"
-            : "named a portal's but drawn by another than the sessions' terminal";
+        return kitty === "" ? "awaited" : "another";
     }
     if (classed) {
-        return "opened under a session's class";
+        return "classed";
     }
-    if (!aPid(pid)) {
-        return "of no pid niri says";
+    return aPid(pid) ? "ours" : "pidless";
+}
+
+// Each kind of unread in words, of a window that is kitty's by its app
+// id; and as a cause, of one that isn't, which only the last two reach,
+// a portal's name and a session's class both being kitty's.
+const UNREAD = { awaited: "named a portal's while the sessions' terminal's pid is unread",
+    another: "named a portal's but drawn by another than the sessions' terminal",
+    classed: "opened under a session's class", pidless: "of no pid niri says",
+    ours: "drawn by the sessions' terminal" };
+const SINCE = { pidless: "since niri says no pid of it",
+    ours: "since the sessions' terminal draws it" };
+
+// Whether a window that opened under `app` is kitty's by its app id, as
+// the shell tells one: under kitty's own name, which a terminal of his
+// own and the ostiole's open under (Sessions.qml's portalCame), or under
+// a session's class, which the sessions' kitty opens each of its own
+// under (portalFile's). The shell knows kitty and no other terminal, so
+// this says nothing of what a window is: a kitty he starts under a
+// class of his own is not kitty by it, and a portal typed there is read
+// all the same.
+function kittys(app) {
+    return app === "kitty" || app.startsWith("pi-");
+}
+
+// A window's app id for the journal. It is its program's to choose, so
+// it is said as a program's name is (disbelieved), with all but plain
+// characters as question marks, and at 64 characters at most, the cut
+// shown; an empty one is said as none.
+const APP_MOST = 64;
+function appSaid(app) {
+    const plain = app.replace(UNPLAIN, "?");
+    if (plain === "") {
+        return "no app id";
     }
-    return "drawn by the sessions' terminal";
+    return plain.length > APP_MOST ? `${plain.slice(0, APP_MOST)}...` : plain;
 }
 
 // Why a file's line wasn't believed, by disbelieved's kind, in words that
@@ -148,29 +179,46 @@ function unread(portals, classed, pid, kitty) {
 const DOUBTS = { line: "its line unwhole", gone: "its pid running nothing",
     cell: "its cell no address", program: "its pid running no portal" };
 
+// What a file read for the window with the keys gave (`saw`), for the
+// line under a bell: a cell said only where its line was believed, and
+// why where it wasn't, since the line that says so is said once a kind.
+function gave(saw) {
+    if (!saw.said) {
+        return "saying nothing";
+    }
+    return saw.cell === "" ? `not believed, ${DOUBTS[saw.doubt] ?? "unsaid why"}`
+        : `showing ${saw.cell}`;
+}
+
 // What the journal says under a bell that rang, of the window that had
 // the keys as the shell asked (`saw`, Sessions.qml's focusSaw): niri's
 // number for it, whether the shell holds a record of it, the portal's
-// file read for it by name or why none is, and what that file gave, a
-// cell said only where its line was believed and why where it wasn't,
-// since the line that says so is said once a kind. A window's own name
-// is its program's to choose, so none is said.
+// file read for it by name or why none is, and what that file gave. A
+// window that is kitty's by its app id is said by its number alone, and
+// the file as its portal's, a portal's file being one a kitty's window
+// can hold. Any other is named by its app id and said not kitty, and
+// what is read for it by its pid, as ever, is said as the file a portal
+// there would write: said as its portal's, a browser's window read as
+// one whose portal's file was found empty (three cells, 2026-12-18,
+// under a bell that rang rightly), and a file that shows a cell there
+// is a portal in a kitty of another class, spared as before. A window's
+// title is its program's to choose too, and is never said.
 function keysSaid(saw) {
     if (saw.window === null) {
         return saw.focused === "" ? "sessions: as it rang no window had the keys"
             : `sessions: as it rang window ${saw.focused} had the keys, one the shell `
                 + "holds no record of";
     }
+    if (!kittys(saw.app)) {
+        const other = `sessions: as it rang window ${saw.window} (${appSaid(saw.app)}) had `
+            + "the keys, not kitty by its app id";
+        return saw.name === ""
+            ? `${other}, and no portal's file was read for it, ${SINCE[saw.unread] ?? "unsaid why"}`
+            : `${other}, the file a portal there would write, ${saw.name}, ${gave(saw)}`;
+    }
     const held = `sessions: as it rang window ${saw.window} had the keys`;
-    if (saw.name === "") {
-        return `${held}, no portal's file read for it, ${saw.unread}`;
-    }
-    const file = `${held}, its portal's file ${saw.name}`;
-    if (!saw.said) {
-        return `${file} saying nothing`;
-    }
-    return saw.cell === "" ? `${file} not believed, ${DOUBTS[saw.doubt] ?? "unsaid why"}`
-        : `${file} showing ${saw.cell}`;
+    return saw.name === "" ? `${held}, no portal's file read for it, ${UNREAD[saw.unread]}`
+        : `${held}, its portal's file ${saw.name} ${gave(saw)}`;
 }
 
 // Whether `word` is a pid as niri and the kernel write one: digits alone,

@@ -38,6 +38,10 @@ BACKGROUND_KEY = "work-background"
 # Where pi-packages keeps the harness: each version in a folder of its own, `current` linking the
 # one pi runs, and `loaded`, where each pi says which it loaded, which the host reads.
 INSTALL = "/home/alice/.local/share/pi-packages/github.com/Jitsusama/agentic-harness.pi"
+# The folder the harness is laid in there. pi-packages names a version for its commit; this one
+# is the tree the test was built from, which is no commit's, and a host takes a version whose
+# name is none as one it can't order against another, which no case here asks of it.
+VERSION = "of-this-tree"
 AGENT = "/home/alice/.pi/agent"
 WORK = "/home/alice/work"
 # Naming a conversation here parks it after two minutes idle, as parking is proven on one.
@@ -336,8 +340,8 @@ def held(machine: BaseMachine, values: dict[str, Any]) -> Host:
     host = Host(qemu, values)
     host.run(
         f"mkdir -p {INSTALL}/versions {INSTALL}/loaded {AGENT} {WORK}"
-        f" && cp -r {values['harness']} {INSTALL}/versions/{values['commit']}"
-        f" && ln -sfn versions/{values['commit']} {INSTALL}/current",
+        f" && cp -r {values['harness']} {INSTALL}/versions/{VERSION}"
+        f" && ln -sfn versions/{VERSION} {INSTALL}/current",
     )
     current = f"{INSTALL}/current"
     settings = {
@@ -489,9 +493,10 @@ def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
     host = background
     resting, busy = host.ids["resting"], host.ids["busy"]
     # One tool ran before the reboot, so the kill below names it and no other, and it ran in
-    # the host's own unit: the pinned harness moves a conversation into a
-    # pi-conversation-work-background@ unit of its own only as its host's children.json says,
-    # and this machine writes none, so the host's stop is the one the journals below read.
+    # the host's own unit: a host moves a conversation into a
+    # pi-conversation-work-background@ unit of its own only as its children.json says
+    # (the harness's host/service/child-policy.ts), and this machine writes none, so the
+    # host's stop is the one the journals below read.
     assert len(host.tools) == 1, ("not one tool running before the reboot", host.found)
     assert host.cgroup.endswith(f"/{host.unit}"), ("the tool ran outside the host", host.cgroup)
     # The reboot cut the host rather than letting it stop: the account's manager ran out of its
