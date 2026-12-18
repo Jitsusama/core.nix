@@ -10,14 +10,17 @@ in
   # and the share that gives, proven on the figures of a VM held back on a
   # builder; and how it reads, from a stand-in for the builder's /proc, where
   # the VM's memory lies, which each load must pass, and what the builder's
-  # NUMA balancing took under a load. Only the three files are copied, so a
-  # change to another area's file rebuilds none of this.
+  # NUMA balancing took under a load; and that none of the area's tests but
+  # the storm's has anything made or taken away while its load runs, read
+  # from the area's own file. Only the four files are copied, so a change
+  # to another area's file rebuilds none of this.
   a-loaded-desktop-counts-what-its-builder-took =
     pkgs.runCommandLocal "a-loaded-desktop-counts-what-its-builder-took" { }
       ''
         cp ${./keeps_pace.py} keeps_pace.py
         cp ${./keeps-pace-test.py} keeps-pace-test.py
         cp ${./keeps-pace-proc-test.py} keeps-pace-proc-test.py
+        cp ${./desktop-keeps-pace-vm-test.py} desktop-keeps-pace-vm-test.py
         PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
           -p no:cacheprovider --import-mode=importlib --quiet \
           keeps-pace-test.py keeps-pace-proc-test.py
