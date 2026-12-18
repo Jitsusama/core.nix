@@ -180,11 +180,21 @@ function savingKey(key, word) {
 // (2026-12-18, Joel: "no indication of something for later"). A look's
 // foot at 1.5, 413 across, has no room for it beside - up and that d,
 // and Space ? names it there.
-function restYielding(into, keys, commands) {
+//
+// On an entry of For You, `entry` naming the words of - up and Space ?
+// (`up`, `keys`), those two give way as well, after the colon and
+// before the save and the d: a thing is read only by a key whose foot
+// said it would be, so what stays as room runs out is Return, then dd,
+// then ss, then Space ?, and every other key goes before any of them
+// (O3RDTN's ruling of 2026-12-18, on a look's foot that named no ss at
+// 1.5 and no dd at 2). - up is still the last of the others to go.
+function restYielding(into, keys, commands, entry = null) {
     const saves = keys.filter(key => key[SAVES] === true);
     const outlasting = saves.concat(keys.filter(key => key[LASTS] === true));
     const first = [into].concat(keys.filter(key => !outlasting.includes(key)));
-    const order = outlasting.length === 0 ? first : first.concat([commands], outlasting);
+    const others = entry === null ? [commands] : [commands, entry.up, entry.keys];
+    const order = outlasting.length === 0 && entry === null ? first
+        : first.concat(others, outlasting);
     return order.filter(one => !!one);
 }
 
