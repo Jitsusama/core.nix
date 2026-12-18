@@ -635,7 +635,7 @@
     {
       "id": "on:waiting:changed",
       "in": "on:waiting",
-      "name": "Changed"
+      "name": "What Changed"
     },
     {
       "id": "on:waiting:changedAt",
