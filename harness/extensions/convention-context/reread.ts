@@ -4,7 +4,7 @@
  * what is asked and why it is a turn of its own): the wiring, the
  * switch, and what the screen shows meanwhile.
  *
- * Off unless `~/.local/state/pi/agentic-harness.pi/convention-context/read-again`
+ * Off unless `~/.local/state/pi/agentic-harness.pi/convention-context/read-again-3`
  * names the session on a line, by its id or as `all`, followed by the
  * reader's name, as the reply note's switch does:
  *
@@ -61,12 +61,15 @@ import {
 } from "./switched.ts";
 
 /**
- * What the switch is called. Not `reread`, its first name: a harness
- * from before the turn was held to writing reads that file, so a line
- * there would switch the pass on, as it then was, in any session that
- * still runs one.
+ * What the switch is called: its third name. A session goes on running
+ * the harness it started on, so a line in a file an older harness reads
+ * switches the pass on there as it then was. One that reads `reread`
+ * could go back to work in the turn the ask gave. One that reads
+ * `read-again` asks a hosted conversation, which writes no second
+ * reply, and refuses the calls of a script under way. The name changes
+ * with each mend no session should run the pass without.
  */
-const SWITCH = "read-again";
+const SWITCH = "read-again-3";
 
 /** The switch naming the sessions whose replies are read again, and their reader. */
 export function rereadSwitch(): string {

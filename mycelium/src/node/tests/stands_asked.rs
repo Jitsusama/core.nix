@@ -18,6 +18,8 @@ mod carried_back;
 mod carried_back_own;
 // Of one whose newest carry from here failed.
 mod carry_failed;
+// Of one woken through a turn whose hold then ended.
+mod woken_ended;
 
 /// A quest a session here works on.
 const QUEST: &str = "QEST-20261115-HARBOR";

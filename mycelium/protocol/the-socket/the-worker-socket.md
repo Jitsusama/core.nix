@@ -3671,17 +3671,27 @@ a sprout's is. The node answers
 `{"Ok": {"SproutedOwn": {"lanes": [{"machine", "held", "address", "end_asked"}]}}}`:
 each hold its own book of starts, in the newest start held so, names
 that session's address the starter of and names the asker's hold the
-one it was sprouted from, with the machine the book says it landed
-on, this one or a machine beside it. Those are lanes an
+one it was sprouted from. `held` is that hold, the id the lane's
+sprout was answered, which an `EndStarted` and a `CarryStarted` name
+the lane by wherever it stands. `machine` is the machine the lane
+stands on: the one the book says it landed on, this one or a machine
+beside it, or, where a carry moved the lane's session, the one the
+node hears that session on, as an `EndStarted` hears it (above). So
+where a carry moved the lane the two are no pair: `held` is a hold of
+the machine the lane landed on, which the line doesn't say, and the
+hold the lane stands in on `machine` is said nowhere in it.
+Those are lanes an
 `EndStarted` of that asker would end or ask ended, in the order of
 their machines and then of their holds, and not every one: a lane
 the cell sprouted from a hold its session stood in before, and one
 the node began again since, which `EndStarted` ends for it too,
 are not told here. `address` is
-that of the one session this node lists in the lane's hold on the
-lane's machine, not ended and bearing an address, read as the
-asker's own is; it is left out where none is listed so or more than
-one is, and where more than one session claims the hold, listed or
+that of the one session this node lists in the hold the lane stands
+in on `machine`, the hold it landed as or the one it is heard in
+where a carry moved it, not ended and bearing an address, read as
+the asker's own is; it is left out where none is listed so or more
+than one is, and where more than one session claims that hold or the
+one the lane landed as, listed or
 not, since an `EndStarted` of it is refused then. A reader given a
 lane with no address can't tell whose the lane is, so it ends
 nothing by it. `end_asked`: when this node asked the lane's machine
@@ -3689,7 +3699,10 @@ to end it, said while no answer to that has come. The lane may have
 ended since: it is told so until the answer comes, this node sees a
 session run in the lane's hold at ten looks a minute apart, ten
 minutes or more after it asked, or two days pass. Left out of a lane
-no end was asked of. A lane that ended is left out, by
+no end was asked of. Of a lane heard where a carry moved it, it is
+when the end was asked of the hold it is heard in; a lane not heard
+there is told by the machine it landed on, and keeps when that end
+was asked. A lane that ended is left out, by
 what this node keeps of an end: one that landed here, once how it
 ended is kept among the held sessions (`<id>.ended`) or neither its
 record nor its socket lies there; one that landed on a machine

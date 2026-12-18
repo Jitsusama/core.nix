@@ -28,7 +28,9 @@
  *   node scripts/strains-of-realm.ts [--day YYYY-MM-DD]
  *
  * Without a day it reads the UTC day before today. The daily measure
- * run by a timer ends on the same reading (`measure.ts`).
+ * run by a timer ends on the same reading (`measure.ts`). A machine
+ * no daily measure runs on writes its own day as a session there
+ * closes one (`idle-cells.ts --sums`).
  */
 
 import { readFileSync } from "node:fs";
@@ -37,16 +39,12 @@ import { isRecord } from "../lib/internal/record.ts";
 import { strainFile } from "../lib/mesh/strain.ts";
 import type { Counted, LeftOut } from "./counts-shared.ts";
 import {
-	type AskMachine,
 	amount,
 	gaveNone,
-	type Listed,
 	type ReadOf,
-	readEach,
-	readyHere,
+	realmCount,
 	rowsIn,
 	runTold,
-	sectionOf,
 } from "./waits-of-realm.ts";
 import { notWorksMesh } from "./waits-on-one.ts";
 
@@ -89,20 +87,7 @@ export interface KindOfDay {
 	readonly eased: number;
 }
 
-/** The figures of a kind's day, in the order a table shows them. */
-const FIGURES: readonly (keyof KindOfDay)[] = [
-	"sensed",
-	"stood",
-	"needed",
-	"within",
-	"slowest",
-	"unneeded",
-	"held",
-	"started",
-	"eased",
-];
-
-/** A day of none. */
+/** A day of none, its figures in the order a table shows them. */
 const NONE: KindOfDay = {
 	sensed: 0,
 	stood: 0,
@@ -114,6 +99,15 @@ const NONE: KindOfDay = {
 	started: 0,
 	eased: 0,
 };
+
+/** Whether `key` names a figure of a kind's day. */
+function isFigure(key: string): key is keyof KindOfDay {
+	return Object.hasOwn(NONE, key);
+}
+
+/** The figures of a kind's day, in the order a table shows them. */
+const FIGURES: readonly (keyof KindOfDay)[] =
+	Object.keys(NONE).filter(isFigure);
 
 /** A machine's day: each kind that held anything. */
 export type StrainsOfDay = Readonly<Partial<Record<Kind, KindOfDay>>>;
@@ -360,30 +354,21 @@ export function renderRealm(day: string, reads: readonly Read[]): string {
 	].join("\n");
 }
 
-/** The realm's `day` as a report, its `machines` each asked through `ask`. */
-export async function strainsOfRealm(
-	day: string,
-	machines: readonly string[],
-	ask?: AskMachine,
-): Promise<string> {
-	return renderRealm(day, await readEach(machines, day, SECTION, dayIn, ask));
-}
+const realm = realmCount(
+	SECTION,
+	(day) => `Strains Sensed Across the Realm, ${day}`,
+	dayIn,
+	renderRealm,
+);
+
+/** The realm's day as a report, its machines each asked for their own. */
+export const strainsOfRealm = realm.report;
 
 /**
- * The realm's `day` as a section of the daily measure: the machines
- * `listed` gives, each asked through `ask`.
+ * The realm's day as a section of the daily measure: the machines
+ * this machine's node lists as ready, unless it is given others.
  */
-export function strainsRealmSection(
-	day: string,
-	listed: Listed = readyHere,
-	ask?: AskMachine,
-): Promise<string> {
-	return sectionOf(
-		`Strains Sensed Across the Realm, ${day}`,
-		listed,
-		(machines) => strainsOfRealm(day, machines, ask),
-	);
-}
+export const strainsRealmSection = realm.section;
 
 if (import.meta.main) {
 	await runTold(

@@ -1129,7 +1129,13 @@ waits loses its place. A node not run so, or whose kernel says
 nothing of its memory, counts 4 whatever its memory. A turn
 ends when its session is heard idle or ended by its new process, one
 that was working only once heard working again or idle for 10
-seconds, or after 60 seconds.
+seconds, or after 60 seconds. The node reads each of those as a
+holder asks a turn or waits on one, and at no other time. A turn it
+is running also ends with its hold: the node judges its sessions as
+what is held changes, and a turn whose session it has seen a living
+hold resume is over at the judgement that finds no living hold
+resuming it, whoever waits. Where what is held can't be read, no
+turn ends so.
 Those waiting go in order: sessions whose record wants their person
 for a `question` or an `approval`, then those that were busy, then the
 rest, each in the order it asked. Every joined window says it is

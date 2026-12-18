@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io;
 
-use crate::node::document::kept_home;
+use crate::node::document::home_asked;
 use crate::share::exchange::Places;
 use crate::share::ledger::{Ledger, Ledgers};
 
@@ -36,7 +36,10 @@ type Walked = (Vec<String>, Option<String>);
 /// ([`super::judged`]), which asks of every machine this one made
 /// for every quest and read each README and ledger over for each.
 /// The walk up from a quest is kept whole too, so the next machine
-/// asked of walks none of it again. Whether a machine was given a
+/// asked of walks none of it again. Whether a quest keeps its
+/// documents home is asked of what its README said when it was last
+/// read, where the file stands as it stood: a round opens for it
+/// only a README written since ([`home_asked`]). Whether a machine was given a
 /// quest, a quest was begun by a
 /// worker or its share was stopped is never read through here: each
 /// is asked through the walk's marks ([`super::marks::Marks`]), which
@@ -108,14 +111,19 @@ impl Reads {
         read.map_err(again)
     }
 
-    /// Whether the quest `id` keeps its documents home ([`kept_home`]).
+    /// Whether the quest `id` keeps its documents home
+    /// ([`home_asked`]): its README is read for it only where it was
+    /// written since it was last read, by this walk or any other.
     pub(super) fn kept_home(&self, places: &Places, id: &str) -> bool {
         if let Some(read) = self.kept_home.borrow().get(id) {
             return *read;
         }
+        let asked = home_asked(&places.quests, id);
         #[cfg(test)]
-        super::counted::read(format!("home {id}"));
-        let read = kept_home(&places.quests, id);
+        if asked.read() {
+            super::counted::read(format!("home {id}"));
+        }
+        let read = asked.home();
         self.kept_home.borrow_mut().insert(id.to_owned(), read);
         read
     }

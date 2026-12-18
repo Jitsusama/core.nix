@@ -22,9 +22,17 @@
 #
 # The repository's own gate (`merge-net ready`) reads main's copy of
 # this list, never a head's, before it lets a pass made against an
-# older main stand, and the last gate reads it before it writes a
-# pass against the main the whole gate began on (judges_unmoved in
-# gate-objects.sh). Its case,
+# older main stand. Which of these judges void such a pass by moving
+# is said once, in lanes-decided-by-main.txt beside this: those that
+# decide what a lane runs, since a run over what git makes of the
+# newer main and the head judges again what the others judge. The
+# last gate asks that list before it writes a pass against the main
+# the whole gate began on (lanes_unmoved in gate-lists.sh), and a
+# kept run before it joins a head with a main behind origin's
+# (hgate-run.sh); where another of the judges here moved, each says
+# «judge moved since: MAIN» and goes on. The repository's own gate
+# holds a pass to the whole of this list until it asks that one in
+# its place. Its case,
 # tests/package/code/the-gate-lists-what-main-judges.test.ts,
 # holds the list to the scripts as they stand. It fails where a
 # line of a gate script that names main by one of the names it knows
@@ -84,10 +92,12 @@
 # the-gate-lists-what-main-judges.test.ts fails until it is. The
 # merged run reads two lists more off main's copy: the paths both
 # moved that the rules alone speak for, and those the tests that
-# reach them speak for.
+# reach them speak for. The list of what decides a lane's run is
+# read off main's copy as this one is.
 harness/scripts/*.sh
 harness/scripts/host-reach.ts
 harness/scripts/judged-by-main.txt
+harness/scripts/lanes-decided-by-main.txt
 harness/scripts/both-moved-by-rules.txt
 harness/scripts/both-moved-by-tests.txt
 

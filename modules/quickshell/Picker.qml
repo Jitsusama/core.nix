@@ -33,6 +33,17 @@ Singleton {
     // where done is given the box as wf-recorder and grim take it, and back
     // is called when - goes back.
     property var asked: null
+    // The sessions are told as the picker takes the keys and as it gives
+    // them back: while it is up no window shows a session to him
+    // (Sessions.focusShows), and a guard on where his keys are counts it
+    // (Sessions.keysWent).
+    readonly property bool up: asked !== null
+    onUpChanged: {
+        if (up)
+            Sessions.layerTook("the region picker");
+        else
+            Sessions.layerLeft("the region picker");
+    }
     property var box: ({ x: 0, y: 0, width: 0, height: 0 })
     // How the keys stand (Picking.rested): a count, an f waiting with the
     // letters typed toward a cell, the first cell once picked, and the

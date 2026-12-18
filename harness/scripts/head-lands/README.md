@@ -33,7 +33,9 @@ each answer.
   there, before a lane begins, where the head leaves one off. Then
   it runs the harness's whole gate (`../hgate-run.sh`, as
   origin's main holds it) at what git makes of main and the head,
-  beside the checks the change moved; weighs the merged folder where
+  beside the checks the change moved, telling the checks a quarter
+  of the run's cores and the gate the rest, so the two together ask
+  no more than the run is held to; weighs the merged folder where
   main moved it meanwhile, or gates again where that can't weigh the
   move; and last asks `merge-net ready`, naming what each left. Where
   ready's one no is that no his-side reader has read the head yet, it

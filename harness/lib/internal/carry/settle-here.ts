@@ -20,6 +20,10 @@
  * names the machine reads for itself (machine.ts's `namesHere`), and
  * a hostname alone, under which no done file lies while one lies
  * under another name, lets nothing go.
+ *
+ * It is the door every settle of trees goes through, so it is where
+ * a settle lays its mark and lets nothing go while an arrival of the
+ * same session is under way here (settle-arrive-apart.ts).
  */
 
 import { readdirSync, statSync } from "node:fs";
@@ -46,6 +50,7 @@ import {
 	type Settling,
 	settleTo,
 } from "./settle.ts";
+import { apartDir, settlesApart } from "./settle-arrive-apart.ts";
 import { shedsHere } from "./settle-temp.ts";
 
 /** One ask to settle a session's carry on this machine. */
@@ -65,6 +70,8 @@ export interface SettleAsked {
 	readonly self: number;
 	/** The names this machine reads for itself, where they aren't read here. */
 	readonly names?: NamesHere;
+	/** The folder a settle's and an arrival's marks lie in, where a test names one. */
+	readonly apart?: string;
 }
 
 /** Whether a file lies at `path`. */
@@ -152,30 +159,37 @@ export async function settledHere(asked: SettleAsked): Promise<number> {
 	}
 	const { from, here } = found;
 	let cwds: Promise<ProcessCwd[]> | undefined;
-	const ended = await settleTo({
-		exec,
-		from,
-		session,
-		home,
-		tree,
-		runsHere: runsAgain(sessionRegistryDir(), session),
-		holderOf: (folder) =>
-			holderIn(folder, {
-				brokerHolds: async (held) =>
-					(await createTreeMemory(treeRecordDir()).otherHolders(held)).length,
-				// Read once a settle, since lsof on a Mac takes about a second.
-				cwds: () => {
-					cwds ??= processCwds(exec);
-					return cwds;
-				},
-				self: asked.self,
-			}),
-		forget: (folder) => createTreeMemory(treeRecordDir()).forget(folder),
-		say,
-		room: roomShared(),
-		lane: asked.lane,
-		...shedsHere(workspaces, here),
-	});
+	const apart = { dir: asked.apart ?? apartDir(), hypha: asked.hypha, session };
+	const settles = () =>
+		settleTo({
+			exec,
+			from,
+			session,
+			home,
+			tree,
+			runsHere: runsAgain(sessionRegistryDir(), session),
+			holderOf: (folder) =>
+				holderIn(folder, {
+					brokerHolds: async (held) =>
+						(await createTreeMemory(treeRecordDir()).otherHolders(held)).length,
+					// Read once a settle, since lsof on a Mac takes about a second.
+					cwds: () => {
+						cwds ??= processCwds(exec);
+						return cwds;
+					},
+					self: asked.self,
+				}),
+			forget: (folder) => createTreeMemory(treeRecordDir()).forget(folder),
+			say,
+			room: roomShared(),
+			lane: asked.lane,
+			...shedsHere(workspaces, here),
+		});
+	const ended = await settlesApart(apart, settles);
+	if (typeof ended === "object") {
+		say({ kind: "failed", why: ended.untold });
+		return 1;
+	}
 	if (ended === "unnamed") return ASKED_WRONGLY;
 	return ended === "settled" ? 0 : 1;
 }

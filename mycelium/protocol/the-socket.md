@@ -156,7 +156,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, or the clearing, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts", "lays_ahead", "settles_landed", "moves"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", <word>...}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -367,8 +367,10 @@ of it can then be told whole; and where the node's `weighs` names
 what its own build reads none of, saying which words those are.
 
 `Rests` answers which of those machines the node would let its link
-with rest, as `{"says", "weighs", "machines"}`: the judgement alone,
-said so it is read before any link rests by it. `machines` names each
+with rest, as `{"says", "weighs", "machines", "link_looks"}`: the
+judgement, said so it is read before any link rests by it, and beside
+it, weighing nothing of it, how many looks each link made. `machines`
+names each
 by `machine`, in the order of their names, with `keeps`, what keeps
 its link, by these names in this order: `lasting`, it is no worker of
 the node's, and nothing else is weighed of it; `sessions`, the node
@@ -419,7 +421,38 @@ or program there nothing reads its copy; a carry asked back of the
 machine, a lend that goes through it, a program its node holds parked
 and the machine's own load are not weighed yet, so no node is to be
 started letting links rest until they are. `says` is the whole in
-one line, which names what is not weighed yet. The reply is made apart
+one line, which names what is not weighed yet. `link_looks` says, by
+the name of each of those machines and, under it, by a name of what a
+look was, how many looks the node's own link with that machine made at
+the hyphae the node shares, since the node started: `rested`, a look
+that found nothing stirred and asked nothing of the disk; `narrow`, one
+that looked at the hyphae something named and no other; and `whole`,
+one that looked at every hypha the link serves. Each whole look is
+counted once more by what made it whole, the first of these it meets:
+`by_bound`, a file ahead was bound to the other end since the last look;
+`by_unstood`, no whole look of the link had stood, as at its first, or
+its last look failed; `by_word`, the other end said a word that names no
+hypha, or named more than 64 since the last look; `by_waits`, something
+waits on the link that is no one hypha's; `by_reach`, the machines the
+node's links reach changed; `by_watch`, a watch couldn't say what moved;
+`by_gifts_elsewhere`, marks of who was given what moved, each a gift to
+another machine than the one the count is under; `by_mark`, a mark
+moved that is no such gift, one to that machine or of another kind;
+`by_unsaid`, a hypha named is one the link has stopped saying; and
+`by_floor`, none of those, but a minute had passed since the link's
+last whole look. `read_marks` counts the whole looks that read the
+marks of who was given what. A name no look was counted under is left
+out, a machine whose link made no look is left out, and `link_looks`
+itself where no look was counted, as at a node that shares nothing.
+The counts are kept in memory alone, of the machines the node's own
+process links: a link made anew counts on under its machine's name,
+what was counted of a machine the answer names none of is forgotten as
+it is asked, a node started again counts from nothing, and nothing of
+them is written or logged. The names under a machine are open, so a
+reader keeps one it doesn't know, and `link_looks` is read whole or not
+at all: one that is no object holding an object of counts for each
+machine reads as not said, and the rest of the answer as it stands.
+The reply is made apart
 from the node's one thread. `mycelium rests` prints it, and fails,
 printing no machine, as `mycelium business` does: where the node
 refuses the word, where the answer names nothing in `weighs`, where
@@ -672,6 +705,42 @@ The link writes `{"hands": hands}` too, the last lend the other end
 handed it, as it connects and each time it is handed another, which
 the node takes as `Hands` from that machine (Borrowing a Lend); a
 node that refuses it says why in its log, once for each reason.
+
+The words a link says as it connects, each `true` or `false`,
+written after `machine` in alphabetical order and read by name:
+
+- `beside`
+- `braked`
+- `carries_starts`
+- `chemosense`
+- `copies`
+- `entries`
+- `entries_as`
+- `feeds`
+- `held`
+- `hyphae`
+- `joins_back`
+- `lays_ahead`
+- `machine_moved`
+- `moves`
+- `regrows`
+- `reopens`
+- `runs`
+- `senses`
+- `sessions`
+- `settles`
+- `settles_landed`
+- `stands`
+- `starts_named`
+- `starts_of`
+- `stays`
+- `stood`
+- `stops`
+- `takes`
+- `unbegun`
+- `uses`
+- `weighs`
+
 A link says `reopens` as it connects, since one older can't read a
 `Reopen`; to one that doesn't, the node hands none, and answers it
 itself as `<machine>'s link here is too old to carry a reopening`.
@@ -820,34 +889,8 @@ link here is too old to be asked how a take went`. A link says
 `stays` as it connects too, since one older can't
 read a `Stays`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a brake's word`.
-A link says `unbegun` as it connects too, since one older can't read
-an `Unbegun`, and to one that doesn't the node answers that ask
-itself as `<machine>'s link here is too old to carry an ask whether
-an arrival began`.
-A link says `stops` as it connects too, since one older can't read a
-`Stops`, and to one that doesn't the node answers that ask itself,
-`too-old` with `<machine>'s link here is too old to carry a stop's
-record`.
-A link says `weighs` as it connects too, since one older can't read
-a `Weigh`, and to one that doesn't the node answers that ask itself
-as `<machine>'s link here is too old to carry an arrival to weigh`.
-A link says `stands` as it connects too, since one older can't read
-a `Stands`, and to one that doesn't the node answers that ask itself
-as `<machine>'s link here is too old to carry an ask how sessions
-stand`.
-A link says `uses` as it connects too, since one older can't read a
-`Uses`, and to one that doesn't the node answers that ask itself as
-`<machine>'s link here is too old to carry an ask what sessions
-use`.
-A link says `settles` as it connects too, since one from before it
-can't read a `Settle`, and to one that doesn't the node answers that
-ask itself as `<machine>'s link here is from before this ask, so
-<machine> was asked nothing and let no tree go; ask again once that
-link is made afresh`.
-A link says `joins_back` as it connects too, since one from before
-it can't read a `JoinBack`, and to one that doesn't the node answers
-that ask itself as `<machine>'s link here is too old to carry an ask
-to join a window back`.
+Each word from here to `entries` has a paragraph of its own, in
+alphabetical order.
 A link says `carries_starts` as it connects too, since one from
 before it would pass on the carry a lane's starter asks with its
 starter unsaid, as a program's, and to one that doesn't the node
@@ -855,30 +898,58 @@ hands no such carry and answers its asker `this machine's link
 with <machine> is from before a lane's starter could ask its
 carry, so <machine> was asked nothing; ask again once that link is
 made afresh`.
+A link says `joins_back` as it connects too, since one from before
+it can't read a `JoinBack`, and to one that doesn't the node answers
+that ask itself as `<machine>'s link here is too old to carry an ask
+to join a window back`.
 A link says `lays_ahead` as it connects too, since one from before
 it can't read a `LayAhead`, and to one that doesn't the node answers
 that ask itself as `<machine>'s link here is from before this ask,
 so <machine> was asked nothing and laid no pass; send nothing ahead
 and carry without a pass`.
+A link says `moves` as it connects too, since one from before it
+can't read a `Moves`, and to one that doesn't the node answers that
+ask itself as `<machine>'s link here is from before this ask, so
+<machine> was asked nothing of the moves it holds`.
+A link says `settles` as it connects too, since one from before it
+can't read a `Settle`, and to one that doesn't the node answers that
+ask itself as `<machine>'s link here is from before this ask, so
+<machine> was asked nothing and let no tree go; ask again once that
+link is made afresh`.
 A link says `settles_landed` as it connects too, since one from
 before it can't read a `SettleLanded`, and to one that doesn't the
 node answers that ask itself as `<machine>'s link here is from
 before this ask, so <machine> was asked nothing and took no scratch;
 it is asked again once that link is made afresh`.
-A link says `moves` as it connects too, since one from before it
-can't read a `Moves`, and to one that doesn't the node answers that
-ask itself as `<machine>'s link here is from before this ask, so
-<machine> was asked nothing of the moves it holds`.
-A link says `starts_of` as it connects too, since one older can't
-read a `StartsOf`, and to one that doesn't the node answers that ask
-itself, `too-old` with `<machine>'s link here is too old to carry an
-ask of a room's starts`.
+A link says `stands` as it connects too, since one older can't read
+a `Stands`, and to one that doesn't the node answers that ask itself
+as `<machine>'s link here is too old to carry an ask how sessions
+stand`.
 A link says `starts_named` as it connects where it reads a
 `StartsOf` that names the machine whose starts they are. To one that
 doesn't, which reads that line as none or as an ask of its own
 machine's starts, the node hands only the ask that names none, and
 answers one that names a machine itself, `too-old` with `<machine>'s
 link here is too old to carry an ask of a room's starts`.
+A link says `starts_of` as it connects too, since one older can't
+read a `StartsOf`, and to one that doesn't the node answers that ask
+itself, `too-old` with `<machine>'s link here is too old to carry an
+ask of a room's starts`.
+A link says `stops` as it connects too, since one older can't read a
+`Stops`, and to one that doesn't the node answers that ask itself,
+`too-old` with `<machine>'s link here is too old to carry a stop's
+record`.
+A link says `unbegun` as it connects too, since one older can't read
+an `Unbegun`, and to one that doesn't the node answers that ask
+itself as `<machine>'s link here is too old to carry an ask whether
+an arrival began`.
+A link says `uses` as it connects too, since one older can't read a
+`Uses`, and to one that doesn't the node answers that ask itself as
+`<machine>'s link here is too old to carry an ask what sessions
+use`.
+A link says `weighs` as it connects too, since one older can't read
+a `Weigh`, and to one that doesn't the node answers that ask itself
+as `<machine>'s link here is too old to carry an arrival to weigh`.
 A link says `entries` as it connects too, since one older can't
 read an `Entries`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a session's
@@ -6727,7 +6798,9 @@ didn't fail, counted or not, is refused, and kept as refused, as is
 one parked with a holder a steer would wake, which wakes it instead,
 and one whose holder already waits in the node's queue for its turn
 to come back or runs it, since each would open the session's log
-twice. A turn ends as the session is heard from or after a minute.
+twice. A turn ends as the session is heard from or after a minute,
+each read as a holder asks a turn or waits on one, or as the hold
+that asked it ends (A Held Session).
 This guards only while the node holds the session as ended, not
 against a holder asking its turn after the start or starting with
 no node to ask, only for a start asked of the session's own node,
@@ -10907,8 +10980,9 @@ between the two no hold names the session yet.
 Its record holds the session neither running nor parked to wake,
 no presence here does, and no pi host here woke it. No start of it
 waits its turn, as the turns stand once the node has looked at them:
-a turn ends only as it is looked at, so one whose minute is up, or
-whose session is done with it, is no start that waits. And no
+a turn whose hold lives ends only as it is looked at, so one whose
+minute is up, or whose session is done with it, is no start that
+waits. And no
 session of that id was present here since the arrival's start in
 `held` was asked, as its book of starts keeps that, by
 the presences it keeps, its record of sessions and its record of

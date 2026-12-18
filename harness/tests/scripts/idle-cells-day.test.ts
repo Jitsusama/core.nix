@@ -467,6 +467,9 @@ describe("the count run to write a day's sums", () => {
 		writeFileSync(join(home, "state", "mycelium", "realm"), "work\n");
 		const ran = run(DAY);
 		expect(ran.out).toMatch(/\n- waits-on-one: written, \d+ rows\n/);
+		// A cloud room runs no daily measure, so this close is the one
+		// start its count of the strains its sessions sensed has.
+		expect(ran.out).toContain("\n- strains-sensed: written, 1 rows\n");
 		const [counts] = readdirSync(join(home, "state"), {
 			recursive: true,
 			encoding: "utf8",

@@ -704,4 +704,40 @@ mod tests {
         }
         assert!(at(3), "and one once it is gone");
     }
+
+    // Its own fault: what is kept of a file standing on a word of
+    // its time outliving the file, so it grows with every session
+    // that ever stood here.
+    #[test]
+    fn a_file_standing_on_a_word_of_its_time_is_let_go_once_told_gone() {
+        let shared = Arc::new(Shared::default());
+        let _watch = shared.watch();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("s-one.json");
+        std::fs::write(&file, "{}").expect("written");
+        let stamped = || super::super::folder::stamp_at(&file).expect("stamped");
+        let read = stamped().expect("there");
+        shared.saw("s-one.json", Some(read));
+        let long_ago = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(86_400);
+        let times = std::fs::FileTimes::new()
+            .set_accessed(long_ago)
+            .set_modified(long_ago);
+        (std::fs::File::options().append(true).open(&file))
+            .and_then(|file| file.set_times(times))
+            .expect("given a time");
+        let now = stamped().expect("there still");
+        assert!(
+            shared.vouches("s-one.json", now, || Some(read)),
+            "given a time and nothing else, it stands as read"
+        );
+        assert_eq!(
+            shared.stands_at("s-one.json", read),
+            now,
+            "at the stamp found"
+        );
+        assert_eq!(shared.vouched().len(), 1, "which is kept of it");
+        std::fs::remove_file(&file).expect("taken away");
+        shared.altered("s-one.json", stamped());
+        assert!(shared.vouched().is_empty(), "and let go with the file");
+    }
 }

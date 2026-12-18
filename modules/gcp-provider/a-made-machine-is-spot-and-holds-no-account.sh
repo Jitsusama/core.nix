@@ -27,7 +27,9 @@
 #   machine's name.
 # - A machine made for one purpose is told so in its metadata from its
 #   make, by --no-seats WHY and --builder, the person's own by
-#   room-kept, and a word it doesn't know makes nothing.
+#   room-kept, and a word it doesn't know makes nothing. Why it has
+#   no seats is kept with its place as well, in its no-seats file,
+#   which a machine made to seat sessions has none of.
 # - Its keys are kept under the state folder package.nix names, which a fence
 #   empties, private to Joel's account.
 # - Its link and each run ssh with the host key pinned, forwarding nothing,
@@ -1192,14 +1194,28 @@ MYCELIUM_ASKER=person "${provider}" release "${owned}" || fail "it released noth
 # room-builder too, which room-mark reads into a builder, with a reason
 # where no --no-seats gives one. WHY is one word of small letters,
 # digits and dashes, said once, so no comma ends it early; any other
-# word, and either word for the person, makes nothing.
+# word, and either word for the person, makes nothing. The reason is
+# kept with the place as well, in its no-seats file, so what a machine
+# was made for is read from the provider's own record and not from
+# metadata anyone holding the project's account can write after; a
+# machine made to seat keeps no such file.
 # sole ASKER WORDS...: a spot machine made for ASKER with WORDS after
-# its lasting, released at once; what the cloud was asked is in ASKED.
+# its lasting, released at once; what the cloud was asked is in ASKED
+# and what its place kept of why it has no seats in made_for.
 sole() {
-  local made
+  local made place
   : >"${ASKED}"
+  made_for=
   made=$(MYCELIUM_ASKER=$1 "${provider}" make c3-standard-4-spot --lasting 600 "${@:2}") || return 1
-  MYCELIUM_ASKER=$1 "${provider}" release "$(jq -r .place <<<"${made}")" >/dev/null
+  place=$(jq -r .place <<<"${made}")
+  [[ ! -e "${places}/${place}/no-seats" ]] || made_for=$(cat "${places}/${place}/no-seats"; printf .)
+  MYCELIUM_ASKER=$1 "${provider}" release "${place}" >/dev/null
+}
+# kept_for WORD: whether the last machine made kept WORD, on a line of
+# its own and nothing more, as why it has no seats; none where WORD is
+# empty.
+kept_for() {
+  [[ "${made_for}" == "${1:+$1$'\n'.}" ]]
 }
 # metadata_ends ENDING: whether the last machine made was told its
 # metadata ending with ENDING after what it carries.
@@ -1210,12 +1226,17 @@ metadata_ends() {
 }
 sole gateseat --no-seats gate-seat || fail "it made no machine for one purpose"
 metadata_ends ,room-no-seats=gate-seat || fail "it made a machine for one purpose without its room-no-seats"
+kept_for gate-seat || fail "its place kept '${made_for}' of a machine made with --no-seats gate-seat"
 sole buildsone --builder || fail "it made no builder"
 metadata_ends ,room-no-seats=builds-the-persons-systems,room-builder=yes ||
   fail "it made a builder without its room-builder, or without the reason it has no seats"
+kept_for builds-the-persons-systems || fail "its place kept '${made_for}' of a builder given no reason"
 sole buildstwo --builder --no-seats signs-laptops || fail "it made no builder saying why"
 metadata_ends ,room-no-seats=signs-laptops,room-builder=yes ||
   fail "it made a builder saying why without its words"
+kept_for signs-laptops || fail "its place kept '${made_for}' of a builder made with --no-seats signs-laptops"
+sole seats || fail "it made no machine to seat sessions"
+kept_for '' || fail "its place kept '${made_for}' as why a machine made to seat sessions has no seats"
 long=$(printf 'w%.0s' {1..61})
 for words in '--no-seats' '--no-seats Gate' '--no-seats gate,seat' '--no-seats -gate' \
   "--no-seats ${long}" '--no-seats a --no-seats b' '--builder --builder' '--else' 'gate'; do

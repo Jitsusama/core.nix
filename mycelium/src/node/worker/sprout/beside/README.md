@@ -18,4 +18,7 @@ what waits on its link or keeps its run from every other machine.
 `moved_on.rs` holds where a lane a cell sprouted stands once a
 carry moved its session, as this node hears the sessions its book
 keeps of the lane's start, so what its starter asks of it, its end
-or its carry, goes to the machine and the hold the lane runs in now.
+or its carry, goes to the machine and the hold the lane runs in now,
+and its starter is told the lane on that machine. It keeps an end
+asked there that went unanswered as asked of the lane as the book
+names it too.

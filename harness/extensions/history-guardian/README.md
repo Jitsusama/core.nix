@@ -26,7 +26,9 @@ message, say) is never mistaken for a command.
     guard reads explicit depth and shallow options on `git fetch`,
     `fetch-pack`, `pull`, `clone` and `submodule update`, not
     aliases, scripts or flags expanded from variables. A fetch
-    of a named ref and `git fetch --unshallow` still run.
+    of a named ref and `git fetch --unshallow` still run, and
+    so does a shallow fetch into a repository of the session's
+    own. See [A Shallow Fetch of the Session's Own](#a-shallow-fetch-of-the-sessions-own).
   - Git's upkeep (`git gc`, `prune`, `repack` and their kin)
     is refused where it would act on a store several trees
     share, and runs as written anywhere else. See
@@ -245,3 +247,40 @@ in a script's file, in quoted data (`bash -c 'git gc'`) or
 behind an alias of git's; a store other clones lean on that
 keeps no linked tree; and a line the person types, or any
 program that is not a session's bash.
+
+## A Shallow Fetch of the Session's Own
+
+A run that can't reach the remote is handed a small copy of
+one commit, and only a shallow fetch makes one that keeps the
+commit's name. Refused everywhere, it was refused in a fresh
+repository under a session's temporary folder too, which
+shares nothing with any tree.
+
+So a request for shallow history runs as written where the
+repository it would cut is the session's own (`shallow.ts`):
+
+- The folder git would run in really lies under `$TMPDIR`, as
+  a command of the session starts with it, links followed.
+- The git folder above it lies there too and holds no record
+  under `worktrees/`. A folder there in no repository yet
+  counts, as one a `git init` on the line is about to make.
+- A clone makes a repository, so it runs where the folder it
+  lands in lies under `$TMPDIR`: the one its words name, or
+  the folder it runs in where they name only what to clone.
+
+The folder is read as upkeep's is (`places.ts`), and where
+the line leaves it unsaid the request is refused. So is one
+in a sandbox, on a line that sets `TMPDIR` or names git's
+folder (`GIT_DIR`, `--git-dir`), in a session started with
+`GIT_DIR`, `GIT_COMMON_DIR` or `GIT_WORK_TREE` set, and a
+clone with an option this does not read, `--separate-git-dir`
+among them, since its value could be taken for the folder.
+
+The refusal names the road: `git init -q "$TMPDIR/copy"`,
+then `git -C "$TMPDIR/copy" fetch --depth 1` with the
+repository as a `file://` address and the commit. Where
+`$TMPDIR` can't be read for the line it says that instead.
+
+Not held: a repository under `$TMPDIR` that is given linked
+trees after its history was cut, which is the session's own
+to mend.

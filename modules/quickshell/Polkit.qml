@@ -31,6 +31,18 @@ Scope {
         id: agent
     }
 
+    // The sessions are told as the question takes the keys and as it
+    // gives them back: while it is up no window shows a session to him
+    // (Sessions.focusShows), and a guard on where his keys are counts it
+    // (Sessions.keysWent).
+    readonly property bool up: agent.isActive
+    onUpChanged: {
+        if (up)
+            Sessions.layerTook("polkit's question");
+        else
+            Sessions.layerLeft("polkit's question");
+    }
+
     readonly property var flow: agent.flow
     readonly property bool failed: flow !== null && flow.supplementaryIsError
         && flow.supplementaryMessage !== ""

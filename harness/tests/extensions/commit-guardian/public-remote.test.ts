@@ -88,6 +88,8 @@ describe("the changes a commit stages as it is made", () => {
 			"cd /work/tree && git -C sub commit -sm 'docs: x' -m 'Why.'",
 			"git commit --amend --no-edit",
 			"git commit -F - <<'EOF'\ndocs: x\nEOF",
+			"T=/work/tree; cd $T && git commit --amend --no-edit",
+			'A=/work T="$A/my tree"\ngit -C "$T" commit -m \'docs: x\'',
 		]) {
 			expect(commitStages(command), command).toBeUndefined();
 		}
@@ -99,6 +101,9 @@ describe("the changes a commit stages as it is made", () => {
 			"git commit --all -m 'docs: x'",
 			"git add -A && git commit -m 'docs: x'",
 			"make notes; git commit -m 'docs: x'",
+			"T=$(make notes); git commit -m 'docs: x'",
+			"T=`make notes`; git commit -m 'docs: x'",
+			"export T=/work/tree; git -C $T commit -m 'docs: x'",
 			"git commit -m 'docs: x' README.md",
 			"git commit --pathspec-from-file=listed -m 'docs: x'",
 			"git commit --author 'A <a@quay.example>' -m 'docs: x'",
@@ -127,6 +132,62 @@ describe("a commit in a repository whose settings a fenced command could have wr
 
 		expect(words).toContain("can't be read against the machine's list");
 		expect(existsSync(marker), "whether the filter ran").toBe(false);
+	});
+});
+
+describe("a commit whose folder the call names with a variable it set before it", () => {
+	const INNER = "-m 'docs: see wiki.tideline.inner.example'";
+
+	it("is read in that folder, by a cd or by git -C, and refused for what its list names there", async () => {
+		for (const command of [
+			`T1=${repo}; cd $T1 && git commit --allow-empty ${INNER}`,
+			`T1=${repo}; git -C $T1 commit --allow-empty ${INNER}`,
+			`T1=${repo} && git -C "$T1" status && git -C "$T1" commit --allow-empty ${INNER}`,
+		]) {
+			const words = await refused(command);
+
+			expect(words, command).toContain(
+				`This machine refuses the commit in ${repo}:`,
+			);
+			expect(words, command).toContain(
+				"- line 1 of the message, by the rule inner-host",
+			);
+		}
+	});
+
+	it("runs where it holds nothing the list names, with only what is staged read", async () => {
+		writeFileSync(join(repo, "wharf.yml"), "host: tideline.inner.example\n");
+
+		for (const command of [
+			`T1=${repo}; cd $T1 && git commit --allow-empty -m 'docs: say where'`,
+			`T1=${repo}; git -C $T1 commit --allow-empty --amend --no-edit`,
+		]) {
+			const { result, said } = await reviewed(command);
+
+			expect(result, command).toBeUndefined();
+			expect(said, command).toBeUndefined();
+		}
+	});
+
+	it("is refused unread where the call doesn't surely set the variable, the refusal saying what is followed", async () => {
+		const byCd = await refused(
+			`T1=$(echo ${repo}); cd $T1 && git commit --allow-empty ${INNER}`,
+		);
+		expect(byCd).toContain("can't tell which folder this one runs in");
+		expect(byCd).toContain('`T=/the/whole/folder; cd "$T" && git commit`');
+
+		for (const command of [
+			`git -C $T1 commit --allow-empty ${INNER}`,
+			`T1=${repo} git -C $T1 commit --allow-empty ${INNER}`,
+			`false || T1=${repo}; git -C $T1 commit --allow-empty ${INNER}`,
+		]) {
+			const words = await refused(command);
+
+			expect(words, command).toContain("finds no folder at");
+			expect(words, command).toContain(
+				'`T=/the/whole/folder; git -C "$T" commit`',
+			);
+		}
 	});
 });
 
