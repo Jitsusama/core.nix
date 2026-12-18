@@ -322,16 +322,8 @@ ShellRoot {
         }
 
         // His answers that reached nobody, as Agents' answersUngiven lists the
-        // daemon's records of them, which a case sets; each ask to clear some kept
-        // as its keys were sent, and answered as the case says the daemon does,
-        // null for a daemon that isn't there (Agents' clearUngiven).
+        // daemon's records of them, which a case sets.
         property var answersUngiven: []
-        property var ungivenAsked: []
-        property var ungivenReply: ({ read: 1 })
-        function clearUngiven(keys, then) {
-            ungivenAsked = ungivenAsked.concat([keys]);
-            then(ungivenReply);
-        }
     }
 
     // The launcher's placing of an answered thing, as Launcher.qml's
@@ -1761,6 +1753,21 @@ ShellRoot {
                 JSON.stringify(row.forYou ?? null));
             expect("and home's row names it", now.homeSays() === "Session K is done",
                 now.homeSays());
+            // d on it is Clear It: read as cleared by him, so History says
+            // so, out of For You and its count at once, and u puts it back
+            // unread.
+            const marked = Notices.marks.length;
+            const clearing = row.operands().find(one => one.act === "ending");
+            clearing.run();
+            const went = [clearing.name, clearing.cleared, noticed().length, tray(),
+                inside().some(one => one.key === "notice:40"), Notices.marks.slice(marked)];
+            clearing.undo();
+            expect("d on a session's notice is Clear It: read as cleared and out of For You "
+                + "and its count at once, and u puts it back unread",
+                JSON.stringify([went, noticed().length, tray(), Notices.marks.slice(marked + 1)])
+                    === JSON.stringify([["Clear It", true, 0, 0, false, [[40, true, "cleared"]]],
+                        1, 1, [[40, false, null]]]),
+                JSON.stringify([went, noticed().length, tray(), Notices.marks.slice(marked)]));
             // Gathered into Agents though its session asks nothing, it's
             // what :filter agent holds, as Agents does (round 5 on #6777,
             // F26), and :filter do still holds it by its own kind (round 6).
@@ -7176,6 +7183,7 @@ ShellRoot {
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
         clearSaysWhyNot(toDo);
+        ddClearsWhatIsNoAsk(toDo, lookAt);
         doneKept(toDo);
         historyAddsUp(toDo);
         shut(piece, toDo);
@@ -9633,9 +9641,9 @@ ShellRoot {
             [lies?.from, lies?.does, letter?.triggered, letter?.is, letter?.holds,
                 letter?.led.split("\n").length],
             ["todo", true, "The Lead", "Find Out Why It Isn't Answering", "2 sessions", 3]);
-        // d on it saves it for later, by its name; it stays out while it
-        // has stood since the same moment, u puts it back, and one
-        // standing anew is back.
+        // d on it clears it, by its name; it stays out while it has
+        // stood since the same moment, u puts it back, and one standing
+        // anew is back.
         const putOff = () => row().verbs().find(act => act.act === "ending");
         const off = putOff();
         off.run();
@@ -9645,7 +9653,7 @@ ShellRoot {
         putOff().run();
         Sessions.running = [lead(stuck({ since: since + 60000 })), waiter];
         const anew = [row() === null].concat(says().slice(0, 1));
-        root.same("put off it stays out and counts for nothing, u puts it back, and one "
+        root.same("cleared it stays out and counts for nothing, u puts it back, and one "
             + "that stands anew is back",
             [out, undone, anew], [[true, 0, 0, "0", false, ""], [false, 1], [false, 1]]);
         // It leaves the moment its record says it's stuck no more, and the
@@ -9661,10 +9669,9 @@ ShellRoot {
             [[true, 0, 0, "0", false, ""], null, 1]);
         // One whose quest is the one being driven is listed with nobody
         // waiting, saying since when and no count; one nothing hangs on, one stuck another
-        // way and one parked that weighs nothing aren't. The one he saved
-        // for later is let back first, these having stood since the same
-        // moment.
-        now.laterLeaves({});
+        // way and one parked that weighs nothing aren't. The one he cleared
+        // is let back first, these having stood since the same moment.
+        now.clearedLeaves({});
         const driven = stuck({ weight: { started: 0, orchestrates: 0, quest: "driving" } });
         // Twenty minutes back are said as the day where they reach past
         // midnight (ForYou.js's reason: how long ago within the day, before
@@ -9904,12 +9911,13 @@ ShellRoot {
     // was asked, what he answered, or when where his answer is held no more, and
     // why it reached nobody. It asks nothing of him: the tray, every count, home's
     // row and the letter pile stand as they did, and his to-do beside it still
-    // leads. His own Return clears it by the daemon's ask and the row goes at
-    // once; where the daemon read fewer than sent, refused or wasn't there, the
-    // row stays and the foot says so, and a walk from outside is refused in
-    // words. Go To is offered only while its session still has a window or is
-    // parked. The shell counts each it showed and each he cleared, and none of
-    // what it says outside the row and its drawer holds a word of his answer. One
+    // leads. His own dd clears it, at his side alone, the daemon asked nothing:
+    // the row goes at once and stands in History with what he answered, u brings
+    // it back, and a walk from outside is refused in words. Return goes to its
+    // session and clears nothing; Go To is offered only while its session still
+    // has a window or is parked, and with neither Return says its session ended.
+    // The shell counts each it showed and each he cleared, and none of what it
+    // says outside the row and its drawer holds a word of his answer. One
     // the daemon marks as sent may have arrived: its row, its drawer's eyebrow and
     // the heading over its why say that, and nowhere that it reached nobody.
     function answerThatReachedNobodyIsRead(toDo) {
@@ -9962,10 +9970,7 @@ ShellRoot {
                 && row.glyph !== Words.glyph("for-you:menu:needs"),
             JSON.stringify([row?.name, row?.note, row?.side, row?.forYou, toRead().length,
                 row?.glyph, Words.glyph("for-you:kind:read")]));
-        // Its own Return clears it and it has no ending, so dd says which key does.
-        same("dd on an answer that reached nobody says that only Return clears it",
-            Clears.said([], [row], one => rowEnds(one), Words.field.operators ?? {}),
-            "only Return clears this one \u00b7 \u21b5 clear");
+        same("dd on an answer that reached nobody finds its Clear It", rowEnds(row), true);
         expect("it rings nothing and counts nowhere: the tray, the counts, home's row, what"
             + " needs him and the letters stand as they did, his to-do leading still",
             JSON.stringify(stands()) === JSON.stringify(before) && before[8].length === 1,
@@ -10001,32 +10006,51 @@ ShellRoot {
         expect("asked again as its record reads the same, its row is the one kept",
             rowOf(chosen) === row, rowOf(chosen)?.key);
         const actsOf = one => rowOf(one).verbs().map(act => act.key);
-        const clears = one => `verb:on:waiting:ungiven:clear:${keyOf(one)}`;
-        expect("with its session gone it offers Clear It alone, Return's own act",
+        const clears = one => `verb:on:look:clear:${keyOf(one)}`;
+        const clearOf = one => rowOf(one).verbs().find(act => act.key === clears(one));
+        expect("with its session gone it offers Clear It alone, an ending that refuses a walk,"
+            + " and its Return says it goes to its session",
             JSON.stringify(actsOf(chosen)) === JSON.stringify([clears(chosen)])
-                && row.verbs()[0].name === "Clear It" && row.verb === "clear"
-                && row.stays === true && row.refusesWalks === true,
-            JSON.stringify([actsOf(chosen), row.verbs()[0].name, row.verb]));
-        // Its session still here with a window, Go To opens it; parked, Go To wakes
-        // it; here with no window and not parked, there is nothing to open.
+                && clearOf(chosen).name === "Clear It" && clearOf(chosen).act === "ending"
+                && clearOf(chosen).refusesWalks === true && row.verbSaid === "go to its session"
+                && row.refusesWalks === undefined,
+            JSON.stringify([actsOf(chosen), clearOf(chosen)?.name, row.verbSaid]));
+        // Its session gone, Return has nowhere to go: the foot says so, and which
+        // key clears it, and the row stays.
+        theLauncher.said = [];
+        rowOf(chosen).run();
+        expect("Return on one whose session has ended says so and that dd clears it, and"
+            + " clears nothing",
+            JSON.stringify([theLauncher.said, theLauncher.saidLoose, rowOf(chosen) !== null])
+                === JSON.stringify([[["its session has ended \u00b7 dd clears this", ""]], true,
+                    true]),
+            JSON.stringify([theLauncher.said, theLauncher.saidLoose]));
+        // Its session still here with a window, Return and Go To open it; parked,
+        // they wake it; here with no window and not parked, there is nothing to open.
         const windowed = { address: "GONEB", title: "Session Ended", window: { id: 7 },
             presence: { session: "s-b", addresses: ["GONEB"] } };
         Sessions.running = [windowed];
         const goes = `verb:on:waiting:go:${keyOf(chosen)}`;
-        const going = rowOf(chosen).verbs()[1];
+        const going = rowOf(chosen).verbs()[0];
         going?.run();
-        expect("while its session runs with a window, Go To stands after Clear It and goes there",
-            JSON.stringify(actsOf(chosen)) === JSON.stringify([clears(chosen), goes])
-                && going.side === "Session Ended" && Sessions.wentTo === windowed,
-            JSON.stringify([actsOf(chosen), going?.side, Sessions.wentTo?.address]));
+        const wentBy = [Sessions.wentTo === windowed];
+        Sessions.wentTo = null;
+        rowOf(chosen).run();
+        wentBy.push(Sessions.wentTo === windowed, rowOf(chosen) !== null);
+        expect("while its session runs with a window, Go To stands before Clear It, and it"
+            + " and Return both go there, clearing nothing",
+            JSON.stringify(actsOf(chosen)) === JSON.stringify([goes, clears(chosen)])
+                && going.side === "Session Ended"
+                && JSON.stringify(wentBy) === "[true,true,true]",
+            JSON.stringify([actsOf(chosen), going?.side, wentBy]));
         Sessions.running = [Object.assign({}, windowed, { window: null })];
         const windowless = actsOf(chosen);
         Sessions.running = [];
         Sessions.parked = [Object.assign({}, windowed, { window: null })];
-        rowOf(chosen).verbs()[1]?.run();
+        rowOf(chosen).verbs()[0]?.run();
         expect("one with no window offers none, and one parked is woken to go to",
             JSON.stringify(windowless) === JSON.stringify([clears(chosen)])
-                && JSON.stringify(actsOf(chosen)) === JSON.stringify([clears(chosen), goes])
+                && JSON.stringify(actsOf(chosen)) === JSON.stringify([goes, clears(chosen)])
                 && Sessions.woke === Sessions.parked[0],
             JSON.stringify([windowless, actsOf(chosen), Sessions.woke?.address]));
         Sessions.parked = [];
@@ -10036,54 +10060,43 @@ ShellRoot {
         const foot = [theLauncher.said, theLauncher.saidLoose];
         theLauncher.walking = true;
         theLauncher.walkTold = [];
-        rowOf(worded).run();
+        clearOf(worded).run();
         const walked = theLauncher.walkTold;
         theLauncher.walking = false;
         theLauncher.walkTold = null;
-        expect("a walk's Return on it asks the daemon nothing and is told why, with no word"
-            + " of his answer",
-            agents.ungivenAsked.length === 0 && JSON.stringify(walked)
-                === JSON.stringify([said.outside]) && said.outside.startsWith("the launcher"
-                + " clears an answer that reached nobody only at the person's own Return")
-                && rowOf(worded) !== null,
-            JSON.stringify([agents.ungivenAsked, walked]));
-        // His Return where the daemon read fewer than sent, refused, or wasn't there:
-        // the row stays, and the foot says so, the machine first and ending on a way.
-        const told = reply => {
-            theLauncher.said = [];
-            agents.ungivenReply = reply;
-            rowOf(worded)?.run();
-            return [theLauncher.said[0]?.[0] ?? "",
-                theLauncher.said.length > 0 && theLauncher.saidLoose, rowOf(worded) !== null];
-        };
-        const fewer = told({ read: 0 });
-        const refused = told({ error: { code: "not-kept", message: "no such answer is kept" } });
-        const unasked = told(null);
-        expect("read fewer than sent, refused or with no daemon there, its row stays and the"
-            + " foot says so",
-            JSON.stringify([fewer, refused, unasked]) === JSON.stringify([
-                ["the agents daemon didn't clear it, so its row stays \u00b7 press Return to"
-                    + " try again", true, true],
-                ["the agents daemon refused to clear it: no such answer is kept \u00b7 its row"
-                    + " stays", true, true],
-                ["the agents daemon isn't answering, so it wasn't cleared \u00b7 press Return"
-                    + " once it is", true, true]])
-                && now.ungivenCount.now.cleared === 0,
-            JSON.stringify([fewer, refused, unasked, now.ungivenCount.now.cleared]));
-        expect("each asked the daemon to clear that row's key alone, whole",
-            JSON.stringify(agents.ungivenAsked) === JSON.stringify([[worded.key], [worded.key],
-                [worded.key]]), JSON.stringify(agents.ungivenAsked));
-        // Cleared, its row goes at once, before the daemon's watch lets its record
-        // go, the others stay, and nothing is said on the foot.
-        agents.ungivenAsked = [];
-        const cleared = told({ read: 1 });
-        expect("his Return clears it by the daemon's read ask: its row goes at once, the"
-            + " others stay, and the foot says nothing",
-            JSON.stringify(cleared) === JSON.stringify(["", false, false])
-                && JSON.stringify(agents.ungivenAsked) === JSON.stringify([[worded.key]])
-                && toRead().length === 2 && rowOf(chosen) !== null && rowOf(unheld) !== null
-                && agents.answersUngiven.length === 3,
-            JSON.stringify([cleared, agents.ungivenAsked, toRead().map(one => one.key)]));
+        expect("a walk's dd on it clears nothing and is told why, with no word of his answer",
+            JSON.stringify(walked) === JSON.stringify([said.outside])
+                && said.outside.startsWith("the launcher cleared nothing: an answer that"
+                    + " reached nobody is the person's to clear, by dd on its row")
+                && rowOf(worded) !== null && now.ungivenCount.now.cleared === 0,
+            JSON.stringify([walked, now.ungivenCount.now.cleared]));
+        // His dd clears it at his side alone: its row goes at once and stands in
+        // History, saying he cleared it and still what he answered, the daemon
+        // serving its record all the while, and u takes it back whole.
+        theLauncher.said = [];
+        const clear = clearOf(worded);
+        clear.run();
+        const historied = () => now.historyRows().find(one => one.key === keyOf(worded)) ?? null;
+        const kept = historied();
+        const cleared = [theLauncher.said.length, rowOf(worded) === null, toRead().length,
+            rowOf(chosen) !== null && rowOf(unheld) !== null, agents.answersUngiven.length,
+            kept?.hue, /^cleared by you \d\d:\d\d$/.test(String(kept?.side)),
+            kept?.drawer().facts[0].value === own, now.ungivenCount.now.cleared];
+        expect("his dd clears it at his side: its row goes at once, the others stay, the foot"
+            + " says nothing of its own, and History keeps it as cleared by him with what he"
+            + " answered",
+            JSON.stringify(cleared) === JSON.stringify([0, true, 2, true, 3, "muted", true, true,
+                1]),
+            JSON.stringify([cleared, kept?.side]));
+        clear.undo();
+        const back = [rowOf(worded) !== null, historied() === null, toRead().length,
+            now.ungivenCount.now.cleared];
+        clear.run();
+        expect("u brings it back where it stood, out of History, and it is cleared again as"
+            + " before",
+            JSON.stringify([back, rowOf(worded) === null, now.ungivenCount.now.cleared])
+                === "[[true,true,3,0],true,1]",
+            JSON.stringify([back, rowOf(worded) === null, now.ungivenCount.now.cleared]));
         expect("the shell counts each it showed as a row once and each he cleared",
             now.ungivenCount.now.shown === shownBefore + 3 && now.ungivenCount.now.cleared === 1,
             JSON.stringify([now.ungivenCount.now.shown - shownBefore,
@@ -10112,8 +10125,7 @@ ShellRoot {
         agents.answersUngiven = [];
         theLauncher.said = foot[0];
         theLauncher.saidLoose = foot[1];
-        agents.ungivenReply = { read: 1 };
-        agents.ungivenAsked = [];
+        now.clearedLeaves({});
         WaitingOnYou.now = [];
     }
 
@@ -10192,6 +10204,127 @@ ShellRoot {
         // none once the last is back though that row still stands.
         root.same("somebody waits on him for sessions to reopen, never for a to-do alone",
             askedOf, [0, 1, 1, 0]);
+    }
+
+    // dd clears an entry of For You that is no session's ask (O3RDTN's
+    // design, 2026-12-18, on Joel's words that day: "not all things react
+    // to a dd"): a to-do, which landed in Later, a look and a landing to
+    // try alike. Each is Clear It, out of its menu and every count at
+    // once and in History saying he cleared it and when; u brings it back
+    // where it stood, and the foot says it was cleared, how many, and how
+    // they come back. A to-do's clear and its taking back are the to-do
+    // daemon's to keep, so its row leaves as the daemon tells it cleared;
+    // one the daemon gives no way to clear says so to dd, and one it
+    // didn't keep says which refusal on the foot. A look he cleared is
+    // settled only as the launcher closes, so u before then writes
+    // nothing.
+    function ddClearsWhatIsNoAsk(toDo, lookAt) {
+        const words = Words.field.operators ?? {};
+        const wasOpen = theLauncher.open;
+        theLauncher.open = true;
+        WaitingOnYou.now = [toDo("Sign In"), toDo("Locked")];
+        WaitingOnYou.unclearable = ["Locked"];
+        WaitingOnYou.worded = [];
+        now.lookTexts = { "a.json": lookAt("a", "Read A") };
+        agents.forYou = [{ row: { key: "agent:try:portal", name: "Try the Portal",
+            forYou: { kind: "try", source: "sessions" } },
+            thing: { kind: "try", since: Date.now(), due: null } }];
+        const entries = () => laid().reduce((all, row) => all.concat([row],
+            row.key.startsWith("on:waitingOnYou:kind:") ? row.verbs() : []), []);
+        const entry = name => entries().find(row => row.name === name) ?? null;
+        const reads = row => typeof row.operands === "function" ? row.operands() : row.verbs();
+        const dd = name => reads(entry(name)).find(act => act.act === "ending") ?? null;
+        const kept = name => now.historyRows().find(row => row.name === name) ?? null;
+        const clearedSide = name => /^cleared by you \d\d:\d\d$/.test(String(kept(name)?.side));
+        const stands = () => [now.toDoCount, ForYouHolds.count];
+        const names = ["Sign In", "Read A", "Try the Portal"];
+        const clears = names.map(name => dd(name));
+        same("dd on a to-do, a look and a landing to try is Clear It, each saying it cleared "
+            + "and with a way back for u",
+            clears.map(act => [act?.name, act?.ends, act?.cleared, typeof act?.undo]),
+            names.map(() => ["Clear It", "clear", true, "function"]));
+        same("the foot says one cleared, several by their count, how many it passed over, and "
+            + "how each comes back",
+            [Clears.doneSaid([clears[0]], 0, words), Clears.doneSaid(clears, 0, words),
+                Clears.doneSaid(clears.slice(1), 1, words)],
+            ["cleared \u00b7 u brings it back", "3 cleared \u00b7 u brings them back",
+                "2 cleared \u00b7 1 can't be cleared here \u00b7 u brings them back"]);
+        const before = stands();
+        clears[1].run();
+        clears[2].run();
+        const out = [stands(), entry("Read A"), entry("Try the Portal"), clearedSide("Read A"),
+            clearedSide("Try the Portal"), kept("Read A")?.hue,
+            JSON.parse(now.lookTexts["a.json"]).state];
+        same("a look and a landing he cleared leave their menus and every count at once, and "
+            + "History lists each, muted, as cleared by him and when, the look's file not "
+            + "yet written",
+            out, [[before[0], before[1] - 2], null, null, true, true, "muted", "waiting"]);
+        clears[1].undo();
+        clears[2].undo();
+        same("u brings each back where it stood, counted again and out of History",
+            [stands(), entry("Read A") !== null, entry("Try the Portal") !== null,
+                kept("Read A"), kept("Try the Portal")], [before, true, true, null, null]);
+        // Cleared again and the launcher shut, the look is settled as
+        // cleared by him, so the to-do daemon keeps it in History.
+        dd("Read A").run();
+        theLauncher.open = false;
+        const settled = JSON.parse(now.lookTexts["a.json"]);
+        same("the launcher shut, a look he cleared is settled as cleared by him, and History "
+            + "still lists it so",
+            [settled.state, settled.how, clearedSide("Read A"), Object.keys(now.clearedAt)],
+            ["cleared", "cleared by you", true, []]);
+        theLauncher.open = true;
+        // A to-do's clear is the to-do daemon's: dd asks it, u asks it
+        // back, and the row leaves as the daemon tells it cleared.
+        clears[0].run();
+        clears[0].undo();
+        clears[0].run();
+        const signIn = WaitingOnYou.now[0];
+        WaitingOnYou.now = [toDo("Locked")];
+        WaitingOnYou.cleared = [{ item: signIn, resolved: Date.now() }];
+        same("dd on a to-do asks the to-do daemon to clear it and u to take that back; told "
+            + "cleared, it is out of Needs You and its count, not in Later, and History "
+            + "says he cleared it",
+            [WaitingOnYou.worded, entry("Sign In"), later().length, now.toDoCount,
+                clearedSide("Sign In"), kept("Sign In")?.hue],
+            [[["clear", "Sign In"], ["back", "Sign In"], ["clear", "Sign In"]], null, 0,
+                before[0] - 1, true, "muted"]);
+        // One the daemon gives no way to clear has no Clear It, and dd
+        // says so and what he can press.
+        const locked = entry("Locked");
+        same("a to-do the daemon gives no way to clear says so to dd, and that ss saves it",
+            [rowEnds(locked), reads(locked).some(act => act.name === "Clear It"),
+                Clears.said([now.waiting, now.waitingRows()[0]], [locked], row => rowEnds(row),
+                    words)],
+            [false, false, "the to-do daemon gave no way to clear this, so nothing was cleared "
+                + "\u00b7 ss saves it for later"]);
+        // A press the daemon didn't keep says which refusal, on the foot.
+        const foot = [theLauncher.said, theLauncher.saidLoose];
+        const refused = (how, code) => {
+            theLauncher.said = [];
+            WaitingOnYou.uncleared(locked, how, code);
+            return [theLauncher.said[0]?.[0] ?? "", theLauncher.saidLoose];
+        };
+        same("a clear the daemon refused as changed, one it kept none of and one it didn't "
+            + "take back each say so on the foot, the machine first and ending on a way",
+            [refused("clear", "changed"), refused("clear", ""), refused("back", "refused")],
+            [["not cleared: it changed as you pressed \u00b7 dd clears it as it reads now", true],
+                ["not cleared: the to-do daemon didn't keep the clear \u00b7 ss saves it for "
+                    + "later", true],
+                ["still cleared: the to-do daemon didn't take the clear back \u00b7 History "
+                    + "keeps it", true]]);
+        theLauncher.said = foot[0];
+        theLauncher.saidLoose = foot[1];
+        WaitingOnYou.now = [];
+        WaitingOnYou.cleared = [];
+        WaitingOnYou.unclearable = [];
+        WaitingOnYou.worded = [];
+        agents.forYou = [];
+        now.lookTexts = {};
+        now.givenLeaves({});
+        now.clearedLeaves({});
+        theLauncher.open = wasOpen;
+        laid();
     }
 
     // dd on a row of For You that it ends nothing on says why in that row's
@@ -10319,8 +10452,9 @@ ShellRoot {
     // there brings it back, and u after that saves it again. dd on an ask
     // saves it as ss does, and on one in Later says it is kept already. A
     // to-do its owner keeps says what it waits for, at its side and first
-    // in its drawer, and refuses both keys in those words; one he saved
-    // is taken back by u and by ss in Later, as an ask is. An entry with
+    // in its drawer, and refuses ss in those words, which name dd as what
+    // clears it; one he saved is taken back by u and by ss in Later, as
+    // an ask is, and dd clears it there as anywhere. An entry with
     // no record of its own is saved by its name. A menu, History's entry
     // and an act inside an entry each say why ss saves nothing there, and
     // a save the agents daemon is too full to keep says so.
@@ -10424,15 +10558,16 @@ ShellRoot {
         WaitingOnYou.later = [{ v: 2, title: "Pay The Bill", ready: false, raisedAt: null,
             when: "the invoice arrives" }];
         const owners = later().find(row => row.name === "Pay The Bill");
-        const notReady = "not ready: it waits for the invoice arrives \u00b7 \u21b5 open";
+        const notReady = "not ready: it waits for the invoice arrives \u00b7 \u21b5 open"
+            + " \u00b7 dd clear";
         same("a to-do its owner keeps stands in Later saying what it waits for, first in its "
-            + "drawer too, and ss and dd on it each say it is not ready",
+            + "drawer too; ss on it says it is not ready and that dd clears it, which it does",
             [owners?.side, owners?.hue, owners?.drawer().facts[0], saveOf(owners),
                 Later.said([forYou, menus[3]], [owners], row => saveOf(row) !== null, words),
-                Clears.said([forYou, menus[3]], [owners], row => rowEnds(row), words)],
+                rowEnds(owners), owners?.unended],
             ["later \u00b7 waits for the invoice arrives", "muted", { label: "Later",
                 value: "waits for the invoice arrives \u00b7 back when its owner says it is "
-                    + "ready" }, null, notReady, notReady]);
+                    + "ready" }, null, notReady, true, undefined]);
         WaitingOnYou.later = [];
         // Where ss saves nothing it says why, in that row's own words.
         WaitingOnYou.asked = [toDo("Signed Off")];
@@ -10474,16 +10609,15 @@ ShellRoot {
         mineBack?.run();
         mineBack?.undo();
         same("a to-do he saved stands in Later as his, its drawer saying ss brings it back, "
-            + "dd saying it is kept already; ss there takes his put-off back and u saves it "
+            + "and dd clears it there; ss there takes his put-off back and u saves it "
             + "again; one not ready since is its owner's to bring back",
-            [mineLater?.side, mineLater?.drawer().facts[0],
-                Clears.said([forYou, menus[3]], [mineLater], row => rowEnds(row), words),
+            [mineLater?.side, mineLater?.drawer().facts[0], rowEnds(mineLater),
                 mineBack?.name, mineBack?.saves, mineBack?.tells, mineBack?.undone,
                 WaitingOnYou.worded,
                 saveOf(later().find(row => row.name === "Wait It Out"))],
             ["later \u00b7 by you", { label: "Later",
                 value: "by you \u00b7 back when its owner says something new, or with ss" },
-                "it's already kept for later \u00b7 ss brings it back", "Bring It Back",
+                true, "Bring It Back",
                 "bring back", "back in Needs You \u00b7 u undoes it", "back in Later",
                 [["back", "Sign In"], ["notNow", "Sign In"]], null]);
         WaitingOnYou.later = [];
@@ -10673,11 +10807,11 @@ ShellRoot {
     // Sessions to Reopen says an ending of its own for the last boot's
     // alone, so holding a session another machine carried here it took no
     // d that moved it and stood at For You's top, against Joel's rule of
-    // 2026-12-06 (a review round's finding). Holding one, d takes the row
-    // out of For You and every count, back once a session comes that
-    // wasn't there. With the last boot's in it too d is Not Now still,
-    // putting those off as it always did and with no way back; with none
-    // of them it's Clear It, which puts nothing off and goes back on u.
+    // 2026-12-06 (a review round's finding). d on it is Clear It, whatever
+    // it holds: the row is out of For You and every count, back once a
+    // session comes that wasn't there, nothing put off, and u puts it
+    // back. Its Not Now stays an act inside it and is d's no longer
+    // (O3RDTN's design, 2026-12-18).
     // A session keeps pi's id for it, so the same one left by a later boot
     // or carried here again is one that wasn't there; and the tray counts
     // the sessions themselves, so it leaves the row out while Agents has
@@ -10711,14 +10845,16 @@ ShellRoot {
         WaitingOnYou.now = [toDo("Sign In")];
         holds(["s-boot"], []);
         const steps = [says()];
-        expect("holding the last boot's alone, d reads its own Not Now",
-            dReads() === '["Not Now undefined"]', dReads());
-        // With one carried here too, Not Now puts the last boot's off as
-        // before, and now the row goes with them: at once, while the
-        // daemon still offers them, and still once it has answered.
+        const inside = () => above().operands().map(act => `${act.name} ${act.act ?? ""}`);
+        expect("holding the last boot's alone, d reads Clear It, and Not Now is an act inside",
+            dReads() === '["Clear It function"]' && JSON.stringify(inside())
+                === '["Reopen Them All ","Not Now ","Clear It ending"]',
+            JSON.stringify([dReads(), inside()]));
+        // With one carried here too, the row goes at once, and the last
+        // boot's are put off by nothing.
         holds(["s-boot"], [ferried("s-carried", "1")]);
-        expect("holding one carried here with them, d reads Not Now still, with no way back",
-            dReads() === '["Not Now undefined"]', dReads());
+        expect("holding one carried here with them, d reads Clear It, with a way back for u",
+            dReads() === '["Clear It function"]', dReads());
         clearIt();
         steps.push(says());
         holds([], [ferried("s-carried", "1")]);
@@ -10727,8 +10863,7 @@ ShellRoot {
         holds([], [ferried("s-carried", "1"), ferried("s-new", "2")]);
         steps.push(says());
         // That one reopened, the first still waits: it stays, let go when
-        // it came back. None of the last boot's in it, d is Clear It, and
-        // u straight after puts the row back as it was.
+        // it came back. u straight after a d puts the row back as it was.
         holds([], [ferried("s-carried", "1")]);
         steps.push(says());
         expect("holding those carried here alone, d reads Clear It, with a way back for u",
@@ -10762,14 +10897,13 @@ ShellRoot {
         const there = [true, 2, 2, "2", "2 to do",
             "Sessions to Reopen \u00b7 1 more"];
         const out = [false, 1, 1, "1", "1 to do", "Sign In"];
-        // The last of each is how often the last boot's were put off: once
-        // by each Not Now, never by Clear It or by u.
-        const wanted = [[there, 0], [out, 1], [out, 1], [there, 1], [there, 1], [out, 1],
-            [there, 1], [out, 1], [there, 1], [there, 2], [out, 3], [out, 3]]
-            .map(step => step[0].concat([step[1]]));
+        // The last of each is how often the last boot's were put off:
+        // never, by Clear It or by u.
+        const wanted = [there, out, out, there, there, out, there, out, there, there, out, out]
+            .map(step => step.concat([0]));
         expect("Sessions to Reopen taken out of For You with d is off every count, Agents' row "
-            + "made or not, the last boot's put off by Not Now alone, back on a session that "
-            + "wasn't there, the same one offered anew, or on u after Clear It",
+            + "made or not, the last boot's never put off by it, back on a session that "
+            + "wasn't there, the same one offered anew, or on u",
             JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
         now.givenLeaves({});
         holds([], []);
@@ -10786,8 +10920,9 @@ ShellRoot {
     // puts off the ask it showed, though the session asked anew since. Rows
     // from other sources offer their own: Agents' sessions to reopen go by
     // Reopen or Forget and put off only the last boot's, and Sound's offer
-    // by No Thanks. Each of them goes on d all the same, one a source gives
-    // with no ending of its own by Clear It.
+    // by No Thanks. d on a to-do and on a row a source gives is Clear It,
+    // whatever ending the row brought of its own, which stays an act
+    // inside it; on an ask it is Save It for Later still.
     function everyAskHasAWayOut(forYou, toDo) {
         const since = "2026-11-17T07:00:00Z";
         const asks = (address, kind, said) => ({ address: address, title: `Session ${address}`,
@@ -10839,11 +10974,11 @@ ShellRoot {
                 "WANTG WANTG question@1", "WANTH WANTH approval@1", "WANTI WANTI question@1"]),
             JSON.stringify(Sessions.putOffAsked));
         // Every row there goes on d, by an ending said among what d reads
-        // of it (Launcher's actionsOf): a to-do's and an ask's is Put It
-        // Off, never Mark It Done, and a row another source gives that
-        // says none is given Clear It, which takes it out until it says
-        // something new and u puts back (Joel, 2026-12-06: rows "that are
-        // not removable").
+        // of it (Launcher's actionsOf): an ask's is Save It for Later, a
+        // to-do's is Clear It, never Mark It Done, and a row another
+        // source gives is given Clear It, which takes it out until it
+        // says something new and u puts back (Joel, 2026-12-06: rows
+        // "that are not removable").
         const breached = side => [{ row: { key: "given:plain", name: "Change Passwords",
             side: side, forYou: { kind: "do", source: "passwords" } },
             thing: { kind: "todo", ready: true } }];
@@ -10856,7 +10991,7 @@ ShellRoot {
             .map(row => `${row.key} ${ending(row)?.name ?? "none"}`).sort();
         expect("every row that needs him in For You says an ending for d",
             JSON.stringify(endings) === JSON.stringify(["given:plain Clear It",
-                "on:waiting:item:Sign In Save It for Later",
+                "on:waiting:item:Sign In Clear It",
                 "on:waiting:want:WANTG Save It for Later",
                 "on:waiting:want:WANTH Save It for Later",
                 "on:waiting:want:WANTI Save It for Later"]),
@@ -10885,26 +11020,57 @@ ShellRoot {
         expect("a given row cleared with d stays out while it says the same, u puts it "
             + "back, and one saying something new is back",
             JSON.stringify(gone) === "[true,true,false,true,false,false]", JSON.stringify(gone));
-        // One with an ending of its own is left as its source made it.
+        // One with an ending of its own, as the safe word's stop brings
+        // Resume, goes on d by Clear It all the same, and its own ending
+        // is an act inside it that d never finds: d on its row resumed
+        // every stopped session. So does one whose ending d alone read,
+        // as Sound's offer says No Thanks plainly in its step.
+        const ran = [];
         const leaves = { key: "given:ends", name: "The Safe Word", forYou: { kind: "do" },
-            verbs: () => [{ key: "leave", name: "Leave It", act: "ending", run: () => {} }] };
-        // So is one whose ending d alone reads, as Sound's offer says No
-        // Thanks plainly in its step and as an ending only for d: its own
-        // ending is d's, never Clear It in its place, which would hide the
-        // row and leave the offer standing.
+            verbs: () => [{ key: "resume", name: "Resume", act: "ending", ends: "resume",
+                lasts: true, run: () => ran.push("resume") }] };
         const apart = { key: "given:apart", name: "Choose by Ear", forYou: { kind: "do" },
-            verbs: () => [{ key: "no", name: "No Thanks", run: () => {} }],
-            operands: () => [{ key: "no", name: "No Thanks", act: "ending", run: () => {} }] };
-        agents.forYou = [{ row: leaves, thing: { kind: "todo", ready: true } },
-            { row: apart, thing: { kind: "todo", ready: true } }];
-        expect("a given row with an ending of its own is the row its source made",
-            forYou().find(row => row.key === "given:ends") === leaves,
-            JSON.stringify(Object.keys(forYou().find(row => row.key === "given:ends") ?? {})));
-        expect("and so is one whose ending is among what d reads alone",
-            forYou().find(row => row.key === "given:apart") === apart,
-            JSON.stringify(Object.keys(forYou().find(row => row.key === "given:apart") ?? {})));
+            verbs: () => [{ key: "no", name: "No Thanks", run: () => ran.push("no") }],
+            operands: () => [{ key: "no", name: "No Thanks", act: "ending", ends: "decline",
+                run: () => ran.push("no") }] };
+        // One whose own ending is a clear already, as a start that failed
+        // drops what the agents daemon keeps of it, keeps that clear.
+        const drops = { key: "given:drops", name: "A Start That Failed", forYou: { kind: "do" },
+            verbs: () => [{ key: "its", name: "Clear It", act: "ending", ends: "clear",
+                run: () => ran.push("dropped") }] };
+        agents.forYou = [leaves, apart, drops]
+            .map(row => ({ row: row, thing: { kind: "todo", ready: true } }));
+        const brought = key => forYou().find(row => row.key === key) ?? null;
+        const readBy = key => dReads(brought(key)).map(act => `${act.name} ${act.act ?? ""}`);
+        expect("a given row with an ending of its own goes on d by Clear It, its own an act "
+            + "inside it",
+            JSON.stringify([readBy("given:ends"), readBy("given:apart")])
+                === '[["Resume ","Clear It ending"],["No Thanks ","Clear It ending"]]',
+            JSON.stringify([readBy("given:ends"), readBy("given:apart")]));
+        // His fingers know d on each by what it used to do, so the foot
+        // says what the clear didn't, by the row's own ending's word.
+        const tells = [ending(brought("given:ends")).tells, ending(brought("given:apart")).tells];
+        expect("the foot says the safe word's clear resumed nothing and Sound's declined "
+            + "nothing",
+            JSON.stringify(tells) === JSON.stringify([
+                "cleared \u00b7 nothing resumed \u00b7 u brings it back",
+                "cleared \u00b7 not declined \u00b7 u brings it back"]),
+            JSON.stringify(tells));
+        ending(brought("given:ends")).run();
+        ending(brought("given:apart")).run();
+        expect("and d on each clears its row and runs nothing the row brought",
+            JSON.stringify([ran, brought("given:ends"), brought("given:apart")])
+                === "[[],null,null]",
+            JSON.stringify([ran, brought("given:ends")?.key, brought("given:apart")?.key]));
+        const own = ending(brought("given:drops"));
+        own.run();
+        expect("a given row whose own ending is a clear keeps it for d, said as cleared",
+            JSON.stringify([readBy("given:drops"), own.key, own.cleared, ran])
+                === '[["Clear It ending"],"its",true,["dropped"]]',
+            JSON.stringify([readBy("given:drops"), own.key, own.cleared, ran]));
         agents.forYou = [];
         now.givenLeaves({});
+        now.clearedLeaves({});
         WaitingOnYou.now = [];
         Sessions.wanting = [];
         Sessions.knowns = {};
