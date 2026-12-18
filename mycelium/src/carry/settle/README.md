@@ -12,7 +12,8 @@ and takes no line more:
   the line the day's settling would keep kept for a whole carry.
 - `asked/`: what `asked.rs` keeps apart from itself: the scratch a
   carry left taken, as the node of the machine its session landed
-  on asks.
+  on asks, and the carry's trees settled before it where that
+  landing hands a sum.
 - `asks.rs`: `pi-carry` asked to settle a carry, run to its end
   with what it says beside sent to the node's log, and how it ended;
   what the day's settling makes of each way it can end; and the

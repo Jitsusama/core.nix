@@ -34,17 +34,56 @@ use std::fmt::Display;
 
 use serde_json::Value;
 
-use super::super::Settler;
+use super::super::{Settler, seen};
 use crate::carry::kept::Kept;
+
+/// How many characters a SHA-256 is said in.
+const SUM_LONG: usize = 64;
+
+/// How many characters of an error a refusal here quotes, so each
+/// stays one line of a frame whatever the error says.
+const WHY_MOST: usize = 80;
 
 /// Whether `arrival`, the file a landing wrote of a session it
 /// took in, names the archive of the scratch it laid by its sum: a
 /// SHA-256 said in small hexadecimal, as `pi-carry` reads one.
 #[must_use]
 pub fn holds_sum(arrival: &Value) -> bool {
-    // A stand-in, so that the cases compile: no sum is read.
-    let _ = arrival;
-    false
+    let sum = arrival["scratchTaken"]["sha256"].as_str();
+    let hex = |sum: &str| {
+        sum.bytes()
+            .all(|one| matches!(one, b'0'..=b'9' | b'a'..=b'f'))
+    };
+    sum.is_some_and(|sum| sum.len() == SUM_LONG && hex(sum))
+}
+
+/// Whether `arrival` says what scratch its landing laid, in a
+/// shape that names no sum ([`holds_sum`]).
+fn says_amiss(arrival: &Value) -> bool {
+    !arrival["scratchTaken"].is_null() && !holds_sum(arrival)
+}
+
+/// Whether the log is to be told of an arrival said amiss: the
+/// first time in a run of the node.
+#[cfg(not(test))]
+fn tells_amiss() -> bool {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    !TOLD.swap(true, Ordering::Relaxed)
+}
+
+/// As a process's, of this thread's own.
+#[cfg(test)]
+fn tells_amiss() -> bool {
+    thread_local! {
+        static TOLD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    !TOLD.replace(true)
+}
+
+/// The opening of `error` as a refusal quotes it.
+fn quoted(error: &impl Display) -> String {
+    error.to_string().chars().take(WHY_MOST).collect()
 }
 
 impl Settler {
@@ -64,18 +103,63 @@ impl Settler {
     /// came back, or `pi-carry` didn't run to an answer that could
     /// be kept. The log says what the settling said.
     pub fn settles_first(&self, carry: &Kept, arrival: &Value) -> Result<(), String> {
-        // A stand-in, so that the cases compile: nothing is settled.
-        let _ = (self, carry, arrival);
-        Ok(())
+        let address = carry.said("address").escape_debug();
+        if says_amiss(arrival) && tells_amiss() {
+            said!(
+                "{address}'s landing names the scratch it laid by no sum this node reads, so \
+                 its carry is settled in its day as one whose landing names none; this is \
+                 said once in a run of this node"
+            );
+        }
+        if !holds_sum(arrival) || self.answer_kept(carry)? {
+            return Ok(());
+        }
+        let asked = self.settle_asked(carry, None);
+        if let Some(left_out) = asked.left_out(carry.said("address")) {
+            said!("{left_out}");
+        }
+        if let Err(why) = &asked.answer {
+            said!("{address}'s carry, settled before its scratch is taken, let nothing go: {why}");
+        }
+        if self.answer_kept(carry)? {
+            return Ok(());
+        }
+        let here = carry.said("from");
+        Err(format!(
+            "{here} settles a carry's trees before it takes the scratch it left, and no \
+             answer of that settling could be kept, so the scratch stays; it is asked again"
+        ))
     }
 
     /// What the asker is refused with where the thread that settles
     /// a carry first, on `here`, stopped by `error`.
     #[must_use]
     pub fn first_stopped(here: &str, error: &impl Display) -> String {
-        // A stand-in, so that the cases compile: no refusal is worded.
-        let _ = (here, error);
-        String::new()
+        let error = quoted(error);
+        format!(
+            "{here}'s settling of that carry's trees stopped ({error}), so the scratch it \
+             left stays; it is asked again"
+        )
+    }
+
+    /// Whether an answer of a settling of `carry` is kept: any line
+    /// of it but one of its arrival seen, which is no answer.
+    ///
+    /// # Errors
+    ///
+    /// In words for the asker, where what settling came to can't be
+    /// read.
+    fn answer_kept(&self, carry: &Kept) -> Result<bool, String> {
+        let here = carry.said("from");
+        let settled = self.settled().map_err(|error| {
+            let error = quoted(&error);
+            format!(
+                "{here} can't read what settling its carries came to ({error}), so the \
+                 scratch that carry left stays; it is asked again"
+            )
+        })?;
+        let answer = |said: &Value| said["did"] != seen::ARRIVED;
+        Ok(settled.get(&carry.id).is_some_and(answer))
     }
 }
 

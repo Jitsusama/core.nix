@@ -3189,6 +3189,8 @@ same words after it.
 ### A Session Asks the Machine It Left to Settle
 
 A session carried from a machine leaves its trees there for a day,
+or until the machine it landed on hands the sum of the scratch it
+laid (A Node Asks the Machine a Session Left to Take Its Scratch),
 and for good where that machine's node kept no word that it arrived
 before the session was carried on. The session knows its carry is
 done, and only the node of the machine it left reads the carries
@@ -3720,9 +3722,10 @@ parked here, else `HERE sees another session of the same hypha
 running on HERE, so the scratch that carry left there is in use
 and stays; it is asked again`. A carry kept for good, and one a
 settling or another taking holds, is refused as a settling asked
-is. The node reads nothing else in the arrival, which is a claim:
-the harness holds it against the done file this machine's own
-carry wrote. The log says nothing of a refusal; it says each ask
+is. The node reads one thing more in the arrival, which is a
+claim the harness holds against the done file this machine's own
+carry wrote: whether it names the archive of the scratch it laid
+by its sum (below). The log says nothing of a refusal; it says each ask
 it honours, `FROM's
 node asks that the scratch ADDRESS's carry left here be taken: its
 session landed there`. KNOWN WRONG: a scratch whose session was
@@ -3731,6 +3734,28 @@ stays until its hypha ends. KNOWN WRONG: where the session is seen
 is read once, before the run, and nothing holds an arrival behind a
 taking, so a session carried back here while its scratch is being
 taken lands under the run.
+
+An arrival that says `scratchTaken.sha256` as 64 small
+hexadecimal characters shows by a sum, and not by its word alone,
+that it holds what left, so the day a carry's trees wait adds no
+safety: `pi-carry settle` lets go only of a tree holding nothing
+the carry didn't take. An ask the node honours on such an arrival
+has it settle the whole carry first, inside its day, where no
+answer of a settling of it is kept: it runs
+`pi-carry settle <quest> --session <session>` as the settling a
+session asks does, and keeps the line the day's
+settling would. The scratch is taken only once an answer of that
+settling is kept, whatever it answered: trees `pi-carry` kept are
+asked for again by the day's settling. Where none is kept, as
+where `pi-carry` didn't run, was ended or refused the ask as put,
+or a settling of the carry is under way, nothing of the scratch
+is taken: `HERE settles a carry's trees before it takes the
+scratch it left, and no answer of that settling could be kept, so
+the scratch stays; it is asked again`, and the log says what the
+settling said. An arrival that names no such sum hurries nothing:
+its carry waits its day. KNOWN WRONG: a session carried back
+inside the day to a machine that settled so finds its trees let
+go there, where a carry that waits its day leaves them whole.
 
 An ask it honours has the node run `pi-carry settle <quest>
 --session <session> --landed`, the hypha and the session its own
@@ -3742,8 +3767,9 @@ can't empty what a session made, and a fenced run sees none of the
 machine's processes, so it couldn't tell a folder one stands in. A
 machine that declares no such launcher takes nothing, `HERE couldn't run
 its pi-carry as its sessions' account, so nothing of that scratch
-was taken; it is asked again. It said: WHY`. No line of the day's
-settling is kept, since no tree is touched. Where the run took the
+was taken; it is asked again. It said: WHY`. That run keeps no
+line of the day's settling, since it touches no tree. Where the
+run took the
 ask as put and ends on a `record` line of the session, the node
 keeps what it said in `carried-whole.jsonl` as a settling's is
 kept; where it says none, no line of the carry is written there,
