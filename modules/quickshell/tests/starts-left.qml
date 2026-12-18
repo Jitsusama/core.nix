@@ -122,10 +122,48 @@ QtObject {
             [21, leftBar, began + 5, began + 24]);
         Expect.same("been to a cell that names none, no start is let go",
             StartsLeft.without(askedOne, "") === askedOne, true);
-        Expect.same("a shell started alone watches its starts at once, and one loaded held "
-            + "beside another only once that one has surely gone",
-            [StartsLeft.watchesIn(undefined), StartsLeft.watchesIn(""),
-                StartsLeft.watchesIn("/run/user/1000/quickshell-held")], [0, 0, 90000]);
+        const beside = "/run/user/1000/quickshell-held";
+        Expect.same("a shell started alone watches its starts at once, whatever it serves, "
+            + "and one loaded held beside another only once it's released to serve, however "
+            + "long the handover takes, so a start is told by one shell",
+            [StartsLeft.watches(undefined, false), StartsLeft.watches("", undefined),
+                StartsLeft.watches(beside, false), StartsLeft.watches(beside, undefined),
+                StartsLeft.watches(beside, true)], [true, true, false, false, true]);
+
+        // One whose shell went before any answer came is ended by the next.
+        const patience = 75 * 1000;
+        const orphan = Object.assign({}, given, { asked: began + 1000, token: "t-2" });
+        const two = StartsLeft.asked(askedOne, orphan);
+        Expect.same("a start with no end and no hold, asked by another shell long enough "
+            + "ago that its asker would have ended it, is one to ask the daemon of; this "
+            + "shell's own is not, and one too new waits out the rest",
+            [StartsLeft.unheard(two, ["t-1"], began + 1000 + patience, patience),
+                StartsLeft.unheard(two, [], began + patience, patience),
+                StartsLeft.unheard(two, ["t-1", "t-2"], began + 2 * patience, patience)],
+            [{ ask: [orphan], next: null }, { ask: [given], next: 1000 },
+                { ask: [], next: null }]);
+        Expect.same("with two too new, the next look is as the sooner of them is due",
+            StartsLeft.unheard(two, [], began + patience - 500, patience),
+            { ask: [], next: 500 });
+        const hold = { started: true, machine: "heron", held: "h-7" };
+        Expect.same("one coming up is watched, and one that failed is shown, so neither "
+            + "is asked of",
+            [StartsLeft.answered(two, began, told(hold, "started"), began),
+                StartsLeft.answered(two, began, told({ started: false, why: "no" }, "no"),
+                    began)].map(kept => StartsLeft.unheard(kept, [], began + 2 * patience,
+                patience).ask), [[orphan], [orphan]]);
+        Expect.same("one the daemon keeps no more has no end to come, so it's ended here; "
+            + "one it still keeps ends by its record; with no answer none is ended",
+            [StartsLeft.unkept([given, orphan], { kept: ["t-1"] }, two, []),
+                StartsLeft.unkept([given, orphan], { kept: [] }, two, []),
+                StartsLeft.unkept([given, orphan], null, two, []),
+                StartsLeft.unkept([given, orphan], { error: "no" }, two, [])],
+            [[orphan], [given, orphan], [], []]);
+        Expect.same("nor is one ended, or served to this shell, while the daemon was asked",
+            [StartsLeft.unkept([given, orphan], { kept: [] },
+                StartsLeft.ended(two, orphan.asked), []),
+                StartsLeft.unkept([given, orphan], { kept: [] }, two, ["t-1"])],
+            [[given], [orphan]]);
 
         // Started, it's watched until its session is up, by a shell started again too.
         const how = { started: true, machine: "heron", held: "h-7" };
@@ -247,6 +285,36 @@ QtObject {
                 on: "cloud" }), Object.assign({}, unanswered[1], { on: "heron" })]
                 .map(one => StartsLeft.sideSaid(one, said)),
             ["not started", "never came up \u00b7 buoys \u00b7 cloud", "unanswered \u00b7 heron"]);
+
+        // Two folders of one name are told apart at the side.
+        const buoys = "/home/joel/src/buoys";
+        const others = [buoys, "/home/joel/work/buoys/", "/home/joel/src/nets", "//sea/buoys"];
+        Expect.same("a folder is said by its last part while no other ends on it, and one "
+            + "that is the same folder is no other",
+            [StartsLeft.folderSaid(buoys, []), StartsLeft.folderSaid(`${buoys}/`, [buoys,
+                "/home/joel/src/nets"]), StartsLeft.folderSaid("", [buoys])],
+            ["buoys", "buoys", ""]);
+        Expect.same("with others of its last part, it's said by as many parts as tell it "
+            + "from each, and a zone by its name is told from a folder alike",
+            [buoys, "/home/joel/work/buoys", "//sea/buoys"]
+                .map(folder => StartsLeft.folderSaid(folder, others)),
+            ["src/buoys", "work/buoys", "sea/buoys"]);
+        Expect.same("one another ends on all of is said whole",
+            [StartsLeft.folderSaid("/src/buoys", ["/home/joel/src/buoys"]),
+                StartsLeft.folderSaid("src/buoys", ["/home/joel/src/buoys"])],
+            ["/src/buoys", "src/buoys"]);
+        Expect.same("told apart only far up, it's cut to the part that tells it and its "
+            + "last, and one short enough is said with every part between",
+            [StartsLeft.folderSaid("/trees/harbour-master/checkouts/main/buoys",
+                ["/trees/harbour-pilot/checkouts/main/buoys"]),
+                StartsLeft.folderSaid("/a/x/main/buoys", ["/a/y/main/buoys"])],
+            ["harbour-master/\u2026/buoys", "x/main/buoys"]);
+        Expect.same("the folders one could be taken for are those of the starts kept",
+            StartsLeft.folders([leftBar, given, Object.assign({}, refused[1],
+                { folder: buoys })]), ["", buoys]);
+        Expect.same("and the row's side says it so, between its end and its place",
+            StartsLeft.sideSaid(Object.assign({}, lost[1], { folder: buoys, on: "cloud" }),
+                said, others), "never came up \u00b7 src/buoys \u00b7 cloud");
         Expect.same("and Return on its row is named for what it does",
             things.find(one => one.id === "verb:agents:start-new-work:again")?.name,
             "Start Again");

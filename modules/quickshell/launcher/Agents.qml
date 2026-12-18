@@ -2850,6 +2850,8 @@ Provider {
             rowsKind.ask({ ask: "sprout-kept", starts: telling },
                 answer => sproutsChecked(tell, answer));
         }
+        // One the file keeps that neither this shell nor the daemon will end is ended.
+        startsLeft.unheard();
         // The start still asked, whose answer went with the daemon, ends as it kept it: last,
         // since sprouted looks at the kept starts again, and those being checked are marked.
         const answered = stood.answered.find(one => one.token === sproutToken);
@@ -3141,6 +3143,11 @@ Provider {
     // node's places, a big repository's zones among them.
     function startWheres() {
         return Wheres.wheres(source("quests")?.folders() ?? [], startPlaces);
+    }
+    // What each of those names as its folder, which a start's own could be taken for
+    // where a row says it short (StartsLeft.folderSaid).
+    function startFolders() {
+        return startWheres().map(one => one.start);
     }
     // Tells Joel how starts ended: in the foot while the card is up, and
     // as a notice while it's shut or if it shuts soon after the foot said

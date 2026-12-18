@@ -545,6 +545,7 @@
     "Kept.js"
     "launcher/ForYouKeys.js"
     "launcher/Openings.js"
+    "launcher/Sprouting.js"
     "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];

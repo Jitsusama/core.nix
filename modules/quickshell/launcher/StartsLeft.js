@@ -24,12 +24,15 @@
 // His words are kept only here, in the shell's own folder on the machine he
 // typed them on, and only until the start stands or he clears it: a row
 // that says what failed, and starts it again, has to say them. One whose end
-// no shell hears has no row to clear it by, and goes as UNSHOWN_AT_MOST says.
+// no shell hears is asked of the daemon and, kept there no more, ended as
+// unanswered (unheard), so it has a row to clear it by; with no daemon to
+// ask it has none, and goes as UNSHOWN_AT_MOST says.
 //
-// A switch hands the shell over to a new one loaded beside it, for up to
-// HANDS_OVER_MS, and both hold this file: each follows what the other wrote
-// (StartsLeft.qml's followed), and the new one leaves the starts coming up
-// to the old one until that time is out (watchesIn), so none is told twice.
+// A switch hands the shell over to a new one loaded beside it, and both
+// hold this file: each follows what the other wrote (StartsLeft.qml's
+// followed), and the new one leaves the starts coming up to the old one
+// until it's released, which is once the old one has ended (watches), so
+// none is told twice however long the handover takes.
 // Kept apart from the QML so Qt's own engine holds it (tests/starts-left.qml).
 .pragma library
 
@@ -38,20 +41,21 @@
 // ever hears would otherwise stay for good.
 const UNSHOWN_AT_MOST = 20;
 
-// How long a shell loaded held may stand beside the one it takes over from
-// (shell-hands-over.sh): ten seconds to load, ten to keep home, a minute for
-// his launcher to shut and a second for a chord unread, and room.
-const HANDS_OVER_MS = 90_000;
-
-// The slashes a folder's path ends on, which its last part is read without.
+// The slashes a folder's path ends on, which its parts are read without.
 const ENDS_ON_SLASHES = /\/+$/u;
 
-// How long a shell waits from its start to watch the starts kept coming up,
-// `beside` what it was started held by (QS_HELD), none for one started
-// alone: held, the shell it takes over from still watches them, and would
-// tell each as this one did.
-function watchesIn(beside) {
-    return String(beside ?? "") === "" ? 0 : HANDS_OVER_MS;
+// The most letters a folder is said by at a row's side with every part
+// that tells it apart; longer, only the first and last of them are said.
+const FOLDER_AT_MOST = 32;
+
+// Whether a shell watches the starts kept coming up, and ends those nobody
+// will: one started alone does; one started held `beside` the shell it takes
+// over from (QS_HELD names a file) only once it `serves` the launcher's
+// socket, which a held shell does as it's released, after the old one has
+// ended (shell-hands-over.sh). Timed instead, a handover that outlasted the
+// time had two shells watching, and each told a start as it stood.
+function watches(beside, serves) {
+    return String(beside ?? "") === "" || serves === true;
 }
 
 // An address as two are compared, since a session answers to its own in
@@ -252,14 +256,71 @@ function sideWord(one) {
     return Object.keys(words).includes(one?.how) ? words[one.how] : "unstartedRefused";
 }
 
+// A folder's parts, read without the slashes it ends on.
+function partsOf(folder) {
+    return String(folder ?? "").replace(ENDS_ON_SLASHES, "").split("/");
+}
+
+// `folder` as a row's side says it: by its last part, and by as many of the
+// parts before it as tell it from each of `others`, the folders it could be
+// taken for, that ends on the same: two checkouts of one name read alike by
+// their last parts, and Start Again starts in one of them. Whole where
+// another ends on all of it. Past FOLDER_AT_MOST letters it's cut to the
+// part that tells it apart and its last, about an ellipsis.
+function folderSaid(folder, others) {
+    const parts = partsOf(folder);
+    const ending = (of, many) => of.slice(-many).join("/");
+    const rivals = others.map(partsOf).filter(each => each.join("/") !== parts.join("/"));
+    const alike = many => rivals.some(each => ending(each, many) === ending(parts, many));
+    const count = parts.map((_part, at) => at + 1).find(each => !alike(each)) ?? parts.length;
+    const told = parts.slice(-count);
+    return told.join("/").length > FOLDER_AT_MOST && told.length > 2
+        ? `${told[0]}/\u2026/${told[told.length - 1]}` : told.join("/");
+}
+
 // What a start that failed says at its row's side: which end it came to, in
 // `said`, Start New Work's words, then where Start Again starts it, since
-// his Return there asks for the folder and the place kept: the folder by
-// its last part, and the machine, or the cloud, where it isn't here.
-function sideSaid(one, said) {
-    const folder = String(one?.folder ?? "").replace(ENDS_ON_SLASHES, "").split("/").pop();
-    return [String(said?.[sideWord(one)] ?? ""), folder, String(one?.on ?? "")]
-        .filter(part => part !== "").join(" \u00b7 ");
+// his Return there asks for the folder and the place kept: the folder, told
+// from `others` (folderSaid), and the machine, or the cloud, where it isn't
+// here.
+function sideSaid(one, said, others) {
+    return [String(said?.[sideWord(one)] ?? ""), folderSaid(one?.folder, others ?? []),
+        String(one?.on ?? "")].filter(part => part !== "").join(" \u00b7 ");
+}
+
+// The folders the starts `kept` holds were asked for, which one's folder
+// could be taken for at a row's side.
+function folders(kept) {
+    return kept.filter(begun).map(one => one.folder);
+}
+
+// The starts `kept` holds that no shell hears the end of: with no end and
+// no hold to watch, none of `known`, the tokens this shell asked or was
+// served, and asked `patience` before `now`, by when the shell that asked,
+// if it's still up, has ended it here itself. Their asker went before any
+// answer came, so only the daemon may still end one: `ask` is those to ask
+// it of, and `next` how long until the soonest of the rest is, or null.
+function unheard(kept, known, now, patience) {
+    const quiet = kept.filter(one => begun(one) && !failed(one)
+        && typeof one.held !== "string" && !known.includes(one.token));
+    const waits = quiet.map(one => one.asked + patience - now);
+    const yet = waits.filter(wait => wait > 0);
+    return { ask: quiet.filter((_one, at) => waits[at] <= 0),
+        next: yet.length > 0 ? Math.min(...yet) : null };
+}
+
+// Those of `put`, the starts unheard put to the daemon, to end as unanswered
+// by its `answer` to sprout-kept, which names the tokens it still keeps:
+// each it keeps no more, so no record of it is to come, that is still
+// unheard in `kept` as it stands now. None with no answer, or a refusal.
+function unkept(put, answer, kept, known) {
+    const still = answer?.kept;
+    if (!Array.isArray(still)) {
+        return [];
+    }
+    const yet = unheard(kept, known, Infinity, 0).ask;
+    return put.filter(one => !still.includes(one.token)
+        && yet.some(each => each.asked === one.asked));
 }
 
 // Whether Start Again forgets the start `one` as made before it asks, so his
