@@ -58,15 +58,37 @@ static EARLY: AtomicI32 = AtomicI32::new(0);
 /// The first stop passed on to the program, and nothing until one is.
 static PASSED: AtomicI32 = AtomicI32::new(0);
 
+/// A stop the program couldn't be sent, and nothing until one can't.
+static UNSENT: AtomicI32 = AtomicI32::new(0);
+
+/// Sends `signal` to `process`, a child of this one not yet reaped, and
+/// answers whether it went: to a program that runs as another account
+/// none does. It only calls `kill`, safe where a signal lands.
+fn sent(process: i32, signal: libc::c_int) -> bool {
+    // No test can start a program of another account, so a case says
+    // here that none goes, and reads what follows.
+    #[cfg(test)]
+    if tests::NONE_GOES.load(Ordering::SeqCst) {
+        return false;
+    }
+    // SAFETY: kill reads nothing of this process but its arguments.
+    unsafe { libc::kill(process, signal) == 0 }
+}
+
 /// Passes a stop sent to this process on to the program, or keeps it for
 /// one not started yet. It only reads and stores atomics and calls
-/// `kill`, each safe where a signal lands.
+/// `kill`, each safe where a signal lands. A stop the program couldn't
+/// be sent is kept apart: counted as passed on, what the program ended
+/// with was read as its word on a stop it never heard.
 extern "C" fn pass_on(signal: libc::c_int) {
     let waited = WAITED.load(Ordering::SeqCst);
     if waited > 0 {
-        // SAFETY: kill reads nothing of this process but its arguments.
-        unsafe { libc::kill(waited, signal) };
-        let _ = PASSED.compare_exchange(0, signal, Ordering::SeqCst, Ordering::SeqCst);
+        let kept = if sent(waited, signal) {
+            &PASSED
+        } else {
+            &UNSENT
+        };
+        let _ = kept.compare_exchange(0, signal, Ordering::SeqCst, Ordering::SeqCst);
     } else {
         EARLY.store(signal, Ordering::SeqCst);
     }
@@ -82,17 +104,22 @@ pub enum Ended {
     /// on what it ran.
     Stopped(ExitStatus),
     /// Its time passed and it was told to stop. It `heeded` that only
-    /// where it then ended by itself, with a code: one the stop simply
-    /// ended, or that was ended [`GRACE`] later, stopped nothing it had
-    /// started.
-    Outlasted { heeded: bool },
+    /// where it then ended by itself, with the code held here, which is
+    /// its word on the stop: one the stop simply ended, or that was
+    /// ended [`GRACE`] later, stopped nothing it had started.
+    Outlasted { heeded: Option<i32> },
     /// A stop was passed on to it, it hadn't ended [`GRACE`] later, and
     /// it was ended, having stopped nothing itself.
     Deaf,
-    /// It was told to stop, hadn't ended [`GRACE`] later, and couldn't
-    /// be ended either, as a program that runs as another account can't:
-    /// it goes on, no longer waited for.
+    /// It couldn't be told to stop, by its time or by a stop sent to
+    /// this process, or couldn't be ended [`GRACE`] after it was, as a
+    /// program that runs as another account can't: it goes on, no
+    /// longer waited for.
     Held,
+    /// It started, and how it ended couldn't be read. It is kept apart
+    /// from a program that couldn't start: read as that one, a run that
+    /// happened was said as one that never did.
+    Unread(io::Error),
 }
 
 /// How the wait for a program came to its end.
@@ -112,7 +139,8 @@ enum Wait {
 
 /// `command` started and waited for with no time named, each stop sent
 /// to this process passed on to it meanwhile. It is never ended from
-/// here, so it ends [`Ended::As`] itself or [`Ended::Stopped`].
+/// here, so it ends [`Ended::As`] itself or [`Ended::Stopped`], or is
+/// [`Ended::Held`] where a stop couldn't be passed on.
 ///
 /// A stop that can't be heard, as a kill is, still ends this process
 /// alone and leaves the program running.
@@ -134,15 +162,17 @@ pub fn within(command: &mut Command, longest: Duration) -> io::Result<Ended> {
 
 /// `command` started and waited for by a caller that holds [`ONE`]:
 /// `longest` at the most where one is given, and ended `grace` after it
-/// was told to stop where one is given.
+/// was told to stop where one is given. The one error is of a program
+/// that couldn't start.
 fn alone(
     command: &mut Command,
     longest: Option<Duration>,
     grace: Option<Duration>,
 ) -> io::Result<Ended> {
     PASSED.store(0, Ordering::SeqCst);
+    UNSENT.store(0, Ordering::SeqCst);
     let stood = heard();
-    let ended = command.spawn().and_then(|mut child| {
+    let ended = command.spawn().map(|mut child| {
         let process = i32::try_from(child.id()).unwrap_or(0);
         WAITED.store(process, Ordering::SeqCst);
         let early = EARLY.swap(0, Ordering::SeqCst);
@@ -156,25 +186,28 @@ fn alone(
             // but its own.
             let status = child.wait();
             WAITED.store(0, Ordering::SeqCst);
-            return status.map(ended_by_itself);
+            return status.map_or_else(Ended::Unread, ended_by_itself);
         }
         // Ended and not yet reaped, or never to be ended, its number is
         // still its own: from here no stop goes to it, whoever is given
         // the number next.
         WAITED.store(0, Ordering::SeqCst);
         if matches!(wait, Wait::Held) {
-            return Ok(Ended::Held);
+            return Ended::Held;
         }
-        let status = child.wait()?;
-        Ok(match wait {
+        let status = match child.wait() {
+            Ok(status) => status,
+            Err(error) => return Ended::Unread(error),
+        };
+        match wait {
             Wait::Over | Wait::Unwatched => ended_by_itself(status),
             // A program the stop itself ended did nothing about it.
             Wait::Outlasted { ended } => Ended::Outlasted {
-                heeded: ended && status.code().is_some(),
+                heeded: status.code().filter(|_| ended),
             },
             Wait::Deaf => Ended::Deaf,
             Wait::Held => Ended::Held,
-        })
+        }
     });
     unheard(&stood);
     // A stop that came once the program had ended is nobody's to pass
@@ -273,19 +306,23 @@ fn watched(process: i32, longest: Option<Duration>, grace: Option<Duration>) -> 
             };
         }
         match (stopped, grace) {
+            // Never told, it has nothing to heed, and whoever sent the
+            // stop is owed an end: waited for all the same, this
+            // process could be stopped by nothing but a kill.
+            (None, _) if UNSENT.load(Ordering::SeqCst) != 0 => return Wait::Held,
             (None, _) if PASSED.load(Ordering::SeqCst) != 0 => {
                 stopped = Some((Instant::now(), false));
             }
             (None, _) if longest.is_some_and(|longest| began.elapsed() >= longest) => {
-                // SAFETY: kill reads nothing of this process but its
-                // arguments, and the process is this one's child, not
-                // yet reaped.
-                unsafe { libc::kill(process, libc::SIGTERM) };
+                if !sent(process, libc::SIGTERM) {
+                    // Waited for its grace untold, one that then ended
+                    // by itself was said as having put its run down.
+                    return Wait::Held;
+                }
                 stopped = Some((Instant::now(), true));
             }
             (Some((at, outlasted)), Some(grace)) if at.elapsed() >= grace => {
-                // SAFETY: as above.
-                if unsafe { libc::kill(process, libc::SIGKILL) } != 0 {
+                if !sent(process, libc::SIGKILL) {
                     // Not this account's to end: waited for all the
                     // same, it would hold this process as a deaf one
                     // does.
@@ -326,8 +363,12 @@ fn over(process: i32) {
             // Asked only of a child that ended. A kernel that answers
             // for one that was merely stopped would have this wait
             // read it as over, and its stops go nowhere from then on,
-            // so any other answer is asked again.
-            if [libc::CLD_EXITED, libc::CLD_KILLED, libc::CLD_DUMPED].contains(&ended.si_code) {
+            // so such an answer is asked again. Any other is an end:
+            // asked again unless it named one, a kernel that leaves
+            // the code unsaid for a child that exited held this wait
+            // for ever, with nothing said.
+            if ![libc::CLD_STOPPED, libc::CLD_TRAPPED, libc::CLD_CONTINUED].contains(&ended.si_code)
+            {
                 return;
             }
             std::thread::sleep(LOOK);
@@ -347,7 +388,7 @@ impl Ended {
     pub const fn status(&self) -> Option<ExitStatus> {
         match self {
             Self::As(status) | Self::Stopped(status) => Some(*status),
-            Self::Outlasted { .. } | Self::Deaf | Self::Held => None,
+            Self::Outlasted { .. } | Self::Deaf | Self::Held | Self::Unread(_) => None,
         }
     }
 }
@@ -355,7 +396,12 @@ impl Ended {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::process::CommandExt;
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+    use std::sync::atomic::AtomicBool;
+
+    /// Whether no signal goes to a program, as none does to one that
+    /// runs as another account. Set only under [`ONE`].
+    pub(super) static NONE_GOES: AtomicBool = AtomicBool::new(false);
 
     /// Held by each case here while it waits for a program: the
     /// lender's cases stop this very process to see a stop heard, and a
@@ -389,14 +435,19 @@ mod tests {
         deaf_to_a_stop("exec sleep 60")
     }
 
-    /// `command` waited for alone, `grace` given it, with a stop that
-    /// came as its handler would have kept it: before the program had
-    /// started, to be passed on the moment it has. The lock is held
+    /// `command` waited for alone, `grace` given it, with a termination
+    /// that came as its handler would have kept it: before the program
+    /// had started, to be passed on the moment it has.
+    fn stopped_at_once(command: &mut Command, grace: Option<Duration>) -> Ended {
+        stopped_by(libc::SIGTERM, command, grace)
+    }
+
+    /// As [`stopped_at_once`], the stop being `stop`. The lock is held
     /// from the stop to the wait's end, so the stop goes to no other
     /// case's program.
-    fn stopped_at_once(command: &mut Command, grace: Option<Duration>) -> Ended {
+    fn stopped_by(stop: libc::c_int, command: &mut Command, grace: Option<Duration>) -> Ended {
         let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
-        pass_on(libc::SIGTERM);
+        pass_on(stop);
         alone(command, None, grace).expect("the program starts")
     }
 
@@ -438,15 +489,25 @@ mod tests {
     #[test]
     fn a_program_its_times_stop_simply_ends_isnt_read_as_heeding_it() {
         let _unstopped = unstopped();
+        // Timed from under the lock: read before it, the time held what
+        // this case stood behind the others for, and a busy host failed
+        // it with the wait itself right.
+        let one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         let began = Instant::now();
-        let ended = within(Command::new("sleep").arg("60"), Duration::from_millis(300))
-            .expect("sleep starts");
+        let ended = alone(
+            Command::new("sleep").arg("60"),
+            Some(Duration::from_millis(300)),
+            Some(GRACE),
+        )
+        .expect("sleep starts");
+        let took = began.elapsed();
+        drop(one);
         assert!(
-            matches!(ended, Ended::Outlasted { heeded: false }),
+            matches!(ended, Ended::Outlasted { heeded: None }),
             "a sleep the stop ended was read as {ended:?}"
         );
         assert!(
-            began.elapsed() < GRACE,
+            took < GRACE,
             "a program the stop ended was waited for past the grace of one deaf to it"
         );
     }
@@ -458,12 +519,12 @@ mod tests {
         // trap: told before it, the stop ends it and it heeds nothing.
         let longest = test_pace::allowance(Duration::from_secs(1), test_pace::busyness());
         let ended = within(
-            Command::new("sh").args(["-c", "trap 'kill $!; exit 0' TERM; sleep 60 & wait"]),
+            Command::new("sh").args(["-c", "trap 'kill $!; exit 7' TERM; sleep 60 & wait"]),
             longest,
         )
         .expect("the shell starts");
         assert!(
-            matches!(ended, Ended::Outlasted { heeded: true }),
+            matches!(ended, Ended::Outlasted { heeded: Some(7) }),
             "a shell that ended by itself when told to stop was read as {ended:?}"
         );
     }
@@ -480,7 +541,7 @@ mod tests {
             alone(&mut deaf(), Some(SHORT), Some(SHORT)).expect("sleep starts")
         };
         assert!(
-            matches!(ended, Ended::Outlasted { heeded: false }),
+            matches!(ended, Ended::Outlasted { heeded: None }),
             "a program ended for not heeding its stop was read as {ended:?}"
         );
         assert!(
@@ -504,11 +565,38 @@ mod tests {
         );
     }
 
-    // cargo typed for here is waited for with no time named, and was
-    // never ended from here: given the grace of a handed run, a build
-    // that takes its time over a stop would be ended mid-write.
+    // A stop that never went was counted as passed on, and the time's
+    // as told: a program that then ended by itself was said as having
+    // put its run down, of a stop it never heard.
     #[test]
-    fn a_program_waited_for_with_no_time_is_never_ended_from_here() {
+    fn a_program_that_cant_be_told_to_stop_is_no_longer_waited_for() {
+        let _unstopped = unstopped();
+        let one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut ends_done = Command::new("sh");
+        ends_done.args(["-c", "sleep 1; exit 0"]);
+        NONE_GOES.store(true, Ordering::SeqCst);
+        pass_on(libc::SIGTERM);
+        let stopped = alone(&mut ends_done, None, Some(GRACE));
+        let outlasted = alone(&mut ends_done, Some(SHORT), Some(GRACE));
+        NONE_GOES.store(false, Ordering::SeqCst);
+        drop(one);
+        assert!(
+            matches!(stopped, Ok(Ended::Held)),
+            "a program a stop couldn't be passed on to was read as {stopped:?}"
+        );
+        assert!(
+            matches!(outlasted, Ok(Ended::Held)),
+            "a program its time's stop couldn't be sent to was read as {outlasted:?}"
+        );
+    }
+
+    // With no grace given, as cargo typed for here is waited for, a
+    // program that takes its time over a stop ends as it does, and what
+    // it ends with is read as its word on the stop. That `waited` gives
+    // none is its one line: a case that held it would wait out a
+    // program deaf for longer than the ten seconds of a handed run.
+    #[test]
+    fn a_program_stopped_with_no_grace_given_ends_as_it_does() {
         let _unstopped = unstopped();
         let ended = stopped_at_once(&mut deaf_to_a_stop("sleep 1; exit 5"), None);
         assert!(
@@ -517,14 +605,30 @@ mod tests {
         );
     }
 
+    // Each stop goes on as the signal it was. Only the termination was
+    // ever sent, so a hangup or an interrupt passed on as one, or not at
+    // all, failed nothing, and an interrupt is the stop a person sends.
     #[test]
     fn a_program_that_heeds_a_stop_passed_on_ends_as_it_did() {
         let _unstopped = unstopped();
-        let ended = stopped_at_once(Command::new("sleep").arg("60"), Some(GRACE));
-        assert!(
-            matches!(&ended, Ended::Stopped(status) if status.code().is_none()),
-            "a sleep the stop ended was read as {ended:?}"
-        );
+        for stop in STOPS {
+            let mut sleep = Command::new("sleep");
+            sleep.arg("60");
+            // SAFETY: signal is safe between fork and exec. A run of
+            // tests begun to ignore a stop would hand that on to the
+            // program, which the stop then couldn't end.
+            unsafe {
+                sleep.pre_exec(move || {
+                    libc::signal(stop, libc::SIG_DFL);
+                    Ok(())
+                });
+            }
+            let ended = stopped_by(stop, &mut sleep, Some(GRACE));
+            assert!(
+                matches!(&ended, Ended::Stopped(status) if status.signal() == Some(stop)),
+                "a sleep sent signal {stop} was read as {ended:?}"
+            );
+        }
     }
 
     // Each stop is given a handler of the test's own first, under the
@@ -544,6 +648,8 @@ mod tests {
         unsafe { libc::signal(libc::SIGHUP, libc::SIG_IGN) };
         let ignoring = heard();
         let ignored = does(libc::SIGHUP);
+        // The other two are passed on while they are heard.
+        let passing = [libc::SIGINT, libc::SIGTERM].map(does);
         unheard(&ignoring);
         let still = does(libc::SIGHUP);
         for (stop, stood) in STOPS.into_iter().zip(stood) {
@@ -558,6 +664,10 @@ mod tests {
             (ignored, still),
             (libc::SIG_IGN, libc::SIG_IGN),
             "a stop this process ignored was caught while a program was waited for, or after"
+        );
+        assert_eq!(
+            passing, [pass_on as *const () as libc::sighandler_t; 2],
+            "an interrupt or a termination wasn't passed on while a program was waited for"
         );
     }
 

@@ -617,7 +617,14 @@ in
                 said as one that may still be going, as it is where the stop
                 itself ends the program. What it ends with once a stop was
                 passed on is said as its word on the stop, not the words' own
-                end. A caller that stops the whole group, as a terminal's
+                end: 0 only where the words had ended done before the stop
+                reached it, and never for a run it put down part way. Only the
+                program is ended, so it must wait for what it starts in a way a
+                stop can interrupt, as a shell's `child & wait` does: what it
+                leaves behind keeps the caller's streams open for as long as it
+                goes on. A program no stop can be sent, as one that runs as
+                another account, is no longer waited for once one is tried, and
+                said so. A caller that stops the whole group, as a terminal's
                 interrupt and pi's fence do, tells the program itself too: it
                 may hear one stop twice and must read the repeat as the same
                 stop, and such a caller may end both before the ten seconds

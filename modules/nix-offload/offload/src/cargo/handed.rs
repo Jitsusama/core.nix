@@ -343,9 +343,11 @@ pub fn named(origin: &str) -> Option<String> {
     };
     let user = user.split_once(':').map_or(user, |(user, _)| user);
     // A scheme reads the same in any case, so a token under `HTTPS` is
-    // a token still.
+    // a token still; and it is the last of its parts that fetches, a
+    // helper's name standing before it, as in `helper::https://`.
+    let fetches = scheme.rsplit("::").next().unwrap_or(scheme);
     Some(
-        if scheme.to_ascii_lowercase().starts_with("http") || user.is_empty() {
+        if fetches.to_ascii_lowercase().starts_with("http") || user.is_empty() {
             format!("{scheme}://{host}{path}")
         } else {
             format!("{scheme}://{user}@{host}{path}")
@@ -526,6 +528,15 @@ fn through(
         Err(error) => {
             return Err(away.refuses(run, &format!("{program} couldn't start: {error}"), None));
         }
+        // It started, so the run may have too: said as one that
+        // couldn't start, it read as a run that never was.
+        Ok(Ended::Unread(error)) => {
+            return Err(Failure::new(
+                Exit::Unavailable,
+                format!("{run} was handed to {program}, and how that ended couldn't be read"),
+            )
+            .because(format!("{error}, so {STILL_GOING}")));
+        }
         Ok(Ended::Outlasted { heeded }) => {
             return Err(Failure::new(
                 Exit::Unavailable,
@@ -534,10 +545,14 @@ fn through(
                     spell(longest)
                 ),
             )
-            .because(if heeded {
-                format!("{program} was told to stop, and the run it started is its to stop too")
-            } else {
-                format!("{program} didn't heed the stop and was ended, so {STILL_GOING}")
+            // What it ended with is its word on the stop, and the one
+            // thing here that says whether the run was put down.
+            .because(match heeded {
+                Some(code) => format!(
+                    "{program} was told to stop, and ended {code}; the run it started is its \
+                     to stop too"
+                ),
+                None => format!("{program} didn't heed the stop and was ended, so {STILL_GOING}"),
             }));
         }
         // A program ended here stopped nothing: said as stopped, the
@@ -556,14 +571,10 @@ fn through(
         Ok(Ended::Held) => {
             return Err(Failure::new(
                 Exit::Unavailable,
-                format!(
-                    "{run} was handed to {program}, which hadn't ended {} after it was told \
-                     to stop",
-                    spell(waited::GRACE)
-                ),
+                format!("{run} was handed to {program}, which couldn't be stopped from here"),
             )
             .because(format!(
-                "{program} couldn't be ended from here and goes on, so {STILL_GOING}"
+                "{program} goes on, no longer waited for, so {STILL_GOING}"
             )));
         }
         // What a program ends with once it is stopped is its word on
@@ -571,7 +582,16 @@ fn through(
         // as a test that failed.
         Ok(Ended::Stopped(status)) => {
             return match status.code() {
-                Some(0) => Ok(()),
+                // Said too, though it ends done: silent, a run put down
+                // part way by a program that answers a stop with 0 read
+                // as one that passed.
+                Some(0) => {
+                    eprintln!(
+                        "nix-offload: {run} was stopped here, and {program}, told so, ended 0, \
+                         its word that the run had ended done before the stop reached it"
+                    );
+                    Ok(())
+                }
                 Some(code) => Err(Failure::passed(
                     u8::try_from(code).unwrap_or(1),
                     format!("{run} was stopped here, and {program}, told so, ended {code}"),
