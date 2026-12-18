@@ -219,10 +219,29 @@ pub const HANDED_LONGEST: Duration = Duration::from_mins(90);
 /// How long the machine's program is waited for, from the environment
 /// or [`HANDED_LONGEST`].
 fn handed_longest() -> Duration {
-    std::env::var("NIX_OFFLOAD_HANDED_LONGEST")
-        .ok()
-        .and_then(|seconds| seconds.parse().ok())
-        .map_or(HANDED_LONGEST, Duration::from_secs)
+    let named = std::env::var("NIX_OFFLOAD_HANDED_LONGEST").ok();
+    let (longest, read) = longest_of(named.as_deref());
+    if !read {
+        eprintln!(
+            "nix-offload: NIX_OFFLOAD_HANDED_LONGEST={} is no count of seconds, so the \
+             program is waited for {} as ever",
+            named.unwrap_or_default(),
+            spell(longest)
+        );
+    }
+    longest
+}
+
+/// How long the program is waited for where `named` is what the
+/// environment says, and whether that could be read: whole seconds,
+/// one at the least. Unsaid, a mistyped bound read as ninety minutes
+/// with nobody the wiser, and a zero stopped the program as it started.
+fn longest_of(named: Option<&str>) -> (Duration, bool) {
+    match named.map(str::parse::<u64>) {
+        None => (HANDED_LONGEST, true),
+        Some(Ok(seconds)) if seconds > 0 => (Duration::from_secs(seconds), true),
+        Some(_) => (HANDED_LONGEST, false),
+    }
 }
 
 /// Where a run that compiles goes.
@@ -502,7 +521,7 @@ fn through(
         Err(error) => {
             return Err(away.refuses(run, &format!("{program} couldn't start: {error}"), None));
         }
-        Ok(Ended::Outlasted) => {
+        Ok(Ended::Outlasted { heeded }) => {
             return Err(Failure::new(
                 Exit::Unavailable,
                 format!(
@@ -510,37 +529,68 @@ fn through(
                     spell(longest)
                 ),
             )
-            .because(format!(
-                "{program} was told to stop, and the run it started is its to stop too"
-            )));
+            .because(if heeded {
+                format!("{program} was told to stop, and the run it started is its to stop too")
+            } else {
+                format!("{program} didn't heed the stop and was ended, so {STILL_GOING}")
+            }));
+        }
+        // A program ended here stopped nothing: said as stopped, the
+        // one end where the run surely goes on read as the one where
+        // it was put down.
+        Ok(Ended::Deaf) => {
+            return Err(Failure::new(
+                Exit::Unavailable,
+                format!(
+                    "{run} was stopped here, and {program} hadn't ended {} after it was told",
+                    spell(waited::GRACE)
+                ),
+            )
+            .because(format!("{program} was ended, so {STILL_GOING}")));
         }
         Ok(Ended::As(status)) => status.code(),
     };
+    let Some(code) = code else {
+        // The program died of a signal, a stop passed on among them,
+        // and said nothing of the run: a silent 1 read as cargo's own.
+        return Err(Failure::new(
+            Exit::Unavailable,
+            format!(
+                "{run} was handed over by {program}, which a signal ended before the run's \
+                 end came home"
+            ),
+        )
+        .because(STILL_GOING));
+    };
     match code {
-        Some(code) if code == i32::from(NOT_TAKEN) => Err(away.refuses(
+        code if code == i32::from(NOT_TAKEN) => Err(away.refuses(
             run,
             &format!("{program} found no machine to run it"),
             Some("ask again once one has room"),
         )),
-        Some(REFUSES) => Err(away.refuses(
+        REFUSES => Err(away.refuses(
             run,
             &format!("{program} won't take it as it was asked, as it said above"),
             None,
         )),
-        Some(UNHEARD) => Err(Failure::new(
+        UNHEARD => Err(Failure::new(
             Exit::Unavailable,
             format!("{run} was handed over by {program}, and its end never came home"),
         )
         .because(format!(
             "it may still be running where it went, as {program} said above"
         ))),
-        code => ended_as(code, run, "where it was handed"),
+        code => ended_as(Some(code), run, "where it was handed"),
     }
 }
+
+/// What is said of a run whose program ended without stopping it.
+const STILL_GOING: &str = "the run it started may still be going where it went";
 
 /// How long `time` is, in whole minutes where it is some, else seconds.
 fn spell(time: Duration) -> String {
     match time.as_secs() {
+        60 => "1 minute".to_owned(),
         seconds if seconds >= 60 && seconds % 60 == 0 => format!("{} minutes", seconds / 60),
         seconds => format!("{seconds} s"),
     }

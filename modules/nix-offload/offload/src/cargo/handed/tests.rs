@@ -419,3 +419,69 @@ fn a_tree_says_its_commit_its_origin_and_whether_its_remote_holds_it() {
         "a folder in no git tree was read as a tree with changes"
     );
 }
+
+/// How a run handed to `hand-over` is said to have ended, waited for a
+/// minute at the most: the failure's code, what failed and why.
+fn said_of(ended: Ended) -> (u8, String, String) {
+    let away = Away {
+        through: None,
+        says: None,
+    };
+    let failed = through(
+        Ok(ended),
+        "cargo test",
+        "hand-over",
+        Duration::from_mins(1),
+        &away,
+    )
+    .expect_err("a run that never came home is a failure");
+    (
+        failed.code(),
+        failed.what.clone(),
+        failed.why.unwrap_or_default(),
+    )
+}
+
+// A program ended here for not heeding its stop was said as one that
+// had stopped its run, the one end where the run surely goes on.
+#[test]
+fn a_program_ended_for_not_heeding_its_stop_is_said_as_a_run_still_going() {
+    let (code, what, why) = said_of(Ended::Outlasted { heeded: false });
+    assert_eq!(code, 69, "{what}");
+    assert_eq!(
+        (what.as_str(), why.as_str()),
+        (
+            "cargo test was handed to hand-over, which hadn't ended after 1 minute",
+            "hand-over didn't heed the stop and was ended, so the run it started may still be \
+             going where it went"
+        )
+    );
+    let (code, what, why) = said_of(Ended::Deaf);
+    assert_eq!(code, 69, "{what}");
+    assert_eq!(
+        (what.as_str(), why.as_str()),
+        (
+            "cargo test was stopped here, and hand-over hadn't ended 10 s after it was told",
+            "hand-over was ended, so the run it started may still be going where it went"
+        )
+    );
+    let (code, _, why) = said_of(Ended::Outlasted { heeded: true });
+    assert_eq!(code, 69);
+    assert_eq!(
+        why, "hand-over was told to stop, and the run it started is its to stop too",
+        "a program that heeded its stop was said as one that hadn't"
+    );
+}
+
+#[test]
+fn only_whole_seconds_of_one_or_more_change_how_long_the_program_is_waited_for() {
+    assert_eq!(longest_of(None), (HANDED_LONGEST, true));
+    assert_eq!(longest_of(Some("45")), (Duration::from_secs(45), true));
+    for unread in ["", "0", "-1", "1.5", "ninety", "90m"] {
+        assert_eq!(
+            longest_of(Some(unread)),
+            (HANDED_LONGEST, false),
+            "{unread:?} was read as a count of seconds"
+        );
+    }
+}

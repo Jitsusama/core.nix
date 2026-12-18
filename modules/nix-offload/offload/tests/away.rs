@@ -352,7 +352,6 @@ fn a_pushed_commit_is_handed_to_the_machines_program_and_ends_as_it_did() {
         "the program wasn't given the origin, the commit, the folder and the words"
     );
     fs::write(machine.at("status"), "0").expect("the program's status");
-    machine.cargo(&["test", "-p", "a", "--offline"], &[]);
     let (_, said) = machine.cargo(&["test", "-p", "a", "--offline"], &[]);
     assert_eq!(
         machine.handed().expect("the program ran")[8..],
@@ -631,11 +630,26 @@ fn a_typed_build_is_counted_only_where_builds_are_sent_away() {
         !exists(&machine.at("state/nix-offload/typed-here.jsonl")),
         "a machine that sends no build away journalled one typed for here"
     );
-    // And a named test, asked with no word more, compiles where it was
-    // asked, as it did before any machine sent its builds away.
+}
+
+// A machine that never said it sends its builds away is no part of
+// this: held to the refusal too, every machine that lends nothing lost
+// its cargo.
+#[test]
+fn a_machine_that_sends_no_build_away_compiles_a_named_test_where_it_is_asked() {
+    let machine = Machine::sending("{}");
+    fs::remove_file(machine.at("config/nix-offload/sends-away")).expect("the file goes");
     let (ran, said) = machine.cargo(&["test", "reads_the_lease"], &[]);
-    assert_eq!(ran.status.code(), Some(0), "{said}");
-    assert_eq!(machine.cargo_ran().as_deref(), Some("test reads_the_lease"));
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "a named test was refused on a machine that sends no build away: {said}"
+    );
+    assert_eq!(
+        machine.cargo_ran().as_deref(),
+        Some("test reads_the_lease"),
+        "cargo wasn't given the words as they were typed: {said}"
+    );
 }
 
 #[test]

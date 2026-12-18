@@ -96,13 +96,22 @@ fn handing_one_that_goes_on() -> Machine {
 #[test]
 fn a_program_that_outlasts_its_time_is_told_to_stop() {
     let machine = handing_one_that_goes_on();
-    let (ran, said) = machine.cargo(&["test"], &[("NIX_OFFLOAD_HANDED_LONGEST", "1")]);
+    // Long enough on a host this busy for the program to reach the line
+    // that hears a stop: told before it, it ends unheard and writes
+    // nothing, though nix-offload did as it should.
+    let longest = test_pace::allowance(Duration::from_secs(2), test_pace::busyness())
+        .as_secs()
+        .max(2);
+    let (ran, said) = machine.cargo(
+        &["test"],
+        &[("NIX_OFFLOAD_HANDED_LONGEST", &longest.to_string())],
+    );
     assert_eq!(ran.status.code(), Some(69), "{said}");
     says(
         &said,
         &[
             "cargo test was handed to",
-            "which hadn't ended after 1 s",
+            &format!("which hadn't ended after {longest} s"),
             "was told to stop, and the run it started is its to stop too",
         ],
     );
@@ -113,9 +122,10 @@ fn a_program_that_outlasts_its_time_is_told_to_stop() {
     assert_eq!(machine.cargo_ran(), None, "cargo ran here");
 }
 
-#[test]
-fn a_stop_sent_here_reaches_the_machines_program() {
-    let machine = handing_one_that_goes_on();
+/// `nix-offload cargo test` started on `machine` and, once its program
+/// says it runs, told to stop: how it ended and what it said. The stop
+/// goes to nix-offload alone.
+fn stopped_once_its_program_runs(machine: &Machine) -> (super::Ran, String) {
     let run = machine.started(&["test"], &[]);
     let since = test_pace::Timed::start();
     while !exists(&machine.at("program-is")) {
@@ -126,15 +136,45 @@ fn a_stop_sent_here_reaches_the_machines_program() {
         );
         std::thread::sleep(Duration::from_millis(5));
     }
-    // The stop goes to nix-offload alone: waited for with no more, the
-    // program went on, and so did the run it had started elsewhere.
     let asked = i32::try_from(run.id()).expect("a process's number");
     // SAFETY: kill reads nothing of this process but its arguments.
     assert_eq!(unsafe { libc::kill(asked, libc::SIGTERM) }, 0, "the stop");
-    let (ran, said) = machine.ended(run);
+    machine.ended(run)
+}
+
+#[test]
+fn a_stop_sent_here_reaches_the_machines_program() {
+    // Waited for with no more, the program went on, and so did the run
+    // it had started elsewhere.
+    let machine = handing_one_that_goes_on();
+    let (ran, said) = stopped_once_its_program_runs(&machine);
     assert_eq!(ran.status.code(), Some(69), "{said}");
     assert!(
         exists(&machine.at("program-stopped")),
         "the program was never told of the stop sent to nix-offload: {said}"
     );
+}
+
+// The 69 above is the stand-in's own. A program the stop ends says
+// nothing of its run, and that was a silent 1, read as cargo's.
+#[test]
+fn a_program_the_stop_ends_is_said_as_a_run_that_may_still_be_going() {
+    let machine = Machine::handing();
+    machine.pushed();
+    fs::write(
+        machine.at("hand-over"),
+        "#!/bin/sh\necho $$ > \"$(dirname \"$0\")/program-is\"\nexec sleep 300\n",
+    )
+    .expect("a program a stop ends");
+    let (ran, said) = stopped_once_its_program_runs(&machine);
+    assert_eq!(ran.status.code(), Some(69), "{said}");
+    says(
+        &said,
+        &[
+            "cargo test was handed over by",
+            "which a signal ended before the run's end came home",
+            "the run it started may still be going where it went",
+        ],
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
 }
