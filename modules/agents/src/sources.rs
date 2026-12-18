@@ -1739,10 +1739,11 @@ pub(crate) mod tests {
         (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
         let said = |at: &str| json!({"session": "a", "at": at});
         let (first, again) = ("2026-12-02T07:00:00.000Z", "2026-12-02T07:00:05.000Z");
+        // As the node says a change: none gone is named, and empty.
         let session = |at: &str, heard: u64| {
             Heard::Sessions(
                 json!({"changed": [{"key": "session:a", "standing": "running",
-                "heard": heard, "at": at, "presence": said(at)}]}),
+                "heard": heard, "at": at, "presence": said(at)}], "gone": []}),
             )
         };
         assert!(
