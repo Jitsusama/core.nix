@@ -1565,6 +1565,7 @@ mod tests {
     mod leaves_by;
     mod lends;
     mod on_no_pipe;
+    mod one_word;
     mod rules_heard;
     mod surfaces;
     mod takes_bulk;

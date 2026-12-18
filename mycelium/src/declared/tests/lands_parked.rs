@@ -1,34 +1,10 @@
 //! A machine declares that its launcher lands a carried session
 //! parked, and a node reads that of the machine it would carry to.
 
-use serde_json::{Value, json};
+use serde_json::json;
 
-use super::super::{Declared, lands_parked};
-
-/// What a machine declares, read as a node reads its file, where it
-/// says `word` under `key` beside the rest, and nothing more where
-/// `word` is none.
-fn read_saying(key: &str, word: Option<&Value>) -> Declared {
-    let mut said = serde_json::Map::new();
-    for (key, rest) in [
-        ("reach", json!(["internet"])),
-        ("outlives", json!([])),
-        ("costs_money", json!(false)),
-        ("taints", json!([])),
-    ] {
-        said.insert(key.to_owned(), rest);
-    }
-    if let Some(word) = word {
-        said.insert(key.to_owned(), word.clone());
-    }
-    serde_json::from_value(Value::Object(said)).expect("what the machine declares reads")
-}
-
-/// What `read` says of itself written out again, as its node says it
-/// to its realm.
-fn said_again(read: &Declared) -> Value {
-    serde_json::to_value(read).expect("what was read says itself")
-}
+use super::super::lands_parked;
+use super::one_word::{read_saying, said_again, unsaid};
 
 // A session at rest lands parked only through a launcher that runs
 // `pi-carry arrive` where its sessions begin and starts no pi, which
@@ -73,15 +49,7 @@ fn a_machine_that_says_no_such_word_or_whose_node_reads_none_lands_no_session_pa
         lands_parked(Some(&declares)),
         "wanted the word read where it is said as true, the one shape that says it"
     );
-    for (what, word) in [
-        ("no word of it", None),
-        ("a null", Some(Value::Null)),
-        ("a false", Some(json!(false))),
-        ("the word true as text", Some(json!("true"))),
-        ("a one", Some(json!(1))),
-        ("a list holding true", Some(json!([true]))),
-        ("a map", Some(json!({"realm": "personal"}))),
-    ] {
+    for (what, word) in unsaid() {
         let read = read_saying("lands_parked", word.as_ref());
         assert!(
             !lands_parked(Some(&read)),

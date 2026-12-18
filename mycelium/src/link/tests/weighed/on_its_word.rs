@@ -153,6 +153,13 @@ async fn a_sessions_own_arrival_is_let_on_the_asking_machines_word_where_none_of
         !given.exists(),
         "which is no word of kestrel's that tern was given it"
     );
+    log_says_tern_let_on_its_word(before);
+}
+
+/// Holds the log, from its line `before` on, to saying that tern
+/// was let, on its own word, to ask the arrival of `s1` that it
+/// says ORCH01 ordered.
+fn log_says_tern_let_on_its_word(before: usize) {
     let let_in = ", ask the arrival of s1 in QEST-20261124-SKIFF1, its session's own, which \
                   it says ORCH01 ordered, on tern's own word, ";
     let said = crate::lines::said();
@@ -356,15 +363,7 @@ async fn an_arrival_that_lands_parked_is_let_as_an_ordered_one_and_refused_where
         word_of(&skiff, "tern", CARRIED).is_file(),
         "and skiff keeps that it holds the hypha on tern's word"
     );
-    let let_in = ", ask the arrival of s1 in QEST-20261124-SKIFF1, its session's own, which \
-                  it says ORCH01 ordered, on tern's own word, ";
-    let said = crate::lines::said();
-    let lets = |line: &String| line.starts_with("carry: let tern, ") && line.contains(let_in);
-    assert!(
-        said[before..].iter().any(lets),
-        "the log says whose word let it: {:?}",
-        &said[before..]
-    );
+    log_says_tern_let_on_its_word(before);
     assert_eq!(
         answers.get(1),
         Some(&nothing_started(
