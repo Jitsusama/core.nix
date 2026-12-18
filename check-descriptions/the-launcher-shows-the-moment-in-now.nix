@@ -42,7 +42,7 @@
   made, their Desktop row stepped into and its drawer drawn, read of a held notice only its id,
   when it came and who sent it; and the
   margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
-  its rows, and has none once none wait; and What Moved, told again with the same quests moved,
+  its rows, and has none once none wait; and What Moved, told again with the same hyphae moved,
   is the row it was, made anew once another moves; and every row For You holds as Joel's to do
   says an ending for d, a to-do's and a session's ask's being Save It for Later, and a row
   another source gives with none being Clear It, which keeps it out while it says the same, u
@@ -153,7 +153,7 @@
   so and kept as seen when read there, and one offering choices of its own counted and
   put off by its own name, standing among his looks while its machine's link is made
   again, saying for how long by its own ask's count and answered nowhere meanwhile; a
-  room's look naming its whole file has that copied out of its quest's
+  room's look naming its whole file has that copied out of its hypha's
   folder by the script beside the shell's files, ended past its patience, nothing opened
   or answered until it ends, then opened and answered as seen, the words its want carried
   opening in its place where the file isn't here or can't be opened, which he's told at
@@ -171,7 +171,7 @@
   nothing, telling his foot
   nothing and told itself that the file is being copied out, its
   drawer saying which opens and how its words begin; a file a session's presence says,
-  naming its whole copy under that session's quest, has the copy copied out and opened the
+  naming its whole copy under that session's hypha, has the copy copied out and opened the
   same way, its session told he saw it only once it has opened and only by his own Open,
   a walk's telling it nothing and its failed copy holding back no Open of his, his own
   that finds no file opening nothing, saying nothing seen and telling its session once,
@@ -215,7 +215,7 @@
   served offered by none, Save It for Later alone to act by, the list heard anew as the count
   turns ten and at no other move; and its look says the count at its side, a choice
   pressed on it saying on the foot to try again in a moment and sending nothing; and a
-  session its node says stands not presenting, with sessions waiting on it or its quest the
+  session its node says stands not presenting, with sessions waiting on it or its hypha the
   one driven, is a thing to do under its cell in Agents that says what he's to do and how
   many sessions it blocks, counts among what needs him now and lights the tray, home's
   row and its letter saying whose it is and how many it holds up, Go To going to its

@@ -6,7 +6,7 @@
 # straight, which goes to the nodes' class of its own going up; ctinfo
 # copies it with the class bits, so coming down it is kept out of agents'
 # capped class and goes to CAKE's bulk tin (src/qdisc/ says why).
-# The shaper fills the sets every few seconds (src/classes/
+# The shaper checks the sets every few seconds (src/classes/
 # says why) and its tc filters copy the mark to what arrives.
 #
 # Every packet this machine sends is looked at, not only a connection's

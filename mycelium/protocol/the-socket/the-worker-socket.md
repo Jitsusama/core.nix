@@ -1746,6 +1746,19 @@ One refused as a wait is said so, by its hold or with why none is
 named, and why: that it names no `within`, or that four of its
 session's asks wait already. No such line holds a word of the ask.
 
+`{"Senseable": {"address"?}}`, a connection's first and only ask, asks
+what may be sensed on this machine, and is answered as the node's own
+socket answers it ([Sensing](receptors.md#sensing)): `{"Ok":
+{"Senseable": {"fence", "sources"}}}`. It is refused to nobody and
+nothing of the node's start line is weighed, since the answer names
+sources and units and never what a unit holds. The units of the table
+it names are those open to the fence this node says it started the
+asker's hold in, where the asking process runs in one hold kept here,
+is told from any that took its number since it connected, and names
+the address a session goes by whose presence the node stamped with
+that hold's wake. Any other asker, and one of a hold whose fence the
+node doesn't say, is told the units open to every session.
+
 `{"Sense": {"senses", "after"}}`, a connection's first and only ask,
 senses what the node reads of itself, its cells and machines, as a
 place that is no cell senses them at the node's own socket, and is
@@ -2092,19 +2105,19 @@ down to its last sub-command, a command typed by another of its
 names by its own. What the worker socket takes, what the holds ask of
 it, and what asks no node are asked as before.
 
-`mycelium receptors wants`, `receptors found` and `sensed` ask the
-worker socket by the same rule: no socket named, no node's socket
-there, and `MYCELIUM_REALM` naming the realm asked. A worker machine's
-reader runs in no hold, so its node tells it neither variable and what
-starts it names both; one told the socket and not the realm looks for a
-node's socket, which a worker machine's worker account has none of, and
-where none answers is told that the worker socket wasn't asked and which
-realm it was told before it fails. `mycelium hyphae list` and
-`hyphae show` ask it by that rule too, a connection an ask, and each
-fails saying who to tell of a node started before it answered them; on a
-machine they list the node's `hypha` records, every one in one page
-and picked from after an id by the command, and ask its own socket's
-`Hypha`. `found` says
+`mycelium receptors wants`, `receptors found`, `sensed` and
+`senseable` ask the worker socket by the same rule: no socket named,
+no node's socket there, and `MYCELIUM_REALM` naming the realm asked. A
+worker machine's reader runs in no hold, so its node tells it neither
+variable and what starts it names both; one told the socket and not
+the realm looks for a node's socket, which a worker machine's worker
+account has none of, and where none answers is told that the worker
+socket wasn't asked and which realm it was told before it fails.
+`mycelium hyphae list` and `hyphae show` ask it by that rule too, a
+connection an ask, and each fails saying who to tell of a node started
+before it answered them; on a machine they list the node's `hypha`
+records, every one in one page and picked from after an id by the
+command, and ask its own socket's `Hypha`. `found` says
 eight sayings a connection, the most the socket answers, and what is
 left on a fresh one, and gives the node ten seconds to read each
 saying whole and ten more to answer it whole, however little of
@@ -3232,11 +3245,17 @@ landed on another machine it asks
 that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
-the start go ahead as relayed from this one. It answers
+the start go ahead as relayed from this one. Where a carry moved
+the lane's session, and the node hears the sessions its book keeps
+of that start all standing in one hold on a machine that is
+neither the one the start landed on nor its own, it asks the
+machine and the hold it hears in place of those, and that
+machine's node ends it as a lane a carry brought
+there, for the starter it left with (A Held Session). It answers
 `{"Ok": {"Ended": {"machine", "held", "ending"}}}`, the machine
-and the hold this node asked or ended here, by whatever name that
-machine answered, and `ending` as it said or as it ended here,
-`gently` or `killed`; or
+this node asked or ended on and the hold the cell asked by, by
+whatever name that machine answered, and `ending` as it said or as
+it ended here, `gently` or `killed`; or
 `{"Err": "why"}`, one line. Where that machine answers of another
 hold it is refused so, in this node's words, naming the hold asked
 alone, since that one may still run; the node's log names the

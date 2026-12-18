@@ -14,10 +14,11 @@ use std::time::{Duration, Instant, SystemTime};
 
 use common::{Fixture, program};
 use pi_packages::environment;
+use pi_packages::guard::Guard;
 use pi_packages::hold::{self, Hold};
 use pi_packages::jiti;
 use pi_packages::loaded::Pi;
-use pi_packages::run::Done;
+use pi_packages::run::{self, Done};
 use pi_packages::version::Place;
 use pi_packages::warm;
 use running::Running;
@@ -255,6 +256,40 @@ fn a_hold_put_while_the_warm_runs_stands() {
 
     assert!(matches!(outcome.done, Done::OnHold { .. }), "{outcome:?}");
     assert_eq!(place.current_commit(), before, "current moved under a hold");
+}
+
+#[test]
+fn what_a_guard_waits_on_that_came_back_while_the_warm_ran_holds_the_swap() {
+    // The warm takes minutes on a machine with many pis, so the guard
+    // is asked again after it: an answer from before it lets nothing go.
+    let fixture = Fixture::new();
+    let place = fixture.place();
+    let back = fixture.config.root.join("someone-back");
+    let mut config = fixture.config.clone();
+    config.packages.truncate(1);
+    let waits = json!({
+        "command": ["sh", "-c", format!("test -e {}", back.display())],
+        "why": "someone came back",
+    });
+    config.packages[0].guard =
+        Some(Guard::from_json(&json!({ "waitsWhile": [waits] })).expect("a guard"));
+    let update = || {
+        run::update_one(&config, &config.packages[0], SystemTime::now(), None).expect("an update")
+    };
+    update();
+    let before = place.current_commit();
+    let old = fs::canonicalize(place.current()).expect("current resolves");
+    let pi = FakePi::new(&place, 0, &format!("echo back > {}", back.display()));
+    let _live = saying(&place, &old, &pi.said);
+    fixture.change("second");
+
+    let outcome = update();
+
+    assert!(
+        matches!(outcome.done, Done::Waits { .. }),
+        "a swap went on what its guard said before the warm: {outcome:?}"
+    );
+    assert_eq!(place.current_commit(), before, "current moved under a wait");
 }
 
 #[test]

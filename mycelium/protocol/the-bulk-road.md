@@ -510,6 +510,13 @@ keeps a lay a node asked and one a turn began apart. Nothing asks a
 lay by the clock, and no node asks one of a machine other than its
 own.
 
+The landing end waits for its node's answer before it reads the next
+line of its stream, and gives up on each write of the word and each
+read of the answer after 4 s. It says the word on a thread of its
+own, apart from the one that lands the stream; where it can start no
+such thread, or that thread stops before an answer is read, its log
+says so as it says a word no node took, and the stream goes on.
+
 ### The Refusals
 
 Each opens with the machine that refuses, ends on what mends it, and

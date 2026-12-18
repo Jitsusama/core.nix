@@ -28,7 +28,7 @@ const TRAILING = /\s+$/u;
 // The most lines and letters of a look's words its drawer shows before it's opened.
 const LINES_SHOWN = 6;
 const LETTERS_SHOWN = 480;
-// How look-whole ends where the quest's folder or the file isn't here yet (its help).
+// How look-whole ends where the hypha's folder or the file isn't here yet (its help).
 const NOT_HERE = 66;
 // How look-whole ends where the file itself can't be copied: a link or no plain file
 // (77), past 5 MiB or of other bytes than its look named (65).

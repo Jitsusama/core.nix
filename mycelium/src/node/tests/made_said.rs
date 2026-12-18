@@ -10,6 +10,7 @@
 
 use super::*;
 
+mod beside;
 mod its_own;
 mod names;
 mod once;

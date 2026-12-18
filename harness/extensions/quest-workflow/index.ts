@@ -42,6 +42,7 @@ import {
 	standingRules,
 } from "./orchestration/standing-rules.ts";
 import { loadedQuestEnvironment } from "./scratch.ts";
+import { answerRamusAsks } from "./sessions/ramus-asked.ts";
 import { answerSessionlessClaims } from "./sessions/sessionless-claims.ts";
 import { settleLaunchedSpawn } from "./starts/launched-spawn.ts";
 import { settleNoScreenStart } from "./starts/no-screen-start.ts";
@@ -125,6 +126,8 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	);
 
 	registerQuestTool(pi, state);
+	// A piece the mesh sprouts with a title gets its ramus made here.
+	answerRamusAsks(pi, state);
 	registerQuestCommands(pi, state);
 	watchToolCalls(pi, state, questsRoot, budgets);
 	keepTurnsCurrent(pi, state, budgets);

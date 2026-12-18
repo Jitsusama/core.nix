@@ -14,6 +14,14 @@
  * shape before it is shown: names to the letters a table may say them
  * in, sentences to one plain line, and the whole to a size, since a
  * table is a file and a file can be wrong.
+ *
+ * With it the node says what the machine's sessions want and are
+ * refused, by source (`unmet`): Joel, 18 December 2026, "we need the
+ * receptor to grow to what is needed". So a cell that looks for a
+ * source and finds none reads who else wanted it, and whoever adds
+ * sources reads which to add. A source's name and a field's there are
+ * words another session chose, so each is held to the same letters and
+ * every count to a whole number.
  */
 
 import { count } from "../ui/count.ts";
@@ -36,11 +44,25 @@ export interface SenseableSource {
 	readonly open: readonly string[];
 }
 
+/** What the machine's sessions want of one source and are refused. */
+export interface UnmetSource {
+	/** How many sessions hold a refused sense of it. */
+	readonly sessions: number;
+	/** How many of those senses are of a unit shut to their session. */
+	readonly shut: number;
+	/** How many are of a unit the source has no shape for. */
+	readonly unshaped: number;
+	/** Each field wanted that the source has none of, with how many senses name it. */
+	readonly fields: Readonly<Record<string, number>>;
+}
+
 /** What a node says may be sensed, to the cell that asked. */
 export interface Senseable {
 	/** The fence the open units were judged by; undefined for the person. */
 	readonly fence?: "none" | "fence" | "strict";
 	readonly sources: Readonly<Record<string, SenseableSource>>;
+	/** What is wanted here and refused, by source; absent where nothing is. */
+	readonly unmet?: Readonly<Record<string, UnmetSource>>;
 }
 
 /** A node's answer, or why there is none. */
@@ -58,6 +80,12 @@ const SHAPES_MOST = 8;
 const FIELDS_MOST = 32;
 const OPEN_MOST = 64;
 const WORDS_MOST = 16;
+
+/** The most sources read of what is wanted and refused, and fields of each. */
+const UNMET_MOST = 16;
+
+/** The most a count of what is wanted and refused is read as. */
+const COUNT_MOST = 9999;
 
 /** The most characters of a source's `about` and of a field's sentence. */
 const ABOUT_CHARS = 480;
@@ -168,6 +196,41 @@ function sourceFrom(name: string, said: unknown): SenseableSource | undefined {
 	};
 }
 
+/** A count as the node says one: a whole number, none below nought. */
+function counted(said: unknown): number {
+	return typeof said === "number" && Number.isInteger(said) && said > 0
+		? Math.min(said, COUNT_MOST)
+		: 0;
+}
+
+/** What is wanted and refused, by source, or nothing where `said` holds none. */
+function unmetFrom(said: unknown): Record<string, UnmetSource> | undefined {
+	const read: Record<string, UnmetSource> = {};
+	for (const [name, source] of entries(said, UNMET_MOST)) {
+		if (!NAME.test(name) || typeof source !== "object" || source === null) {
+			continue;
+		}
+		const { sessions, shut, unshaped, fields } = source as Record<
+			string,
+			unknown
+		>;
+		const lacked: Record<string, number> = {};
+		for (const [field, senses] of entries(fields, UNMET_MOST)) {
+			if (NAME.test(field) && counted(senses) > 0) {
+				lacked[field] = counted(senses);
+			}
+		}
+		if (counted(sessions) === 0) continue;
+		read[name] = {
+			sessions: counted(sessions),
+			shut: counted(shut),
+			unshaped: counted(unshaped),
+			fields: lacked,
+		};
+	}
+	return Object.keys(read).length > 0 ? read : undefined;
+}
+
 /** What a node's answer says, or nothing where it is no such answer. */
 export function senseableIn(stdout: string): Senseable | undefined {
 	let said: unknown;
@@ -177,17 +240,59 @@ export function senseableIn(stdout: string): Senseable | undefined {
 		return undefined;
 	}
 	if (typeof said !== "object" || said === null) return undefined;
-	const { fence, sources } = said as Record<string, unknown>;
+	const { fence, sources, unmet } = said as Record<string, unknown>;
 	if (typeof sources !== "object" || sources === null) return undefined;
 	const read: Record<string, SenseableSource> = {};
 	for (const [name, source] of entries(sources, SOURCES_MOST)) {
 		const one = NAME.test(name) ? sourceFrom(name, source) : undefined;
 		if (one !== undefined) read[name] = one;
 	}
-	if (fence === "none" || fence === "fence" || fence === "strict") {
-		return { fence, sources: read };
-	}
-	return { sources: read };
+	const wanted = unmetFrom(unmet);
+	return {
+		...(fence === "none" || fence === "fence" || fence === "strict"
+			? { fence }
+			: {}),
+		sources: read,
+		...(wanted === undefined ? {} : { unmet: wanted }),
+	};
+}
+
+/** One source's line of what is wanted of it and refused. */
+function unmetLine(name: string, one: UnmetSource, said: boolean): string {
+	const lacked = Object.entries(one.fields).map(
+		([field, senses]) => `${field} (${senses})`,
+	);
+	const parts = [
+		`wanted by ${count(one.sessions, "session")}`,
+		...(one.shut > 0
+			? [`${count(one.shut, "sense")} of a unit shut to its session`]
+			: []),
+		...(one.unshaped > 0
+			? [`${count(one.unshaped, "sense")} of a unit it has no shape for`]
+			: []),
+		...(lacked.length > 0
+			? [`fields it has none of: ${lacked.join(", ")}`]
+			: []),
+	];
+	return `  ${name}${said ? "" : ", which nothing here says"}: ${parts.join("; ")}`;
+}
+
+/**
+ * What is wanted on the machine and refused, of the sources `only`
+ * names or of every one, or nothing where none is.
+ */
+function unmetText(said: Senseable, only?: readonly string[]): string[] {
+	const lines = Object.entries(said.unmet ?? {})
+		.filter(([name]) => only === undefined || only.includes(name))
+		.map(([name, one]) => unmetLine(name, one, name in said.sources));
+	return lines.length > 0
+		? [
+				[
+					"Wanted on this machine and refused, as its sessions' senses stand now:",
+					...lines,
+				].join("\n"),
+			]
+		: [];
 }
 
 /** How the fence an answer was judged by is said. */
@@ -264,9 +369,12 @@ export function senseableText(said: Senseable, about?: string): string {
 	if (asked.length === 0) {
 		const tail =
 			"Name a source, or words to find one by, to read its units and each field in full.";
-		return [head, ...all.map(([name, one]) => inBrief(name, one)), tail].join(
-			"\n\n",
-		);
+		return [
+			head,
+			...all.map(([name, one]) => inBrief(name, one)),
+			...unmetText(said),
+			tail,
+		].join("\n\n");
 	}
 	const named = all.filter(([name]) => asked.includes(name));
 	const words = asked.filter((word) => word.length >= WORD_LEAST);
@@ -280,9 +388,19 @@ export function senseableText(said: Senseable, about?: string): string {
 					.sort((a, b) => b.said - a.said)
 					.map(({ one }) => one);
 	if (found.length === 0) {
-		return `${head}\n\nNo source here says ${asked.join(" or ")}. The ${count(all.length, "source")} it does say: ${all.map(([name]) => name).join(", ")}.`;
+		return [
+			`${head}\n\nNo source here says ${asked.join(" or ")}. The ${count(all.length, "source")} it does say: ${all.map(([name]) => name).join(", ")}.`,
+			...unmetText(said, asked),
+		].join("\n\n");
 	}
-	return [head, ...found.map(([name, one]) => inFull(name, one))].join("\n\n");
+	return [
+		head,
+		...found.map(([name, one]) => inFull(name, one)),
+		...unmetText(
+			said,
+			found.map(([name]) => name),
+		),
+	].join("\n\n");
 }
 
 /**

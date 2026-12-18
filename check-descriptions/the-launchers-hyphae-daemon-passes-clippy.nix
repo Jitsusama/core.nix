@@ -1,3 +1,3 @@
 ''
-  clippy finds nothing in the quests daemon or its tests
+  clippy finds nothing in the hyphae daemon or its tests
 ''

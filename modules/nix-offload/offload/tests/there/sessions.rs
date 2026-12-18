@@ -8,7 +8,7 @@
 //! holding 74 sessions, each saying only that the machine builds for
 //! itself, and the machine read a load of 99.5.
 
-use super::{Changed, GATE_KEPT, NO_SECOND, SH, WAITS_HERE, executable, four_held_here, git};
+use super::{Changed, GATE_KEPT, NO_SECOND, WAITS_HERE, four_held_here, git};
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -110,9 +110,12 @@ fn a_run_that_waited_for_a_turn_is_asked_again_before_it_evaluates() {
     let file = serde_json::json!({ "unless": [mark], "says": SAYS });
     fs::write(config.join("holds-sessions"), file.to_string()).unwrap();
     let given = changed.bin.join("here-was-given");
+    // The run waits a minute at most, where it would wait an hour: a
+    // panic below is let out only once the run has ended, with every
+    // turn still held.
+    let waits = [WAITS_HERE, ("NIX_OFFLOAD_WAITS_HERE_LONGEST", "60")];
     let waited = std::thread::scope(|scope| {
-        let waiting =
-            scope.spawn(|| changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[WAITS_HERE]));
+        let waiting = scope.spawn(|| changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &waits));
         // A run that waits lays its own mark among the turns first, so
         // the machine's mark is taken away only once it is in line: on
         // a builder slow to start it, a time slept here took the mark
@@ -165,11 +168,11 @@ fn a_machine_that_sends_its_runs_away_says_where_one_no_builder_took_goes() {
     // `changed-checks --here` is refused on a machine that holds
     // sessions, telling the run that nix-offload says where it goes. One
     // that builds nothing for itself said only that no builder answered
-    // and that changed-checks runs it here, which it doesn't.
+    // and that changed-checks runs it here, which it doesn't. Nothing
+    // starts a run on such a machine but its caller, acting on what it
+    // is told, so what it is told is all there is to hold.
     let changed = Changed::new();
     fs::remove_file(changed.offload.join("store")).unwrap();
-    // What a run started here would be given to, and would say so.
-    executable(&changed.bin.join("sh"), SH);
     let config = changed.folder.path().join("nix-offload");
     fs::create_dir_all(&config).unwrap();
     let file = serde_json::json!({ "says": SAYS });
@@ -187,34 +190,36 @@ fn a_machine_that_sends_its_runs_away_says_where_one_no_builder_took_goes() {
             !said.contains("changed-checks runs here") && !said.contains("--here runs it"),
             "{before:?}: a run was told changed-checks runs it beside the sessions: {ran:?}"
         );
-        assert!(
-            !changed.bin.join("here-was-given").exists(),
-            "{before:?}: a run that went nowhere was evaluated beside the sessions"
-        );
     };
-    let where_it_goes = "and this machine holds sessions, so no changed-checks run is evaluated \
-                         on it: push the head and lay it by the run road\n";
-    unrun(
-        &[],
-        75,
-        &format!("nix-offload: no builder or evaluator answered, {where_it_goes}"),
-    );
-    // Kept to the lent builders, as merge-net's gate asks, it ends as a
-    // run left unbuilt and is told why, which holds beside sessions too.
+    let machine = "this machine holds sessions, so no changed-checks run is evaluated on it: push \
+                   the head and lay it by the run road\n";
+    let unanswered = "nix-offload: no builder or evaluator answered";
+    unrun(&[], 75, &format!("{unanswered}, and {machine}"));
+    // Kept to the lent builders, as a fenced session's run is, it ends
+    // as a run left unbuilt and is told why, and then the machine's
+    // words, which were written for the sessions that fill it.
     unrun(
         &["--lent-only"],
         69,
-        "nix-offload: no builder or evaluator answered, and --lent-only runs nothing here\n",
+        &format!("{unanswered}, and --lent-only runs nothing here; {machine}"),
     );
+    // While a lender runs, which is how a machine that sends its runs
+    // away mostly stands, the run is left unbuilt and was told that
+    // `changed-checks --here` runs it. A gate's run waits for no
+    // builder to be made, so this row ends in seconds.
+    let lender = changed.offload.join("lender");
+    fs::write(&lender, std::process::id().to_string()).unwrap();
+    unrun(
+        &["--never-ask"],
+        69,
+        &format!("{unanswered}, and a lender runs, so nothing was evaluated here; {machine}"),
+    );
+    fs::remove_file(&lender).unwrap();
     // One that can't be sent at all, its tree's origin not on GitHub, is
     // told the same of the machine, and not that changed-checks runs it.
     let elsewhere = ["remote", "set-url", "origin", "https://example.com/o/r.git"];
     git(&changed.tree, &changed.config, &elsewhere);
-    unrun(
-        &[],
-        75,
-        &format!("has no origin on GitHub, {where_it_goes}"),
-    );
+    unrun(&[], 75, &format!("has no origin on GitHub, and {machine}"));
 }
 
 #[test]
