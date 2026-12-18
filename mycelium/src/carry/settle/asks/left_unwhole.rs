@@ -17,6 +17,16 @@
 //! those are ([`LeftUnwhole::leave`]); nothing here reads a
 //! settling.
 //!
+//! A carry whose session came back and ended where it left can't
+//! leave so: nothing settles it, and at any one count it reads as
+//! one that left, ended here and running nowhere. What tells them
+//! apart is that it was seen running here after its carry. So a
+//! carry seen back is marked, `back_at` and when in its line, and a
+//! marked carry isn't counted; one seen running on another machine
+//! after has its mark taken off and is counted again
+//! ([`LeftUnwhole::sight`]). Its line stays, so a sighting that
+//! was wrong costs nothing.
+//!
 //! The file is read once, as its node first counts, and held in
 //! memory from then on: the node is its one writer. A carry is
 //! added as one line appended, which nothing waits on a disk for,
@@ -26,9 +36,12 @@
 //! fails, what is held stands for this run of the node, the log
 //! says so once, and the next write makes the whole file.
 //!
-//! It keeps [`KEPT_MOST`] carries and no more. A carry found past
-//! those is not written down, which the log says once, and whoever
-//! counts it does so only while it reads it.
+//! It keeps [`KEPT_MOST`] carries and no more. Where it holds
+//! them all, a carry marked back gives way to one found left, the
+//! one marked longest first, which the log says once. A carry
+//! found past those with none marked is not written down, which
+//! the log says once, and whoever counts it does so only while it
+//! reads it.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
@@ -47,8 +60,23 @@ const LEFT_UNWHOLE: &str = "left-unwhole.jsonl";
 /// The most carries the file keeps.
 pub const KEPT_MOST: usize = 256;
 
+/// The most bytes of the file a node reads: far past what
+/// [`KEPT_MOST`] lines hold.
+const READ_MOST: u64 = 1 << 20;
+
+/// What the file keeps of one carry beside its id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Left {
+    /// Its session.
+    session: String,
+    /// When it was first counted, as its line says it.
+    at: String,
+    /// When its session was seen back here, where it was and isn't
+    /// seen elsewhere since.
+    back: Option<String>,
+}
+
 /// What a line names the time its carry's session was seen back by.
-#[cfg(test)]
 const BACK_AT: &str = "back_at";
 
 /// Where a count sees the session of a carry written down.
@@ -62,35 +90,27 @@ pub enum Sighted {
     Nowhere,
 }
 
-/// The most bytes of the file a node reads: far past what
-/// [`KEPT_MOST`] lines hold.
-const READ_MOST: u64 = 1 << 20;
-
-/// What the file keeps of one carry beside its id.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Left {
-    /// Its session.
-    session: String,
-    /// When it was first counted, as its line says it.
-    at: String,
-}
-
 impl Left {
     /// The carry `line` keeps, by its id; none where it names no
-    /// carry, no session or no time.
+    /// carry, no session or no time. A mark that doesn't read as
+    /// when it was laid is no mark, and the carry is counted.
     fn read(line: &str) -> Option<(String, Self)> {
         let line: Value = serde_json::from_str(line).ok()?;
         let said = |name: &str| line[name].as_str().filter(|said| !said.is_empty());
         let left = Self {
             session: said("session")?.to_owned(),
             at: said("at")?.to_owned(),
+            back: said(BACK_AT).map(str::to_owned),
         };
         Some((said("carry")?.to_owned(), left))
     }
 
     /// The line that keeps it as `carry`'s, ended.
     fn line(&self, carry: &str) -> String {
-        let line = json!({"carry": carry, "session": self.session, "at": self.at});
+        let mut line = json!({"carry": carry, "session": self.session, "at": self.at});
+        if let Some(back) = &self.back {
+            line[BACK_AT] = Value::from(back.as_str());
+        }
         format!("{line}\n")
     }
 }
@@ -105,6 +125,8 @@ pub struct LeftUnwhole {
     carries: BTreeMap<String, Left>,
     /// Whether the log was told that no more are kept.
     full: bool,
+    /// Whether the log was told that a carry marked back gave way.
+    gave_way: bool,
     /// Whether the file lacks something held here, a write of it
     /// having failed.
     behind: bool,
@@ -119,6 +141,7 @@ impl LeftUnwhole {
             file,
             carries: BTreeMap::new(),
             full: false,
+            gave_way: false,
             behind: false,
         };
         let mut text = Vec::new();
@@ -186,11 +209,13 @@ impl LeftUnwhole {
 
     /// Holds `carry` as first counted at `now` and writes it down,
     /// where it isn't held already; false where [`KEPT_MOST`] are
-    /// held and it is not among them.
+    /// held, it is not among them and none of them is marked back
+    /// to give way to it.
     pub fn add(&mut self, carry: &Kept, now: jiff::Timestamp) -> bool {
         if self.holds(&carry.id) {
             return true;
         }
+        let gave_way = !self.takes(&carry.id) && self.gives_way();
         if !self.takes(&carry.id) {
             self.says_full();
             return false;
@@ -198,10 +223,11 @@ impl LeftUnwhole {
         let left = Left {
             session: carry.said("session").to_owned(),
             at: now.to_string(),
+            back: None,
         };
         let line = left.line(&carry.id);
         self.carries.insert(carry.id.clone(), left);
-        let written = if self.behind {
+        let written = if self.behind || gave_way {
             self.put()
         } else {
             self.append(&line)
@@ -210,15 +236,53 @@ impl LeftUnwhole {
         true
     }
 
-    /// Stands in for the marking of each carry held whose session
-    /// `seen` says is back here: it marks none.
-    pub fn sight(&mut self, _seen: impl FnMut(&str, &str) -> Sighted, _now: jiff::Timestamp) {}
+    /// Lets go the carry marked back the longest, where one is, for
+    /// a carry found left to be held in its place, and says in the
+    /// log, once, that it did: the carry let go is known nowhere
+    /// after.
+    fn gives_way(&mut self) -> bool {
+        let marked = |(carry, left): (&String, &Left)| Some((left.back.clone()?, carry.clone()));
+        let Some((_, longest)) = self.carries.iter().filter_map(marked).min() else {
+            return false;
+        };
+        self.carries.remove(&longest);
+        if !self.gave_way {
+            said!(
+                "{KEPT_MOST} carries that left unwhole are kept, the most, so one whose \
+                 session came back here gives way to one found left unwhole, and nothing \
+                 knows of it after"
+            );
+        }
+        self.gave_way = true;
+        true
+    }
 
-    /// How many carries held are counted: every one, while none is
-    /// marked back.
+    /// Marks each carry held whose session `seen` says is back here,
+    /// as of `now`, takes the mark off each it says is away, and
+    /// writes the file anew where any mark moved. `seen` is asked of
+    /// each carry by its id and its session.
+    pub fn sight(&mut self, mut seen: impl FnMut(&str, &str) -> Sighted, now: jiff::Timestamp) {
+        let mut moved = false;
+        for (carry, left) in &mut self.carries {
+            let back = match (seen(carry, &left.session), &left.back) {
+                (Sighted::Back, None) => Some(now.to_string()),
+                (Sighted::Away, Some(_)) => None,
+                _ => continue,
+            };
+            left.back = back;
+            moved = true;
+        }
+        if moved {
+            let written = self.put();
+            self.wrote(&written);
+        }
+    }
+
+    /// How many carries held are counted: those not marked back.
     #[must_use]
     pub fn counted(&self) -> usize {
-        self.carries.len()
+        let unmarked = |left: &&Left| left.back.is_none();
+        self.carries.values().filter(unmarked).count()
     }
 
     /// Lets go each carry held that `gone` says has left, by its id

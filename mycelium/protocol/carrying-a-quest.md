@@ -2406,18 +2406,25 @@ lines it says in its machine's record (The Socket,
 
 The node writes down each carry it counts as left unwhole, a line
 of `left-unwhole.jsonl` beside `carried-whole.jsonl`: `carry` and
-`session` as `settles.jsonl` says them, and `at`, when it was first
-counted. A line leaves by no age: it goes where a settling of its
-carry says whole and where a newer carry of its session is kept.
-The node reads the file once, as it first counts, and holds it
-from there on; it adds a line at the file's end as a carry is first
-counted, and makes the file aside and moves it into place as a
-line leaves, and waits for neither to reach the disk, since a line
-a stop loses is a carry counted again at the next count that finds
-it. The file keeps 256 lines at the most. A line that reads as no
-carry is passed over, and where the file can't be read or written
-the node goes by what this run of it read and wrote: the log says
-each once.
+`session` as `settles.jsonl` says them, `at`, when it was first
+counted, and `back_at`, when its session was seen back on this
+machine, where it was. A line leaves by no age: it goes where a
+settling of its carry says whole and where a newer carry of its
+session is kept. A line marked `back_at` stays, its carry out of
+the count, and loses the mark where its session is seen running
+on another machine; a `back_at` that is no time written as `at`
+is makes no mark. A build from before the mark makes the file
+anew without it, and counts those carries. The node reads the
+file once, as it first counts, and holds it from there on; it adds
+a line at the file's end as a carry is first counted, and makes
+the file aside and moves it into place as a line leaves or a mark
+moves, and waits for neither to reach the disk, since a line a
+stop loses is a carry counted again at the next count that finds
+it. The file keeps 256 lines at the most, and where it holds as
+many a line marked `back_at` gives way to a carry found left. A
+line that reads as no carry is passed over, and where the file
+can't be read or written the node goes by what this run of it read
+and wrote: the log says each once.
 
 On a machine where no person works, a carry's line also keeps
 `held`, the id of the hold its session runs in here (A Held
