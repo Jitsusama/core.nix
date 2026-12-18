@@ -8,9 +8,11 @@
  * (a room that keeps no conversation, a record or a folder a start
  * would miss, a tree that has moved, a start nothing says would begin
  * where the conversation was made) drops it, said with what would
- * satisfy it. What passes (a run, a command out, a prompt, its person
- * at its window) is said once, and the seat goes by itself at the
- * first look or run's end that loses nothing. It goes whatever
+ * satisfy it. What passes (a run, a fleet or a round out, a prompt,
+ * its person at its window) is said once, and the seat goes by itself
+ * at the first look or run's end that loses nothing. A command out is
+ * waited on by no ask: the seat stops each as it goes, tells its
+ * askers which, and its start tells its session. It goes whatever
  * harness is laid, since an ask is for a new process and not for
  * other code, and at once, in no place of a spread: whoever asks
  * several seats paces them.
@@ -30,6 +32,7 @@ import {
 	standingAsksIn,
 } from "../../lib/internal/reload/begin-again.ts";
 import { heldByRun } from "../../lib/internal/session/free.ts";
+import type { StoppedCall } from "../../lib/internal/session/restart-carries.ts";
 import { isFromPerson } from "../../lib/mesh/steer-who.ts";
 
 /**
@@ -71,10 +74,14 @@ export interface AskedSeat {
 	 */
 	readonly holds: (settled: boolean, own: boolean) => string | undefined;
 	/**
-	 * Start the seat again, by the follower's own steps; answers why it
-	 * stays where it does. Its person at its window keeps it where `own`.
+	 * Start the seat again, by the follower's own steps, for `askedBy`;
+	 * answers why it stays where it does. Its person at its window keeps
+	 * it where `own`.
 	 */
-	readonly go: (own: boolean) => Promise<string | undefined>;
+	readonly go: (
+		own: boolean,
+		askedBy: readonly string[],
+	) => Promise<string | undefined>;
 	/** Whether its node is being asked or it is on its way out already. */
 	readonly busy: () => boolean;
 	/** What it has out that the start takes up, named, if anything. */
@@ -89,8 +96,11 @@ export interface Asked {
 	ask(ask: BeginAgainAsk): void;
 	/** Weigh what stands again, as the follower looks or a run ends. */
 	consider(settled: boolean): void;
-	/** The seat quits now: every asker is told, and the log says when. */
-	left(): void;
+	/**
+	 * The seat quits now, having `stopped` those commands of its own to:
+	 * every asker is told, and the log says when.
+	 */
+	left(stopped?: readonly StoppedCall[]): void;
 	/** Its quit didn't hold: every asker is told it is up after all. */
 	stayed(): void;
 }
@@ -166,6 +176,14 @@ export function answersAsks(seat: AskedSeat): Asked {
 	// a cell's ask waits out their being at its window.
 	const own = () =>
 		![...standing.values()].some(({ ask }) => isFromPerson(ask.by));
+	// Who asks, as its session reads them, each once.
+	const askedBy = () => [
+		...new Set(
+			[...standing.values()].map(({ ask }) =>
+				isFromPerson(ask.by) ? "the person" : ask.by,
+			),
+		),
+	];
 
 	const weigh = async (settled: boolean): Promise<void> => {
 		if (standing.size === 0 || weighing || seat.busy()) return;
@@ -183,7 +201,7 @@ export function answersAsks(seat: AskedSeat): Asked {
 				waits(holds);
 				return;
 			}
-			const stayed = await seat.go(own());
+			const stayed = await seat.go(own(), askedBy());
 			// Leaving, said as it quit; or its runtime has gone, and the one
 			// a reload made holds its asks.
 			if (stayed === undefined || stayed === seat.gone) return;
@@ -208,7 +226,7 @@ export function answersAsks(seat: AskedSeat): Asked {
 		consider(settled) {
 			void weigh(settled);
 		},
-		left() {
+		left(stopped = []) {
 			if (standing.size === 0) return;
 			let folder: string;
 			let out: string | undefined;
@@ -225,6 +243,9 @@ export function answersAsks(seat: AskedSeat): Asked {
 					session: seat.session,
 					folder,
 					...(out === undefined ? {} : { out }),
+					...(stopped.length === 0
+						? {}
+						: { stopped: stopped.map(({ id }) => id) }),
 				});
 			}
 		},

@@ -17,8 +17,9 @@
  * inbox (lib/mesh/steer.ts), which a cell may sign. The mesh takes it
  * there and hands it to the seat's follower, which weighs it as it
  * weighs a lay, by the same checks, and answers the cell that asked:
- * that it is leaving, with what it has out; that it waits, on what,
- * and goes by itself once that ends; or that it stays, for which
+ * that it is leaving, with what it has out and which commands of its
+ * own it stopped to go; that it waits, on what, and goes by itself
+ * once that ends; or that it stays, for which
  * check, and what would satisfy it. The start that follows says it is
  * back, and how long it was away.
  *
@@ -48,12 +49,16 @@ export interface BeginAgainAsk {
 
 /** What a session answers an ask to begin again. */
 export type BeginAgainSaid =
-	/** It quits now, and its node starts it again; `out` is what the start takes up. */
+	/**
+	 * It quits now, and its node starts it again; `out` is what the start
+	 * takes up, and `stopped` the commands of its own it stopped to go.
+	 */
 	| {
 			readonly is: "leaving";
 			readonly session: string;
 			readonly folder: string;
 			readonly out?: string;
+			readonly stopped?: readonly string[];
 	  }
 	/** Something that passes holds it; the ask stands, and it goes once that ends. */
 	| { readonly is: "waits"; readonly why: string }
@@ -340,7 +345,12 @@ export function beginAgainWords(
 				said.out === undefined
 					? "Nothing of its own is out"
 					: `What it has out goes on, and the start takes it up: ${said.out}`;
-			return `${asked} is beginning again now on its own conversation (${said.session}) in ${said.folder}: every check passed. ${ended(out)} It says so once it is back, with the seconds it was away.`;
+			const count = said.stopped?.length ?? 0;
+			const stopped =
+				count === 0
+					? ""
+					: ` It stopped ${count === 1 ? "one background command" : `${count} background commands`} of its own to go (${said.stopped?.join(", ")}), which no start carries; its start tells it which, and it lays again what it still needs.`;
+			return `${asked} is beginning again now on its own conversation (${said.session}) in ${said.folder}: every check passed. ${ended(out)}${stopped} It says so once it is back, with the seconds it was away.`;
 		}
 		case "waits":
 			return `${asked} begins again by itself, on its own conversation, once nothing would be lost, and stays for now: ${ended(said.why)} Nothing more is needed from you: it says so as it goes.`;
