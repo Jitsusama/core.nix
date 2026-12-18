@@ -10,8 +10,11 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `gone.rs`: the sessions another machine ran whose presence was let
   go here, kept a week beside the claims, so one that ended there is
   still known by who ran it. They are kept between asks as the
-  machine rows are, so an ask opens only the files that moved; its
-  cases are under `gone/tests/`.
+  machine rows are, so an ask opens only the files that moved. A
+  session let go is laid at the end of its machine's file, which
+  is written whole only now and then (`gone/written.rs`), so what
+  a let-go writes doesn't grow with the sessions kept; its cases
+  are under `gone/tests/`.
 - `heard.rs`: the messages' copies as the store's watch hears them.
   A watch made where `messages/` opens closed hears the folder that
   keeps its copies too, and each event it tells brings the names
