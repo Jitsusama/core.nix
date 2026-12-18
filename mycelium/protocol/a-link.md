@@ -5054,7 +5054,9 @@ Three seams shape a link:
   ID`, which may end `--by person` or `--by agent`, or
   `mycelium --realm REALM attach --on MACHINE ID`, each in
   plain words; the last joins a session held on another machine
-  through this one, for the machine that made this one alone ([A Held
+  through this one, for the machine that made this one, or for one
+  whose key a hand pinned here where this machine keeps no maker
+  and its node joins that session by a provider's program ([A Held
   Session](a-held-session.md#a-held-session)). The `--by` word says
   whose the view asked on the other machine is, and is the word of
   whatever holds that machine's key: said an agent's, the command
@@ -5112,8 +5114,10 @@ Three seams shape a link:
   any way's. A build from before the name reads any word as set.
   Nor is a session on another machine opened
   through HERE for it ([A Held Session](a-held-session.md#a-held-session)): `attach
-  --on` is served to the machine that made this one, which a way's
-  key isn't, so it is told what any key not the maker's is, and why
+  --on` is served to the machine that made this one, and of what a
+  provider's program reaches, on a machine none made, to a key a hand
+  pinned, neither of which a way's key is, so it is told that this
+  machine opens one for its maker alone, and why
   is kept among the keys refused, `this machine opens a session on
   another only for the machine that made it, and NAME's key here was
   pinned from a way passed on to this machine, which is the word of
