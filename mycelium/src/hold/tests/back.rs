@@ -216,7 +216,10 @@ async fn a_window_takes_the_stream_of_the_machine_it_asked_alone() {
 // else did: the folder kept one for each. The next window to wait
 // takes away those nobody waits at, and leaves one that is waited at.
 // One bound this moment is left too, since its window may be about
-// to listen there.
+// to listen there. The sweep of the one nobody waits at is waited
+// on: a process started as it was bound keeps its listener open
+// until it runs its own program, and it reads as waited at for as
+// long.
 #[tokio::test]
 async fn a_window_that_waits_sweeps_the_sockets_no_window_waits_at() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -232,7 +235,10 @@ async fn a_window_that_waits_sweeps_the_sockets_no_window_waits_at() {
 
     let second = Awaited::bound_past(dir.path(), Duration::ZERO).expect("another waits");
 
-    assert!(!left.exists(), "the next window to wait sweeps it");
+    assert!(
+        swept(dir.path(), &left).await,
+        "a window that waits sweeps it"
+    );
     assert!(other.exists(), "what is no window's socket is left be");
     assert!(waited_at.exists(), "a socket a window waits at is kept");
     let (none, sink) = (tokio::io::empty(), tokio::io::sink());
