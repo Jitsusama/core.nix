@@ -1,8 +1,9 @@
 // The cases of the foot's keys for the launcher's answers, which
 // ../answers.qml runs with every place's; its opening comment says how.
 // They hold which keys give way by need, short of room, on the find and
-// on a row at rest, and how an operator's key is written and marked;
-// those that give way as drawn, and a tell's cut, are core.js's.
+// on a row at rest, how an operator's key is written and marked, and
+// which marks give way to an entry's three keys; the keys that give way
+// as drawn, the facts down to their marks and a tell's cut are core.js's.
 .import "common.js" as Common
 .import "../Standing.js" as Standing
 
@@ -133,5 +134,60 @@ function run(failures) {
             Standing.restYielding("in", looks.slice(3, 6), "commands", entry))
             .map(key => key[0]).join(" "), kept);
     }
+    asked += marksYield(failures, looks, keysWide);
+    return asked;
+}
+
+// Where an entry's Return, dd and ss still lack room beside every mark
+// and the time, the marks give way to those three alone, lowest rank
+// first and the time last, and stay gone until the launcher closes; no
+// other key ever takes a mark's room (O3RDTN's ruling of 2026-12-18,
+// beside Joel's of 2026-10-28, "i want icons to be able to be there as
+// much as possible"). `looks` is a look's keys at rest, each `keysWide`.
+function marksYield(failures, looks, keysWide) {
+    let asked = 0;
+    const machine = Common.checker(failures, () => asked++);
+    const yielding = Standing.restYielding("in", looks.slice(3, 6), "commands",
+        { up: "up", keys: "keys" });
+    for (const [room, most, kept] of [
+        [46, 60, "\u21b5 dd ss Space ?"],
+        [30, 32, "\u21b5 dd ss"],
+        [30, 60, "\u21b5 dd ss"],
+        [30, 31, "\u21b5 dd"]
+    ]) {
+        machine(`an entry's keys in ${room}, or ${most} with no marks`,
+            Standing.entryFitted(looks, keysWide, { room, most }, yielding)
+                .map(key => key[0]).join(" "), kept);
+    }
+    // The facts of core.js's foot, each a character wide, two between.
+    const fact = (sign, glance, least, collapse) => ({ sign, glance, least, entry: { collapse } });
+    const facts = [fact("", "17:30", "17:30", null), fact("", "Sat 24 Oct", "Sat 24 Oct", 3),
+        fact("B", "50% 0:02 left", "50%", 20), fact("N", "", "", 10), fact("V", "40%", "", 0),
+        fact("R", "$9 today", "$9", 5), fact("R", "2 working", "2", 6)];
+    const within = room => told => told.reduce((sum, one) => sum + one.said.length, 0)
+        + 2 * Math.max(0, told.length - 1) <= room;
+    const stood = (room, gone, may) => {
+        const fit = Standing.fittedFrom(facts, within(room), 0, { gone, may });
+        return [fit.told.map(one => one.said).join("  "), fit.gone];
+    };
+    for (const [room, said, gone] of [
+        [100, "17:30  Sat 24 Oct  B 50% 0:02 left  N  V 40%  R $9 today  2 working", 0],
+        [17, "17:30  B  N  V  R", 0],
+        // The volume's mark ranks lowest; the robot is the spend's and the
+        // agents', and stays while either does.
+        [14, "17:30  B  N  R", 1],
+        [11, "17:30  B  N", 2],
+        [8, "17:30  B", 3],
+        [5, "17:30", 4],
+        [3, "", 5]
+    ]) {
+        machine(`the facts beside an entry's three keys in ${room}`, stood(room, 0, true),
+            [said, gone]);
+    }
+    machine("no mark gives way where none may", stood(3, 0, false), ["17:30  B  N  V  R", 0]);
+    machine("marks gone stay gone, though there's room again and none may go",
+        stood(100, 2, false), ["17:30  B  N", 2]);
+    machine("and more go from there where they may", stood(8, 2, true), ["17:30  B", 3]);
+    machine("more gone than there are is all of them", stood(100, 99, false), ["", 5]);
     return asked;
 }
