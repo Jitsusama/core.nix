@@ -317,7 +317,14 @@ the puppy counted from there with no step of its own, drawn past her
 top's end to the screen's edge (`Follows.heads`), and it sets off after
 her (`Follows.runs`): turned to her first where it faced away, then
 along the tops to the bag's place by her seat, 44 pixels out, where it
-halts with one wag, its hail, and lays the pile out again as ever. It
+halts with one wag, its hail, and lays the pile out again as ever. As
+she crouches back 110 ms before her first stride and stands 180 ms
+after her last, so does it on any way longer than a trot beside the
+pile (`Trots.SETS`): a crouch two pixels back for seven frames before
+its first stride from a stand, that stride drawn where it stood so
+nothing moves over two pixels; none out of a turn through a step or a
+landing, which are their own ways in; and stood eleven frames after
+its last stride before its hail, on a coming too. It
 jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
@@ -442,7 +449,11 @@ and fell as far the same (a real niri, 2026-12-17; Joel, 2026-12-16
 19:24Z: "the puppy is not racing across the screen"). Where its own
 top and hers both reach the same edge of the screen, each over its own
 end, along level tops or in its one bound (`Comes.edged`), it waits
-130 pixels short of that end, its run-up, turned out; once she's whole
+130 pixels short of that end, its run-up, turned out, and never past
+her: she on its own ground yet before that place, as on the floor
+where they fell together, it stops the bag's place short of her on
+its side and takes the run-up it has (under her top it may pass, she
+up on it); once she's whole
 on her new top it gallops out over the edge at its level and in at
 hers, straight on to the bag's place, and the pile is laid on that
 side of her. It's off the glass for as long as its bolt would take
@@ -487,7 +498,8 @@ step that can't be cut short, stood there its head doesn't go after
 her, and it's held mid-stride while she tarries behind it on its top;
 a hop of over 1.9 seconds, a top under 64 pixels wide on its
 way or more than one arc to a floating window, and it goes by the air;
-and its own top closed under it as it waits there isn't handled.
+and its own top closed under it as it waits there apart from her
+isn't handled (afoot on the ledge's level it falls, below).
 
 The row keeps the ground under it as windows change
 (`MarginCatGrounds.js`). The ledge knew its top only as the tile it
@@ -504,31 +516,74 @@ and judges nothing until they're heard:
   way is found from it. She fallen or ridden to a seat on another
   level with no way said, that seat is her seat to be
   (`Grounds.leaves`), so it goes after her by the edge or the tops.
-- While she sits there with no seat said and that top stands, as for
-  the moment niri takes her window into a column, the row lies as it
-  lay and nothing is packed. Away, in the overview or a shared screen,
-  it's gone with her as ever.
+- While she's there with no seat said, sat or on a wander along her
+  top and not leaving (`Grounds.stays`), as for the moment niri takes
+  her window into a column, the row lies as it lay and nothing is
+  packed, for as long as that lasts and by no clock: a slow niri is no
+  reason to take the pile away. Heard, with no top under it at its
+  level, its ground is gone and that beats the hold: it falls. Away,
+  in the overview or a shared screen, it's gone with her as ever.
+- The puppy packed and on its feet on the ledge's level, nothing laid,
+  is all there is of the row (`Grounds.afoot`), and its own square is
+  what's asked a top, on the last of a way round to her too. Its top
+  standing as she sits unsaid, its run to her plays on to its halt
+  (the ledge's `strays` counts her sat unsaid as no change of mind).
+  Its top gone, it falls at once where it is,
+  stood with its bag on (`Grounds.halted`), in its drop, by itself and
+  onto the highest ground under it, and is held there, the floor
+  being nobody's tile, until her seat is said; then it goes on by the
+  ways there are. On a real niri under load (2026-12-17) it was gone
+  in that frame, and then ran on, hailed and stood where no window
+  was.
 - With no top under it and she gone from her seat, the row falls as
   one piece (`Grounds.falls`): letters, laid bag and puppy keep their
-  places to one another and go down beside her, at her fall's weight
-  or under the edge of a window niri grows into the place, the puppy
+  places to one another and go down beside her, at her height however
+  she comes down and at her fall's weight left to themselves, the puppy
   in its seated fall, and land where she does, it down on its
-  haunches seven frames and then as it was. A lying letter so moves
+  haunches seven frames, shaking the fall off over her 320 ms where
+  it's sat with its jaws free (six turns of two drawings, its body
+  and feet still, `Grounds.thuds`; stood, lying, packed or holding a
+  letter out it has no shake), and then as it was. A lying letter so moves
   with its ground gone, all of the row at one speed, and no other way
   but by the puppy. Where she leaves the row's side on her way down it
   falls on by itself to the top or the floor under her seat. The fall
-  waits on no blink, since a window grown into the place would be over
-  the row.
+  waits on no blink: she falls at once, in front of the window grown
+  into the place, and the row is one piece with her.
 - Landed where she sits, as on the floor of a workspace left empty,
   it lies as it lay. Landed on the floor with a window left, which is
   no seat, the puppy packs there and goes round by the screen's edge
   to her top (`Comes.rounds`, its ground the floor).
 
+The row is on her window and goes where her window goes (Joel,
+2026-12-16 06:19Z: "instead of staying fixed on the window it is
+perched on, same with the dog & mail &etc"). Her own window moved
+with her on it, put out of its stack or made another size, she rides
+it to where it rests on niri's own spring and her screen says she's
+`borne`; for as long as it does, the ledge is drawn at her place in
+the turn she's there (`Grounds.borne`, the ledge's `rides()`), and
+once more the turn she's set down, niri's slide ending between two
+frames: letters, bag and puppy keep their places to her, what the
+puppy was about plays on, nothing falls and nothing is packed, and a
+puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
+of its stack with her on it, her window left the row to fall to the
+floor. A fall is for ground truly gone: a window closed. Known wrong:
+taken into a column she isn't borne, niri parking her tile as it lays
+the column out, so she drops to the floor and walks to her seat, and
+the puppy packs and goes after her as before; so wherever else she
+can't be borne (her window's new place inside another or off the
+screen, or she'd set off already); a puppy afoot that rode with her
+and is set down on her top before she has sat finds no way along it,
+and springs off by the screen's top and drops in by her; and a puppy
+waiting apart on a top of its own doesn't ride hers.
+
 Her window made narrower than the row is no ground gone: her seat is
 level with it yet, and it goes to her along her top. Known wrong: a
 row part off the glass is judged by the part on it; and a window
 between her top's end and both edges leaves the puppy no round from
-the floor, and it springs.
+the floor, and it springs; its top is asked only as her screen says
+the tiles anew, so a top that stands under it and ends short of its
+halt lets it run on off its end; and waiting apart on a top of its
+own that's closed, it stands there yet.
 
 On a move between workspaces the row rides off with the one she left
 (below), and the puppy comes in behind her on the next

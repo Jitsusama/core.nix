@@ -57,7 +57,8 @@
 //! file names, the one thing that kept the look from stopping it
 //! ([`whys`]), and of one that reads stopped, or that the node
 //! keeps as having left its records, the one thing that holds its
-//! start ([`unstarted`], [`left_unstarted`]).
+//! start ([`unstarted`], [`left_unstarted`]). A machine it starts
+//! beside its book it has dialled at once ([`dials`]).
 //!
 //! A node that looks asks for its own machine to be stopped where
 //! root armed it for that by another file, its look would stop its
@@ -87,6 +88,8 @@ use crate::store::Store;
 mod acts;
 mod armed;
 mod cordons;
+mod dials;
+pub use dials::followed;
 mod emptied_by;
 mod empties;
 mod fills;

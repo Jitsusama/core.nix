@@ -17,6 +17,12 @@ use std::os::unix::fs::PermissionsExt as _;
 
 use super::*;
 
+// And what a link says and keeps of them where its far end is a
+// worker at a place of its name that no make booked.
+mod placed;
+// And which far ends are said no key and have no telling kept.
+mod held;
+
 /// The secret of the machine that made skiff and those beside it.
 const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -322,12 +328,12 @@ async fn a_worker_whose_dial_names_no_way_is_said_no_key_which_the_log_says_once
     );
 }
 
-// A key is said over this node's own dial of a name a make of its
-// own booked, and to no other end: a worker by its hello, by a key,
-// or by a way's first name could be any machine, and an end from
-// before the word skips the frame.
+// A key is said over this node's own dial of a worker it held to
+// its name before the worker said one, and to no other end: a
+// worker by its hello, by a key, or by a way's first name could be
+// any machine, and an end from before the word skips the frame.
 #[tokio::test(start_paused = true)]
-async fn a_key_is_said_to_no_end_but_a_worker_a_make_booked_that_says_the_word() {
+async fn a_key_is_said_to_no_end_held_to_no_name_nor_to_one_from_before_the_word() {
     let unbooked: [(Far, Shaped, bool); 4] = [
         (MADE, dialled_by_a_program, true),
         (MADE, dialled_by_a_line, true),
@@ -351,29 +357,6 @@ async fn a_key_is_said_to_no_end_but_a_worker_a_make_booked_that_says_the_word()
     let (_end, mut lines, _writing) =
         skiff_linking_as(&skiff, (dir.path(), false), MADE, booked).await;
     heard_until(&mut lines, |frame| of_kind(frame, "SwearBy").is_some()).await;
-}
-
-// A key is of the way a make booked its worker over, and a line
-// sworn under it is judged by the makes this node's book holds: a
-// worker dialled at a place that is its name, which no make booked,
-// is said none, and the log says of no key withheld.
-#[tokio::test(start_paused = true)]
-async fn a_worker_at_a_place_of_its_name_that_no_make_booked_is_said_no_key() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let skiff = Memory::default();
-    let placed = (placed_by_its_name as Shaped, true);
-    let (_end, mut lines, _writing) =
-        skiff_linking_as(&skiff, (dir.path(), false), MADE, placed).await;
-    let heard = through_keeps(&mut lines, 2).await;
-    assert!(
-        !said_of_sworn(&heard),
-        "a worker no make booked is said a key, or something of sworn carries: {heard:?}"
-    );
-    let withheld = crate::lines::said_holding("is said no key to swear its carries by");
-    assert!(
-        withheld.is_empty(),
-        "the log says a key was withheld of a dial no make booked: {withheld:?}"
-    );
 }
 
 // A worker swears by the key the machine that made it says, over a

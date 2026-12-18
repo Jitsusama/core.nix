@@ -424,6 +424,29 @@ pub fn parent_landed(history: &History, session: &str) -> Result<(), String> {
         .map_err(sql)
 }
 
+/// The sessions whose turns are out of the hours: each owed them since
+/// its only log was forgotten, until that log is read again to its end,
+/// so what the hours say of it meanwhile is a floor. One that waits on
+/// its parent (`awaits`) is counted whole, and isn't among them.
+///
+/// # Errors
+///
+/// When the history can't be read.
+pub fn short(history: &History) -> Result<std::collections::HashSet<String>, String> {
+    let mut owed = history
+        .db
+        .prepare_cached(
+            "SELECT substr(key, 12) FROM meta AS owed
+             WHERE key >= 'turns_owed:' AND key < 'turns_owed;' AND NOT EXISTS
+             (SELECT 1 FROM meta WHERE key = ?1 || substr(owed.key, 12) AND value = ?2)",
+        )
+        .map_err(sql)?;
+    let sessions = owed
+        .query_map([OWED_LOG, PARENT], |row| row.get(0))
+        .map_err(sql)?;
+    sessions.collect::<Result<_, _>>().map_err(sql)
+}
+
 /// The instant from which every turn there was is still held as a turn:
 /// a day inside `KEPT_DAYS` back from the newest held, or from the
 /// clock where it reads earlier, as the days old turns go by are

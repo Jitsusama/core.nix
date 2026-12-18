@@ -2,11 +2,10 @@
 //! word `none` where its hold's tree holds nothing so named, it begins
 //! below no tree: in a folder of its own this node makes, where its
 //! sessions run as the node's account, and in their account's home,
-//! with nothing made, where they run as another, as a room's do. A
-//! folder so named in the tree is meant before the word, and on a
-//! room beside the word is a folder still.
-//! As a zone there, the word asks that machine for a folder of the
-//! lane's own and no tree.
+//! with nothing made, where they run as another, as a worker's do. A folder
+//! so named in the tree is meant before the word, and on a worker beside
+//! the word is a folder still. As a zone there, the word asks that machine
+//! for a folder of the lane's own and no tree.
 //!
 //! The person, 10 December 2026: "it is possible that I will something
 //! need to sprout something with no repo associated with it".

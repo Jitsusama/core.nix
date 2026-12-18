@@ -24,5 +24,5 @@ it is:
   one message's alone, fails one, hears each begin and counts how many
   were under way at once; and how it hears which thread a listing of
   the messages held, or a keeping of what is held back, is made on,
-  fails either as one whose task is lost does, and holds the keeping
+  fails either as one whose task is lost does, and holds either
   until it lets it go.

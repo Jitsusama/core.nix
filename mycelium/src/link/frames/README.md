@@ -25,8 +25,8 @@ to the machine that keeps copies, and what is counted of them.
 - `tally.rs`: what a link sends, counted by the kind of frame. How
   many of each and how many bytes, whose shares and of which quest,
   and the bytes it took off the link as one number, counted where
-  they are read, kept each minute and as the link ends. Its tests are in `tally/`,
-  as that folder's note says.
+  they are read, kept each minute and as the link ends. Its tests are in
+  `tally/`, as that folder's note says.
 - `turns.rs`: which frame waits its turn and which is heard ahead.
   What an asker waits for, what a share or facts are, what goes
   ahead of them or of a run kept behind them, and what asks

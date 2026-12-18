@@ -216,36 +216,40 @@ never_says "asks the carry of bittern again" "$case"
 
 # A turn the node keeps for a session's own quest is its own carry
 # still under way by the node: it is left for the next time round,
-# the others are asked all the same, and the run ends 75.
-case="a turn of its own quest"
-fresh
-listing "$auk" "$bittern"
-echo "Q-A holds the turn of kestrel and osprey since 2026-01-02T03:04:05Z, an hour at most: \
-ask again once its carry ends or the hour has gone" >"$WORK/carry-refused.Q-A"
-run --all --at-once 4
-ends 75 "$case"
-never_says "stops asking" "$case"
-says "moved bittern to osprey" "$case"
-closes "stopped short for a turn the node keeps: ask again once the node lets it go, an hour \
-at most after it was taken" "$case"
+# the others are asked all the same, and the run ends 75. It is told
+# as its own by the quest the node names, as the node says the line
+# and as the command does, which opens it with its own name.
+held="holds the turn of kestrel and osprey since 2026-01-02T03:04:05Z, an hour at most: \
+ask again once its carry ends or the hour has gone"
+for opens in "" "mycelium: "; do
+	case="a turn of its own quest, said opening with '$opens'"
+	fresh
+	listing "$auk" "$bittern"
+	echo "${opens}Q-A $held" >"$WORK/carry-refused.Q-A"
+	run --all --at-once 4
+	ends 75 "$case"
+	never_says "stops asking" "$case"
+	says "moved bittern to osprey" "$case"
+	closes "stopped short for a turn the node keeps: ask again once the node lets it go, an \
+hour at most after it was taken" "$case"
 
-# Refused so while a carry of this run is out, it is no turn of this
-# run's either: nothing waits for a carry to come in, and as many are
-# asked at once after it as before.
-case="a turn of its own quest while a carry is out"
-fresh
-listing "$auk" "$bittern" "$crane"
-lands 2 Q-A Q-C
-echo "Q-B holds the turn of kestrel and osprey since 2026-01-02T03:04:05Z, an hour at most: \
-ask again once its carry ends or the hour has gone" >"$WORK/carry-refused.Q-B"
-run --all --at-once 4
-ends 75 "$case"
-ordered "share Q-A carry Q-A share Q-B carry Q-B share Q-C carry Q-C" "$case"
-never_says "asks the carry of bittern again" "$case"
-never_says "from here: the node kept the turn" "$case"
-before "asks the carry of crane to osprey" "moved auk to osprey" "$case"
-closes "moved 2, 2 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
-	"$case"
+	# Refused so while a carry of this run is out, it is no turn of
+	# this run's either: nothing waits for a carry to come in, and as
+	# many are asked at once after it as before.
+	case="a turn of its own quest while a carry is out, said opening with '$opens'"
+	fresh
+	listing "$auk" "$bittern" "$crane"
+	lands 2 Q-A Q-C
+	echo "${opens}Q-B $held" >"$WORK/carry-refused.Q-B"
+	run --all --at-once 4
+	ends 75 "$case"
+	ordered "share Q-A carry Q-A share Q-B carry Q-B share Q-C carry Q-C" "$case"
+	never_says "asks the carry of bittern again" "$case"
+	never_says "from here: the node kept the turn" "$case"
+	before "asks the carry of crane to osprey" "moved auk to osprey" "$case"
+	closes "moved 2, 2 read back whole by an arrival's file and 0 by the list alone; passed \
+over 1" "$case"
+done
 
 # The file of what stayed has a place for the rows of each carry out
 # and of the one asked: with one out and a place for one, no second

@@ -31,7 +31,7 @@
 //! Every session ended for good, whatever its quest, is kept apart,
 //! past the node's own life ([`every`]), and where sessions run as
 //! another account than the node, only of a session in the hold that
-//! is its seat ([`sessions_held`]).
+//! is its place ([`sessions_held`]).
 //!
 //! A session another machine ran whose presence a link let go here is
 //! listed apart ([`gone`]), which says nothing of whether it ended.

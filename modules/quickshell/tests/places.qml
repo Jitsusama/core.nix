@@ -1985,6 +1985,44 @@ QtObject {
                 WantMoves.wantElsewhere(heard, address, one)),
             ["approval@second", "approval@kept", "question@kept", "", "", "", "", "", "", "",
                 "", "", ""]);
+        // What became of the bell asked for an ask is kept beside its
+        // want, so one that sounds for the same act under another want
+        // is told as the pain it is: he is rung twice for one act, or
+        // first hears now what a bell held then. The machine's count
+        // hears each by fixed words (Q7BIQQ's table, 2026-12-18).
+        const bellOf = (heard, want, bell) => WantMoves.sounded(heard, "nw0krt",
+            summed(started, sameSum, want), bell);
+        const sounds = [["approval@first", "rung"], ["approval@second", "locked"],
+            ["question@kept", "held"], ["question@kept", "rung"], ["approval@first", ""],
+            ["approval@never", "rung"]]
+            .reduce((heard, [want, bell]) => bellOf(heard, want, bell), moved);
+        expect("what became of an ask's bell is kept beside its want, rung or held, the "
+            + "newest of them, beside what was kept of it: nothing where no sound was "
+            + "asked, and no want is made of one nothing is kept of",
+            [["approval@first", "approval@second", "question@kept", "approval@never"]
+                .map(want => sounds[`NW0KRT ${want}`]?.sounded),
+                sounds["NW0KRT approval@first"].belled, sounds["OTHER1 approval@theirs"],
+                WantMoves.sounded(undefined, "nw0krt", summed(started, sameSum), "rung"),
+                bellOf(moved, "approval@first", "") === moved],
+            [["rung", "held", "rung", undefined], started, moved["OTHER1 approval@theirs"],
+                {}, true]);
+        expect("a bell that rang for an ask whose sum went by under another want is a "
+            + "held bell rung at a later raising where that one's bell was held, and an "
+            + "ask he heard rung again where it rang: none where no sound was asked for "
+            + "that one, where nothing is kept of it, for another session's or for none",
+            [[sounds, "nw0krt", "approval@second"], [sounds, "NW0KRT", "approval@first"],
+                [moved, "NW0KRT", "approval@first"], [sounds, "NW0KRT", "approval@gone"],
+                [sounds, "OTHER1", "approval@first"], [sounds, "NW0KRT", ""],
+                [undefined, "NW0KRT", "approval@first"]]
+                .map(([heard, address, under]) => WantMoves.pain(heard, address, under)),
+            ["held", "moved", "", "", "", "", ""]);
+        expect("each pain of the bell is said in fixed words that name no session, want "
+            + "or sum, and nothing is said of none",
+            ["held", "moved", "", "constructor", undefined].map(what =>
+                WantMoves.painSaid(what)),
+            ["sessions: own pain: A held bell rang at a later raising",
+                "sessions: own pain: An ask the person had heard rang again under another "
+                + "want", "", "", ""]);
         // A want that stands for days, as a look's does, sees ask after
         // ask raised over it: the sums kept of it are bounded, the
         // newest staying, and one that goes by again is the newest.
@@ -2199,6 +2237,39 @@ QtObject {
                 WantTurns.weighedAt({ "A b c": 2 }, [agedRow, "", "A b c"]),
                 WantTurns.weighedAt(undefined, [])],
             [agedRow, "", "", { "A b c": 1, [agedRow]: 1 }, {}]);
+        // A second answer to one row, let go in its turn, is news after
+        // a new act of his: it is told from one served late by when he
+        // gave it, against those the file keeps on that row alone.
+        const keptOn = { "A b c": 2, "A b c 1797420000000": 1, "A b c 1797420000005": 1,
+            "A b cd 1797420000009": 1, "A b c 2026-12-16T10:00:00Z": 1,
+            "answers let go are weighed": 1 };
+        const shown = [];
+        const sees = so => () => {
+            shown.push(so);
+            return so;
+        };
+        expect("an answer let go is newer than each one weighed on its row where he gave it "
+            + "after them all, by the daemon's count or a written time; one given before "
+            + "one of them, or at its moment, is not; one whose moment can't be read is "
+            + "taken as newer; and a row that holds none, or no file, holds none older",
+            [WantTurns.letNewer(keptOn, "A b c", "1797420000006"),
+                WantTurns.letNewer(keptOn, "A b c", 1797420000006),
+                WantTurns.letNewer(keptOn, "A b c", "2026-12-17T10:00:00.007Z"),
+                WantTurns.letNewer(keptOn, "A b c", "1797420000005"),
+                WantTurns.letNewer(keptOn, "A b c", "1797420000003"),
+                WantTurns.letNewer(keptOn, "A b c", "2026-12-16T09:59:59Z"),
+                WantTurns.letNewer(keptOn, "A b c", "some day"),
+                WantTurns.letNewer(keptOn, "A b cd", "1797420000008"),
+                WantTurns.letNewer(keptOn, "D e f", "1"),
+                WantTurns.letNewer(undefined, "A b c", "1")],
+            [true, true, true, false, false, false, true, false, true, true]);
+        expect("an answer let go no newer than one weighed on its row comes to nothing, "
+            + "with no look for his keys; a newer one comes to the bell, or to nothing "
+            + "where the window with his keys shows its session",
+            [WantTurns.letCame(false, sees(true)), shown.length,
+                WantTurns.letCame(true, sees(false)), WantTurns.letCame(true, sees(true)),
+                shown],
+            ["older", 0, "bell", "shown", [false, true]]);
         // The file says once a shell weighs them, so a later shell tells
         // one let go while none stood from those the first one found.
         const weighs = WantTurns.begunWith({ "A b c": 2 }, [agedRow, ""]);
@@ -2235,12 +2306,12 @@ QtObject {
                 { met: true, pairs: { "A b c": 1 } },
                 { met: false, pairs: { "A b c": 1, "D e f": -2 } },
                 { met: false, pairs: {} }, { met: false, pairs: { "A b c": -1 } }]);
-        const letCounts = [["bell", "aged"], ["twice", "node"], ["shown", ""],
+        const letCounts = [["bell", "aged"], ["older", "node"], ["shown", ""],
             ["paired", "turned"], ["rang", "turned"]]
             .reduce((so, [what, by]) => WantTurns.letTallied(so, what, by), WantTurns.none());
         expect("the journal counts each answer let go that no word of its session told "
-            + "before, those of no kind, those past the first of their row and those "
-            + "that stood so as the shell began",
+            + "before, those of no kind, those no newer than one weighed on their row "
+            + "and those that stood so as the shell began",
             [letCounts, WantTurns.stoodSo(letCounts, 2), WantTurns.stoodSo(letCounts, 0)
                 === letCounts, WantTurns.countsSaid(WantTurns.stoodSo(letCounts, 2))],
             [{ all: 0, rang: 0, held: 0, twice: 0, gone: 4, kindless: 1, again: 1, stood: 0 },
@@ -2255,13 +2326,13 @@ QtObject {
         expect("the journal says what came of each answer let go, by its session, the kind "
             + "of its ask and the kind of its why as the daemon words it, a kind that is "
             + "none of the daemon's said as none",
-            [letOf("bell", "aged"), letOf("twice", "node"),
+            [letOf("bell", "aged"), letOf("older", "node"),
                 letOf("shown", undefined), letOf("paired", "turned"),
                 letOf("no such", "a new\nword"),
                 WantTurns.weighedSaid("NW0KRT", { wants: "approval" }, 80, "paired")],
             [`${letLine("aged")}its ask stands again, so the want bell is asked for it once`,
-                `${letLine("node")}not the first answer to that ask to come back, so no want `
-                + "bell is asked",
+                `${letLine("node")}it is an older answer than one to that ask already let go, `
+                + "so no want bell is asked",
                 `${letLine("no kind")}the window with his keys shows it, so no want bell is `
                 + "asked",
                 `${letLine("turned")}its session's own word of it came before, so nothing `

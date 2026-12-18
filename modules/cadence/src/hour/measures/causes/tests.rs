@@ -62,17 +62,17 @@ fn case(class: &str, change: &str, ago: i64) -> Case {
     }
 }
 
-/// The keeper changed on 28 November, and cells still send the keeper
-/// before, so a cause line to either is heard, and one to anyone else
-/// isn't.
+/// The keeper changed on 28 November and on 18 December, and cells still
+/// send a keeper before, so a cause line to any of them is heard, and
+/// one to anyone else isn't.
 #[test]
-fn a_cause_line_to_the_keeper_or_the_keeper_before_is_heard_and_to_another_not() {
+fn a_cause_line_to_the_keeper_or_a_keeper_before_is_heard_and_to_another_not() {
     let line = "cause: racy test | change: core.nix#1";
-    for to in [
-        format!("@{KEEPER}"),
-        KEEPER.to_owned(),
-        "@1JQPPC".to_owned(),
-    ] {
+    let before = ["@1JQPPC", "@CGFUHT"].map(str::to_owned);
+    for to in [format!("@{KEEPER}"), KEEPER.to_owned()]
+        .into_iter()
+        .chain(before)
+    {
         assert_eq!(
             said(&[heard(sent(line, 60, &to))]).len(),
             1,

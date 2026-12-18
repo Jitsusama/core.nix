@@ -60,6 +60,7 @@ import { saidOfTheirLine, takenInLog } from "./sessions/answered-in-log.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
 import { heldAtSweep } from "./sessions/held-by-id.ts";
 import { lookAtHyphaState } from "./sessions/hypha-state.ts";
+import { extend } from "./sessions/one-at-the-tip.ts";
 import { lettingGo } from "./sessions/put-down.ts";
 import type { QuestState } from "./state.ts";
 import { tie, untie } from "./ties/tie.ts";
@@ -82,7 +83,6 @@ import {
 	create,
 	focus,
 	list,
-	load,
 	reclassify,
 	show,
 	unfocus,
@@ -550,7 +550,7 @@ async function dispatch(
 		case "create":
 			return create(state, pi, ctx, params, signal);
 		case "load":
-			return lettingGo(state, ctx, () => load(state, pi, ctx, params));
+			return lettingGo(state, ctx, () => extend(state, pi, ctx, params));
 		case "unload":
 			return lettingGo(state, ctx, () => unload(state));
 		case "show":

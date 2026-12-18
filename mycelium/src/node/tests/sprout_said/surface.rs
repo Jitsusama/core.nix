@@ -15,6 +15,8 @@ use std::os::unix::fs::symlink;
 
 use super::*;
 
+mod on_a_mac;
+
 /// The process the stand-in kernel names at the connection.
 const ASKER: i32 = 61;
 
@@ -326,8 +328,8 @@ async fn a_surface_is_dropped_on_a_machine_that_declares_nothing_as_proving_one(
     );
 }
 
-// A Mac's kernel names no unit of a process, so nothing there tells
-// the declared program from any other of the account.
+// A kernel that names no unit of a process and tells nothing of what
+// launchd started tells the declared program from no other.
 #[tokio::test]
 async fn a_surface_is_dropped_where_the_kernel_names_no_unit_of_a_process() {
     let dir = tempfile::tempdir().expect("a temporary folder");

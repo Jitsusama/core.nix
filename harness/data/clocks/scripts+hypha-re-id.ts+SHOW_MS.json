@@ -1,0 +1,7 @@
+{
+	"name": "SHOW_MS",
+	"where": "scripts/hypha-re-id.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long the re-id of ended hyphae gives this machine's node to say whether it still shares one record before it reads the record as shared, and so leaves it: the node answers one in tens of milliseconds, and a node that hangs must not hold a record's lock."
+}

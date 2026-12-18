@@ -45,7 +45,15 @@
 #
 # It gates nothing the repository's gate doesn't: a yes another holder
 # owes a head before the gate is its writer's to have, and nothing
-# here asks after one.
+# here asks anybody for one. Where ready's no is that no his-side
+# reader has read the head yet, by ready's own words, the run asks
+# ready again for fifteen minutes, since lay.sh told the writer at
+# the lay to ask for that read while the run went: a read written
+# meanwhile ends in a yes, where a run laid again would gate twenty
+# minutes more. Any other no of his side ends the run at once, named
+# in the result's first line, since no weighing again mends one.
+# Where origin's main holds the head already, merged by another road
+# as the run went, the run ends NOT RUN and says so.
 #
 # It ends 0 with GREEN where ready said yes, and 1 otherwise: RED
 # where the head was judged and found wanting, NOT RUN where the
@@ -55,7 +63,9 @@
 #
 # Settings beside those, each a machine's or a test's to say:
 # HEAD_LANDS_ORIGIN, the repository; HEAD_LANDS_PACKAGE, its folder
-# the harness's gate judges, `harness` where unsaid. What a run
+# the harness's gate judges, `harness` where unsaid; HEAD_LANDS_OWED,
+# the seconds it asks ready again for a his-side read, 900 where
+# unsaid, asked each fifteenth of them. What a run
 # machine keeps (its tools' folders, its store's door, its account's
 # git settings) is said by the machine that lays the run, in lines
 # lay.sh writes ahead of this text, and nothing here names any.
@@ -69,6 +79,10 @@ PACKAGE=${HEAD_LANDS_PACKAGE:-harness}
 # The most gates one run runs, and the most times it asks ready.
 GATES=3
 ASKS=4
+OWED=${HEAD_LANDS_OWED:-900}
+[[ -n $OWED && $OWED != *[!0123456789]* ]] || OWED=900
+every=$((OWED / 15))
+[[ $every -ge 1 ]] || every=1
 here=$PWD
 out=$here/out
 mkdir -p "$out" || exit 1
@@ -111,7 +125,7 @@ ended() {
     done
   } > "$out/result.txt"
   echo "rc=$rc" > "$out/rc.txt"
-  cd "$here" && rm -rf core g[0-9] m[0-9]
+  cd "$here" && rm -rf core g[0-9] m[0-9]*
   exit "$rc"
 }
 
@@ -262,11 +276,31 @@ for name in "${wholes[@]}"; do
     ended RED "the VM test $name, which merge-net needs names to run whole, failed" "vm-$name.log"
 done
 
+# What ready's log `$1` says his side wants of the head, on one line
+# into `owed`, nothing where its no is another's; and into `unread`
+# whether that is a read nobody has written yet, which a reader the
+# writer asked may write as the run waits. The words are merge-net's
+# own (tools/merge-net/src/ready/pull/his_side.rs): where they
+# change, a no of his side ends the run as any other no does.
+his_side() {
+  local line
+  line=$(grep -a 'merge-net says no yes of [0-9a-f]* \(until a his-side reader has read\|while it would leave\)' \
+    "$out/$1" 2> /dev/null | tail -n 1) || line=
+  unread=
+  [[ $line != *'until a his-side reader has read it:'*'GitHub holds no status named'* ]] || unread=1
+  owed=$(plain <<< "$line" | cut -c1-300) || owed=
+}
+
 asks=0
+tried=0
 weighed=0
+owed_until=
 while :; do
   main_now || ended "NOT RUN" "origin's main couldn't be read again before ready was asked" clone.log
   asked_at=$now
+  if git -C "$here/core" merge-base --is-ancestor "$H" "$asked_at" 2> /dev/null; then
+    ended "NOT RUN" "origin's main $asked_at holds the head already, merged by another road as this run went, so nothing is left to land and ready was asked no more"
+  fi
   folder_at "$asked_at"
   theirs=$folder
   folder_at "$gate_main"
@@ -278,10 +312,11 @@ while :; do
     weighed=$((weighed + 1))
     kept_run "$here/m$weighed" "merged$weighed" MAIN_SHA="$gate_main" MERGED=1
     rc=$?
-    said "merged$weighed rc=$rc, main $asked_at having moved $PACKAGE/ since the gate's main $gate_main"
     if [[ $rc == 0 ]]; then
+      said "merged$weighed rc=0, main $asked_at having moved $PACKAGE/ since the gate's main $gate_main"
       merged_out=$here/m$weighed/out
     elif [[ $gates -lt $GATES ]]; then
+      said "merged$weighed rc=$rc, which is no red: main's rules couldn't weigh what main $asked_at moved in $PACKAGE/ since the gate's main $gate_main, so the gate judges the head again at that main"
       gates=$((gates + 1))
       gate_main=$asked_at
       gate "$gates" "$gate_main"
@@ -289,6 +324,7 @@ while :; do
       [[ $gated == 0 ]] || gate_failed "main moved past the head as the run went, and "
       continue
     else
+      said "merged$weighed rc=$rc, main $asked_at having moved $PACKAGE/ since the gate's main $gate_main, with no gate left to run"
       ended "NOT RUN" "main moved $PACKAGE/ past each of $gates gates as the run went, and no merged run could weigh the last move: lay a run again, which begins on main as it then is" "merged$weighed/result.txt"
     fi
   fi
@@ -297,9 +333,23 @@ while :; do
     step "ready$asks" merge-net ready "$H"; then
     ended GREEN "ready's yes is written on $H, gated at what git makes of main $gate_main and the head; merge it within the hour the yes stands" "ready$asks.log"
   fi
+  his_side "ready$asks.log"
+  if [[ -n $unread ]]; then
+    if [[ -z $owed_until ]]; then
+      owed_until=$((EPOCHSECONDS + OWED))
+      said "ready$asks said no yes only for want of a his-side reader's read, so ready is asked again each $every s for $OWED s, for one written meanwhile"
+    fi
+    [[ $EPOCHSECONDS -lt $owed_until ]] ||
+      ended RED "the gate and the checks passed, and ready's one no is that no his-side reader has read the head, in the $OWED s this run asked again too: ask one to read $H, as the end of out/ready$asks.log says how, and once its yes is written lay a run at the same head with a fourth word, as 2" "ready$asks.log"
+    sleep "$every"
+    continue
+  fi
+  [[ -z $owed ]] ||
+    ended RED "the gate and the checks passed, and ready's no is his side's, which no run laid again mends: $owed" "ready$asks.log"
+  tried=$((tried + 1))
   main_now || now=$asked_at
   folder_at "$now"
-  [[ $asks -lt $ASKS && $folder != "$theirs" ]] ||
+  [[ $tried -lt $ASKS && $folder != "$theirs" ]] ||
     ended RED "merge-net ready refused the head, and out/ready$asks.log says why" "ready$asks.log"
   said "ready$asks refused while main moved $PACKAGE/ again, from $asked_at to $now, so it is weighed and asked again"
 done

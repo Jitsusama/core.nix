@@ -18,6 +18,19 @@
 # or stop by one POST, waiting out the operation the cloud answers
 # with, as gcloud waits, so the verb still ends only once the cloud has.
 #
+# A start where the places alone reach the most counts them by which
+# VMs the cloud lists as stopped (provider.sh's room_is_left). That
+# list was gcloud's still on 18 December, when the first starts by this
+# road were heard 7.361 s and 6.655 s after they were asked, 4.6 s of
+# it that one list, at 137 places against a most of 44. So the same
+# curl asks the list too, of each zone a place here keeps, and the
+# count reads that. The cloud takes 1.2 to 1.7 s to answer it by its
+# API as well, so the list had is kept, a start within ten minutes of
+# it counts by the kept one and asks none (provider.sh's kept_list),
+# and a start that had none of its own asks it afresh behind its wait
+# on the cloud, where it costs the verb nothing, as a stop does once
+# its VM has stopped.
+#
 # The token is the agents' account's, as every gcloud call here acts
 # (provider.sh's `acts_as`), said by the token program for this one
 # verb, held in memory and written nowhere: a program that mints it
@@ -39,7 +52,9 @@
 # What provider.sh, which holds this, sets above it, each asked for
 # here, so shellcheck takes any other name left unset for a mistake.
 : "${project:?provider.sh sets it}" "${acts_as:?provider.sh sets it}" \
-  "${ask_every:?provider.sh sets it}"
+  "${ask_every:?provider.sh sets it}" "${prefix:?provider.sh sets it}" \
+  "${places:?provider.sh sets it}" "${most:?provider.sh sets it}" \
+  "${kept_list:?provider.sh sets it}"
 
 # The program that says the agents' account's token, asked in gcloud's
 # own words, or nothing.
@@ -59,6 +74,12 @@ api_curl=
 # read none.
 api_vm=
 api_disk=
+# What the API listed of the VMs here when api_reads last asked it to,
+# a line each of name, status and id with a tab between, as gcloud
+# says its list, and the second it was asked in; no second where no
+# list was asked or had.
+api_listed=
+api_listed_at=
 
 # Words of another's, $1, as one printable line of at most 200
 # characters, for a line in `stops` or a refusal.
@@ -109,32 +130,116 @@ api_signs_in() {
 }
 
 # Asks the cloud's API with curl, each answer cut off after $1 seconds:
-# the rest are curl's words, its URLs among them. The token goes in a
-# config on curl's input, and no curlrc is read. It keeps in api_said
-# each answer's body and then its status. curl writes the status after
-# each body, on a line of its own that ends ` answered`, so a body is
-# all the lines before one, however many: the API is asked for each on
-# one line, and still says a refusal of the token on many. What curl
-# says of an ask that got no answer is kept in api_curl.
+# the words after it up to `--` are curl's, and each word after `--` a
+# URL. The URLs are asked at once, over the one connection where the
+# cloud takes them so, since what a start reads of the cloud is three
+# asks that wait on nothing of each other's. The token goes in a config
+# on curl's input, and no curlrc is read. It keeps in api_said, in the
+# URLs' order, each answer's body and then its status: asked at once,
+# answers end in any order, so curl writes each body to a file of its
+# own and, after each, on a line of its own that ends ` answered`,
+# which URL it was and its status. A body's lines are kept as one: the
+# API is asked for each on one line, and still says a refusal of the
+# token on many. An ask that got no answer is kept as 000, and what
+# curl says of it in api_curl. The files are in a folder beside the
+# places, the account's alone, not under $TMPDIR: what the guards
+# judge rests in them until curl ends, and the places' folder is the
+# one a fence hides from what it runs (home.nix's stateFolder).
 api_asks() {
-  local within=$1 line said body=
+  local within=$1 line said into at=0 body words=() urls=()
+  local -A codes=()
+  shift
+  while (($#)) && [[ "$1" != -- ]]; do
+    words+=("$1")
+    shift
+  done
   shift
   api_said=()
-  said=$(mktemp)
+  into=$(mktemp -d "${places}/.asked.XXXXXX" 2>/dev/null) || {
+    for line in "$@"; do
+      api_said+=('' 000)
+    done
+    api_curl="no folder beside the places could be made for the answers"
+    return 0
+  }
+  said=${into}/said
+  for line in "$@"; do
+    urls+=(--output "${into}/${at}" "${line}")
+    at=$((at + 1))
+  done
   while IFS= read -r line; do
-    if [[ "${line}" =~ ^([0-9]{3})\ answered$ ]]; then
-      api_said+=("${body}" "${BASH_REMATCH[1]}")
-      body=
-    else
-      body+=${line}
-    fi
+    [[ ! "${line}" =~ ^([0-9]+)\ ([0-9]{3})\ answered$ ]] ||
+      codes[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}
   done < <(printf 'header = "Authorization: Bearer %s"\n' "${api_word}" |
     timeout -k 5 "$((within + 10))" curl --disable --config - --silent --show-error --globoff \
-      --proto '=https' --connect-timeout 5 --max-time "${within}" \
-      --write-out '\n%{http_code} answered\n' "$@" 2>"${said}" || true)
-  api_curl=$(<"${said}")
-  rm -f "${said}"
+      --proto '=https' --connect-timeout 5 --max-time "${within}" --parallel \
+      --write-out '%{urlnum} %{http_code} answered\n' "${words[@]}" "${urls[@]}" 2>"${said}" || true)
+  for ((at = 0; at < $#; at++)); do
+    { body=$(<"${into}/${at}"); } 2>/dev/null || body=
+    api_said+=("${body//$'\n'/}" "${codes[${at}]:-000}")
+  done
+  { api_curl=$(<"${said}"); } 2>/dev/null || api_curl=
+  rm -rf "${into}"
   api_curl=$(api_errs "${api_curl}")
+}
+
+# Sets api_urls to the URL that lists, in each zone named, the VMs
+# whose names open as a machine's here, by the API's own filter for a
+# name matched whole by a regular expression. Fails, saying why in
+# api_unlisted, where that opening or a zone isn't plain letters,
+# digits and dashes, which can't go in a URL as it stands.
+api_urls=()
+api_list_urls() {
+  local each
+  api_urls=()
+  for each in "${prefix}" "$@"; do
+    [[ "${each}" =~ ^[a-z0-9-]{1,40}$ ]] || {
+      api_unlisted="${each:0:40} can't be asked of the cloud's API"
+      return 1
+    }
+  done
+  for each in "$@"; do
+    api_urls+=("${api}/projects/${project}/zones/${each}/instances?prettyPrint=false&maxResults=500&filter=name%20eq%20${prefix}.*&fields=items(name,status,id),nextPageToken")
+  done
+}
+
+# Takes the answers api_said holds from its entry $1 on, a list of a
+# zone's VMs each, for the zones after $2, the second they were asked
+# in: keeps them as api_listed and that second. A list is taken whole
+# or not at all, since a zone unanswered, or with more VMs than one
+# answer holds, would count its VMs as running: fails then, saying why
+# in api_unlisted.
+api_takes_lists() {
+  local at=$1 asked=$2 each code lines='' some
+  shift 2
+  api_listed=
+  api_listed_at=
+  for each in "$@"; do
+    code=${api_said[at + 1]:-nothing}
+    if [[ "${code}" != 200 ]]; then
+      api_unlisted="the cloud's API answered ${code} of the VMs in ${each}${api_curl:+ (${api_curl})}"
+      return 1
+    fi
+    # An answer with no body is no list either, which jq would pass
+    # as one of no VMs.
+    if [[ -z "${api_said[at]}" ]] || ! some=$(jq -r 'if type == "object" and (has("nextPageToken") | not)
+      then (.items // [])[] | [.name // "", .status // "", (.id // "" | tostring)] | @tsv
+      else error("in part") end' <<<"${api_said[at]}" 2>/dev/null); then
+      api_unlisted="the cloud's API listed the VMs in ${each} in part, or as no list"
+      return 1
+    fi
+    lines+=${some}$'\n'
+    at=$((at + 2))
+  done
+  # The VM this verb read is in a zone asked, so a list without it is
+  # no list of the VMs here, whatever the cloud answered it with: a
+  # filter it reads otherwise than it is written would list none.
+  [[ $'\n'"${lines}" = *$'\n'"${api_of}"$'\t'* ]] || {
+    api_unlisted="the cloud's API listed the VMs here without ${api_of}, which it read"
+    return 1
+  }
+  api_listed=${lines}
+  api_listed_at=${asked}
 }
 
 # Reads by the API the VM named $1, in folder $2 and zone $3, and the
@@ -142,13 +247,21 @@ api_asks() {
 # curl. Keeps what the cloud said of both, for same_vm and the verb to
 # judge; fails, saying why in api_left, where no token is said or the
 # cloud's API answers anything but 200 and a JSON object to both, a VM
-# gone among them, which gcloud then says in its own words.
+# gone among them, which gcloud then says in its own words. Each zone
+# named after those is listed in the same curl, the VMs in it whose
+# names open as a machine's here: kept, with the second it was asked
+# in, where the API answers 200 and a whole list of every zone, and
+# else why not is said in api_unlisted, the reads standing either way.
 api_reads() {
-  local name=$1 dir=$2 zone=$3 boot=$1 at said=()
+  local name=$1 dir=$2 zone=$3 boot=$1 at asked within said=() urls=()
+  local zones=("${@:4}")
   api_left=
   api_of=
   api_vm=
   api_disk=
+  api_listed=
+  api_listed_at=
+  api_unlisted=
   api_signs_in || return 1
   [[ "${zone}" =~ ^[a-z0-9-]{1,40}$ ]] || {
     api_left="its zone as kept is no zone's name"
@@ -161,11 +274,20 @@ api_reads() {
     }
   fi
   at=${api}/projects/${project}/zones/${zone}
-  api_asks 20 \
-    "${at}/instances/${name}?prettyPrint=false&fields=id,status,disks(source),scheduling/maxRunDuration,labels,labelFingerprint" \
+  urls=(
+    "${at}/instances/${name}?prettyPrint=false&fields=id,status,disks(source),scheduling/maxRunDuration,labels,labelFingerprint"
     "${at}/disks/${boot}?prettyPrint=false&fields=id,lastAttachTimestamp,lastDetachTimestamp"
+  )
+  api_list_urls "${zones[@]}" || zones=()
+  printf -v asked '%(%s)T' -1
+  # A list that never came holds the reads, answered long since, for
+  # as long as it is asked: ten seconds with one, six times what the
+  # cloud takes to answer it.
+  within=20
+  ((${#api_urls[@]} == 0)) || within=10
+  api_asks "${within}" -- "${urls[@]}" "${api_urls[@]}"
   said=("${api_said[@]}")
-  if [[ ${#said[@]} != 4 || "${said[1]}" != 200 || "${said[3]}" != 200 ]]; then
+  if [[ ${#said[@]} -lt 4 || "${said[1]}" != 200 || "${said[3]}" != 200 ]]; then
     api_left="the cloud's API answered ${said[1]:-nothing} of the VM and ${said[3]:-nothing} of its disk"
     api_left+=${api_curl:+ (${api_curl})}
     return 1
@@ -178,6 +300,116 @@ api_reads() {
   api_of=${name}
   api_vm=${said[0]}
   api_disk=${said[2]}
+  ((${#zones[@]} == 0)) || api_takes_lists 4 "${asked}" "${zones[@]}" || true
+}
+
+# Lists by the API, with the token a read of this verb's was said, the
+# VMs here in each zone named, and keeps the list as api_reads keeps
+# one. Fails, saying why in api_unlisted, where no read was made, no
+# zone is named or the list isn't had whole. It is asked for ten
+# seconds at the most, six times what the cloud takes to answer it,
+# since a start waits on it where a kept list found no room.
+api_relists() {
+  local asked
+  api_listed=
+  api_listed_at=
+  api_unlisted="the cloud's API wasn't read by this verb"
+  [[ -n "${api_of}" && -n "${api_word}" && $# -gt 0 ]] || return 1
+  api_unlisted=
+  api_list_urls "$@" || return 1
+  printf -v asked '%(%s)T' -1
+  api_asks 10 -- "${api_urls[@]}"
+  api_takes_lists 0 "${asked}" "$@"
+}
+
+# Says the list this verb had of the API, for a count to read as it
+# reads gcloud's (provider.sh's ask_stopped): the second it was asked
+# in on the first line, then a line a VM. Fails where none was had.
+api_lists() {
+  [[ -n "${api_listed_at}" && -z "${api_unlisted}" ]] || return 1
+  printf '%s\n%s\n' "${api_listed_at}" "${api_listed}"
+}
+
+# Keeps the list this verb had of the API for a later start's count
+# (provider.sh's kept_list), unless one asked later is kept already:
+# whole or not at all, by a rename, and its owner's alone to read. A
+# kept one of a second yet to come, as a clock set back leaves, is
+# replaced: no start reads it, and left, it would be read as young
+# once the clock reached it.
+keep_listed() {
+  local had kept new now
+  had=$(api_lists) || return 0
+  { kept=$(<"${kept_list}"); } 2>/dev/null || kept=0
+  kept=${kept%%$'\n'*}
+  printf -v now '%(%s)T' -1
+  [[ "${kept}" =~ ^[0-9]{1,18}$ ]] || kept=0
+  ((kept <= now)) || kept=0
+  ((${had%%$'\n'*} >= kept)) || return 0
+  new=$(umask 077 && mktemp "${kept_list}.XXXXXX") || return 0
+  if printf '%s\n' "${had}" >"${new}"; then
+    mv -f "${new}" "${kept_list}" || rm -f "${new}"
+  else
+    rm -f "${new}"
+  fi
+}
+
+# The zones a list of the VMs here is asked of: the verb's own, $2,
+# and each zone a place short of its end keeps, once, where those
+# places alone reach the most at the second $1, and else none, since
+# short of the most no count reads a list (provider.sh's hold_places).
+# A place past its end counts for nothing, so its zone is asked for
+# nothing: a zone only such places keep would else cost every start
+# its list where the cloud didn't answer for it. A zone kept as no
+# zone's name is left out: no VM is in it, and its place counts as any
+# the list doesn't name.
+lists_matter() {
+  local each zone live ends
+  local -A seen=()
+  zones_here=()
+  # Counted by the ends of its lines, with no process to count them.
+  live=$(live_places "$1")
+  ends=${live//[!$'\n']/}
+  ((${#live} > 0 && ${#ends} + 1 >= most)) || return 0
+  [[ ! "${2:-}" =~ ^[a-z0-9-]{1,40}$ ]] || {
+    seen[$2]=1
+    zones_here+=("$2")
+  }
+  while IFS= read -r each; do
+    { zone=$(<"${places}/${each}/zone"); } 2>/dev/null || continue
+    [[ "${zone}" =~ ^[a-z0-9-]{1,40}$ && -z "${seen[${zone}]:-}" ]] || continue
+    seen[${zone}]=1
+    zones_here+=("${zone}")
+  done <<<"${live}"
+}
+
+# Asks the list afresh behind the verb, while it waits on the cloud,
+# and keeps it for the next start's count; relist_ends waits it out,
+# so the verb that ends leaves no process behind. Nothing is asked
+# where no list matters here or the API wasn't read. Each file the verb holds open
+# that is named after is closed to the asking, so a lock the verb
+# holds goes with the verb, not with a list asked behind one cut off.
+# A list not had is said nowhere: the next start asks its own, and
+# says why where that one isn't had either.
+# What a verb cut off left beside the places an hour ago and more,
+# the answers it asked for or a list half kept, goes then too.
+relisting=
+relist_behind() {
+  local held
+  (
+    for held in "$@"; do
+      exec {held}>&-
+    done
+    find "${places}" -maxdepth 1 \( -name '.asked.*' -o -name "${kept_list##*/}.*" \) -mmin +60 \
+      -exec rm -rf {} + || true
+    if ((${#zones_here[@]})); then
+      api_relists "${zones_here[@]}" && keep_listed
+    fi
+  ) >/dev/null 2>&1 &
+  relisting=$!
+}
+relist_ends() {
+  [[ -z "${relisting}" ]] || wait "${relisting}" 2>/dev/null || true
+  relisting=
 }
 
 # What the API said of the place read, as its guards read gcloud's
@@ -213,7 +445,7 @@ api_posts() {
   shift 3
   api_op=
   api_left=
-  api_asks 30 --request POST --header 'Content-Type: application/json' "$@" \
+  api_asks 30 --request POST --header 'Content-Type: application/json' "$@" -- \
     "${api}/projects/${project}/zones/${zone}/${path}"
   said=("${api_said[@]}")
   ((${#said[@]} == 0)) || code=${said[-1]}
@@ -259,7 +491,7 @@ api_waits() {
       api_left="the cloud's API said no end of ${what} in time"
       return 1
     fi
-    api_asks 130 --request POST --header 'Content-Type: application/json' --data '' \
+    api_asks 130 --request POST --header 'Content-Type: application/json' --data '' -- \
       "${api}/projects/${project}/zones/${zone}/operations/${name}/wait?prettyPrint=false"
     said=("${api_said[@]}")
     if [[ ${#said[@]} = 2 && "${said[1]}" = 200 ]] &&

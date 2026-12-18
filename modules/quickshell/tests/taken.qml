@@ -92,6 +92,11 @@ ShellRoot {
                 && root.askedSoFar().length === 0
         },
         {
+            what: "reached, the connection is made with nothing asked",
+            run: () => Taken.reach(),
+            holds: () => JSON.stringify(root.askedSoFar()) === JSON.stringify(["connected"])
+        },
+        {
             what: "a search gives none at first, and says once it's found",
             run: () => {
                 root.given = Taken.search("Thursday  REVIEW");

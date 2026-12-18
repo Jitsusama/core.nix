@@ -688,6 +688,7 @@ async function heldForCouncil(
 			head: hosted.head,
 			...(hosted.headCommit ? { headCommit: hosted.headCommit } : {}),
 			change,
+			...(hosted.url ? { page: hosted.url } : {}),
 			...(changes.commits
 				? { listed: () => changes.commits?.(change) ?? Promise.resolve([]) }
 				: {}),

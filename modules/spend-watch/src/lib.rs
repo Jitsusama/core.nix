@@ -61,6 +61,7 @@ pub mod rent_kept;
 pub mod report;
 pub mod runs;
 pub mod series;
+pub mod session_turns;
 pub mod share_out;
 pub mod standing;
 pub mod stats;
