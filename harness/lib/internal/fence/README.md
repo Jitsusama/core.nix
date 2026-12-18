@@ -347,7 +347,10 @@ would miss what another binds over it.
   never the disk, the home folder, the harness's install, pi's own
   cache or state folder, or a link. The git guard trusts a home only
   while it is the folder pi's record, written by the first pi to read
-  it, says it first was.
+  it, says it first was. A process that refuses a home only because
+  its own install holds or lies in it writes no record of it, and on
+  a worker machine a read that keeps a home records it again as it
+  stands, since no person is there to remove a record.
 - **`fence-seed.ts`**: those own homes seeded from what the person's
   programs already downloaded (cargo's crates, index and git clones),
   copied one way by reflink, again at most every ten minutes.

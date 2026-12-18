@@ -28,19 +28,27 @@ import {
 	namedRepositoryHomes,
 	readNamedHomes,
 } from "../../../../lib/internal/fence/fence-repository-homes.ts";
+import { thisMachine } from "../../../../lib/internal/machine/machine.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
+import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 /**
  * The fence and its named homes as a new pi process loads them, with no
  * read of its own yet: what one process read, another doesn't know.
+ * With `install`, a process whose own install lies there.
  */
-async function anotherProcess() {
+async function anotherProcess(install?: string) {
+	const root = "../../../../lib/internal/fence/package-root.ts";
 	vi.resetModules();
+	if (install !== undefined) {
+		vi.doMock(root, () => ({ packageRoot: () => install }));
+	}
 	const fence = await import("../../../../lib/internal/fence/fence.ts");
 	const homes = await import(
 		"../../../../lib/internal/fence/fence-repository-homes.ts"
 	);
+	vi.doUnmock(root);
 	return {
 		guardsGitFolder: fence.guardsGitFolder,
 		namedRepositoryHomes: homes.namedRepositoryHomes,
@@ -111,13 +119,29 @@ describe("the repository homes the person's settings name", () => {
 	});
 	afterEach(() => rmSync(home, { recursive: true, force: true }));
 
-	const read = (disk: NamedHomeDisk, platform: NodeJS.Platform = "linux") =>
+	const judged = (disk: NamedHomeDisk, platform: NodeJS.Platform = "linux") =>
 		readNamedHomes(home, {
 			platform,
 			install: "/opt/harness",
 			own: ["/wharf/cache/pi"],
 			disk,
 		});
+	const read = (disk: NamedHomeDisk, platform?: NodeJS.Platform) => {
+		const { homes, refused } = judged(disk, platform);
+		return { homes, refused };
+	};
+
+	// What only this process refuses, another may keep, so it is told apart.
+	it("tells apart a home refused only for where its own install lies", () => {
+		naming(home, ["/opt", "/opt/harness/lib", "/wharf/link", "/gone"]);
+		const disk = standIn([home, "/opt", "/opt/harness/lib"], ["/wharf/link"]);
+		expect(judged(disk).homes, "none is kept").toEqual([]);
+		expect(judged(disk).installed, "the two the install refuses").toEqual([
+			"/opt",
+			"/opt/harness/lib",
+		]);
+		expect(judged(disk, "darwin").installed, "none off Linux").toEqual([]);
+	});
 
 	// F48, F60: the fence binds a quest's scratch and the session's trees
 	// back writable there, a writable spot in a home the guard trusts.
@@ -413,6 +437,85 @@ describe.skipIf(process.platform !== "linux")(
 			expect(namedRepositoryHomes(home), "still bound").toEqual([runs]);
 			naming(home, [runs]);
 			expect(guardsGitFolder(git, home), "still guarded").toBe(true);
+		});
+
+		// A check run from a tree in a room's named home doubted it for every
+		// session there, so each landing cloned its trees whole.
+		it("guards a home for other processes still, once a process installed in it refused it", async () => {
+			const git = repository(join(runs, "o", "r"));
+			naming(home, [runs]);
+			expect(guardsGitFolder(git, home), "guarded as first read").toBe(true);
+			const inside = await anotherProcess(join(runs, "o", "r", "harness"));
+			expect(inside.namedRepositoryHomes(home), "it keeps none").toEqual([]);
+			expect(inside.guardsGitFolder(git, home), "nor guards any").toBe(false);
+			const later = await anotherProcess();
+			expect(
+				later.guardsGitFolder(git, home),
+				"a process installed elsewhere doubts it",
+			).toBe(true);
+		});
+
+		it("guards a home a process installed in it read first", async () => {
+			const git = repository(join(runs, "o", "r"));
+			naming(home, [runs]);
+			const inside = await anotherProcess(join(runs, "o", "r", "harness"));
+			expect(inside.namedRepositoryHomes(home), "it keeps none").toEqual([]);
+			const later = await anotherProcess();
+			expect(
+				later.guardsGitFolder(git, home),
+				"a process installed elsewhere found it doubted",
+			).toBe(true);
+		});
+
+		describe("on a worker machine, where no person can remove a record", () => {
+			beforeEach(() => {
+				process.env[WORKER_SOCKET_VARIABLE] = join(home, "worker.sock");
+			});
+			afterEach(() => {
+				delete process.env[WORKER_SOCKET_VARIABLE];
+			});
+
+			it("guards a doubted home again, once a read keeps it", () => {
+				const git = repository(join(runs, "o", "r"));
+				naming(home, [runs]);
+				expect(guardsGitFolder(git, home), "guarded as first read").toBe(true);
+				naming(home, []);
+				expect(guardsGitFolder(git, home), "unbound, unguarded").toBe(false);
+				naming(home, [runs]);
+				expect(namedHomeDoubt(home, runs), "no doubt is left").toBeUndefined();
+				expect(guardsGitFolder(git, home), "guarded once kept again").toBe(
+					true,
+				);
+			});
+
+			it("guards a home made again, and one that turned up where pi found none", async () => {
+				const named = join(runs, "src");
+				const git = repository(join(named, "o", "r"));
+				naming(home, [named]);
+				expect(guardsGitFolder(git, home), "guarded as first read").toBe(true);
+				rmSync(named, { recursive: true });
+				repository(join(named, "o", "r"));
+				expect(guardsGitFolder(git, home), "the one put back").toBe(true);
+				const later = await anotherProcess();
+				expect(later.guardsGitFolder(git, home), "in a later process").toBe(
+					true,
+				);
+			});
+		});
+
+		it("names the machine, the home and a way a session can take in its doubt", () => {
+			const named = join(runs, "src");
+			mkdirSync(named);
+			naming(home, [named]);
+			expect(namedRepositoryHomes(home), "read first").toEqual([named]);
+			rmSync(named, { recursive: true });
+			mkdirSync(named);
+			const doubt = namedHomeDoubt(home, named) ?? "";
+			const opening = `On ${thisMachine()}, ${named} is not the folder`;
+			expect(doubt.slice(0, opening.length), "how it opens").toBe(opening);
+			expect(doubt, "a way a session can take").toContain(
+				"Cut the tree from a checkout under ~/src meanwhile (`work tree`), and ask the person to check",
+			);
 		});
 
 		// F57: a strict session there could write every clone in it.
