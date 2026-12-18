@@ -6,9 +6,6 @@
  * ledger's shape loses a role.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDb } from "../../../../lib/core/internal/sqlite/db.ts";
 import {
@@ -19,28 +16,20 @@ import {
 } from "../../../../lib/core/observability/ledger/index.ts";
 import { NOON, readRows, turnAged } from "./aged.ts";
 import { toOlderShape } from "./older-shape.ts";
+import { ledgerFolder, ledgerIn, spentBy } from "./shaped.ts";
 
-let dir: string;
 let path: string;
+let remove: () => void;
 let store: TurnStore;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "ledger-roles-"));
-	path = join(dir, "ledger.db");
+	({ path, remove } = ledgerFolder("ledger-roles-"));
 });
 
 afterEach(async () => {
 	await store.close();
-	rmSync(dir, { recursive: true, force: true });
+	remove();
 });
-
-/** A ledger in the shape named, opened as a session opens it. */
-async function ledgerIn(shape: "first" | "numbered"): Promise<TurnStore> {
-	const made = await openTurnStore(path);
-	await made.close();
-	if (shape === "numbered") await numberLedger(path);
-	return await openTurnStore(path);
-}
 
 /** A session's row as a log's scan gives it, which says nothing of a role. */
 const session = (sessionId: string) => ({
@@ -70,14 +59,13 @@ async function losesRoles(): Promise<void> {
 }
 
 /** Spend by a way, as a key and its cost and turns. */
-const spent = async (...by: Parameters<TurnStore["costBy"]>) =>
-	(await store.costBy(...by)).map(({ key, cost, turns }) => [key, cost, turns]);
+const spent = (...by: Parameters<TurnStore["costBy"]>) => spentBy(store, ...by);
 
 describe.each(["first", "numbered"] as const)(
 	"a session's role in a ledger of the %s shape",
 	(shape) => {
 		beforeEach(async () => {
-			store = await ledgerIn(shape);
+			store = await ledgerIn(path, shape);
 		});
 
 		it("is kept on the session's row and is what spend by role is grouped by", async () => {
@@ -270,7 +258,7 @@ describe.each(["first", "numbered"] as const)(
 
 describe("a session's role across a change of the ledger's shape", () => {
 	beforeEach(async () => {
-		store = await ledgerIn("first");
+		store = await ledgerIn(path, "first");
 		await store.recordTurns([
 			turnAged("f1", 1, 1, { sessionId: "finding" }),
 			turnAged("o1", 1, 2, { sessionId: "opened" }),

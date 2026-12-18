@@ -86,7 +86,9 @@ CREATE TABLE IF NOT EXISTS dropped_calls (
 	dropped_at_timestamp TEXT NOT NULL
 );
 -- A session as first made. What it has gained since (`role`, the role
--- it was started under) is added where it is lacking (shape.ts).
+-- it was started under, and the role it was moved to part way, when,
+-- and how far its log was read for that) is added where it is lacking
+-- (shape.ts).
 CREATE TABLE IF NOT EXISTS sessions (
 	session_id TEXT PRIMARY KEY,
 	cwd TEXT,
