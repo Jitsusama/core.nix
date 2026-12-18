@@ -29,7 +29,7 @@ fn these(named: &[(&str, Why)]) -> Passes {
 
 /// `machine` saying that its placer lists `listed` and lets `go`
 /// go.
-fn listing(mut machine: Machine, listed: &[&str], go: Option<&str>) -> Machine {
+pub(super) fn listing(mut machine: Machine, listed: &[&str], go: Option<&str>) -> Machine {
     machine.runs_listed = Some(Box::new(RunsListed {
         machines: listed.iter().map(|name| (*name).to_owned()).collect(),
         lets_go: go.map(str::to_owned),

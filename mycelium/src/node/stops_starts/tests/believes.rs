@@ -19,10 +19,11 @@ use super::acts::{may, osprey, outside, skiff_beside_osprey};
 use super::empties::looks;
 use super::listed_by::placers;
 use super::needs::at_once;
+use super::passes::listing;
 use super::starts::stopped_since;
 use super::{machine, read, when};
 use crate::balance::Verdict;
-use crate::facts::{Booted, Machine, RunsListed};
+use crate::facts::{Booted, Machine};
 use crate::node::ToldQueue;
 use crate::node::stops_starts::acts::Acting;
 use crate::node::stops_starts::armed::May;
@@ -39,16 +40,6 @@ fn believing(armed: &May, booked: &[&str], named: &[(&str, usize)]) -> Believes 
     let mut believes = Believes::default();
     let _told = believes.armed(placers(named), holds);
     believes
-}
-
-/// `machine` saying that its placer lists `listed` and lets `go`
-/// go.
-fn listing(mut machine: Machine, listed: &[&str], go: Option<&str>) -> Machine {
-    machine.runs_listed = Some(Box::new(RunsListed {
-        machines: listed.iter().map(|name| (*name).to_owned()).collect(),
-        lets_go: go.map(str::to_owned),
-    }));
-    machine
 }
 
 /// `machine` saying its placer holds runs unplaced and that its
