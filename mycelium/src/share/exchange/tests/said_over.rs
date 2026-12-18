@@ -543,3 +543,61 @@ fn a_reader_naming_a_third_machines_count_that_home_holds_takes_homes_copy() {
         "and nobody is told it changed one: {told:?}"
     );
 }
+
+// The same bytes under a higher count of home's are home's own copy,
+// held alike: nothing is counted and nothing crosses.
+#[test]
+fn a_reader_holding_homes_very_copy_under_a_count_gone_back_has_nothing_counted() {
+    let (skiff, tern) = behind_a_ledger_gone_back();
+    let before = crate::lines::said().len();
+    let mut near = skiff.exchange(&tern).for_worker();
+    hears_of_the_readme(&mut near, terns_readme(&tern));
+    assert_eq!(skiffs_count(&skiff), 1, "skiff's count of it stands");
+    let said = said_since(before, SAID_PAST);
+    assert!(said.is_empty(), "and its log says nothing of it: {said:?}");
+}
+
+// A worker given the hypha to write counts its own changes and may
+// hold what home never wrote: its copy is asked for as any is, and
+// home's count stands.
+#[test]
+fn a_writer_naming_a_count_of_homes_gone_back_has_nothing_counted() {
+    let (skiff, tern, _) = under_a_count_gone_back();
+    let gifts = &skiff.places;
+    gifts.give_to_write("tern", QUEST).expect("given to write");
+    let before = crate::lines::said().len();
+    let mut near = skiff.exchange(&tern).for_worker();
+    hears_of_the_readme(&mut near, terns_readme(&tern));
+    assert_eq!(skiffs_count(&skiff), 2, "skiff's count of it stands");
+    let said = said_since(before, SAID_PAST);
+    assert!(said.is_empty(), "and its log says nothing of it: {said:?}");
+}
+
+// A worker names what it likes. A count past half the counts there
+// are is counted past by nothing: counted to the top, home's next
+// change of the file would have no count to take.
+#[test]
+fn a_count_of_homes_past_half_the_counts_there_are_is_counted_past_by_nothing() {
+    let (skiff, tern, _) = under_a_count_gone_back();
+    let theirs = terns_readme(&tern);
+    let theirs = State {
+        version: theirs.version.changed_past("skiff", u64::MAX / 2),
+        ..theirs
+    };
+    let mut near = skiff.exchange(&tern).for_worker();
+    hears_of_the_readme(&mut near, theirs);
+    assert_eq!(skiffs_count(&skiff), 2, "skiff's count of it stands");
+}
+
+// A count of another of the person's machines above the one home
+// holds is a change home lacks, more than a count it lost: nothing
+// is counted, and the reader's copy stands.
+#[test]
+fn a_reader_naming_a_third_machines_count_above_homes_has_nothing_counted() {
+    let (skiff, tern, _) = under_a_count_gone_back();
+    changed_on_osprey_too(&tern);
+    let before = tern.read("README.md");
+    let (held, _) = held_once_begun_again(&skiff, &tern);
+    assert_eq!(skiffs_count(&skiff), 2, "skiff's count of it stands");
+    assert_eq!(held, before, "and tern holds the README it held");
+}
