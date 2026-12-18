@@ -11,6 +11,7 @@
   folder that holds more than the rows and a fuller carry that one cut short would replace,
   and without it removes nothing; neither reads nor sweeps a carry whose folder's name holds a
   tab; counts out a last row that begins «does not sign», so its main is put by the machines
-  that sign or by nobody, and names its machine once with the hour's mains it was counted out
-  of; and ends 64 with no folder or one that doesn't stand
+  that sign, by that machine's later row once its key is back, or by nobody, and names its
+  machine once with the hour's mains it was counted out of; and ends 64 with no folder or
+  one that doesn't stand
 ''
