@@ -103,6 +103,10 @@
 //!   line its keeper holds it under.
 //! - `ahead_let_go.rs`: a hypha held here for a pass ahead alone,
 //!   let go once the pass is dropped.
+//! - `claim_ended.rs`: the end of a claim, once a carry of a parked
+//!   session went through: its presence here let go, its unread
+//!   steers sent on, and its hold ended by the program that settles
+//!   the carry.
 
 mod ahead_kept;
 mod ahead_let_go;
@@ -113,6 +117,10 @@ pub(super) mod asks_landed;
 mod asks_left;
 mod back;
 mod binds_ahead;
+// Built for its cases alone: a carry of a parked session is what
+// asks it, and nothing in the node carries one.
+#[cfg(test)]
+mod claim_ended;
 pub(super) mod counted;
 mod dated_before;
 mod failed;

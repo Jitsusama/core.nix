@@ -6601,7 +6601,7 @@ impl<S: Store> End<S> {
         }
         if all && !self.held_back.is_empty() {
             self.held_back.judged = true;
-            let held = self.held_back.ids().cloned().collect();
+            let held = self.held_back.ids().map(str::to_owned).collect();
             return self.send_messages(held, writing, true).await;
         }
         self.send_held_back(whole_now, writing).await

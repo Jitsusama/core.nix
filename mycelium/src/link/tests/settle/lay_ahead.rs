@@ -71,36 +71,14 @@ async fn an_ask_to_lay_ahead_is_handed_to_its_node_naming_the_end_something_prov
              link proved whatever the frame says"
         );
     }
-    let before = crate::lines::said().len();
     let twice = format!(
         "{}{}",
         asks_of(1, HARBOUR, "s-harbour"),
         asks_of(2, HARBOUR, "s-harbour")
     );
-    let (answers, node_asked) = laying_asked_of_skiff(Carrier::Unkeyed, &twice, &[1, 2]).await;
     let why = "skiff lays a pass ahead as asked only over a link something proved the other \
                end of, which this one isn't";
-    let refused = json!({"Err": why});
-    assert_eq!(
-        answers,
-        [refused.clone(), refused],
-        "an end no key proved is refused"
-    );
-    assert!(
-        node_asked.is_empty(),
-        "and its node is asked nothing: {node_asked:?}"
-    );
-    let said = crate::lines::said().into_iter().skip(before);
-    let said: Vec<_> = said.filter(|line| line.contains(why)).collect();
-    let line = format!(
-        "kestrel asked that a pass ahead be laid here, refused: {why}; said once a reason \
-         while this link stands"
-    );
-    assert_eq!(
-        said,
-        [line],
-        "and skiff's log says who was refused, and why, once for the two"
-    );
+    super::an_end_no_key_proved_is_refused(&twice, "a pass ahead be laid", why).await;
 }
 
 // The other end chooses what it names, and the node hands a program

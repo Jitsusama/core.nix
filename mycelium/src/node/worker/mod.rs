@@ -706,6 +706,9 @@ mod entries;
 mod glimpse;
 mod hyphae;
 mod leases;
+// Built for its cases alone, as the end of a claim that asks it is.
+#[cfg(test)]
+pub(super) mod left_claimed;
 mod lend;
 mod own;
 pub(super) mod parks;

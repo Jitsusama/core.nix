@@ -70,6 +70,10 @@ const OTHER_WORDS: ReadonlyMap<string, string> = new Map([
 		"lib/internal/fence/fence-config-home.ts",
 		"a folder of the config home the fence keeps",
 	],
+	[
+		"lib/internal/fence/fence-machine-through.ts",
+		"the folder a node serves its full socket in, a name no machine's file lets through",
+	],
 	["lib/internal/carry/timings.ts", "a folder of the carry's timing logs"],
 	["lib/mesh/receptor.ts", "a name no receptor's source goes by"],
 	["lib/subagent/runpi/room-launch.ts", "a repository a room keeps"],

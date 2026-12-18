@@ -71,6 +71,7 @@ import { passedOver, patchChanges } from "./changes.ts";
 import {
 	doneFileOf,
 	type HandedTree,
+	type Handover,
 	readHandover,
 	underHome,
 } from "./handover.ts";
@@ -276,7 +277,7 @@ export type SettleEnd = "settled" | "kept" | "unnamed";
  * none of this.
  */
 async function keptWithin(
-	settling: Settling,
+	settling: Judging,
 	named: HandedTree,
 	trees: readonly HandedTree[],
 	carried: Carried,
@@ -293,7 +294,7 @@ async function keptWithin(
 
 /** One named tree's judgement, as a session that asked for it alone reads it. */
 async function judgedAlone(
-	settling: Settling,
+	settling: Judging,
 	tree: HandedTree,
 	trees: readonly HandedTree[],
 	carried: Carried,
@@ -307,37 +308,76 @@ async function judgedAlone(
 	return inner === undefined ? one : { kind: "kept", why: inner };
 }
 
+/** What a settle judges by, of what it is handed. */
+type Judging = Pick<
+	Settling,
+	"exec" | "from" | "session" | "home" | "holderOf" | "seated" | "room"
+>;
+
+/**
+ * The trees a settle is to judge, each where it stands here, one
+ * named at a place of its own where it stood, beside every tree its
+ * carry left and what the carry was of; or why none is judged, and
+ * how the settle then ends.
+ */
+function leftBy(
+	settling: Judging & Pick<Settling, "runsHere" | "tree">,
+):
+	| { trees: HandedTree[]; all: HandedTree[]; carried: Carried; done: Handover }
+	| { why: string; end: SettleEnd } {
+	const { from, session, home, tree: asked } = settling;
+	const done = readHandover(doneFileOf(from, session));
+	if (done === undefined) {
+		const why = `No done file in ${from} names session ${session}, so nothing here was carried to let go.`;
+		return { why, end: "kept" };
+	}
+	if (settling.runsHere) {
+		const why = `Session ${session} runs on this machine again, so its place here is still in use.`;
+		return { why, end: "kept" };
+	}
+	const left = (tree: HandedTree) => asLeft(tree, home);
+	const all = done.trees.map(left);
+	const trees =
+		asked === undefined ? all : leftAt(done.trees, home, asked).map(left);
+	if (asked !== undefined && trees.length === 0) {
+		return { why: noTreeAt(session, asked, all), end: "unnamed" };
+	}
+	const carried: Carried = { hypha: hyphaOf(from), named: done.quest };
+	return { trees, all, carried, done };
+}
+
+/**
+ * Whether a settle of the one tree `settling.tree` names would let
+ * it go now as a worktree, and why not where it wouldn't and a
+ * reason can be said. It judges as {@link settleTo} does and lets
+ * nothing go, so what asks before it settles reads the one judgement
+ * (left-placed.ts).
+ */
+export async function wouldGo(
+	settling: Judging & Pick<Settling, "runsHere"> & { readonly tree: string },
+): Promise<{ readonly goes: boolean; readonly why?: string }> {
+	const left = leftBy(settling);
+	if ("why" in left) return { goes: false, why: left.why };
+	for (const tree of left.trees) {
+		const one = await judgedAlone(settling, tree, left.all, left.carried);
+		if (one.kind === "whole" && one.top === undefined) continue;
+		return "why" in one && one.why !== undefined
+			? { goes: false, why: one.why }
+			: { goes: false };
+	}
+	return { goes: true };
+}
+
 /** Settles as {@link settle} does, and answers how it ended. */
 export async function settleTo(settling: Settling): Promise<SettleEnd> {
 	const { exec, from, session, say } = settling;
-	const done = readHandover(doneFileOf(from, session));
-	if (done === undefined) {
-		say({
-			kind: "failed",
-			why: `No done file in ${from} names session ${session}, so nothing here was carried to let go.`,
-		});
-		return "kept";
+	const left = leftBy(settling);
+	if ("why" in left) {
+		say({ kind: "failed", why: left.why });
+		return left.end;
 	}
-	if (settling.runsHere) {
-		say({
-			kind: "failed",
-			why: `Session ${session} runs on this machine again, so its place here is still in use.`,
-		});
-		return "kept";
-	}
-	const carried: Carried = { hypha: hyphaOf(from), named: done.quest };
+	const { trees, all, carried, done } = left;
 	const { tree: asked } = settling;
-	// Each where it stands here: one named at a place of its own, where it stood.
-	const left = (tree: HandedTree) => asLeft(tree, settling.home);
-	const all = done.trees.map(left);
-	const trees =
-		asked === undefined
-			? all
-			: leftAt(done.trees, settling.home, asked).map(left);
-	if (asked !== undefined && trees.length === 0) {
-		say({ kind: "failed", why: noTreeAt(session, asked, all) });
-		return "unnamed";
-	}
 	const judged: [HandedTree, Judged][] = [];
 	for (const tree of trees) {
 		const one =
@@ -508,7 +548,7 @@ interface Carried {
 
 /** Whether a carried tree holds only what went, and so may go. */
 async function judge(
-	settling: Settling,
+	settling: Judging,
 	tree: HandedTree,
 	carried: Carried,
 ): Promise<Judged> {

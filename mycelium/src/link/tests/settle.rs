@@ -28,6 +28,36 @@ fn asks_of(ask: u64, session: &str, tree: Option<&str>) -> String {
     format!("{}\n", json!({"Settle": asked}))
 }
 
+/// Holds that skiff's end refuses `twice`, one ask said as the asks
+/// numbered 1 and 2 by an end no key proved, in `why` each, asks its
+/// node nothing, and says once in its log that kestrel asked `what`
+/// and was refused.
+async fn an_end_no_key_proved_is_refused(twice: &str, what: &str, why: &str) {
+    let before = crate::lines::said().len();
+    let (answers, node_asked) = settling_asked_of_skiff(Carrier::Unkeyed, twice, &[1, 2]).await;
+    let refused = json!({"Err": why});
+    assert_eq!(
+        answers,
+        [refused.clone(), refused],
+        "an end no key proved is refused"
+    );
+    assert!(
+        node_asked.is_empty(),
+        "and its node is asked nothing: {node_asked:?}"
+    );
+    let said = crate::lines::said().into_iter().skip(before);
+    let said: Vec<_> = said.filter(|line| line.contains(why)).collect();
+    let line = format!(
+        "kestrel asked that {what} here, refused: {why}; said once a reason while this link \
+         stands"
+    );
+    assert_eq!(
+        said,
+        [line],
+        "and skiff's log says who was refused, and why, once for the two"
+    );
+}
+
 // Only the node of the machine a session left reads the carries it
 // kept, so the session's node asks it over their link, and the end
 // hands the ask to its node with the machine its link proved as who
@@ -66,36 +96,14 @@ async fn an_ask_to_settle_is_handed_to_its_node_naming_the_end_something_proved_
             "{carrier:?}: and of the one tree where the frame names one"
         );
     }
-    let before = crate::lines::said().len();
     let twice = format!(
         "{}{}",
         asks_of(1, "s-harbour", None),
         asks_of(2, "s-harbour", None)
     );
-    let (answers, node_asked) = settling_asked_of_skiff(Carrier::Unkeyed, &twice, &[1, 2]).await;
     let why = "skiff lets a carry's trees go as asked only over a link something proved the \
                other end of, which this one isn't";
-    let refused = json!({"Err": why});
-    assert_eq!(
-        answers,
-        [refused.clone(), refused],
-        "an end no key proved is refused"
-    );
-    assert!(
-        node_asked.is_empty(),
-        "and its node is asked nothing: {node_asked:?}"
-    );
-    let said = crate::lines::said().into_iter().skip(before);
-    let said: Vec<_> = said.filter(|line| line.contains(why)).collect();
-    let line = format!(
-        "kestrel asked that a carry's trees be let go here, refused: {why}; said once a \
-         reason while this link stands"
-    );
-    assert_eq!(
-        said,
-        [line],
-        "and skiff's log says who was refused, and why, once for the two"
-    );
+    an_end_no_key_proved_is_refused(&twice, "a carry's trees be let go", why).await;
 }
 
 // The machine a proved end names as the one asking is the one its

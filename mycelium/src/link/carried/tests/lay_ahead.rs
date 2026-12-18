@@ -74,37 +74,12 @@ fn an_ask_to_lay_ahead_is_put_to_no_end_whose_hello_says_no_lays_ahead() {
 // connected, which a link of this build says.
 #[test]
 fn an_ask_to_lay_ahead_is_handed_to_no_link_that_said_no_lays_ahead() {
-    let asked = || {
-        let carried: Carried = serde_json::from_value(said_of(false)).expect("the ask reads");
-        (carried, ())
-    };
-    let said_by = |line: Value| {
-        let line: Request = serde_json::from_value(line).expect("the line reads");
-        Carries::asked(&line).expect("a link's line").1
-    };
-    let before = said_by(json!({"Carry": {"machine": "tern", "settles": true}}));
-    assert_eq!(
-        before.reads(asked(), "tern").map(|_| ()),
-        Err(
-            "tern's link here is from before this ask, so tern was asked nothing and laid \
-             no pass; send nothing ahead and carry without a pass"
-                .to_owned()
-        ),
-        "a link that said no `lays_ahead` is handed none"
-    );
-    let newer = said_by(json!({"Carry": {"machine": "tern", "lays_ahead": true}}));
-    assert_eq!(
-        newer.reads(asked(), "tern").map(|_| ()),
-        Ok(()),
-        "a link that said the word is handed the ask"
-    );
-    let this = Carries::asked(&carries("tern", false))
-        .expect("a link's line")
-        .1;
-    assert_eq!(
-        this.reads(asked(), "tern").map(|_| ()),
-        Ok(()),
-        "a link of this build says the word as it connects"
+    settle::handed_only_to_a_link_that_says(
+        "lays_ahead",
+        &said_of(false),
+        "settles",
+        "tern's link here is from before this ask, so tern was asked nothing and laid no pass; \
+         send nothing ahead and carry without a pass",
     );
 }
 
