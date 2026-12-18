@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     AgentMachinesNamed, Bearing, BulkFared, Business, Chemosensed, DialTurn, Forked, Hypha,
     HyphaFrom, Keeps, KeptHold, MadeKept, Offers, OwnSessions, ReadsAs, Regrew, Rests, Returned,
-    Settled, Stands, Started, StartedOn, TakenUp, marked, relayed_ended,
+    Settled, Stands, Started, TakenUp, marked, relayed_ended,
 };
 use crate::facts::Machine;
 use crate::placement::Placement;
@@ -38,9 +38,9 @@ pub enum Response {
     /// id, as [`super::Request::StartedBy`] tells; one it says none of is
     /// left out.
     StartedBy(BTreeMap<String, String>),
-    /// What [`super::Request::StartedOn`] is answered, as [`StartedOn`]'s
-    /// note says.
-    StartedOn(BTreeMap<String, Vec<StartedOn>>),
+    /// What [`super::Request::StartedOn`] is answered, as
+    /// [`super::StartedOn`]'s note says.
+    StartedOn(BTreeMap<String, Vec<super::StartedOn>>),
     /// What the node's row says of each session asked about, by its
     /// id; one whose row says neither word, and one it holds no row
     /// of on its machine, is left out ([`super::Request::Returns`]).
