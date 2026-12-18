@@ -32,5 +32,6 @@ with those two alone, exactly, taking none of the host's patches, and
 `pi-windowed-patches-hold-on-pi-1-10` runs the three tests here on that
 build. A change to a patch here is made to its form there in the same
 change, which `pi-windowed-forms-make-the-same-change` holds by the
-`.sh` of its name here, and the folder goes once core's own pi is 1.10
+`.sh` of its name here, shown to fail on each difference by the
+`-tells.sh` beside it, and the folder goes once core's own pi is 1.10
 and the patches here are those.

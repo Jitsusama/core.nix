@@ -95,15 +95,19 @@ in
       '';
 
   # Each windowed patch's form for pi 1.10 says at its top what the patch
-  # for core's own pi says, and adds and removes the same text, and every
-  # patch has both forms. The tests run on both builds see a form left
-  # behind only where one asserts what changed; this sees a comment, a
-  # message or a guard no test reaches, in a second and with no pi built.
+  # for core's own pi says, and adds and removes the same text in the same
+  # files, and every patch has both forms, each applied by its build. The
+  # tests run on both builds see a form left behind only where one asserts
+  # what changed; this sees a comment, a message or a guard no test
+  # reaches, in a second and with no pi built. Its second step plants each
+  # such difference in a copy and has the first fail on it.
   pi-windowed-forms-make-the-same-change =
     pkgs.runCommandLocal "pi-windowed-forms-make-the-same-change" { }
       ''
         ${lib.getExe pkgs.bash} ${./pi-windowed-forms-make-the-same-change.sh} \
-          ${forms} ${forms}/on-1-10
+          ${forms} ${forms}/on-1-10 ${toString (map baseNameOf windowedPiOn110.patches)}
+        ${lib.getExe pkgs.bash} ${./pi-windowed-forms-make-the-same-change-tells.sh} \
+          ${./pi-windowed-forms-make-the-same-change.sh} ${forms} ${forms}/on-1-10
         touch $out
       '';
 
