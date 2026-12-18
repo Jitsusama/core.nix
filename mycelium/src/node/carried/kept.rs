@@ -193,6 +193,9 @@ impl<S: Store> Shared<S> {
     /// failed first ([`Self::end_unended`]), so it is among them.
     pub(in crate::node) fn tell_failed_untold(&self) {
         let now = jiff::Timestamp::now();
+        // Before the carries a stopped run left are kept as failed:
+        // a claim it laid says which of them it never packed.
+        self.claims_left(now);
         self.end_unended(now);
         self.failed_untold_at(now);
     }

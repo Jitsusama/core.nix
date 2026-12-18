@@ -10190,8 +10190,8 @@ impl<S: Store> Shared<S> {
     /// outlives a conversation and the line names it as it was when
     /// the carry was ordered; for the same reason the newest carry
     /// naming a hold judges it alone, so a session carried on from it
-    /// later and held nowhere yet keeps it. So does one whose program
-    /// runs: the look
+    /// later and held nowhere yet keeps it. So does one claimed for a
+    /// carry, which that carry ends, and one whose program runs: the look
     /// passes it over, and the end, run off the node's loop, reads it
     /// again and keeps one that no longer says parked or has a wake
     /// beside it (`hold::end::end_parked`). A look says each hold it
@@ -10202,7 +10202,7 @@ impl<S: Store> Shared<S> {
         if !self.processes.is_unattended() {
             return;
         }
-        let holds = hold::held(&self.held);
+        let holds = self.holds_unclaimed();
         if !holds.iter().any(|one| one.parked) {
             return;
         }

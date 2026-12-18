@@ -11,15 +11,33 @@
 //! link that sends its lines after it.
 
 use std::path::Path;
+use std::sync::TryLockError;
 
-/// Whether a claim's mark stands beside the hold `id` in `folder`:
-/// one look at the file, so each look of the node's may ask it of
-/// every parked hold.
-pub(in crate::node) fn stands(folder: &Path, id: &str) -> bool {
-    folder
-        .join(format!("{id}.claimed"))
-        .symlink_metadata()
-        .is_ok()
+use super::super::super::Shared;
+use super::held;
+use crate::store::Store;
+
+// Whether a claim's mark stands beside a hold: one look at the
+// file, so each look of the node's may ask it of every parked hold.
+pub(in crate::node) use crate::hold::holder::claimed::stands;
+
+impl<S: Store> Shared<S> {
+    /// Whether a look owes `session` a line, or holds one it is yet
+    /// to judge, which may be its: asked before a hold is claimed
+    /// and while one stands, of a session a line may wake. None
+    /// where a look runs now, so the thread that asks waits on
+    /// none; whoever asks takes that as a line owed.
+    pub(in crate::node) fn owes(&self, session: &str) -> Option<bool> {
+        if !held(&self.rousing.landed).is_empty() {
+            return Some(true);
+        }
+        let kept = match self.rousing.kept.try_lock() {
+            Ok(kept) => kept,
+            Err(TryLockError::Poisoned(kept)) => kept.into_inner(),
+            Err(TryLockError::WouldBlock) => return None,
+        };
+        Some(!kept.pending.is_empty() || kept.owed.contains_key(session))
+    }
 }
 
 /// Whether a claim's mark stands beside the hold that `wake` wakes.

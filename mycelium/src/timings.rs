@@ -195,6 +195,24 @@ pub struct Moved {
     /// Its arrival, as the file it sent home says it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arrive: Option<Timed>,
+    /// Who packed it where it wasn't told to pack itself: `node`, by
+    /// a run its node laid with no pi started. `told` is left out
+    /// beside it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub packed: Option<String>,
+    /// True where its node asked the arrival that lands it parked:
+    /// the shape asked, whatever it landed as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lands_parked: Option<bool>,
+    /// What the carry first saw it as where it went: `parked` or
+    /// `running`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<String>,
+    /// When the presence it was seen by says it was written, as that
+    /// presence says it: its own program's word, on the clock of the
+    /// machine it landed on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presence_at: Option<String>,
 }
 
 /// A carry as the node that carried it on keeps it: its record, who

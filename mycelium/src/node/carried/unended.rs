@@ -14,6 +14,11 @@ use crate::forage;
 use crate::store::Store;
 use crate::wire::By;
 
+/// The step a carry is kept as failed at where a stopped run claimed
+/// its session's hold to pack it and never did: the session was
+/// told nothing, and nothing of it left.
+pub(super) const UNPACKED: &str = "tell";
+
 impl<S: Store> Shared<S> {
     /// Keeps as failed each carry from here that a run of this node
     /// before this one told and kept no end of, once its session has
@@ -106,9 +111,14 @@ impl<S: Store> Shared<S> {
     /// own to tell of, so the look that kept it takes it as one left
     /// untold. The log says each; where the line can't be kept the
     /// carry stands as it did, and the look after keeps it.
-    fn keep_unended(&self, carry: &kept::Kept, step: &str, now: jiff::Timestamp) {
+    pub(super) fn keep_unended(&self, carry: &kept::Kept, step: &str, now: jiff::Timestamp) {
         let (here, to) = (&self.machine, carry.said("to").escape_debug());
-        let why = if step == Step::Push.name() {
+        let why = if step == UNPACKED {
+            format!(
+                "{here}'s node was stopped before it packed this carry's session, which it \
+                 told nothing, so nothing left for {to}"
+            )
+        } else if step == Step::Push.name() {
             format!(
                 "{here}'s node was stopped before it shared this carry's work with {to}, so \
                  no start was asked there"

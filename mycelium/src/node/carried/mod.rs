@@ -28,6 +28,10 @@
 //!   its carry is ordered, its own to say whatever the asker gave.
 //! - `kept.rs`: what is kept beside a failed carry's line, and the
 //!   telling an earlier run of the node left untold.
+//! - `packed.rs`: a session at rest that a program's carry packs
+//!   with no pi started: which sessions go so, the claim laid on
+//!   each one's parked hold, and, in `packed/`, the run that packs
+//!   it and what is done of the claim while that run goes.
 //! - `stopped.rs`: a failed carry a stopped run of the node left, done
 //!   and told by the node started again.
 //! - `unended.rs`: a carry a stopped run of the node told and kept
@@ -107,9 +111,6 @@ mod arrival_said;
 pub(super) mod asks_landed;
 mod asks_left;
 mod back;
-// Built for its cases alone: a carry of a parked session is what
-// asks it, and nothing in the node carries one.
-#[cfg(test)]
 mod claim_ended;
 pub(super) mod counted;
 mod dated_before;
@@ -128,6 +129,7 @@ mod ordered;
 mod owed_home;
 mod own_failed;
 pub(super) mod paced;
+mod packed;
 mod settle_asked;
 mod settle_landed;
 mod shared_from;
