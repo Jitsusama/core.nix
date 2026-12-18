@@ -8,7 +8,9 @@
 # such an ask goes to ${ASKED}.cloud, not $ASKED, where only what the
 # provider itself ran is written: each URL asked here, as `curl`, its
 # method and the URL, split by tabs. How many URLs each call of it
-# asked is written to ${ASKED}.calls, a line a call.
+# asked is written to ${ASKED}.calls, a line a call, and the seconds
+# each ask was given for its answer, the last `--max-time` said as
+# curl goes by, to ${ASKED}.within, after its method and its path.
 #
 # It takes only the words the provider asks curl with, and refuses an
 # ask that leaves one of them out: no curlrc, its config on its input,
@@ -45,7 +47,8 @@
 #   while $CLONE_FAILS is, the clone made all the same, with the
 #   cloud's error for a clone asked too soon after another while
 #   $CLONE_RATED is, no clone made, and never while $CLONE_RUNS is,
-#   the clone made; with a
+#   the clone made; while $CLONE_UNSAID is set the clone is made and
+#   the ask answered nothing, as one whose answer was lost; with a
 #   `sourceSnapshot` it keeps a filled disk in the zone, ready, or
 #   being made still while $FILL_RUNS is set. `DELETE disks/NAME`
 #   deletes a clone or a filled disk, or answers 404; while
@@ -101,7 +104,7 @@ refuse() {
 [[ "${1:-} ${2:-} ${3:-}" = "--disable --config -" ]] ||
   refuse "asked $*, not with no curlrc and its config on its input"
 shift 3
-method=GET data='' with_data='' wrote='' urls=() outs=() into='' given=' '
+method=GET data='' with_data='' wrote='' urls=() outs=() into='' given=' ' within=''
 while (($#)); do
   case $1 in
   --output)
@@ -122,6 +125,8 @@ while (($#)); do
   --connect-timeout | --max-time)
     [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || refuse "asked with $1 ${2:-}, which bounds nothing"
     given+="$1 "
+    # The last one said is the one curl goes by.
+    [[ "$1" != --max-time ]] || within=$2
     shift 2
     ;;
   --write-out)
@@ -242,6 +247,7 @@ for nth in "${!urls[@]}"; do
     rest=${rest%%\?*}
   fi
   [[ "&${query}&" = *"&prettyPrint=false&"* ]] || refuse "asked of ${url} for a body on more than one line"
+  printf '%s %s %s\n' "${method}" "${rest}" "${within}" >>"${ASKED:?}.within"
   if [[ "${config}" != "header = \"Authorization: Bearer ${token}\"" ]]; then
     answer 401 "$(error 401 "Request had invalid authentication credentials.")"
     continue
@@ -353,7 +359,13 @@ for nth in "${!urls[@]}"; do
       else
         mkdir -p "${beside}/clones"
         printf '%s\n%s\n' "${zone}" "$(jq -r .id "${beside}/filled/${zone}/${from##*/}")" >"${beside}/clones/${named}"
-        operation clone "${CLONE_FAILS:+stand-in failure of a clone}"
+        if [[ -n "${CLONE_UNSAID:-}" ]]; then
+          answer 000 ''
+          printf 'curl: (28) Operation timed out\n' >&2
+          silent=yes
+        else
+          operation clone "${CLONE_FAILS:+stand-in failure of a clone}"
+        fi
         # One that never ends is kept as running still, so each wait
         # on it says so.
         if [[ -n "${CLONE_RUNS:-}" ]]; then

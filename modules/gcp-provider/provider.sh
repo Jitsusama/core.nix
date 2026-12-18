@@ -933,7 +933,9 @@ make_reads() {
 # on with RESOURCE_OPERATION_RATE_EXCEEDED and no disk made (PUR3W9
 # 336fe1d9): that make fills, as any whose clone isn't had does, since
 # the half minute's wait would come out of the four minutes its fill
-# may need. Every make deletes, once its VM is made and in each zone
+# may need. A make asks for a clone in one zone, so one not had costs
+# its seconds once, and the zones after fill. Every make deletes,
+# once its VM is made and in each zone
 # it read, the filled disks
 # no make here would clone, so a zone keeps one and a provider that
 # clones no longer keeps none: one named for another snapshot's id,
@@ -1066,16 +1068,21 @@ keep_filled() {
 # snapshot. A clone asked for and not known to be refused may stand,
 # so it is deleted before the fill is asked under its name, $5 and $6
 # being the asker and what it said, for unclone's line. Where the
-# cloud took the clone's ask and its delete isn't known to have gone,
-# this fails with 2, and the make asks no create in the zone, whose
-# fill the cloud would refuse for the name. Where the ask itself got
-# no answer or a refusal, the make fills whatever the delete says:
-# an API that has stopped answering made no clone, most likely, and
-# gcloud may still make the VM, as it did before a make cloned.
+# clone's delete isn't known to have gone, this fails with 2, and the
+# make asks no create in the zone for now, whose fill the cloud would
+# refuse for the name. One case fills all the same: the clone's ask
+# and its delete both got no answer at all, since an API that has
+# stopped answering made no clone, most likely, and gcloud may still
+# make the VM, as it did before a make cloned. Sets `clone_asked`
+# once the cloud is asked for a clone, had or not: a make asks for
+# one in one zone, so the seconds a clone not had costs are spent
+# once.
 clone_left=
+clone_asked=
 clone_data() {
   local name=$1 zone=$2 kept=$3 gib=$4 filled source body ended=0 left why had by pairs
   cloned_of=
+  clone_asked=
   clone_left="the zone's filled disks weren't read"
   had=$(api_filled_in "${zone}") || return 1
   filled=$(filled_name "${kept}")
@@ -1094,11 +1101,12 @@ clone_data() {
   # killed before its create takes the clone leaves the disk's name
   # and zone in its folder for a hand to find.
   printf '%s %s clone\n' "${name}-${data_disk}" "${zone}" >>"${dir}/asked"
+  clone_asked=yes
   left=$(wait_left 10 "${by}")
   api_posts "${zone}" "disks?prettyPrint=false" "the clone of ${filled}" --max-time "${left}" \
     --data "${body}" 2>/dev/null || {
     clone_left=${api_left}
-    unclone "${name}" "${zone}" "$5" "$6" || true
+    unclone "${name}" "${zone}" "$5" "$6" || [[ -n "${unheard}" ]] || return 2
     return 1
   }
   # What the cloud says of a clone it took and then failed goes to
@@ -1127,15 +1135,27 @@ clone_data() {
 # cloud says neither that it went nor that there is none, this fails,
 # and the make says so on its error output and in `stops`, for $3
 # said as $4, since nothing else here asks after a disk no VM holds,
-# and it would bill on unseen.
+# and it would bill on unseen. Sets `unheard` where the delete's ask
+# got no answer at all, which says nothing of whether a clone stands.
+unheard=
 unclone() {
   local name=$1 zone=$2 why
+  unheard=
   if api_posts "${zone}" "disks/${name}-${data_disk}?prettyPrint=false" "the delete of ${name}'s clone" \
     --max-time 10 --request DELETE 2>/dev/null; then
-    ! within=10 api_waits "${zone}" "the delete of ${name}'s clone" 2>/dev/null || return 0
-    why=${api_left:-the cloud ended its delete with an error}
+    # What the cloud says of a delete it took and then failed goes
+    # to the error output, read here for the line in `stops`.
+    if within=10 api_waits "${zone}" "the delete of ${name}'s clone" 2>"${dir}/unclone-said"; then
+      rm -f "${dir}/unclone-said"
+      return 0
+    fi
+    { why=$(<"${dir}/unclone-said"); } 2>/dev/null || why=
+    rm -f "${dir}/unclone-said"
+    why=$(api_line "${why#gcp-provider: }")
+    why=${api_left:-${why:-the cloud ended its delete with an error}}
   else
     [[ "${api_left}" != "the cloud's API answered 404 to "* ]] || return 0
+    [[ "${api_left}" != "the cloud's API answered 000 to "* ]] || unheard=yes
     why=${api_left}
   fi
   make_says "${name}" "$3" "$4" "make may have left ${name}-${data_disk} in ${zone}, a clone no VM holds: ${why}"
@@ -1146,7 +1166,9 @@ unclone() {
 # Asks once more for the delete of the clone made for the VM $1 in
 # each zone named after $3, where the first ask wasn't known to have
 # gone: the cloud may refuse the delete of a disk it is still making,
-# and by the make's end, a create later, it has made it. One that
+# and by the make's end, a create later, it has made it. Only a zone
+# whose create made no data disk of the name is given: one skipped,
+# or one out of stock, whose create would have attached the clone. One that
 # goes now is said in `stops`, for $2 said as $3, after the line that
 # said it may be left; one that doesn't is said again. None is asked
 # where the twenty seconds a delete may take would run past the end
@@ -1167,6 +1189,7 @@ make_machine() {
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
   local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named='' cloned_of='' data_at
   local data_fill data_of took the_filled clones_of='' cloned tidy_by unmade strays=()
+  local todo=() nth=0 first spent='' again=''
   as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
@@ -1363,7 +1386,16 @@ make_machine() {
   # boot stays off, since the image's grub and kernel are signed by no key
   # the firmware trusts, until a signed boot such as lanzaboote's is made
   # (ISXEG8's R-cloud-no-secure-boot).
-  for zone in ${zones}; do
+  # A zone skipped for a clone that may still stand in it is come
+  # back to once the others are tried: by then the cloud has made the
+  # disk it may have refused to delete while making, so its delete is
+  # asked again and, once it goes, the zone filled in. So a slow clone
+  # in the one zone with stock fails no make a fill would have made.
+  read -ra todo <<<"${zones//$'\n'/ }"
+  first=${#todo[@]}
+  while ((nth < ${#todo[@]})); do
+    zone=${todo[nth]}
+    nth=$((nth + 1))
     # A zone asked once the make's time is out could only be cut off,
     # leaving a VM to delete, so it isn't asked, and the failure says so.
     now=$(date +%s)
@@ -1385,14 +1417,29 @@ make_machine() {
     # zone is asked to keep the one filled disk it should.
     data_fill=${data}
     cloned_of=
-    if [[ -n "${clones_of}" ]]; then
+    if [[ "${zone}" = "${again}" ]] && ((nth > first)); then
+      again=
+      unclone "${name}" "${zone}" "${by}" "${as}" || {
+        tried+=("${zone}: not asked again, ${name}-${data_disk} may still stand there")
+        continue
+      }
+      make_says "${name}" "${by}" "${as}" \
+        "make left no ${name}-${data_disk} in ${zone} after all, deleted at its second ask"
+    fi
+    if [[ -n "${clones_of}" && -z "${spent}" ]]; then
       cloned=0
       clone_data "${name}" "${zone}" "${data_kept}" "${data_at}" "${by}" "${as}" || cloned=$?
+      # A clone asked for and not had has cost this make its seconds,
+      # so the zones after fill: a cloud slow to clone in each would
+      # else take the make's whole time and make nothing.
+      [[ "${cloned}" = 0 || -z "${clone_asked}" ]] || spent=yes
       # A clone that may still stand holds the name the fill's disk
-      # would take, so this zone is asked for no create.
+      # would take, so this zone is asked for no create until the
+      # others are tried.
       [[ "${cloned}" != 2 ]] || {
         tried+=("${zone}: not asked, ${name}-${data_disk} may still stand there, ${clone_left}")
-        strays+=("${zone}")
+        again=${zone}
+        todo+=("${zone}")
         continue
       }
       if [[ "${cloned}" = 0 ]]; then
@@ -1401,6 +1448,9 @@ make_machine() {
       fi
       [[ -z "${clone_left}" ]] ||
         make_says "${name}" "${by}" "${as}" "make fills its data disk of the snapshot, ${clone_left}"
+    elif [[ -n "${clones_of}" ]]; then
+      make_says "${name}" "${by}" "${as}" \
+        "make fills its data disk of the snapshot, the clone this make asked for wasn't had"
     fi
     # How long the make took to ask its create is written down where
     # the API road is, as a start's is, with which list it counted by
@@ -1509,7 +1559,7 @@ make_machine() {
       # no make waits on it for its create, and inside ten seconds
       # and the make's asks after its own end.
       filled_said=
-      restray "${name}" "${by}" "${as}" "${strays[@]}"
+      restray "${name}" "${by}" "${as}" ${again:+"${again}"} "${strays[@]}"
       if api_road; then
         tidy_by=$(date +%s)
         tidy_by=$((tidy_by + 10))
@@ -1531,7 +1581,7 @@ make_machine() {
     out_of_stock "${answer}" || break
     # A zone out of stock made no VM, so the clone made there is no
     # VM's to go with: deleted here, before another zone is asked.
-    [[ -z "${cloned_of}" ]] || unclone "${name}" "${zone}" "${by}" "${as}" || true
+    [[ -z "${cloned_of}" ]] || unclone "${name}" "${zone}" "${by}" "${as}" || strays+=("${zone}")
     cloned_of=
   done
   # A create that failed any other way may have made a VM that took
@@ -1543,7 +1593,7 @@ make_machine() {
   unmade=0
   (unmake "${name}" "${asked[@]}") || unmade=$?
   [[ -z "${cloned_of}" ]] || unclone "${name}" "${zone}" "${by}" "${as}" || true
-  restray "${name}" "${by}" "${as}" "${strays[@]}"
+  restray "${name}" "${by}" "${as}" ${again:+"${again}"} "${strays[@]}"
   [[ "${unmade}" = 0 ]] || exit "${unmade}"
   rm -rf "${dir}"
   fail "${name} was made in no zone: ${tried[*]}"

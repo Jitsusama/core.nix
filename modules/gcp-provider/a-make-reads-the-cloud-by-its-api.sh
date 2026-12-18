@@ -25,10 +25,15 @@
 #   refuses, fails, ends as asked too soon after another or doesn't
 #   end in the seconds a clone has leaves the make to fill, asked for
 #   once; one made and not attached is deleted, in a zone out of
-#   stock and after a failed make's VM too; where the cloud took the
-#   clone and its delete isn't heard that is said, the zone asked for
-#   no create and the delete asked once more at the make's end; and
-#   one whose ask got no answer is filled over in its zone. Once the
+#   stock and after a failed make's VM too; where the cloud answers
+#   its delete and it isn't known gone that is said, the zone asked
+#   for no create until the others are tried, then come back to, its
+#   delete asked again and the zone filled in, and the delete asked
+#   once more at the make's end where a VM is made elsewhere; one
+#   whose ask and delete both got no answer is filled over in its
+#   zone. A make asks for a clone in one zone: the zones after one
+#   not had fill. Each of these asks is given the seconds it has.
+#   Once the
 #   VM is made, a disk kept filled that no make here
 #   would clone is deleted in whichever zone it was read, one the
 #   cloud is making or deleting still left be, and none whose name
@@ -77,7 +82,7 @@ state=${XDG_STATE_HOME}/kept-apart/gcp-provider
 stops=${state}/stops
 places=${state}/places
 mkdir -p "${HOME}" "${CLOUD}" "${CLOUD}-beside/disks" "${TMPDIR}" "${state}"
-touch "${ASKED}" "${ASKED}.cloud" "${ASKED}.calls" "${stops}"
+touch "${ASKED}" "${ASKED}.cloud" "${ASKED}.calls" "${ASKED}.within" "${stops}"
 image=made-gcp-machine-node-standin
 printf '{"image":"%s","id":"4485624313914713517"}\n' "${image}" >"${state}/images.jsonl"
 
@@ -96,6 +101,7 @@ afresh() {
   : >"${ASKED}"
   : >"${ASKED}.cloud"
   : >"${ASKED}.calls"
+  : >"${ASKED}.within"
   lines=$(wc -l <"${stops}")
 }
 
@@ -223,6 +229,10 @@ curl	GET	${at}/disks/${filled}-data?prettyPrint=false&fields=sourceSnapshotId,so
 # on that ask for its create.
 [[ "$(tr '\n' ' ' <"${ASKED}.calls")" = "6 2 1 " ]] ||
   fail "its make with a data snapshot asked its reads in more than one curl before the create and one after, or asked for the filled disk before them: $(tr '\n' ' ' <"${ASKED}.calls")"
+# And that ask is given five seconds at the most, so a cloud slow to
+# answer it holds the made machine's answer no longer.
+grep -qxE 'POST disks [1-5]' "${ASKED}.within" ||
+  fail "its ask for a filled disk was given for its answer: $(grep '^POST disks ' "${ASKED}.within" | tr '\n' ',')"
 created_with "${fills}" "${filled}" || fail "its make with no filled disk kept made no data disk of the snapshot named"
 [[ "$(wrote)" = "${filled} ${owner} make fills its data disk of the snapshot, ${zone} keeps no disk ready that is filled of snapshot ${snapshot_id}
 ${filled} ${owner} make asked its create in ${zone} N s after it was asked
@@ -303,6 +313,12 @@ curl GET" ]] || fail "its make of a clone asked: $(kinds | tr '\n' ',')"
 [[ "$(sed -n 8,9p "${ASKED}")" = "curl	POST	${at}/disks?prettyPrint=false
 curl	POST	${at}/operations/operation-clone-"*"/wait?prettyPrint=false" ]] ||
   fail "its make of a clone didn't ask the clone and wait it out before its create"
+# The clone's ask has ten seconds at the most, and the wait on it no
+# more than the twenty-five a clone has.
+grep -qxE 'POST disks ([1-9]|10)' "${ASKED}.within" ||
+  fail "its ask for a clone was given for its answer: $(<"${ASKED}.within")"
+grep -qxE 'POST operations/operation-clone-[0-9]+/wait ([1-9]|1[0-9]|2[0-5])' "${ASKED}.within" ||
+  fail "its wait on a clone was given: $(<"${ASKED}.within")"
 created_with "${clones}" "${cloned}" || fail "its create didn't attach the clone made for it"
 ! grep -q '^compute	instances	create	.*--create-disk=' "${ASKED}" || fail "its create of a clone filled a data disk too"
 [[ "$(wrote)" = "${cloned} ${owner} make asked its create in ${zone} N s after it was asked, data cloned
@@ -349,6 +365,13 @@ created_at=$(grep -n '^compute	instances	create	' "${ASKED}" | cut -d : -f 1)
 [[ -n "${deleted_at}" && "${deleted_at}" -lt "${created_at}" ]] ||
   fail "a clone the cloud failed wasn't deleted before the fill was asked under its name"
 [[ "$(grep -cxF -- "${clone_asked}" "${ASKED}")" = 1 ]] || fail "it asked again for a clone the cloud failed"
+# Its delete and the wait for it to go have ten seconds each.
+[[ "$(grep -cxE "(DELETE disks/${left}-data|POST operations/operation-delete-.*/wait) ([1-9]|10)" "${ASKED}.within")" = 2 ]] ||
+  fail "the delete of a clone the cloud failed was given: $(<"${ASKED}.within")"
+# A clone the cloud made, its answer lost, is deleted as one it
+# failed is, and the data disk filled in the zone.
+filled_for "the cloud's API answered 000 to the clone of ${kept_filled} (curl: (28) Operation timed out)" CLONE_UNSAID=1
+[[ "$(<"${places}/${left}/zone")" = "${zone}" ]] || fail "it left the zone of a clone whose answer was lost and whose delete went"
 # A clone the cloud doesn't end in the seconds a make gives one, two
 # of this provider's, is given up, deleted and the data disk filled.
 maker=${hasty}
@@ -395,6 +418,39 @@ wrote | grep -qxF -- "${left} ${owner} make left no ${left}-data in ${zone} afte
   fail "its make that deleted its clone at a second ask wrote: $(wrote)"
 rm -f "${CLOUD}-beside/delete-refused"
 rm -rf "${CLOUD}-beside/filled/${next}"
+# So is one made with its answer lost, where the cloud answers its
+# delete and it isn't gone: the cloud heard, so a clone may stand.
+afresh
+left=$(made CLONE_UNSAID=1 CLONE_DELETE_LATER=1 2>/dev/null) ||
+  fail "it made no place past a zone whose clone, its answer lost, wasn't ready to delete"
+next=$(<"${places}/${left}/zone")
+[[ "${next}" != "${zone}" ]] || fail "it filled over a clone the cloud had answered for as standing"
+! grep -q "^compute	instances	create	.*--zone=${zone}	" "${ASKED}" ||
+  fail "it asked a create of the zone a clone, its answer lost, may still stand in"
+[[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "it left a clone, its answer lost, that a second ask would have deleted"
+rm -f "${CLOUD}-beside/delete-refused"
+rm -rf "${CLOUD}-beside/filled/${next}"
+# A make asks for a clone in one zone: once one isn't had, the zone
+# after fills, so a cloud slow to clone takes those seconds once.
+# And the zone skipped is come back to when the others have no
+# stock: its clone is asked deleted again and, gone, the zone filled
+# in, so the make is made where a fill alone would have made it.
+afresh
+left=$(made CLONE_FAILS=1 CLONE_DELETE_LATER=1 'OUT_OF=us-central1-b us-central1-c us-central1-f' 2>/dev/null) ||
+  fail "it made no place in the one zone with stock, whose clone wasn't ready to delete at first"
+[[ "$(<"${places}/${left}/zone")" = "${zone}" ]] || fail "it made a place in a zone out of stock"
+created_with "${fills}" "${left}" || fail "it didn't fill a data disk in the zone it came back to"
+[[ "$(grep -cxF -- "${clone_asked}" "${ASKED}")" = 1 ]] || fail "it asked for a clone in a second zone, the first not had"
+[[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "it left a clone in the zone it came back to"
+[[ "$(wrote | sed -n '2,6p')" = "${left} ${owner} make fills its data disk of the snapshot, the clone this make asked for wasn't had
+${left} ${owner} make asked its create in us-central1-b N s after it was asked
+${left} ${owner} make fills its data disk of the snapshot, the clone this make asked for wasn't had
+${left} ${owner} make asked its create in us-central1-c N s after it was asked
+${left} ${owner} make fills its data disk of the snapshot, the clone this make asked for wasn't had" ]] ||
+  fail "its make past a clone not had wrote: $(wrote)"
+wrote | grep -qxF -- "${left} ${owner} make left no ${left}-data in ${zone} after all, deleted at its second ask" ||
+  fail "its make that came back to a zone wrote: $(wrote)"
+rm -f "${CLOUD}-beside/delete-refused"
 # Where the API answers neither the clone's ask nor its delete, it
 # has most likely made no clone, and gcloud may still make the VM:
 # that is said, and the make fills in the zone, as it did before a
@@ -455,6 +511,9 @@ created_with "${clones}" "${left}" || fail "it didn't clone the kept snapshot's 
   fail "it left a disk filled of an older snapshot in the zone it landed in, or in another it read"
 [[ "$(wrote | sed -n 2p)" = "${left} ${owner} ${deletes}, ${older} in ${zone}, ${older} in ${elsewhere}" ]] ||
   fail "its make beside an older filled disk wrote: $(wrote)"
+# Each of those deletes has five seconds at the most.
+[[ "$(grep -cxE "DELETE disks/${older} [1-5]" "${ASKED}.within")" = 2 ]] ||
+  fail "its deletes of an older filled disk were given: $(<"${ASKED}.within")"
 [[ -e "${CLOUD}-beside/filled/${zone}/made-gcp-machine-data-filled-7x" ]] ||
   fail "it deleted a disk whose name is no filled disk's"
 [[ -e "${CLOUD}-beside/filled/${zone}/${going}" ]] || fail "it asked the delete of a filled disk the cloud was deleting already"
@@ -489,11 +548,22 @@ grep -qxF -- "curl	DELETE	${at}/disks/${left}-data?prettyPrint=false" "${ASKED}"
 created_with "${fills}" "${left}" || fail "it didn't fill a data disk of the snapshot in a zone keeping no filled disk"
 [[ -f "${CLOUD}-beside/filled/${next}/${kept_filled}" ]] || fail "it asked ${next} for no filled disk"
 rm -rf "${CLOUD}-beside/filled/${next}"
+# And where that delete isn't known to have gone, it is asked once
+# more when the VM is made.
+afresh
+left=$(made "OUT_OF=${zone}" CLONE_DELETE_LATER=1 2>/dev/null) ||
+  fail "it made no place past a zone out of stock whose clone wasn't ready to delete"
+next=$(<"${places}/${left}/zone")
+[[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "it left the clone made in a zone out of stock, its delete refused once"
+wrote | grep -qxF -- "${left} ${owner} make left no ${left}-data in ${zone} after all, deleted at its second ask" ||
+  fail "its make past a zone out of stock, its clone's delete refused once, wrote: $(wrote)"
+rm -f "${CLOUD}-beside/delete-refused"
+rm -rf "${CLOUD}-beside/filled/${next}"
 
 # A create refused any other way ends the make, which deletes what
-# VM there may be before it asks after the clone: one a VM took went
-# with it, and one no VM took is deleted then, with nothing written
-# of a clone that may have been left.
+# VM there may be before it asks after the clone: here no VM took
+# it, so it is deleted then, with nothing written of a clone that
+# may have been left.
 afresh
 later
 if REFUSED=${zone} MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" --lasting 600 >/dev/null 2>"${work}/erred"; then
@@ -522,6 +592,8 @@ grep -qF -- "can't be listed after its delete" "${work}/erred" ||
 grep -qxF -- "curl	DELETE	${at}/disks/${left}-data?prettyPrint=false" "${ASKED}" ||
   fail "a make that couldn't list its VM after the delete asked no delete of its clone"
 [[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "the cloud still holds the clone of a make that couldn't list its VM"
+# Its folder is kept, as of any make whose VM may still run.
+[[ -d "${places}/${left}" ]] || fail "a make that couldn't list its VM after the delete kept no folder of the place"
 rm -rf "${places:?}/${left}"
 
 # The count below is of the first two places made, so each made since
