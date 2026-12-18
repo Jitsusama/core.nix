@@ -13862,6 +13862,7 @@ impl<S: Store> Shared<S> {
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
             Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
+            Request::BulkLanded(_) => Err(bulk_sent::LANDED_BY.into()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Chemosense(_) => Err("answered by `chemosense`".into()),
@@ -22921,7 +22922,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Regrow(asked)) => shared.regrow_asked(asked).await.into(),
-        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_))) => {
+        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_) | Request::BulkLanded(_))) => {
             shared.bulk_asked(of).await.into()
         }
         Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),

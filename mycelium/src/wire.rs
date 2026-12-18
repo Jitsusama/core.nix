@@ -36,7 +36,7 @@ pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
 mod bulk;
-pub use bulk::{BulkAsked, BulkFared, BulkPart};
+pub use bulk::{BulkAsked, BulkFared, BulkLanded, BulkPart};
 mod by;
 pub use by::By;
 mod business;
@@ -358,6 +358,8 @@ pub enum Request {
     BulkSend(BulkAsked),
     /// How each part of such a send fared ([`Response::BulkFared`]).
     BulkFared(BulkAsked),
+    /// Every part of a session's scratch landed here ([`BulkLanded`]).
+    BulkLanded(BulkLanded),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -1391,8 +1393,9 @@ pub enum Response {
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]),
     /// an arrival asked after began no session
-    /// ([`Request::Unbegun`]), or how holds ended on another machine
-    /// is kept ([`Request::EndedFrom`]).
+    /// ([`Request::Unbegun`]), how holds ended on another machine is
+    /// kept ([`Request::EndedFrom`]), or a landing's lay is taken in
+    /// hand ([`Request::BulkLanded`]).
     Noted,
     /// What became of the trees a carry left on the machine asked
     /// to let them go ([`Request::SettleAsked`]).
