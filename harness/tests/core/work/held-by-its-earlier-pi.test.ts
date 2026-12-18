@@ -86,7 +86,7 @@ const ABOVE_UNREAD: TickFacts = {
 
 const request: TreeRequest = {
 	intent: "worktree",
-	repo: { key: "github:Harbour/world" },
+	repo: { key: "github:Harbour/wharf" },
 	purpose: "topic",
 	branch: "topic",
 };

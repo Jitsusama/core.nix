@@ -135,7 +135,7 @@ describe("the strict profile on a room", () => {
 			expect(beside, never.slice(top.length)).not.toContain(never);
 		}
 
-		// A grant of the folder above both, as World nodes grant /world,
+		// A grant of the folder above both, as World nodes grant /wharf,
 		// splits the repository it holds (round 000022, A).
 		mkdirSync(join(trees, "a,b"));
 		const world = { ...place, grants: { read: [], write: [top] } };
@@ -201,7 +201,7 @@ describe("the strict profile on a room", () => {
 		};
 		const never = [top, link, bare, join(bare, "hooks"), trees, work];
 
-		// Round 000003 on #2660, A: a grant of /world names no repository.
+		// Round 000003 on #2660, A: a grant of /wharf names no repository.
 		for (const [what, written] of [
 			["granted, named by none", writesOnRoom(place, [], work)],
 			[
@@ -255,7 +255,7 @@ describe("the strict profile on a room", () => {
 
 // The cases that take the machine's own answer through the rules:
 // without them the defaults could stop asking and every other case
-// would still pass. Where `/world` is a room's it is granted in parts,
+// would still pass. Where `/wharf` is a room's it is granted in parts,
 // and where it is no folder at all nothing of it is granted.
 describe("the strict profile where the machine's disk is a room's", () => {
 	const place = {
@@ -273,17 +273,17 @@ describe("the strict profile where the machine's disk is a room's", () => {
 	it("never grants the room's disk whole, nor the folder every lane's trees stand in", () => {
 		const rules = strictRules({
 			...place,
-			grants: { read: [], write: ["/world"] },
+			grants: { read: [], write: ["/wharf"] },
 		});
 
-		expect(rules).not.toContainEqual(["--rwx", "/world"]);
+		expect(rules).not.toContainEqual(["--rwx", "/wharf"]);
 		expect(rules).not.toContainEqual(["--rwx", "/wharf/trees"]);
 	});
 
 	it("never lets a command standing on the room's disk write it whole", () => {
-		const rules = strictRules({ ...place, cwd: "/world" });
+		const rules = strictRules({ ...place, cwd: "/wharf" });
 
-		expect(rules).not.toContainEqual(["--rwx", "/world"]);
+		expect(rules).not.toContainEqual(["--rwx", "/wharf"]);
 		expect(rules).not.toContainEqual(["--rwx", "/wharf/trees"]);
 	});
 });

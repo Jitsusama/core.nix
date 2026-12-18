@@ -729,7 +729,7 @@ which says `relayedFrom`, says no `at` as a link keeps it, and
 with none it is read as no session at all. Where such a stub says
 `wants` or `looks` the node lists a row of it for its readers all
 the same, and lists it still once it says neither, while it is
-told (see The Daemon Interface), and it is a session to
+told and lives (see The Daemon Interface), and it is a session to
 nothing else. One kept with an `at` that
 is a string, as a store from before links took it away may hold,
 is read, where the rest of its body reads, as a session of the

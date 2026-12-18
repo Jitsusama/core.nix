@@ -16,6 +16,7 @@ import {
 	nextTurn,
 	waitReasons,
 } from "../../../../lib/internal/priority/queue.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { job, NOW, ROOMY } from "./queue-line.ts";
 
 /** The desktop at 21:50Z on 2 December: pressed by the machine's figure. */
@@ -31,7 +32,7 @@ const PRESSED = {
 };
 
 const fetch = job("fetch", {
-	kind: "world-walk",
+	kind: WALK,
 	what: "git fetch origin main",
 });
 const build = job("build");
@@ -85,7 +86,7 @@ describe("memory's hold on a walk of World's objects", () => {
 
 	it("still lets a quick light push through while MemAvailable is short", () => {
 		const push = job("push", {
-			kind: "world-walk",
+			kind: WALK,
 			walk: "push",
 			what: "git push origin HEAD",
 			quick: true,

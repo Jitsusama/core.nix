@@ -20,6 +20,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CARRY_HELP } from "../../lib/internal/carry/help.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
+import { ROOM_BEFORE } from "../../lib/internal/room/layout-told-before.ts";
 import { roomShared } from "../../lib/internal/room/place.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../lib/mesh/steer.ts";
@@ -286,8 +287,10 @@ describe("pi-carry", () => {
 					kind: "tree",
 					path: "~/src/app",
 					did: "stays",
-					// Run on a cloud room, it says which sign of a hypha's cut it lacks.
-					...(roomShared() === undefined
+					// Run on a cloud room, it says which sign of a hypha's cut it
+					// lacks. Run apart, it holds no layout of the suite's, so it
+					// knows a cloud room by the layout held before a config could.
+					...(roomShared(undefined, ROOM_BEFORE) === undefined
 						? {}
 						: {
 								why: "It is a checkout of its own that does not lie directly in this room's folder of trees, so it stays as one a person made.",

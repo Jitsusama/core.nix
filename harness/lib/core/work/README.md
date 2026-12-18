@@ -97,6 +97,16 @@ common git folder, taken by its real path with no trailing slash
   remote refused, and where it fails any other way git pushes and
   the answer says so.
 
+A snapshot's commit that this machine's git can't fetch, because
+the repository's host refuses the machine by its address, is asked
+of the machine that made this one (`snapshot-home.ts`): its node is
+asked for the act `commit-carry` with the commit's page, that
+machine's program fetches the one commit at depth one and leaves
+its bundle for its node to send (`snapshot-at-home.ts`), and what
+lands in the asking session's hypha's scratch is checked against
+the bytes and the sum the act answered, then laid in a bare store a
+snapshot is cut from.
+
 Beside those it holds one switch, `nodeWordFrees`, which only as
 `true` lets the node's word take a claimed tree outright
 (`node-frees-config.ts`); the sweep's notes in

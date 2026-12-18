@@ -72,10 +72,12 @@ describe("a layout a machine's config tells, with none handed in", () => {
 		rmSync(home, { recursive: true, force: true });
 	});
 
-	/** A disk on which only the told room's two marks are folders. */
+	/** A disk on which only the told room's root and two marks are folders. */
 	const told = {
 		isFolder: (path: string) =>
-			[join(root, "reef.git", "objects"), join(root, "trees")].includes(path),
+			[root, join(root, "reef.git", "objects"), join(root, "trees")].includes(
+				path,
+			),
 	};
 
 	it("is the room whose work folder every fence keeps", () => {

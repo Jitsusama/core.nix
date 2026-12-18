@@ -30,6 +30,14 @@ import { until } from "../../support/until.ts";
 /** The conversation calling: one per test process, as each pi has its own. */
 const SESSION = `test-${process.pid}`;
 
+/** A call of this session's that nobody watches and nothing stops. */
+const UNWATCHED = {
+	session: SESSION,
+	nested: false,
+	signal: undefined,
+	onUpdate: undefined,
+};
+
 /**
  * How long a handed-off job gets to end. Short of the test's own
  * timeout, so a job that never ends fails naming what was waited on.
@@ -100,11 +108,8 @@ describe("a command that ends in time", () => {
 	it("answers with its own result and starts no job", async () => {
 		const { bus, specs } = recordingHost();
 		const result = await runOrHandOff({
+			...UNWATCHED,
 			command: "echo hi",
-			session: SESSION,
-			nested: false,
-			signal: undefined,
-			onUpdate: undefined,
 			bus,
 			run: async () => said("hi"),
 			afterMs: 1000,
@@ -361,11 +366,8 @@ describe("a command still running when the time comes", () => {
 		const { bus } = recordingHost();
 		const command = controllable();
 		const result = await runOrHandOff({
+			...UNWATCHED,
 			command: "pnpm test 2>&1 | tail -5",
-			session: SESSION,
-			nested: false,
-			signal: undefined,
-			onUpdate: undefined,
 			bus,
 			run: command.run,
 			afterMs: 10,
@@ -535,11 +537,8 @@ describe("a moved command's printing of the environment", () => {
 		const { bus } = recordingHost();
 		const command = controllable();
 		const running = runOrHandOff({
+			...UNWATCHED,
 			command: "./show-config",
-			session: SESSION,
-			nested: false,
-			signal: undefined,
-			onUpdate: undefined,
 			bus,
 			run: command.run,
 			afterMs: 20,
@@ -731,4 +730,40 @@ describe("what decides whether a command moves", () => {
 
 		expect((await running).content[0]).toEqual({ type: "text", text: "a b" });
 	});
+});
+
+describe("a command that moves and holds its session where it runs", () => {
+	/** What a command sent to the background is answered. */
+	const answered = async (command: string) => {
+		const result = await runOrHandOff({
+			...UNWATCHED,
+			command,
+			background: true,
+			bus: recordingHost().bus,
+			run: controllable().run,
+		});
+		return result.content[0]?.type === "text" ? result.content[0].text : "";
+	};
+
+	it("is told so where it sleeps and is read as no wait, after how to stop it", async () => {
+		const text = await answered(
+			'python3 -c "import time; time.sleep(3600); print(1)"',
+		);
+
+		expect(text).toMatch(
+			/never kill its shell by hand[^\n]*\nWhile it runs, this session can't be carried to another machine/,
+		);
+		expect(text).toContain("`sleep SECONDS; echo WORD`");
+	});
+
+	it.each([
+		"sleep 3600; echo due",
+		"while ! grep -q rc= build.log; do sleep 10; done",
+		"cargo build --release",
+	])(
+		"is told nothing as a wait, or as work that sleeps nowhere: %s",
+		async (command) => {
+			expect(await answered(command)).not.toContain("can't be carried");
+		},
+	);
 });

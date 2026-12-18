@@ -678,7 +678,8 @@ function keyOf(stored: unknown): string | undefined {
 	return changeKey({ provider, repo: { key: repo.key }, id, label: id });
 }
 
-function fileFor(change: ChangeRef): string {
+/** The name of the file a change's ledger is kept in. */
+export function fileFor(change: ChangeRef): string {
 	const safe = changeKey(change)
 		.replace(/[^A-Za-z0-9._-]/g, "_")
 		.replace(/^\.+/, "_");
