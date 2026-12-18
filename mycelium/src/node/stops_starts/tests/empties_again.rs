@@ -564,3 +564,75 @@ async fn a_kept_line_holds_no_more_of_the_refusal_than_of_a_programs_last_words(
         "wanted the refusal's first thousand bytes and no more: {last}"
     );
 }
+
+// A program that says no session stayed for another landing, as one
+// from before the file does, empties in one run: every session is
+// asked onto the first landing, no other landing is asked, and
+// osprey waits for its stop.
+#[tokio::test]
+async fn a_program_that_leaves_no_file_empties_in_one_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_cordoning_osprey(dir.path());
+    let folder = looks(dir.path());
+    let mut hands = Hands::default();
+    hands.how = Some(leaving(dir.path(), false));
+
+    looks_with(&skiff, &["tern", "heron"], &mut hands, &folder).await;
+    let lines = ended(&hands, &folder).await;
+
+    let ran = runs(dir.path());
+    assert_eq!(
+        ran.len(),
+        1,
+        "wanted one run and no other landing asked: {ran:?}"
+    );
+    assert_eq!(
+        ran[0][..5],
+        ["--from", "osprey", "--to", "tern", "--all"],
+        "wanted every session asked onto tern: {ran:?}"
+    );
+    let last = lines.last().expect("a line");
+    assert_eq!(
+        (&last["to"], &last["ended"]),
+        (&json!("tern"), &json!("emptied")),
+        "wanted the emptying to end on tern's run as emptied: {last}"
+    );
+    assert!(
+        hands.emptied.holds("osprey"),
+        "wanted osprey to wait for its stop"
+    );
+}
+
+// A file an earlier run left is no word of this one: a run that
+// leaves none empties the machine in one run, whatever lay in the
+// program's state folder as it began.
+#[tokio::test]
+async fn a_file_an_earlier_run_left_is_no_word_of_this_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_cordoning_osprey(dir.path());
+    let folder = looks(dir.path());
+    let mut hands = Hands::default();
+    hands.how = Some(leaving(dir.path(), false));
+    let state = folder.join("empties");
+    fs::create_dir_all(&state).expect("the program's state folder");
+    fs::write(state.join(LEFT), row("tern", "TERN01")).expect("an earlier run's file");
+
+    looks_with(&skiff, &["tern", "heron"], &mut hands, &folder).await;
+    let lines = ended(&hands, &folder).await;
+
+    assert_eq!(
+        landed_on(dir.path()),
+        ["tern"],
+        "wanted no landing asked for a session only an earlier run's file names"
+    );
+    let last = lines.last().expect("a line");
+    assert_eq!(
+        last["ended"],
+        json!("emptied"),
+        "wanted the emptying to end as emptied: {last}"
+    );
+    assert!(
+        hands.emptied.holds("osprey"),
+        "wanted osprey to wait for its stop"
+    );
+}
