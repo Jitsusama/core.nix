@@ -70,7 +70,7 @@ fn lock_row(place: &Place, lock: &Lock, words: &Words) -> Value {
         .filter(|level| matches!(*level, "low" | "critical"));
     if let Some(level) = low {
         let level = phrased(words, thing, level, &LEVELS);
-        let said = words.said(thing, "batteryLow", &[("level", &level)]);
+        let said = words.said(thing, "battery", &[("level", &level)]);
         side.push(json!({"said": said, "hue": "warning"}));
     }
     let fact = |label: &str, said: String| json!({"name": words.name(label, &[]), "said": said});
