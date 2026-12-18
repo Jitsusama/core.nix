@@ -1,6 +1,7 @@
 //! Joel's word, the two asks the to-do daemon answers itself: on a to-do,
 //! kept in settled.json (settle.rs), and on a look, kept in its own file
-//! (looked.rs). The daemon's watches on them then tell every watch as they
+//! (looked.rs). A put-off of his on a to-do is taken back by an act of
+//! its own (acts/back.rs). The daemon's watches on them then tell every watch as they
 //! tell any write, in no set order with the act's answer, since the write
 //! is heard on the daemon's own thread. Everything else asked is answered
 //! by daemon-serve from the records the daemon's loop hands it.
@@ -369,11 +370,13 @@ impl Acts {
     }
 
     /// Makes `records` ready to tell and takes them as told: each to-do
-    /// of `afar` marked as one said elsewhere ([`marked`]), one whose
+    /// of `afar` marked as one said elsewhere ([`marked`]), one his
+    /// put-off stands on giving the ask that takes it back, one whose
     /// done is owed and late saying so, and all of them kept for the
     /// acts to come.
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
         marked(records, afar);
+        back::offered(records, afar);
         self.owing(records, afar);
         self.told(records, afar);
     }
@@ -579,6 +582,9 @@ impl Acts {
     fn acted(&self, act: &Act) -> Value {
         let item = &act.item;
         let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        if act.word == back::ACT {
+            return self.back(act, &told);
+        }
         let Some(record) = told.to_dos.get(&format!("to-do:{item}")) else {
             let gone = format!(
                 "no to-do {item} is told here now, so nothing was kept: where its row \
@@ -724,6 +730,7 @@ fn now_ms() -> u64 {
         })
 }
 
+mod back;
 mod passed;
 pub use passed::Holds;
 
