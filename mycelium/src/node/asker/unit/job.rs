@@ -19,12 +19,18 @@
 //! label only of a program trusted not to rewrite it, and whoever
 //! judges by it proves the program first.
 //!
+//! The number the kernel gave a process alone is read by itself too
+//! ([`unique`]), as a connection is taken up and again once its
+//! asker is judged, so a process that took a dead asker's number is
+//! told from the one that connected.
+//!
 //! Under any root but a machine's own these are a stand-in's: a
 //! file by the process's number in the folder `kernel` there, a
 //! line a fact, so every case runs where no Mac is.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// The folder under a stand-in's root that holds what its kernel
 /// tells, a file a process.
@@ -69,13 +75,45 @@ pub(in crate::node::asker) struct Told {
 }
 
 /// Whether the kernel of the machine whose tools are under `root`
-/// tells these of a process: a Mac's does, and so does a stand-in
-/// that lays the folder of what its kernel tells.
-pub(in crate::node::asker) fn tells(root: &Path) -> bool {
+/// tells these of a process: a Mac's does while it tells them of
+/// the process that asks here, and so does a stand-in that lays the
+/// folder of what its kernel tells. A Mac's is asked once: an
+/// update that moves what it writes is read as nothing told of any
+/// process, and a node that judged every asker by a number it can't
+/// read would refuse them all.
+pub(in crate::node) fn tells(root: &Path) -> bool {
+    /// Whether this machine's kernel told of this very process.
+    static OF_ITSELF: OnceLock<bool> = OnceLock::new();
+    if root != Path::new("/") {
+        return root.join(KERNEL).is_dir();
+    }
+    cfg!(target_os = "macos")
+        && *OF_ITSELF.get_or_init(|| {
+            let told =
+                i32::try_from(std::process::id()).is_ok_and(|own| unique(root, own).is_some());
+            if !told {
+                said!("{UNTOLD_OF_ITSELF}");
+            }
+            told
+        })
+}
+
+/// What a node's log says once where a Mac's kernel tells nothing of
+/// the node's own process.
+const UNTOLD_OF_ITSELF: &str = "this machine's kernel tells nothing of this node's own process, \
+                                so the node proves no surface here and takes each connection's \
+                                process by its number alone";
+
+/// The number the kernel of the machine whose tools are under `root`
+/// gave process `pid` alone, kept through each program it takes up
+/// and given to no other while the machine runs: none where it
+/// tells nothing of it, as of one that has ended. A process's
+/// program and label are not read for it.
+pub(in crate::node) fn unique(root: &Path, pid: i32) -> Option<u64> {
     if root == Path::new("/") {
-        cfg!(target_os = "macos")
+        kernels::unique(pid)
     } else {
-        root.join(KERNEL).is_dir()
+        laid(&root.join(KERNEL).join(pid.to_string())).map(|read| read.unique)
     }
 }
 
@@ -136,6 +174,11 @@ mod kernels {
     pub(super) const fn read(_pid: i32) -> Option<Read> {
         None
     }
+
+    /// No number, of any process.
+    pub(super) const fn unique(_pid: i32) -> Option<u64> {
+        None
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -174,6 +217,26 @@ mod kernels {
     /// any other count of bytes than the struct takes, so a layout
     /// that moved is read as nothing told.
     pub(super) fn read(pid: i32) -> Option<Read> {
+        let (unique, version, first) = numbers(pid)?;
+        Some(Read {
+            unique,
+            version,
+            first,
+            program: program(pid),
+            label: label(pid),
+        })
+    }
+
+    /// The number the kernel gave process `pid` alone.
+    pub(super) fn unique(pid: i32) -> Option<u64> {
+        numbers(pid).map(|(unique, ..)| unique)
+    }
+
+    /// The numbers the kernel tells of process `pid`: the one it gave
+    /// that process alone, its pid version and the pid version its
+    /// first parent bore as it began. None where it writes any other
+    /// count of bytes than the struct takes.
+    fn numbers(pid: i32) -> Option<(u64, u32, u32)> {
         let mut told = [0_u8; UNIQUE_SIZE];
         if macs::told(pid, UNIQUE, &mut told)? != UNIQUE_SIZE {
             return None;
@@ -187,13 +250,11 @@ mod kernels {
         let (_parents, rest) = rest.split_first_chunk::<8>()?;
         let (version, rest) = rest.split_first_chunk::<4>()?;
         let (first, _kept) = rest.split_first_chunk::<4>()?;
-        Some(Read {
-            unique: u64::from_ne_bytes(*unique),
-            version: u32::from_ne_bytes(*version),
-            first: u32::from_ne_bytes(*first),
-            program: program(pid),
-            label: label(pid),
-        })
+        Some((
+            u64::from_ne_bytes(*unique),
+            u32::from_ne_bytes(*version),
+            u32::from_ne_bytes(*first),
+        ))
     }
 
     /// The program process `pid` runs, a whole path.

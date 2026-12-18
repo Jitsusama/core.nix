@@ -383,9 +383,10 @@ connection's process is the one that connected: the node reads when
 that process began as it connects, and where it read nothing then,
 or the number is another process's since, the presence is below
 none, so it names no hold, neither is that session again nor ends
-what stands, and stands for none as it closes. Where the machine
-doesn't tell when a process began, as on a Mac, the number is taken
-at its word. The node's log says that a presence stands, and that
+what stands, and stands for none as it closes. A Mac tells no
+start of a process, and the number its kernel gave that process
+alone is read in its place; where a machine tells neither, the
+process's number is taken at its word. The node's log says that a presence stands, and that
 one which stood is let go as another session presents, each once a
 minute at most, whatever the sessions, and counts the rest; one let
 go as its hold ends or parks is said each time, as is one kept for a
@@ -464,8 +465,10 @@ once its hold is found, and refuses one whose start differs or
 wasn't read, since a process's number is taken again once it ends
 and the one that took it may run in another hold. A number taken
 again before the node took the connection up is read as the
-asker's. Where the node reads no start of a process, as on a Mac,
-the number is taken at its word.
+asker's. A Mac tells no start of a process, and the node reads
+there the number its kernel gave that process alone, the same two
+times; where a machine tells neither, the process's number is taken
+at its word.
 `{"EndOwn": {}}` ends whichever hold the kernel shows the connection's
 process below here, naming none, since a fenced session isn't told
 its hold's id and nothing it said would prove one: answered `{"Ok":
