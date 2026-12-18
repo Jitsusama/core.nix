@@ -1892,3 +1892,40 @@ can't be opened refuses the write, README and all, since writing
 would replace the sessions it holds. A transform that changes
 nothing still stamps the README's `updated`, as it does at home. A
 machine that is no room writes the README as before.
+
+### An End for Its Own Start Writes No Detach
+
+A session's end writes it detached in its hypha's list, and a start
+writes it attached under the process it runs in. A seat that starts
+again for a harness laid did both seconds apart, and on a room each
+is a write of the file above, laid whole by mycelium on every
+machine the hypha is shared with: 51 such pairs in ten minutes at
+the machine every room shares through, of 435 files laid there.
+
+So a session that ends for its own start to follow is left listed
+as it stands (`sessions/start-awaited.ts`). It ends so where it
+asked to be started again on the log it runs on and was told it
+will be (`RESTART_ASK`, answered `restarting`): a seat's start for
+a harness laid, a restart asked by hand, a start over. A rollover
+starts again on a fresh log, which is another session, and its end
+detaches as before, as does every other quit, close and signal. By
+whichever road the end comes (pi's shutdown, a signal, a host's
+stamp), it writes a file of this machine's own under the workflow's
+state, `starts-awaited/<session>.json`, naming the process that
+left and the hypha's folder. This machine's own record of the
+session says it parked, as before.
+
+The start that follows takes that file once it has attached, which
+wrote this process over the one that left; one that came back on
+another hypha, or attached nothing, is detached then where it was
+listed. A start that never comes is detached by the next session
+to start on the machine, any hypha's, five minutes after its end or
+after the machine's boot, whichever is the later, and only where
+the list still names the process that left. Counting from the boot
+keeps the first session back on a machine stopped for days from
+detaching each of the others moments before its own start.
+Until then a reader that asks after the process reads it gone
+(`at-the-tip.ts`, `reopen-sessions`, `session-audit`), and one that
+reads the list's word alone reads the session attached. An end
+taken back, where the process stayed up, takes the file back too.
+On a machine where no session starts again nothing detaches it.
