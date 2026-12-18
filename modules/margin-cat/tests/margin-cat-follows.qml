@@ -88,11 +88,11 @@ QtObject {
         const both = { out: 0, back: 0 };
         expect("hurrying, 300 pixels take him under three seconds and 700 under four and a half",
             [took(way(300, both)), took(way(700, both)), took(way(300)), took(way(700))],
-            [161, 257, 210, 360]);
+            [161, 253, 210, 360]);
         expect("told to trot all the way he never gallops, and trots her walk's pace",
             [[60, 300, 700].map(span => most(way(span, { out: span, back: 0 }))),
                 most(way(700, { out: 400, back: 0 })), most(way(700, both))],
-            [[2, 2, 2], 4, 5]);
+            [[2, 2, 2], 4, 7]);
         const near = way(700, both).filter(on => on.x < 46 + 64);
         expect("he's down to his trot 64 pixels short of his stop, and steps in to it briskly",
             [most(near) <= 2, near.slice(-4).map(frames)], [true, [3, 3, 3, 4]]);
@@ -117,7 +117,7 @@ QtObject {
             [most(way(1600, both)), most(desk(1600)), took(way(1000, both)), took(desk(1500)),
                 desk(1500).every(on => Number.isInteger(on.x)), most(desk(300)),
                 drawn(desk(1500))],
-            [6, 9, 307, 285, true, 6, 60]);
+            [8, 12, 291, 261, true, 6, 52]);
     }
 
     // Whether he can run after her, and where he's counted from once the

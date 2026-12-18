@@ -216,7 +216,7 @@ QtObject {
         expect("far off he goes at her chase's pace, further off he bolts: no way there over six",
             [Math.max(...sizes), within(480), within(240), Trots.lasts(far) <= 6000,
                 far.filter(step => step.x - 46 < 240)
-                    .every(step => Mail.DRAWN.posts.includes(step.pose))], [9, 6, 2, true, true]);
+                    .every(step => Mail.DRAWN.posts.includes(step.pose))], [12, 6, 2, true, true]);
         // The run the theme drew for his far way, his bag on (Joel, 2026-12-15:
         // "i want more attention on the dog"), where his trot's drawings
         // skated: each of its four shown three frames, in turn.
@@ -240,7 +240,7 @@ QtObject {
                 far[0].x - far[1].x, Trots.way(1920, 46, { gait: Mail.DRAWN.bears, stops: true,
                     slowdown: 1 }).every(step => Mail.DRAWN.bears.includes(step.pose)),
                 [Math.min(...upright), Math.max(...upright), Math.min(...flat)]],
-            [true, true, 3, 0, 9, true, [288, 444, 512]]);
+            [true, true, 3, 0, 12, true, [288, 444, 516]]);
         // A drawing's frames, counted as the paces change under it.
         const each = far.reduce((runs, step, at) => {
             const frames = Math.round(step.ms / Trots.TICK);
@@ -506,7 +506,7 @@ QtObject {
         expect("no coming's news is over 8.5 s wherever she sits: a long way along her top is run, "
             + "in at his gallop and out at it, and never a drop where her top reaches the edge",
             [[0, 32, 384].map(gap => longest(gap) <= 8500),
-                whole(Object.assign({}, Ledge.pace, { ends: 688 })) <= 6200,
+                whole(Object.assign({}, Ledge.pace, { ends: 688 })) <= 5900,
                 [0, 32].map(gap => [dropped(screened(gap, 32)),
                     dropped(screened(gap, 32, { ends: 688 }))]),
                 dropped(screened(384, 32, { ends: 688 })),
