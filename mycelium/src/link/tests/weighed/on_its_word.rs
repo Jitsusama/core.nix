@@ -292,3 +292,84 @@ async fn a_quest_a_machine_holds_any_of_is_let_on_no_word_but_its_makers() {
         );
     }
 }
+
+/// The arrival of `session` as [`started`] asks it, landing parked:
+/// the start a carry of a session at rest gives it, which starts no
+/// pi.
+fn landing_parked(session: &str) -> Start {
+    let one = crate::carry::Done {
+        session: session.to_owned(),
+        started_before: None,
+    };
+    let ordered = crate::carry::Ordered {
+        by: "ORCH01".to_owned(),
+        why: "its machine is full".to_owned(),
+    };
+    let mut start = crate::carry::parked_arriving(CARRIED, "tern", "skiff", &one, &ordered)
+        .expect("a cell's order, with its reason, rides a parked arrival");
+    start.once = Some("tern-0123456789abcdef".to_owned());
+    start
+}
+
+// KP0L6A's term of 18 December 2026: a sibling's end reads an arrival
+// that lands parked as the ordered arrival it says it is, so it is
+// let on the asking machine's word as a session's own and handed to
+// the node whole; and one that says neither who ordered it nor why
+// is weighed as an arrival all the same, refused in the words a
+// reworded arrival is, and never handed on as any other start.
+#[tokio::test]
+async fn an_arrival_that_lands_parked_is_let_as_an_ordered_one_and_refused_where_it_names_no_order()
+{
+    let whole = landing_parked("s1");
+    let mut bare = landing_parked("s2");
+    bare.command.truncate(7);
+    let frames = [(1, whole.clone()), (2, bare)]
+        .into_iter()
+        .map(|(ask, start)| {
+            let start = Frame::Start {
+                ask,
+                start: Box::new(start),
+                within: None,
+            };
+            serde_json::to_value(start).expect("a start is said")
+        })
+        .collect();
+    let before = crate::lines::said().len();
+    let (answers, handed, (_dir, skiff)) = asked_by_tern(UNHELD, |_| {}, frames).await;
+    assert!(
+        answers.first().is_some_and(arrived),
+        "skiff's node starts the one that says who ordered it and why: {answers:?}"
+    );
+    let as_asked = |one: &crate::wire::Request| {
+        matches!(
+            one,
+            crate::wire::Request::Relayed(crate::wire::RelayedStart { from, start, proven: true, made: false })
+                if from == "tern" && start.command == whole.command && !start.carries
+        )
+    };
+    assert!(
+        handed.len() == 1 && handed.iter().all(as_asked),
+        "handed on once, word for word, as relayed from tern and as no carry of the \
+         person's: {handed:?}"
+    );
+    assert!(
+        word_of(&skiff, "tern", CARRIED).is_file(),
+        "and skiff keeps that it holds the hypha on tern's word"
+    );
+    let let_in = ", ask the arrival of s1 in QEST-20261124-SKIFF1, its session's own, which \
+                  it says ORCH01 ordered, on tern's own word, ";
+    let said = crate::lines::said();
+    let lets = |line: &String| line.starts_with("carry: let tern, ") && line.contains(let_in);
+    assert!(
+        said[before..].iter().any(lets),
+        "the log says whose word let it: {:?}",
+        &said[before..]
+    );
+    assert_eq!(
+        answers.get(1),
+        Some(&nothing_started(
+            "its command isn't word for word a carried session's arrival"
+        )),
+        "one that names no order is refused as an arrival that says too little"
+    );
+}

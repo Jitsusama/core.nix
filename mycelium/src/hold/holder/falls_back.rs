@@ -362,6 +362,49 @@ mod tests {
         }
     }
 
+    // KP0L6A's ruling of 18 December 2026: an arrival that lands
+    // parked names the session its hold's next start resumes, as a
+    // command held must for a holder to fall back to it, and running
+    // it a second time would arrive over a session laid already. So
+    // however its next start was named, a hold never falls back to
+    // one.
+    #[test]
+    fn a_hold_never_falls_back_to_an_arrival_that_lands_parked() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let one = crate::carry::Done {
+            session: "s-1".to_owned(),
+            started_before: None,
+        };
+        let ordered = crate::carry::Ordered {
+            by: "7WRKR1".to_owned(),
+            why: "tern is short of memory".to_owned(),
+        };
+        let (quest, from) = ("QEST-20261112-HARBOR", "tern");
+        let parked = crate::carry::parked_arriving(quest, from, "skiff", &one, &ordered)
+            .expect("a cell's order, with its reason, rides a parked arrival")
+            .command;
+        assert_eq!(
+            turn::resumed(&parked).as_deref(),
+            Some("s-1"),
+            "the arrival names the session it lands, by which its hold is found"
+        );
+        assert!(
+            turn::resumes(&parked, "s-1") && turn::names(&parked, "s-1"),
+            "as each reader of a hold's command reads it"
+        );
+        let held: Vec<&str> = parked.iter().map(String::as_str).collect();
+        let by_id = words(&["pi", "--session", "s-1"]);
+        let by_path = words(&["pi", "--session", "/s/2026-12-18T00-00-00-000Z_s-1.jsonl"]);
+        for by in [Named::Next, Named::Again, Named::Resume] {
+            for named in [&by_id, &by_path] {
+                let fell = of_a_start(root.path(), &[], (Some(by), &held), |naming| {
+                    naming.falls_back(named, Failed::Program)
+                });
+                assert!(!fell, "named {by:?} as {named:?}, it arrives a second time");
+            }
+        }
+    }
+
     // What is kept names the program a start ran, the launcher's where
     // it starts through one, counts its words and says none of them.
     #[test]
