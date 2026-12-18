@@ -4,7 +4,13 @@
  * the commit it stood at, and never one moved that stands here.
  */
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -20,7 +26,7 @@ import {
 import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
-import { arrivals, SESSION } from "./support/arriving.ts";
+import { arrivals, fakeClock, SESSION } from "./support/arriving.ts";
 import { leftOut } from "./support/bundled.ts";
 import {
 	bareOrigin,
@@ -36,6 +42,8 @@ const made: string[] = [];
 afterEach(() => removeAll(made));
 
 const { carried, arriveAt } = arrivals(made);
+
+const MIB = 1024 * 1024;
 
 /** Where each branch `branched` cut stood as its tree left. */
 type Tips = Record<"side" | "pushed" | "stacked" | "sent" | "main", string>;
@@ -637,6 +645,36 @@ describe("the other local branches of a tree that arrives", () => {
 			branchesLeft: expect.stringMatching(
 				/^The bundle of its other branches hadn't come as its tree arrived/,
 			),
+		});
+	});
+
+	// Nothing takes their bundle where it lands later, and a share
+	// sends files side by side: a 20 MiB log four minutes in coming
+	// says a 100 MiB bundle is far from across a minute later.
+	it("are waited for at the pace its session's file came at, and made, where a slow share brings their bundle half an hour on", async () => {
+		const { from } = await carriedWithBranches();
+		const bundle = treeIn(from).others?.bundle ?? "-";
+		const done = JSON.parse(readFileSync(doneIn(from), "utf8"));
+		const log: string = done.sessionFile;
+		const sizes = { ...done.sizes, [log]: 20 * MIB, [bundle]: 100 * MIB };
+		writeFileSync(doneIn(from), JSON.stringify({ ...done, sizes }));
+		const away = (name: string) => join(from, "..", name);
+		for (const name of [log, bundle]) renameSync(join(from, name), away(name));
+		const clock = fakeClock((now) => {
+			if (now === 4 * 60_000) renameSync(away(log), join(from, log));
+			if (now === 30 * 60_000) renameSync(away(bundle), join(from, bundle));
+		});
+
+		const { whole, said } = await arriveAt(
+			folder(made, "arriving"),
+			from,
+			clock,
+		);
+
+		expect(whole, "the arrival is whole").toBe(true);
+		expect(clock.now(), "it took the bundle up as it came").toBe(30 * 60_000);
+		expect(said.find((line) => line.kind === "tree")).toMatchObject({
+			branches: "Its other local branches: 4 made here, 1 here already.",
 		});
 	});
 

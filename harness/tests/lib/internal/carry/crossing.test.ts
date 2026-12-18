@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	absentSaid,
+	comesWithout,
 	followedFor,
 	sentFrom,
 	waitsUntil,
@@ -32,6 +33,8 @@ const QUEST = "QEST-20261107-CROSS1";
 const HERE = "desk";
 const LOG = `${SESSION}.jsonl.gz`;
 const BUNDLE = "app.bundle";
+const ARCHIVE = `${SESSION}.scratch.tar`;
+const OTHERS = "app.others.bundle";
 
 /** An arrival's wait that began at 0, a done file's ten minutes its least. */
 const waited = (owed: number, came = 0, most = owed) =>
@@ -40,13 +43,17 @@ const waited = (owed: number, came = 0, most = owed) =>
 /**
  * The done file a carry of the session from this machine left in
  * `quest`'s handover, naming a log and a bundle, with the `sizes` given
- * and none where none is, as an older harness's.
+ * and none where none is, as an older harness's; with `spared`, the
+ * archive of its scratch and the bundle of its tree's other branches
+ * too.
  */
 function done(
 	workspaces: string,
 	quest: string,
 	sizes?: Record<string, unknown>,
+	spared = false,
 ): void {
+	const others = { bundle: OTHERS, branches: [] };
 	const handover = join(workspaces, quest, "handover", HERE);
 	mkdirSync(handover, { recursive: true });
 	writeFileSync(
@@ -64,8 +71,10 @@ function done(
 					head: "a".repeat(40),
 					bundle: BUNDLE,
 					needs: [],
+					...(spared ? { others } : {}),
 				},
 			],
+			...(spared ? { scratch: { file: ARCHIVE } } : {}),
 			...(sizes === undefined ? {} : { sizes }),
 		}),
 	);
@@ -127,7 +136,7 @@ describe("when an arrival gives up on the files its done file names", () => {
 			most: 448 * MIB,
 		};
 
-		expect(waitsUntil({ ...lacked, alone: true })).toEqual({
+		expect(waitsUntil({ ...lacked, alone: "archive" })).toEqual({
 			until: 8 * MINUTE,
 			longest: false,
 		});
@@ -137,16 +146,42 @@ describe("when an arrival gives up on the files its done file names", () => {
 		});
 	});
 
-	// A share sends files side by side, so a log seen to come slowly
-	// says its archive is not across a minute later.
-	it("gives that archive twice what its bytes take at the pace the other files were seen to come at, where that is longer", () => {
+	// An archive that lands later is laid as a run of its session
+	// begins or goes on to another turn, so a slow link buys it no more
+	// than its minute. On 17 December 2026 a 449 MB archive held a
+	// session's start some 13 minutes past its log, whose pace had
+	// given it seven hours.
+	it("gives that archive its minute however slowly the other files were seen to come", () => {
 		const slow = {
 			start: 0,
 			came: 4 * MINUTE,
 			least: 10 * MINUTE,
 			owed: 100 * MIB,
 			most: 120 * MIB,
-			alone: true,
+			alone: "archive" as const,
+		};
+
+		expect(waitsUntil(slow), "20 MiB in four minutes").toEqual({
+			until: 5 * MINUTE,
+			longest: false,
+		});
+		expect(
+			waitsUntil({ ...slow, came: 240 * MINUTE, most: 101 * MIB }),
+			"1 MiB in four hours",
+		).toEqual({ until: 241 * MINUTE, longest: false });
+	});
+
+	// Nothing takes the bundle of a tree's other branches that lands
+	// later, and a share sends files side by side: a log seen to come
+	// slowly says that bundle is not across a minute later.
+	it("gives a tree's other branches twice what their bytes take at the pace the other files were seen to come at, where that is longer", () => {
+		const slow = {
+			start: 0,
+			came: 4 * MINUTE,
+			least: 10 * MINUTE,
+			owed: 100 * MIB,
+			most: 120 * MIB,
+			alone: "others" as const,
 		};
 
 		expect(waitsUntil(slow), "20 MiB in four minutes").toEqual({
@@ -189,6 +224,35 @@ describe("when an arrival gives up on the files its done file names", () => {
 		const unsized = `the archive isn't here, of a size its done file doesn't say, ${later}`;
 		expect(said({ [LOG]: "large" })).toBe(unsized);
 		expect(said()).toBe(unsized);
+	});
+});
+
+describe("what an arrival comes without", () => {
+	const read = () => {
+		const workspaces = folder(made, "workspaces");
+		done(workspaces, QUEST, undefined, true);
+		const file = doneFileOf(handoverOf(workspaces, QUEST, HERE), SESSION);
+		const handover = readHandover(file);
+		if (handover === undefined) throw new Error(`${file} doesn't read`);
+		return handover;
+	};
+
+	// What lays an archive that lands later takes no bundle, so the
+	// two are told apart: only the archive alone is left to follow.
+	it("is the archive of its scratch where that is all it lacks, and its trees' other branches where one is among what it lacks", () => {
+		const handover = read();
+
+		expect(comesWithout(handover, [ARCHIVE])).toBe("archive");
+		expect(comesWithout(handover, [OTHERS])).toBe("others");
+		expect(comesWithout(handover, [ARCHIVE, OTHERS])).toBe("others");
+	});
+
+	it("is nothing where it lacks nothing, or its log or a tree is among what it lacks", () => {
+		const handover = read();
+
+		expect(comesWithout(handover, []), "lacking nothing").toBe(false);
+		expect(comesWithout(handover, [ARCHIVE, LOG]), "its log").toBe(false);
+		expect(comesWithout(handover, [BUNDLE, OTHERS]), "a tree").toBe(false);
 	});
 });
 

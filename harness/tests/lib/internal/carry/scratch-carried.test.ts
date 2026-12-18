@@ -4,10 +4,10 @@
  * arrival lays it for the session it was asked for. It waits for the
  * archive as for any file its done file names only while the
  * session's file or a tree's is still to come, and a minute once
- * they are whole, or as long as the pace they came at gives it: a
- * share that holds an archive back says so nowhere,
- * and an arrival once waited hours on one that never came, its
- * session whole beside it all the while.
+ * they are whole, however slowly they came: a share that holds an
+ * archive back says so nowhere, an arrival once waited hours on one
+ * that never came, its session whole beside it all the while, and
+ * one that lands later is laid then (scratch-late.test.ts).
  */
 
 import {
@@ -252,9 +252,11 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(told).toEqual([NEVER_CAME]);
 	});
 
-	// A share sends files side by side: a 20 MiB log four minutes in
-	// coming says a 100 MiB archive is far from across a minute later.
-	it("is waited for at the pace its session's file came at, and laid, where a slow share brings it half an hour on", async () => {
+	// On 17 December 2026 a 449 MB archive held a session's start some
+	// 13 minutes past its log, by the pace that log had come at off a
+	// paced machine. One that lands later is laid as a run of the
+	// session begins or goes on, so the wait bought a later start alone.
+	it("is given its minute from when its session's file came, however slowly a share brought that, and told as not laid with its size", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
 		const done = doneIn(from);
 		const log: string = done.sessionFile;
@@ -267,19 +269,28 @@ describe("a quest's scratch, going with a carried session", () => {
 		for (const name of [log, ARCHIVE]) renameSync(join(from, name), away(name));
 		const clock = fakeClock((now) => {
 			if (now === 4 * 60_000) renameSync(away(log), join(from, log));
-			if (now === 30 * 60_000) renameSync(away(ARCHIVE), join(from, ARCHIVE));
 		});
 
 		const { whole, told } = await arriving(from, clock);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(clock.now(), "it took the archive up as it came").toBe(30 * 60_000);
-		expect(told).toEqual([LAID]);
+		expect(clock.now(), "a minute after its log came").toBe(5 * 60_000);
+		expect(told).toMatchObject([
+			{
+				laid: false,
+				stayed: [
+					{
+						path: ARCHIVE,
+						why: "the archive isn't here, 100.0 MiB by its done file, and where it lands later `pi-carry lays` lays it",
+					},
+				],
+			},
+		]);
 	});
 
-	// An arrival begun before its done file came knew of nothing to
-	// time until then: the minute it sat is no part of the log's pace.
-	it("is given up on by the pace measured from when its done file was read, not from the arrival's start", async () => {
+	// An arrival begun before its done file came is given the same: the
+	// minute runs from the last other file, whenever the done file read.
+	it("is given its minute from when its session's file came where its done file came after the arrival began", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
 		const done = doneIn(from);
 		const log: string = done.sessionFile;
@@ -298,10 +309,7 @@ describe("a quest's scratch, going with a carried session", () => {
 		const { whole, told } = await arriving(from, clock);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(
-			clock.now(),
-			"forty minutes from the log: twice 100 MiB at 20 MiB in four minutes",
-		).toBe(45 * 60_000);
+		expect(clock.now(), "a minute after its log came").toBe(6 * 60_000);
 		expect(told).toMatchObject([{ laid: false }]);
 	});
 
