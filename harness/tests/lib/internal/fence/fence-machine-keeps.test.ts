@@ -1,8 +1,9 @@
 /**
  * What a machine's root-only file keeps read-only to every fenced
- * command: which git folders and files are taken from it, that an entry
- * the fence can't keep is left out and said while the rest stand, and
- * that a store's missing code is made before any command could make it.
+ * command: which git folders, files and whole folders are taken from
+ * it, that an entry the fence can't keep is left out and said while the
+ * rest stand, and that a store's missing code and a kept folder that
+ * isn't there are made before any command could make them.
  */
 
 import {
@@ -11,6 +12,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -42,10 +44,13 @@ const PLACE = { home: "/home/worker", runtimeDir: "/run/user/1001" };
 const STORE = "/srv/store.git";
 const SETTINGS = "/srv/trees/.settings/gitconfig";
 
+/** A folder a program outside every fence reads, kept whole. */
+const VIEWS = "/srv/tideline/views";
+
 /**
  * A disk whose keeps file says `keeps`, with the file's own folder
- * root's, `STORE` and the folders to `SETTINGS` an account's, and
- * `others` as given.
+ * root's, `STORE`, `VIEWS` and the folders to `SETTINGS` an account's,
+ * and `others` as given.
  */
 function disk(
 	keeps: unknown,
@@ -62,6 +67,8 @@ function disk(
 		"/srv/trees": A_FOLDER,
 		"/srv/trees/.settings": A_FOLDER,
 		[SETTINGS]: A_FILE,
+		"/srv/tideline": A_FOLDER,
+		[VIEWS]: A_FOLDER,
 	};
 	return {
 		said,
@@ -88,20 +95,25 @@ describe("what a machine's file keeps", () => {
 		expect(MACHINE_KEEPS).toBe("/etc/pi-sandbox/fence-keeps.json");
 	});
 
-	it("takes the git folders and the files it names", () => {
-		const { keeps, said } = read({ gitFolders: [STORE], files: [SETTINGS] });
-		expect(keeps).toEqual({ gitFolders: [STORE], files: [SETTINGS] });
+	it("takes the git folders, the files and the folders it names", () => {
+		const named = { gitFolders: [STORE], files: [SETTINGS], folders: [VIEWS] };
+		const { keeps, said } = read(named);
+		expect(keeps).toEqual(named);
 		expect(said).toEqual([]);
 	});
 
-	it("takes a file that names only one of the two", () => {
+	it("takes a file that names only one of the three", () => {
 		expect(read({ files: [SETTINGS] }).keeps).toEqual({
-			gitFolders: [],
+			...NO_KEEPS,
 			files: [SETTINGS],
 		});
 		expect(read({ gitFolders: [STORE] }).keeps).toEqual({
+			...NO_KEEPS,
 			gitFolders: [STORE],
-			files: [],
+		});
+		expect(read({ folders: [VIEWS] }).keeps).toEqual({
+			...NO_KEEPS,
+			folders: [VIEWS],
 		});
 	});
 
@@ -135,6 +147,7 @@ describe("what a machine's file keeps", () => {
 		["a list", []],
 		["a key it doesn't know", { gitFolders: [], doors: {} }],
 		["git folders that are no list", { gitFolders: STORE }],
+		["folders that are no list", { folders: VIEWS }],
 		["a file that is no text", { files: [7] }],
 	])("takes nothing from a file that is %s", (_what, given) => {
 		const { keeps, said } = read(given);
@@ -147,8 +160,10 @@ describe("what a machine's file keeps", () => {
 		const { keeps, said } = read({
 			gitFolders: [STORE, "/srv/later.git"],
 			files: ["/srv/trees/.settings/later"],
+			folders: ["/srv/tideline/later"],
 		});
 		expect(keeps.gitFolders).toEqual([STORE, "/srv/later.git"]);
+		expect(keeps.folders).toEqual(["/srv/tideline/later"]);
 		expect(said).toEqual([]);
 	});
 });
@@ -171,9 +186,14 @@ describe("an entry the fence can't keep", () => {
 		const { keeps, said } = read({
 			gitFolders: [entry, STORE],
 			files: [entry, SETTINGS],
+			folders: [entry, VIEWS],
 		});
-		expect(keeps).toEqual({ gitFolders: [STORE], files: [SETTINGS] });
-		expect(said).toHaveLength(2);
+		expect(keeps).toEqual({
+			gitFolders: [STORE],
+			files: [SETTINGS],
+			folders: [VIEWS],
+		});
+		expect(said).toHaveLength(3);
 		expect(said.join()).toContain(JSON.stringify(entry));
 	});
 
@@ -182,8 +202,36 @@ describe("an entry the fence can't keep", () => {
 			{ gitFolders: [STORE], files: [SETTINGS] },
 			{ "/srv/trees/.settings": A_LINK },
 		);
-		expect(keeps).toEqual({ gitFolders: [STORE], files: [] });
+		expect(keeps).toEqual({ ...NO_KEEPS, gitFolders: [STORE] });
 		expect(said.join()).toContain("link");
+	});
+
+	// bubblewrap binds where a link leads, and a link can be swapped.
+	it("is left out where a folder kept whole is a link, or lies past one", () => {
+		const deeper = `${VIEWS}/deeper`;
+		const { keeps, said } = read(
+			{ folders: [VIEWS, deeper] },
+			{ [VIEWS]: A_LINK, [deeper]: A_FOLDER },
+		);
+		expect(keeps.folders).toEqual([]);
+		expect(said).toHaveLength(2);
+		expect(said.join()).toContain("link");
+	});
+
+	it("is left out where a folder kept whole is a file", () => {
+		const { keeps, said } = read({ folders: [SETTINGS, VIEWS] });
+		expect(keeps.folders).toEqual([VIEWS]);
+		expect(said).toEqual([
+			`this machine's ${MACHINE_KEEPS} names "${SETTINGS}" under folders, which is no folder, so no fence keeps it from a command. Only root writes that file, so tell the person.`,
+		]);
+	});
+
+	it("says which key takes a folder, where files names one", () => {
+		const { keeps, said } = read({ files: [VIEWS] });
+		expect(keeps.files).toEqual([]);
+		expect(said.join()).toContain(
+			"is a folder, where files names a single file, folders a folder kept whole and gitFolders a git folder",
+		);
 	});
 
 	it("is left out where it is a file named a link", () => {
@@ -221,7 +269,8 @@ describe("an entry the fence can't keep", () => {
 
 describe("the paths a machine's keeps close", () => {
 	it("are what makes git run code in each git folder, and each file", () => {
-		expect(keptPaths({ gitFolders: [STORE], files: [SETTINGS] })).toEqual([
+		const keeps = { ...NO_KEEPS, gitFolders: [STORE], files: [SETTINGS] };
+		expect(keptPaths(keeps)).toEqual([
 			`${STORE}/config`,
 			`${STORE}/config.worktree`,
 			`${STORE}/hooks`,
@@ -230,15 +279,21 @@ describe("the paths a machine's keeps close", () => {
 		]);
 	});
 
+	// The folder itself, so all it holds or comes to hold is closed with it.
+	it("are each folder kept whole, by its own path", () => {
+		const keeps = { ...NO_KEEPS, files: [SETTINGS], folders: [VIEWS] };
+		expect(keptPaths(keeps)).toEqual([SETTINGS, VIEWS]);
+	});
+
 	it("are never a git folder's objects, refs or logs", () => {
-		const kept = keptPaths({ gitFolders: [STORE], files: [] });
+		const kept = keptPaths({ ...NO_KEEPS, gitFolders: [STORE] });
 		for (const name of ["objects", "refs", "logs", "worktrees", "HEAD"]) {
 			expect(kept).not.toContain(`${STORE}/${name}`);
 		}
 	});
 
 	it("are a place's own where it hands them, and no file is read", () => {
-		const keeps = { gitFolders: [], files: [SETTINGS] };
+		const keeps = { ...NO_KEEPS, files: [SETTINGS] };
 		const read = () => {
 			throw new Error("the machine's file was read");
 		};
@@ -246,7 +301,7 @@ describe("the paths a machine's keeps close", () => {
 	});
 
 	it("are the machine's where a place hands none", () => {
-		const read = () => ({ gitFolders: [], files: [SETTINGS] });
+		const read = () => ({ ...NO_KEEPS, files: [SETTINGS] });
 		expect(keptPathsFor(PLACE, read)).toEqual([SETTINGS]);
 	});
 });
@@ -265,7 +320,7 @@ describe("a kept git folder's missing code", () => {
 	afterEach(() => rmSync(base, { recursive: true, force: true }));
 
 	it("is made empty before the fence, so no command makes it", () => {
-		madeFirst({ gitFolders: [store], files: [] });
+		madeFirst({ ...NO_KEEPS, gitFolders: [store] });
 		const folders = ["hooks", "info"].filter((name) =>
 			lstatSync(join(store, name)).isDirectory(),
 		);
@@ -277,7 +332,7 @@ describe("a kept git folder's missing code", () => {
 		mkdirSync(join(store, "hooks"));
 		writeFileSync(join(store, "hooks", "pre-push"), "#!/bin/sh\n");
 		writeFileSync(join(store, "config.worktree"), "[core]\n");
-		madeFirst({ gitFolders: [store], files: [] });
+		madeFirst({ ...NO_KEEPS, gitFolders: [store] });
 		expect(readFileSync(join(store, "hooks", "pre-push"), "utf8")).toBe(
 			"#!/bin/sh\n",
 		);
@@ -290,7 +345,10 @@ describe("a kept git folder's missing code", () => {
 	it("makes nothing in a folder that holds no git settings yet", () => {
 		const later = join(base, "later.git");
 		mkdirSync(later);
-		madeFirst({ gitFolders: [later, join(base, "absent.git")], files: [] });
+		madeFirst({
+			...NO_KEEPS,
+			gitFolders: [later, join(base, "absent.git")],
+		});
 		expect(readdirSync(later), "what the folder holds").toEqual([]);
 		expect(readdirSync(base).sort(), "what lies beside it").toEqual([
 			"later.git",
@@ -300,9 +358,51 @@ describe("a kept git folder's missing code", () => {
 
 	it("never makes a named file", () => {
 		const file = join(base, "settings");
-		madeFirst({ gitFolders: [], files: [file] });
+		madeFirst({ ...NO_KEEPS, files: [file] });
 		expect(readdirSync(base), "what lies beside the store").toEqual([
 			"store.git",
 		]);
+	});
+});
+
+// bubblewrap binds only what is there, so a kept folder that isn't would
+// leave a command free to make it, filled as the command likes.
+describe("a folder kept whole that isn't there", () => {
+	let base: string;
+	beforeEach(() => {
+		base = madeHome("keeps-folder-");
+	});
+	afterEach(() => rmSync(base, { recursive: true, force: true }));
+
+	it("is made empty before the fence, so no command makes it", () => {
+		const views = join(base, "views");
+		madeFirst({ ...NO_KEEPS, folders: [views] });
+		expect(lstatSync(views).isDirectory(), "a folder stands").toBe(true);
+		expect(readdirSync(views), "what it holds").toEqual([]);
+	});
+
+	it("leaves one that stands, and what it holds, as it was", () => {
+		const views = join(base, "views");
+		mkdirSync(views);
+		writeFileSync(join(views, "current"), "a view\n");
+		madeFirst({ ...NO_KEEPS, folders: [views] });
+		expect(readFileSync(join(views, "current"), "utf8")).toBe("a view\n");
+	});
+
+	// Only the folder named: one above it is the machine's to make.
+	it("makes none where the folder that holds it isn't there either", () => {
+		madeFirst({ ...NO_KEEPS, folders: [join(base, "absent", "views")] });
+		expect(readdirSync(base), "what the base holds").toEqual([]);
+	});
+
+	it("makes none over a file or a link that stands at its name", () => {
+		const file = join(base, "a-file");
+		const link = join(base, "a-link");
+		writeFileSync(file, "text\n");
+		symlinkSync(join(base, "nowhere"), link);
+		madeFirst({ ...NO_KEEPS, folders: [file, link] });
+		expect(readFileSync(file, "utf8")).toBe("text\n");
+		expect(lstatSync(link).isSymbolicLink(), "still a link").toBe(true);
+		expect(readdirSync(base).sort()).toEqual(["a-file", "a-link"]);
 	});
 });

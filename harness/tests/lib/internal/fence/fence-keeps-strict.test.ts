@@ -2,7 +2,8 @@
  * What a machine's file keeps, under the strict profile: Landlock only
  * grants, so a folder strict writes that holds a kept path is read and
  * run, and written only beside the way to it; one that is or lies in a
- * kept path is not written at all. pi's own file tools reach the same.
+ * kept path, as all a folder kept whole holds does, is not written at
+ * all. pi's own file tools reach the same.
  */
 
 import { spawnSync } from "node:child_process";
@@ -34,6 +35,7 @@ describe("what a machine keeps, under the strict profile", () => {
 	let store: string;
 	let trees: string;
 	let settings: string;
+	let views: string;
 	let place: SandboxPlace;
 
 	/** The paths the rules of `at` give under `flag`. */
@@ -58,13 +60,16 @@ describe("what a machine keeps, under the strict profile", () => {
 		mkdirSync(join(trees, "theirs"));
 		writeFileSync(settings, "[user]\n\tname = someone\n");
 		writeFileSync(join(trees, ".settings", "other"), "");
+		views = join(trees, "views");
+		mkdirSync(join(views, "current"), { recursive: true });
+		writeFileSync(join(views, "current", "asked.txt"), "a view\n");
 		place = {
 			home: join(top, "home"),
 			env: { PI_SESSION_ID: "0a1b-session" },
 			runtimeDir: "/run/user/1001",
 			cwd: join(trees, "mine"),
 			grants: { read: [], write: [] },
-			keeps: { gitFolders: [store], files: [settings] },
+			keeps: { gitFolders: [store], files: [settings], folders: [views] },
 		};
 	});
 	afterEach(() => {
@@ -128,6 +133,29 @@ describe("what a machine keeps, under the strict profile", () => {
 		}
 	});
 
+	it("writes nothing in a folder kept whole, though the folder holding it is granted", () => {
+		const granted = { ...place, grants: { read: [], write: [trees] } };
+		const written = given(granted, "--rwx");
+		expect(written).toContain(join(trees, "mine"));
+		const inViews = written.filter(
+			(path) => path === views || path.startsWith(`${views}/`),
+		);
+		expect(inViews).toEqual([]);
+	});
+
+	it("writes nothing granted, or stood in, that lies in a folder kept whole", () => {
+		const current = join(views, "current");
+		const granted = {
+			...place,
+			cwd: current,
+			grants: { read: [], write: [views, current] },
+		};
+		const written = given(granted, "--rwx");
+		for (const never of [views, current]) {
+			expect(written, never.slice(top.length)).not.toContain(never);
+		}
+	});
+
 	it("splits the folder a command stands in where that holds a kept path", () => {
 		const standing = { ...place, cwd: trees };
 		const written = given(standing, "--rwx");
@@ -162,6 +190,8 @@ describe("what a machine keeps, under the strict profile", () => {
 			join(store, "config.worktree"),
 			join(store, "hooks", "pre-commit"),
 			settings,
+			join(views, "a-new-view"),
+			join(views, "current", "asked.txt"),
 		].filter((path) =>
 			reach.some((at) => path === at || path.startsWith(`${at}/`)),
 		);
@@ -205,6 +235,10 @@ describe("what a machine keeps, under the strict profile", () => {
 			expect(ran(`echo '[x]' >> ${settings}`)).toBe("refused");
 			expect(ran(`mv ${trees}/.settings ${trees}/.aside`)).toBe("refused");
 			expect(ran(`mv ${store}/hooks ${store}/hooks.aside`)).toBe("refused");
+			expect(ran(`touch ${views}/planted`)).toBe("refused");
+			expect(ran(`ln -s /elsewhere ${views}/tools`)).toBe("refused");
+			expect(ran(`echo more >> ${views}/current/asked.txt`)).toBe("refused");
+			expect(ran(`mv ${views} ${views}.aside`)).toBe("refused");
 			expect(ran(`touch ${store}/objects/pack-1`)).toBe("passes");
 			expect(ran(`touch ${trees}/mine/file`)).toBe("passes");
 		},
