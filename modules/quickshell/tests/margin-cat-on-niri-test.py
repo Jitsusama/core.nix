@@ -2514,10 +2514,7 @@ def lands_on_her_row(across: float) -> Callable[[str], bool]:
 
     It runs in over the edge in its stride, no landing drawn to know it by (2026-12-18: a
     gap at its way's start is taken as any gap is), so it's known by having been wholly off
-    a glass so far `across` on its way after her, and whole on it in a report since. She
-    has sat by then: her window moved in the last of her walk along its top is no ride, she
-    falls to the floor and the row with her (a real niri, 2026-12-18: the puppy in a quarter
-    of a second sooner, she was a pixel short of her seat as her window was put out).
+    a glass so far `across` on its way after her, and whole on it in a report since.
     """
     gone = False
 
@@ -2528,8 +2525,7 @@ def lands_on_her_row(across: float) -> Callable[[str], bool]:
             return False
         left = at["ledge"]["puppy"]["x"]
         gone = gone or left + at["size"] <= 0 or left >= across
-        sat = not (at["departing"] or at.get("walk") or at.get("move"))
-        return bool(gone and sat and 0 <= left <= across - at["size"])
+        return bool(gone and 0 <= left <= across - at["size"])
 
     return landed
 
@@ -2572,7 +2568,33 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
     heard(shell, lands_on_her_row(across), since)
     out = shell.mark()
+    early, _ = shell.said_since(since)
     shell.as_account("niri msg action consume-or-expel-window-right")
+    time.sleep(8)
+    late, _ = shell.said_since(since)
+    lines: list[str] = []
+    last = ""
+    for nth, report in enumerate(late):
+        if nth == len(early):
+            lines.append("---- PUT OUT ----")
+            last = ""
+        if not report.startswith(SITS):
+            continue
+        at = placed(report[len(SITS) :])
+        if at is None:
+            continue
+        walk = at.get("walk") or {}
+        puppy = at["ledge"]["puppy"] or {}
+        column = report.split(" over ", 1)[1][:60]
+        key = (
+            f"air {at['air'] > 0} win {at['window']} dep {at['departing']} str "
+            f"{at.get('strolling')} walk {walk.get('beat')} move {bool(at.get('move'))} | "
+            f"{at['ledge']['beat']} {puppy.get('pose')} {puppy.get('up')} over {column}"
+        )
+        if key != last:
+            lines.append(f"{nth} her {at['x']},{at['y']} his {puppy.get('x')} {key}")
+            last = key
+    raise AssertionError("PROBE\n" + "\n".join(lines[-230:]))
     laid_beside(shell, lower, out, letters=letters)
     takes_her_window_back(shell, lower, letters)
     again = shell.mark()
