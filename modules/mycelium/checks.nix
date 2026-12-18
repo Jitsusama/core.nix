@@ -2901,7 +2901,7 @@ onLinux {
       );
 
   # A machine that says where its sessions' harness keeps its work
-  # (harness-state.nix's `harnessState`) tells each of its nodes so, the home
+  # (harness/state.nix's `harnessState`) tells each of its nodes so, the home
   # realm's and each further realm's, as MYCELIUM_HARNESS_STATE in its
   # environment with the folder as it was written, once, on Linux and
   # on a Mac. One that says none names the variable nowhere, so its
