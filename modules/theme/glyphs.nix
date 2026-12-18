@@ -2118,6 +2118,14 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyRushingD;
   };
+  # His canter with a letter held: puppyBoltingUpright under puppyBearingA's head, the
+  # letter's place the carry's (column 10, row 18).
+  puppyRushingUpright = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyRushingUpright;
+  };
   # Sat up offering a letter to Joel, for what waits on him (Joel, 2026-12-15 19:39Z:
   # "he just starees at me"): his three-quarter sit, never square on, his head up as he
   # carries, a row down and two columns in over his chest, his jaws a row apart for
@@ -2310,6 +2318,17 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBoltingD;
+  };
+  # His canter's one drawing of its own, for the paces between his trot and his gallop
+  # (Joel, 2026-12-16 19:24Z: "not racing across the screen"): his gallop's D, A and C
+  # with this for B, where he's upright with his trunk and pack level and reaches 22
+  # columns paw to paw where B flat out reaches 27, his head level and his ear swung back.
+  # His leg is six rows, too short to hold a foot down through a drawing at that pace.
+  puppyBoltingUpright = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBoltingUpright;
   };
   # Drawings between his others, so none is swapped for the next (Joel, 2026-12-16
   # 06:19Z: "the puppy needs more attention on the quality of its animations and
