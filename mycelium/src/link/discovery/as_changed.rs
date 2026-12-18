@@ -162,6 +162,37 @@ async fn a_naming_line_under_a_line_of_an_ssh_file_is_no_note() {
     );
 }
 
+// A node's own file of the machines it started says each machine's
+// name and when on a comment above its way, so the comment straight
+// under a way is the next machine's. It says neither started nor
+// stopped, and is no note of the way above it.
+#[tokio::test]
+async fn a_comment_under_a_line_that_says_neither_started_nor_stopped_is_no_note() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (tern, skiff) = (
+        "# tern 100\nmoorage-link:tern\n",
+        "# skiff 200\nmoorage-link:skiff\n",
+    );
+    written(dir.path(), &format!("{tern}{skiff}"));
+    let mut found = followed(dir.path());
+    let (_, named) = next(&mut found, "tern, the file's first way").await;
+    let _skiff = next(&mut found, "skiff, the file's second way").await;
+    let was = named.write();
+
+    written(
+        dir.path(),
+        &format!("# tern 300\nmoorage-link:tern\n{skiff}"),
+    );
+    let afresh = tokio::time::timeout(PATIENCE, named.afresh(was)).await;
+
+    assert!(
+        afresh.is_ok(),
+        "the comment above tern's way changed and the one under it stood, and no read in \
+         {PATIENCE:?} named tern afresh: a comment that says neither `started` nor \
+         `stopped` is no note of the way above it"
+    );
+}
+
 // A file written in place can be read half written, so a line is
 // taken out only once two reads by the clock, a beat apart, don't
 // name it. Two reads a change wakes may fall inside one write.
