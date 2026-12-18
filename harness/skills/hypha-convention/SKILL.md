@@ -263,8 +263,11 @@ which is refused with that remedy. A move to another
 machine takes the scratch folder and leaves `$TMPDIR`
 behind, so put what a later step reads in the scratch
 folder. `autolyse` and `regress` remove
-the whole scratch folder, so move what's worth keeping
-into `attachments/` first. A write to any hypha's scratch
+the whole scratch folder, so first move what a document
+cites into `attachments/`. Raw data never goes there,
+however small: of a run's log kept as evidence, quote the
+lines that carry the claim in the Journey entry, or write
+them as a note in `attachments/`. A write to any hypha's scratch
 folder flows, so a note left in another's flows too. While
 a plan is foraged or colonised, only edits to tracked code
 in the hypha's own trees wait for `fruit` (any tree, while

@@ -165,6 +165,9 @@ came from and how to get it again (the query, the command,
 the commit), and attach the summary the document actually
 uses. A 40 MiB trace belongs in the scratch folder; the
 table of its five slowest spans belongs in `attachments/`.
+Size doesn't change it: a twenty-line log a Journey entry
+stands on is quoted in that entry, or its lines written as
+a note in `attachments/`, and the `.log` stays in scratch.
 From a plan, one folder down:
 
 ```markdown
