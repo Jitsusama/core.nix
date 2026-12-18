@@ -364,6 +364,16 @@ describe("what a panel left unanswered began, kept beside a session's rows", () 
 		expect(fs.readdirSync(dir), "the files left").not.toContain("s-1.json");
 	});
 
+	it("leaves a file that lies unread whole, as a start leaves it", () => {
+		lies("s-1", '{"rows":[{"key":"seal');
+
+		writeKeptUnanswered("s-1", MARKED, dir);
+
+		expect(fs.readFileSync(join(dir, "s-1.json"), "utf8")).toBe(
+			'{"rows":[{"key":"seal',
+		);
+	});
+
 	it("goes alone to the session that carries on, where no row stood", () => {
 		writeKeptUnanswered("s-1", MARKED, dir);
 

@@ -15,14 +15,33 @@
  * A reply that ends on an ask, or blocked, keeps the mark whatever
  * stands: such an ask may be sent back to be weighed before it is
  * said (settle-first.ts), and the run that answers it is judged in
- * its place.
+ * its place. So does an ask an earlier reply of the same settling
+ * made and no later one answered, as a reply to a peer after it
+ * leaves one: the replies are gathered as away mode gathers them
+ * (keep-going.ts).
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { restUnanswered } from "../../lib/guardian/unanswered.ts";
 import { endingOf } from "../../lib/internal/session/ending.ts";
 import { askIn } from "./asking.ts";
-import { summarize } from "./keep-going.ts";
+import {
+	earlierAskOf,
+	earlierBlockedOf,
+	type RunSummary,
+	summarize,
+} from "./keep-going.ts";
+
+/** Whether the replies of a settling leave something asked of the person. */
+function asks(run: RunSummary): boolean {
+	const said = run.lastText;
+	return (
+		askIn(said) !== undefined ||
+		endingOf(said) === "blocked" ||
+		earlierAskOf(run) !== undefined ||
+		earlierBlockedOf(run) !== undefined
+	);
+}
 
 /**
  * Rest the mark at each run of `pi`'s session that settles asking
@@ -32,14 +51,14 @@ import { summarize } from "./keep-going.ts";
  * hearing says.
  */
 export function markRests(pi: ExtensionAPI): void {
-	// The last words of the run settling, as its newest end said them.
-	let said = "";
+	// The replies of the run settling, every end of it gathered.
+	let run: RunSummary | undefined;
 	pi.on("agent_end", (event) => {
-		said = summarize(event.messages).lastText;
+		run = summarize(event.messages, Date.now(), run);
 	});
 	pi.on("agent_settled", () => {
-		const asks = askIn(said) !== undefined || endingOf(said) === "blocked";
-		said = "";
-		if (!asks) restUnanswered();
+		const settling = run;
+		run = undefined;
+		if (settling === undefined || !asks(settling)) restUnanswered();
 	});
 }

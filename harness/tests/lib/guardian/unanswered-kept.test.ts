@@ -299,6 +299,43 @@ describe("a start in another process of a session whose panel went unanswered", 
 		expect(heard).toHaveLength(said);
 		expect(sessionWants().stands?.("approval"), "still marked").toBe(true);
 	});
+
+	// A log that rolls, a new conversation and a fork carry the process on.
+	it("follows the process to the session it carries on as, and leaves the one it was", async () => {
+		await leftUnanswered();
+		const kept = readKeptUnanswered(SESSION);
+		const said = heard.length;
+
+		takeUpUnanswered("s-mark-rolled");
+
+		expect(readKeptUnanswered(SESSION), "the one it was").toBeUndefined();
+		expect(readKeptUnanswered("s-mark-rolled")).toEqual(kept);
+		expect(heard, "nothing said again").toHaveLength(said);
+	});
+
+	it("takes nothing up with the ten minutes off, where no call is refused, and keeps none", async () => {
+		await leftUnanswered();
+		vi.stubEnv("PI_TAKE_BACK", "off");
+
+		startedAgain();
+
+		expect(heard, "no mark for refusals nothing makes").toEqual([]);
+		expect(readKeptUnanswered(SESSION)).toBeUndefined();
+	});
+
+	it("finds nothing kept of a panel left where nobody could be seen, so its call asks", async () => {
+		startedAgain(() => {
+			unwatch = () => {};
+			hearLines(false);
+		});
+		await leftUnanswered();
+		expect(readKeptUnanswered(SESSION), "its file").toBeUndefined();
+
+		startedAgain();
+
+		expect(heard).toEqual([]);
+		expect(await asks(), "its call asks").toBe(true);
+	});
 });
 
 describe("the mark of a panel left unanswered, as a run ends", () => {

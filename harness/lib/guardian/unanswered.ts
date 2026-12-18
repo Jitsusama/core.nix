@@ -221,10 +221,13 @@ interface Quiet {
 	/** When a panel here last went unanswered. */
 	since?: number;
 	/**
-	 * Lowers the want that stands while calls are refused for it. The
-	 * panel's own want ends with the panel, and a person at work in
-	 * another window would lose the one mark that this session needs
-	 * them just as it starts refusing.
+	 * Lowers the want that marks the session while calls are refused
+	 * for a panel left unanswered. The panel's own want ends with the
+	 * panel, and a person at work in another window would lose the one
+	 * mark that this session needs them just as it starts refusing.
+	 * None where a run's end that asked nothing brought it down
+	 * ({@link restUnanswered}): a run that still wants the call asks
+	 * for it as it ends, and that ask is its row.
 	 */
 	lower?: () => void;
 	/**
@@ -362,7 +365,8 @@ function hearReturn(known: Quiet): () => void {
  * brought down is said at the first call refused. A start that could
  * never see them forgets it, as a call there does, so it is taken
  * up once the window is watched or their lines are heard, where
- * they are.
+ * they are. So does a start with the ten minutes off, which refuses
+ * no call for it.
  */
 export function takeUpUnanswered(session: string): void {
 	const known = quiet();
@@ -377,6 +381,11 @@ export function takeUpUnanswered(session: string): void {
 	}
 	const kept = readKeptUnanswered(session);
 	if (kept === undefined) return;
+	// With the ten minutes off no call is refused, so none is marked.
+	if (waitsForGood()) {
+		writeKeptUnanswered(session, undefined);
+		return;
+	}
 	known.since = kept.since;
 	known.began = kept.began;
 	if (!nobodySince(known)) return;
@@ -568,7 +577,9 @@ export function askInTime(asking: Asking): AskInTime {
 					settleOnReturn = undefined;
 				}
 			}
-			keep(known);
+			// Kept only where it refuses: a start that could see them would
+			// else refuse for a session whose every call asked.
+			if (told) keep(known);
 			takeBack("unanswered");
 		};
 		const stopListening = onAwayChange((now) => {

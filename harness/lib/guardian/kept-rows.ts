@@ -164,20 +164,40 @@ function rowFrom(data: unknown): KeptRow | undefined {
 	};
 }
 
+/** A file that lies there and can't be read: nothing is known of it. */
+const UNREAD = Symbol("unread");
+
+/**
+ * What `session`'s file holds: nothing where it has none, and
+ * {@link UNREAD} where one lies there that can't be read, as one
+ * cut short or a disk that fails for a moment leaves it.
+ */
+function lyingIn(
+	dir: string,
+	session: string,
+): Record<string, unknown> | typeof UNREAD | undefined {
+	let text: string;
+	try {
+		text = readFileSync(fileOf(dir, session), "utf8");
+	} catch (error) {
+		return isRecord(error) && error.code === "ENOENT" ? undefined : UNREAD;
+	}
+	try {
+		const read: unknown = JSON.parse(text);
+		return isRecord(read) ? read : UNREAD;
+	} catch {
+		return UNREAD;
+	}
+}
+
 /** What `session`'s file holds, or nothing where it has none that reads. */
 function heldIn(
 	dir: string,
 	session: string,
 ): Record<string, unknown> | undefined {
-	try {
-		const read: unknown = JSON.parse(
-			readFileSync(fileOf(dir, session), "utf8"),
-		);
-		return isRecord(read) ? read : undefined;
-	} catch {
-		// No file, or one cut short: nothing is known to stand.
-		return undefined;
-	}
+	const lying = lyingIn(dir, session);
+	// No file, or one cut short: nothing is known to stand.
+	return lying === UNREAD ? undefined : lying;
 }
 
 /**
@@ -268,15 +288,21 @@ export function writeKeptRows(
 /**
  * Write what a panel left unanswered began in `session`, or that
  * nothing stands of it, beside the rows its file holds, which are
- * left as they lie. A file that can't be written costs the session
- * what it knew after a start: its next call then asks.
+ * left as they lie. A file that lies there unread is left whole,
+ * as a start leaves it: written from a read that failed, it would
+ * lose every row it holds. A file that can't be written costs the
+ * session what it knew after a start, so its next call then asks;
+ * one that can't be written as the person is seen keeps what it
+ * held, and a later start refuses until they are seen again.
  */
 export function writeKeptUnanswered(
 	session: string,
 	unanswered: KeptUnanswered | undefined,
 	dir = keptRowsDir(),
 ): void {
-	const rows = heldIn(dir, session)?.rows;
+	const lying = lyingIn(dir, session);
+	if (lying === UNREAD) return;
+	const rows = lying?.rows;
 	writeHeld(dir, session, Array.isArray(rows) ? rows : [], unanswered);
 }
 

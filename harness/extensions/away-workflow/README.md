@@ -907,7 +907,8 @@ The 10 minutes are counted for you, not for the panel:
 
 `PI_TAKE_BACK=off` turns the 10 minutes off, and with them the
 refusals that follow an unanswered panel: a panel then stands until
-it is answered. Going away still takes it back.
+it is answered, and a session started with it off takes up nothing
+its file kept. Going away still takes it back.
 
 What it doesn't do: a note half written in a panel is lost when the
 panel is taken back; the 10 minutes can be turned off but not

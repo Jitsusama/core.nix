@@ -94,17 +94,15 @@ function activate() {
 		for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
 	};
 	disposers.push(() => fire("session_shutdown"));
-	/** A run that ends with this reply. */
-	const runEnds = async (text: string) => {
+	/** A run that ends with these replies, one after another. */
+	const runEnds = async (...texts: string[]) => {
 		await fire("agent_start");
 		await fire("agent_end", {
-			messages: [
-				{
-					role: "assistant",
-					stopReason: "stop",
-					content: [{ type: "toolCall" }, { type: "text", text }],
-				},
-			],
+			messages: texts.map((text) => ({
+				role: "assistant",
+				stopReason: "stop",
+				content: [{ type: "toolCall" }, { type: "text", text }],
+			})),
 		});
 		await fire("agent_settled", {});
 	};
@@ -241,9 +239,20 @@ describe("the mark of a panel left unanswered, as a run of its session settles",
 
 		await pi.runEnds("Done: the rest is sent.");
 
-		expect(
-			pi.wants.filter((want) => want.kind === "approval").at(-1)?.said,
-			"the approval still stands",
-		).not.toBeNull();
+		expect(markOn(pi.wants), "the mark").toBeDefined();
+	});
+
+	// A reply to a peer after the one that asked takes no ask back.
+	it("stays where an earlier reply of the settling asked them and its last answers a peer", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+		await leftUnanswered();
+
+		await pi.runEnds(
+			"Two ways on.\n\nNeeds you: which of the two?",
+			"Told the peer.",
+		);
+
+		expect(markOn(pi.wants), "the mark").toBeDefined();
 	});
 });
