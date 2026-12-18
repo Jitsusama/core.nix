@@ -1847,7 +1847,11 @@ moves. The fence a change was asked for is kept in memory alone: a
 node that starts again tells no sense a change that rested until a
 line says it, and holds it to the fence that line was asked for.
 What a reader on the worker machine said is told as its table judged
-the sense.
+the sense. A change that machine shuts to a stricter cell stays as
+it was told to each looser cell that senses it: what the node holds
+of it is told to no sense that comes to it until that machine says
+it again, and a sense that stood before is told then only what
+moved, and nothing where nothing did.
 
 Each sense has a record of what it was told: the latest of each unit,
 of at most 50 units, the one told longest ago going first. Records are
