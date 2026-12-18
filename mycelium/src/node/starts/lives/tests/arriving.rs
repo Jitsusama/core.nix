@@ -41,6 +41,58 @@ fn written_whole(starts: &Starts) {
     started(starts, asked(By::Person, LATER), "kestrel", "h-more");
 }
 
+// A build put back meets a book a newer one wrote. A reader that
+// knows nothing of the word passes over its line alone, as it does
+// any line it can't read as a start or as a line it knows, and
+// holds every line beside it; and no reader of the book's starts
+// takes the word for one: it names no starter, no title and no
+// sprout of the hold, is no newest start of it and lists none.
+#[test]
+fn pin_a_word_of_an_arrival_is_passed_over_by_each_reader_of_the_books_starts() {
+    let (dir, starts) = book();
+    let file = dir.path().join("starts.jsonl");
+    started(&starts, ospreys(NOW), LIVE.0, LIVE.1);
+    appended(&file, &word("h-minted", "s-arriving", "skiff", NOW + 1));
+    let naming = json!({"names": {"machine": LIVE.0, "held": LIVE.1, "session": "s-1"}});
+    appended(&file, &naming);
+    started(&starts, persons("Nets Dried", NOW + 2), "kestrel", "h-2");
+    let again = Starts::at(file);
+    assert_eq!(
+        said_of(&again, LIVE.0, LIVE.1),
+        ospreys_words(),
+        "the start above the word is read"
+    );
+    let named = again.started(LIVE.1, LIVE.0).map(|start| start.session);
+    assert_eq!(
+        named,
+        Some(vec!["s-1".to_owned()]),
+        "the naming below it is read onto that start"
+    );
+    assert_eq!(
+        said_of(&again, "kestrel", "h-2")[1].as_deref(),
+        Some("Nets Dried"),
+        "and the start below it"
+    );
+    assert_eq!(
+        within(&again),
+        [Some(LIVE.1.to_owned()), Some("h-2".to_owned())],
+        "the book holds those two starts and no third for the word"
+    );
+    assert_eq!(
+        said_of(&again, "tern", "h-minted"),
+        NOTHING,
+        "the hold the word names has no starter, title, asker or sprout by it"
+    );
+    assert_eq!(
+        (
+            again.started("h-minted", "tern"),
+            again.landed_on("h-minted")
+        ),
+        (None, None),
+        "and is the newest start of nothing, landed nowhere"
+    );
+}
+
 // The book's file is written again from what the book holds, and
 // the word is no start: a file written whole that dropped it would
 // leave a node begun again after it with no time the arrival's

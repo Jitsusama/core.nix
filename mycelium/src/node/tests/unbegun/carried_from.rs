@@ -350,6 +350,24 @@ async fn a_node_begun_again_says_a_hold_of_the_id_it_made_for_an_arrival_that_li
     );
 }
 
+// A word dated after the ask, as a clock set back since leaves it,
+// says no time before which a stay is an earlier one: everything
+// the session ever said here would read as from before its start.
+#[tokio::test]
+async fn pin_a_word_dated_after_the_ask_says_no_time_its_start_was_asked_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = skiff_asked_by_tern(dir.path());
+    let (earlier, since) = earlier_and_since();
+    seen_gone(&skiff, earlier, true);
+    let laid = word_of("0a1b2c3d", "s-harbour", MAKER, since);
+    begun_again_over(&mut skiff, dir.path(), &[laid]);
+    assert_eq!(
+        asked_after(&skiff, of_harbour()).await,
+        Err(was_present()),
+        "a word dated an hour after the ask names no time, so a leaving kept says it was here"
+    );
+}
+
 /// Has the stand-in holder of a machine made in `dir` copy that
 /// machine's book of starts, as the file stands the moment the
 /// holder is asked to hold, to the file answered, and then hold as
@@ -452,6 +470,43 @@ async fn a_node_lays_a_word_of_a_relayed_arrival_before_its_holder_is_asked() {
             Ok(json!("Noted")),
             "and so is it by a node begun again over the book as it stood when the \
              holder was asked, which keeps no line of the start"
+        );
+    }
+}
+
+// Only the arrival a proved end relays, saying its node kept the
+// carry, is asked after by that node, so no other start lays a
+// word: not one no key proved, not one whose node says no carry
+// kept, and not a start that is no arrival.
+#[tokio::test]
+async fn pin_no_start_but_a_proved_ends_arrival_of_a_carry_kept_lays_a_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    ends_link_with(&mut skiff, dir.path(), MAKER);
+    let arrival = |session: &str| arriving(&fenced, session, MAKER, None);
+    for (what, marked, start) in [
+        (
+            "an arrival no key proved",
+            (MAKER, false, true),
+            saying_kept(&arrival("s-auk"), &json!(true)),
+        ),
+        (
+            "an arrival whose node says no carry kept",
+            (MAKER, true, true),
+            arrival("s-rook"),
+        ),
+        (
+            "a start that is no arrival",
+            (MAKER, true, true),
+            saying_kept(&declaring_none(&fenced), &json!(true)),
+        ),
+    ] {
+        let began = relayed_as(&skiff, dir.path(), marked, start).await;
+        assert!(began.is_ok(), "{what} begins: {began:?}");
+        assert_eq!(
+            words_in(&book_in(dir.path())),
+            Vec::<Value>::new(),
+            "{what} lays no word"
         );
     }
 }
