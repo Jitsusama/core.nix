@@ -156,7 +156,7 @@ function answersLook(
 function isOwnAnswer(one: Steer): boolean {
 	const { given } = one;
 	if (given === undefined || !isFromPerson(one.from)) return false;
-	return "other" in given || given.value !== SEEN;
+	return "other" in given || ("value" in given && given.value !== SEEN);
 }
 
 /** Steering for this peer, from the person's inboxes. */

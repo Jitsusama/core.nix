@@ -11,6 +11,7 @@ import { ANSWER_UNVOUCHED } from "../../../lib/guardian/approval-vouch.ts";
 import type { Steer } from "../../../lib/mesh/steer.ts";
 import { ANSWER_UNNAMED_WHY, UNNAMED_ENTRY } from "../steer.ts";
 import type { MeshState } from "./mesh.ts";
+import { ANSWER_CLEARING_UNVOUCHED } from "./steer-cleared.ts";
 
 /** The session's log, as far as a count needs it. */
 type Log = Pick<MeshState["pi"], "appendEntry">;
@@ -47,7 +48,7 @@ function countUnnamed(pi: Log, one: Steer): void {
 	const picked = one.given !== undefined && "value" in one.given;
 	counts(pi, UNNAMED_ENTRY, {
 		want: one.want,
-		gave: picked ? "pick" : "words",
+		gave: picked ? "pick" : (clearing(one) ?? "words"),
 	});
 }
 
@@ -70,19 +71,30 @@ function proved(one: Steer): "page" | "login" | "nothing" {
  */
 function countUnvouched(pi: Log, one: Steer): void {
 	const surface = one.asked?.surface;
+	const gave = clearing(one);
 	counts(pi, UNVOUCHED_PICK_ENTRY, {
 		want: one.want,
+		...(gave === undefined ? {} : { gave }),
 		proved: proved(one),
 		...(surface === undefined ? {} : { surface }),
 	});
 }
 
+/** That `one` gave a clearing, which is no pick and no words. */
+function clearing(one: Steer): "clearing" | undefined {
+	const cleared = one.given !== undefined && "cleared" in one.given;
+	return cleared ? "clearing" : undefined;
+}
+
 /**
  * Count the answer `one` that no ask took, where `why` is one the log
  * keeps a count of: it named no asking, or a guard's gate turned it
- * back unvouched. Any other why, and an answer taken, counts nothing.
+ * back unvouched, a clearing as a pick. Any other why, and an answer
+ * taken, counts nothing.
  */
 export function countUntaken(pi: Log, one: Steer, why?: string): void {
 	if (why === ANSWER_UNNAMED_WHY) countUnnamed(pi, one);
-	if (why === ANSWER_UNVOUCHED) countUnvouched(pi, one);
+	const unvouched =
+		why === ANSWER_UNVOUCHED || why === ANSWER_CLEARING_UNVOUCHED;
+	if (unvouched) countUnvouched(pi, one);
 }

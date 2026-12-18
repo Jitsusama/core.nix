@@ -17,6 +17,7 @@ import {
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { onTestFinished } from "vitest";
+import type { FromAway } from "../../lib/internal/session/given.ts";
 import { type Giver, givenBy } from "../../lib/internal/session/given-by.ts";
 import {
 	boundWithNoScreen,
@@ -27,7 +28,6 @@ import {
 	answerWant,
 	createWants,
 	forgetWants,
-	type GivenAnswer,
 	onWants,
 	sessionWants,
 	type WantEvent,
@@ -128,7 +128,7 @@ export const AT_HIS_WINDOW: Giver = { asked: { surface: "launcher" } };
  */
 export function answerStanding(
 	heard: readonly WantEvent[],
-	given: GivenAnswer,
+	given: FromAway,
 	by: Giver = AT_HIS_WINDOW,
 ): Took {
 	const want = standingWant(heard);
