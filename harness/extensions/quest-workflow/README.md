@@ -1192,11 +1192,16 @@ while it waits its turn leaves without running.
   with `tree-adopt` guidance. See
   [guard-policy-workflow](../guard-policy-workflow/README.md).
 - The hypha's one line above the editor: its kind and status
-  glyphs, its title, the focused document's stage, the step
-  count and the next item, with the hypha id right-aligned and
-  dimmed. Short of room, the next item goes first, then the
-  document, then the title shortens; the glyphs, the step count
-  and the id always stay.
+  glyphs, its title, what its cell is for where the hypha states
+  a mission, the focused document's stage, the step count and the
+  next item, with the hypha id right-aligned and dimmed. Short of
+  room, the next item goes first, then the document, then the
+  purpose is cut at a whole word and goes, then the title
+  shortens; the glyphs, the step count and the id always stay.
+  The purpose is read from the hypha's README
+  (`wiring/purpose-shown.ts`), so no session writes it: on
+  18 December Joel asked a cell at its window what it was for,
+  of a hypha that stated it where the window didn't.
 - Auto-load on session start when the cwd is inside a
   hypha's directory tree.
 - A hypha says in its front matter the realm it was made in, its
