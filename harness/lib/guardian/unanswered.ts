@@ -73,7 +73,7 @@ import {
 } from "../ui/panel/panel-standing.ts";
 import type { PromptCloser } from "../ui/types.ts";
 import { keptToWindow } from "./policy.ts";
-import { type GateRoad, reportGuard } from "./report.ts";
+import { reportGuard } from "./report.ts";
 
 /** How long an approval panel stands with nobody seen before it is taken back. */
 export const TAKEN_BACK_AFTER_MS = 10 * 60 * 1000;
@@ -439,7 +439,9 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 		if (held !== undefined) return held;
 	}
 	const markdown = asking.guard !== undefined ? asking.body?.() : undefined;
-	const road = ROAD[cause] ?? "closer";
+	// One the person cleared came down by its asker's closer, as its
+	// clock's does: a road from their list would say they answered it.
+	const road = cause === "stopped" ? "stop" : "closer";
 	const atWindow = keptToWindow(asking.guard ?? "");
 	const kept = atWindow ? { atWindow: true as const } : {};
 	reportGuard({
@@ -454,12 +456,6 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 	});
 	return takenBackReason(asking, cause);
 }
-
-/** The road a panel came down by, where its asker's closer was told to. */
-const ROAD: Partial<Record<Cause, GateRoad>> = {
-	stopped: "stop",
-	cleared: "list",
-};
 
 /**
  * When a call refused for each may be made again, where that is not

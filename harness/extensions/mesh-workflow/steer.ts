@@ -35,7 +35,6 @@ import {
 	UNVOUCHED,
 } from "../../lib/internal/session/took.ts";
 import {
-	answerWant,
 	HOME_ASK_WANT,
 	SEEN,
 	sessionWants,
@@ -68,7 +67,7 @@ import {
 	isFromPerson,
 } from "../../lib/mesh/steer-who.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
-import { untakenAs } from "./peer/steer-cleared.ts";
+import { lookUntaken, takenOf, untakenAs } from "./peer/steer-cleared.ts";
 import {
 	type AskingsRead,
 	earlierFrame,
@@ -472,7 +471,7 @@ export function answerSteered(
 		want !== undefined &&
 		given !== undefined &&
 		withSession(session, () =>
-			givenBy(steer, () => answerWant(want, given, undefined, raised)),
+			givenBy(steer, () => takenOf(want, given, raised)),
 		);
 	const approval = took !== true && want?.startsWith(APPROVAL) === true;
 	const asks =
@@ -664,7 +663,7 @@ export function answerLookSteered(
 		if (late) say(lateAnswerText(late, steer.from, steer.page));
 		const words = ours && waits && given !== undefined && "other" in given;
 		if (words) tell(LOOK_TAKES_CHOICES, ANSWER_TAKES_CHOICES);
-		else tell(LOOK_GONE);
+		else tell(...lookUntaken(steer.given, ours && waits, LOOK_GONE));
 		return late !== undefined;
 	}
 	say(lookAnswerText(answered, steer.from, steer.page));

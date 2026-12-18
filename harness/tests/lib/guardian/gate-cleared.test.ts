@@ -99,7 +99,7 @@ describe("a guard's gate the person clears from away", () => {
 		expect(standingAsks()).toEqual([]);
 	});
 
-	it("reports the gate unanswered, cleared from the person's list, and never approved", async () => {
+	it("reports the gate unanswered, cleared by the person, by no road that says they answered it", async () => {
 		const { heard, answer } = asked();
 
 		answerStanding(heard, CLEARED);
@@ -112,7 +112,7 @@ describe("a guard's gate the person clears from away", () => {
 		expect(reports.at(-1)).toMatchObject({
 			guard: GUARD,
 			title: `${TITLE}, cleared by the person`,
-			answered: { road: "list" },
+			answered: { road: "closer" },
 		});
 	});
 

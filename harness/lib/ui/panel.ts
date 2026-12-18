@@ -203,7 +203,9 @@ async function askedElsewhereToo(
 			...ask,
 			...(panel ? { panel } : {}),
 			take: (answer) => {
-				if (given) return GONE;
+				// Its asker's closer has it coming down, as one cleared is: a
+				// pick behind that answers a panel that is over.
+				if (given || config.closer?.signal.aborted) return GONE;
 				const result = picked(answer);
 				if (!result) return UNREAD;
 				if (!vouched()) return UNVOUCHED;

@@ -68,12 +68,18 @@ describe("what comes for a want from away, read from outside", () => {
 		}
 	});
 
-	it("reads an answer said beside a clearing as that answer", () => {
-		expect(givenFrom({ value: "keep", cleared: true })).toEqual({
-			value: "keep",
-		});
-		expect(givenFrom({ other: "Shorter", cleared: true })).toEqual({
-			other: "Shorter",
+	it("reads one that says a clearing beside a pick or words as neither, so it never grants", () => {
+		const cleared = true;
+		expect(givenFrom({ value: "keep", cleared })).toBeUndefined();
+		expect(givenFrom({ other: "Shorter", cleared })).toBeUndefined();
+	});
+
+	it("reads a pick beside a clearing not said as true as the pick, and a clearing beside no answer as the clearing", () => {
+		const keep = { value: "keep" };
+		expect(givenFrom({ ...keep, cleared: false })).toEqual(keep);
+		expect(givenFrom({ ...keep, cleared: null })).toEqual(keep);
+		expect(givenFrom({ value: null, other: null, cleared: true })).toEqual({
+			cleared: true,
 		});
 	});
 
@@ -110,6 +116,14 @@ describe("a clearing given to a want", () => {
 
 		expect(clear()).toBe(UNREAD);
 		expect(taken).toEqual([]);
+	});
+
+	it("is read as none of its own by a want that says no ask, naming a raising or none", () => {
+		const wants = createWants(AT.getTime());
+		wants.raise("question", "Three questions", AT);
+
+		expect(wants.answer?.(ID, CLEARED)).toBe(UNREAD);
+		expect(wants.answer?.(ID, { value: "keep" }), "a pick").toBe(false);
 	});
 
 	it("is taken by nothing where it names no raising, one the want no longer says, or a want that ended", () => {

@@ -28,7 +28,11 @@ import {
 } from "../../../../lib/guardian/report.ts";
 import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
-import { GONE, UNVOUCHED } from "../../../../lib/internal/session/took.ts";
+import {
+	GONE,
+	UNREAD,
+	UNVOUCHED,
+} from "../../../../lib/internal/session/took.ts";
 import {
 	WANT_AFTER_MS,
 	type WantEvent,
@@ -233,6 +237,28 @@ describe("a guard's gate on pi's screen that the person clears from away", () =>
 		expect(heard.at(-1)?.said, "its row is lowered").toBeNull();
 	});
 
+	it("gives a pick or a second clearing that lands behind a clearing, before its row is lowered, to nothing", async () => {
+		const came = guarded();
+
+		expect(answerStanding(heard, { cleared: true }), "taken").toBe(true);
+		expect(answerStanding(heard, { value: "approve" })).toBe(GONE);
+		expect(answerStanding(heard, { cleared: true })).toBe(GONE);
+
+		expect(await came).toEqual({
+			takenBack: expect.stringContaining("cleared by the person"),
+		});
+		expect(panel.verdict(), "no pick is said of it").toBeUndefined();
+	});
+
+	it("gives a clearing that lands behind a pick, before its row is lowered, to nothing: the pick stands", async () => {
+		const came = guarded();
+
+		expect(answerStanding(heard, { value: "r" }), "taken").toBe(true);
+		expect(answerStanding(heard, { cleared: true })).toBe(GONE);
+
+		expect(await came).toEqual({ answer: { type: "action", key: "r" } });
+	});
+
 	it("takes no clearing the node vouched no window for, and stands", async () => {
 		const came = guarded();
 
@@ -339,7 +365,7 @@ describe("a gate its guard keeps to its session's window", () => {
 		await vi.advanceTimersByTimeAsync(0);
 
 		expect(standingWant(heard).ask, "its row").toBeUndefined();
-		expect(answerStanding(heard, { cleared: true }), "taken").toBe(false);
+		expect(answerStanding(heard, { cleared: true })).toBe(UNREAD);
 		panel.resolve(null);
 		expect(await sent, "what its asker hears").toEqual({ answer: null });
 	});

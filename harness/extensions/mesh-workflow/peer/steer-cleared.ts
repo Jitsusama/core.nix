@@ -17,7 +17,12 @@
  */
 
 import type { FromAway } from "../../../lib/internal/session/given.ts";
-import { UNREAD, UNVOUCHED } from "../../../lib/internal/session/took.ts";
+import {
+	type Took,
+	UNREAD,
+	UNVOUCHED,
+} from "../../../lib/internal/session/took.ts";
+import { answerWant } from "../../../lib/internal/session/wants.ts";
 
 /** What the window says, and why the person's list says it failed. */
 type Said = readonly [string, string];
@@ -37,6 +42,40 @@ export const CLEARING_UNREAD =
 /** Why such a clearing's talk says it failed: the ask still stands. */
 export const ANSWER_CLEARING_UNREAD =
 	"what it clears takes no clearing from outside its session, so nothing was cleared: it still waits, for an answer or, where pi draws its session, a key in its session's window";
+
+/**
+ * What became of `given`, handed to the session's want `id` as the
+ * raising `raised` of it. A session reloaded onto this copy keeps the
+ * wants a copy from before clearings holds, which reads a clearing as
+ * words it does not have and throws: such a clearing is taken by
+ * none, and its ask stands until its session starts again.
+ */
+export function takenOf(
+	id: string,
+	given: FromAway,
+	raised: number | undefined,
+): Took {
+	if (!("cleared" in given)) return answerWant(id, given, undefined, raised);
+	try {
+		return answerWant(id, given, undefined, raised);
+	} catch {
+		return UNREAD;
+	}
+}
+
+/**
+ * What is said of what named a look and answered nothing: for a
+ * clearing, which a look takes none of, that nothing was cleared
+ * where the look still `waits`, and `gone` for any other.
+ */
+export function lookUntaken(
+	given: FromAway | undefined,
+	waits: boolean,
+	gone: string,
+): readonly [string, string?] {
+	const cleared = given !== undefined && "cleared" in given;
+	return cleared && waits ? [CLEARING_UNREAD, ANSWER_CLEARING_UNREAD] : [gone];
+}
 
 /**
  * What is said of what came from away and was not taken, by what its

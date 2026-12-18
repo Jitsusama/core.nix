@@ -23,7 +23,7 @@ import {
 	type StandingWant,
 	standingWant,
 } from "../../support/heard-wants.ts";
-import { askedOf } from "./asked.ts";
+import { askedOf, askTool } from "./asked.ts";
 
 const SCOPE = {
 	id: "scope",
@@ -47,17 +47,20 @@ const plain = {
 
 const CLEARED = { cleared: true } as const;
 
+/** A session with no screen of pi's, as `ask` is handed one. */
+const NO_SCREEN = {
+	hasUI: false,
+	ui: { theme: plain },
+	sessionManager: { getSessionId: () => "s-1" },
+};
+
 let heard: WantEvent[] = [];
 let scratch: string;
 
 /** What `ask` answers its caller for one question, in a session with no screen. */
 function asked(): Promise<string> {
 	boundWithNoScreen();
-	return askedOf([SCOPE], {
-		hasUI: false,
-		ui: { theme: plain },
-		sessionManager: { getSessionId: () => "s-1" },
-	});
+	return askedOf([SCOPE], NO_SCREEN);
 }
 
 /** The want standing, once one is said. */
@@ -103,6 +106,24 @@ describe("ask whose question the person clears from away", () => {
 		expect(told).toContain("Go on by a road that does not need it");
 		expect(told, "nothing reads as an answer").not.toContain("user selected");
 		expect(heard.at(-1)?.said, "its row is lowered").toBeNull();
+	});
+
+	it("keeps with its result that it was cleared, and no answer", async () => {
+		boundWithNoScreen();
+		const result = askTool().execute(
+			"t1",
+			{ questions: [SCOPE] },
+			undefined,
+			undefined,
+			NO_SCREEN,
+		);
+		await standing();
+
+		answerStanding(heard, CLEARED);
+
+		expect(await result).toMatchObject({
+			details: { answers: [], cancelled: true, cleared: true },
+		});
 	});
 
 	it.each([

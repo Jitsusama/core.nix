@@ -26,6 +26,7 @@ import {
 import {
 	ANSWER_ASKED_ANEW,
 	APPROVAL_ASKED_ANEW,
+	APPROVAL_UNVOUCHED,
 } from "../../../lib/guardian/approval-vouch.ts";
 import { GONE } from "../../../lib/internal/session/took.ts";
 import {
@@ -112,6 +113,11 @@ describe("a clearing as a steer's file says it", () => {
 		expect(file({}), "a key a node dropped").toBeUndefined();
 		expect(file({ cleared: false })).toBeUndefined();
 	});
+
+	it("is no steer where it says a clearing beside a choice or words, so it is read as neither", () => {
+		expect(file({ cleared: true, value: "approve" })).toBeUndefined();
+		expect(file({ cleared: true, other: "Go ahead" })).toBeUndefined();
+	});
 });
 
 describe("a clearing given to a gate said as an approval", () => {
@@ -132,9 +138,8 @@ describe("a clearing given to a gate said as an approval", () => {
 
 		expect(took, "taken").toBe(false);
 		expect(told).toEqual([[CLEARING_UNVOUCHED, ANSWER_CLEARING_UNVOUCHED]]);
-		expect(CLEARING_UNVOUCHED).toMatch(/nothing was cleared.*still waits/u);
-		expect(ANSWER_CLEARING_UNVOUCHED).toMatch(
-			/nothing was cleared: it still waits/u,
+		expect(CLEARING_UNVOUCHED, "not a pick's words").not.toBe(
+			APPROVAL_UNVOUCHED,
 		);
 		// Still standing, so the same clearing vouched is taken.
 		expect(given(clearing(heard, { asked: WINDOW })).took, "then").toBe(true);
@@ -188,5 +193,32 @@ describe("a clearing given to an ask that names nothing to clear it", () => {
 		expect(told).toEqual([[CLEARING_UNREAD, ANSWER_CLEARING_UNREAD]]);
 		expect(taken, "its take was handed nothing").toEqual([]);
 		expect(standingWant(heard).said, "it stands").toBe("Which scope?");
+	});
+
+	it("is left untaken in the same words by a want that says no ask at all", () => {
+		const { heard } = hearNoScreen();
+		sessionWants().raise("question", "Three questions", AT);
+
+		const { took, told } = given(clearing(heard, { asked: WINDOW }));
+
+		expect(took, "taken").toBe(false);
+		expect(told).toEqual([[CLEARING_UNREAD, ANSWER_CLEARING_UNREAD]]);
+		expect(standingWant(heard).said, "it stands").toBe("Three questions");
+	});
+
+	it("is left untaken in the same words where the wants that hold its ask can't read a clearing and throw", () => {
+		const { heard } = hearNoScreen();
+		sessionWants().raise("question", "Which scope?", AT, {
+			choices: [{ value: "keep", label: "Keep" }],
+			take: () => undefined,
+			clear: () => {
+				throw new TypeError("reading 'trim' of undefined");
+			},
+		});
+
+		const { took, told } = given(clearing(heard, { asked: WINDOW }));
+
+		expect(took, "taken").toBe(false);
+		expect(told).toEqual([[CLEARING_UNREAD, ANSWER_CLEARING_UNREAD]]);
 	});
 });

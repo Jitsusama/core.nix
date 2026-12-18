@@ -1104,12 +1104,13 @@ export function createWants(from = Date.now()): Wants {
 				// An ask that says its panel has no screen: the want is all
 				// its person was shown, so an answer naming no raising could
 				// be one to a panel said before it, and is refused.
-				// A clearing is held to the raising its writer read, as that is.
+				// A clearing is held to the raising its writer read, as that is,
+				// and one for a want that says no ask, or none to clear, is unread.
 				const bare = ask?.panel !== undefined || "cleared" in given;
-				if (!ask || (bare && raised === undefined)) return false;
-				const { clear } = ask;
-				if ("cleared" in given) return clear ? tookAs(clear()) : UNREAD;
-				return offers(ask, given) && tookAs(ask.take(given));
+				if (ask && bare && raised === undefined) return false;
+				if ("cleared" in given)
+					return ask?.clear ? tookAs(ask.clear()) : UNREAD;
+				return !!ask && offers(ask, given) && tookAs(ask.take(given));
 			}
 			return false;
 		},

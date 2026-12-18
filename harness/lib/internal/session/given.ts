@@ -38,7 +38,10 @@ export function answerIn(given: FromAway | undefined): GivenAnswer | undefined {
 export function givenFrom(value: unknown): FromAway | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
 	const { value: chosen, other, cleared } = value as Record<string, unknown>;
+	const answer = typeof chosen === "string" || typeof other === "string";
+	// One that says a clearing beside a pick or words says two things, and
+	// is read as neither: a clearing is never read as an answer.
+	if (cleared === true) return answer ? undefined : { cleared };
 	if (typeof chosen === "string") return { value: chosen };
-	if (typeof other === "string") return { other };
-	return cleared === true ? { cleared } : undefined;
+	return typeof other === "string" ? { other } : undefined;
 }
