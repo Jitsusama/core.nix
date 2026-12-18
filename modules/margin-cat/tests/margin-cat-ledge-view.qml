@@ -1337,8 +1337,10 @@ ShellRoot {
 
     // Her own window moved with her on it (a real niri, 2026-12-18: put
     // out of its stack, she rode it and pile, bag and puppy fell to the
-    // floor): taken into the column beside as its lower row, she's borne
-    // there on niri's spring, and the row is on that window.
+    // floor): she's borne to its new place on niri's spring, and the row
+    // is on that window. The ride's last frame is short of where the
+    // window rests, as a real niri's was by 148 px: she's set down there
+    // borne no longer, turning on the spot, and the row with her.
     function borne(out: var): void {
         const lay = [ledge.lie, ledge.bagAt, ledge.puppyAt];
         const rides = place => does({ place, sitting: false, borne: true, tiles: [loft, west] });
@@ -1351,13 +1353,13 @@ ShellRoot {
         after(40, () => {
             doing = rides({ x: 286, y: 236 });
             after(40, () => {
-                expect("her window taken into a column with her sat on it and the row laid: "
+                expect("her own window moved with her sat on it and the row laid: "
                     + "the row is beside her as she's borne, all as it lay, nothing fallen "
                     + "and nothing packed",
                     [ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], falling(),
                         ledge.fall, ledge.beat],
                     [{ x: 286, y: 236 }, lay, false, null, ""]);
-                doing = rides({ x: 98, y: 336 });
+                doing = does({ place: { x: 98, y: 336 }, sitting: false, tiles: [loft, west] });
                 after(40, () => {
                     doing = does({ tiles: [loft, west] });
                     after(600, () => {
@@ -1407,14 +1409,18 @@ ShellRoot {
                             [ledge.drawnAt, ledge.showing === run, ledge.beat, ledge.fall,
                                 ledge.perch],
                             [{ x: 438, y: 236 }, true, "follows", null, null]);
-                        home = { x: 626, y: 336 };
-                        doing = does({ tiles: [west, east] });
-                        until("laid out by her where her window rests", () => rests(2), () => {
-                            expect("and he lays the pile by her there: never fallen, never "
-                                + "gone, never by the screen's top",
-                                [blank, flew(), seen.some(on => on.beat === "falls"),
-                                    ledge.drawnOn], [0, false, false, east]);
-                            ends();
+                        // Set down where her window rests, past the ride's last frame.
+                        doing = does({ place: { x: 626, y: 336 }, sitting: false,
+                            tiles: [west, east] });
+                        after(40, () => {
+                            doing = does({ tiles: [west, east] });
+                            until("laid out by her where her window rests", () => rests(2), () => {
+                                expect("and he lays the pile by her there: never fallen, never "
+                                    + "gone, never by the screen's top",
+                                    [blank, flew(), seen.some(on => on.beat === "falls"),
+                                        ledge.drawnOn], [0, false, false, east]);
+                                ends();
+                            });
                         });
                     });
                 });

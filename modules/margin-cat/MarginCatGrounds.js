@@ -121,9 +121,14 @@ function stays(now) {
 // 06:19Z: "instead of staying fixed on the window it is perched on,
 // same with the dog & mail &etc"; a real niri, 2026-12-18: her window
 // put out of its stack, she rode it and pile, bag and puppy fell to the
-// floor). Null where she isn't, or the row isn't hers.
-function borne(now, hers) {
-    return hers && Boolean(now.borne && now.place) ? { x: now.place.x, y: now.place.y } : null;
+// floor), and once more the turn after she `bore` it, set down where
+// her window rests: niri's slide ends between two frames, so the last
+// she's borne is short of it (a real niri, 2026-12-18: by 148 px and 88
+// down, the puppy left in the air behind her). Null where she isn't, or
+// the row isn't hers.
+function borne(now, hers, bore) {
+    const rides = hers && Boolean((now.borne || bore) && now.place);
+    return rides ? { x: now.place.x, y: now.place.y } : null;
 }
 
 // What the ledge makes of the ground under a row that's up, drawn `on`

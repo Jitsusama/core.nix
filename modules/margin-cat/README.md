@@ -557,19 +557,22 @@ and judges nothing until they're heard:
 The row is on her window and goes where her window goes (Joel,
 2026-12-16 06:19Z: "instead of staying fixed on the window it is
 perched on, same with the dog & mail &etc"). Her own window moved
-with her on it, put out of its stack, taken into a column or made
-another size, she rides it to where it rests on niri's own spring and
-her screen says she's `borne`; for as long as it does, the ledge is
-drawn at her place each frame (`Grounds.borne`, the ledge's
-`rides()`): letters, bag and puppy keep their places to her, what the
+with her on it, put out of its stack or made another size, she rides
+it to where it rests on niri's own spring and her screen says she's
+`borne`; for as long as it does, the ledge is drawn at her place in
+the turn she's there (`Grounds.borne`, the ledge's `rides()`), and
+once more the turn she's set down, niri's slide ending between two
+frames: letters, bag and puppy keep their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the
 floor. A fall is for ground truly gone: a window closed. Known wrong:
-where she can't be borne (her old top not found, her window's new
-place inside another or off the screen, or she'd set off already) she
-walks there and the row falls or is packed as before; a puppy waiting
-apart on a top of its own doesn't ride hers.
+taken into a column she isn't borne, niri parking her tile as it lays
+the column out, so she drops to the floor and walks to her seat, and
+the puppy packs and goes after her as before; so wherever else she
+can't be borne (her window's new place inside another or off the
+screen, or she'd set off already); and a puppy waiting apart on a top
+of its own doesn't ride hers.
 
 Her window made narrower than the row is no ground gone: her seat is
 level with it yet, and it goes to her along her top. Known wrong: a

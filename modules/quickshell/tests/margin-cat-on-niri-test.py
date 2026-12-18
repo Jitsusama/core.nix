@@ -2513,6 +2513,14 @@ def landed_on_her_row(said: str) -> bool:
     )
 
 
+def takes_her_window_back(shell: Shell, lower: Json, letters: int) -> None:
+    """Take her window back into the column on its left, and wait for the pile laid by her."""
+    back = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-left")
+    heard(shell, flush_on_a_lower_row(lower), back)
+    laid_beside(shell, lower, back, letters=letters)
+
+
 def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -> list[str]:
     """Move her own window with her on it; say each report with the row fallen, packed or gone.
 
@@ -2521,9 +2529,12 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     way to her, that window is put out of the column, and she rides it up and across to its
     place: a real niri showed pile, bag and puppy fall to the floor there, and the puppy
     afoot moved across the screen in its fall (2026-12-18). The row is on her window and goes
-    where it goes. The window is taken back into the column after, the pile laid by then,
-    and that rides down with her too. It gives each report with the puppy gone, falling,
-    dropping in or springing out, and each from the second move with a letter taken up.
+    where it goes. Taken back into the column she isn't borne: niri parks her tile as it lays
+    the column out, she drops to the floor and walks to her seat, and the puppy packs and
+    goes after her by the ways there are. Then, the pile laid and all at rest, the window is
+    put out once more, which is the fault that was on Joel's own screen: nothing is taken up
+    for it. It gives each report with the puppy gone, falling, dropping in or springing out,
+    and each of that last move with a letter taken up; the window is in its column at the end.
     """
     wake(shell)
     since = shell.mark()
@@ -2536,10 +2547,14 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     out = shell.mark()
     shell.as_account("niri msg action consume-or-expel-window-right")
     laid_beside(shell, lower, out, letters=letters)
-    back = shell.mark()
-    shell.as_account("niri msg action consume-or-expel-window-left")
-    heard(shell, flush_on_a_lower_row(lower), back)
-    laid_beside(shell, lower, back, letters=letters)
+    takes_her_window_back(shell, lower, letters)
+    again = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-right")
+    # Off the lower row first, so the pile at rest before the move isn't taken for the end.
+    heard(shell, lambda said: not flush_on_a_lower_row(lower)(said), again)
+    laid_beside(shell, lower, again, letters=letters)
+    laid, _ = shell.said_since(again)
+    takes_her_window_back(shell, lower, letters)
     said, _ = shell.said_since(out)
     seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
     lost = [
@@ -2547,7 +2562,6 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
         for at in seen
         if at is not None and (at["ledge"]["puppy"] is None or at["ledge"]["beat"] == "falls")
     ]
-    laid, _ = shell.said_since(back)
     packed = [
         f"{at['ledge']}"
         for at in (placed(report[len(SITS) :]) for report in laid if report.startswith(SITS))

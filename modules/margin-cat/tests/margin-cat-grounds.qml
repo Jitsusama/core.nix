@@ -122,10 +122,15 @@ QtObject {
         const rides = Object.assign({}, wanders, { borne: true, place: { x: 438, y: 236 } });
         expect("her own window moved with her on it, she borne by it: a row that's hers is "
             + "at her place, and one that isn't, or she not borne or nowhere, is left be",
-            [Grounds.borne(rides, true), Grounds.borne(rides, false),
-                Grounds.borne(wanders, true),
-                Grounds.borne(Object.assign({}, rides, { place: null }), true)],
+            [Grounds.borne(rides, true, false), Grounds.borne(rides, false, true),
+                Grounds.borne(wanders, true, false),
+                Grounds.borne(Object.assign({}, rides, { place: null }), true, true)],
             [{ x: 438, y: 236 }, null, null, null]);
+        // A real niri, 2026-12-18: the slide ended between two frames, 148 px on.
+        expect("and the turn after she was last borne, set down where her window rests: "
+            + "the row is set down there with her, and a row not hers is left be",
+            [Grounds.borne(wanders, true, true), Grounds.borne(wanders, false, true)],
+            [wanders.place, null]);
         expect("she's away, as in the overview, with no place: it holds to nothing",
             Grounds.reads(unsat, Object.assign({}, sat, { place: null, tiles: [west, half, lower] }),
                 lower).holds, false);

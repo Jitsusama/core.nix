@@ -91,9 +91,11 @@ Item {
     property var drawnOn: null
     // Whether the tile it's drawn on is no longer hers, so her screen is
     // asked for every tile (`scouts`), and the row's fall while its
-    // ground is gone (Grounds.falls), with how the ledge stood then.
+    // ground is gone (Grounds.falls), with how the ledge stood then;
+    // and whether she was borne by her window the turn before (rides()).
     property bool astray: false
     property var fall: null
+    property bool bore: false
     // The way she was last going across the screen (Letters.trails), the
     // side she came to her seat from, and the side she left the ledge's top
     // by, null while she's on it yet (Letters.went): the puppy comes in by
@@ -364,11 +366,13 @@ Item {
     // Her own window moves with her on it: the row goes where it goes,
     // drawn at her place for as long as she's borne (Grounds.borne), on
     // her window's tile from then; what the puppy was about plays on,
-    // and nothing is settled until her ride is done. Whether it is so.
+    // and nothing is settled until her ride is done. Whether it is so:
+    // the turn she's set down the row is set down with her, and settles.
     function rides(): bool {
         const hers = up && lies !== null && tailed === "" && fall === null
             && (perch === null || Grounds.afoot(stands));
-        const to = Grounds.borne(doing, hers);
+        const to = Grounds.borne(doing, hers, bore);
+        bore = to !== null && doing.borne === true;
         if (to === null)
             return false;
         if (Math.abs(to.x - drawnAt.x) >= 0.5)
@@ -376,7 +380,7 @@ Item {
         if (Math.abs(to.y - drawnAt.y) >= 0.5)
             drawnAt = { x: drawnAt.x, y: to.y };
         [laidAt, drawnOn, perch] = [laidAt && drawnAt, column, null];
-        return true;
+        return bore;
     }
 
     // Her seat to be where the puppy can run after her to it in sight,
@@ -783,9 +787,11 @@ Item {
             blink.restart();
         later();
     }
+    // Borne with her it goes in this very turn, never a frame behind.
     onDoingChanged: {
         slides();
-        later();
+        if (rode.on || !rides())
+            later();
     }
     onLiesChanged: later()
     onCardedChanged: {
