@@ -14700,6 +14700,19 @@ A watch sends the whole state first, `SessionsChanged` and
 `SessionForgotten` and `Message`. A client that falls too far behind is
 let go, and connects again for the whole state.
 
+A node holds the newest 4,096 of its messages whole in memory and
+every older one it keeps without its words: who sent it, to whom, when,
+in answer to what and for what, which is all its ties and what waits
+read of one. So the latest `Messages` answers, a watch's first
+`MessagesChanged` and a message the daemon interface is asked for by
+its key are handed from memory while they are among those 4,096, and
+an older one is read of its file in the mesh's folder as it is asked
+for, as it was read when the node first held it. One whose file the
+folder has let go, as it does a week after it was written, is left
+out of each, and none is refused for it: an answer then holds fewer
+than `limit`, a first state fewer than `recent`, and a `get` no
+record of it.
+
 A watch that says `"messages_only": true` is sent no session: its first
 state is `MessagesChanged` alone, and the one change it is sent is
 `Message`. A session's watch of its own messages reads no session, and

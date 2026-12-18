@@ -8,8 +8,7 @@ use std::sync::Arc;
 use super::folded::{Day, Fold};
 use crate::daemon;
 use crate::node::{Shared, woven};
-use crate::record::Message;
-use crate::state::Taken;
+use crate::state::{Taken, Wordless};
 use crate::store::Store;
 
 impl<S: Store> Shared<S> {
@@ -28,7 +27,7 @@ impl<S: Store> Day for Shared<S> {
         [self.arrivals.noted_so_far(), self.arrivals.arrived_so_far()]
     }
 
-    fn taken(&self, last: Option<&Message>) -> Taken {
+    fn taken(&self, last: Option<&Wordless>) -> Taken {
         let inner = self.lock();
         last.map_or_else(|| inner.state.taken(), |last| inner.state.taken_after(last))
     }

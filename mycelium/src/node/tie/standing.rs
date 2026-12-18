@@ -29,8 +29,7 @@ use std::sync::Arc;
 use super::{LIVES_FOR, Quick, Talk, folding};
 use crate::daemon;
 use crate::node::millis_at;
-use crate::record::Message;
-use crate::state::Taken;
+use crate::state::{Taken, Wordless};
 
 /// The talk of a fold, kept to hear what comes after it.
 pub struct Standing {
@@ -39,8 +38,8 @@ pub struct Standing {
     /// Its records, by key.
     records: BTreeMap<String, daemon::Record>,
     /// Every message the node held as the talk last heard one, in the
-    /// order they were sent.
-    folded: Vec<Arc<Message>>,
+    /// order they were sent, each without its words.
+    folded: Vec<Arc<Wordless>>,
     /// How many messages the node had kept in all by then.
     came: u64,
     /// The id of each message one of them answers that none bears.
@@ -55,7 +54,7 @@ impl Standing {
         aliases: &HashMap<String, String, S>,
         now: i64,
     ) -> Self {
-        let messages: Vec<&Message> = taken.messages.iter().map(AsRef::as_ref).collect();
+        let messages: Vec<&Wordless> = taken.messages.iter().map(AsRef::as_ref).collect();
         let (mut talk, unfound) = folding(&messages, aliases, now);
         let unfound = unfound.into_iter().map(str::to_owned).collect();
         Self {
@@ -73,7 +72,7 @@ impl Standing {
     }
 
     /// The last message it heard, which the next are taken after.
-    pub fn last(&self) -> Option<&Message> {
+    pub fn last(&self) -> Option<&Wordless> {
         self.folded.last().map(AsRef::as_ref)
     }
 
@@ -86,8 +85,8 @@ impl Standing {
         let news = u64::try_from(taken.messages.len()).ok();
         let came = news.and_then(|news| self.came.checked_add(news));
         let gone = (self.folded.len() + taken.messages.len()).checked_sub(taken.held);
-        let in_its_day = |held: &Arc<Message>| now - millis_at(&held.at) < LIVES_FOR;
-        let answered = |new: &Arc<Message>| self.unfound.contains(&new.id);
+        let in_its_day = |held: &Arc<Wordless>| now - millis_at(&held.at) < LIVES_FOR;
+        let answered = |new: &Arc<Wordless>| self.unfound.contains(&new.id);
         came == Some(taken.came)
             && gone.is_some_and(|gone| !self.folded.iter().take(gone).any(in_its_day))
             && !taken.messages.iter().any(answered)
@@ -131,7 +130,7 @@ impl Standing {
         let heard = come.iter().map(AsRef::as_ref);
         self.talk.hear(heard, sender, (aliases, now), touched);
         let unanswered =
-            |new: &&Arc<Message>| new.re.as_deref().is_some_and(|re| sender(re).is_none());
+            |new: &&Arc<Wordless>| new.re.as_deref().is_some_and(|re| sender(re).is_none());
         let unfound: Vec<String> = come
             .iter()
             .filter(unanswered)

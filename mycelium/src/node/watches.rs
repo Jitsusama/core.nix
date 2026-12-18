@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 use super::{Inner, Shared, WATCH_BACKLOG, WATCH_PATIENCE, write};
 use crate::group::Pattern;
 use crate::record::Message;
-use crate::state::State;
+use crate::state::{Found, State};
 use crate::store::Store;
 use crate::wire::{Event, Reply, Response, Watch};
 
@@ -32,21 +32,19 @@ fn of_sessions(event: &Event) -> bool {
 }
 
 /// The latest `recent` messages `state` holds to the groups `groups`
-/// hears, oldest first, and none where it names none.
-fn latest(state: &State, groups: Option<&Pattern>, recent: usize) -> Vec<Message> {
+/// hears, oldest first, and none where it names none: each as found,
+/// for its watch to make whole once the node is let go.
+fn latest(state: &State, groups: Option<&Pattern>, recent: usize) -> Vec<Found> {
     groups.map_or_else(Vec::new, |groups| state.recent(groups, recent))
 }
 
 impl<S: Store> Shared<S> {
-    /// Starts a watch of `groups`' messages and of every session: its
-    /// first events are the whole state, taken under the same lock as
-    /// every later change, so none is missed or doubled.
-    pub(super) fn watch(
-        &self,
-        groups: Option<&Pattern>,
-        recent: usize,
-    ) -> (u64, mpsc::Receiver<Event>) {
-        self.watch_from(groups, false, |state| latest(state, groups, recent))
+    /// Starts a watch of every session and of no group's messages:
+    /// its first events are the sessions whole and no message, taken
+    /// under the same lock as every later change, so none is missed
+    /// or doubled.
+    pub(super) fn watch(&self) -> (u64, mpsc::Receiver<Event>) {
+        self.watch_from(None, false, |_| Vec::new())
     }
 
     /// Starts a watch of `groups` whose first messages are those
@@ -54,7 +52,9 @@ impl<S: Store> Shared<S> {
     /// [`Self::watch`]'s are. `first` holds that lock, so it reads no
     /// file: a worker's watch takes every message shared there and
     /// none as its first, then walks them for the latest within its
-    /// own reach once the node is let go. One of `messages_only` is
+    /// own reach once the node is let go, and a socket's takes those
+    /// it asked for as found there and none as its first, then makes
+    /// them whole ([`keep_watching`]). One of `messages_only` is
     /// sent no session, first or later, and the sessions are not
     /// gathered for it: among thousands of them that is megabytes a
     /// watch, made under the lock every other ask waits on.
@@ -151,13 +151,32 @@ pub(super) async fn keep_watching<S: Store>(
         return;
     }
     let groups = asks.groups.as_ref();
+    let mut found = Vec::new();
     let (id, mut events) = shared.watch_from(groups, asks.messages_only, |state| {
-        latest(state, groups, asks.recent)
+        found = latest(state, groups, asks.recent);
+        Vec::new()
     });
+    let mut first = Some(found);
     loop {
         tokio::select! {
             event = events.recv() => {
                 let Some(event) = event else { break };
+                // The first messages the node says are the none taken
+                // above: those found stand for them, each made whole
+                // now the node is let go, off its thread where any is
+                // read of the store. What it says of new messages
+                // waits in the watch's backlog meanwhile.
+                let found = match event {
+                    Event::MessagesChanged { .. } => first.take(),
+                    _ => None,
+                };
+                let event = match found {
+                    Some(found) => {
+                        let Some(messages) = shared.whole_apart(found).await else { break };
+                        Event::MessagesChanged { messages }
+                    }
+                    None => event,
+                };
                 let written = tokio::time::timeout(WATCH_PATIENCE, write(&mut writing, &event)).await;
                 if !matches!(written, Ok(Ok(()))) {
                     break;

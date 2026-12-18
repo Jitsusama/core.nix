@@ -39,12 +39,17 @@ async fn listed_lines(socket: &Path) -> Vec<Message> {
     all
 }
 
+/// Every line `node` holds, oldest first, each whole as a reader of
+/// its words is handed it.
+fn held_whole(node: &Shared<Memory>) -> Vec<Message> {
+    let found = node.lock().state.recent(&Pattern::everything(), usize::MAX);
+    node.whole(found)
+}
+
 /// The line from `from` that `node` holds.
 fn held_from(node: &Shared<Memory>, from: &str) -> Message {
-    let inner = node.lock();
-    let mut held = inner.state.messages();
-    let line = held.find(|one| one.from == from);
-    line.cloned().expect("the node holds a line of theirs")
+    let line = held_whole(node).into_iter().find(|one| one.from == from);
+    line.expect("the node holds a line of theirs")
 }
 
 // HARBOR's session runs below its own pi, which the node proves as
@@ -277,10 +282,9 @@ async fn a_proved_line_past_the_most_a_node_keeps_is_read_without_the_key() {
     let started = tempfile::tempdir().expect("a temporary folder");
     let node = read_abreast::skiff_over(started.path(), &store);
     node.read_messages();
+    let held = held_whole(&node);
     let key_of = |id: &str| {
-        let inner = node.lock();
-        let mut held = inner.state.messages();
-        let line = held.find(|one| one.id == id);
+        let line = held.iter().find(|one| one.id == id);
         let line = line.expect("the node holds the line");
         line.rest.get(KEY).cloned()
     };

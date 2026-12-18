@@ -30,7 +30,8 @@ use super::{LIVES_FOR, Quick, Talk, faded, senders};
 use crate::daemon;
 use crate::node::waited::goes_by;
 use crate::node::{Shared, millis_at};
-use crate::record::{Intent, Message};
+use crate::record::Intent;
+use crate::state::{Sent, Wordless};
 use crate::store::Store;
 use crate::unanswered::{Unanswered, WITHIN_MS};
 
@@ -52,8 +53,8 @@ pub fn unwatched(machine: &str) -> String {
 
 impl<S: Store> Shared<S> {
     /// The day's talk by ten-minute spans as now stands ([`records`]),
-    /// folded of every message the node holds, taken shared while it is
-    /// locked and read once it is let go, each cell named as its ties
+    /// folded of every message the node holds, each without its words,
+    /// taken shared while it is locked and read once it is let go, each cell named as its ties
     /// name it and each peer going by the addresses what waits knows
     /// it by.
     pub(in crate::node) fn talked_records(&self) -> BTreeMap<String, daemon::Record> {
@@ -64,7 +65,7 @@ impl<S: Store> Shared<S> {
             let known = goes_by(inner.state.each_session());
             (inner.state.shared_messages(), known)
         };
-        let messages: Vec<&Message> = taken.iter().map(AsRef::as_ref).collect();
+        let messages: Vec<&Wordless> = taken.iter().map(AsRef::as_ref).collect();
         let goes_by = |address: &str| known.of(address);
         records(&messages, &who, goes_by, now)
     }
@@ -85,13 +86,13 @@ impl<S: Store> Shared<S> {
 /// `messages` come in the order they were sent, as the node holds
 /// them; `aliases` names each cell as the ties do, and `goes_by` gives
 /// every address the peer going by one goes by, as what waits asks it.
-pub fn records<S: BuildHasher>(
-    messages: &[&Message],
+pub fn records<M: Sent, S: BuildHasher>(
+    messages: &[&M],
     aliases: &HashMap<String, String, S>,
     goes_by: impl Fn(&str) -> Vec<String>,
     now: i64,
 ) -> BTreeMap<String, daemon::Record> {
-    let ago = |message: &&Message| now - millis_at(&message.at);
+    let ago = |message: &&M| now - millis_at(message.at());
     let first = messages.partition_point(|message| ago(message) >= LIVES_FOR);
     let (before, mut today) = messages.split_at(first);
     let (senders, _) = senders(before, today);
@@ -100,7 +101,7 @@ pub fn records<S: BuildHasher>(
     let early = before.partition_point(|message| ago(message) >= LIVES_FOR + WITHIN_MS);
     let mut waiting = Unanswered::default();
     for message in &before[early..] {
-        hears(&mut waiting, message, now - LIVES_FOR);
+        hears(&mut waiting, *message, now - LIVES_FOR);
     }
     let mut talk = Talk::default();
     let mut records = BTreeMap::new();
@@ -110,7 +111,7 @@ pub fn records<S: BuildHasher>(
         let heard = end.min(now);
         // A message sent ahead of now is heard as sent now, as a tie
         // hears it, so the open span takes all that are left.
-        let held = today.partition_point(|message| millis_at(&message.at).min(now) < end);
+        let held = today.partition_point(|message| millis_at(message.at()).min(now) < end);
         let (span, later) = today.split_at(held);
         today = later;
         let mut said: HashMap<(u32, u32), [u32; 2], Quick> = HashMap::default();
@@ -122,7 +123,7 @@ pub fn records<S: BuildHasher>(
         };
         talk.hear(span.iter().copied(), answered, (aliases, now), counted);
         for message in span {
-            hears(&mut waiting, message, heard);
+            hears(&mut waiting, *message, heard);
         }
         let pairs = pairs(&talk, said, heard);
         let waits = waits(&waiting, &goes_by, heard);
@@ -136,17 +137,10 @@ pub fn records<S: BuildHasher>(
 
 /// Has `waiting` hear `message` as `now` stands. A question or a hold
 /// is kept there whole, so it is heard without its words, which no
-/// span says and every reading of what waits would copy.
-fn hears(waiting: &mut Unanswered, message: &Message, now: i64) {
-    if matches!(message.intent, Some(Intent::Question | Intent::Hold)) {
-        let wordless = Message {
-            text: String::new(),
-            ..message.clone()
-        };
-        waiting.add(&wordless, now);
-    } else {
-        waiting.add(message, now);
-    }
+/// span says and every reading of what waits would copy
+/// ([`Sent::unworded`]).
+fn hears(waiting: &mut Unanswered, message: &impl Sent, now: i64) {
+    waiting.add(&message.unworded(), now);
 }
 
 /// Each pair of `said`, by its cells' numbers, the lower first, with

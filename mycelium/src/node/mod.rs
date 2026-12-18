@@ -27,7 +27,7 @@ use crate::facts::{self, Readiness};
 use crate::feed;
 use crate::flow::{self, Flows};
 use crate::forage;
-use crate::group::{Group, Pattern, Routes};
+use crate::group::{Group, Routes};
 use crate::guarded::{Guarded, Guards};
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
@@ -271,6 +271,7 @@ mod watched;
 mod watches;
 mod weighed;
 use weighed::{Ask, Owing};
+mod whole;
 mod worker;
 pub use worker::Worker;
 pub(crate) use worker::{end_asked, end_with_its_sprouts};
@@ -6469,7 +6470,7 @@ struct Shared<S> {
     sessions_made: Arc<session_made::Made>,
     /// Each of the latest messages' record as first made, kept while
     /// the message is among them.
-    messages_made: Arc<daemon::Made<Arc<Message>>>,
+    messages_made: Arc<daemon::Made<message_kind::MadeOf>>,
     /// The networks' and the cells' records as last made, both of one
     /// making, kept until anything it was made of moves.
     made_once: Arc<MadeKept>,
@@ -13709,12 +13710,6 @@ impl<S: Store> Shared<S> {
         Response::Flows {
             to: self.flows.to.iter().cloned().collect(),
         }
-    }
-
-    /// The latest `limit` messages to the groups `groups` hears
-    /// ([`Request::Messages`]).
-    fn messages_told(&self, groups: &Pattern, limit: usize) -> Response {
-        Response::Messages(self.lock().state.recent(groups, limit))
     }
 
     fn answer(&self, request: Request) -> Reply {
@@ -24000,7 +23995,7 @@ mod tests {
 
     use super::*;
     use crate::client::Client;
-    use crate::group::Group;
+    use crate::group::{Group, Pattern};
     use crate::link::dial::{Connection, Ssh};
     use crate::link::discovery::Listed;
     use crate::link::membership::{Proven, Realm};

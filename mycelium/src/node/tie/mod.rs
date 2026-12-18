@@ -47,7 +47,8 @@ use super::millis_at;
 use crate::daemon;
 use crate::forage;
 use crate::group::Group;
-use crate::record::{Intent, Message, Session};
+use crate::record::{Intent, Session};
+use crate::state::Sent;
 
 /// What joins a tie's ends' names in its key, which no cell's name may
 /// hold.
@@ -104,9 +105,9 @@ impl Talk {
     /// `now` stands, each cell named as `aliases` says, the sender of
     /// a message one answers found by `answered`; `touched` is told
     /// the sender of each that is heard and the cells it ties it to.
-    fn hear<'m, S: BuildHasher>(
+    fn hear<'m, M: Sent + 'm, S: BuildHasher>(
         &mut self,
-        messages: impl IntoIterator<Item = &'m Message>,
+        messages: impl IntoIterator<Item = &'m M>,
         answered: impl Fn(&str) -> Option<&'m str>,
         (aliases, now): (&HashMap<String, String, S>, i64),
         mut touched: impl FnMut(u32, &[u32]),
@@ -115,20 +116,20 @@ impl Talk {
         let mut others: Vec<u32> = Vec::new();
         let mut went: Vec<u32> = Vec::new();
         for message in messages {
-            let sent = millis_at(&message.at).min(now);
+            let sent = millis_at(message.at()).min(now);
             if now - sent >= LIVES_FOR {
                 continue;
             }
-            let Some(from) = names.of(&message.from) else {
+            let Some(from) = names.of(message.from()) else {
                 continue;
             };
             names.said(from, sent, now);
             others.clear();
             let peers = message
-                .groups
+                .groups()
                 .iter()
                 .filter_map(|group| group.as_str().strip_prefix("peer."));
-            let answers = message.re.as_deref().and_then(&answered);
+            let answers = message.re().and_then(&answered);
             for other in peers.chain(answers) {
                 let Some(other) = names.of(other) else {
                     continue;
@@ -142,7 +143,7 @@ impl Talk {
                 continue;
             }
             went.clear();
-            for group in &message.groups {
+            for group in message.groups() {
                 let number = self.numbered.get(group).copied().unwrap_or_else(|| {
                     self.groups.push(group.clone());
                     let number = u32::try_from(self.groups.len() - 1).unwrap_or(u32::MAX);
@@ -156,7 +157,7 @@ impl Talk {
                 let pair = (from.min(other), from.max(other));
                 let tie = (self.ties.entry(pair)).or_insert_with(|| names.tie(pair, sent));
                 let end = usize::from(from != tie.ends[0]);
-                tie.hear(end, sent, (message.intent, &went), now);
+                tie.hear(end, sent, (message.intent(), &went), now);
             }
         }
     }
@@ -384,23 +385,23 @@ pub fn fold_listed<'a>(
 /// last day's are read through, found by halving, and of the older ones
 /// only those an answer names, since each message a watched realm
 /// sends folds them again.
-pub fn talk<'a, S: BuildHasher>(
-    messages: impl IntoIterator<Item = &'a Message>,
+pub fn talk<'a, M: Sent + 'a, S: BuildHasher>(
+    messages: impl IntoIterator<Item = &'a M>,
     aliases: &HashMap<String, String, S>,
     now: i64,
 ) -> Talk {
-    let messages: Vec<&Message> = messages.into_iter().collect();
+    let messages: Vec<&M> = messages.into_iter().collect();
     folding(&messages, aliases, now).0
 }
 
 /// [`talk`] of `messages`, and the id of each message one of the day
 /// answers that is not among them.
-fn folding<'m, S: BuildHasher>(
-    messages: &[&'m Message],
+fn folding<'m, M: Sent, S: BuildHasher>(
+    messages: &[&'m M],
     aliases: &HashMap<String, String, S>,
     now: i64,
 ) -> (Talk, HashSet<&'m str, Quick>) {
-    let first = messages.partition_point(|message| now - millis_at(&message.at) >= LIVES_FOR);
+    let first = messages.partition_point(|message| now - millis_at(message.at()) >= LIVES_FOR);
     let (before, today) = messages.split_at(first);
     let (senders, unfound) = senders(before, today);
     let mut talk = Talk::default();
@@ -413,25 +414,25 @@ fn folding<'m, S: BuildHasher>(
 /// then the older ones, newest first, until each answered is found, as
 /// most answer what was said lately; and the ids answered that none
 /// of them bears.
-fn senders<'m>(
-    before: &[&'m Message],
-    today: &[&'m Message],
+fn senders<'m, M: Sent>(
+    before: &[&'m M],
+    today: &[&'m M],
 ) -> (HashMap<&'m str, &'m str, Quick>, HashSet<&'m str, Quick>) {
     let mut senders: HashMap<&str, &str, Quick> = today
         .iter()
-        .map(|message| (message.id.as_str(), message.from.as_str()))
+        .map(|&message| (message.id(), message.from()))
         .collect();
     let mut unfound: HashSet<&str, Quick> = today
         .iter()
-        .filter_map(|message| message.re.as_deref())
+        .filter_map(|&message| message.re())
         .filter(|re| !senders.contains_key(re))
         .collect();
-    for message in before.iter().rev() {
+    for &message in before.iter().rev() {
         if unfound.is_empty() {
             break;
         }
-        if unfound.remove(message.id.as_str()) {
-            senders.insert(&message.id, &message.from);
+        if unfound.remove(message.id()) {
+            senders.insert(message.id(), message.from());
         }
     }
     (senders, unfound)

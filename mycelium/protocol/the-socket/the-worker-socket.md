@@ -2149,7 +2149,9 @@ node itself, `mycelium@<machine>`, told from the node's other words
 by what it says of feeding a desk. The latest messages this socket
 hands a hold hold neither, the asking hold's own cell's among them:
 each is passed over before any is counted, so a hold is handed as
-many as it asked for of the rest. A desk's question is left out of
+many as it asked for of the rest, but for one whose file the mesh's
+folder has let go, which is left out as the node's own socket leaves
+it (The Socket). A desk's question is left out of
 what waits (the `unanswered` kind) too. The ties of talk a feeding
 makes are left out as a find's tie is, listed, got or watched: the
 cut reads a tie's ends as the node names them and leaves out one

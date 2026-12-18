@@ -20,8 +20,7 @@ use super::standing::Standing;
 use crate::daemon;
 use crate::node::hub;
 use crate::node::woven::{Ties, Who};
-use crate::record::Message;
-use crate::state::Taken;
+use crate::state::{Taken, Wordless};
 
 /// How long a fold is kept at most, in milliseconds. A message leaves
 /// a tie's hour or its day as time passes, which the ties' watches are
@@ -37,7 +36,7 @@ pub trait Day {
     fn told(&self) -> [u64; 2];
 
     /// The messages held that were sent after `last`, or every one.
-    fn taken(&self, last: Option<&Message>) -> Taken;
+    fn taken(&self, last: Option<&Wordless>) -> Taken;
 
     /// Lays over `ties` what the cells that arrived brought, at `now`,
     /// and says whether any was laid.
@@ -173,6 +172,7 @@ mod tests {
 
     use super::*;
     use crate::node::FOLDS;
+    use crate::record::Message;
     use crate::state::{KEPT_MESSAGES, State};
 
     /// When the one message of these tests was sent, in milliseconds
@@ -213,7 +213,7 @@ mod tests {
             self.told.get()
         }
 
-        fn taken(&self, last: Option<&Message>) -> Taken {
+        fn taken(&self, last: Option<&Wordless>) -> Taken {
             (self.taking)();
             last.map_or_else(|| self.state.taken(), |last| self.state.taken_after(last))
         }

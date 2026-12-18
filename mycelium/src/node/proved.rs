@@ -88,7 +88,7 @@ impl<S: Store> Shared<S> {
     ) -> Option<String> {
         let until = tokio::time::Instant::now() + patience;
         loop {
-            let (watching, mut events) = self.watch(None, 0);
+            let (watching, mut events) = self.watch();
             let present = loop {
                 match tokio::time::timeout_at(until, events.recv()).await {
                     Ok(Some(event)) => {
