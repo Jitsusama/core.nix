@@ -34,6 +34,8 @@ mod opened;
 #[cfg(target_os = "linux")]
 mod owned;
 mod retimed;
+#[cfg(target_os = "linux")]
+mod whole;
 
 /// Longer than a watch takes to tell of a change on a loaded machine,
 /// so a case that would hang fails.
