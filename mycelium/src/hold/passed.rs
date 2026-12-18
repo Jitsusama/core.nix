@@ -22,6 +22,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use super::holder::claimed::CLAIMED;
+use super::holder::frozen::FREEZE;
 use super::{Held, RECORD_MOST};
 use crate::store::folders::{boot_began, boot_id};
 
@@ -70,14 +71,19 @@ struct Written<'a> {
     /// joining tells a holder that reads such names from one that
     /// stops reading a terminal that says them.
     viewers_say: &'a [String],
-    /// The marks its holder goes by. Always written: the key itself
-    /// is how a node tells a holder that starts nothing under a
-    /// claim's mark from one that never looks for it.
-    honours: [&'static str; 1],
+    /// The marks and asks its holder goes by. Always written: the
+    /// key itself is how a node tells a holder that starts nothing
+    /// under a claim's mark from one that never looks for it, and
+    /// one that freezes its program when asked from one that can't.
+    honours: &'static [&'static str],
     /// The run whose claim its holder answers, while its program is
     /// parked under that run's mark.
     #[serde(skip_serializing_if = "Option::is_none")]
     claimed: Option<&'a str>,
+    /// The program its holder holds frozen where it stands, while
+    /// the hold is parked so.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frozen_pid: Option<u32>,
     /// This boot's id, where the system names one.
     #[serde(skip_serializing_if = "Option::is_none")]
     boot: Option<String>,
@@ -85,19 +91,27 @@ struct Written<'a> {
 
 /// The record a holder writes of `held`: what [`Held`] says, after
 /// it what its viewers say as `viewers_say`, the marks it goes by as
-/// `honours`, the run whose claim it answers as `claimed`, left out
-/// where it answers none, and then the boot the holder runs in as
-/// `boot`, left out where the system names none.
+/// `honours`, a freeze among them where it `freezes`, the run whose
+/// claim it answers as `claimed`, left out where it answers none,
+/// the program it holds frozen as `frozen_pid`, left out where none
+/// is, and then the boot the holder runs in as `boot`, left out where
+/// the system names none.
 pub(super) fn record(
     held: &Held,
     viewers_say: &[String],
     claimed: Option<&str>,
+    (freezes, frozen_pid): (bool, Option<u32>),
 ) -> serde_json::Result<Vec<u8>> {
     serde_json::to_vec(&Written {
         held,
         viewers_say,
-        honours: [CLAIMED],
+        honours: if freezes {
+            &[CLAIMED, FREEZE]
+        } else {
+            &[CLAIMED]
+        },
         claimed,
+        frozen_pid,
         boot: boot_id(),
     })
 }

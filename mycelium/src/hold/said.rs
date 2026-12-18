@@ -1,5 +1,5 @@
 //! What a joined terminal says to its holder, and the frames it is
-//! sent as.
+//! sent as; and the one frame its node sends it, joined as nothing.
 
 use std::ffi::OsStr;
 use std::io;
@@ -25,12 +25,19 @@ pub enum Said {
     /// holder whose record says `viewers_say` is sent it: one that
     /// doesn't know the frame stops reading the terminal that said it.
     Viewers(Vec<String>),
+    /// Its node's ask that the program be frozen where it stands, its
+    /// hold parked ([`super::holder::frozen`]): said by no terminal,
+    /// first and alone on a connection that says no size, and
+    /// answered there in a last line. Only a holder whose record's
+    /// `honours` names it is sent it.
+    Freeze,
 }
 
 const TYPED: u8 = 0;
 const SIZE: u8 = 1;
 const WINDOW: u8 = 2;
 const VIEWERS: u8 = 3;
+const FREEZE: u8 = 4;
 
 impl Said {
     /// The frame this is sent as: a tag, a length of two bytes, and what
@@ -67,6 +74,7 @@ impl Said {
                 frames.extend_from_slice(&length(&body).to_be_bytes());
                 frames.extend_from_slice(&body);
             }
+            Self::Freeze => frames.extend_from_slice(&[FREEZE, 0, 0]),
         }
         frames
     }
@@ -98,6 +106,7 @@ impl Said {
                 let names = viewer::named(Some(OsStr::from_bytes(&body)));
                 Ok(Some(Self::Viewers(names.unwrap_or_default())))
             }
+            (FREEZE, []) => Ok(Some(Self::Freeze)),
             (tag, _) => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("a terminal sent a frame this holder doesn't know, tagged {tag}"),

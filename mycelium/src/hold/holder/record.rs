@@ -13,6 +13,7 @@ use std::sync::{Mutex, PoisonError};
 use super::super::Held;
 use super::super::outcome::Counted;
 use super::claimed::CLAIMED;
+use super::frozen::Freezing;
 use crate::record::Window;
 
 /// The record beside a holder's socket, written again as windows join and
@@ -20,6 +21,10 @@ use crate::record::Window;
 pub(super) struct Record {
     pub(super) path: PathBuf,
     pub(super) staged: PathBuf,
+    /// The holder's freezing of its program, kept with the record
+    /// that names what is frozen and answers a claim, so a frozen
+    /// program is ended before either says it is not.
+    pub(super) freezing: Freezing,
     kept: Mutex<Kept>,
 }
 
@@ -82,8 +87,10 @@ fn said_by_all(sat: &[(u64, Vec<String>)]) -> Vec<String> {
 
 impl Record {
     pub(super) fn write(dir: &Path, held: &Held) -> io::Result<Self> {
+        let path = dir.join(format!("{}.json", held.id));
         let record = Self {
-            path: dir.join(format!("{}.json", held.id)),
+            freezing: Freezing::beside(&path, &held.id),
+            path,
             staged: dir.join(format!(".{}.json.tmp", held.id)),
             kept: Mutex::new(Kept {
                 held: held.clone(),
@@ -123,7 +130,9 @@ impl Record {
             ..kept.held.clone()
         };
         let claimed = kept.claimed.as_deref();
-        let written = super::super::passed::record(&held, &said_by_all(&kept.sat), claimed);
+        let freezing = (self.freezing.can(), self.freezing.pid());
+        let viewers = said_by_all(&kept.sat);
+        let written = super::super::passed::record(&held, &viewers, claimed, freezing);
         fs::write(&self.staged, written.map_err(io::Error::other)?)?;
         fs::rename(&self.staged, &self.path)
     }
@@ -233,8 +242,14 @@ impl Record {
 
     /// Answers the claim of `run` on the hold, or none where `run` is
     /// none, writing the record only where that changes what it says.
+    /// A program frozen where it stands is ended before a claim is
+    /// answered: its node packs the session once it reads the answer.
     pub(super) fn answers(&self, run: Option<&str>) {
         if self.kept().claimed.as_deref() != run {
+            if run.is_some() {
+                let id = self.kept().held.id.clone();
+                self.freezing.ends(&id, "its hold being claimed for a move");
+            }
             self.changes(|kept| kept.claimed = run.map(str::to_owned));
         }
     }
@@ -286,6 +301,9 @@ impl Record {
     /// Takes the record away for good, so no terminal leaving after can
     /// write it back.
     pub(super) fn end(&self) {
+        // No program outlives its hold frozen.
+        let id = self.kept().held.id.clone();
+        self.freezing.ends(&id, "its hold ending");
         self.kept().ended = true;
         // The record is this holder's alone; if it's already gone there is
         // nothing to take away.

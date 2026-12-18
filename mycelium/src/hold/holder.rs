@@ -8,8 +8,10 @@
 mod began;
 pub mod claimed;
 mod falls_back;
+pub mod frozen;
 mod proxy;
 mod record;
+mod rest;
 mod starting;
 mod twice;
 mod waking;
@@ -50,6 +52,7 @@ use crate::timings::{self, Act, Log, Took, millis};
 use proxy::agents_proxy;
 pub use proxy::agents_proxy_here;
 use record::{Joined, Record, Sat};
+use rest::showing_the_rest;
 use starting::{not_started, starting};
 use twice::{keeps, keeps_twice};
 use waking::{Woke, woken_within};
@@ -730,7 +733,7 @@ pub async fn hold(
         let ended_as = 'held: loop {
             let pid = child.id().unwrap_or_default();
             ran_as = Some(pid).filter(|pid| *pid != 0);
-            let run = told.before(child.wait());
+            let run = told.before(frozen::or_ended(&mut child, &record, &files, &command));
             let (status, telling) = match joining_until(run, &socket, &mut joined, &serving).await {
                 Some(status) => (status?, false),
                 None => (ends(&mut child, pid).await?, true),
@@ -800,7 +803,8 @@ pub async fn hold(
             } else {
                 How::of(status)
             };
-            ended(holding, pid, &command, ending);
+            // Said of every run but one frozen where it stands.
+            frozen::ended(status, holding, pid, &command, ending);
             let mut restarting = !gone && !too_often && (wake_stood || quit_unasked);
             // Parked before any window is told so, so a key typed the
             // moment it is told wakes it rather than going to no program.
@@ -838,7 +842,8 @@ pub async fn hold(
                 if !std::mem::take(&mut restarting) {
                     let parked = parked.take().unwrap_or_else(|| terminal.parks());
                     let waking = woken_within(&record, &shown, parked, &terminal, &files, again);
-                    let waking = told.before(waking);
+                    let dying = frozen::dying(waking, &mut child, holding, &record, &command);
+                    let waking = told.before(dying);
                     // A parked program has saved all it holds, so being told
                     // to end then ends only the holder.
                     let Some(woken) = joining_until(waking, &socket, &mut joined, &serving).await
@@ -895,6 +900,10 @@ pub async fn hold(
                 }
                 // Heard from before it starts, so its first drawing is.
                 let drawn = shown.drew.subscribe();
+                let at = (&*record, &terminal);
+                if frozen::thawed(&mut child, holding, at, &command, &mut resuming, &drawn).await {
+                    break (child, began);
+                }
                 let started = start(&command, terminal.size(), woke);
                 let told = (&*record, &*shown);
                 let again = |held: &[String]| start(held, terminal.size(), woke);
@@ -1800,6 +1809,8 @@ async fn serve(
 ) {
     let (modes, mut output) = shown.join();
     let (mut reading, mut writing) = stream.into_split();
+    // What its node, joined as no terminal, is answered of a freeze.
+    let mut answer = None;
     let typing = async {
         let mut joining = true;
         // Its window leaves the record however the terminal goes.
@@ -1829,6 +1840,10 @@ async fn serve(
                 Said::Window(said) => {
                     window.is(said);
                     Ok(())
+                }
+                Said::Freeze => {
+                    answer = Some(frozen::asked(&record, &terminal).await);
+                    Err(io::ErrorKind::ConnectionAborted.into())
                 }
             };
             if done.is_err() {
@@ -1887,25 +1902,8 @@ async fn serve(
         () = typing => {}
         () = showing => {}
     }
-}
-
-/// Gives a window what was shown and it hasn't had yet, the program over,
-/// so its last words reach it before it's let go. A window that fell
-/// behind as the program ended is given what's left after what it missed.
-async fn showing_the_rest(
-    output: &mut broadcast::Receiver<Arc<[u8]>>,
-    writing: &mut (impl AsyncWriteExt + Unpin),
-) {
-    loop {
-        match output.try_recv() {
-            Ok(bytes) => {
-                if writing.write_all(&bytes).await.is_err() {
-                    return;
-                }
-            }
-            Err(broadcast::error::TryRecvError::Lagged(_)) => {}
-            Err(_) => return,
-        }
+    if let Some(said) = answer {
+        let _ = writing.write_all(&frozen::answer(&said)).await;
     }
 }
 
@@ -2291,6 +2289,7 @@ fn size_of(size: Size) -> pty_process::Size {
 mod tests {
     mod claimed;
     mod falls_back;
+    mod frozen;
     mod kept_twice;
     mod named_again;
     mod resumes;
