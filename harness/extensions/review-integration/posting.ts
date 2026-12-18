@@ -79,7 +79,6 @@ import {
 	heldRefused,
 	heldTold,
 	NO_YES_READ,
-	yesMet,
 	yesOver,
 	yesSaid,
 } from "../../lib/guardian/typed-yes.ts";
@@ -322,8 +321,8 @@ function heldForYes(
 	const what = `${HELD[act]} ${change.label}`;
 	const key = yesKey(act, change.url ?? change.label);
 	const own = takesItsOwnYes(act);
-	const met = yesMet(session, key);
-	if (met !== undefined) return ` ${afterTheirYes(met)}`;
+	const after = afterTheirYes(session, key);
+	if (after !== undefined) return ` ${after}`;
 	const fresh = noteWanted(session, key, what, Date.now(), {
 		yes: `${YES_SAYS[act]} ${change.label}`,
 		typed: window,
@@ -753,7 +752,7 @@ export async function actingForEach(
 			who,
 			loaded,
 		});
-		// Each one refused is held for their yes, so one yes moves them all.
+		// Each one refused is held for their yes, on a yes of its own.
 		if (!acting.may) refused ??= `${ref.label}: ${acting.why}`;
 		else onLine ??= acting.onLine;
 	}

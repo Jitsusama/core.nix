@@ -239,7 +239,7 @@ function saidOfYes(
 	if (took !== undefined) ctx.ui.notify(took, "info");
 	pi.appendEntry(TYPED_YES, met);
 	pi.sendMessage(
-		{ customType: YES_TOLD, content: toldSession(met), display: true },
+		{ customType: YES_TOLD, content: toldSession(ctx, met), display: true },
 		{ deliverAs: into ? "steer" : "nextTurn" },
 	);
 }

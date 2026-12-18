@@ -143,7 +143,7 @@ import {
 } from "./kept-rows.ts";
 
 /** How long an act waits for their word before it is asked anew, in ms. */
-export const HELD_FOR_MS = 12 * 60 * 60 * 1000;
+const HELD_FOR_MS = 12 * 60 * 60 * 1000;
 
 /**
  * How long a session's file of rows lies unwritten before another
@@ -784,18 +784,16 @@ function raiseKept(
 }
 
 /**
- * The person typed `line`, a yes or not. A yes is their word for the
- * first act held that it takes, however its row came to stand, and
- * for none where they were asked another thing since (`over`); any
- * other line ends the wait, but of a row no window of this process
- * told them of. Answers what it took. Their line also ends each yes
- * before it where it `ends` them: one that begins other work or
- * takes a yes back, not one that speaks to the run a yes began. An
- * act that is one ask ({@link HeldRow.asks}) and that the line does
- * not take is kept as left: by this line, or as they left it on its
- * row. One left that awaits their yes ({@link awaitTheirYes}) is
- * taken by this line where it is one, and awaits none after it. The
- * line is kept as theirs for its run ({@link theirRunEnded}).
+ * The person typed `line`, a yes or not. A yes is their word for one
+ * act alone, the first held that takes one ({@link yesTakes}),
+ * however its row came to stand, or for none where they were asked
+ * another thing since (`over`). Any other line ends the wait, but
+ * of a row no window of this process told them of; an act that is
+ * one ask ({@link HeldRow.asks}) is kept as left, and one left
+ * awaits no yes after it. Answers what a yes took. Their line ends
+ * each yes before it where it `ends` them: one that begins other
+ * work or takes a yes back, not one that speaks to the run a yes
+ * began. It is kept as theirs for its run ({@link theirRunEnded}).
  */
 export function answerWanted(
 	session: ExtensionContext,
@@ -809,18 +807,17 @@ export function answerWanted(
 	if (ends) state.yeses.clear();
 	const took: string[] = [];
 	let answered = false;
+	const first = yesTakes(session, line.at);
 	for (const [key, held] of [...state.held]) {
-		if (yes ? over || took.length > 0 : held.typed === false) continue;
+		// A yes takes one act alone; another line ends no wait a start raised.
+		if (yes ? over || key !== first : held.typed === false) continue;
 		const oneAsk = held.row?.asks !== undefined;
-		const inside = held.at > line.at - HELD_FOR_MS;
-		// Past its half day a row stands on: its own answer takes it at any age.
-		if (yes && !inside && held.lower !== undefined) continue;
 		if (oneAsk && held.left) {
 			// Left already, and one ask: their answer stands, but for the
 			// one line after its session told them a yes takes it.
 			if (held.awaits !== true) continue;
 			state.held.set(key, { ...held, awaits: false });
-			if (!yes || !inside) continue;
+			if (!yes) continue;
 			state.yeses.set(key, {
 				line: line.text,
 				at: line.at,
@@ -833,13 +830,9 @@ export function answerWanted(
 		const shown = shownBy(held);
 		held.lower?.();
 		answered = true;
-		const takes = yes && !held.left && inside;
-		if (!takes && left !== undefined) {
-			state.held.set(key, left);
-			continue;
-		}
-		state.held.delete(key);
-		if (!takes) continue;
+		if (yes || left === undefined) state.held.delete(key);
+		else state.held.set(key, left);
+		if (!yes) continue;
 		state.yeses.set(key, { line: line.text, at: line.at, ...shown });
 		took.push(held.what);
 	}
@@ -1282,9 +1275,8 @@ export function forgetWanted(session: ExtensionContext): void {
 
 /** An act a session holds for the person's word, as its session names it. */
 export interface HeldAct {
-	/** The name it is held under, which takes it back. */
+	/** The name it is held under, which takes it back, and what it says is held. */
 	readonly key: string;
-	/** What it says is held. */
 	readonly what: string;
 	/** Whether the person left it undone on its row. */
 	readonly left: boolean;
@@ -1315,6 +1307,14 @@ export function heldActs(session: ExtensionContext): HeldAct[] {
 		left: held.left === true,
 	}));
 }
+
+/** The key of the first act held that a yes typed at `now` takes. */
+export const yesTakes = (session: ExtensionContext, now: number) =>
+	[...wanted(session).held].find(
+		([, held]) =>
+			held.at > now - HELD_FOR_MS &&
+			(!held.left || (held.row?.asks !== undefined && held.awaits === true)),
+	)?.[0];
 
 /**
  * Take back the act `session` holds under `name`, as its session

@@ -571,13 +571,17 @@ a yes answers that and takes no held act: the row stands, and
 the session is told to say in its reply that the act still
 waits and that its answer is on its row. The telling of the
 hold is no other thing: an ask laid by the run that was refused
-the act, or one that names the change. A yes the act cannot
+the act, or one whose line names the change, which the refusal
+asks of the session. Where no refusal of the act is known, as
+after a start, an ask can't be told from the telling and the
+yes takes the act. A yes the act cannot
 take, since they left it on its row or it has waited past
 twelve hours, is answered once in that reply with what holds it
-and the road. An act refused still after their yes is held no
-more anew: its refusal sends the session to the person's
-steward with the act, the change, its head and the time of
-their line, and asks them nothing again. Each typed yes that
+and the road, and touches no act: one they left stays left. An
+act refused still after their yes is held no more anew: its
+refusal, said once, sends the session to the person's steward
+with the act, the change, its head and the time of their line,
+and asks them nothing again. Each typed yes that
 met an act held leaves one entry in the session's log,
 `held-act-typed-yes`, saying what it did.
 

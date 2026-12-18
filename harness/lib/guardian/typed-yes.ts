@@ -9,10 +9,11 @@
  * its answer on its row alone; each refusal after, written from
  * whether a window stood as it was written, still said a typed yes
  * was their word. So one reading says both ({@link yesReads}): the
- * act a yes typed now takes is the first held that still waits on
- * their answer and has not waited past its half day, however its
- * row came to stand, and a refusal says a typed yes does an act only
- * where that reading names it ({@link yesSaid}, {@link heldTold}).
+ * act a yes typed now takes is the first held that takes one
+ * (wanted.ts says which do), however its row came to stand, the
+ * taking touches that act and no other, and a refusal says a typed
+ * yes does an act only where that reading names it ({@link yesSaid},
+ * {@link heldTold}).
  *
  * A yes grants what was asked of them there, and no more:
  *
@@ -21,10 +22,12 @@
  * - where the session has asked them another thing since it held the
  *   act, a bare yes answers that and takes no held act. The telling
  *   of the hold is no other thing: an ask laid by the run that was
- *   refused the act, or one that names the change the act is done to.
- *   An ask laid in a later run is another. What a start says again of
- *   an ask kept through it can't be told from the telling, and is
- *   read as it;
+ *   refused the act, whatever else that run asks, or one whose line
+ *   names the change the act is done to. An ask first said in a
+ *   later run is another. Where no refusal of the act is known, as
+ *   after a start or of an act another tool holds, an ask can't be
+ *   told from the telling, and the yes takes the act: on 18 December
+ *   the other reading took nothing four times;
  * - one the act can't take, since they left it on its row or it has
  *   waited past its half day, takes nothing.
  *
@@ -33,7 +36,8 @@
  * and the road, to say once. The refusal that follows such a yes
  * ({@link afterTheirYes}) lays no row and asks them nothing again:
  * their yes is asked for once, so the session puts the act to the
- * person's steward. Each yes that met an act held is written in its
+ * person's steward. That is said once: a try after it is held as
+ * any other. Each yes that met an act held is written in its
  * session's log with what it did ({@link TYPED_YES}), so the yeses
  * no gate took are counted from the record and never guessed from
  * what was said around them.
@@ -44,10 +48,10 @@ import { sessionSlot } from "../core/session/index.ts";
 import type { WantEvent, WantKind } from "../internal/session/wants.ts";
 import {
 	answerWanted,
-	HELD_FOR_MS,
 	type HeldAct,
 	heldActs,
 	rowRoseAt,
+	yesTakes,
 } from "./wanted.ts";
 
 /** The log entry of a plain yes typed where its session held an act. */
@@ -77,11 +81,15 @@ export interface YesMet {
 	readonly why?: "left" | "past-twelve-hours";
 }
 
-/** An ask of the session's own that stands, and the run its line was first said in. */
+/**
+ * An ask of the session's own that stands: the line it says now,
+ * and the run each line it has said was first said in. A want says
+ * the topmost of what is raised on it, so a line said again once
+ * one over it is lowered keeps the run it was first said in.
+ */
 interface Ask {
-	readonly said: string;
-	readonly whole: string;
-	readonly run: number;
+	said: string;
+	readonly runs: Map<string, number>;
 }
 
 /** What a session keeps of its runs, its asks and the yeses that met its acts. */
@@ -125,12 +133,10 @@ export function askHeard(session: ExtensionContext, want: WantEvent): void {
 		asks.delete(want.kind);
 		return;
 	}
-	if (asks.get(want.kind)?.said === want.said) return;
-	asks.set(want.kind, {
-		said: want.said,
-		whole: want.asked ?? want.said,
-		run,
-	});
+	const ask = asks.get(want.kind) ?? { said: want.said, runs: new Map() };
+	ask.said = want.said;
+	if (!ask.runs.has(want.said)) ask.runs.set(want.said, run);
+	asks.set(want.kind, ask);
 }
 
 /** The act `key` was refused in `session`'s run under way, as held for their word. */
@@ -141,21 +147,37 @@ export function heldRefused(session: ExtensionContext, key: string): void {
 
 /**
  * The act a plain yes typed in `session`'s window at `now` is read
- * for: the first held that still waits on their answer, and whose
- * row has not stood past its half day. What takes a yes and what a
- * refusal says of one both read this.
+ * for: the first held that takes one, inside its half day and not
+ * left. What takes a yes ({@link answerWanted}) and what a refusal
+ * says of one both read the same mark ({@link yesTakes}).
  */
 function yesReads(session: ExtensionContext, now: number): HeldAct | undefined {
-	return heldActs(session).find((act) => {
-		if (act.left) return false;
-		const rose = rowRoseAt(session, act.key);
-		return rose === undefined || rose > now - HELD_FOR_MS;
-	});
+	const first = yesTakes(session, now);
+	return heldActs(session).find((act) => act.key === first);
 }
 
-/** What a refusal's sentence of a typed yes ends on, whichever act a yes takes. */
+/**
+ * The acts held before `key` in `session` that wait on a yes ahead
+ * of it: from the one a yes typed now takes, each they have not
+ * left. None where a yes typed now takes `key` itself.
+ */
+function ahead(session: ExtensionContext, key: string): HeldAct[] {
+	const acts = heldActs(session);
+	const first = yesTakes(session, Date.now());
+	const from = acts.findIndex((act) => act.key === first);
+	const to = acts.findIndex((act) => act.key === key);
+	return from < 0 || from >= to
+		? []
+		: acts.slice(from, to).filter((act) => !act.left);
+}
+
+/**
+ * What a refusal's sentence of a typed yes ends on, whichever act a
+ * yes takes. The line is to name the change: an ask of a later run
+ * is read as the telling of the hold by that ({@link namesIt}).
+ */
 const SAY_ONCE =
-	"Say to them once, in a line, what is held, and carry on with what doesn't wait on it.";
+	"Say to them once, in a line that names the change by its number, what is held, and carry on with what doesn't wait on it.";
 
 /**
  * What the refusal that holds the act `key` for their word says of
@@ -164,10 +186,13 @@ const SAY_ONCE =
  * another is held before it, that a yes takes that one first.
  */
 export function yesSaid(session: ExtensionContext, key: string): string {
-	const first = yesReads(session, Date.now());
-	return first === undefined || first.key === key
-		? `A plain yes typed in this session's window is their word for it, and for this act alone: where others are held after it, each waits on a yes of its own. ${SAY_ONCE}`
-		: `A plain yes typed in this session's window takes one act, the one held first, which is ${first.what}: this one waits behind it, on a yes of its own. ${SAY_ONCE}`;
+	const [first, ...rest] = ahead(session, key);
+	if (first === undefined) {
+		return `A plain yes typed in this session's window is their word for it, and for this act alone: where others are held after it, each waits on a yes of its own. ${SAY_ONCE}`;
+	}
+	const behind =
+		rest.length === 0 ? "it" : `the ${rest.length + 1} held before it`;
+	return `A plain yes typed in this session's window takes one act, the one held first, which is ${first.what}: this one waits behind ${behind}, on a yes of its own. ${SAY_ONCE}`;
 }
 
 /**
@@ -182,39 +207,62 @@ export function heldTold(
 	what: string,
 	more: string,
 ): string {
-	const first = yesReads(session, Date.now());
-	return first === undefined || first.key === key
-		? `Held for your word: ${what}. A yes as your next line here does it${more}.`
-		: `Held for your word: ${what}. A yes here does first what is held before it, ${first.what}; the next yes does this${more}.`;
+	const [first, ...rest] = ahead(session, key);
+	if (first === undefined) {
+		return `Held for your word: ${what}. A yes as your next line here does it${more}.`;
+	}
+	const turn =
+		rest.length === 0
+			? "the next yes does this"
+			: `the yes after the ${rest.length + 1} held before it does this`;
+	return `Held for your word: ${what}. A yes here does first what is held before it, ${first.what}; ${turn}${more}.`;
 }
 
 /** What a refusal adds where `session` has no window of theirs: typing is no road. */
 export const NO_YES_READ =
 	"A yes typed to this session is not read, since it has no window of theirs: only the row's answer is their word.";
 
-/** What `what` names of the thing its act is done to: a number, or a link. */
-const NAMES = /\d+|https?:\/\/\S+/gu;
-
-/** Whether `text` names what the act said as `what` is done to. */
-function namesIt(text: string, what: string): boolean {
-	return (what.match(NAMES) ?? []).some((name) =>
-		/^\d+$/u.test(name)
-			? new RegExp(`(?<!\\d)${name}(?!\\d)`, "u").test(text)
-			: text.includes(name),
-	);
+/**
+ * Whether `line`, the one line an ask says, names what the act said
+ * as `what` is done to: a word of `what` that holds a digit, as a
+ * change's label or a link does, whole or from its `#` on, with no
+ * letter or digit after it. A bare number is no name: a time or a
+ * count in an ask of another thing would let a yes to it take the
+ * act.
+ */
+function namesIt(line: string, what: string): boolean {
+	const said = line.toLowerCase();
+	return what
+		.toLowerCase()
+		.split(/\s+/u)
+		.filter((word) => word.length > 1 && /\d/u.test(word))
+		.map((word) => (word.includes("#") ? word.slice(word.indexOf("#")) : word))
+		.some((name) =>
+			said
+				.split(name)
+				.slice(1)
+				.some((after) => !/^[\p{L}\p{N}]/u.test(after)),
+		);
 }
 
 /**
- * The ask `session` has put to them since it held `act`, which
- * stands over it: one first said in a later run than the act was
- * last refused in, that doesn't name what the act is done to.
+ * The line of the ask `session` has put to them since it held
+ * `act`, which stands over it: one first said in a later run than
+ * the act was last refused in, that doesn't name what the act is
+ * done to. None where no refusal of the act is known to this
+ * process.
  */
-function askedSince(session: ExtensionContext, act: HeldAct): Ask | undefined {
+function askedSince(
+	session: ExtensionContext,
+	act: HeldAct,
+): string | undefined {
 	const state = kept(session);
-	const refused = state.refused.get(act.key) ?? 0;
-	return [...state.asks.values()]
-		.filter((ask) => ask.run > refused && !namesIt(ask.whole, act.what))
-		.sort((one, other) => other.run - one.run)[0];
+	const refused = state.refused.get(act.key);
+	if (refused === undefined) return undefined;
+	return [...state.asks.values()].find(
+		(ask) =>
+			(ask.runs.get(ask.said) ?? 0) > refused && !namesIt(ask.said, act.what),
+	)?.said;
 }
 
 /**
@@ -231,6 +279,7 @@ export function yesTyped(
 	const before = heldActs(session);
 	const first = yesReads(session, line.at);
 	const one = first ?? before.find((act) => !act.left) ?? before[0];
+	const waits = (acts: HeldAct[]) => acts.filter((act) => !act.left).length;
 	if (one === undefined) {
 		answerWanted(session, true, line, false);
 		return undefined;
@@ -238,7 +287,7 @@ export function yesTyped(
 	const rose = rowRoseAt(session, one.key);
 	const asked = first === undefined ? undefined : askedSince(session, first);
 	const took = answerWanted(session, true, line, false, asked !== undefined);
-	const taken = before.find((act) => act.what === took[0]);
+	const taken = took.length > 0 ? first : undefined;
 	const act = taken ?? one;
 	const met: YesMet = {
 		line: line.text,
@@ -254,26 +303,14 @@ export function yesTyped(
 		...(rose === undefined || act.key !== one.key
 			? {}
 			: { held: new Date(rose).toISOString() }),
-		...(taken === undefined
-			? {}
-			: { waits: heldActs(session).filter((left) => !left.left).length }),
-		...(taken !== undefined || asked === undefined
-			? {}
-			: { asked: asked.said }),
+		...(taken === undefined ? {} : { waits: waits(heldActs(session)) }),
+		...(taken !== undefined || asked === undefined ? {} : { asked }),
 		...(taken !== undefined || asked !== undefined
 			? {}
 			: { why: one.left ? "left" : "past-twelve-hours" }),
 	};
 	kept(session).met.set(met.act, met);
 	return met;
-}
-
-/** The last typed yes that met the act `key` in `session`, while it is kept. */
-export function yesMet(
-	session: ExtensionContext,
-	key: string,
-): YesMet | undefined {
-	return kept(session).met.get(key);
 }
 
 /**
@@ -333,7 +370,7 @@ const HOLDS: Record<NonNullable<YesMet["why"]>, [string, string]> = {
  * one it came into: the one act their yes is for, or what to say of
  * the act it took nothing of, once, in the reply to it.
  */
-export function toldSession(met: YesMet): string {
+export function toldSession(session: ExtensionContext, met: YesMet): string {
 	const { what } = met;
 	if (met.did === "took") {
 		const more = !met.waits
@@ -341,7 +378,12 @@ export function toldSession(met: YesMet): string {
 			: met.waits === 1
 				? " 1 more act held for their word still waits, on a yes of its own: try none on this one."
 				: ` ${met.waits} more acts held for their word still wait, each on a yes of its own: try none on this one.`;
-		return `${TYPED}, and the harness read it as their word for ${what}, for that one act and nothing else: do it now, by the same call as before.${more}`;
+		// An ask read as the telling of the hold may have asked more.
+		const asked =
+			kept(session).asks.size === 0
+				? ""
+				: " It answers nothing else this session asked them: what else it asked still waits on an answer of its own.";
+		return `${TYPED}, and the harness read it as their word for ${what}, for that one act and nothing else: do it now, by the same call as before.${more}${asked}`;
 	}
 	if (met.did === "answered-another-ask") {
 		return `${TYPED}. The harness read it as their answer to what this session asked them after it held ${what} ("${met.asked}"), and as their word for no held act. Say in one sentence of this reply that ${what} still waits on their word, and that its answer is on its row in their launcher. Don't try it on this yes.`;
@@ -358,11 +400,23 @@ const TO_THE_STEWARD =
 	"Don't try it again against this refusal, ask the person nothing more and lay no row for it: put the act, the change, its head and the time of their line to the person's steward as a question (mesh_send to person), and carry on with what doesn't wait on it.";
 
 /**
- * What the refusal of an act adds where `met`, a plain yes they
- * typed, met it and it is refused still: what became of the yes,
- * and the one road from here. Nothing is held anew on it.
+ * What the refusal of the act `key` adds where a plain yes they
+ * typed in `session`'s window met it and it is refused still: what
+ * became of the yes, and the one road from here, with nothing held
+ * anew on it. Said once: the yes is kept no longer, so a try after
+ * this one is held as any other, and nothing where the act it
+ * could not take is held no more.
  */
-export function afterTheirYes(met: YesMet): string {
+export function afterTheirYes(
+	session: ExtensionContext,
+	key: string,
+): string | undefined {
+	const state = kept(session);
+	const met = state.met.get(key);
+	if (met === undefined) return undefined;
+	state.met.delete(key);
+	const held = heldActs(session).some((act) => act.key === key);
+	if (met.did !== "took" && !held) return undefined;
 	const typed = `a plain yes the person typed at ${met.at}`;
 	if (met.did === "answered-another-ask") {
 		return `It waits on its row still: ${typed} was read as their answer to what this session asked them after it held this ("${met.asked}"), and took no held act. Say so to them once where the reply to that line did not; the answer on its row is the road, so don't try it again on that yes and ask them nothing more.`;

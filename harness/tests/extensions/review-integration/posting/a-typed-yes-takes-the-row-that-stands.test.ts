@@ -21,7 +21,9 @@
  * person's steward and not back to them.
  */
 
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it, vi } from "vitest";
+import { noteWanted } from "../../../../lib/guardian/wanted.ts";
 import { SESSION_WANTS } from "../../../../lib/internal/session/wants.ts";
 import { REFUSED, session, told, WINDOW } from "../../support/asked-review.ts";
 import {
@@ -161,6 +163,39 @@ describe("the sequence of 18 December: held, the process begun again, a yes type
 
 		expect(row()).toEqual(was);
 	});
+
+	it("takes it where a run after the start told them of the hold again and named no change", async () => {
+		const first = await begun([104]);
+		await first.offer(104, { ...MERGE });
+		processEnds();
+		const { yes, runs, asks } = await begun([104]);
+		yes("where does this stand?");
+		await runs(async () => asks("Needs you: your word for the merge."));
+
+		yes();
+
+		expect(told.at(-1)).toBe("Your yes takes: merging Harbour/wharf#104.");
+	});
+
+	it("keeps an act they left on its row before the start as left, through a yes typed after it", async () => {
+		const first = await begun([105]);
+		await first.offer(105, { ...MERGE });
+		expect(first.picks("Leave It"), "their Leave It is on its row").toBe(true);
+		processEnds();
+		const { yes, offer, row } = await begun([105]);
+		const before = told.length;
+
+		yes();
+		await offer(105, { ...MERGE });
+
+		expect(await offer(105, { ...MERGE })).toContain(
+			"The person left it undone on its row",
+		);
+		expect(row(), "a row rose for what they left").toBeUndefined();
+		expect(
+			told.slice(before).filter((line) => line.startsWith("Held for")),
+		).toEqual([]);
+	});
 });
 
 describe("a refusal that holds an act for the person's word", () => {
@@ -198,6 +233,21 @@ describe("a refusal that holds an act for the person's word", () => {
 		);
 		expect(told.at(-1)).toContain(
 			"Held for your word: an edit of Harbour/wharf#87. A yes here does first what is held before it, merging Harbour/wharf#87; the next yes does this",
+		);
+	});
+
+	it("says how many are held before this one where more than one is", async () => {
+		const { offer } = await begun([106, 107, 108]);
+		await offer(106, { ...MERGE });
+		await offer(107, { ...MERGE });
+
+		const refused = await offer(108, { ...MERGE });
+
+		expect(refused).toContain(
+			"the one held first, which is merging Harbour/wharf#106: this one waits behind the 2 held before it",
+		);
+		expect(told.at(-1)).toBe(
+			"Held for your word: merging Harbour/wharf#108. A yes here does first what is held before it, merging Harbour/wharf#106; the yes after the 2 held before it does this.",
 		);
 	});
 
@@ -285,6 +335,70 @@ describe("a yes typed after the session asked the person another thing", () => {
 		yes();
 
 		expect(told.at(-1)).toBe("Your yes takes: merging Harbour/wharf#92.");
+	});
+
+	it("tells the session, where it took the act while an ask stood, that their yes answers nothing else it asked", async () => {
+		const { offer, yes, runs, asks, tellings } = await begun([109]);
+		await runs(async () => {
+			await offer(109, { ...MERGE });
+			asks("Needs you: shall I drop the old branches?");
+		});
+
+		yes();
+
+		expect(tellings().at(-1)).toContain(
+			"It answers nothing else this session asked them: what else it asked still waits on an answer of its own.",
+		);
+	});
+
+	it("takes the act where the telling is said again in a later run, once another ask over it is lowered", async () => {
+		const { offer, yes, runs, asks } = await begun([110]);
+		await runs(async () => {
+			await offer(110, { ...MERGE });
+			asks("Needs you: your word for the merge.");
+		});
+		await runs(async () => {
+			asks("Which colour shall the bar be?");
+			asks("Needs you: your word for the merge.");
+		});
+
+		yes();
+
+		expect(told.at(-1)).toBe("Your yes takes: merging Harbour/wharf#110.");
+	});
+
+	it("leaves the row standing where a later run's ask holds the bare number and asks another thing", async () => {
+		const { offer, yes, runs, asks, row } = await begun([16]);
+		await runs(() => offer(16, { ...MERGE }));
+		const was = row();
+		await runs(async () =>
+			asks("Needs you: shall I post the summary at 16:00?"),
+		);
+
+		yes();
+
+		expect(told.filter((line) => line.startsWith("Your yes"))).toEqual([]);
+		expect(row()).toEqual(was);
+	});
+
+	it("takes an act whose refusal this hearing never heard, as a close another tool holds, whatever was asked since", async () => {
+		const { yes, runs, asks } = await begun([111]);
+		await runs(async () => {
+			noteWanted(
+				WINDOW as unknown as ExtensionContext,
+				"seal:calm-water",
+				"autolysing the hypha Calm Water",
+				Date.now(),
+				{ yes: "Autolyse Calm Water", typed: true },
+			);
+			asks("Needs you: your word to autolyse Calm Water.");
+		});
+
+		yes();
+
+		expect(told.at(-1)).toBe(
+			"Your yes takes: autolysing the hypha Calm Water.",
+		);
 	});
 
 	it("takes the act where a later run's ask names the change it is held of", async () => {
@@ -385,6 +499,22 @@ describe("a typed yes that an act held cannot take", () => {
 		expect(refused).toContain("it stands no longer");
 		expect(refused).toContain(TO_THE_STEWARD);
 		expect(row(), "a row was laid for a yes they gave").toBeUndefined();
+	});
+
+	it("says so once: a try after that refusal is held as any other, and a yes then takes it", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { offer, yes } = await begun([112]);
+		await offer(112, { ...MERGE });
+		yes();
+		vi.setSystemTime(Date.now() + HOUR / 2 + 1);
+		await offer(112, { ...MERGE });
+
+		const refused = await offer(112, { ...MERGE });
+		yes();
+
+		expect(refused).toContain(A_YES_DOES);
+		expect(refused).not.toContain(TO_THE_STEWARD);
+		expect(told.at(-1)).toBe("Your yes takes: merging Harbour/wharf#112.");
 	});
 
 	it("asks them anew once a line of theirs has ended that yes", async () => {
