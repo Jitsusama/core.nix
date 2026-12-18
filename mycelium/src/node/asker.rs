@@ -10,8 +10,9 @@
 //! pi's hosts, each held session's scope, the scope that holds each run
 //! an agent laid, and the queues their commands wait in. A process with
 //! pi among its forebears is an agent's too, as a session started in a
-//! terminal rather than held is, and on a Mac, which has no control
-//! groups, that is all there is to tell.
+//! terminal rather than held is. A Mac has no control groups: there
+//! its kernel tells the job a process runs in, and what a pi host or
+//! a node began is an agent's (`asker/unit/agents_job.rs`).
 //!
 //! This is a fence against habit and mistakes, not a boundary. Within one
 //! account every check a process could make of another is forged by one
@@ -42,9 +43,11 @@ pub mod looked;
 pub mod one;
 mod persons;
 pub(super) mod surface;
+mod told;
 pub(super) mod unit;
 
 pub use persons::{agents_own, persons_own, persons_own_or_agents, signed_in, unnamed};
+use told::{Told, forebears, listing, says_as, told_as_listed};
 use unit::agents_unit;
 
 /// The name pi's own process goes by.
@@ -589,16 +592,15 @@ impl Processes {
 
     /// What is told of process `pid`. Where the machine's tools list
     /// its processes, as on a Mac, no unit is read, so it is told by
-    /// its forebears alone ([`forebears`]), and a `ps` that can't be
-    /// run, or goes on past its time ([`ran`]), tells nothing. That
-    /// is the Mac's known limit: a process an agent leaves behind,
-    /// its parent gone and process 1 its parent now, has no pi among
-    /// its forebears and is told as the person. Nothing there tells
-    /// the person's own shell from such an orphan in a way a process
-    /// of the account can't forge, and a mark that would (a terminal
-    /// it leads, say) would refuse what the person starts from no
-    /// terminal. On Linux the agents' unit is read first, so one
-    /// left behind is still an agent's while it stays in its unit.
+    /// its forebears ([`forebears`]), and a `ps` that can't be run,
+    /// or goes on past its time ([`ran`]), tells nothing. A process
+    /// an agent leaves behind, its parent gone and process 1 its
+    /// parent now, has no pi among them, so one they tell as the
+    /// person's is read by the job it runs in too, where the kernel
+    /// tells jobs ([`unit::agents_job`]): it stays in the job its
+    /// session's host or holder began, as on Linux it stays in its
+    /// unit. Where the kernel tells none, such a process is told as
+    /// the person's.
     fn tell(&self, pid: i32) -> Told {
         self.told(pid, &Tools::of_ps())
     }
@@ -635,7 +637,7 @@ impl Processes {
                     return Told::Untold;
                 };
                 ps.args(["-axo", "pid=,ppid=,comm="]);
-                told_as_listed(pid, asks(ps, tools, read_apart))
+                told_as_listed(root, pid, asks(ps, tools, read_apart))
             }
             Self::Unattended(_) => Told::Agent(UNATTENDED.to_owned()),
         }
@@ -3184,34 +3186,6 @@ fn hosts_session(hosts: &Path, key: &str, pid: i32, ticks: u64, session: &str) -
             })
 }
 
-/// What a machine tells of the process that asks.
-#[derive(Debug, PartialEq, Eq)]
-enum Told {
-    /// It runs as an agent, in this unit or below this pi.
-    Agent(String),
-    /// It is the person's own.
-    Person,
-    /// Nothing could be read of it, or of a forebear.
-    Untold,
-    /// The machine's tool wasn't asked of it, or couldn't be heard
-    /// ([`Asked::Unasked`]): untold for now, by the node's own lack.
-    Unasked,
-}
-
-/// What a machine that tells of its processes by its tools tells of
-/// process `pid`, by what came of asking its `ps` for each process's
-/// id, parent and name.
-fn told_as_listed(pid: i32, listed: Asked) -> Told {
-    match listed {
-        Asked::Wrote(listed) => {
-            let listed = listing(&String::from_utf8_lossy(&listed));
-            forebears(pid, |process| listed.get(&process).cloned())
-        }
-        Asked::Nothing => Told::Untold,
-        Asked::Unasked => Told::Unasked,
-    }
-}
-
 /// Whether `said` may be put to a session when process `asker` asks, as
 /// `processes` tell it, answering whether its asker was seen to be the
 /// person's own: what claims to be from the person is refused from an
@@ -3228,8 +3202,8 @@ fn told_as_listed(pid: i32, listed: Asked) -> Told {
 /// will. So there an agent's say marked as the person's can reach a
 /// session of that machine. It stands as a habit of a Mac's, not a fence:
 /// refusing it would refuse the person's own words while `ps` is
-/// slow, and stop no agent, since one left behind by its pi already
-/// reads there as the person (`Processes::tell`).
+/// slow, and stop no agent set on it, which can end `ps` badly at
+/// will (`Processes::tell`).
 ///
 /// A `ps` that was never asked is no such doubt and is refused,
 /// saying to ask again: the node has as many `ps` asked as it may
@@ -3252,24 +3226,6 @@ pub fn may_say(asker: Option<i32>, processes: &Processes, said: &Value) -> Resul
         );
     };
     says_as(processes.tell(pid)).and_then(|seen| persons::speaks(seen, pid, processes))
-}
-
-/// Whether what claims the person may be said by an asker `told` so,
-/// as [`may_say`] says of each.
-fn says_as(told: Told) -> Result<bool, String> {
-    match told {
-        Told::Agent(unit) => Err(format!(
-            "this asks from {unit}, an agent's, and an agent can't speak as the person: \
-             only the person's own login says what they say"
-        )),
-        Told::Person => Ok(true),
-        Told::Untold => Ok(false),
-        Told::Unasked => Err(
-            "this machine's processes couldn't be asked of just now, so what asks can't \
-             be told from an agent and can't speak as the person: ask again"
-                .to_owned(),
-        ),
-    }
 }
 
 /// Whether process `asker`, judged `by` as [`judge`] judges any asker,
@@ -3572,29 +3528,6 @@ fn owning<'a>(
         .ok_or_else(|| "this asks from no session this node knows".to_owned())
 }
 
-/// What `process`, a lookup of a process's name and parent, tells of `pid`
-/// by its forebears: an agent's below a process named pi, the person's
-/// once the chain ends without one.
-fn forebears(pid: i32, process: impl Fn(i32) -> Option<(String, i32)>) -> Told {
-    let mut at = pid;
-    for _ in 0..FOREBEARS {
-        let Some((name, parent)) = process(at) else {
-            return Told::Untold;
-        };
-        if name == PI {
-            return Told::Agent(format!("pi's process {at}"));
-        }
-        if name == PI_HOST {
-            return Told::Agent(format!("pi's host {at}"));
-        }
-        if parent <= 1 {
-            return Told::Person;
-        }
-        at = parent;
-    }
-    Told::Untold
-}
-
 /// A process's name and its parent's id, as its `status` file tells them.
 fn named(status: &str) -> Option<(&str, i32)> {
     let field = |key: &str| {
@@ -3604,30 +3537,6 @@ fn named(status: &str) -> Option<(&str, i32)> {
             .map(str::trim)
     };
     Some((field("Name:")?, field("PPid:")?.parse().ok()?))
-}
-
-/// Each process's name and parent, by its id, as `ps -axo
-/// pid=,ppid=,comm=` lists them: a Mac's `comm` is the program's whole
-/// path, spaces and all, so its name is what follows the last slash. A
-/// `node` in a folder named [`PI_HOST`] is the pi host's own, and goes by
-/// that name, so it is told from every other node program.
-fn listing(listed: &str) -> HashMap<i32, (String, i32)> {
-    listed
-        .lines()
-        .filter_map(|line| {
-            let (pid, rest) = line.trim_start().split_once(char::is_whitespace)?;
-            let (parent, command) = rest.trim_start().split_once(char::is_whitespace)?;
-            let command = command.trim();
-            let mut path = command.rsplit('/');
-            let name = path.next().unwrap_or(command);
-            let name = if name == "node" && path.next() == Some(PI_HOST) {
-                PI_HOST
-            } else {
-                name
-            };
-            Some((pid.parse().ok()?, (name.to_owned(), parent.parse().ok()?)))
-        })
-        .collect()
 }
 
 /// Whether `claim` names `process` as its session's own, so whatever
@@ -3786,7 +3695,8 @@ pub fn charged(asker: Option<i32>, processes: &Processes, claims: &[Claim]) -> O
 /// node may, or it sees other mounts. An agent runs in the strictest
 /// fence above it, at least the agent fence, and strictly fenced where
 /// none is claimed. An asker nothing can be told of is a strictly fenced
-/// agent too, so a doubt only ever makes a run stricter.
+/// agent too, and so is one that outlived its job's first process on a
+/// Mac, so a doubt only ever makes a run stricter.
 ///
 /// Like [`may_say`], this fences habit, not an agent set on it.
 #[must_use]
@@ -3805,7 +3715,7 @@ pub fn judge(asker: Option<i32>, processes: &Processes, above: &[Option<Kind>]) 
     match processes.tell(pid) {
         Told::Person => {}
         Told::Agent(_) => return By::Agent(fence),
-        Told::Untold | Told::Unasked => return By::Agent(Kind::Strict),
+        Told::Untold | Told::Unasked | Told::Outlived => return By::Agent(Kind::Strict),
     }
     if let Processes::Folder(procs) = processes.kernel()
         && (gains_less(procs, pid) || mounts_otherwise(procs, pid))
@@ -3869,6 +3779,7 @@ pub fn unclaimed_because(asker: Option<i32>, processes: &Processes) -> &'static 
     match processes.told(pid, &Tools::of_ps().at_once()) {
         Told::Agent(_) => return "an agent's unit, or pi or a pi host above it, runs it",
         Told::Untold | Told::Unasked => return UNTOLD,
+        Told::Outlived => return persons::OUTLIVED_ITS_JOB,
         Told::Person => {}
     }
     if let Processes::Folder(procs) = processes.kernel() {
@@ -6103,10 +6014,12 @@ mod tests {
 
     #[test]
     fn a_ps_never_asked_refuses_what_claims_the_person_and_one_cut_off_gives_leave() {
-        assert_eq!(told_as_listed(58, Asked::Unasked), Told::Unasked);
-        assert_eq!(told_as_listed(58, Asked::Nothing), Told::Untold);
+        let none = Path::new("/none");
+        assert_eq!(told_as_listed(none, 58, Asked::Unasked), Told::Unasked);
+        assert_eq!(told_as_listed(none, 58, Asked::Nothing), Told::Untold);
         assert_eq!(
             told_as_listed(
+                none,
                 58,
                 Asked::Wrote(b"   58     1 zsh\n    1     0 launchd\n".to_vec())
             ),
@@ -9743,6 +9656,7 @@ mod tests {
         );
     }
 
+    mod agents_job;
     mod run_units;
     mod spoken;
 }

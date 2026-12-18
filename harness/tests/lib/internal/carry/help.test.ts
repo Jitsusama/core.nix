@@ -32,6 +32,9 @@ describe("pi-carry's help", () => {
 			"trees-ahead HYPHA --session ID --from MACHINE\n",
 			"left [--session ID]\n",
 			"lays --session ID\n",
+			"ahead HYPHA --session ID --to MACHINE\n",
+			"      [--whole | --landed PASS]\n",
+			"ahead HYPHA --session ID --from MACHINE [--dropped]\n",
 		];
 		for (const usage of usages) {
 			const line = usage.startsWith(" ") ? usage : `  pi-carry ${usage}`;
@@ -49,6 +52,7 @@ describe("pi-carry's help", () => {
 			"trees-ahead",
 			"left",
 			"lays",
+			"ahead",
 		];
 		for (const form of forms) {
 			expect(CARRY_HELP).toMatch(new RegExp(`\\n  ${form} +\\S`));

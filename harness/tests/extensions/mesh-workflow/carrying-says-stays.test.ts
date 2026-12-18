@@ -6,7 +6,13 @@
  * Through real git.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts";
@@ -47,6 +53,7 @@ const IDS = [
 	"s-thrown",
 	"s-detached",
 	"s-refused",
+	"s-unread",
 	"s-never",
 	"s-quiet",
 ];
@@ -273,10 +280,10 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		).toContain(`but this tree stays here: ${left}`);
 	});
 
-	// The note is written before the carry is known to go, since it must
-	// be in the log the carry takes. A tree whose settings name another
-	// folder as its work tree is listed, and then refuses its carry.
-	it("says the carry didn't go where it is refused after its note", async () => {
+	// What stays is read while the trees are packed and said once they
+	// are. A tree whose settings name another folder as its work tree
+	// refuses its carry as it is packed.
+	it("says nothing of what stays where a tree it holds keeps it here", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(made, QUEST, "s-refused", home);
 		await ignoring(tree);
@@ -296,6 +303,36 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		).rejects.toThrow(`a tree can't go, so nothing was carried:\n${tree}: `);
 
 		expect(existsSync(doneOf("s-refused")), "whether a done file stands").toBe(
+			false,
+		);
+		expect(noted).toEqual([]);
+	});
+
+	// The note is written before the carry is known to go, since it must
+	// be in the log the carry takes: here that log can't be read once
+	// the note is written, a folder standing where it was.
+	it("says the carry didn't go where it is refused after its note", async () => {
+		const home = folder(made, "home");
+		const { tree, file } = await holdingTree(made, QUEST, "s-unread", home);
+		await ignoring(tree);
+		writeFileSync(join(tree, ".env"), "TOKEN=1\n");
+		const noted: string[] = [];
+
+		await expect(
+			carryThisSession(session("s-unread", tree, file), "skiff", {
+				home,
+				notes: async () => [],
+				loose: async () => 0,
+				note: (text) => {
+					noted.push(text);
+					if (noted.length > 1) return;
+					rmSync(file);
+					mkdirSync(file);
+				},
+			}),
+		).rejects.toThrow();
+
+		expect(existsSync(doneOf("s-unread")), "whether a done file stands").toBe(
 			false,
 		);
 		expect(noted).toHaveLength(2);

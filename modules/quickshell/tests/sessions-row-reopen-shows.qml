@@ -830,6 +830,7 @@ ShellRoot {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
                     then(command.includes("start") ? GoToCases.startTook(command) : "");
                 };
+                GoToCases.undecided(Sessions);
                 GoToCases.desk(Sessions, Niri, terminals);
                 at.windows = running;
                 step = 0;

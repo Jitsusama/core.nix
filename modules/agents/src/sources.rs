@@ -1191,19 +1191,16 @@ impl Inputs {
     /// rest of the talk, which takes the answer away, so nothing is
     /// held here.
     ///
-    /// The shell says so from four places by one ask, which names none
-    /// of them: a drawer kept two seconds on the session's row, its
-    /// Talk showing the answer under the field, Go To by its name and
-    /// its row's Switch. A drawer of one asking him at length folds the
-    /// talk, so a stay there read an answer never drawn, and for an
-    /// hour this refused every ask about such a session to hold that
-    /// one back. It refused the other three with it: the Talk, where
-    /// the answer is drawn whole, marked nothing read and asked again
-    /// each two seconds for as long as it stood open, each ask making
-    /// the rows again (a second council, 2026-12-11). So none is
-    /// refused here: the shell counts a stay only on a drawer that
-    /// names the answer its glance leads with (`drawer::talked`), and
-    /// says none under a fold.
+    /// The shell says so from three places by one ask, which names none
+    /// of them: its Talk showing the answer under the field, Go To by
+    /// its name and its row's Switch. A drawer kept on the session's
+    /// row was a fourth and reads nothing now. None is refused here:
+    /// for an hour this refused every ask about a session asking him at
+    /// length, to hold back a stay on a drawer that folded the answer,
+    /// and the Talk, where the answer is drawn whole, then marked
+    /// nothing read and asked again each two seconds for as long as it
+    /// stood open, each ask making the rows again (a second council,
+    /// 2026-12-11).
     fn read_by_him(&self, address: &str, now: i64, paths: &Paths) {
         let answers = self.answers();
         if let Some(answer) = answers

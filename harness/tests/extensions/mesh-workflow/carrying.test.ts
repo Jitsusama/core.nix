@@ -169,8 +169,8 @@ describe("carrying a steered session's work", () => {
 				from: thisMachine(),
 				to: "skiff",
 				steps: [
-					{ step: "session" },
 					{ step: "tree" },
+					{ step: "session" },
 					{ step: "scratch" },
 					{ step: "done" },
 				],

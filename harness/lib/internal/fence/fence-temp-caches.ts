@@ -11,7 +11,9 @@
  * takes a cached file as long as its last line still names its source,
  * so code written ahead of that line runs. jiti takes no folder from its
  * environment, and turning its cache off made pi start in 40 s rather
- * than 3 s at the machine's load on 19 November.
+ * than 3 s at the machine's load on 19 November. Nothing in jiti removes
+ * from its folder, so a pass of the harness's keeps it bounded
+ * (`temp-code-aging.ts`).
  *
  * Inside, each folder that is there is the real one with every write
  * going to a tmpfs of the fence's own, which goes when the command
@@ -25,8 +27,11 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, realpathSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { DISK, type Disk } from "./fence-disk.ts";
+
+/** What jiti calls its folder in a temporary folder. */
+const JITI = "jiti";
 
 /** The folders, where pi and node keep them in the real `/tmp`. */
 export const TEMP_CODE_CACHES = [
@@ -77,12 +82,24 @@ export function tempCodeCaches(
 			continue;
 		}
 		if (own === "/tmp" || own === "/private/tmp") continue;
-		for (const cache of ["node-compile-cache", "jiti"]) {
+		for (const cache of ["node-compile-cache", JITI]) {
 			const folder = join(own, cache);
 			if (!held.includes(folder)) held.push(folder);
 		}
 	}
 	return held;
+}
+
+/**
+ * Those of `folders` that are jiti's, where every pi that names no
+ * other keeps what it compiled: the folders a pass keeps bounded.
+ * node's are left out: on 18 December 2026 one cloud machine's held
+ * 107 files and 8.6 MB, since pi names node a folder of its state.
+ */
+export function tempJitiCaches(
+	folders: readonly string[] = tempCodeCaches(),
+): readonly string[] {
+	return folders.filter((folder) => basename(folder) === JITI);
 }
 
 /**

@@ -73,8 +73,10 @@ For each session: `mycelium share QUEST --to MACHINE
 carry QUEST --to MACHINE --why WORDS --stands 1200` asks the carry, which
 costs the session no turn, and `mycelium sessions -o json` is read each second for
 two minutes, then each five seconds, once a look for every carry out,
-until the session stands on the landing machine and on no other. Each
-such read is of two lists, the answer the machine left gives of its own
+until the session stands on the landing machine and on no other.
+Time spent giving and asking more carries since the last look counts
+toward the next look's wait, not against a new carry's own bound.
+Each such read is of two lists, the answer the machine left gives of its own
 sessions (`mycelium sessions --on MACHINE -o json`) first, wherever the
 run judges by that machine's own word (What It Never Does). Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a

@@ -427,6 +427,61 @@ onLinux {
         && !refusedBy "revive" aSpace
         && !refusedBy "addresses" taken
       );
+  # A machine's tick and hour are handed its home realm alone, never a
+  # realm it only also joins. Realms are kept apart: handed each realm the
+  # machine was in, cadence read the other realm's machines and sessions
+  # and said them into its home realm's mesh, where on 18 December a
+  # session was asked about a failed update on a machine no session of
+  # its realm reaches. Each realm is watched by cadence on a machine whose
+  # home it is. A machine in one realm is handed it as before, so a check
+  # that handed none would fail too, and one in no realm is handed none.
+  cadence-watches-its-home-realm-alone =
+    let
+      account =
+        mycelium:
+        (exampleLaptop.extendModules {
+          modules = [ { home-manager.users.joel.jitsusama.mycelium = mycelium; } ];
+        }).config.home-manager.users.joel;
+      # The realms a unit's run is handed, in the order it names them: the
+      # words alone, since a check's condition may not name a derivation.
+      handed =
+        unit: account:
+        let
+          started = toString account.systemd.user.services.${unit}.Service.ExecStart;
+          words = lib.splitString " " (builtins.unsafeDiscardStringContext started);
+        in
+        lib.concatLists (
+          lib.zipListsWith (word: next: lib.optional (word == "--realm") next) words (lib.tail words)
+        );
+      # Each run that reads a realm's node, as each machine hands it.
+      each =
+        account:
+        map (unit: handed unit account) [
+          "cadence"
+          "cadence-hour"
+        ];
+      inTwoMore = account {
+        realm = "harbour";
+        alsoJoins.strand = { };
+        alsoJoins.shoal = { };
+      };
+      inOne = account { realm = "harbour"; };
+      inNone = account { };
+    in
+    holds "cadence-watches-its-home-realm-alone"
+      "cadence's tick or hour is handed a realm its machine only also joins, so it reads that realm's machines and sessions and says them into its home realm's mesh, or a machine isn't handed its home realm, once, or one in no realm is handed one."
+      (
+        each inTwoMore == [
+          [ "harbour" ]
+          [ "harbour" ]
+        ]
+        && each inOne == each inTwoMore
+        &&
+          each inNone == [
+            [ ]
+            [ ]
+          ]
+      );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
   # would outlast home-manager's patience under load and send the whole

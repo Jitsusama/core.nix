@@ -9,6 +9,7 @@ import {
 	type Sensed,
 	sensedFrom,
 	sensedText,
+	wantOf,
 } from "../../../lib/mesh/sensed.ts";
 
 const UNIT = "mail/tern/inbox";
@@ -64,5 +65,25 @@ describe("a refusal the node says can pass", () => {
 			`${WANT.said}: taken now that its unit is open (the node refused it before), nothing told yet`,
 		);
 		expect(shown(taken)).toContain(`${WANT.said}: taken, nothing told yet`);
+	});
+
+	// A wait reads a want from its record alone, and a refused record
+	// carries no words of the want: the node says them of a want it took.
+	it("is shown by its reason where its record says no words of the want", () => {
+		const why = `${UNIT} isn't open on this machine to any cell`;
+		const refused = sensedFrom(
+			line({ state: "refused", why, told: [], shut: true }),
+		);
+		const taken = sensedFrom(line({ state: "taken", told: [] }));
+		const alone = (record: Sensed | undefined): string =>
+			record ? sensedText([wantOf(record)], [record], READ_CHARS) : "";
+
+		expect(alone(refused)).toContain(
+			`${WANT.id}: refused for now, and stands until its unit is open: ${why}`,
+		);
+		expect(alone(refused)).not.toMatch(/isn't readable here/);
+		expect(alone(taken), "a want the node took and said no words of").toContain(
+			`${WANT.id}: what it said isn't readable here: taken, nothing told yet`,
+		);
 	});
 });

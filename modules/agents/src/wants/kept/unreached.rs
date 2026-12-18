@@ -286,8 +286,13 @@ impl Stood {
     /// Puts his answer the node took back as owed: its session went
     /// unheard, or ended and another began, before anything says it
     /// read it. That the node took it is marked, so a yes kept for
-    /// reach let go later is never said never given.
+    /// reach let go later is never said never given. Not so a yes
+    /// to a gate its session said it read, which is spent and owed
+    /// nobody again (passed.rs).
     pub(super) fn owed_again(&mut self) {
+        if self.spent() {
+            return;
+        }
         if std::mem::take(&mut self.taken) && self.askers.2 == Went::Never {
             self.askers.2 = Went::Before;
         }

@@ -8,6 +8,7 @@ use agents::places;
 use agents::said::Said;
 use agents::session::Session;
 use agents::sprout;
+use agents::starts;
 
 use super::*;
 
@@ -662,4 +663,18 @@ fn the_nodes_watches_of_its_sessions_and_carries_each_tell_the_loop_as_they_go_a
         );
     }
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// A watch names its kinds, and one that names a kind the daemon is
+/// known by none of is refused whole, its rows with it (daemon-serve's
+/// asks.rs): so each kind a making makes, light or whole, is one the
+/// daemon's domain names, a passing of a kept yes among them.
+#[test]
+fn the_daemon_is_known_by_each_kind_a_making_makes() {
+    let made = agents::served::LIGHT.iter().chain(&agents::served::WHOLE);
+    let unknown: Vec<&&str> = made.filter(|kind| !DOMAIN.kinds.contains(kind)).collect();
+    assert!(
+        unknown.is_empty() && DOMAIN.kinds.contains(&wants::kept::PASSED),
+        "kinds a making makes that a watch naming them would be refused for: {unknown:?}"
+    );
 }

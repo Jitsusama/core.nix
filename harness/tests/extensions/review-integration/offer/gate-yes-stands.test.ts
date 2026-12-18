@@ -25,114 +25,62 @@
  * through. Such a merge now holds the head to its gate again, as the
  * base then stands, and asks the host again, three times at most.
  *
- * Long because every case stands on the one origin, checkout, gate
- * script and host built here; split, each part would carry its own
- * copy of those fixtures.
+ * On 18 December a change lowered a held count to main's own figure,
+ * a file whose check weighs the whole tree. Two merges after its yes
+ * added repeated lines in files it never touched, the yes was taken a
+ * minute old since main had moved no path of the change's, and main
+ * failed that check for six minutes. A repository now names such paths
+ * beside the status, as `wholeTree`, and a change that moves one keeps
+ * a yes, or a read of its gate, only for the very main it was said
+ * with.
+ *
+ * Long because every case is one way a yes, or a read of the gate, is
+ * held to the base a merge lands on, and each stands on the one
+ * origin, checkout, gate script and host that
+ * ../../support/gate-yes-origin.ts builds.
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	type CommitStatus,
-	clearReviewProviders,
-	clearTargetBindings,
 	registerReviewProvider,
 } from "../../../../lib/core/review/index.ts";
-import { restoreSessionModes } from "../../../../lib/guardian/policy.ts";
-import { packageConfigPath } from "../../../../lib/internal/paths.ts";
-// For the time it gives a case that drives real git on a busy machine.
-import "../../../support/git-fixture.ts";
+import {
+	anOriginEachCase,
+	at,
+	checkout,
+	commit,
+	file,
+	gateRan,
+	host,
+	imported,
+	KEY,
+	landing,
+	mainMovesTo,
+	merged,
+	origin,
+	repository,
+	root,
+	STATUS,
+	short,
+	YES,
+	YES_FILE,
+	yesSaid,
+} from "../../support/gate-yes-origin.ts";
 import {
 	type MergeEndings,
-	mergeAsked,
 	mergingBackend,
 	panelChange,
 	reviewIs,
 } from "../../support/merging-backend.ts";
-
-const KEY = "delta:quay/world";
-
-/** The status the repository says its gate's yes is written as. */
-const STATUS = "gate-tool/ready";
-
-/** Where a repository says that status, from its checkout's top. */
-const YES_FILE = ".pi/merge-gate-yes.json";
-
-/** What the repository says of its gate's yes, unless a case says otherwise. */
-const YES = { status: STATUS, minutes: 2 };
 
 /** What a host says of a merge whose head lacks the status. */
 const STATUS_WANTED = `merging pull request 438 failed: gh: Repository rule violations found\n\nRequired status check "${STATUS}" is expected.\n\n (HTTP 405)`;
 
 /** What a host holds of the topic's statuses, or that it reads none. */
 type Held = CommitStatus[] | Error | undefined;
-
-/** One file of a commit, as fast-import reads it. */
-function file(path: string, content: string): string {
-	return `M 100644 inline ${path}\ndata ${Buffer.byteLength(content)}\n${content}\n`;
-}
-
-/** One commit on `branch`, from `from` where it has a parent, holding `files`. */
-function commit(
-	branch: string,
-	from: string | undefined,
-	files: string,
-): string {
-	return [
-		`commit refs/heads/${branch}`,
-		"committer Test <test@example.com> 1700000000 +0000",
-		`data ${branch.length}`,
-		branch,
-		...(from === undefined ? [] : [`from refs/heads/${from}`]),
-		files,
-	].join("\n");
-}
-
-/** Write `stream` into the bare repository at `origin`, signing nothing. */
-function imported(origin: string, stream: string): void {
-	execFileSync("git", ["--git-dir", origin, "fast-import", "--quiet"], {
-		input: stream,
-	});
-}
-
-let root: string;
-let origin: string;
-let checkout: string;
-
-/** The commit `name` is at on origin, in full. */
-function at(name: string): string {
-	return execFileSync(
-		"git",
-		["--git-dir", origin, "rev-parse", `refs/heads/${name}`],
-		{ encoding: "utf8" },
-	).trim();
-}
-
-/** Move origin's main to where `branch` is, as a merge landing does. */
-function mainMovesTo(branch: string): void {
-	execFileSync("git", [
-		"--git-dir",
-		origin,
-		"update-ref",
-		"refs/heads/main",
-		`refs/heads/${branch}`,
-	]);
-}
-
-/**
- * What a gate runs to have `branch` land on origin's main while it
- * reads, as another merge does; the checkout fetches it, as a gate
- * that weighs the head against main does, unless `fetched` is false.
- */
-function landing(branch: string, fetched = true): string {
-	const lands = `git --git-dir ${JSON.stringify(origin)} update-ref refs/heads/main refs/heads/${branch}`;
-	return fetched
-		? `${lands} && git -C ${JSON.stringify(checkout)} fetch -q origin main`
-		: lands;
-}
 
 /**
  * Origin holds a `late` on main that adds another file, and that the
@@ -149,103 +97,6 @@ const fetchedTo = () => join(checkout, ".git", "FETCH_HEAD");
 /** The checkout can fetch nothing from here on. */
 const fetchesFail = () => execFileSync("mkdir", [fetchedTo()]);
 
-/** Each head the gate was run with, in order. */
-function gateRan(): string[] {
-	return readFileSync(join(root, "ran"), "utf8").split("\n").filter(Boolean);
-}
-
-/**
- * A repository at origin whose main names a gate that keeps each head
- * it is run with and exits `exit`, and says of its yes what `yes`
- * holds (nothing where that is null); a `topic` that adds topic.txt
- * to main, a `quiet` that adds another file to it, a `clash` that
- * adds topic.txt too and an `apart` that holds no commit of main's;
- * and a checkout cloned from it. The gate runs `during` as it reads.
- */
-function repository({
-	yes = YES,
-	exit = 0,
-	during = "",
-}: {
-	yes?: unknown;
-	exit?: number;
-	during?: string;
-} = {}): void {
-	writeFileSync(
-		join(root, "gate.sh"),
-		`echo "$1" >> ${JSON.stringify(join(root, "ran"))}\n${during}\necho "the gate's own word" >&2\nexit ${exit}\n`,
-	);
-	const gate = { command: `sh ${join(root, "gate.sh")}`, minutes: 1 };
-	execFileSync("git", [
-		"init",
-		"-q",
-		"--bare",
-		"--initial-branch=main",
-		origin,
-	]);
-	imported(
-		origin,
-		[
-			commit(
-				"main",
-				undefined,
-				file(".pi/merge-gate.json", JSON.stringify(gate)) +
-					(yes === null ? "" : file(YES_FILE, JSON.stringify(yes))) +
-					file("shared.txt", "shared\n"),
-			),
-			commit("topic", "main", file("topic.txt", "the change's\n")),
-			commit("quiet", "main", file("other.txt", "another's\n")),
-			commit("clash", "main", file("topic.txt", "another's\n")),
-			commit("apart", undefined, file("other.txt", "from nowhere\n")),
-			"",
-		].join("\n"),
-	);
-	execFileSync("git", ["clone", "-q", origin, checkout]);
-}
-
-/** A yes on the topic as its gate writes one, said with main where `main` is. */
-function yesSaid(
-	main = "main",
-	part: Partial<CommitStatus> = {},
-): CommitStatus {
-	return {
-		context: STATUS,
-		state: "success",
-		description: `ready said yes to ${at("topic").slice(0, 12)}, with main at ${at(main).slice(0, 12)}`,
-		at: new Date(Date.now() - 20_000).toISOString(),
-		...part,
-	};
-}
-
-/**
- * A host of quay/world whose change 438 stands at the topic, and that
- * holds `held` as the topic's statuses, newest first, and none on any
- * other commit; `asked` keeps each commit its statuses were asked for.
- * `held` left out, it is a host that reads no commit's statuses. Its
- * merges end as `endings` says, and `change` is the change it reads,
- * for a case to move.
- */
-function host(held?: CommitStatus[] | Error, endings: MergeEndings = "merged") {
-	const asked: string[] = [];
-	const change = { ...panelChange(at("topic")), base: "main" };
-	const { provider, merges } = mergingBackend(
-		change,
-		endings,
-		held === undefined
-			? undefined
-			: async (commit) => {
-					asked.push(commit);
-					if (held instanceof Error) throw held;
-					return commit === at("topic") ? held : [];
-				},
-	);
-	registerReviewProvider(provider);
-	return { merges, asked, change };
-}
-
-/** Merge 438 from the checkout: what was said, and the details beside it. */
-const merged = () => mergeAsked(checkout);
-
 /** What a gate runs as it reads: each of `steps` at its own read, in order, and nothing after. */
 function inTurn(...steps: string[]): string {
 	const ran = JSON.stringify(join(root, "ran"));
@@ -256,14 +107,11 @@ function inTurn(...steps: string[]): string {
 	].join("\n");
 }
 
-/** The first twelve characters of where `name` is on origin. */
-const short = (name: string) => at(name).slice(0, 12);
-
 /** That the gate ran with the topic and the merge went on its pass, as before. */
 function ranAsBefore(merges: unknown[], text: string): void {
 	expect(gateRan(), "the gate ran with the head").toEqual([at("topic")]);
 	expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
-	expect(text).toMatch(/^✔ quay\/world#438 merged at deadbeefcafe\./u);
+	expect(text).toMatch(/^✔ quay\/wharf#438 merged at deadbeefcafe\./u);
 	expect(text, "no yes is said to have stood").not.toContain(
 		"was not run again here",
 	);
@@ -272,23 +120,7 @@ function ranAsBefore(merges: unknown[], text: string): void {
 	);
 }
 
-beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "gate-yes-"));
-	// What the gate keeps each head it is run with in, empty until it runs.
-	writeFileSync(join(root, "ran"), "");
-	// The origin's folder ends as the repository is named, so the
-	// checkout reads as one of quay/world; git makes the folder above it.
-	origin = join(root, ...KEY.slice("delta:".length).split("/"));
-	checkout = join(root, "checkout");
-});
-afterEach(() => {
-	vi.unstubAllEnvs();
-	clearReviewProviders();
-	clearTargetBindings();
-	rmSync(packageConfigPath(), { force: true });
-	restoreSessionModes({});
-	rmSync(root, { recursive: true, force: true });
-});
+anOriginEachCase();
 
 describe("a merge whose gate's yes already stands on the head at its host", () => {
 	it("goes to the merge without running the gate, and says the yes it went on", async () => {
@@ -362,7 +194,7 @@ describe("a merge whose gate's yes already stands on the head at its host", () =
 		const { text } = await merged();
 
 		expect(text).toContain(
-			`quay/world#438 was not merged: its host wants the status "${STATUS}" on ${at("topic").slice(0, 12)}, though a yes of its merge gate was read as standing there before the merge was asked, so the gate was not run here. Where a no has since been written over that yes, merge again and the gate runs here; where it is another check still running, wait for it.`,
+			`quay/wharf#438 was not merged: its host wants the status "${STATUS}" on ${at("topic").slice(0, 12)}, though a yes of its merge gate was read as standing there before the merge was asked, so the gate was not run here. Where a no has since been written over that yes, merge again and the gate runs here; where it is another check still running, wait for it.`,
 		);
 		expect(text, "the host's own words are kept").toContain(
 			`Required status check "${STATUS}" is expected.`,
@@ -609,6 +441,144 @@ describe("a gate that refuses a head whose yes was looked for and not taken", ()
 	});
 });
 
+describe("a merge of a change that moves a path its repository weighs against the whole tree", () => {
+	/** What the repository says of its yes, naming `paths` as weighed against the whole tree. */
+	const naming = (...paths: string[]) => ({ ...YES, wholeTree: paths });
+
+	/** Why the topic, which moves `path`, keeps no yes once main has moved to `quiet`. */
+	const weighed = (path: string, saidWith: string, was: string) =>
+		`the change moves ${path}, which ${YES_FILE} names as weighed against the whole tree, and main has moved other.txt since ${saidWith}, the main ${was}`;
+
+	it("runs the gate where main has moved elsewhere since a yes a minute old, and says why as it merges", async () => {
+		repository({ yes: naming("topic.txt") });
+		const { merges } = host([
+			yesSaid("main", { at: new Date(Date.now() - 60_000).toISOString() }),
+		]);
+		const saidWith = short("main");
+		mainMovesTo("quiet");
+
+		const { text, details } = await merged();
+
+		expect(gateRan(), "the gate ran with the head").toEqual([at("topic")]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			`merged at deadbeefcafe. The gate's yes was not taken from the host (${weighed("topic.txt", saidWith, "the yes was said with")}), so the gate ran here.`,
+		);
+		expect(details, "the gate ran").not.toHaveProperty("mergeGate");
+	});
+
+	it("merges nothing where the gate then refuses, and opens its refusal with why it ran", async () => {
+		repository({ yes: naming("topic.txt"), exit: 1 });
+		const { merges } = host([yesSaid("main")]);
+		const saidWith = short("main");
+		mainMovesTo("quiet");
+
+		const { text } = await merged();
+
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text.split("\n")[0]).toBe(
+			`⊘ The gate's yes was not taken from the host (${weighed("topic.txt", saidWith, "the yes was said with")}), so the gate ran here.`,
+		);
+	});
+
+	it("reads a named folder as all that is under it", async () => {
+		repository({ yes: naming("counts/"), moves: "counts/held.txt", exit: 1 });
+		host([yesSaid("main")]);
+		const saidWith = short("main");
+		mainMovesTo("quiet");
+
+		const { text } = await merged();
+
+		expect(gateRan(), "the gate ran with the head").toEqual([at("topic")]);
+		expect(text.split("\n")[0]).toContain(
+			`(${weighed("counts/held.txt", saidWith, "the yes was said with")})`,
+		);
+	});
+
+	it("goes on a yes said with the very main that origin's main still stands at", async () => {
+		repository({ yes: naming("topic.txt") });
+		const { merges } = host([yesSaid()]);
+
+		const { text, details } = await merged();
+
+		expect(gateRan(), "the gate was not run").toEqual([]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(` Origin's main still stands at ${short("main")}.`);
+		expect(details).toMatchObject({ merged: true, mergeGate: "standing" });
+	});
+
+	it("goes on the yes of a change that moves no named path, as where none is named", async () => {
+		// One begins as the change's path does and is no folder over it.
+		repository({ yes: naming("shared.txt", "topic", "counts") });
+		const { merges } = host([yesSaid("main")]);
+		const saidWith = short("main");
+		mainMovesTo("quiet");
+
+		const { text } = await merged();
+
+		expect(gateRan(), "the gate was not run").toEqual([]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			` Origin's main, now at ${short("quiet")}, holds ${saidWith} and has moved no path since that the change moves.`,
+		);
+	});
+
+	it("reads the gate again where main moved at all while the gate read the head", async () => {
+		repository({
+			yes: naming("topic.txt"),
+			during: inTurn(landing("quiet")),
+		});
+		const was = short("main");
+		const { merges } = host([]);
+
+		const { text } = await merged();
+
+		expect(gateRan(), "the gate read the head twice").toEqual([
+			at("topic"),
+			at("topic"),
+		]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			`merged at deadbeefcafe. main moved on origin from ${was} to ${short("quiet")} while the merge gate read ${short("topic")}: ${weighed("topic.txt", was, "the gate read")}. So the gate read ${short("topic")} again with origin's main at ${short("quiet")}, and passed it.`,
+		);
+	});
+
+	it("lets the gate's read stand through such a move for a change that moves no named path", async () => {
+		repository({ yes: naming("shared.txt"), during: landing("quiet") });
+		const { merges } = host([]);
+
+		const { text } = await merged();
+
+		expect(gateRan(), "the gate read the head once").toEqual([at("topic")]);
+		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
+		expect(text).toContain(
+			", and moved no path the change moves, so the gate's read stands.",
+		);
+	});
+
+	it.each([
+		["is no list", "topic.txt"],
+		["holds what is no path", ["topic.txt", 7]],
+		["names nothing", [""]],
+		["names a path from the machine's top", ["/topic.txt"]],
+		["names a path that climbs out of the repository", ["../topic.txt"]],
+	])(
+		"takes no yes, as from any file it can't read as one, where wholeTree %s",
+		async (_what, wholeTree) => {
+			repository({ yes: { ...YES, wholeTree }, exit: 1 });
+			const { asked } = host([yesSaid()]);
+
+			const { text } = await merged();
+
+			expect(gateRan(), "the gate ran with the head").toEqual([at("topic")]);
+			expect(asked, "no status was asked for").toEqual([]);
+			expect(text.split("\n")[0]).toBe(
+				`⊘ The gate's yes was not taken from the host (${YES_FILE} on origin/main should be { "status": ..., "minutes": ... } and may hold "wholeTree" beside them, with status the name of the commit status the gate's yes is written as, minutes a whole number from 1 to 60 and wholeTree a list of paths from the repository's top, each a file or a folder with all under it), so the gate ran here.`,
+			);
+		},
+	);
+});
+
 describe("a merge whose checkout can't fetch where origin's main stands now", () => {
 	it("merges nothing and runs no gate, since the gate is believed only as origin has it now", async () => {
 		repository();
@@ -836,7 +806,7 @@ describe("a merge its host refuses because the base moved as it merged", () => {
 		]);
 		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
 		expect(text).toContain(
-			"✔ quay/world#438 merged at deadbeefcafe. Its host refused the merge once because main moved as it merged, so the head was held to its merge gate again and the merge asked again.",
+			"✔ quay/wharf#438 merged at deadbeefcafe. Its host refused the merge once because main moved as it merged, so the head was held to its merge gate again and the merge asked again.",
 		);
 		expect(details).toMatchObject({ merged: true, askedAgain: 1 });
 	});
@@ -893,7 +863,7 @@ describe("a merge its host refuses because the base moved as it merged", () => {
 		expect(merges, "nothing merged").toEqual([]);
 		expect(text).toBe(
 			[
-				"⊘ The host of quay/world#438 refused the merge because main moved as it merged, and the merge was not asked again:",
+				"⊘ The host of quay/wharf#438 refused the merge because main moved as it merged, and the merge was not asked again:",
 				`The merge gate \`sh ${join(root, "gate.sh")}\` refused ${short("topic")} (exit 1), so it was not merged.`,
 				"rebase onto main",
 			].join("\n"),
@@ -917,7 +887,7 @@ describe("a merge its host refuses because the base moved as it merged", () => {
 		expect(merges, "nothing merged").toEqual([]);
 		expect(gateRan(), "the gate read no other head").toEqual([at("topic")]);
 		expect(text).toContain(
-			`⊘ The host of quay/world#438 refused the merge because main moved as it merged, and the merge was not asked again:\nquay/world#438 moved to ${pushed.slice(0, 12)} before its merge gate ran, not ${head}. Not merged;`,
+			`⊘ The host of quay/wharf#438 refused the merge because main moved as it merged, and the merge was not asked again:\nquay/wharf#438 moved to ${pushed.slice(0, 12)} before its merge gate ran, not ${head}. Not merged;`,
 		);
 	});
 

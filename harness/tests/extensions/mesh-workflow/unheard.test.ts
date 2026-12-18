@@ -333,7 +333,7 @@ describe("why a send leaves out an address no presence holds", () => {
 		});
 
 		expect(await unheardText(at, ["@ZQ7K2M"], [])).toContain(
-			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or osprey is stopped or out of reach.",
+			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why: its cell ended, or osprey is stopped or out of reach.",
 		);
 	});
 });
