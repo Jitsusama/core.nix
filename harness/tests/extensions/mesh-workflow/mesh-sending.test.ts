@@ -122,9 +122,10 @@ describe("sending", () => {
 		);
 
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
-		const [id] = transport.ids();
-		const short = id?.slice(id.lastIndexOf("-") + 1);
-		expect(answer).toContain(`[${short}] fyi from 7M6JKG to @P9R1KI.`);
+		const [id = ""] = transport.ids();
+		expect(answer).toContain(
+			`[${shortId({ id })}] fyi from 7M6JKG to @P9R1KI.`,
+		);
 		expect(answer).not.toContain("the long text the sender already holds");
 	});
 

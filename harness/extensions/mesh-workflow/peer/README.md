@@ -46,6 +46,9 @@ add a level every import then names.
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
+- `elsewhere.ts`: what a landing is to the other peers here: a
+  file its name gives to nobody here, passed by unread, and the
+  parked peer a message carried in wakes.
 - `vouched.ts`: what the machine's node vouches for of the messages
   heard, settled before any is routed: a receptor's signal, the
   node's own question, and a line that a session elsewhere holds
