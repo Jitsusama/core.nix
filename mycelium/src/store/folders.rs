@@ -4106,6 +4106,8 @@ mod tests {
 
     use super::*;
 
+    #[cfg(target_os = "linux")]
+    mod copied;
     mod moved;
 
     /// How long a test waits for the system to tell of a change.
