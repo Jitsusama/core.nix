@@ -89,3 +89,60 @@ async fn an_act_held_to_the_persons_line_is_refused_once_they_went_away_after_th
         "and the record of runs keeps nothing of it, so nothing runs at their return"
     );
 }
+
+// The away word stands for the whole machine, and the person may
+// write to one session while it still says away: their harness ends
+// away in that session alone. A line the node saw after the word
+// was laid is newer proof than the word, so the session it was
+// written to is let, as a desk they are typing at is no empty desk.
+#[tokio::test]
+async fn a_line_the_person_writes_after_they_went_away_lets_its_session_ask() {
+    let (_kept, skiff) = skiff_told_a_mark();
+    let an_hour_ago = SystemTime::now() - Duration::from_secs(3600);
+    marks(&skiff, "away\n", an_hour_ago);
+    person_writes_to(&skiff, ASKER).await;
+    runs_for(
+        &skiff,
+        act_from(WORKER, "skiff"),
+        "the act run for a session the person wrote to after the away word",
+    )
+    .await;
+}
+
+// The mark only narrows: nothing it says, and nothing it fails to
+// say, lets more than the row's seconds do or refuses a session
+// the person wrote to while they are not said away. A harness from
+// before the file writes none, and a file a moment from its word
+// reads empty, so a node that refused for those would switch every
+// such act off with nothing its asker could do.
+#[tokio::test]
+async fn a_mark_that_says_here_or_no_word_leaves_an_act_held_by_its_seconds_alone() {
+    let (_kept, skiff) = skiff_told_a_mark();
+    person_writes_to(&skiff, ASKER).await;
+    let asked = || act_from(WORKER, "skiff");
+    runs_for(&skiff, asked(), "the act run where the file isn't there").await;
+    for word in ["here\n", "", "out to lunch", "away from the desk"] {
+        marks(&skiff, word, SystemTime::now());
+        let of = format!("the act run where the file holds «{word}»");
+        runs_for(&skiff, asked(), &of).await;
+    }
+    let file = skiff.here_mark.clone().expect("skiff is told a file");
+    fs::remove_file(&file).expect("the file goes");
+    fs::create_dir(&file).expect("a folder is laid in its place");
+    runs_for(&skiff, asked(), "the act run where a folder lies there").await;
+}
+
+// The person asking at the machine itself is no session and is held
+// to no line, so no mark holds them either: they are at it as they
+// ask, whatever a file says.
+#[tokio::test]
+async fn the_person_asking_at_their_own_machine_is_held_to_no_mark() {
+    let (_kept, skiff) = skiff_told_a_mark();
+    marks(&skiff, "away\n", SystemTime::now());
+    runs_for(
+        &skiff,
+        act_as_a_run(ACT, "skiff"),
+        "the act run for the person, whom the file says is away",
+    )
+    .await;
+}
