@@ -203,12 +203,10 @@ fn a_hold_ended_by_its_id_after_its_holder_was_killed_leaves_no_mark() {
         "a holder killed leaves its record and the mark laid on it"
     );
 
-    let ended = mycelium_in(home.path())
-        .args(["holds", "parked1", "end"])
-        .output()
-        .expect("the hold is ended by its id");
+    // Ended as its node ends it: a holder that answers no more has
+    // what it left taken away, and that is said as an error.
+    let told = mycelium::hold::end::end(&held, "parked1", Duration::from_secs(1));
 
-    let told = String::from_utf8_lossy(&ended.stderr);
     assert!(
         !record.exists(),
         "wanted: the record its holder left taken away; the end said {told:?}"
