@@ -96,7 +96,7 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
         side: vec![words.places.unread()],
         log: Kept::waits(cause.clone()),
         trees: Kept::waits(cause.clone()),
-        traffic: cell_traffic::Worded::waits(cause.clone()),
+        traffic: cell_traffic::Worded::Waits(cause.clone()),
         cause: Some(cause),
         ..Worded::default()
     };
@@ -341,22 +341,7 @@ mod tests {
     /// `record` set on it, and its reading dropped from the node's
     /// answers from the one at `from` on.
     fn but(record: &Value, from: usize) -> Inputs {
-        contract::inputs_but(|realm| {
-            for (key, value) in record.as_object().into_iter().flatten() {
-                realm["session"]["s-tide01"][key] = value.clone();
-            }
-            for answer in realm["uses"]
-                .as_array_mut()
-                .into_iter()
-                .flatten()
-                .skip(from)
-            {
-                answer
-                    .as_object_mut()
-                    .expect("an answer")
-                    .remove("s-tide01");
-            }
-        })
+        contract::inputs_unlisted("s-tide01", record, from)
     }
 
     /// The contract's realm with TIDE01 held on this machine, and each

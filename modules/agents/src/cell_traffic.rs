@@ -16,8 +16,12 @@
 //! stands only where a figure exists that can't be said: counts in a
 //! shape that isn't read, a writer that stopped, a node from before
 //! the figure. Words stand where none exists: a machine whose firewall
-//! counts nothing, a session that had carried nothing yet. A count
-//! that is nought in what the node says is a true nought, and is said.
+//! counts nothing, a session its firewall holds no count of. That is
+//! one that had carried nothing yet and, as much, one whose counts a
+//! firewall reload took away until its next packet, which the node's
+//! one word doesn't tell apart: so the words say that nothing is
+//! counted, never that nothing was carried. A count that is nought in
+//! what the node says is a true nought, and is said.
 
 use serde_json::{Value, json};
 
@@ -70,7 +74,8 @@ pub enum Unsaid {
     Unread,
     /// Its machine stopped writing its counts.
     Stale,
-    /// It had sent and received nothing when the counts were written.
+    /// The counts its machine last wrote hold none of it: it had
+    /// carried nothing, or nothing since they were made afresh.
     Unseen,
 }
 
@@ -134,39 +139,35 @@ impl Unsaid {
 }
 
 /// What a cell's Traffic row says, in words.
-#[derive(Debug, Default, Clone, PartialEq)]
-pub struct Worded {
-    /// What its side says: what it sent then what it received, or words
-    /// that say there is no figure; nothing where a figure exists and
-    /// isn't said, which waits on what `why` says.
-    pub side: Vec<String>,
-    /// When its counts began, said after them.
-    pub since: Option<i64>,
-    /// Why it says no figure, where it says none.
-    pub why: Option<String>,
-    /// What its drawer says of the counts, where it says them.
-    pub facts: Vec<Value>,
+#[derive(Debug, Clone, PartialEq)]
+pub enum Worded {
+    /// Its counts: what its side says, sent then received, when they
+    /// began, said after them, and what its drawer says of them.
+    Counted {
+        side: Vec<String>,
+        since: i64,
+        facts: Vec<Value>,
+    },
+    /// No figure exists: the words that say so, then why.
+    Words(String, String),
+    /// A figure exists and isn't said, which waits on what this says.
+    Waits(String),
+}
+
+/// What stands until a cell's traffic is worded: a wait with no cause,
+/// which no page may say (`contract::marks_caused`).
+impl Default for Worded {
+    fn default() -> Self {
+        Self::Waits(String::new())
+    }
 }
 
 impl Worded {
-    /// A figure that exists and isn't said, which waits on `why`.
-    #[must_use]
-    pub fn waits(why: String) -> Self {
-        Self {
-            why: Some(why),
-            ..Self::default()
-        }
-    }
-
     /// No figure, said in the word `said` of `agents:footprint`, for
     /// the cause its word `why` says.
     fn words(words: &Words, said: &str, why: &str) -> Self {
         let word = |key: &str| words.footprint.word(key).to_owned();
-        Self {
-            side: vec![word(said)],
-            why: Some(word(why)),
-            ..Self::default()
-        }
+        Self::Words(word(said), word(why))
     }
 
     /// Of a cell nothing counts apart: one a pi host runs, one no hold
@@ -185,13 +186,15 @@ impl Worded {
     /// What a reading's `traffic` says, in words.
     #[must_use]
     pub fn of(words: &Words, traffic: &Traffic) -> Self {
-        let waits = |why: &str| Self::waits(words.footprint.word(why).to_owned());
+        let waits = |why: &str| Self::Waits(words.footprint.word(why).to_owned());
         match traffic {
             Traffic::Counted(counted) => Self::counted(words, counted),
             Traffic::Unsaid(Unsaid::Uncounted) => {
                 Self::words(words, "notCounted", "trafficCellUncounted")
             }
-            Traffic::Unsaid(Unsaid::Unseen) => Self::words(words, "noneYet", "trafficCellUnseen"),
+            Traffic::Unsaid(Unsaid::Unseen) => {
+                Self::words(words, "noneCounted", "trafficCellUnseen")
+            }
             Traffic::Unsaid(Unsaid::Unread) => waits("trafficCellUnread"),
             Traffic::Unsaid(Unsaid::Stale) => waits("trafficCellStale"),
             Traffic::Older => waits("figureOlder"),
@@ -201,7 +204,8 @@ impl Worded {
 
     /// Counts in words: the two that crossed the machine's edge on the
     /// row, and each of them, what stayed, since when and a day at the
-    /// rate so far in its drawer.
+    /// rate so far in its drawer. What stayed is said with what it
+    /// mostly is only where something did: nought is mostly nothing.
     fn counted(words: &Words, counted: &Counted) -> Self {
         let (spoken, footprint) = (&words.places, &words.footprint);
         let size = |key: &str, bytes: u64| footprint.fill(key, &[("size", &spoken.bytes(bytes))]);
@@ -215,16 +219,19 @@ impl Worded {
         let a_day = counted
             .a_day()
             .map(|(sent, received)| fact("traffic-a-day", Spoken::dotted(&edge(sent, received))));
+        let here = match counted.here {
+            0 => spoken.bytes(0),
+            here => size("trafficHere", here),
+        };
         let facts = [
             fact("traffic-sent", spoken.bytes(counted.sent)),
             fact("traffic-received", spoken.bytes(counted.received)),
-            fact("traffic-here", size("trafficHere", counted.here)),
+            fact("traffic-here", here),
             since,
         ];
-        Self {
+        Self::Counted {
             side: edge(counted.sent, counted.received),
-            since: Some(counted.since),
-            why: None,
+            since: counted.since,
             facts: facts.into_iter().chain(a_day).collect(),
         }
     }

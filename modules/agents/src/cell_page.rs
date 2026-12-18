@@ -1078,19 +1078,14 @@ impl<'a> Page<'_, 'a> {
     /// counts, which stand without the moment they began.
     fn traffic(&self, parent: &str, worded: cell_traffic::Worded) -> Value {
         const ID: &str = "footprint:traffic";
-        let cell_traffic::Worded {
-            mut side,
-            since,
-            why,
-            facts,
-        } = worded;
-        let Some(since) = since else {
-            let why = why.unwrap_or_default();
-            let says = match side.pop() {
-                Some(said) => Says::Noted(said, why),
-                None => Says::Waits(why),
-            };
-            return self.figure(Some(parent), ID, ID, says);
+        let (side, since, facts) = match worded {
+            cell_traffic::Worded::Counted { side, since, facts } => (side, since, facts),
+            cell_traffic::Worded::Words(said, why) => {
+                return self.figure(Some(parent), ID, ID, Says::Noted(said, why));
+            }
+            cell_traffic::Worded::Waits(why) => {
+                return self.figure(Some(parent), ID, ID, Says::Waits(why));
+            }
         };
         let words = self.words();
         let mut row = self.figure(Some(parent), ID, ID, Says::Each(side));

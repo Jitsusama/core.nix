@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::{Counted, Traffic, Unsaid};
 use crate::contract;
 use crate::inputs::Inputs;
-use crate::uses::{Listed, Used};
+use crate::uses::Used;
 
 const PAGE: &str = "cell/TIDE01";
 const ROW: &str = "row:cell/TIDE01:footprint:traffic";
@@ -100,15 +100,41 @@ fn a_reading_with_no_count_says_why_in_the_nodes_word_or_is_older() {
 
 #[test]
 fn traffic_in_a_shape_not_read_here_costs_that_figure_alone() {
+    let whole = json!({
+        "since": "2026-12-14T09:12:00Z", "received": 1, "sent": 2,
+        "received_here": 3, "sent_here": 4,
+    });
+    assert!(
+        matches!(
+            Traffic::of(&reading(&json!({ "traffic": whole })), NOON),
+            Traffic::Counted(_)
+        ),
+        "the five keys whole are counts, so each case below fails for its one fault"
+    );
+    // Each key missing alone, then each in a shape that is not its own:
+    // none may be read as nought, or as the hold's own since.
+    let less = |key: &str| {
+        let mut traffic = whole.clone();
+        traffic.as_object_mut().expect("counts").remove(key);
+        json!({ "traffic": traffic })
+    };
+    let with = |key: &str, said: Value| {
+        let mut traffic = whole.clone();
+        traffic[key] = said;
+        json!({ "traffic": traffic })
+    };
     let misshapen = [
-        json!({"traffic": {"since": "2026-12-14T09:12:00Z", "received": 1, "sent": 2}}),
-        json!({"traffic": {
-            "since": 1_797_239_520, "received": 1, "sent": 2, "received_here": 3, "sent_here": 4,
-        }}),
-        json!({"traffic": {
-            "since": "2026-12-14T09:12:00Z", "received": -1, "sent": 2,
-            "received_here": 3, "sent_here": 4,
-        }}),
+        less("since"),
+        less("sent"),
+        less("received"),
+        less("sent_here"),
+        less("received_here"),
+        with("since", json!(1_797_239_520)),
+        with("since", json!("this morning")),
+        with("sent", json!("2")),
+        with("received", json!(-1)),
+        with("sent_here", json!(4.5)),
+        with("received_here", Value::Null),
         json!({"traffic": "much"}),
         json!({"traffic_unsaid": "throttled"}),
         json!({"traffic_unsaid": 4}),
@@ -137,30 +163,6 @@ fn a_count_beside_a_cause_is_the_count() {
             })
         ),
         "a node that says a count says it, whatever it says beside it: {both}"
-    );
-}
-
-#[test]
-fn an_answer_brought_from_another_machine_carries_its_traffic() {
-    let asked = ["s-3".to_owned()];
-    let said = reading(&counts("2026-12-14T09:12:00Z", 5, 7));
-    let reply = json!({"Ok": {"Uses": {"s-3": said}}});
-    let answer = crate::uses_far::answer("heron", &asked, Some(&reply), Instant::now());
-    let said = answer.said.expect("the node answered");
-    let Some(Listed::Used(used)) = said.get("s-3") else {
-        panic!("a reading of the session asked of: {said:?}");
-    };
-    assert!(
-        matches!(
-            used.traffic,
-            Traffic::Counted(Counted {
-                sent: 5,
-                received: 7,
-                ..
-            })
-        ),
-        "a far cell's traffic rides with what it uses: {:?}",
-        used.traffic
     );
 }
 
@@ -283,7 +285,8 @@ fn a_day_at_this_rate_is_said_only_once_an_hour_is_counted() {
         Some(&(rate.clone(), json!("24.0 GB out \u{b7} 12.0 GB in"))),
         "an hour's counts are a day's at twenty-four times"
     );
-    let ahead = says(&counts("2026-12-14T12:00:30Z", 1, 2));
+    // Over an hour ahead, so a span read by its size alone would say one.
+    let ahead = says(&counts("2026-12-14T13:00:30Z", 1, 2));
     assert!(
         !named(&ahead).contains(&rate),
         "counts begun after their reading say no rate: {:?}",
@@ -305,9 +308,15 @@ fn a_count_of_nought_is_said_as_nought() {
     );
     assert_eq!(copied, json!("0 B out \u{b7} 0 B in"));
     assert_eq!(
-        (&drawer[0].1, &drawer[1].1),
-        (&json!("0 B"), &json!("0 B")),
-        "in its drawer too: {drawer:?}"
+        drawer,
+        facts(&[
+            ("Left Its Machine", "0 B"),
+            ("Came From Outside", "0 B"),
+            ("Stayed On Its Machine", "0 B"),
+            ("Counted Since", "{time}"),
+            ("A Day At This Rate", "0 B out \u{b7} 0 B in"),
+        ]),
+        "in its drawer too, each fact still there, and nought stayed is mostly nothing"
     );
 }
 
@@ -322,8 +331,8 @@ fn no_count_says_words_where_none_exists_and_the_mark_where_one_cant_be_said() {
         ),
         (
             json!({"traffic_unsaid": "unseen"}),
-            "none yet",
-            "it had sent and received nothing when its machine last wrote its counts",
+            "none counted",
+            "its machine's firewall had counted nothing of it when it last wrote its counts",
         ),
         (
             json!({"traffic_unsaid": "unread"}),
@@ -369,15 +378,32 @@ fn no_count_says_words_where_none_exists_and_the_mark_where_one_cant_be_said() {
 /// The contract's realm with `record` set on TIDE01's session and none
 /// of the node's answers naming it.
 fn unnamed(record: &Value) -> Inputs {
-    contract::inputs_but(|realm| {
-        for (key, value) in record.as_object().into_iter().flatten() {
-            realm["session"]["s-tide01"][key] = value.clone();
-        }
-        for answer in realm["uses"].as_array_mut().into_iter().flatten() {
-            let answer = answer.as_object_mut().expect("an answer");
-            answer.remove("s-tide01");
-        }
-    })
+    contract::inputs_unlisted("s-tide01", record, 0)
+}
+
+#[test]
+fn a_cell_on_another_machine_says_the_traffic_its_node_answered() {
+    let machine = contract::realm()["session"]["s-tide01"]["machine"].clone();
+    let machine = machine.as_str().expect("TIDE01's machine").to_owned();
+    let mut far = unnamed(&json!({"held": "h-tide01"}));
+    let asked = ["s-tide01".to_owned()];
+    let shown = [(machine.clone(), asked.to_vec())].into();
+    let uses = &mut far.measured.uses;
+    uses.asked(&shown, Instant::now(), crate::holds::PACE);
+    let said = reading(&counts("2026-12-14T09:12:00Z", 5, 7));
+    let reply = json!({"Ok": {"Uses": {"s-tide01": said}}});
+    uses.hear(crate::uses_far::answer(
+        &machine,
+        &asked,
+        Some(&reply),
+        Instant::now(),
+    ));
+    let (side, ..) = row(&far);
+    assert_eq!(
+        side[..2],
+        [json!("5 B out"), json!("7 B in")],
+        "a far cell's traffic rides with the answer brought from its node"
+    );
 }
 
 #[test]

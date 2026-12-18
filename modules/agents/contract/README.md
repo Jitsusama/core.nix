@@ -1340,50 +1340,6 @@ places say it, through one function, so none says other than another:
   has no drawer and no Peek.
 - Its row in `lens/heaviest` says the part's side, after how long it has
   stood and ahead of what it spent.
-
-**A cell's traffic.** The kernel counts nothing of a hold's network, so
-a cell's Traffic is what its machine's firewall counted of its session,
-as its node says it beside the rest (`uses.traffic`: `since`, `sent`,
-`received`, `sent_here`, `received_here`, whole bytes that run from a
-`since` of their own, the session's first packet the firewall counted).
-It is read with what the cell uses, and for a cell on another machine
-rides with the answer brought from its node. The page alone says it: no
-list is ordered by it and no page sums it.
-
-- With counts, the row says what crossed its machine's edge, sent then
-  received, and since when: `[{"said": "1.20 GB out"}, {"said": "340 MB
-  in"}, {"said": "since {time}", "as": "moment", "at": ms}]`. Return
-  copies the two counts as one line, and Peek opens its drawer: Left Its
-  Machine (`sent`), Came From Outside (`received`), Stayed On Its
-  Machine (`sent_here` and `received_here` as one figure, "2.10 GB ·
-  mostly its model calls, through its machine's relay"), Counted Since
-  (the `since`, a moment) and, once an hour is counted between `since`
-  and the reading's `at`, A Day At This Rate ("10.3 GB out · 2.91 GB
-  in", the two counts over that time, as a day's). A count the node
-  says is 0 is said, "0 B out".
-- Without, the node says why in one word (`uses.traffic_unsaid`) and
-  the row says words where no figure exists and "…" where one exists
-  that can't be said, with why in its drawer under its own name:
-
-  | The node says     | Row           | Its drawer                                                               |
-  | ----------------- | ------------- | ------------------------------------------------------------------------ |
-  | `uncounted`       | "not counted" | its machine's firewall counts no traffic                                 |
-  | `unseen`          | "none yet"    | it had sent and received nothing when its machine last wrote its counts  |
-  | `unread`          | "…"           | its machine's counts are in a shape this can't read                      |
-  | `stale`           | "…"           | its machine stopped writing its counts                                   |
-  | neither key       | "…"           | its machine's node is older than this figure                             |
-  | a shape not known | "…"           | its machine's node says it in a shape that isn't read here               |
-
-  A shape not known is a `traffic` that isn't those five, a `since`
-  that is no time in text, or a word that is none of the four: it costs
-  the reading that figure alone. A `traffic` beside a `traffic_unsaid`
-  is the count.
-- A cell with no reading says what the rest of its Footprint does of
-  one: "…" with what its node waits on, where a reading exists and
-  isn't in hand; "not counted" where none exists, since nothing on its
-  machine counts one cell's traffic apart (a cell a pi host runs, one
-  no hold keeps, one whose hold runs in no scope of its own); and "not
-  counted" of an ended cell, which its node says nothing of.
 - The cell's own drawer folds away Footprint, the part's side on one
   line or why it says no figure, and Processes where they're counted.
 
@@ -1416,6 +1372,57 @@ first said it. One rule holds every figure:
   "none".
 - A network's Footprint sums its cells from the same readings, and is
   "…" while one of them says no processor and memory, as it was.
+
+**A cell's traffic.** The kernel counts nothing of a hold's network, so
+a cell's Traffic is what its machine's firewall counted of its session,
+as its node says it beside the rest (`uses.traffic`: `since`, `sent`,
+`received`, `sent_here`, `received_here`, whole bytes that run from a
+`since` of their own, the session's first packet the firewall counted).
+It is read with what the cell uses, and for a cell on another machine
+rides with the answer brought from its node. The page alone says it: no
+list is ordered by it and no page sums it.
+
+- With counts, the row says what crossed its machine's edge, sent then
+  received, and since when: `[{"said": "1.20 GB out"}, {"said": "340 MB
+  in"}, {"said": "since {time}", "as": "moment", "at": ms}]`. Return
+  copies the two counts as one line, and Peek opens its drawer: Left Its
+  Machine (`sent`), Came From Outside (`received`), Stayed On Its
+  Machine (`sent_here` and `received_here` as one figure, "2.10 GB ·
+  mostly its model calls, through its machine's relay", and the bare
+  "0 B" where nothing stayed), Counted Since (the `since`, a moment)
+  and, once an hour is counted between `since` and the reading's `at`,
+  A Day At This Rate ("10.3 GB out · 2.91 GB in", the two counts over
+  that time, as a day's: the session's average since its counts began,
+  not what it carries now). A count the node says is 0 is said, "0 B
+  out".
+- Without, the node says why in one word (`uses.traffic_unsaid`) and
+  the row says words where no figure exists and "…" where one exists
+  that can't be said, with why in its drawer under its own name:
+
+  | The node says     | Row            | Its drawer                                                                     |
+  | ----------------- | -------------- | ------------------------------------------------------------------------------ |
+  | `uncounted`       | "not counted"  | its machine's firewall counts no traffic                                       |
+  | `unseen`          | "none counted" | its machine's firewall had counted nothing of it when it last wrote its counts |
+  | `unread`          | "…"            | its machine's counts are in a shape this can't read                            |
+  | `stale`           | "…"            | its machine stopped writing its counts                                         |
+  | neither key       | "…"            | its machine's node is older than this figure                                   |
+  | a shape not known | "…"            | its machine's node says it in a shape that isn't read here                     |
+
+  `unseen` is said of a session that has carried nothing yet and of
+  one whose counts a firewall reload took away, until its next packet
+  is written: the node's word doesn't tell them apart, so the words say
+  that nothing is counted and never that nothing was carried. A shape
+  not known is a `traffic` that isn't those five, a `since` that is no
+  time in text, or a word that is none of the four: it costs the
+  reading that figure alone. A `traffic` beside a `traffic_unsaid` is
+  the count.
+- A cell with no reading says "…" with what the rest of its Footprint
+  waits on, where a reading exists and isn't in hand; "not counted"
+  where none exists, since nothing on its machine counts one cell's
+  traffic apart (a cell a pi host runs, whose other figures say
+  "counted with others", one no hold keeps, one whose hold runs in no
+  scope of its own); and "not counted" of an ended cell, which its node
+  says nothing of.
 
 `realm.json` says the readings as `uses`: the node's answers in turn,
 the earlier first, each by session id, with null by one the node listed
