@@ -736,7 +736,7 @@ now, and keep or stop keeping a folder.
 | nearly full | the disk guard's second band, under a tenth free, when it takes more | urgent | `nearly-full`, a config's `nearly_full` |
 | critically full | the disk guard's last band, under 4% free, when it may freeze what fills the disk | critical | `critically-full`, a config's `critically_full` |
 | forecast | how long a filesystem has until it's full, at the rate it's filling, or while above Nix's floor until it reaches that | | |
-| held rate | the least a filesystem's rate of filling has been at any reading of the last fifteen minutes, by which the disk guard judges whether a profile's generations under a week old go | average | `Fill::sustained`, `decide::judged` |
+| held rate | the least a filesystem's rate of filling has been at any reading of the last fifteen minutes, by which the disk guard judges whether a profile's generations under a week old go | | `Fill::sustained`, `decide::judged` |
 | Nix's floor | the free space Nix keeps on its store's filesystem by collecting its own garbage | | Nix's `min-free`, a status's `nix_floor` and `floor_at` |
 | holder | a folder the disk guard names as taking a filesystem's room, with whose it is | | `holders` |
 | store's holder | a kind of root that keeps paths in the Nix store from a collection, as a machine declares it, with who makes it and what for; never a holder alone, which is a folder | | `account.store.holders`, an account's `store`, a walk of step `store` |
