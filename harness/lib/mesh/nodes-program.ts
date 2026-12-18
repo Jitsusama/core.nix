@@ -39,9 +39,11 @@
  * stand-in then can't answer, and a test's command is none of a
  * developer's node.
  *
- * What it costs: a command a session types itself still finds
- * `mycelium` by the search path, unless what builds its environment
- * asks here too (`nodesFolder`).
+ * What it costs: a command a session types finds `mycelium` by its
+ * search path, so the agent's bash puts the node's folder first on it
+ * (`nodesFolder`, lib/internal/shell/nodes-first.ts). A shell script
+ * of the package's, and a command started with another environment,
+ * as a session's own check is, still runs what its search path names.
  */
 
 import { spawnSync } from "node:child_process";
