@@ -570,9 +570,6 @@ export function resolveStartup(
 			: undefined;
 		if (had?.questId === startsOn) refocus(state, had);
 		else autoFocusPlan(state);
-		// The launcher's Orchestrate entry starts it as any other: until 16
-		// December its start marked the quest it loaded, and the sessions
-		// below then answered to this one (verbs/orchestrate.ts).
 		return { source: "explicit", questId: state.questId };
 	}
 	// A log whose last word is that the session left a quest keeps

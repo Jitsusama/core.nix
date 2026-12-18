@@ -25,7 +25,10 @@ import {
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SPAWN_STAYS } from "../../extensions/quest-workflow/starts/launched-spawn.ts";
+import {
+	SPAWN_HOSTED,
+	SPAWN_STAYS,
+} from "../../extensions/quest-workflow/starts/launched-spawn.ts";
 import { ownerNow } from "../../lib/core/process/index.ts";
 import { leaveFirstWords } from "../../lib/internal/quest/sessions/first-words.ts";
 import { currentProcessIdentity } from "../../lib/internal/quest/sessions/process-liveness.ts";
@@ -132,7 +135,7 @@ it("stays, saying nothing, for the launcher's own start while startHost is off",
 	configure({ spawnHost: "attended" });
 
 	expect(
-		await decideWith(["--start", "--orchestrate"], {
+		await decideWith(["--start"], {
 			QUEST_WORKFLOW_AUTOLOAD_ID: QUEST,
 		}),
 	).toEqual({ code: SPAWN_STAYS, out: "" });
@@ -151,25 +154,19 @@ it("stays, saying why, for the launcher's own start when startHost's host isn't 
 	);
 });
 
-// The launcher's Orchestrate entry passes the flag until its holder takes
-// the entry out, so it is never a usage error; it changes nothing.
-it("takes --orchestrate and decides the start as it does without it", async () => {
+// A launcher from before its Orchestrate entry left still passes the
+// flag that once asked for a session above others. It is a flag the
+// script doesn't take, as any other: it decides nothing, and an exit
+// that is neither hosted nor stays leaves the window's pi to decide.
+it("decides nothing for a start that asks to orchestrate, a flag it doesn't take", async () => {
 	configure({ startHost: "attended" });
-	const env = { QUEST_WORKFLOW_AUTOLOAD_ID: QUEST };
 
-	const plain = await decideWith(["--start"], env);
-	const asked = await decideWith(["--start", "--orchestrate"], env);
+	const { code, out } = await decideWith(["--start", "--orchestrate"], {
+		QUEST_WORKFLOW_AUTOLOAD_ID: QUEST,
+	});
 
-	expect(asked).toEqual(plain);
-	expect(asked.code).toBe(SPAWN_STAYS);
-	expect(asked.out).toContain("no work-attended host is listening");
-	expect(
-		readFileSync(
-			join(packageDir("state"), "quest-workflow", "launched-spawns.log"),
-			"utf8",
-		),
-		"its record says a start, and no role",
-	).not.toMatch(/orchestrat/i);
+	expect(out, "it says nothing the launcher would read as a host").toBe("");
+	expect([SPAWN_HOSTED, SPAWN_STAYS]).not.toContain(code);
 });
 
 it("stays, saying why, with its words still waiting, when spawnHost's host isn't listening", async () => {

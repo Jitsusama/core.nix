@@ -186,20 +186,12 @@ describe("plain pi", () => {
 
 	it("consumes existing launch variables and leaves first words as a token", () => {
 		vi.stubEnv("QUEST_WORKFLOW_AUTOLOAD_ID", "quest");
-		vi.stubEnv("QUEST_WORKFLOW_ORCHESTRATE", "1");
 		vi.stubEnv("QUEST_WORKFLOW_FIRST_WORDS", "token");
-		expect(
-			launchHints(),
-			"the hypha and the token; the launcher's Orchestrate asks no role",
-		).toEqual({
+		expect(launchHints(), "the hypha and the token").toEqual({
 			questId: "quest",
 			firstWordsToken: "token",
 		});
 		expect(launchHints().questId, "autoload consumed").toBeUndefined();
-		expect(
-			process.env.QUEST_WORKFLOW_ORCHESTRATE,
-			"taken out of the environment, so no child inherits it",
-		).toBeUndefined();
 		expect(
 			process.env.QUEST_WORKFLOW_FIRST_WORDS,
 			"token consumed",
