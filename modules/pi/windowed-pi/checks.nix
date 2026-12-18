@@ -14,6 +14,12 @@ let
   # pi 1.10.0 with the two windowed patches as on-1-10 keeps them, for a
   # repository built on core whose pi is ahead of core's own.
   windowedPiOn110 = import ./on-1-10 { inherit pkgs; };
+  # Every windowed patch, in its form for core's own pi at the top and its
+  # form for pi 1.10 under on-1-10.
+  forms = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.fileFilter (file: file.hasExt "patch") ./.;
+  };
   # The two tests of how a windowed pi starts and the helper beside them
   # that makes their starts, which each imports.
   starts = lib.fileset.toSource {
@@ -88,21 +94,16 @@ in
         touch $out
       '';
 
-  # The two windowed patches as on-1-10 keeps them apply to pi 1.10.0
-  # exactly, and do there what they do on core's own pi: the three tests
-  # of them above, the same files, run on that build. A repository built
-  # on core whose pi is 1.10 takes the patches from that folder by name,
-  # and no check of core's own pi would say they had stopped applying or
-  # that a change to a patch here was never made to its form there.
-  pi-windowed-patches-hold-on-pi-1-10 =
-    pkgs.runCommandLocal "pi-windowed-patches-hold-on-pi-1-10" { }
+  # Each windowed patch's form for pi 1.10 says at its top what the patch
+  # for core's own pi says, and adds and removes the same lines, and every
+  # patch has both forms. The tests run on both builds see a form left
+  # behind only where one asserts what changed; this sees a comment, a
+  # message or a guard no test reaches, in a second and with no pi built.
+  pi-windowed-forms-change-the-same-lines =
+    pkgs.runCommandLocal "pi-windowed-forms-change-the-same-lines" { }
       ''
-        for test in ${starts}/pi-windowed-forks-nothing-unattended.mjs \
-          ${starts}/pi-windowed-begins-only-where-named.mjs \
-          ${./pi-windowed-reads-left-out-entries-light.mjs}; do
-          HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-            $test ${windowedPiOn110}/lib/node_modules/pi-monorepo
-        done
+        ${lib.getExe pkgs.bash} ${./pi-windowed-forms-change-the-same-lines.sh} \
+          ${forms} ${forms}/on-1-10
         touch $out
       '';
 
@@ -153,6 +154,25 @@ in
     '';
 }
 // onLinux {
+  # The two windowed patches as on-1-10 keeps them apply to pi 1.10.0
+  # exactly, and do there what they do on core's own pi: the three tests
+  # of them above, the same files, run on that build. A repository built
+  # on core whose pi is 1.10 takes the patches from that folder by name,
+  # and no check of core's own pi would say they had stopped applying
+  # there. On Linux alone, since pi 1.10.0 was never built on a Mac and
+  # what the patches change is the same script on both.
+  pi-windowed-patches-hold-on-pi-1-10 =
+    pkgs.runCommandLocal "pi-windowed-patches-hold-on-pi-1-10" { }
+      ''
+        for test in ${starts}/pi-windowed-forks-nothing-unattended.mjs \
+          ${starts}/pi-windowed-begins-only-where-named.mjs \
+          ${./pi-windowed-reads-left-out-entries-light.mjs}; do
+          HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+            $test ${windowedPiOn110}/lib/node_modules/pi-monorepo
+        done
+        touch $out
+      '';
+
   # A session's pi takes what the harness's build made ahead for its
   # loader: started on a copy of it dated long ago, it loads every
   # extension and writes nothing there. The harness's build holds this of

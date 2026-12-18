@@ -7,6 +7,12 @@
 # version is: the source, its dependencies and the model catalogue. It
 # takes none of the host's patches ../default.nix names, which are written
 # for core's own pi alone.
+#
+# nixpkgs' way of building pi moves with its own pi, so a lock that moves
+# it may stop this building with the patches untouched. Where nixpkgs' pi
+# is then 1.10 or later, this folder has done its work: its two patches
+# become ../'s, ported on to that pi, and it goes. Where it is still
+# older, say here what 1.10.0 needs that the newer way dropped.
 { pkgs }:
 pkgs.pi-coding-agent.overrideAttrs (
   final: previous: {
