@@ -36,7 +36,7 @@ add a level every import then names.
 - `steer-counts.ts`: what the session's log counts of an answer
   from outside: the ask their words went on to, and an answer that
   named none.
-- `steer-cleared.ts`: what the session is told in words of an
+- `to-do-cleared.ts`: what the session is told in words of an
   answer to a to-do that settled nothing: their clear on one, which
   is no done, and their done on one nothing here holds.
 - `steer-unshown.ts`: what the session reads over their words that

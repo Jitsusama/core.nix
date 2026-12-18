@@ -14,11 +14,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
+import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import {
 	clearedText,
 	unclearedText,
-} from "../../../extensions/mesh-workflow/peer/steer-cleared.ts";
-import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
+} from "../../../extensions/mesh-workflow/peer/to-do-cleared.ts";
 import {
 	TO_DO_ANSWER_LOST,
 	TO_DO_UNWRITTEN,

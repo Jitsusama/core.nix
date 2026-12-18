@@ -82,9 +82,9 @@ import { takeAgain } from "./again.ts";
 import { fillPrompt } from "./fill-prompt.ts";
 import type { MeshState } from "./mesh.ts";
 import { createNoTurn } from "./no-turn.ts";
-import { toldInWords } from "./steer-cleared.ts";
 import { counts, countUntaken } from "./steer-counts.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
+import { toldInWords } from "./to-do-cleared.ts";
 import { noteToSession } from "./waits.ts";
 
 /**
