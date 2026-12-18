@@ -139,6 +139,10 @@ than fewer, longer ones.
   the node's own or the worker socket a session was told.
 - `vita.rs`: what `mycelium vita` takes and prints, and what
   `mycelium unanswered` prints, the whole of its row of questions.
+- `watching.rs`: what `mycelium watch` takes and prints, the
+  messages of groups as the node says them, or what answers the
+  lines the node said under a program's label, as a worker socket
+  says it.
 - `tests/`: the command's cases that stand in files of their own.
 
 Many entries because `../main.rs` gives up one concern of the
