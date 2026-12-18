@@ -112,9 +112,11 @@ async fn an_answer_begins_no_start(skiff: &Shared<Memory>, dir: &Path) -> (Start
     (starting, folder)
 }
 
-/// Waits, for five seconds at the most, until `holds` is so.
+/// Waits, for thirty seconds at the most, until `holds` is so: a
+/// program the node starts brings it about, which a machine under
+/// load runs late.
 async fn soon(holds: impl Fn() -> bool) -> bool {
-    for _ in 0..500 {
+    for _ in 0..3_000 {
         if holds() {
             return true;
         }
