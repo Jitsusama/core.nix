@@ -436,7 +436,11 @@ whatever gap its pack left it until then, up to 240 pixels, and halted
 a second and a half after she sat. By what her plan said it's never within 62 pixels of
 her and stops no sooner than a quarter of a second after she sits;
 where that needs it, it stands and watches her go first, its tail
-wagging now and then. Once she has sat it gallops to 64 pixels short of
+wagging now and then. How long it stands is found by halving between
+none and her whole walk, each way made once (`Rests.fewest`, in
+`Follows.paces` and `Leaps.bides`): tried four frames at a time, a long
+slow walk of hers held the shell's main thread nine seconds on his
+laptop (2026-12-18), and two cases count the tries. Once she has sat it gallops to 64 pixels short of
 its stop, no pile lying there yet. It gallops once in a run: of closing
 first and of trotting till she sits, it takes the way that's there
 sooner. Her plan is only
