@@ -214,12 +214,7 @@ fn asks(act: StartsAct) -> String {
 /// couldn't be reached did nothing, which is said as unreached. One
 /// that was asked and went before it answered may have done it, so
 /// that is said as unknown and never as starts left as they were.
-async fn starts_of(
-    node: PathBuf,
-    here: String,
-    from: String,
-    act: StartsAct,
-) -> Reply {
+async fn starts_of(node: PathBuf, here: String, from: String, act: StartsAct) -> Reply {
     use crate::starts_of::Asked;
     let machine = here.clone();
     let asked = tokio::task::spawn_blocking(move || {
