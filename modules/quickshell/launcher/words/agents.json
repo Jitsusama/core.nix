@@ -1121,7 +1121,7 @@
     { "id": "agents:delivered:unread", "in": "agents:delivered", "name": "Not Read Yet" },
     { "id": "agents:delivered:span", "in": "agents:delivered", "name": "Counted Over" },
     { "id": "agents:delivered:part", "in": "agents:delivered", "name": "Read in Part" },
-    { "id": "agents:delivered:landing", "in": "agents:delivered", "name": "A Landing Costs" },
+    { "id": "agents:delivered:landing", "in": "agents:delivered", "name": "Spent a Landing" },
     {
       "id": "agents:under-it",
       "in": "agents",

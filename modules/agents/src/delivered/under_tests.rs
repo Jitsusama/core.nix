@@ -51,7 +51,7 @@ fn beneath(file: Value) -> Value {
 fn landing(file: Value) -> Option<String> {
     let delivered = both_but(|realm| realm["missions"] = file).0;
     let costs = facts(&delivered).into_iter();
-    let mut costs = costs.filter(|(name, _)| *name == "A Landing Costs");
+    let mut costs = costs.filter(|(name, _)| *name == "Spent a Landing");
     costs.next().map(|(_, said)| said.to_owned())
 }
 
@@ -116,7 +116,7 @@ fn hyphae_read_whole_say_what_is_live_merged_and_open_under_the_quest() {
             Some((48128, 49152)),
             vec![
                 ("Open Changes", "1 open"),
-                ("A Landing Costs", "about $30"),
+                ("Spent a Landing", "about $30"),
                 ("Counted Over", "the last seven days, as of 2026-12-14"),
             ]
         ),

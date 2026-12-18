@@ -360,7 +360,7 @@ fn it_says_no_amount_so_it_stands_while_the_screen_is_shared() {
     let costs = |page: &BTreeMap<String, Value>| {
         let said = facts(&page[ROW]["row"]).into_iter();
         let costs: Vec<String> = said
-            .filter(|(name, _)| *name == "A Landing Costs")
+            .filter(|(name, _)| *name == "Spent a Landing")
             .map(|(_, said)| said.to_owned())
             .collect();
         costs

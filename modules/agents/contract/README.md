@@ -1126,7 +1126,7 @@ On a cell's page as the daemon makes it today:
   days counted. With no file, a quest the file leaves out or a cell
   on no quest of its own, it says what Delivered does, with the same
   why.
-- Delivered's drawer says A Landing Costs ("about $30"): what the
+- Delivered's drawer says Spent a Landing ("about $30"): what the
   quest and the hyphae under it spent, over the changes of both that
   are live. What the quest spent is its own row's `here` and `said`,
   the dollars its sessions took in the measuring machine's logs and
@@ -1137,7 +1137,7 @@ On a cell's page as the daemon makes it today:
   the line is left out, with no mark and no nought, as it is of a
   file older than `under` and of an amount under half a cent. Neither
   amount is said while the screen is shared: the two figures stand,
-  and their drawers leave Spent Under It and A Landing Costs out.
+  and their drawers leave Spent Under It and Spent a Landing out.
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address

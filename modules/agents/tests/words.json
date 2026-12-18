@@ -1271,7 +1271,7 @@
     {
       "id": "agents:delivered:landing",
       "in": "agents:delivered",
-      "name": "A Landing Costs"
+      "name": "Spent a Landing"
     },
     {
       "id": "agents:under-it",
