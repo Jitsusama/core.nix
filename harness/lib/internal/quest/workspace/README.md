@@ -16,4 +16,7 @@ also says which session a hypha's own-named tree isn't, so a second
 session asking for a tree is cut one beside it (`tree-beside.ts`).
 A release asked of the machine a session was carried from changes
 nothing here: it asks that machine through this one's node and says
-what it answered of each tree (`tree-there.ts`).
+what it answered of each tree (`tree-there.ts`). What closing a
+hypha would do to all of that, with its record and its documents,
+is said to a session that asks with a dry run, from what the seal's
+own judging read and with nothing changed (`close-previewed.ts`).

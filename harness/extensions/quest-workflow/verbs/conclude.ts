@@ -1,26 +1,65 @@
 /**
  * Which conclude or retire a call means: the loaded quest sealed in
  * full, a document finished by id here or in another quest, the
- * focused document through the stage machine, or a sweep of quests.
+ * focused document through the stage machine, or a sweep of quests;
+ * and, for a dry run that names the loaded quest alone, that close
+ * read and said with nothing changed.
  */
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { documentsAtSeal } from "../../../lib/core/quest/documents.ts";
 import { saidId } from "../../../lib/core/quest/said.ts";
 import type { SessionPlace } from "../../../lib/core/quest/state.ts";
+import { unmarked } from "../../../lib/core/quest/verbs/shared.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseDocumentFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
+import {
+	type GiveBackGit,
+	gitToGiveBack,
+	workHeld,
+} from "../../../lib/internal/quest/workspace/carried-here.ts";
+import {
+	closedAlreadySaid,
+	closePreviewSaid,
+	type TreeAtClose,
+} from "../../../lib/internal/quest/workspace/close-previewed.ts";
+import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
+import { listTreesOnQuest } from "../../../lib/internal/quest/workspace/trees.ts";
+import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { refuseSealingDryRun } from "../dry-run.ts";
 import { focusDocument, writeDocumentStage } from "../lifecycle.ts";
 import { transition } from "../machine.ts";
 import type { HeldForWord } from "../sessions/held-by-id.ts";
+import {
+	releaseTreesAtEnd,
+	sessionsOnRecord,
+} from "../sessions/trees-at-end.ts";
 import type { QuestState } from "../state.ts";
 import { type Address, addressOf } from "./address.ts";
 import { subdirForDocumentId } from "./queries.ts";
-import { sealLoadedQuest } from "./seal.ts";
+import { scratchAtSeal, scratchLeftElsewhere } from "./scratch-removal.ts";
 import {
+	carriedGivenBack,
+	openChangesLeft,
+	sealLoadedQuest,
+	sealRefused,
+} from "./seal.ts";
+import {
+	changesAskedAtSeal,
+	draftsAtRetire,
+	sealHeld,
+	startAtSeal,
+	undeliveredAtSeal,
+} from "./seal-asked.ts";
+import {
+	currentSessionId,
 	ok,
 	type QuestResult,
 	type QuestToolParams,
@@ -134,6 +173,178 @@ function concludeElsewhere(
 	return ok(`${said} It belongs to ${target.questId}. ${here}`, {
 		stage: result.state.stage,
 	});
+}
+
+/** What is said of a tree git reads as holding nothing a close would lose. */
+const HOLDS_NO_WORK = "nothing uncommitted or unpushed";
+
+/**
+ * The trees of the loaded quest on this machine as a close would find
+ * them, none touched: those it cut, by the judging its sealing makes
+ * (`../sessions/trees-at-end.ts`, asked to list only), those a carry
+ * brought, by the judging their giving back makes, and those it only
+ * lists, which a close leaves. The work each holds is read by the git
+ * a giving back runs, where the session at `place` runs its commands.
+ */
+async function treesAtClose(
+	state: QuestState,
+	place: SessionPlace | undefined,
+	signal?: AbortSignal,
+): Promise<TreeAtClose[]> {
+	let git: GiveBackGit | string | undefined;
+	const work = async (path: string) => {
+		git ??= await gitToGiveBack(place, signal, state.fenceOf);
+		if (typeof git === "string") return git;
+		// The hypha names a checkout in a `src` by the folder above it.
+		const inner = join(path, "src");
+		const at =
+			!existsSync(join(path, ".git")) && existsSync(join(inner, ".git"))
+				? inner
+				: path;
+		return (await workHeld(at, git)) ?? HOLDS_NO_WORK;
+	};
+	const cut = await releaseTreesAtEnd(state, {
+		listOnly: true,
+		...(signal ? { signal } : {}),
+	});
+	const trees: TreeAtClose[] = [];
+	for (const { path, withheld } of cut.would) {
+		trees.push({
+			path,
+			work: await work(path),
+			fate:
+				withheld === undefined
+					? "its provider would be asked to release it, told its work has ended"
+					: `its provider would be asked for a plain release, not told its work has ended: ${withheld}`,
+		});
+	}
+	for (const { path, reason } of cut.blocked) {
+		trees.push({
+			path,
+			work: await work(path),
+			fate: `it would be left standing: ${reason}`,
+		});
+	}
+	const carried = await carriedGivenBack(
+		state,
+		new Set(trees.map((tree) => tree.path)),
+		signal,
+		place,
+		true,
+	);
+	for (const path of carried.back) {
+		trees.push({
+			path,
+			work: HOLDS_NO_WORK,
+			fate: "it would be given back, as a tree a carry brought",
+		});
+	}
+	for (const { path, why } of carried.left) {
+		trees.push({ path, fate: `it would be left standing: ${why}` });
+	}
+	const said = new Set(
+		trees.flatMap((tree) => [tree.path, dirname(tree.path)]),
+	);
+	const listing = state.questDir ? listTreesOnQuest(state.questDir) : undefined;
+	for (const { path, origin } of listing?.ok ? treesHere(listing.trees) : []) {
+		if (origin === "scaffolded" || said.has(path)) continue;
+		trees.push({
+			path,
+			fate: "it would stay, since the hypha lists it and didn't cut it here: `tree-release` with its cwd gives one back",
+		});
+	}
+	return trees;
+}
+
+/**
+ * What closing the loaded quest would do, read and said with nothing
+ * changed, where `params` asks a dry run of it by its id alone:
+ * nothing for any other call, which goes on as it did. What would
+ * refuse it is the refusal the close itself is given, by the calls a
+ * close makes of the changes' hosts and its node first, and what it
+ * would remove and leave is read where the seal judges each
+ * (`./seal.ts`). No row is raised, no provider is asked to release
+ * and nothing is written.
+ */
+export async function ownCloseRead(
+	state: QuestState,
+	pi: ExtensionAPI,
+	session: ExtensionContext,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+	signal?: AbortSignal,
+): Promise<QuestResult | undefined> {
+	const { questId: id, questDir } = state;
+	if (
+		params.dryRun !== true ||
+		!id ||
+		!questDir ||
+		(params.id ?? "").trim() !== id ||
+		params.scope === "document"
+	) {
+		return undefined;
+	}
+	const target = action === "conclude" ? "concluded" : "retired";
+	const named = { action, id, ...titled(state) };
+	if (state.questStatus === target) {
+		return ok(closedAlreadySaid(named), { dryRun: true });
+	}
+	// The close's own calls, as a call that is no dry run makes them.
+	const real = { ...params, dryRun: false };
+	const askedAt = await changesAskedAtSeal(state, pi, action, real, signal);
+	const undelivered = await undeliveredAtSeal(state, pi, action, real, signal);
+	const start = await startAtSeal(state, real);
+	const closing = await draftsAtRetire(state, action, real);
+	const held = sealHeld(
+		state,
+		session,
+		action,
+		real,
+		undelivered,
+		askedAt,
+		start,
+		closing,
+		true,
+		undefined,
+		true,
+	);
+	const refusal =
+		held && !held.ok
+			? unmarked(held.guidance)
+			: sealRefused(state, action, real).refusal;
+	const here = currentSessionId(session, undefined);
+	const place = here ? { session: here, cwd: session.cwd } : undefined;
+	const older = state.scratchDir;
+	const scratch = scratchAtSeal(id, state.inUse);
+	const elsewhere = scratchLeftElsewhere(id, sessionsOnRecord(state));
+	const open = action === "conclude" ? openChangesLeft(id) : undefined;
+	return ok(
+		closePreviewSaid({
+			...named,
+			...(refusal === undefined ? {} : { refusal }),
+			status: state.questStatus ?? "active",
+			priority: state.questPriority ?? "active",
+			...(scratch ? { scratch } : {}),
+			...(older && existsSync(older) ? { older } : {}),
+			trees: await treesAtClose(state, place, signal),
+			documents: documentsAtSeal(questDir, target),
+			more: [
+				...(elsewhere ? [elsewhere] : []),
+				...(open ? [open] : []),
+				...(closing
+					? [
+							`It would close ${count(closing, "draft")} it proposed that nobody else spoke on.`,
+						]
+					: []),
+			],
+		}),
+		{ dryRun: true },
+	);
+}
+
+/** The loaded quest's title, where it has one. */
+function titled(state: QuestState): { title?: string } {
+	return state.questTitle ? { title: state.questTitle } : {};
 }
 
 /**

@@ -219,40 +219,45 @@ function ownsItsGit(path: string): boolean {
 	}
 }
 
+/** How a seal's git is said, by where `ran` runs it. */
+const saidBy = (ran: GiveBackGit) =>
+	ran.fenced ? "git, run inside this session's fence," : "git";
+
 /**
- * Gives the carried tree at `path` back, where the header's every
- * check holds, by the git `ran` runs: answers nothing once its folder
- * is gone and its record forgotten, and otherwise why it stands,
- * changing nothing but where the removal itself failed part way.
+ * Git in the tree at `path`, run by `exec`, and what one call of it
+ * says where it succeeds. A fenced command may have written the
+ * tree's settings: the monitor they name is never run, and the rest
+ * only inside that fence.
  */
-export async function givenBack(
+function gitIn(path: string, exec: Exec) {
+	const git = (...args: string[]) =>
+		exec("git", ["-C", path, "-c", "core.fsmonitor=false", ...args]);
+	const said: Said = async (...args) => {
+		const result = await git(...args);
+		return result.code === 0 ? result.stdout.trim() : undefined;
+	};
+	return { git, said };
+}
+
+/**
+ * What would be lost with the tree at `path`, as the git `ran` runs
+ * reads it by the header's rules, changing nothing: that it holds
+ * uncommitted work, or commits no remote has, or why git couldn't be
+ * run or couldn't say. Nothing where git reads a tree of its own there
+ * that holds neither. A giving back judges by it, and a preview of a
+ * hypha's end says it of each tree.
+ */
+export async function workHeld(
 	path: string,
 	ran: GiveBackGit,
-	dir: string = treeRecordDir(),
 ): Promise<string | undefined> {
 	const { exec, fenced } = ran;
-	const by = fenced ? "git, run inside this session's fence," : "git";
-	const records = carried(dir).filter((tree) => tree.path === path);
-	const stands = standsAs(path);
-	const made = records.some((tree) => {
-		const { stood } = arrivedOf(tree);
-		return stood !== undefined && stood === stands;
-	});
-	if (!made) {
-		return "its record doesn't say an arrival made the folder that stands there";
-	}
+	const by = saidBy(ran);
 	if (!fenced) {
 		const named = await runsAProgram(path, exec);
 		if (named) return named;
 	}
-	// A fenced command may have written the tree's settings: the monitor
-	// they name is never run, and the rest only inside that fence.
-	const git = (...args: string[]) =>
-		exec("git", ["-C", path, "-c", "core.fsmonitor=false", ...args]);
-	const said = async (...args: string[]) => {
-		const result = await git(...args);
-		return result.code === 0 ? result.stdout.trim() : undefined;
-	};
+	const { said } = gitIn(path, exec);
 	const top = await said("rev-parse", "--show-toplevel");
 	if (top === undefined || real(top) !== real(path)) {
 		return fenced
@@ -279,7 +284,37 @@ export async function givenBack(
 	if (unpushed > 0) {
 		return `${count(unpushed, "commit")} on it ${verb(unpushed, "is", "are")} on no remote`;
 	}
-	const why = await (own
+	return undefined;
+}
+
+/**
+ * Gives the carried tree at `path` back, where the header's every
+ * check holds, by the git `ran` runs: answers nothing once its folder
+ * is gone and its record forgotten, and otherwise why it stands,
+ * changing nothing but where the removal itself failed part way. With
+ * `listOnly` it judges and removes nothing: nothing is answered where
+ * the tree would be given back.
+ */
+export async function givenBack(
+	path: string,
+	ran: GiveBackGit,
+	dir: string = treeRecordDir(),
+	listOnly = false,
+): Promise<string | undefined> {
+	const records = carried(dir).filter((tree) => tree.path === path);
+	const stands = standsAs(path);
+	const made = records.some((tree) => {
+		const { stood } = arrivedOf(tree);
+		return stood !== undefined && stood === stands;
+	});
+	if (!made) {
+		return "its record doesn't say an arrival made the folder that stands there";
+	}
+	const held = await workHeld(path, ran);
+	if (held !== undefined || listOnly) return held;
+	const by = saidBy(ran);
+	const { git, said } = gitIn(path, ran.exec);
+	const why = await (ownsItsGit(path)
 		? removedWhole(path, said, by)
 		: uncut(path, said, git, by));
 	if (why !== undefined) return why;

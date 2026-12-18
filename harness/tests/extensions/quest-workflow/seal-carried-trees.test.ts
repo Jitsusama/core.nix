@@ -173,6 +173,29 @@ describe("a tree a carry brought, as its hypha is sealed", () => {
 		},
 	);
 
+	it("is said as one a close would give back by a dry run, which takes nothing", async () => {
+		const clean = await carriedClone();
+		const dirty = await carriedClone("lab");
+		writeFileSync(join(dirty, "notes.txt"), "half a thought\n");
+		const { state, act, journey } = await hypha();
+		const before = journey();
+
+		const read = succeeded(
+			await act({ action: "conclude", id: state.questId ?? "", dryRun: true }),
+		);
+
+		expect(read.message).toContain(
+			`- ${clean}: nothing uncommitted or unpushed; it would be given back, as a tree a carry brought.`,
+		);
+		expect(read.message).toContain(
+			`- ${dirty}: it would be left standing: it holds uncommitted work.`,
+		);
+		expect(existsSync(clean), "its folder stands").toBe(true);
+		expect(records(), "the carry's records").toHaveLength(2);
+		expect(journey(), "the Journey is told nothing").toBe(before);
+		expect(state.questStatus).toBe("active");
+	});
+
 	it("stands where it holds uncommitted work, said with why, and holds nothing back", async () => {
 		const path = await carriedClone();
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");

@@ -67,17 +67,19 @@ export function writeDocumentStage(state: QuestState, stage: Stage): boolean {
 const DOC_KIND_DIRS = ["plans", "research", "briefs", "reports"];
 const ACTIVE_DOC_STAGES = new Set(["think", "draft", "build"]);
 
+/** A document a quest's sealing reads, as its file says it. */
+interface DocumentRead {
+	readonly path: string;
+	readonly frontMatter: DocumentFrontMatter;
+	readonly body: string;
+}
+
 /**
- * Seal every still-active document under a quest to the quest's
- * terminal stage, so concluding or retiring a quest does not leave
- * documents stranded mid-stage. Returns how many were sealed.
- * Best-effort per file: an unreadable document is skipped, not fatal.
+ * Every document under a quest that a sealing can read, in the order
+ * it reads them. An unreadable document is skipped, not fatal.
  */
-export function sealQuestDocuments(
-	questDir: string,
-	target: "concluded" | "retired",
-): number {
-	let sealed = 0;
+function documentsRead(questDir: string): DocumentRead[] {
+	const read: DocumentRead[] = [];
 	for (const kindDir of DOC_KIND_DIRS) {
 		const dir = join(questDir, kindDir);
 		let entries: Dirent<string>[];
@@ -96,21 +98,64 @@ export function sealQuestDocuments(
 				continue;
 			}
 			const parsed = parseDocumentFrontMatter(text);
-			if (!parsed) continue;
-			if (!ACTIVE_DOC_STAGES.has(parsed.frontMatter.stage)) continue;
-			const newFm: DocumentFrontMatter = {
-				...parsed.frontMatter,
-				stage: target,
-				updated: nowYmd(),
-			};
-			const sealedText = `${serializeDocumentFrontMatter(newFm)}\n${parsed.body}`;
-			// Validate by parse-back before writing, so the seal can never
-			// produce a document the strict parser drops to invisible.
-			const reparsed = parseDocumentFrontMatter(sealedText);
-			if (!reparsed || reparsed.frontMatter.stage !== target) continue;
-			atomicWriteUnderLock(questDir, docPath, sealedText);
-			sealed++;
+			if (parsed) read.push({ path: docPath, ...parsed });
 		}
+	}
+	return read;
+}
+
+/** A document as a quest's sealing would leave it. */
+export interface DocumentAtSeal {
+	readonly id: string;
+	readonly kind: DocumentKind;
+	/** The stage its file holds now. */
+	readonly stage: DocumentStage;
+	/** The stage the sealing leaves it at: its own where it is finished. */
+	readonly left: DocumentStage;
+}
+
+/**
+ * What {@link sealQuestDocuments} would leave of each document under
+ * a quest, writing nothing: the documents it reads, by the rule it
+ * seals by.
+ */
+export function documentsAtSeal(
+	questDir: string,
+	target: "concluded" | "retired",
+): DocumentAtSeal[] {
+	return documentsRead(questDir).map(({ frontMatter }) => ({
+		id: frontMatter.id,
+		kind: frontMatter.kind,
+		stage: frontMatter.stage,
+		left: ACTIVE_DOC_STAGES.has(frontMatter.stage) ? target : frontMatter.stage,
+	}));
+}
+
+/**
+ * Seal every still-active document under a quest to the quest's
+ * terminal stage, so concluding or retiring a quest does not leave
+ * documents stranded mid-stage. Returns how many were sealed.
+ * Best-effort per file: an unreadable document is skipped, not fatal.
+ */
+export function sealQuestDocuments(
+	questDir: string,
+	target: "concluded" | "retired",
+): number {
+	let sealed = 0;
+	for (const { path, frontMatter, body } of documentsRead(questDir)) {
+		if (!ACTIVE_DOC_STAGES.has(frontMatter.stage)) continue;
+		const newFm: DocumentFrontMatter = {
+			...frontMatter,
+			stage: target,
+			updated: nowYmd(),
+		};
+		const sealedText = `${serializeDocumentFrontMatter(newFm)}\n${body}`;
+		// Validate by parse-back before writing, so the seal can never
+		// produce a document the strict parser drops to invisible.
+		const reparsed = parseDocumentFrontMatter(sealedText);
+		if (!reparsed || reparsed.frontMatter.stage !== target) continue;
+		atomicWriteUnderLock(questDir, path, sealedText);
+		sealed++;
 	}
 	return sealed;
 }

@@ -91,11 +91,25 @@ shipped and tested.
   given, must be one that change touched.
 - **Dry runs**: an action that can't preview refuses
   `dryRun: true` and does nothing, rather than dropping it
-  and acting for real. That includes `autolyse` and
-  `regress` of the loaded hypha, and `sporulate` and `abort`
-  of a document, which only
-  the sweep previews. The list of actions that preview is
-  in `dry-run.ts`.
+  and acting for real. That includes `sporulate` and `abort`
+  of a document. The list of actions that preview is
+  in `dry-run.ts`. `autolyse` and `regress` of the loaded
+  hypha, named alone by its id, read its close and change
+  nothing (`verbs/conclude.ts`): what would refuse it, in the
+  words the close itself is given, judged as a call that
+  gives no reason and raising no row; its scratch folder and
+  its temporary folder by path, how many entries each holds
+  and whether the close removes them or leaves them, with
+  why; each tree on this machine with the work git reads in
+  it, uncommitted or on no remote, and whether its provider
+  would be asked to release it or it would be left; each
+  document and the stage it would be left at; and it ends by
+  saying it was a dry run. Each is read by the function the
+  seal judges with, asked to list only. It asks the changes'
+  hosts and the node as a close does, and says what it does
+  not read: what waits on the person, parked sessions and
+  sprouted lanes. A list that names the loaded hypha among
+  others is the sweep's preview, as it was.
 - **Aliases**: `alias-add`, `alias-remove`.
 - **Orchestration**: nothing writes the `orchestrator` mark and
   no session answers to one: `orchestrate` refuses and names `works-to`

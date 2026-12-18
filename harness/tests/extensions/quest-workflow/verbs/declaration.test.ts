@@ -107,6 +107,9 @@ describe("the quest tool's declaration", () => {
 			"reopen-sessions: reopen, not list, when the person asks.",
 		);
 		expect(said("dryRun")).toContain("doing nothing");
+		expect(said("dryRun")).toContain(
+			"autolyse/regress (this session's own hypha's close too)",
+		);
 		expect(said("id")).toContain("trees pruned");
 	});
 

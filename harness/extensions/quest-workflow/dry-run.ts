@@ -41,8 +41,10 @@ const KNOWN: ReadonlySet<string> = new Set(QUEST_ACTIONS);
 
 /**
  * The actions whose verbs read `dryRun`. Conclude and retire honour it
- * only on the sweep's path (quests not loaded here), and refuse it
- * themselves on the others; see {@link refuseSealingDryRun}.
+ * on the sweep's path (quests not loaded here) and for the loaded
+ * quest named alone by its id, whose close is read and said
+ * (`verbs/conclude.ts`), and refuse it themselves on the others; see
+ * {@link refuseSealingDryRun}.
  */
 const PREVIEWS: ReadonlySet<string> = new Set([
 	"reparent",
@@ -58,7 +60,7 @@ const PREVIEWS: ReadonlySet<string> = new Set([
 
 /** What the refusals say previews, so a caller knows where a dry run works. */
 const WHAT_PREVIEWS =
-	"Only rebranch, autolyse and regress of hyphae this session doesn't extend, inoculate, reopen-sessions and budget-sweep take a dry run.";
+	"Only rebranch, autolyse and regress of a hypha by its id (the one this session extends named alone, or others), inoculate, reopen-sessions and budget-sweep take a dry run.";
 
 /**
  * The refusal for a call whose action would ignore its `dryRun`, or
@@ -130,8 +132,9 @@ function undoing(entry: JournalEntry): string {
 }
 
 /**
- * The refusal for a conclude or retire given `dryRun` off the sweep's
- * path, where it would seal `what` for real, or nothing without one.
+ * The refusal for a conclude or retire given `dryRun` where nothing
+ * previews it, as of a document, where it would seal `what` for real,
+ * or nothing without one.
  */
 export function refuseSealingDryRun(
 	params: QuestToolParams,
@@ -140,6 +143,6 @@ export function refuseSealingDryRun(
 ): QuestResult | undefined {
 	if (params.dryRun !== true) return undefined;
 	return refuse(
-		`A dry run of ${action} previews only a sweep of hyphae this session doesn't extend. This would ${action} ${what} for real, so nothing was done. Call it without dryRun when you mean it. ${WHAT_PREVIEWS}`,
+		`A dry run of ${action} previews the close of a hypha named by its id, never a document's end. This would ${action} ${what} for real, so nothing was done. Call it without dryRun when you mean it. ${WHAT_PREVIEWS}`,
 	);
 }
