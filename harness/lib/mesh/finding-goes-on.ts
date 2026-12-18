@@ -14,6 +14,10 @@
  * to, and an fyi is context for the one cell named, which no other
  * cell asked for. Nor does one whose cell is being carried between
  * two machines: it is sent again once the cell lands.
+ *
+ * It goes to every other cell on the hypha, where the refusal left
+ * its sender to choose one: a finding starts no turn in a cell, and
+ * its sender knows no better than the mesh which of them reads.
  */
 
 import {
@@ -47,21 +51,12 @@ function aboutOf(known: KnownCell): string | undefined {
 }
 
 /**
- * Where a finding for `known` goes on, past the cells in `written`
- * that the same send was written to already. Nothing where its cell
- * is being carried at `now`, or every cell on its hypha was written to.
+ * Where a finding for `known` goes on, or nothing where its cell is
+ * being carried at `now`.
  */
-export function goesOn(
-	known: KnownCell,
-	written: readonly string[],
-	now: Date,
-): GoesOn | undefined {
+export function goesOn(known: KnownCell, now: Date): GoesOn | undefined {
 	if (carriedNow(known, now)) return undefined;
-	const had = new Set(written);
-	const to = known.on.filter((one) => !had.has(one));
-	if (known.on.length > 0) {
-		return to.length === 0 ? undefined : { cell: known, to };
-	}
+	if (known.on.length > 0) return { cell: known, to: known.on };
 	const about = aboutOf(known);
 	return { cell: known, to: [], ...(about === undefined ? {} : { about }) };
 }

@@ -9,10 +9,17 @@
  * times in five sessions in a day.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cellOn, hypha } from "./support/known-cell.ts";
-import { goneFrom, peer, sentOut, startSession } from "./support/mesh.ts";
-import { asker, sending, tiedTo } from "./support/need.ts";
+import {
+	fromElsewhere,
+	goneFrom,
+	peer,
+	sentOut,
+	startSession,
+} from "./support/mesh.ts";
+import { asker, sending, standInNode, tiedTo } from "./support/need.ts";
 import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
@@ -93,12 +100,58 @@ describe("a finding for a cell no presence holds", () => {
 		);
 		const { tools } = await startSession(env);
 
-		const said = await finding(tools);
+		const answer = await tools.get("mesh_send")?.execute("call-1", {
+			to: "zq7k2m",
+			intent: "finding",
+			text: "the sweep left a tree",
+		});
 
-		expect(said).toContain(
+		expect(answer?.content[0]?.text).toContain(
 			"Not sent: no session goes by ZQ7K2M: its cell ended. This finding went on by itself to need, about its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused», which no other live cell shows a presence on. Not sent: no word of its about",
 		);
+		expect(answer).toMatchObject({ isError: true, details: { sent: false } });
 		expect(sentOut()).toEqual([]);
+	});
+
+	// A finding written to a cell long ended, as a landing line is, would
+	// otherwise start a cell only to read it: its sender said no about.
+	it("starts no cell for the need it puts, and says how one is started", async () => {
+		hypha(ENDED, { status: "concluded" });
+		const standIn = standInNode();
+		const env = await node([asker], []);
+		const { tools } = await startSession({ ...env, PATH: standIn.path });
+
+		const said = await finding(tools);
+
+		expect(said).toContain("Not sent: no session goes by ZQ7K2M");
+		expect(said).toContain(
+			"A need the mesh puts for a finding starts no cell: put one yourself, with about in your own words, where a cell should hold it.",
+		);
+		expect(said).not.toContain("a cell was started");
+		expect(
+			existsSync(standIn.asked),
+			"the node's program was asked to start a cell",
+		).toBe(false);
+		expect(sentOut()).toEqual([]);
+	});
+
+	it("answers no question the cell it went on to asked its sender", async () => {
+		hypha(ENDED);
+		cellOn(ENDED, "XP2B6K");
+		const { sent, tools } = await startSession({}, { isIdle: () => true });
+		fromElsewhere({
+			from: "XP2B6K",
+			intent: "question",
+			to: ["@7M6JKG"],
+			text: "which qemu?",
+		});
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+
+		const said = await finding(tools);
+
+		expect(said).toContain("went on by itself to XP2B6K");
+		expect(said).not.toContain("It answers [");
+		expect(sentOut().at(-1)).not.toHaveProperty("re");
 	});
 
 	it("goes to a need as it was written where no hypha's record is its own", async () => {
@@ -120,7 +173,9 @@ describe("a finding for a cell no presence holds", () => {
 		]);
 	});
 
-	it("goes on beside a live peer the same send was written to", async () => {
+	// What went on beside a send written elsewhere could reach one cell
+	// twice, so such a send is answered as it was, the way said.
+	it("stays as it was answered where the send was written to a live peer too", async () => {
 		hypha(ENDED);
 		cellOn(ENDED, "XP2B6K");
 		cellOn("QEST-20261021-5GV2AH", "P9R1KI");
@@ -129,37 +184,41 @@ describe("a finding for a cell no presence holds", () => {
 		const said = await finding(tools, "zq7k2m, p9r1ki");
 
 		expect(said).toContain("Not written to @ZQ7K2M:");
-		expect(said).toContain(
-			"This finding went on by itself to XP2B6K, which shows a presence on its hypha",
-		);
-		expect(sentOut().map((one) => one.to)).toEqual([["@P9R1KI"], ["@XP2B6K"]]);
-	});
-
-	it("is written once to a cell on its hypha the send named too", async () => {
-		hypha(ENDED);
-		cellOn(ENDED, "XP2B6K");
-		const { tools } = await startSession();
-
-		const said = await finding(tools, "zq7k2m, xp2b6k");
-
+		expect(said).toContain("send it to XP2B6K.");
 		expect(said).not.toContain("went on by itself");
-		expect(sentOut().map((one) => one.to)).toEqual([["@XP2B6K"]]);
+		expect(sentOut().map((one) => one.to)).toEqual([["@P9R1KI"]]);
 	});
 
-	it("goes on and still says an address no record knows beside it", async () => {
+	it("stays refused where the send left out a second address", async () => {
 		hypha(ENDED);
 		cellOn(ENDED, "XP2B6K");
 		const { tools } = await startSession();
 
 		const said = await finding(tools, "zq7k2m, 16v6f4");
 
-		expect(said).toContain("Not written to ZQ7K2M:");
-		expect(said).toContain(
-			"As it was written: Not sent: no session goes by ZQ7K2M",
-		);
+		expect(said).toContain("Not sent: no session goes by ZQ7K2M");
 		expect(said).toContain("no session in this realm goes by 16V6F4");
-		expect(sentOut().map((one) => one.to)).toEqual([["@XP2B6K"]]);
+		expect(sentOut()).toEqual([]);
 	});
+
+	it.each(["re", "supersedes"])(
+		"stays refused as one that names %s, which is no finding of its own",
+		async (names) => {
+			hypha(ENDED);
+			cellOn(ENDED, "XP2B6K");
+			const { tools } = await startSession();
+
+			const said = await sending(tools, {
+				to: "zq7k2m",
+				intent: "finding",
+				text: "the sweep left a tree",
+				[names]: "0a1b2c3d",
+			});
+
+			expect(said).toContain("Not sent: no session goes by ZQ7K2M");
+			expect(sentOut()).toEqual([]);
+		},
+	);
 
 	it("stays refused while its cell is being carried", async () => {
 		hypha(ENDED);

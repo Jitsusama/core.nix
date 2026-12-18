@@ -19,14 +19,15 @@
  * asks a need's words and for no longer than a lost need's refusal
  * waits on the records.
  *
- * A finding is not refused so: where its send left such a cell out it
+ * A finding refused for one such cell alone is not left there: it
  * goes on by itself the way the refusal names
  * (lib/mesh/finding-goes-on.ts), to the other cells showing a presence
  * on that cell's hypha, or with none, to a need about the hypha. What
  * goes on is a send of its own, so everything a send refuses is
- * refused of it too, and a need that finds no cell is lost, or starts
- * one, as a need put by hand is. It answers no question its reader
- * asked this peer, since the sender named another cell.
+ * refused of it too. It answers no question its reader asked this
+ * peer, since the sender named another cell, and a need put so starts
+ * no cell, since the sender never said what it is about: a finding
+ * written to a cell long ended would otherwise start one to read it.
  */
 
 import { isMachineName } from "../../../lib/internal/machine/machine.ts";
@@ -192,8 +193,8 @@ type Send = (at: Local, params: SendParams) => Promise<Answer>;
 function isBareFinding(params: SendParams): boolean {
 	return (
 		params.intent === "finding" &&
-		params.re === undefined &&
-		params.supersedes === undefined &&
+		!params.re &&
+		!params.supersedes &&
 		params.notMine === undefined
 	);
 }
@@ -217,19 +218,15 @@ function refusedOf(answered: Answer): number {
 	return Array.isArray(refused) ? refused.length : 0;
 }
 
-/** The addresses an answer says its message was written to, bare. */
-function writtenTo(answered: Answer): string[] {
-	const { message } = detailsOf(answered);
-	const to = isRecord(message) && Array.isArray(message.to) ? message.to : [];
-	return to.flatMap((home: unknown) =>
-		typeof home === "string" && home.startsWith("@") ? [home.slice(1)] : [],
-	);
-}
+/** What a need put for a finding says where it found no cell. */
+const STARTS_NO_CELL =
+	"A need the mesh puts for a finding starts no cell: put one yourself, with about in your own words, where a cell should hold it.";
 
 /**
  * The finding sent where `on` says, opening with why it came. A need
  * about the finding's own words is found by its text, so that goes as
- * it was written: the opening's words would be read as its work.
+ * it was written: the opening's words would be read as its work. A
+ * need is put through a session that may start no cell for it.
  */
 function sentOn(
 	send: Send,
@@ -237,22 +234,27 @@ function sentOn(
 	params: SendParams,
 	on: GoesOn,
 ): Promise<Answer> {
-	const byItsText = on.to.length === 0 && on.about === undefined;
-	return send(at, {
+	const toNeed = on.to.length === 0;
+	const byItsText = toNeed && on.about === undefined;
+	const { startForNeed: _starts, ...startsNone } = at;
+	return send(toNeed ? startsNone : at, {
 		intent: "finding",
 		text: byItsText ? params.text : `${sentOnLead(on)} ${params.text}`,
 		answersNothing: true,
-		...(on.to.length > 0
-			? { to: on.to.map(homeOf).join(", ") }
-			: { to: "need", ...(on.about === undefined ? {} : { about: on.about }) }),
+		...(toNeed
+			? { to: "need", ...(on.about === undefined ? {} : { about: on.about }) }
+			: { to: on.to.map(homeOf).join(", ") }),
 	});
 }
 
 /**
- * Send as `send` does, and send a finding on for each cell it left
- * out that no presence holds. The answer says why each was not written
- * to and where the finding went, then what that send answered; one
- * that went nowhere stays the tool's error.
+ * Send as `send` does, and send a finding on where it was refused for
+ * one cell alone that no presence holds. A send that named more, was
+ * written anywhere or left out a second address stands as it was
+ * answered, each way said for its sender to take: what went on beside
+ * it could reach one cell twice. The answer says why the cell was not
+ * written to and where the finding went, then what that send
+ * answered; one that went nowhere stays the tool's error.
  */
 export async function sendOrOn(
 	send: Send,
@@ -265,38 +267,17 @@ export async function sendOrOn(
 		{ ...at, leftOut: (cells) => left.push(...cells) },
 		params,
 	);
+	const [cell, ...others] = left;
+	const alone = others.length === 0 && refusedOf(first) === 1;
+	if (cell === undefined || !alone || wasSent(first)) return first;
 	const now = new Date();
-	const written = writtenTo(first);
-	const went: { on: GoesOn; answered: Answer }[] = [];
-	for (const cell of left) {
-		const on = goesOn(cell, written, now);
-		if (on === undefined) continue;
-		const answered = await sentOn(send, at, params, on);
-		went.push({ on, answered });
-		written.push(...writtenTo(answered));
+	const on = goesOn(cell, now);
+	if (on === undefined) return first;
+	const answered = await sentOn(send, at, params, on);
+	const went = `${wentOnSaid(on, now)} ${textOf(answered)}`;
+	if (wasSent(answered)) {
+		return answer(`Not written to ${cell.address}: ${went}`, answered.details);
 	}
-	if (went.length === 0) return first;
-	const said = went.map(
-		({ on, answered }) => `${wentOnSaid(on, now)} ${textOf(answered)}`,
-	);
-	// Written somewhere already, the first answer stands and says why
-	// each cell was left out; what went on is said after it.
-	if (wasSent(first)) {
-		const { content } = answer([textOf(first), ...said].join(" "));
-		return { ...first, content };
-	}
-	const reached = went.find(({ answered }) => wasSent(answered));
-	const opens =
-		reached === undefined
-			? "Not sent:"
-			: `Not written to ${went.map(({ on }) => on.cell.address).join(", ")}:`;
-	// What else the send named and was refused is said as it was.
-	const rest =
-		refusedOf(first) > went.length
-			? [`As it was written: ${textOf(first)}`]
-			: [];
-	return answer(
-		[opens, ...said, ...rest].join(" "),
-		(reached ?? went[0])?.answered.details,
-	);
+	const unstarted = on.to.length === 0 ? ` ${STARTS_NO_CELL}` : "";
+	return answer(`Not sent: ${went}${unstarted}`, answered.details);
 }
