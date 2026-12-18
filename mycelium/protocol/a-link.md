@@ -533,8 +533,13 @@ The lines are:
    proved, in the words it was proved in, and takes it, of a line
    its machine holds no copy of, as the word of the node at the
    other end where that end said `proves_from` (The Socket). An end
-   of a worker passes no message so marked, nor one kept as a
-   worker's word, to the end that made its machine or to one that
+   that runs apart from its node asks that node of such a line
+   before it sends the key, and says the line to it before it
+   keeps one with the key (`Proved` and `TookProved` there): where
+   the node gives no yes, the line crosses, or is kept, without
+   the key. An end of a worker passes no message marked
+   `heardFrom`, nor one kept as a worker's word, to the end that
+   made its machine or to one that
    declares itself a worker too: each is its own machine's to send,
    or that machine's home's. A made machine that linked its home and its
    siblings said back to each every word it had heard, 161,907

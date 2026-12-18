@@ -27,14 +27,18 @@
 //! Beside the judge's answers, and kept the same way, are the
 //! messages whose sender this node proved ([`FROM_PROVED`]): those
 //! it marked itself as a socket's send was asked, and those a link
-//! of its own took so marked. A machine whose sessions write the
+//! took so marked, one of its own or one whose end, apart from it,
+//! says so to it ([`Marks::took`]). A machine whose sessions write the
 //! mesh's folder themselves hands the key on only for these, so a
 //! key a session wrote into a file goes no further than that folder.
 //! Each is kept by the id its file is read by, never the id a file
 //! says, with a digest of the words it was proved in, so a file
 //! written again in other words says the key for nothing. The
-//! newest [`MOST`] are kept, and one let go, as each is where a
-//! node stops, is handed on as a line nobody proved.
+//! newest [`MOST`] it marked itself are kept, and the newest
+//! [`MOST`] a link took beside them, in a share of their own: a
+//! far end sends as many as it likes, and none of them pushes out
+//! a line this node proved. One let go, as each is where a node
+//! stops, is handed on as a line nobody proved.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -75,9 +79,12 @@ struct Kept {
     order: VecDeque<String>,
     /// Whether the log was told that the oldest are let go.
     full_said: bool,
-    /// The messages whose sender this node proved, or took as
-    /// proved over a link of its own, the oldest first.
+    /// The messages whose sender this node proved itself, the
+    /// oldest first.
     proved: VecDeque<String>,
+    /// The messages a link took as proved from the node at its
+    /// other end, the oldest first.
+    taken: VecDeque<String>,
     /// The words each of those was proved in ([`words`]), so
     /// whether one is kept is answered in one look.
     proved_in: HashMap<String, Words>,
@@ -103,6 +110,63 @@ fn words(body: &Value) -> Words {
         .filter(|(key, _)| !ON_ITS_WAY.contains(&key.as_str()))
         .collect();
     Sha256::digest(json!(said).to_string()).into()
+}
+
+/// The words of `body` its sender was proved to have asked for
+/// ([`words`]), as the 64 hex an end of a link that runs apart
+/// from its node names them by to that node.
+#[must_use]
+pub fn said_in(body: &Value) -> String {
+    use std::fmt::Write as _;
+    words(body).iter().fold(String::new(), |mut hex, byte| {
+        // Writing to a string never fails.
+        let _ = write!(hex, "{byte:02x}");
+        hex
+    })
+}
+
+/// The words `hex` names ([`said_in`]); none where it is not 64
+/// hex.
+fn named_by(hex: &str) -> Option<Words> {
+    let mut said = [0_u8; 32];
+    let pairs = hex.as_bytes().chunks(2);
+    if hex.len() != 64 || !hex.bytes().all(|digit| digit.is_ascii_hexdigit()) {
+        return None;
+    }
+    for (byte, pair) in said.iter_mut().zip(pairs) {
+        *byte = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
+    }
+    Some(said)
+}
+
+impl Kept {
+    /// Keeps the message `id` as proved in the words `said`: among
+    /// those a link `took`, where no word is kept of it yet, or
+    /// among those this node proved, in place of any word kept,
+    /// one a link took among them, which is this node's own from
+    /// then. The newest [`MOST`] of each are kept.
+    fn keep_proved(&mut self, id: &str, said: Words, took: bool) {
+        if took && self.proved_in.contains_key(id) {
+            return;
+        }
+        if self.proved_in.insert(id.to_owned(), said).is_some() {
+            let Some(at) = self.taken.iter().position(|kept| kept == id) else {
+                return;
+            };
+            self.taken.remove(at);
+        }
+        let share = if took {
+            &mut self.taken
+        } else {
+            &mut self.proved
+        };
+        if share.len() >= MOST
+            && let Some(oldest) = share.pop_front()
+        {
+            self.proved_in.remove(&oldest);
+        }
+        share.push_back(id.to_owned());
+    }
 }
 
 impl Marks {
@@ -145,21 +209,32 @@ impl Marks {
     }
 
     /// Keeps that this node proved the sender of the message `id`
-    /// in the words `body` says ([`words`]), or took it as proved
-    /// in them over a link of its own: the newest [`MOST`] are
-    /// kept, and nothing but this adds one.
+    /// in the words `body` says ([`words`]): the newest [`MOST`]
+    /// are kept.
     pub fn prove(&self, id: &str, body: &Value) {
         let said = words(body);
         let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if kept.proved_in.insert(id.to_owned(), said).is_some() {
-            return;
+        kept.keep_proved(id, said, false);
+    }
+
+    /// Keeps that a link took the message `id` as proved in
+    /// `words`, the 64 hex of them ([`said_in`]), from the node at
+    /// its other end: the newest [`MOST`] taken are kept, apart
+    /// from those this node proved, and a word already kept of the
+    /// message stands. Nothing is kept where `words` is no 64 hex.
+    pub fn took(&self, id: &str, words: &str) {
+        if let Some(said) = named_by(words) {
+            let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            kept.keep_proved(id, said, true);
         }
-        if kept.proved.len() >= MOST
-            && let Some(oldest) = kept.proved.pop_front()
-        {
-            kept.proved_in.remove(&oldest);
-        }
-        kept.proved.push_back(id.to_owned());
+    }
+
+    /// Whether this node keeps the message `id` as proved in
+    /// `words`, the 64 hex of them ([`said_in`]).
+    #[must_use]
+    pub fn keeps(&self, id: &str, words: &str) -> bool {
+        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        named_by(words).is_some_and(|said| kept.proved_in.get(id) == Some(&said))
     }
 
     /// `body`, the message read by the id `id`, as this node hands
@@ -195,7 +270,9 @@ impl Marks {
     #[must_use]
     pub fn taken(&self, id: &str, mut body: Value, proves: bool) -> Value {
         if proves && body.get(FROM_PROVED) == Some(&Value::Bool(true)) {
-            self.prove(id, &body);
+            let said = words(&body);
+            let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            kept.keep_proved(id, said, true);
         } else if let Some(said) = body.as_object_mut() {
             said.remove(FROM_PROVED);
         }
@@ -391,7 +468,6 @@ mod tests {
         assert_eq!(says("far0"), None, "the oldest taken was let go");
         assert_eq!(says("far1"), proved, "and the next taken stands");
     }
-}
 
     // A line a link took that this node then proves itself is its
     // own from then: it is kept among those the node proved, where
@@ -412,3 +488,4 @@ mod tests {
             "the line this node proved was let go for lines taken"
         );
     }
+}

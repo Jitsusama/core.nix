@@ -314,8 +314,9 @@ impl<S: Store> End<S> {
             }
             // Where this machine heard it is its own to know, and
             // that its sender was proved is said on only where this
-            // machine's node keeps that it was.
-            let body = self.store.marks().as_proved(&id, unmarked(body));
+            // machine's node keeps that it was, which an end apart
+            // from that node asks it.
+            let body = self.as_its_node_proved(&id, unmarked(body)).await;
             // Noted as sent before it is written, since a far end slow
             // to read it is no reason to tell its sender it went
             // nowhere; a write that fails ends the link, and the next

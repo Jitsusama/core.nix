@@ -1447,6 +1447,7 @@ async fn run_paced<S: Store>(
         succeeds,
         name,
         node: starting.map(|starting| starting.node),
+        proofs: messages::apart::Proofs::default(),
         fared: None,
         handed_on,
         twice_on,
@@ -3008,6 +3009,8 @@ struct End<S: Store> {
     fared: Option<fared::Fared>,
     /// This machine's node's socket, which starts asked of it go to.
     node: Option<PathBuf>,
+    /// How its node answers an end apart of the lines proved.
+    proofs: messages::apart::Proofs,
     /// What the other end says for this machine's node ([`asked_of`]).
     handed_on: asks::biddings::ForNode,
     /// The sessions held here that the other end's word, refused for
