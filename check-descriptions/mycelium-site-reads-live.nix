@@ -210,7 +210,9 @@
   played back, the page's clock held just past noon, the map drawn as it stood ten minutes or
   an hour earlier at a bracket or a brace from one read of the node, and the outline listing
   that moment, the cells that were there and nothing of now alone, the brackets playing the
-  day in it and Escape, minus and the key to who needs him coming back to now; the whole run
+  day in it and Escape, minus and the key to who needs him coming back to now, and a phone's
+  scale of the day lying across its window over the foot, a finger's target tall in a band no
+  mark stands in, a press along it going to the moment under it; the whole run
   as five parts side by side, each part every fifth case, and the check passing only where the
   cases the parts ran are, one for one, the cases the test holds
 ''
