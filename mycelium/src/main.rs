@@ -12931,7 +12931,7 @@ mod tests {
     #[test]
     fn a_proposal_a_node_kept_as_a_plain_answer_fails_its_send() {
         use mycelium::wire::{Answer, Response};
-        let sent = |rest: serde_json::Map<String, serde_json::Value>| {
+        let sent = |rest: mycelium::record::Rest| {
             Answer::Ok(Response::Sent(Box::new(mycelium::record::Message {
                 id: "1793046604647-HARBOR-7-2".to_owned(),
                 at: "2026-11-30T19:00:00Z".to_owned(),
@@ -12950,12 +12950,12 @@ mod tests {
                 rest,
             })))
         };
-        let mut proposed = serde_json::Map::new();
-        proposed.insert("proposes".to_owned(), serde_json::Value::Bool(true));
+        let field = ("proposes".to_owned(), serde_json::Value::Bool(true));
+        let proposed = std::iter::once(field).collect();
 
         let kept = kept_as_asked(true, &sent(proposed));
-        let answered = kept_as_asked(false, &sent(serde_json::Map::new()));
-        let lost = kept_as_asked(true, &sent(serde_json::Map::new()));
+        let answered = kept_as_asked(false, &sent(mycelium::record::Rest::default()));
+        let lost = kept_as_asked(true, &sent(mycelium::record::Rest::default()));
         let refused = kept_as_asked(true, &Answer::Err("no".to_owned()));
 
         assert!(kept.is_ok(), "a proposal kept as one: {kept:?}");
