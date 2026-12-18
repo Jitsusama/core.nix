@@ -199,6 +199,8 @@ file, and each that stands flushed to the disk,
 `scratch-parts-laid.ts` for its parts laid from where the node
 brings them, each counted against its done file's sum before any
 is laid and taken away once it is,
+`disk-synced.ts` for the one sync of the scratch's disk that makes
+sure of a part laid, before it goes,
 `scratch-parts-record.ts` for what this machine writes down of
 that laying before a part goes, so an arrival asked again takes it
 up where it stood (`scratch-laid-stands.ts` is where a laying
