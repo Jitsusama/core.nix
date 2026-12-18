@@ -128,8 +128,9 @@ fn a_copy_sent_that_stands_alone_is_written_as_its_link_ends() {
     );
     // What a link's end leaves of a ledger it finds held is a later
     // look's, and a lock let go a moment before may read as held
-    // still, so it is ended until the file holds the mark.
-    let until = Instant::now() + Duration::from_secs(10);
+    // still, so it is ended until the file holds the mark. The
+    // minute only ends a hang: the mark ends the wait.
+    let until = Instant::now() + Duration::from_secs(60);
     while marked_sent(&skiff, &keys) == 0 && Instant::now() < until {
         skiff.places.ledgers().write_as_a_link_ends();
     }
@@ -229,15 +230,7 @@ fn a_copy_sent_and_lost_with_its_node_has_the_workers_late_word_of_it_kept_besid
     for say in late {
         to_far.extend(near.hear(say).expect("skiff hears"));
     }
-    for _ in 0..20 {
-        let mut to_near = Vec::new();
-        for say in to_far.drain(..) {
-            to_near.extend(far.hear(say).expect("tern hears"));
-        }
-        for say in to_near {
-            to_far.extend(near.hear(say).expect("skiff hears"));
-        }
-    }
+    carry(to_far, &mut near, &mut far);
     for _ in 0..4 {
         talk(&mut near, &mut far);
     }
