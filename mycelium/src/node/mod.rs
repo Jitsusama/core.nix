@@ -4400,7 +4400,7 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
         Some(refused::Said::Gone(why)) if unheard && by_a_file(whose) => {
             said!(
                 "{described} says its machine is gone ({why}), so it isn't dialled again until \
-                 the text of the file that names it changes"
+                 the note under its line changes, or its file's text where the line has none"
             );
             Heeded::Afresh(refused::Rests::Gone(why))
         }

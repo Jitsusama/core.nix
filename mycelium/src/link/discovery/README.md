@@ -13,7 +13,10 @@ no last line that no newline ends.
 
 `filing.rs` holds what names each machine a links file named, read
 after read: which of its lines a read names afresh, and which it
-finds gone.
+finds gone. A line with a note under it is named afresh as that
+note changes, and a line with none at any change to its file. A
+comment under a line is its note only where it says the line's
+machine started or stopped.
 
 `as_changed.rs` holds cases of a links file read as it changes,
 ahead of the next read its node makes by the clock.

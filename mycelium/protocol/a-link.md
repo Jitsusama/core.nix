@@ -5699,7 +5699,18 @@ Three seams shape a link:
   dropped, and its machine leaves the realm's machines, the sessions it
   carried with it, since nothing names it to come back, until a line
   put back links it again; blank
-  lines and lines starting `#` are passed over, a last line with no
+  lines and lines starting `#` are passed over, all but a line's
+  note: a line starting `#` straight under a line is that line's
+  note where the second word after its `#` is `started` or
+  `stopped`, as `# NAME started WHEN`. A line with a note is named
+  afresh as its note changes, is laid or is taken away, and by no
+  other change to its file, so a file may keep a stopped machine's
+  line, its note saying so, and no change to another line dials it;
+  a line with no note is named afresh at any change to the file. A
+  comment under a line that says neither word is no note, as the
+  one a node's own file lays above the next machine's way. A line
+  the file says twice under two notes has none, and a note a read
+  caught part-way reads as a note changed. A last line with no
   newline is dialled once two reads find it the same, and a file
   owned by a user other than the node's or root, or that its group
   or anyone may write, or that isn't a plain file, is refused, since
@@ -5813,10 +5824,11 @@ Three seams shape a link:
   book, so a node started again before its time dials it again, and a
   start it alone would take has it started again, as a start says. One a
   `--vias-file` line names is dialled again at the first read that
-  finds the file changed in any way, and one given by `--via` once the
+  finds the note under its line changed, or, where its line has no
+  note, the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
-  rewrites its line or says the start at the node's own socket (a
-  maker's word, The Socket), or it reads stopped until the node
+  rewrites its note or its line, or says the start at the node's own
+  socket (a maker's word, The Socket), or it reads stopped until the node
   starts again or a take names it.
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
@@ -5895,9 +5907,10 @@ Three seams shape a link:
   afresh. A node that starts again and finds one kept doesn't dial
   that way as it starts, ahead of worker machines that are up. Its
   log says `WAY said earlier that its machine
-  is stopped (WORDS), which is kept, so it isn't dialled until the text
-  of the file that names it changes, a take names its machine or N
-  seconds on, whichever is first`, `gone` for one gone, with no word of
+  is stopped (WORDS), which is kept, so it isn't dialled until the note
+  under its line changes, or its file's text where the line has none,
+  a take names its machine or N seconds on, whichever is first`, `gone`
+  for one gone, with no word of
   a take, and says it so too of a way that waits this wait again as a
   rest of its machine's link ends, with the node never stopped;
   one said stopped reads stopped from then on the words kept. It is
