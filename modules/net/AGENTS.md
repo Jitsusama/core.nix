@@ -562,7 +562,8 @@ same `/feed/net`: each device as itself, opened in place to its
 controls, each value showing the `home devices` line that sets it, and
 each game console on or away. Where the sites' server may act
 (../local-sites/src/house.rs), a press asks the row's act of this
-socket, an unlock at a second press; elsewhere it copies the line.
+socket, an unlock at a second press on a fresh proving; elsewhere it
+copies the line.
 Each line names its device by the word net's finder takes back to it.
 
 [home-site]: home-site/README.md

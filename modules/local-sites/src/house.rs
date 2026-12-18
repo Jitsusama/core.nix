@@ -12,8 +12,9 @@
 //! marked `sure`, which a page says only once the person pressed a second
 //! time: the page's sure step, as the launcher's Unlock Now row is its
 //! own. net then opens it only for a program of the person's own, which
-//! the server is (who-asked): a session's command reaches neither the
-//! server's acting name in a proven browser nor net's door.
+//! the server is (who-asked), so net's refusal of a session's command
+//! stops nothing asked through here: the server asks an unlock only of a
+//! browser proven within the last minute, once (proof.rs, page.rs).
 
 use std::time::Duration;
 
@@ -104,6 +105,12 @@ impl House {
             }
         };
         Ok(Self { does, device })
+    }
+
+    /// Whether the act draws a lock's bolt, which opens the door.
+    pub fn unlocks(&self) -> bool {
+        let unlock = |control: &str, to: &str| (control, to) == UNLOCK;
+        matches!(&self.does, Does::Set { control, to } if unlock(control, to))
     }
 
     /// What a kept line names the act by: what it does, in a few words.

@@ -5,8 +5,8 @@
 > itself, what it's doing now, its controls where they stand, and the
 > `home devices` line that changes each; and each game console, on the
 > network or away from it. A press on a value asks net to set it once
-> his browser is proven his, an unlock only at a second press; elsewhere
-> a press copies the line.
+> his browser is proven his, an unlock only at a second press and on a
+> proving of the last minute; elsewhere a press copies the line.
 
 - [The page](index.html): one outline, walked by keyboard or pointer, a
   device opened in place to its controls and a control to its values,

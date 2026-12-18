@@ -31,14 +31,16 @@ each as a module.
   and no line a page made.
 - `house.rs`: an act on the house, from a proven browser, reaching the
   stand-in as net's own ask and nothing else the page said, an unlock
-  only once marked sure and then unmarked, net's refusal told in its
+  only once marked sure and then unmarked, and once for each proving
+  of its browser in the last minute, net's refusal told in its
   own code and words, and a line kept of each; a server that proves no
   browser takes none. The stand-in answers net's `home` ask done, or
   for one device refuses it as net does.
 - `proving.rs`: a browser proven as the person's, where the server keeps
   a word: a page in one that isn't is told no act and the link that
   proves it, and its act is refused and kept; the prover's ticket proves
-  a browser once, on the acting name alone; a ticket nobody laid proves
+  a browser once, on the acting name alone, and is kept in a cookie of a
+  minute for an unlock to spend; a ticket nobody laid proves
   nothing; a server told no folder asks for no proof, and takes no talk
   and no answer; and a word is kept
   in nothing but a folder of the account's alone.

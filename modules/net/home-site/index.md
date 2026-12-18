@@ -51,6 +51,9 @@ done, or net's own words for why not. The page may act once this browser
 is proven yours: on its first visit it asks to open a link that proves it,
 and says whether it did. An unlock is asked only at a second press of the
 same value within five seconds; the first says what the second would do.
+Each unlock also asks this browser proven within the last minute, once:
+where it isn't, the page opens the proving link again and says to press
+twice more once the tab says proven.
 Where the page may not act, a press copies the value's line, to run in a
 terminal.
 

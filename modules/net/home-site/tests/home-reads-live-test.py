@@ -345,8 +345,14 @@ def test_a_proven_page_on_the_acting_name_asks_net_to_set_a_value_and_says_it_do
     assert net_daemon.steers == [home(HALL, do="set", control="mode", to="cool")]
 
 
-def test_an_unlock_is_asked_only_at_a_second_press(acting: Page, net_daemon: StandIn) -> None:
-    """A first press on Unlocked says what a second does and asks nothing; the second asks."""
+def test_an_unlock_is_asked_only_at_a_second_press(
+    acting: Page, net_daemon: StandIn, tmp_path: Path
+) -> None:
+    """A first press on Unlocked says what a second does and asks nothing; the second asks.
+
+    Each unlock spends the browser's proving, so a second asks it proven anew, and goes once
+    it is.
+    """
     opened(acting, FRONT, f"{FRONT} bolt")
     unlocked = line(row(acting, f"{FRONT} bolt unlocked"))
     unlocked.click()
@@ -358,7 +364,21 @@ def test_an_unlock_is_asked_only_at_a_second_press(acting: Page, net_daemon: Sta
     expect(foot(acting), "the foot never said the door was unlocked").to_contain_text(
         "Unlock Front Door: done.", timeout=PACE_MS
     )
-    assert net_daemon.steers == [home(FRONT, do="set", control="bolt", to="unlocked")]
+    unlock = home(FRONT, do="set", control="bolt", to="unlocked")
+    assert net_daemon.steers == [unlock]
+    unlocked.click()
+    unlocked.click()
+    expect(foot(acting), "a second unlock didn't ask the browser proven anew").to_contain_text(
+        "To unlock Front Door, this browser is proven again first", timeout=PACE_MS
+    )
+    assert net_daemon.steers == [unlock], "an unlock was asked on a proving already spent"
+    proves(tmp_path, acting, followed=2)
+    unlocked.click()
+    unlocked.click()
+    expect(foot(acting), "an unlock on a fresh proving wasn't done").to_contain_text(
+        "Unlock Front Door: done.", timeout=PACE_MS
+    )
+    assert net_daemon.steers == [unlock, unlock]
 
 
 def test_what_net_refuses_is_said_in_its_own_words(acting: Page, net_daemon: StandIn) -> None:

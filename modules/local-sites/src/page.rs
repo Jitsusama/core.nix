@@ -31,6 +31,8 @@ use tungstenite::{Message, WebSocket};
 use crate::act::{self, Asking, Missed};
 use crate::config::Feed;
 use crate::gate::{self, Passed};
+use crate::house::House;
+use crate::proof::{self, Proof};
 use crate::turn::{Owed, Teller, Turned};
 use crate::upstream::{self, Leave, Reader, Upstreams};
 
@@ -50,14 +52,16 @@ const ALREADY: &str = "already asked";
 /// act, in the words it is refused in, or none where it may, the origin
 /// of the pages that may, where the page's own name bars it and the
 /// server has one (door.rs), the link that proves its browser, where
-/// only that bars it (proof.rs), and the origin its own handshake said,
-/// which a kept line says an act was asked from.
+/// only that bars it (proof.rs), the proof and the ticket its browser
+/// said it was proven by freshly, which an unlock spends, and the origin
+/// its own handshake said, which a kept line says an act was asked from.
 pub struct Opened<'a> {
     pub name: &'a str,
     pub feed: &'a Feed,
     pub barred: Option<String>,
     pub acting: Option<String>,
     pub prove: Option<&'static str>,
+    pub freshly: Option<(&'a Proof, String)>,
     pub origin: String,
 }
 
@@ -214,8 +218,23 @@ fn asked(
                 .map(|_| gate::error(&id, "unavailable", UNTHREADED))
         }
         Passed::Act { id, act } => acted(&id, act, opened, upstreams, to),
-        Passed::House { id, house } => acted(&id, house, opened, upstreams, to),
+        Passed::House { id, house } => {
+            unlocked(&id, &house, opened).or_else(|| acted(&id, house, opened, upstreams, to))
+        }
     }
+}
+
+/// Why `house`, a page's under `id`, isn't asked of net, kept and told
+/// now: an unlock from a browser that spends no proving of the last
+/// minute (proof.rs). Any other act on the house, and an unlock that
+/// spends one, is asked.
+fn unlocked(id: &Value, house: &House, opened: &Opened) -> Option<Value> {
+    let freshly = opened.freshly.as_ref();
+    if !house.unlocks() || freshly.is_some_and(|(proof, ticket)| proof.spends(ticket)) {
+        return None;
+    }
+    let refused = gate::error(id, "unproven", proof::STALE);
+    Some(keeps(&opened.origin, &house.named(), house.whom(), refused))
 }
 
 /// Asks the feed's daemon for `act`, a page's under `id`, answered by

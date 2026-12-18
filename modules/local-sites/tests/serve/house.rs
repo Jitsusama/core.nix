@@ -1,8 +1,9 @@
 //! An act on the house (../serve.rs runs these): from a page in a browser
 //! proven as the person's, each reaches the feed's daemon, standing in
 //! for net, as net's own ask and nothing else the page said; an unlock
-//! only once marked sure, and then unmarked, since net reads who asks;
-//! net's refusal told in its own code and words; and a line kept of each.
+//! only once marked sure, and then unmarked, since net reads who asks,
+//! and once for each proving of its browser in the last minute; net's
+//! refusal told in its own code and words; and a line kept of each.
 //! A server that proves no browser takes none.
 
 use serde_json::{Value, json};
@@ -12,6 +13,11 @@ use super::acts::{hello, live_page};
 use super::proving::proven;
 use super::stand_in::{NO_DEVICE, NO_DEVICE_SAID};
 use super::{ask, served, told};
+
+/// What an unlock from a browser not proven in the last minute is
+/// refused in.
+const STALE: &str = "an unlock asks this browser proven within the last minute, once: \
+     prove it again, then ask it again";
 
 /// The made-up house's thermostat and front door.
 const HALL: &str = "mac:02:00:00:00:00:0d";
@@ -61,11 +67,17 @@ fn each_act_on_the_house_reaches_net_as_its_own_ask_and_nothing_more() {
         json!({"id": 4, "acted": {"act": "home", "device": DOOR}}),
         "an unlock marked sure wasn't asked"
     );
-    let lost = json!({"do": "set", "device": NO_DEVICE, "control": "mode", "to": "off"});
-    ask(&mut page, &home(5, &lost));
+    ask(&mut page, &home(5, &sure));
     assert_eq!(
         told(&mut page),
-        json!({"id": 5, "error": {"code": "no-device", "message": NO_DEVICE_SAID}}),
+        json!({"id": 5, "error": {"code": "unproven", "message": STALE}}),
+        "a second unlock was asked on the proving the first spent"
+    );
+    let lost = json!({"do": "set", "device": NO_DEVICE, "control": "mode", "to": "off"});
+    ask(&mut page, &home(6, &lost));
+    assert_eq!(
+        told(&mut page),
+        json!({"id": 6, "error": {"code": "no-device", "message": NO_DEVICE_SAID}}),
         "net's refusal wasn't told in its own code and words"
     );
     assert_eq!(
@@ -87,6 +99,10 @@ fn each_act_on_the_house_reaches_net_as_its_own_ask_and_nothing_more() {
             format!("act: home set heat to 21.5 for {HALL}, asked by a page at {origin}: done"),
             format!("act: home for {DOOR}, asked by a page at {origin}: refused: {why}"),
             format!("act: home set bolt to unlocked for {DOOR}, asked by a page at {origin}: done"),
+            format!(
+                "act: home set bolt to unlocked for {DOOR}, asked by a page at {origin}: \
+                 unproven: {STALE}"
+            ),
             format!(
                 "act: home set mode to off for {NO_DEVICE}, asked by a page at {origin}: \
                  no-device: {NO_DEVICE_SAID}"

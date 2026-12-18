@@ -90,4 +90,14 @@ it("says what it asks, what a first unlock waits for, and what became of each", 
   );
   const why = "no device of the house goes by mac:02:00:00:00:00:0d";
   assert.equal(doneWords({ acted: false, why }, HEAT, "Hall", "Heat"), why);
+  assert.equal(
+    doneWords(
+      { acted: false, why: "a minute passed", reprove: true },
+      UNLOCK,
+      "Front Door",
+      "Unlocked",
+    ),
+    "To unlock Front Door, this browser is proven again first: once the tab that opens says so, " +
+      "press Unlocked twice more.",
+  );
 });

@@ -194,7 +194,7 @@ fn prove(server: &Server, stream: &mut Asker, head: &Head) {
     let query = head.path.split_once('?').map_or("", |(_, query)| query);
     let mut said = query.split('&').filter_map(|pair| pair.split_once('='));
     let ticket = said.find_map(|(name, ticket)| (name == "ticket").then_some(ticket));
-    if !ticket.is_some_and(|ticket| proof.takes(ticket)) {
+    let Some(ticket) = ticket.filter(|ticket| proof.takes(ticket)) else {
         return send(
             stream,
             403,
@@ -202,7 +202,7 @@ fn prove(server: &Server, stream: &mut Asker, head: &Head) {
             "text/plain",
             b"no ticket, or one spent, stale or never laid: open the map again\n",
         );
-    }
+    };
     let told = Told {
         kind: "text/html; charset=utf-8",
         body: PROVEN_PAGE.as_bytes(),
@@ -212,7 +212,10 @@ fn prove(server: &Server, stream: &mut Asker, head: &Head) {
         stream,
         (200, "OK"),
         &told,
-        &[("Set-Cookie", &proof.cookie())],
+        &[
+            ("Set-Cookie", &proof.cookie()),
+            ("Set-Cookie", &Proof::fresh_cookie(ticket)),
+        ],
     );
 }
 
@@ -254,6 +257,7 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
     let mut barred = None;
     let mut elsewhere = false;
     let mut prove = None;
+    let mut freshly = None;
     let mut said = String::new();
     let unframed = |headers: &mut tungstenite::http::HeaderMap| {
         if asker.acting {
@@ -275,6 +279,7 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
             elsewhere = barred.is_some();
             let cookies = request.headers().get("cookie");
             let cookies = cookies.and_then(|cookies| cookies.to_str().ok());
+            freshly = Proof::freshly(cookies);
             // A page the acting name served acts only in a proven browser,
             // where the server keeps a word to prove one by.
             match &server.proving {
@@ -312,12 +317,17 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
         let hidden = name == ANSWERED_BY && (barred.is_some() || unproving);
         let unread = hidden.then(|| feed.unread());
         let feed = unread.as_ref().unwrap_or(feed);
+        let proof = match &server.proving {
+            Proving::Held(proof) => Some(proof),
+            Proving::Unasked | Proving::Broken => None,
+        };
         let opened = Opened {
             name,
             feed,
             barred,
             acting,
             prove,
+            freshly: proof.zip(freshly),
             origin: said,
         };
         page::serve(socket, (to, owed), &opened, &server.upstreams);

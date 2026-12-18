@@ -74,7 +74,9 @@ fn got(served: &Served, path: &str, cookie: &str) -> (String, String) {
     (status, headers)
 }
 
-/// The cookie a browser keeps once `path`, a ticket's, has proven it.
+/// The cookies a browser keeps once `path`, a ticket's, has proven it:
+/// the word's, kept 400 days, and the ticket's, kept a minute for an
+/// unlock to spend.
 fn cookie(served: &Served, path: &str) -> String {
     let (status, headers) = got(served, path, "theme=dark");
     assert_eq!(status, "HTTP/1.1 200 OK", "a fresh ticket proved nothing");
@@ -82,7 +84,23 @@ fn cookie(served: &Served, path: &str) -> String {
     for part in ["Max-Age=34560000", "Path=/", "HttpOnly", "SameSite=Strict"] {
         assert!(set.contains(part), "the cookie doesn't say {part}: {set}");
     }
-    set.split(';').next().expect("the cookie's pair").to_owned()
+    let fresh = headers
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .find_map(|(key, value)| {
+            let value = value.trim();
+            (key.eq_ignore_ascii_case("set-cookie") && value.starts_with("proven-freshly="))
+                .then_some(value)
+        });
+    let fresh = fresh.expect("a browser just proven isn't told so for an unlock");
+    for part in ["Max-Age=60", "Path=/", "HttpOnly", "SameSite=Strict"] {
+        assert!(
+            fresh.contains(part),
+            "the fresh cookie doesn't say {part}: {fresh}"
+        );
+    }
+    let pair = |set: &str| set.split(';').next().expect("the cookie's pair").to_owned();
+    format!("{}; {}", pair(set), pair(fresh))
 }
 
 /// A server that keeps a word and a page of `feed` the acting name

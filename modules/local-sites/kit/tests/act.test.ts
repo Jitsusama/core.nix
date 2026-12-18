@@ -197,6 +197,14 @@ it("an act on the house is told done, or refused in net's own words", () => {
   const why = "no device of the house goes by mac:02:00:00:00:00:0d";
   refused.socket().tell({ id: 2, error: { code: "no-device", message: why } });
   assert.deepEqual(refused.told, [{ acted: false, why }]);
+  const stale = heated();
+  const again = "an unlock asks this browser proven within the last minute, once";
+  stale.socket().tell({ id: 2, error: { code: "unproven", message: again } });
+  assert.deepEqual(
+    stale.told,
+    [{ acted: false, why: again, reprove: true }],
+    "an unlock refused for its browser's proving didn't ask it proven anew",
+  );
 });
 
 it("an act on the house waits longer than the server waits on net before it gives up", () => {

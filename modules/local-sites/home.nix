@@ -243,8 +243,9 @@ let
           sets, presses, opens or closes something on a device net's Home
           keeps, which the server writes as net's own home ask from a few
           plain words (src/house.rs), and unlocks a door only once the
-          page marks it sure. Like talk and answer, it is taken only from
-          a browser proven as his.
+          page marks it sure, from a browser proven in the last minute,
+          once. Like talk and answer, it is taken only from a browser
+          proven as his.
         '';
       };
     };

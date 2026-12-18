@@ -17,6 +17,14 @@
 //! command that can reach the desktop's opener proves his browser and
 //! nothing of its own.
 //!
+//! An unlock asks more than the cookie, since the server asks net as the
+//! person's own program and net then opens the door for it: a browser
+//! proven within the last minute, once. A ticket taken sets a second
+//! cookie, kept a minute, and the server keeps that ticket as taken; an
+//! unlock spends it, so the next asks a proving anew. A command driving
+//! a browser that holds the word's cookie then unlocks nothing unless a
+//! proving opens in the person's own browser, in front of him.
+//!
 //! The folder is taken as it is found. The harness makes it before each
 //! fence, so the server makes it only where it is missing, never removes
 //! or renames it, writes every byte inside it, and refuses whatever
@@ -27,10 +35,20 @@ use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 /// The cookie a proven browser says the word in.
 pub const COOKIE: &str = "proven";
+
+/// The cookie a browser proven within the last minute says its ticket
+/// in, which an unlock spends.
+pub const FRESHLY: &str = "proven-freshly";
+
+/// What an unlock from a browser not proven within the last minute is
+/// refused in, under its own code, `unproven`, so the page proves it.
+pub const STALE: &str = "an unlock asks this browser proven within the last minute, once: \
+     prove it again, then ask it again";
 
 /// The link a page follows to have its browser proven: a scheme the
 /// module gives the desktop, which runs `local-sites prove` for it.
@@ -62,6 +80,9 @@ const LETTERS: usize = 64;
 pub struct Proof {
     folder: PathBuf,
     word: String,
+    /// The tickets taken in the last minute, with when, each spent by an
+    /// unlock.
+    taken: Mutex<Vec<(String, Instant)>>,
 }
 
 impl Proof {
@@ -79,6 +100,7 @@ impl Proof {
         Ok(Self {
             folder: folder.to_owned(),
             word,
+            taken: Mutex::default(),
         })
     }
 
@@ -106,7 +128,38 @@ impl Proof {
                 .ok()
                 .and_then(|laid| laid.elapsed().ok())
                 .is_some_and(|since| since <= FRESH);
-        fs::remove_file(&file).is_ok() && fresh
+        let taken = fs::remove_file(&file).is_ok() && fresh;
+        if taken {
+            let mut kept = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+            kept.retain(|(_, when)| when.elapsed() <= FRESH);
+            kept.push((ticket.to_owned(), Instant::now()));
+        }
+        taken
+    }
+
+    /// The ticket a request's `Cookie` header says it was proven by
+    /// freshly, where it says one of a ticket's shape.
+    pub fn freshly(cookies: Option<&str>) -> Option<String> {
+        let said = cookies.into_iter().flat_map(|all| all.split(';'));
+        let mut freshly =
+            said.filter_map(|one| one.trim().strip_prefix(FRESHLY)?.strip_prefix('='));
+        freshly.find(|ticket| lettered(ticket)).map(str::to_owned)
+    }
+
+    /// Spends `ticket` on an unlock: whether it was taken within the last
+    /// minute and not spent since.
+    pub fn spends(&self, ticket: &str) -> bool {
+        let mut kept = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.retain(|(_, when)| when.elapsed() <= FRESH);
+        let found = kept.iter().position(|(taken, _)| alike(taken, ticket));
+        found.map(|at| kept.swap_remove(at)).is_some()
+    }
+
+    /// The `Set-Cookie` a browser just proven by `ticket` says so by, for
+    /// a minute, kept as the word's cookie is.
+    pub fn fresh_cookie(ticket: &str) -> String {
+        let minute = FRESH.as_secs();
+        format!("{FRESHLY}={ticket}; Max-Age={minute}; Path=/; HttpOnly; SameSite=Strict")
     }
 
     /// The `Set-Cookie` a browser is proven by: the word, for this name
@@ -322,6 +375,46 @@ mod tests {
         let ticket = ticket(&folder).expect("a ticket");
         assert!(proof.takes(&ticket), "a fresh ticket wasn't taken");
         assert!(!proof.takes(&ticket), "a ticket was taken twice");
+    }
+
+    #[test]
+    fn a_ticket_taken_is_spent_by_one_unlock_alone() {
+        let folder = folder("spent");
+        let proof = Proof::held(&folder).expect("a start");
+        let ticket = ticket(&folder).expect("a ticket");
+        assert!(!proof.spends(&ticket), "a ticket never taken was spent");
+        assert!(proof.takes(&ticket), "a fresh ticket wasn't taken");
+        let set = Proof::fresh_cookie(&ticket);
+        let pair = set.split(';').next().expect("the cookie's pair");
+        let said = Proof::freshly(Some(&format!("{}; {pair}", sent(&proof))));
+        assert_eq!(
+            said.as_deref(),
+            Some(&*ticket),
+            "the fresh cookie wasn't read"
+        );
+        assert!(proof.spends(&ticket), "a ticket just taken wasn't spent");
+        assert!(!proof.spends(&ticket), "a ticket was spent twice");
+        for part in ["Max-Age=60", "Path=/", "HttpOnly", "SameSite=Strict"] {
+            assert!(set.contains(part), "{set} doesn't say {part}");
+        }
+    }
+
+    #[test]
+    fn a_ticket_taken_past_its_minute_is_spent_by_no_unlock() {
+        let folder = folder("aged");
+        let proof = Proof::held(&folder).expect("a start");
+        let ticket = ticket(&folder).expect("a ticket");
+        assert!(proof.takes(&ticket), "a fresh ticket wasn't taken");
+        let mut kept = proof.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        let long_since = Instant::now().checked_sub(2 * FRESH);
+        kept[0].1 = long_since.expect("a machine up two minutes");
+        drop(kept);
+        assert!(!proof.spends(&ticket), "a proving past its minute unlocked");
+        assert_eq!(
+            Proof::freshly(Some("proven-freshly=guess")),
+            None,
+            "a guess was read"
+        );
     }
 
     #[test]

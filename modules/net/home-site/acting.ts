@@ -143,8 +143,17 @@ function armedWords(ask: Act, device: string, value: string): string {
   return `Press it again to ${doing(ask, device, value)}; that opens the door.`;
 }
 
-/** What the foot says of an act done, or, of one refused, net's or the server's own words. */
+/**
+ * What the foot says of an act done, or, of one refused, net's or the server's own words; or, of
+ * an unlock refused until the browser is proven anew, what to do, since the page proves it.
+ */
 function doneWords(outcome: Outcome, ask: Act, device: string, value: string): string {
+  if (!outcome.acted && outcome.reprove === true) {
+    return (
+      `To ${doing(ask, device, value)}, this browser is proven again first: once the tab that ` +
+      `opens says so, press ${value} twice more.`
+    );
+  }
   if (!outcome.acted) {
     return outcome.why;
   }

@@ -134,8 +134,9 @@ What holds it together:
 - **An act on the house is net's own ask.** net's feed also names
   `home`: a `set`, `press`, `open` or `close` of a device, each word a
   plain one, and an unlock only marked `"sure": true` by the page's
-  second press ([`src/house.rs`][house]). The server writes net's ask
-  from those words alone, the mark dropped, since net judges who asks.
+  second press and from a browser proven in the last minute, once
+  ([`src/house.rs`][house]). The server writes net's ask from those
+  words alone, as his own program, which net opens a door for.
 - **What the acting name doesn't stop.** A browser can't say another
   page's origin, so no document and no page elsewhere acts through
   Joel's browser. Any process on this machine that reaches the port can

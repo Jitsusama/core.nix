@@ -12,7 +12,7 @@
 // every page drawn as one outline.
 
 import { type House as Act, actOnHouse } from "../../local-sites/kit/act.ts";
-import { followed, seekActs } from "../../local-sites/kit/acting.ts";
+import { followed, PROVE, seekActs } from "../../local-sites/kit/acting.ts";
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { rowOf } from "../../local-sites/kit/outline.ts";
@@ -224,9 +224,14 @@ function ask(row: HTMLElement, id: string, asked: Act): void {
     return;
   }
   sayDone(askingWords(asked, device, value));
-  actOnHouse("net", twice ? sureOf(asked) : asked, (outcome) =>
-    sayDone(doneWords(outcome, asked, device, value)),
-  );
+  actOnHouse("net", twice ? sureOf(asked) : asked, (outcome) => {
+    // An unlock spends a proving of the last minute, so one refused for that has the browser
+    // proven anew, in a tab of its own, as a first visit does.
+    if (!outcome.acted && outcome.reprove === true) {
+      followed(PROVE);
+    }
+    sayDone(doneWords(outcome, asked, device, value));
+  });
 }
 
 /**

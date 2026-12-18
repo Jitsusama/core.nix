@@ -18,7 +18,10 @@ sites' server's `home` act (`../../local-sites/src/house.rs`), which
 passes it to net's socket in the person's name, once this browser is
 proven his (the kit's `acting.ts`). An unlock is asked only at a second
 press of the same value within five seconds, the first saying what the
-second would do, and goes as net's sure unlock. Where the server takes
+second would do, and goes as net's sure unlock. Each unlock spends a
+proving of the browser in the last minute, so one refused for that has
+the page open the proving link again and say to press twice once the
+tab says proven. Where the server takes
 no act, or the browser isn't proven, a press copies the value's line
 instead, and a load, an address or a key sets nothing.
 

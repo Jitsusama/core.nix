@@ -483,13 +483,14 @@ def follows_the_proving_link(page: Page) -> None:
     page.add_init_script(FOLLOWS)
 
 
-def proves(folder: Path, page: Page) -> None:
+def proves(folder: Path, page: Page, followed: int = 1) -> None:
     """Prove `page`'s browser as his desktop does, once the page has followed the link.
 
     The server's own prover lays a ticket and hands the stand-in opener its address, which
     is opened in a tab beside the page, as his browser opens it, and closed once it says so.
+    A page that proves its browser anew, as for an unlock, waits on its `followed`th link.
     """
-    page.wait_for_function("globalThis.followed?.length === 1", timeout=FOLLOWING_MS)
+    page.wait_for_function(f"globalThis.followed?.length === {followed}", timeout=FOLLOWING_MS)
     config = str(folder / "config.json")
     subprocess.run([os.environ["LOCAL_SITES"], "--config", config, "prove", PROVE], check=True)
     tab = page.context.new_page()

@@ -50,11 +50,16 @@ interface Picked {
 /**
  * What became of an act: done, on which machine, or not, and why in the
  * refuser's words. An answer `kept` went to no session yet: nothing hears
- * its session now, and it is given the answer when it asks again.
+ * its session now, and it is given the answer when it asks again. One
+ * refused to `reprove` asks the browser proven anew first: an unlock
+ * spends a proving of the last minute (../src/proof.rs).
  */
 type Outcome =
   | { readonly acted: true; readonly machine: string | null; readonly kept?: true }
-  | { readonly acted: false; readonly why: string };
+  | { readonly acted: false; readonly why: string; readonly reprove?: true };
+
+/** The code an act is refused under where its browser must be proven anew first. */
+const REPROVE = "unproven";
 
 /**
  * An act on a device of the house, by net's id for it, as the launcher's
@@ -176,7 +181,12 @@ function outcomeOf(answer: Fields | null): Outcome {
   }
   const error = answer?.["error"];
   const why = isObject(error) ? error["message"] : undefined;
-  return { acted: false, why: typeof why === "string" && why !== "" ? why : UNANSWERED };
+  const reprove = isObject(error) && error["code"] === REPROVE ? { reprove: true as const } : {};
+  return {
+    acted: false,
+    why: typeof why === "string" && why !== "" ? why : UNANSWERED,
+    ...reprove,
+  };
 }
 
 /** What an ask says of the choice it `picks`: its raising only where the page was shown one. */

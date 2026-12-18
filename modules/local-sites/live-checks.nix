@@ -508,8 +508,8 @@ onLinux {
   # address opening a device and following the one open, the skill's page
   # checks and probes at two widths in both looks, and nothing logged; and,
   # on a server that lets it act, a press asking net to set a value from a
-  # proven browser on the acting name, an unlock only at a second press and
-  # net's refusal in its own words. Its feed is the one home.nix declares.
+  # proven browser on the acting name, an unlock only at a second press,
+  # each spending a proving of its own, and net's refusal in its own words. Its feed is the one home.nix declares.
   home-site-reads-live =
     let
       page = sites.localSite {
