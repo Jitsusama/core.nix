@@ -296,6 +296,9 @@ impl Acts {
         if let Some(lays) = self.lays.get() {
             lays.reached(address);
         }
+        if let Some(tells) = self.tells.get() {
+            tells.reached(address);
+        }
     }
 
     /// Each done of his on a to-do a session elsewhere said, as it
@@ -404,6 +407,7 @@ impl Acts {
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
         marked(records, afar);
         back::offered(records, afar);
+        self.owners(records, afar);
         self.owing(records, afar);
         self.turning(records);
         self.told(records, afar);

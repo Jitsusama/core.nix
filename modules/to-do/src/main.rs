@@ -1126,10 +1126,13 @@ struct Sockets {
 /// through that node too (sends.rs), and his clears on them are kept
 /// beside the file `paths` names for them, in one of the acts' own,
 /// read here so they stand before the first is told (acts/clear.rs).
+/// The owner of each to-do he cleared is told so through it
+/// (tells.rs).
 fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>, paths: &Paths) {
     if let Some(acts) = acts {
         acts.sending(sends::Sends::through(node.clone(), waking(tell)));
         acts.laying(laid::Lays::through(node.clone()));
+        acts.telling(tells::Tells::through(node.clone(), waking(tell)));
         if let Some(kept) = &paths.far {
             acts.clearing(kept.with_file_name("cleared.json"));
         }

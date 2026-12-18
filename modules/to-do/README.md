@@ -252,6 +252,48 @@ The journal is told one line of each: `todo: he cleared
 "<quest>:<id>", not done`, or `todo: his clear on "<quest>:<id>" was
 not kept:` and why in a few words.
 
+#### Its Owner Told
+
+A clear settles nothing, so the session that raised the to-do is told,
+or it would rest on a row he will never answer
+([`src/acts/owner.rs`][owner], [`src/tells.rs`][tells]). Where the
+daemon follows a node, the node is asked to steer that session by the
+address it goes by, the folder's to-dos' too, with his answer to the
+to-do as his done goes, here of another value:
+
+```json
+{"act": "answer", "want": "to-do:<quest>:<id>", "from": "joel",
+ "value": "cleared", "raised": 2, "at": "2026-12-14T03:31:00.000Z"}
+```
+
+`raised` is left out where the session gives no count. A harness takes
+it as cleared and not done: nothing is settled and nothing granted.
+
+- It is owed from the telling after the act, once for each saying. The
+  same said anew stays cleared, its owner is told `cleared` again, and
+  the journal one line: `todo: "<quest>:<id>" was said anew, the same,
+  and stays cleared`.
+- It is never let go untold. One the node didn't hand over is sent
+  again as a done is, sooner when the node says its session again, and
+  each 300 s at the slowest. At the sixth send not handed over the
+  journal is told `todo: his clear on "<quest>:<id>" is not yet told
+  its owner`, once, and it stays owed. It never comes back to him for
+  being untold.
+- Where its session has ended it is owed the session that has the
+  to-do's hypha loaded, and while none has it is sent nowhere and stays
+  owed.
+- What is owed and what was told is kept in `owners` in `cleared.json`,
+  so one not yet told is owed again after a start and one told is not
+  told twice. With no `--far` it is held in memory alone.
+- A clear he takes back, or whose to-do asks something else and so
+  waits on him again, has its owner told `"value": "uncleared"` where
+  that owner was told of the clear, and nothing where it wasn't. That
+  word is sent six times at the most.
+- A to-do whose session gives no address and name has nobody to tell,
+  and a daemon that follows no node tells nobody and counts none.
+
+Once an hour the journal is told `todo: clears owed their owner: N`.
+
 ### A Word Taken Back
 
 `{"ask": "act", "act": "notNowBack", "item": "<quest>:<id>"}` takes
@@ -533,6 +575,8 @@ What it does not do:
 [settle]: src/settle.rs
 [back]: src/acts/back.rs
 [clear]: src/acts/clear.rs
+[owner]: src/acts/owner.rs
+[tells]: src/tells.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs
 [laid]: src/laid.rs

@@ -20,6 +20,10 @@
 //! key, and is let go only to keep to [`MOST`], the one kept longest
 //! first, which the journal is told.
 //!
+//! The file holds beside them what each cleared to-do's owner is
+//! owed or was told of it (owner.rs), the folder's too, so a clear
+//! not yet told its owner is owed still after a start.
+//!
 //! The journal is told one line of each clear and of each refused,
 //! with why, so they can be counted.
 
@@ -31,6 +35,7 @@ use std::sync::PoisonError;
 use daemon_serve::asks::error;
 use serde_json::{Value, json};
 
+use super::owner::Owner;
 use super::{Acts, Afar, Sayer};
 use crate::interface::Act;
 use crate::settle::{CLEARED, Refused, refused, written};
@@ -42,7 +47,7 @@ pub(super) const ACT: &str = "clear";
 /// The most clears on far to-dos kept: as many as far to-dos no
 /// session says are kept (far/kept.rs), past which no list of his
 /// could show them.
-const MOST: usize = 256;
+pub(super) const MOST: usize = 256;
 
 /// The version of the file his clears on far to-dos are kept in.
 const VERSION: u64 = 1;
@@ -79,33 +84,48 @@ impl Clear {
     }
 }
 
-/// His clears on far to-dos, in the order he gave them, and the file
-/// they are kept in, none until one is given.
+/// His clears on far to-dos, in the order he gave them; what the
+/// owner of each to-do he cleared is owed of it, the folder's too; and
+/// the file both are kept in, none until one is given.
 #[derive(Default)]
 pub(super) struct Book {
     path: Option<PathBuf>,
     kept: Vec<Clear>,
+    owners: Vec<Owner>,
 }
 
-/// The clears the file at `path` holds; none where there is no file,
-/// or one that isn't this version's.
-fn read(path: &Path) -> Vec<Clear> {
-    let text = fs::read_to_string(path).unwrap_or_default();
+/// The clears the file at `path` holds, and what their owners are
+/// owed; none where there is no file, which is so until he clears a
+/// first to-do, or one that isn't this version's, and none, said to
+/// the journal, where a file there can't be read.
+fn read(path: &Path) -> (Vec<Clear>, Vec<Owner>) {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(error) => {
+            eprintln!(
+                "<4>todo: the to-dos he cleared couldn't be read, so none stands cleared \
+                 from before: {}: {error}",
+                path.display()
+            );
+            String::new()
+        }
+    };
     let file = serde_json::from_str::<Value>(&text).unwrap_or_default();
     if file["version"] != VERSION {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
-    let kept = file["cleared"].as_array().into_iter().flatten();
-    kept.filter_map(Clear::read).collect()
+    let listed = |name: &str| file[name].as_array().into_iter().flatten();
+    let kept = listed("cleared").filter_map(Clear::read).collect();
+    (kept, listed("owners").filter_map(Owner::read).collect())
 }
 
-/// Writes `kept` whole to the file at `path`.
-fn write(path: &Path, kept: &[Clear]) -> io::Result<()> {
+/// Writes `kept` and `owners` whole to the file at `path`.
+fn write(path: &Path, kept: &[Clear], owners: &[Owner]) -> io::Result<()> {
     let cleared: Vec<Value> = kept.iter().map(Clear::written).collect();
-    written(
-        path,
-        &json!({"version": VERSION, "cleared": cleared}).to_string(),
-    )
+    let owners: Vec<Value> = owners.iter().map(Owner::written).collect();
+    let file = json!({"version": VERSION, "cleared": cleared, "owners": owners});
+    written(path, &file.to_string())
 }
 
 impl Book {
@@ -133,9 +153,29 @@ impl Book {
     /// Takes `kept` as his clears once the file holds them.
     fn keep(&mut self, kept: Vec<Clear>) -> io::Result<()> {
         let path = self.path.as_deref().ok_or(io::ErrorKind::NotFound)?;
-        write(path, &kept)?;
+        write(path, &kept, &self.owners)?;
         self.kept = kept;
         Ok(())
+    }
+
+    /// What each cleared to-do's owner is owed of it.
+    pub(super) fn owners(&self) -> &[Owner] {
+        &self.owners
+    }
+
+    /// Takes `owners` as what the owners are owed, and writes it where
+    /// there is a file and it reads otherwise than before. It is held
+    /// in memory whether or not it could be written, so this run of the
+    /// daemon tells by it all the same.
+    pub(super) fn own(&mut self, owners: Vec<Owner>) -> io::Result<()> {
+        if owners == self.owners {
+            return Ok(());
+        }
+        self.owners = owners;
+        match self.path.as_deref() {
+            Some(path) => write(path, &self.kept, &self.owners),
+            None => Ok(()),
+        }
     }
 
     /// Says each clear in `here` as his word on its to-do, where the
@@ -176,7 +216,7 @@ impl Acts {
     /// row he cleared never comes back with a start.
     pub fn clearing(&self, path: PathBuf) {
         let mut cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
-        cleared.kept = read(&path);
+        (cleared.kept, cleared.owners) = read(&path);
         cleared.path = Some(path);
     }
 
