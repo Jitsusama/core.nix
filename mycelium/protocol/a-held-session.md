@@ -1591,10 +1591,10 @@ else a word, which waits its turn, else the start it tries by itself.
 Where nothing came the program stays parked, as it was. A holder
 told to end under a claim ends as told.
 
-A mark whose claimer the holder reads as running no more is no
-claim: the holder answers nothing, holds nothing back, says so once
-on its log, naming the run and the `pid`, and leaves the mark for its
-node. It reads whether the claimer runs as it first finds a mark or
+A mark whose claimer the holder reads as not running is no claim:
+the holder answers nothing, holds nothing back, says so once on its
+log, naming the run and the `pid`, and leaves the mark for its node.
+It reads whether the claimer runs as it first finds a mark or
 finds another laid over it, and once more at each wake that reaches
 it under a claim it answered, never between: a claimer that ended
 since its answer is found out at the next wake, which starts the
