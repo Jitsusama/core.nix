@@ -12,10 +12,12 @@
  *
  * Only a run a line of the person's started or joined is read again,
  * since a run a peer or a finished job woke writes to nobody waiting,
- * and only a reply of some length. When such a run comes to its end,
- * the session is asked once, in a message kept out of sight, to read
- * its draft as its reader will and write it again; the second reply is
- * the one the person reads.
+ * and only a reply of some length that closes on no line a harness
+ * reads. When such a run comes to its end, the session is asked once,
+ * in a message kept out of sight, to read its draft as its reader will
+ * and write it again; the second reply is the one the person reads.
+ * Until that reply is written no tool runs: the ask changes words and
+ * nothing else.
  *
  * The draft is kept off the screen, since a reply that is read and
  * then changes is worse than one that takes longer. While a reply
@@ -42,6 +44,7 @@ import { noteSwitch } from "../../lib/prose/reply-note.ts";
 import {
 	earnsReread,
 	REREAD_TYPE,
+	REREAD_WRITES_ONLY,
 	replacesDraft,
 	rereadNote,
 } from "../../lib/prose/reread.ts";
@@ -289,10 +292,41 @@ export function registerReread(pi: ExtensionAPI, ids: SessionIds): void {
 		};
 	});
 
+	pi.on("tool_call", (_event, ctx) => {
+		// Asked to write its reply again, a session writes: one went back
+		// to work instead, and started a session, before any reply.
+		if (!asked || draft === undefined || !writingAgain(ctx)) return undefined;
+		return { block: true, reason: REREAD_WRITES_ONLY };
+	});
+
 	pi.on("agent_settled", (_event, ctx) => {
 		settles = true;
 		letGo(ctx);
 	});
+}
+
+/**
+ * Whether the session is still on the turn the ask gave it: nothing
+ * stands in the log since the ask but the session's own steps, and no
+ * reply among them. A line of the person's or a peer's message that
+ * came since makes the run theirs to answer, tools and all.
+ */
+function writingAgain(ctx: ExtensionContext): boolean {
+	const sessions = ctx.sessionManager;
+	let entry = sessions.getLeafEntry();
+	while (entry !== undefined) {
+		if (entry.type === "custom_message")
+			return entry.customType === REREAD_TYPE;
+		if (entry.type === "message") {
+			const message = entry.message;
+			if (message.role === "assistant") {
+				if (replyBlocks(message) !== undefined) return false;
+			} else if (message.role !== "toolResult") return false;
+		} else if (entry.type !== "custom") return false;
+		entry =
+			entry.parentId === null ? undefined : sessions.getEntry(entry.parentId);
+	}
+	return false;
 }
 
 /**

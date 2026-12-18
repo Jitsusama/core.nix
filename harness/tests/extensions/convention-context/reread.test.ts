@@ -3,8 +3,10 @@
  * in a run a line of the person's started or joined, when it is long
  * enough and the run would otherwise end; the draft stays off the
  * screen, and is shown after all where no second reply takes its
- * place. `tests/screen/a-reply-is-read-again.test.ts` holds the same
- * on a real screen.
+ * place. Until the second reply is written no tool runs, and a reply
+ * that closes on a line a harness reads is left as it was.
+ * `tests/screen/a-reply-is-read-again.test.ts` holds the first of
+ * these on a real screen.
  *
  * The session here is a stand-in: it fires what pi fires, in pi's
  * order, and hands the screen's hook an entry's id as pi 1.5 does when
@@ -26,6 +28,7 @@ import {
 import {
 	REREAD_MIN_WORDS,
 	REREAD_TYPE,
+	REREAD_WRITES_ONLY,
 	rereadNote,
 } from "../../../lib/prose/reread.ts";
 
@@ -201,6 +204,31 @@ class Session {
 		return said;
 	}
 
+	/** The model calls a tool: what the extension says of letting it run. */
+	calls(): unknown {
+		this.answers("", true);
+		return this.#fire("tool_call", {
+			toolName: "read",
+			toolCallId: "t1",
+			input: {},
+		});
+	}
+
+	/** A tool's result, or what it was refused with, enters the log. */
+	results(): void {
+		this.#append({ type: "message", message: { role: "toolResult" } });
+	}
+
+	/** A line of the person's that joined the run is handed to the model. */
+	hearsLine(): void {
+		this.#append({ type: "message", message: { role: "user" } });
+	}
+
+	/** A peer's message is handed to the model. */
+	hearsPeer(): void {
+		this.#append({ type: "custom_message", customType: "mesh" });
+	}
+
 	settle(): void {
 		this.#fire("agent_settled", { aborted: false });
 	}
@@ -313,6 +341,83 @@ describe("a long reply to a line the person typed, in a switched session", () =>
 		session.answers(`${LONG} next`);
 
 		expect(session.ends()).toMatchObject({ continue: true });
+	});
+});
+
+describe("while a reply is written again", () => {
+	const REFUSED = { block: true, reason: REREAD_WRITES_ONLY };
+
+	it("no tool runs", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+
+		expect(session.calls()).toEqual(REFUSED);
+	});
+
+	it("no tool runs after one was refused", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+		session.calls();
+		session.results();
+
+		expect(session.calls()).toEqual(REFUSED);
+	});
+
+	it("a tool runs again once the second reply is written", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+		session.answers(SECOND);
+
+		expect(session.calls()).toBeUndefined();
+	});
+
+	it("a tool runs once a line of the person's has joined the run", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+		session.joins();
+		session.hearsLine();
+
+		expect(session.calls()).toBeUndefined();
+	});
+
+	it("a tool runs once a peer's message has come", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+		session.hearsPeer();
+
+		expect(session.calls()).toBeUndefined();
+	});
+
+	it("a tool runs where another handler's entries took the ask's place", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends({ dropped: true });
+
+		expect(session.calls()).toBeUndefined();
+	});
+});
+
+describe("a run nothing was asked of", () => {
+	it("runs its tools", () => {
+		const session = underWay();
+
+		expect(session.calls()).toBeUndefined();
+	});
+
+	it("runs its tools in the person's next run, after one read again", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+		session.answers(SECOND);
+		session.settle();
+		session.line();
+
+		expect(session.calls()).toBeUndefined();
 	});
 });
 
@@ -517,6 +622,16 @@ describe("a reply left as it was", () => {
 
 		expect(session.ends()).toEqual({});
 		expect(session.draws("yes, it is done")).toBe("yes, it is done");
+	});
+
+	it("is one that closes on a line a harness reads", () => {
+		const asking = `${LONG}\n\nNeeds you: which of the two`;
+		const session = underWay();
+		session.answers(asking);
+
+		expect(session.ends()).toEqual({});
+		expect(session.draws(asking)).toBe(asking);
+		expect(session.kept(KEPT_ENTRY)).toEqual([]);
 	});
 
 	it("is words said before a tool is called, and the short answer after", () => {
