@@ -7033,7 +7033,10 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             tie::spans::KIND => return Some(self.talked_records()),
             ended::KIND => Some(self.ended_records()),
             ended::every::KIND => Some(self.end_records()),
-            ended::gone::KIND => Some(self.let_gone.records(&self.lock().state.sessions())),
+            ended::gone::KIND => {
+                let standing = self.lock().state.sessions();
+                Some(self.let_gone.records(&standing))
+            }
             feed::KIND => Some(self.fed_records()),
             hub::KIND => return Some(self.hub_records()),
             woven::KIND => return Some(self.woven_records()),
@@ -11078,7 +11081,7 @@ impl<S: Store> Shared<S> {
         self.lost.stood_on(sessions, &self.machine, now);
         let let_go = self.store.gone_when();
         let gone: Vec<Session> = (let_go.iter())
-            .filter_map(|one| mesh::session(&one.presence, &self.machine))
+            .filter_map(|one| mesh::session(&one.presence(), &self.machine))
             .collect();
         self.let_gone.look(let_go, sessions);
         let Ok(away) = self.carried_away() else {
@@ -18764,12 +18767,10 @@ impl<S: Store> Shared<S> {
         let all = self.lock().state.sessions();
         let gone = || {
             self.store
-                .gone()
+                .gone_when()
                 .iter()
-                .filter(|one| {
-                    one.session == *session && one.elsewhere.as_deref() == Some(machine.as_str())
-                })
-                .find_map(|one| mesh::session(one, &self.machine))
+                .filter(|one| one.session == *session && one.machine == *machine)
+                .find_map(|one| mesh::session(&one.presence(), &self.machine))
         };
         let reopened = all
             .iter()
@@ -35094,12 +35095,11 @@ esac
             "01a1eca0-0000-7132-83ff-19b26eac3da6",
             "7fffffff-0000-7132-83ff-19b26eac3da6",
         );
-        let gone = |session: &str, machine: Option<&str>| store::Presence {
+        let gone = |session: &str, machine: &str| store::LetGo {
             session: session.to_owned(),
-            body: Arc::new(json!({"session": session})),
-            elsewhere: machine.map(str::to_owned),
-            lives: false,
-            unreachable_since: None,
+            machine: machine.to_owned(),
+            at: 0,
+            written: store::Written::of(&json!({"session": session})),
         };
         let sightings = sightings_of(
             vec![
@@ -35112,11 +35112,11 @@ esac
                 session(ahead, "harbour", "busy", json!({})),
             ],
             &[
-                gone("s-ended-there", Some("osprey")),
+                gone("s-ended-there", "osprey"),
                 // Ended here and there, and neither end masks the other.
-                gone(old, Some("tern")),
+                gone(old, "tern"),
                 // Let go there, but running again: it runs, so isn't ended.
-                gone(busy, Some("wren")),
+                gone(busy, "wren"),
             ],
             0x01a1_ecab_0001,
         );

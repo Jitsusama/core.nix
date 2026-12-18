@@ -78,13 +78,19 @@ impl LetGone {
     }
 
     /// The records of the sessions the last look listed, by key, less
-    /// each that stands among `standing` as this is asked.
+    /// each that stands among `standing` as this is asked. Each
+    /// presence is read after what is listed is let go of, so the
+    /// minute's look waits on no reading.
     pub fn records(&self, standing: &[Session]) -> BTreeMap<String, Value> {
         let listed = self.listed.lock().unwrap_or_else(PoisonError::into_inner);
-        (listed.iter())
-            .filter(|(session, _)| !stands(standing, session))
-            .map(|(session, one)| (crate::daemon::key(KIND, session), record(session, one)))
-            .collect()
+        let asked = (listed.values()).filter(|one| !stands(standing, &one.session));
+        let asked: Vec<LetGo> = asked.cloned().collect();
+        drop(listed);
+        let keyed = |one: &LetGo| {
+            let key = crate::daemon::key(KIND, &one.session);
+            (key, record(&one.session, one))
+        };
+        asked.iter().map(keyed).collect()
     }
 }
 
@@ -99,7 +105,7 @@ fn stands(standing: &[Session], session: &str) -> bool {
 fn listed(let_go: Vec<LetGo>, standing: &[Session]) -> Listed {
     let mut latest = Listed::new();
     for one in let_go {
-        let session = &one.presence.session;
+        let session = &one.session;
         let later = latest.get(session).is_none_or(|kept| one.at >= kept.at);
         if later && !stands(standing, session) {
             latest.insert(session.clone(), one);
@@ -108,13 +114,11 @@ fn listed(let_go: Vec<LetGo>, standing: &[Session]) -> Listed {
     latest
 }
 
-/// The record of `session`, let go as `one` says, heard when it was.
+/// The record of `session`, let go as `one` says, heard when it was:
+/// its presence read for this record alone, since what is listed is
+/// kept as the store keeps it, as text.
 fn record(session: &str, one: &LetGo) -> Value {
-    let fields = json!({
-        "session": session,
-        "machine": one.presence.elsewhere,
-        "presence": *one.presence.body,
-        "since": one.at,
-    });
+    let mut fields = json!({"session": session, "machine": one.machine, "since": one.at});
+    fields["presence"] = one.written.read();
     crate::daemon::record(KIND, session, one.at, fields)
 }
