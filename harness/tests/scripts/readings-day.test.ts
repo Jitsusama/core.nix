@@ -198,6 +198,24 @@ describe("judged", () => {
 		expect(day.holds, "a fall under one mission fails a bar").toBe(false);
 	});
 
+	it("counts the day's sayings that say their mission's time, by which a fall is judged", () => {
+		const day = judged(
+			DAY,
+			[
+				told("s-quay", `${BEFORE}T23:00:00.000Z`),
+				told("s-quay", "01:00:00", { open: 3 }),
+				told("s-pier", "02:00:00", { mission_at: null }),
+				told("s-mole", "03:00:00", { mission_at: undefined }),
+				told("s-mole", "04:00:00", { open: 2, mission_at: 5 }),
+				told("s-spit", "05:00:00", { open: 0 }),
+			],
+			undefined,
+		);
+
+		expect(day.readings).toBe(5);
+		expect(day.missionTimeSaid).toBe(2);
+	});
+
 	it("counts the sessions told no mission is stated, and those told one within a day", () => {
 		const day = judged(
 			DAY,
@@ -362,6 +380,7 @@ describe("toldCounted", () => {
 					"fell-not-judged": 1,
 					"unstated-told": 0,
 					"stated-within-a-day": 0,
+					"mission-time-said": 3,
 					ends: "read",
 					ended: 1,
 					"ended-never-told": 0,
@@ -432,6 +451,9 @@ describe("toldOfDay", () => {
 		expect(section).toContain("- Sayings: 1, to 1 sessions of 1 cells");
 		expect(section).toContain(
 			"- Sayings with fewer landings than the one before, under one mission: 1 (HARBOR 6 to 2)",
+		);
+		expect(section).toContain(
+			"- Sayings that say their mission's time, by which a fall is judged: 1 of 1",
 		);
 		expect(section).toContain(
 			"- Ended with work of the person's open: 1 (HARBOR, open 1, told 2 hours before)",
