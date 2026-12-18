@@ -5005,14 +5005,21 @@ fn watch_door(
             Some(String::from_utf8_lossy(&words).replace('\0', " "))
         },
     );
-    let blocking = door::blocking(&fs::read_to_string("/proc/locks").unwrap_or_default());
+    // A table that can't be read names no lock waited on, so a held start
+    // waits for its room as any other does.
+    let locks = || fs::read_to_string("/proc/locks").unwrap_or_default();
+    let blocking = doorway.door.blocking(locks);
     let coming: Vec<door::Coming> = read
         .iter()
-        .map(|(pid, start, words, scope)| {
-            let heavy = door::heavy(
-                &words.split_whitespace().collect::<Vec<_>>(),
-                doorway.door.evaluators(),
-            );
+        .map(|seen| {
+            let known::Seen {
+                pid,
+                start,
+                words,
+                scope,
+                heavy,
+            } = seen;
+            let heavy = *heavy;
             door::Coming {
                 pid: *pid,
                 start: *start,

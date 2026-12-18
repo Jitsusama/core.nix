@@ -450,6 +450,19 @@ impl Door {
         &self.evaluators
     }
 
+    /// The processes holding a lock another waits on ([`blocking`]), as
+    /// `locks` reads /proc/locks, which is asked only while a start is
+    /// held: such a lock lets in a held start and nothing else, and the
+    /// kernel writes the table out lock by lock on every read, hundreds
+    /// of them with Nix at work.
+    pub fn blocking(&self, locks: impl FnOnce() -> String) -> HashSet<u32> {
+        if self.held.is_empty() {
+            HashSet::new()
+        } else {
+            blocking(&locks())
+        }
+    }
+
     /// Looks at what's under the door `now`, `uptime` ticks since boot, on
     /// `machine`: lets each new young heavy start in a scope of its own in
     /// while there's room for it and nothing waits before it, ranks it in
@@ -1544,6 +1557,30 @@ mod tests {
 ";
         assert_eq!(blocking(locks), HashSet::from([964_893]));
         assert_eq!(blocking(""), HashSet::new());
+    }
+
+    // On 18 December the sorter read the kernel's whole table of locks
+    // each second with nothing held, the file it kept open longest.
+    #[test]
+    fn the_locks_are_read_only_while_a_start_is_held() {
+        let locks = "\
+1: FLOCK  ADVISORY  WRITE 10 00:22:84096289 0 EOF
+1: -> FLOCK  ADVISORY  WRITE 1200 00:22:84096289 0 EOF
+";
+        let mut door = Door::default();
+        let at = Instant::now();
+        let reads = std::cell::Cell::new(0);
+        let read = || {
+            reads.set(reads.get() + 1);
+            locks.to_owned()
+        };
+        assert_eq!(door.blocking(read), HashSet::new(), "nothing is held");
+        assert_eq!(reads.get(), 0, "so nothing is read");
+        let work = [coming(10, 1000, "nix eval .#x", "/c/work-10-1.scope")];
+        let done = door.look(&work, free(1 << 30), at, 1000, |_, _| true);
+        assert_eq!(done, [Done::Held(10)]);
+        assert_eq!(door.blocking(read), HashSet::from([10]));
+        assert_eq!(reads.get(), 1, "read once, as a start is held");
     }
 
     // On 9 November about 13 sessions' builds started within a minute of
