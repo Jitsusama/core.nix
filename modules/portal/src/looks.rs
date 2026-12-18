@@ -34,6 +34,7 @@ mod here;
 mod kind;
 pub mod offers;
 pub mod shows;
+pub mod todos;
 mod web;
 pub mod whole;
 
@@ -340,6 +341,7 @@ pub fn said(look: &Look) -> String {
         }
         Kind::There => "nothing to open here: it's on its cell's machine".to_owned(),
         Kind::Asked => "nothing to go to: the cell that asks is gone".to_owned(),
+        Kind::ToDo => "nothing to go to: the cell it waits for is gone".to_owned(),
     }
 }
 
@@ -355,7 +357,7 @@ pub fn opens(look: &Look) -> Option<&str> {
     let opens = match look.kind {
         Kind::Pull | Kind::Page => plain(target),
         Kind::Here => here::holds(target),
-        Kind::File | Kind::There | Kind::Asked => false,
+        Kind::File | Kind::There | Kind::Asked | Kind::ToDo => false,
     };
     let fits = target.chars().count() <= crate::opener::MOST;
     (opens && fits).then_some(target)

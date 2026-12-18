@@ -19,6 +19,9 @@ pub enum Kind {
     /// The question its session asks him (asked.rs): it points at
     /// its own cell, and is listed among no looks.
     Asked,
+    /// Something its session waits on him to do (todos.rs): it
+    /// points at its own cell, and is listed among the looks.
+    ToDo,
 }
 
 impl Kind {
@@ -30,6 +33,7 @@ impl Kind {
             Self::Here => "file on this machine",
             Self::There => "on its machine",
             Self::Asked => "question",
+            Self::ToDo => "to-do",
         }
     }
 }
