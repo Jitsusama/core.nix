@@ -146,7 +146,7 @@ import {
 	triedAgainBy,
 	untoldOf,
 } from "../lib/internal/carry/arrival-record.ts";
-import { takesSaid } from "../lib/internal/carry/arrival-takes.ts";
+import { takesAsked } from "../lib/internal/carry/arrival-takes.ts";
 import { arrive, lackingOf } from "../lib/internal/carry/arrive.ts";
 import {
 	arrivedSays,
@@ -156,14 +156,13 @@ import {
 } from "../lib/internal/carry/arrived-says.ts";
 import { arrivingHere } from "../lib/internal/carry/arriving-here.ts";
 import { askedToRead } from "../lib/internal/carry/asked-to-read.ts";
-import { beginsOf } from "../lib/internal/carry/begins.ts";
+import { beginsAsked, SESSION_ID } from "../lib/internal/carry/begins.ts";
 import { gitInEnglish } from "../lib/internal/carry/git-english.ts";
 import { handoverOf } from "../lib/internal/carry/handover.ts";
 import {
 	ASKED_WRONGLY,
 	asksForHelp,
 	CARRY_HELP,
-	NO_BEGINNING,
 } from "../lib/internal/carry/help.ts";
 import * as lands from "../lib/internal/carry/lands-here.ts";
 import {
@@ -216,9 +215,6 @@ import { memoryDbPath, openMemoryStore } from "../lib/memory/index.ts";
 import { oneLine } from "../lib/mesh/one-line.ts";
 import { steerRoot } from "../lib/mesh/steer-root.ts";
 import { nodeMachine } from "../lib/mesh/steer-who.ts";
-
-/** A session's id as a done file's name may hold it. */
-const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 
 function say(line: object): void {
 	process.stdout.write(`${JSON.stringify(line)}\n`);
@@ -273,12 +269,7 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
 await aheadAsked(positionals, values, { whole: wholePass, dropped });
-if (positionals[0] === "takes") {
-	const more = Object.values(values).some((word) => word !== undefined);
-	if (positionals.length > 1 || more) refuse("Say it alone: pi-carry takes.");
-	process.stdout.write(`${takesSaid()}\n`);
-	process.exit(0);
-}
+takesAsked(positionals, values);
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
@@ -289,32 +280,7 @@ if (positionals[0] === "lays") {
 }
 await shedAsked(positionals, values);
 await treesAheadAsked(positionals, values);
-
-if (positionals[0] === "begins") {
-	const { session, to, from, by, why } = values;
-	const more = [to, from, by, why].some((word) => word !== undefined);
-	if (
-		positionals.length > 1 ||
-		more ||
-		session === undefined ||
-		!SESSION_ID.test(session)
-	) {
-		refuse(
-			"Say which session's start made again it is, alone: pi-carry begins --session <id>.",
-		);
-	}
-	const begins = beginsOf(sessionsDir(homedir()), session);
-	if (begins === undefined) process.exit(0);
-	if ("why" in begins) {
-		say({
-			kind: "failed",
-			why: `No start made again is led to ${session}: ${begins.why}.`,
-		});
-		process.exit(NO_BEGINNING);
-	}
-	process.stdout.write(`${begins.folder}\n`);
-	process.exit(0);
-}
+beginsAsked(positionals, values);
 
 const landing = positionals[0] === "lands";
 const settling = positionals[0] === "settle" || landing;

@@ -78,6 +78,7 @@
 
 import type { RoomLayout } from "../room/layout.ts";
 import { type RoomDisk, roomShared } from "../room/place.ts";
+import { ASKED_WRONGLY } from "./help.ts";
 
 /** What stands for a room that declared nothing of its pi-carry. */
 export const UNSAID = "unsaid";
@@ -115,6 +116,25 @@ export function takesSaid(
 		scratchGzipped: true,
 		scratchAhead: true,
 	});
+}
+
+/**
+ * Answers `takes` and exits, where `positionals` ask it; else
+ * nothing: this machine's line (exit 0), or how to ask where
+ * anything was said with it (exit {@link ASKED_WRONGLY}).
+ */
+export function takesAsked(
+	positionals: readonly string[],
+	values: Readonly<Record<string, string | undefined>>,
+): void {
+	if (positionals[0] !== "takes") return;
+	const more = Object.values(values).some((word) => word !== undefined);
+	const wrongly = positionals.length > 1 || more;
+	const line = wrongly
+		? JSON.stringify({ kind: "failed", why: "Say it alone: pi-carry takes." })
+		: takesSaid();
+	process.stdout.write(`${line}\n`);
+	process.exit(wrongly ? ASKED_WRONGLY : 0);
 }
 
 /**
