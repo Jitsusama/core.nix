@@ -3803,7 +3803,20 @@ socket is named with `--socket`, the node's own isn't there,
 needs one machine by name and, at most, the cores it says, would
 rather nothing, may not wait, says no time it lasts and names no
 folder: `mycelium run --need machine=ROOM -- COMMAND`. Any other run
-asks the node's own socket as ever. Beside its command a run may say
+asks the node's own socket as ever. One such run it asks of no node:
+a command alone, with no cores, commit, input, laying or word that
+its code is a stranger's, that names the machine the socket says
+this is, the first of the machines it lists (`"Machines"`, above).
+`mycelium run` runs that command itself, as its own child, in the
+folder it stands in, with its own environment and nothing on its
+input. It writes what the command writes and ends as the command
+ends, with 128 and the signal where one ended it, and when it is
+itself asked to stop it stops the command and all the command
+started, as it does a run on another machine. No run is recorded
+for it, here or anywhere. Where the socket lists no
+machines, by a refusal, no answer within five seconds or an answer
+that is no such list, the run is asked of it as any other is. Beside
+its command a run may say
 the cores it needs and each taint it tolerates, `{"Run": {"on",
 "command", "cores"?: 4, "tolerates"?: ["KEY"]}}`, as `mycelium run
 --need machine=MACHINE --need cores=4 --tolerate KEY -- COMMAND` asks
@@ -3834,7 +3847,8 @@ beside this one; where this machine keeps none as having made it, so
 is no worker machine; where the node lists no session or more than one
 in that hold; where that session's presence names no quest, or what is
 no quest's id; where `on` names this machine, told that its session
-runs a command there itself, a machine only kept as having
+runs a command there itself, which `mycelium run` does for a command
+alone and so asks no such run, above; a machine only kept as having
 made it, or any other that is no worker machine beside this one as a
 sprout may name one, above, by any of its three words, and isn't the
 machine this node reads for itself as having made it, as a sprout

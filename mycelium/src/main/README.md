@@ -50,6 +50,11 @@ than fewer, longer ones.
   terminal kit's `help/1` on one line, made from what each command
   declares to clap and answered where a line that asks for help says
   `--format json`, `--format jsonl` or `--json`.
+- `here.rs`: a run that names the machine its asker is on, asked by
+  a session on a worker machine: which machine that is, read from
+  its worker socket; which run a child of the command gives whole;
+  and the command run as that child, written, ended and stopped as
+  a run on another machine is, with no node asked a run.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `hyphae_asked.rs`: what is asked of the quests a node holds by the
@@ -119,7 +124,9 @@ than fewer, longer ones.
 - `renaming.rs`: what `mycelium rename` takes, and how it asks the
   node which machines and sessions there are before a hypha is
   renamed.
-- `running.rs`: what `mycelium run` takes, a run asked at a
+- `running.rs`: what `mycelium run` takes, where a run is asked,
+  of the node, of a session's worker socket or of neither where it
+  runs here (`here.rs`), a run asked at a
   commit (`--commit REPOSITORY@ID`), asked once of the one machine
   it names, a run fed its asker's input (`--input`), and a
   stranger's run (`--stranger`), asked only where a machine says

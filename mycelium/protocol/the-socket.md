@@ -13620,7 +13620,10 @@ aside is let go by its age too: a line kept more than 14 days after
 its age, so a record a slow writer set aside doesn't wait on the next
 64 MiB to go.
 `mycelium run` prints what it writes as it comes and exits with its
-code, or 255 when it couldn't run.
+code, or 255 when it couldn't run. No line is kept of a command
+`mycelium run` runs itself, as it does for a session on a worker
+machine that names the machine it is on: no node ran it ([The Worker
+Socket](the-socket/the-worker-socket.md#the-worker-socket)).
 
 A run so asked is tied to its asker: the asker hangs up and it is
 stopped. `mycelium run --lay` lays one that isn't, held on its
