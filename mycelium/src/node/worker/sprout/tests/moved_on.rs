@@ -1,16 +1,19 @@
 //! A lane sprouted beside whose session a carry moved to another
 //! machine: the cell that sprouted it ends it by the id its sprout
 //! was answered, and its node asks the machine it hears that session
-//! stand on now, in the hold heard there, and tells the cell that
-//! lane no more once it ended there. Skiff holds the cell, tern
+//! stand on now, in the hold heard there. Until it ends there the
+//! cell is told that lane where it stands, with the address heard
+//! there, and no more once it ended. Skiff holds the cell, tern
 //! began the lane and kestrel is where a carry took it.
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
 use super::ended::{answers_to, asks_socket};
+use super::ends_with::lane;
 use super::sprouted_own::{lanes, told};
 use super::*;
 use crate::hold::end::Asker;
+use crate::store::Store as _;
 
 /// The session the machines' fixture stands in the lane's hold on
 /// tern.
@@ -120,6 +123,117 @@ async fn a_cell_is_told_no_more_of_a_lane_it_ended_where_a_carry_took_it() {
         told(&skiff).await,
         lanes(&json!([])),
         "ended where the carry took it, it is told to its cell no more"
+    );
+}
+
+// A cell that ends its work ends each lane it is told with an
+// address, once that lane's work is over. A lane a carry moved
+// lives in a hold its starter's book names nothing of, so told by
+// the machine it began on it has no address, and its starter's end
+// leaves it running where nobody ends it. It is told where this
+// node hears it stand, with the address heard there, and by the id
+// its sprout was answered, which is the id an end reaches it by.
+#[tokio::test]
+async fn a_cell_is_told_a_lane_a_carry_moved_where_it_stands_with_its_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, terns) = sprouted_on_tern(dir.path()).await;
+    let kestrels = skiff.asks.ending_as("kestrel", "0b0b0b0b", None);
+    heard_in(&skiff, LANE, "kestrel", "0b0b0b0b");
+
+    let living = told(&skiff).await;
+
+    let stands = json!({"machine": "kestrel", "held": "7e7e7e7e", "address": "T7E7E7"});
+    assert_eq!(
+        living,
+        lanes(&json!([stands])),
+        "told on the machine it is heard on, by the id its sprout was answered"
+    );
+    let held = &living["Ok"]["SproutedOwn"]["lanes"][0]["held"];
+    let ended = asks_socket(&skiff, &json!({"EndStarted": {"held": held}})).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["machine"], "kestrel",
+        "an end asked by the id that line names ends it where it stands: {ended}"
+    );
+    assert_eq!(
+        asked_of(&kestrels),
+        vec![("0b0b0b0b".to_owned(), Asker::Starter("4UHC5Q".to_owned()))],
+        "kestrel is asked to end the hold the lane stands in"
+    );
+    assert_eq!(asked_of(&terns), Vec::new(), "and tern is asked nothing");
+}
+
+/// When `told` says the end of the first lane it tells was asked,
+/// which a case holds to be a time.
+fn end_asked_in(told: &Value) -> Value {
+    let asked = told.pointer("/Ok/SproutedOwn/lanes/0/end_asked");
+    let read = asked.and_then(Value::as_str).map(str::parse::<jiff::Timestamp>);
+    assert!(
+        matches!(read, Some(Ok(_))),
+        "wanted the lane told with when its end was asked, a time: {told}"
+    );
+    asked.cloned().unwrap_or_default()
+}
+
+// An end asked where a carry took the lane that goes to the link
+// unanswered may have ended it or left it running. Were the asking
+// kept of the hold asked there alone, the cell would be told the
+// lane by the machine it began on with no word that its end was
+// asked. It is told with when that was, where it stands while it is
+// heard there, and by the machine it began on once it is heard no
+// more.
+#[tokio::test]
+async fn a_lane_whose_end_went_unanswered_where_a_carry_took_it_is_told_with_when_it_was_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _terns) = sprouted_on_tern(dir.path()).await;
+    heard_in(&skiff, LANE, "kestrel", "0b0b0b0b");
+    skiff.asks.dropping_unanswered_as("kestrel");
+
+    assert_eq!(
+        asks_socket(&skiff, &end_of_its_lane()).await,
+        json!({"Err": "0b0b0b0b may still end on kestrel, since the end went to the link to \
+                       it: the link to kestrel dropped before it answered"}),
+        "the end goes to the link to kestrel and no answer comes"
+    );
+
+    let heard = told(&skiff).await;
+    let asked = end_asked_in(&heard);
+    let stands = json!({"machine": "kestrel", "held": "7e7e7e7e", "address": "T7E7E7",
+                        "end_asked": asked});
+    assert_eq!(
+        heard,
+        lanes(&json!([stands])),
+        "heard where the carry took it, it is told there with when its end was asked"
+    );
+
+    let gone = skiff.store.remove_presence(LANE, "kestrel");
+    gone.expect("the lane's presence on kestrel goes");
+    skiff.read_sessions();
+    let unheard = told(&skiff).await;
+    let asked = end_asked_in(&unheard);
+    assert_eq!(
+        unheard,
+        lanes(&json!([{"machine": "tern", "held": "7e7e7e7e", "end_asked": asked}])),
+        "heard no more, it is told by the machine it began on, its end asked still"
+    );
+}
+
+// Which session is the lane's can't be told where two claim the hold
+// it stands in, so it is told there with no address, as a lane that
+// never moved is. Lanes are told in the order of the machines they
+// are told on.
+#[tokio::test]
+async fn a_lane_a_carry_moved_into_a_hold_two_sessions_claim_is_told_there_with_no_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _terns) = sprouted_on_tern(dir.path()).await;
+    lane(&skiff, "c1c1c1c1", "5e551011");
+    heard_in(&skiff, LANE, "kestrel", "0b0b0b0b");
+    heard_in(&skiff, "another-lane", "kestrel", "0b0b0b0b");
+
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([{"machine": "kestrel", "held": "7e7e7e7e"},
+                      {"machine": "skiff", "held": "c1c1c1c1"}])),
+        "where it stands and with no address, ahead of the lane held on skiff"
     );
 }
 
