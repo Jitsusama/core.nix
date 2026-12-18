@@ -1,5 +1,5 @@
-//! The seat of each hold: the session a hold is for, on a machine
-//! whose sessions run as another account than its node.
+//! The place of each hold: the session a hold is for, on a machine whose
+//! sessions run as another account than its node.
 //!
 //! On such a machine every presence is said on the node's worker
 //! socket, by some process of the one account its seats share, and a
@@ -15,39 +15,37 @@
 //! hold, and whether the book of starts named it. It lost the true
 //! ends of the fleet's own roads, each read in the tree: a fork's id
 //! is made by the node before its hold begins; a carry's arrival is
-//! booked as carried only on the machine it left; and a room's seat
-//! started again after its room was is booked as a plain start.
+//! booked as carried only on the machine it left; and an agents' machine's
+//! place started again after its machine was is booked as a plain start.
 //!
 //! What a held program can't say is which hold its process runs in,
 //! which the node reads of the kernel and keeps as the presence's
 //! wake file; what a hold's holder kept of the command it was
 //! started by; and what this node's clock read as it first saw a
-//! session. So a session is a hold's seat where the node first saw
-//! it in that hold within [`FRESH_WITHIN`] of when its id says it
-//! began, as one pi begins there, or a fork the node made, is; or
-//! where the command the hold was started by names it ([`names`]),
-//! as a seat started again, a fork and a carry's arrival each are. A
-//! session has one seat, the latest. A start that names it moves it,
-//! and nothing else does: no hold older than a session is given it
-//! later. The record then takes an end, a park and a return only of
-//! a session in its own seat, and what else a presence says moves
-//! nothing, but for what it holds back: a hold's end is the end of
-//! no seat the node itself sees in a hold that lives here, or
+//! session. So a session is a hold's place where the node first saw it in
+//! that hold within [`FRESH_WITHIN`] of when its id says it began, as one
+//! pi begins there, or a fork the node made, is; or where the command the
+//! hold was started by names it ([`names`]), as a place started again, a
+//! fork and a carry's arrival each are. A session has one place, the
+//! latest. A start that names it moves it, and nothing else does: no hold
+//! older than a session is given it later. The record then takes an end, a
+//! park and a return only of a session in its own place, and what else a
+//! presence says moves nothing, but for what it holds back: a hold's end is
+//! the end of no place the node itself sees in a hold that lives here, or
 //! running here in no hold, and one kept as ended that it sees so is
-//! forgotten. A seat started again
-//! by a command that doesn't name it (`pi --continue`) keeps its old
-//! seat, and runs. Nor is a hold's end the end of a conversation a
-//! host ran in it, which the record never took it as: its host is
-//! started again and takes it up with no command naming it.
+//! forgotten. A place started again by a command that doesn't name it (`pi
+//! --continue`) keeps its old place, and runs. Nor is a hold's end the end
+//! of a conversation a host ran in it, which the record never took it as:
+//! its host is started again and takes it up with no command naming it.
 //!
-//! The seats are kept in a file of the realm's own beside the ends
-//! (`seats-<realm>.jsonl`, read with the file by the name it is to
-//! have: [`super::either_name`]), past the node's life, each for as
-//! long as its hold lives or is kept as ended and [`KEPT_FOR`] after.
-//! A node that finds neither is the first here to keep seats: what
-//! stood before it looked is nobody's to prove, so at its first look
-//! it takes each session it finds in a hold as that hold's seat
-//! where its id says it began no earlier than the hold did.
+//! The places are kept in a file of the realm's own beside the ends
+//! (`seats-<realm>.jsonl`, read with the file by the name it is to have:
+//! [`super::either_name`]), past the node's life, each for as long as its
+//! hold lives or is kept as ended and [`KEPT_FOR`] after. A node that finds
+//! neither is the first here to keep places: what stood before it looked is
+//! nobody's to prove, so at its first look it takes each session it finds
+//! in a hold as that hold's place where its id says it began no earlier
+//! than the hold did.
 //!
 //! A hold's command is its program's own word once that program
 //! named it: on such a machine a held program asks the node to name
@@ -55,23 +53,22 @@
 //! the holder keeps it as the hold's command from its next start. So
 //! the node marks a hold as it finds it for such an ask, before
 //! anything of the naming is written ([`SessionsHeld::name`]), and no
-//! command of a marked hold seats a session: what was seated there
-//! before stays, and nothing is moved there. A naming of the hold's
-//! own session again, and nothing more, marks none: the session its
-//! command names ([`names`]), or where that names none the seat
-//! taken first there ([`SessionsHeld::first_of`]). It is that session
-//! started again in place, and moves nothing. A node whose seats
-//! can't be read knows of no mark, so it takes no hold's command as
-//! its starter's word and marks each hold it sees.
+//! command of a marked hold places a session: what was placed there before
+//! stays, and nothing is moved there. A naming of the hold's own session
+//! again, and nothing more, marks none: the session its command names
+//! ([`names`]), or where that names none the place taken first there
+//! ([`SessionsHeld::first_of`]). It is that session started again in place,
+//! and moves nothing. A node whose places can't be read knows of no mark,
+//! so it takes no hold's command as its starter's word and marks each hold
+//! it sees.
 //!
 //! A session a marked hold was rightly started for thus keeps an
-//! older seat. So a session a living hold's command names, whose
-//! seat is another hold, is claimed by that hold: once its seat's
-//! hold is over it stands for the record while the claim does, as
-//! one seen living out of its seat stands, unless it is kept as
-//! having left, something says it went on as that hold ended, or
-//! another machine says anything of it. A command naming a session
-//! thus keeps an end back, and makes none.
+//! older place. So a session a living hold's command names, whose place is
+//! another hold, is claimed by that hold: once its place's hold is over it
+//! stands for the record while the claim does, as one seen living out of
+//! its place stands, unless it is kept as having left, something says it
+//! went on as that hold ended, or another machine says anything of it. A
+//! command naming a session thus keeps an end back, and makes none.
 //!
 //! A hold may outlive the session it was for: the program goes,
 //! carried to another machine, and the holder waits, the node

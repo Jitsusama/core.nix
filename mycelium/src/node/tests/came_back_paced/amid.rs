@@ -51,7 +51,7 @@ async fn a_return_made_as_the_node_says_a_later_word_is_counted() {
         }
     });
     let failed = ("push".to_owned(), WHY.to_owned());
-    let orderer = ("KESTRL", None);
+    let orderer = "KESTRL";
     let ended = Err(Some(&failed));
     let failing = skiff.carried_on_ended(&skiff, &both, (QUEST, "tern"), orderer, began, ended);
     tokio::time::timeout(PATIENCE, failing)

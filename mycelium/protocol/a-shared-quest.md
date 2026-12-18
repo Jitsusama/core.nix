@@ -833,9 +833,19 @@ quest the worker is given only to read, its own journal of a day
 apart (below), or one it may not write of a
 quest it may, as its harness log and a scratch folder's are, held
 other than as this machine holds it, is not said over yet, and stays
-as it is on the worker. A copy this machine's stands over, said
-again by the worker as it is, is answered with this machine's said
-newer once more, and isn't asked for again on that link until the
+as it is on the worker. One file of a quest given only to read is
+said over all the same: one the worker holds as an earlier copy of
+this machine's own, the copy it last said it held or one this machine
+sent it since, by this machine's ledger alone, under a version
+written apart from this machine's. Those bytes are this machine's
+whatever the worker wrote between, so its version is said over and
+this machine's copy is said to it again at once, and a worker whose
+link began again while this machine wrote takes what this machine
+holds now; bytes this machine never sent it stay, and so does an
+earlier copy it wrote over this machine's newer one, under a version
+that holds this machine's, which is its own change. A copy this machine's
+stands over, said again by the worker as it is, is answered with
+this machine's said newer once more, and isn't asked for again on that link until the
 worker has held this machine's copy or this machine's has changed: the
 same bytes said after that are a change like any other. Its harness
 log is never taken, nor a deletion but as said below, nor
@@ -1277,7 +1287,8 @@ held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker. A home
 that asked the carry itself gave that worker a seat first, as A
-Carry an Orchestrator Orders says of a carry the person's own login
+Node Tells a Session to Carry Itself says of a carry the person's
+own login
 asks; a carry ordered on the worker machine itself leaves its home giving
 none.
 
@@ -2619,7 +2630,14 @@ over all the links it keeps earns them. A link another machine
 dialled in is served by a process of its own, which is given no pace
 and sends unpaced. On a paced link a file asked for with no `at`
 still goes whole, and the bytes said before a `Start` or a `Carry`
-still go with it at once (see `Want`). FILE is JSON,
+still go with it at once (see `Want`). The bytes of a file of a
+hypha's handover that go to a worker take the allowance first: a
+worker is sent a carry's files only where the carry goes to it,
+and a session started there waits on them. A file's bytes on any
+other link the node keeps wait while such bytes are due to go or
+went within the last two seconds. One byte of theirs goes for
+every fifteen of the handover's, so none waits for good. FILE is
+JSON,
 `{"bytesPerMinute", "awayBytesPerMinute", "afterSeconds", "mark",
 "seen", "call"}`, and only `bytesPerMinute` must be there: the rate
 while the person is at the machine, then the rate while they are

@@ -31,12 +31,16 @@
 //! reads it.
 
 mod apart;
+pub mod handed;
+#[cfg(test)]
+mod hands_a_file;
 pub mod hyphae;
 #[cfg(test)]
 mod left_out;
 #[cfg(test)]
 mod names_hyphae;
 mod refused;
+pub mod unhanded;
 mod unread;
 
 use std::collections::BTreeMap;
@@ -120,12 +124,16 @@ pub struct Act {
     /// any ([`hyphae`]): left out, it runs for any session.
     #[serde(default)]
     pub hyphae: Option<Vec<String>>,
+    /// Whether it hands its asker a file ([`handed`]): written as
+    /// `true`; left out, it answers in what it writes alone.
+    #[serde(default)]
+    pub hands: bool,
 }
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
 /// each `{"runs": [words], "does": "a line", "apart_s": seconds,
-/// "hyphae": [ids]}`, the
-/// last three left out where it names none. They are taken only
+/// "hyphae": [ids], "hands": true}`, the
+/// last four left out where it names none. They are taken only
 /// from a file no account but `declarers` can change, as a fence's
 /// launcher is ([`crate::declared::launcher`]), and no program they
 /// name is looked at. A row whose name is

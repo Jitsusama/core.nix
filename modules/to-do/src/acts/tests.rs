@@ -461,6 +461,44 @@ fn a_put_off_on_the_folders_is_kept_with_how_its_to_do_is_known_done() {
 }
 
 #[test]
+fn a_done_on_the_folders_is_kept_with_what_its_to_do_asked_and_its_raising() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("settled.json");
+    let raised = "2026-12-01T00:00:00.000Z";
+    let todos = in_file(&format!(
+        r#"{{"quest":"Q","items":[
+        {{"id":"his","title":"His to say","ready":true,"doneWhen":{{"by":"person"}},
+         "raisedAt":"{raised}"}},
+        {{"id":"unsaid","title":"Unsaid","ready":true}}]}}"#
+    ));
+    let acts = Acts::new(Some(path.clone()), None, unwoken());
+    let mut told: Vec<Value> = todos.iter().map(told_as).collect();
+    acts.tell(&mut told, &BTreeMap::new());
+    assert_eq!(
+        [
+            asked(&acts, "done", "Q:his", None),
+            asked(&acts, "notNow", "Q:unsaid", None)
+        ],
+        [(); 2].map(|()| (json!(true), Value::Null)),
+        "his done on one and his put-off on the other are taken"
+    );
+    let kept: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(
+        [
+            &kept["doneOn"]["Q:his"],
+            &kept["notNow"]["Q:unsaid"]["raised"]
+        ],
+        [
+            &json!({"at": kept["done"]["Q:his"], "said": said(&todos[0].item),
+                "done": "person", "raised": raised}),
+            &Value::Null
+        ],
+        "what it asked as he said done is kept beside when, with the raising it was \
+         given on, and a put-off on one that says no raising keeps that it said none"
+    );
+}
+
+#[test]
 fn the_journal_hears_once_a_run_of_an_act_on_nobodys_and_of_one_unread() {
     let folder = tempfile::tempdir().unwrap();
     let (acts, _) = told_both(&folder.path().join("settled.json"));

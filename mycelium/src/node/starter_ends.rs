@@ -51,6 +51,9 @@ use crate::hold;
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
+// A starter's end asks the lane's session for its own words first.
+mod words_first;
+
 /// The hold a session stands in since the one a starter's end named
 /// ([`Shared::stands_since`]).
 struct Since {
@@ -74,7 +77,8 @@ impl<S: Store> Shared<S> {
     /// it, and the answer still names `held`. It ends that one hold,
     /// who asked kept beside it ([`end_asked`]), a cell's end as any
     /// other, so what it sprouted lives, and each is said, with its hold,
-    /// cell and relaying machine.
+    /// cell and relaying machine. Its session is asked for its own
+    /// words first ([`Self::words_first`]).
     pub(super) async fn end_start(&self, held: &str, from: &str, cell: &str) -> Reply {
         let ((by, ..), unlisted) = self.judged_noting().await?;
         // Taken from the asker a start is booked relayed from
@@ -110,6 +114,7 @@ impl<S: Store> Shared<S> {
             said!("{from:?} asked to end {held:?} for {cell:?}, refused: {why}");
         })?;
         let ends = since.as_ref().map_or(held, |since| since.held.as_str());
+        self.words_first(ends, cell).await;
         let (folder, id) = (self.held.clone(), ends.to_owned());
         let by = hold::end::Asker::Starter(cell.to_owned());
         let ending = tokio::task::spawn_blocking(move || end_asked(&folder, &id, &by, false))

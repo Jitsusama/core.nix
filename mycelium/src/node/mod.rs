@@ -21,7 +21,7 @@ use crate::awake::{self, Awake};
 use crate::builders::{self, Builders};
 use crate::carry::easing::{self, Eases, Easing};
 use crate::carry::settle::{self, Settler, Settles};
-use crate::carry::{chain, ease, ground, kept, ordered, sleep, through};
+use crate::carry::{ease, ground, kept, ordered, sleep, through};
 use crate::daemon;
 use crate::facts::{self, Readiness};
 use crate::feed;
@@ -1296,65 +1296,6 @@ fn plain_quest(quest: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
-/// What each log under `logs` continues, the folder scanned once, as a
-/// lapse of the record of orchestrations asks only where a claim lapses;
-/// none where the folder can't be read, so what lapses is kept until it
-/// can be. That, each folder in it passed over as unreadable, and the
-/// paths of each session's logs that disagree are said once, through
-/// `say`, so claims kept with no end name their cause and where to mend
-/// it; a claim kept as logs disagree is said by the lapse itself
-/// ([`said_lapsed`]).
-fn continuing<Say: Fn(&str)>(
-    logs: &Path,
-    unreadable: &Arc<through::Unreadable>,
-    say: Say,
-) -> Option<impl Fn(&str) -> chain::Continued + use<Say>> {
-    let unreadable = Arc::clone(unreadable);
-    let first = move |why: &str| {
-        if unreadable.first(why) {
-            say(why);
-        }
-    };
-    let found = chain::Logs::scan(logs)
-        .inspect_err(|error| {
-            first(&format!(
-                "claims that lapse are kept, as the logs under {} can't be read: {error}",
-                logs.display()
-            ));
-        })
-        .ok()?;
-    for why in found.unread() {
-        first(&format!(
-            "the sessions logged in a folder that can't be read continue none: {why}"
-        ));
-    }
-    Some(move |session: &str| {
-        let follows = found.follows(session);
-        if follows.is_err()
-            && let Some(why) = found.disagreeing(session)
-        {
-            first(&why);
-        }
-        follows
-    })
-}
-
-/// Says `line` in the node's log.
-fn logged(line: &str) {
-    said!("{line}");
-}
-
-/// Says what became of each claim in `lapsed` in the node's log, where
-/// the record keeping it was `kept`: a claim handed on or forgotten only
-/// then, as a record read and let go of changes nothing, and one held
-/// once each, through `unreadable`, as it's held again at every lapse
-/// until the logs can tell.
-fn said_lapsed(lapsed: &[chain::Lapsed], kept: bool, unreadable: &through::Unreadable) {
-    for line in lapsed_lines(lapsed, kept, unreadable) {
-        said!("{line}");
-    }
-}
-
 /// A carry this node is asking another machine's node to make, as it
 /// is told ([`Shared::tell_asking`]). Dropped, its line is out of
 /// what is told from the next telling on, so an ask dropped as it
@@ -1467,24 +1408,6 @@ impl Drop for AskingSession {
     }
 }
 
-/// The lines [`said_lapsed`] says of `lapsed`, in order.
-fn lapsed_lines(
-    lapsed: &[chain::Lapsed],
-    kept: bool,
-    unreadable: &through::Unreadable,
-) -> Vec<String> {
-    lapsed
-        .iter()
-        .map(ToString::to_string)
-        .zip(lapsed)
-        .filter(|(line, lapsed)| match lapsed {
-            chain::Lapsed::Held { .. } => unreadable.first(line),
-            chain::Lapsed::Handed { .. } | chain::Lapsed::Forgotten { .. } => kept,
-        })
-        .map(|(line, _)| line)
-        .collect()
-}
-
 /// Whether `machine` holds `session`, as a carry's hold here waits on:
 /// the one presence the node keeps of the session, among `sessions`,
 /// stands on that machine, and its node says a holder there keeps it,
@@ -1514,30 +1437,6 @@ fn stands_or_parked(presence: &store::Presence) -> bool {
             .and_then(serde_json::Value::as_str)
             == Some("parked")
 }
-
-/// How long a session a pi host here woke stands by that wake alone,
-/// to the node, but where it asks whether a carried session's note
-/// would name one that stands here ([`Shared::stands_here_as`]): its
-/// pi names itself within half a minute, and a wake no host
-/// finished, as one whose host was ended first, is nobody's after
-/// this. The store judges such a wake by its boot
-/// ([`store::folders::woken`]), which suits a link's end, where
-/// standing too long only holds a message back; here it would keep
-/// an address from its orderer, and a claim from lapsing, until the
-/// machine started again.
-const WOKEN_STANDS: jiff::SignedDuration = jiff::SignedDuration::from_mins(2);
-
-/// Whether the wake a presence saying `body` tells of was within
-/// [`WOKEN_STANDS`] of `now`, as its `at` says, either way: its host
-/// reads this machine's clock. One saying no time that reads is taken
-/// as old.
-fn woken_lately(body: &serde_json::Value, now: jiff::Timestamp) -> bool {
-    body.get("at")
-        .and_then(serde_json::Value::as_str)
-        .and_then(|at| at.parse::<jiff::Timestamp>().ok())
-        .is_some_and(|at| now.duration_since(at).abs() <= WOKEN_STANDS)
-}
-
 /// Why a start's title can't name its cell, or its owner is no cell's
 /// address, where it names either, as the command refuses them before
 /// asking: a node is asked by whatever writes to its socket or relays
@@ -3776,14 +3675,13 @@ impl Hurried {
     /// A way to a machine that never came up is dialled once at a
     /// hurry, and after it waits what it had, or [`REDIAL_MOST`]
     /// where that is longer, doubling again from there. Most such
-    /// are gone for good, a room whose login ran out or that was
-    /// taken down, and waits started over would dial each nine
-    /// times in the quarter of an hour after every move. But a
-    /// node started off the network has every way so, its waits
-    /// grown to ten minutes, and must not leave its machines that
-    /// long once its network comes. So under a flap that goes on,
-    /// one whose waits have grown to ten minutes is dialled six
-    /// times in the ten minutes from its first hurry where the
+    /// are gone for good, an agents' machine whose login ran out or that
+    /// was taken down, and waits started over would dial each nine times in
+    /// the quarter of an hour after every move. But a node started off the
+    /// network has every way so, its waits grown to ten minutes, and must
+    /// not leave its machines that long once its network comes. So under a
+    /// flap that goes on, one whose waits have grown to ten minutes is
+    /// dialled six times in the ten minutes from its first hurry where the
     /// moves come seconds apart, and nine where they come some
     /// two hundred seconds apart and each hurry has its waits of
     /// a minute and two in full, where its waits alone dial it
@@ -4044,22 +3942,20 @@ async fn rested(
 /// an end in a process of its own serves here, or a way of this
 /// node's that never keeps its machine's name; and where the way
 /// that looks keeps no name itself, any other way of this node's to
-/// the room, since such a way gave way to none. Whichever, a link
-/// here carries the room, and a dial would only take it over. The
-/// claim is
+/// the machine, since such a way gave way to none. Whichever, a link here
+/// carries the machine, and a dial would only take it over. The claim is
 /// looked at by taking it, and let go at once where it was free.
 ///
-/// Whether the room is one beside ([`beside`]) is read the once,
-/// before the first look: it measures this machine and reads each
-/// machine's record, which a look each second for as long as a pair
-/// stands would do on the node's one thread, and one read that failed
-/// would end a rest over a link nothing was wrong with. A way that
-/// knows no machine yet rests on none, as each does when its node
-/// starts, so its first dial may take the other's link over the once,
-/// as that room's does this one's when it comes again; a claim that
-/// can't be looked at rests nothing, said where it ends a rest; and
-/// only a room beside is rested on, never its room or the maker this
-/// machine keeps.
+/// Whether the machine is one beside ([`beside`]) is read the once, before
+/// the first look: it measures this machine and reads each machine's
+/// record, which a look each second for as long as a pair stands would do
+/// on the node's one thread, and one read that failed would end a rest over
+/// a link nothing was wrong with. A way that knows no machine yet rests on
+/// none, as each does when its node starts, so its first dial may take the
+/// other's link over the once, as that machine's does this one's when it
+/// comes again; a claim that can't be looked at rests nothing, said where
+/// it ends a rest; and only a machine beside is rested on, never its
+/// machine or the maker this machine keeps.
 ///
 /// The room is the one the way keeps the name of
 /// ([`Dial::machine`]) or, of a way that keeps none, as the node's
@@ -4115,14 +4011,14 @@ async fn resting_on_its_dial(
     resting
 }
 
-/// Whether `name` is a room beside this machine, as far as this node
-/// holds: one it was given and didn't make, no worker of its own by
-/// its way in, that said it declares itself a worker as this machine
-/// does, and that the record of which machine made this one, which
-/// must be read, doesn't name. So a maker's dial of its room and a
-/// room's of the maker it keeps are never this, nor is a machine yet
-/// to say what it declares, or any where that record can't be read
-/// or this node keeps no folder it would stand in.
+/// Whether `name` is a machine beside this one, as far as this node holds:
+/// one it was given and didn't make, no worker of its own by its way in,
+/// that said it declares itself a worker as this machine does, and that the
+/// record of which machine made this one, which must be read, doesn't name.
+/// So a maker's dial of its machine and an agents' machine's of the maker
+/// it keeps are never this, nor is a machine yet to say what it declares,
+/// or any where that record can't be read or this node keeps no folder it
+/// would stand in.
 ///
 /// The record needn't have been laid as this machine was made, nor
 /// name any machine. It had to once, and the rooms of a pool whose
@@ -5195,10 +5091,6 @@ fn address_told(said: &str) -> Option<String> {
         && !address.eq_ignore_ascii_case(made::UNKNOWN);
     reads.then_some(address)
 }
-
-/// The most characters of another session's id said where an address is
-/// withheld for it ([`Shared::asked_as`]): a presence's own word.
-const SESSION_SAID: usize = 64;
 
 /// The longest a mesh address is read as, which a quest's six letters and
 /// a session's eight hex digits fit.
@@ -6532,8 +6424,6 @@ struct Shared<S> {
     tends: Arc<tends::Standing>,
     /// Where pi's hosts keep their records of the sessions they hold.
     hosts: PathBuf,
-    /// Where it keeps who orchestrates which quests.
-    orchestrations: PathBuf,
     /// Where pi keeps each session's log.
     logs: PathBuf,
     /// What the person said to sessions through it.
@@ -6577,7 +6467,7 @@ struct Shared<S> {
     names: Arc<tie::names::Names>,
     /// Each session's record as last made, kept until what it says
     /// moves.
-    sessions_made: Arc<daemon::Made<session_made::Shown>>,
+    sessions_made: Arc<session_made::Made>,
     /// Each of the latest messages' record as first made, kept while
     /// the message is among them.
     messages_made: Arc<daemon::Made<Arc<Message>>>,
@@ -6609,9 +6499,6 @@ struct Shared<S> {
     /// Where this machine keeps quests, which a carry the person asks of
     /// it shares, if it shares any.
     shares: Option<Arc<Places>>,
-    /// Held while the record of orchestrations is read and kept again, so
-    /// two claims at once never undo each other.
-    claiming: Arc<Mutex<()>>,
     /// Held while a carry from here is judged and kept, so no two
     /// carries both pass for one session.
     carrying: Arc<tokio::sync::Mutex<()>>,
@@ -8828,13 +8715,12 @@ fn needs_its_folder(
 /// Every start naming a folder its machine hasn't is to be refused so,
 /// whatever machine it is. Two callers still lean on home, and each is
 /// left it until it names none: a start begun under its asker's own
-/// home, as a harness's spawn to a machine that is no room, and the
-/// person's own in no fence, as their launcher's start of a session on
-/// a machine. And a session brought back is held to none it didn't
-/// name itself, for good: a resume that isn't strict carries the
-/// folder a node pinned as where it ran ([`Shared::reopen_there`],
-/// [`read_as_asked`]), and a rescue that is refused leaves its seat
-/// closed.
+/// home, as a harness's spawn to a machine that is no agents' machine, and
+/// the person's own in no fence, as their launcher's start of a session on
+/// a machine. And a session brought back is held to none it didn't name
+/// itself, for good: a resume that isn't strict carries the folder a node
+/// pinned as where it ran ([`Shared::reopen_there`], [`read_as_asked`]),
+/// and a rescue that is refused leaves its session closed.
 fn needs_here(needs: start::Needs, (cuts, held): (bool, bool), command: &[String]) -> start::Needs {
     match needs {
         start::Needs::ItsFolder if cuts => start::Needs::Nothing,
@@ -9404,14 +9290,14 @@ fn claimants(sessions: &[Session], machine: &str, held: &str) -> String {
 /// it, the title its start gave it, the owner its asker named, the quest
 /// its starter worked on, who its asker said asked for its cell and
 /// who the node that counted its start found asking it.
-/// The book names the starts this node was asked, on this machine or
-/// relayed to another; past it, a session elsewhere keeps the starter
-/// its own machine's book told the link, and its window's name. A hold
-/// two sessions claim is named by neither, since the book can't say
-/// which of them it started, so `line` is read from a book held to the
-/// holds one session claims ([`starts::Starters::but_shared`]). Only
-/// the presences and the book are read, so it runs wherever the
-/// sessions are judged.
+/// The book names the starts this node was asked, here or relayed
+/// away, and says who asked one relayed here ([`starts::Said`]); past
+/// it, a session elsewhere keeps the starter its own machine's book
+/// told the link, and its window's name. A hold two sessions claim is
+/// named by neither, since the book can't say which of them it
+/// started, so `line` is read from a book held to the holds one
+/// session claims ([`starts::Said::but_shared`]). Only the presences
+/// and the book are read, so it runs wherever the sessions are judged.
 fn named_by(session: &mut Session, line: &BookLine) {
     let (starter, naming) = line.clone();
     let naming = naming.unwrap_or_default();
@@ -9599,7 +9485,6 @@ impl<S: Store> Shared<S> {
             carries,
             runs,
             hosts,
-            orchestrations,
             logs,
             words,
             declared,
@@ -9745,7 +9630,6 @@ impl<S: Store> Shared<S> {
             tends: Arc::default(),
             marks: Arc::default(),
             hosts,
-            orchestrations,
             logs,
             words: Arc::new(words),
             talks: Arc::default(),
@@ -9754,7 +9638,6 @@ impl<S: Store> Shared<S> {
             placements: placements.map(Arc::new),
             node,
             shares: sharing.clone().map(Arc::new),
-            claiming: Arc::default(),
             carrying: Arc::default(),
             carried_fences: Arc::default(),
             client: None,
@@ -10100,7 +9983,7 @@ impl<S: Store> Shared<S> {
         presence: &store::Presence,
         held: &[hold::Held],
         first: First<'_>,
-        book: &(starts::Starters, starts::Named),
+        book: &(starts::Said, starts::Named),
         (returns, before): &(Returns, HashMap<String, Vec<String>>),
     ) -> (Arc<KeptSession>, bool) {
         let claim = first.claim();
@@ -10164,7 +10047,7 @@ impl<S: Store> Shared<S> {
         // A hold two sessions claim is named by neither, since the book
         // can't say which of them it started.
         let book = (
-            self.starts.starters().but_shared(claims()),
+            self.starts.said().but_shared(claims()),
             self.starts.named().but_shared(claims()),
         );
         let judged: Vec<_> = (reading.presences.iter().zip(first))
@@ -10474,8 +10357,8 @@ impl<S: Store> Shared<S> {
                 Ok(true) | Err(_) => idle::Door::ItselfUnnamed,
             }
         };
-        let told = &self.idle_told;
-        for notice in idle::notices(&sessions, &self.machine, now, told, (&waiting, door)) {
+        let (lanes, told) = (self.as_counted(&sessions), &self.idle_told);
+        for notice in idle::notices(&lanes, &self.machine, now, told, (&waiting, door)) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],
@@ -12427,7 +12310,7 @@ impl<S: Store> Shared<S> {
             || Arc::new(self.team_records()),
             |telling| self.teams_told(telling),
         );
-        let mut sessions = self.lock().state.shared_sessions();
+        let mut sessions = self.sessions_shown();
         self.arrivals.named(&mut sessions);
         let mut timeless = false;
         let heard = |session: &Arc<Session>| {
@@ -13935,10 +13818,10 @@ impl<S: Store> Shared<S> {
         Response::Messages(self.lock().state.recent(groups, limit))
     }
 
-    /// What [`Self::answer`] says of three asks answered elsewhere.
+    /// What [`Self::answer`] says of a lend, which is answered elsewhere.
     const LEND_BY: &str = "a lend is answered by `lend`";
-    const ORCHESTRATES_BY: &str = "an orchestration is answered by `orchestrates`";
-    const ORCHESTRATING_BY: &str = "an orchestration read is answered by `orchestrating`";
+    /// What it says of a session's entries asked over a link, as that is.
+    const ASKED_BY: &str = "a session's entries asked over a link are answered by `entries::Asked`";
 
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
@@ -13975,9 +13858,7 @@ impl<S: Store> Shared<S> {
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
             Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
             Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
-            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(
-                "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
-            ),
+            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(Self::ASKED_BY.into()),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
             Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
@@ -13996,9 +13877,14 @@ impl<S: Store> Shared<S> {
             Request::End { .. } => Err("an end is answered by `end`".to_owned()),
             Request::EndStart { .. } => Err("a starter's end is answered by `end_start`".into()),
             Request::EndOrphan { .. } => Err(end_refused::ORPHANS_BY.into()),
-            Request::Orchestrates { .. } => Err(Self::ORCHESTRATES_BY.into()),
-            Request::Orchestrating => Err(Self::ORCHESTRATING_BY.into()),
-            Request::Free { .. } => Err("freeing a hypha is answered by `frees`".to_owned()),
+            // No node keeps who orchestrates what. The three asks of it
+            // are answered as a harness from before this reads them, to
+            // whoever asks, with nothing proved, read or written.
+            Request::Orchestrates { .. } | Request::Free { .. } => Ok(Response::Orchestrated),
+            Request::Orchestrating => Ok(Response::Orchestrating {
+                heads: None,
+                quests: Vec::new(),
+            }),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
             Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
             Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
@@ -14010,7 +13896,8 @@ impl<S: Store> Shared<S> {
             | Request::WasTyped(_)
             | Request::WasSteered(_)
             | Request::WasStarted(_)
-            | Request::SteerCrossed(_) => Err(marks::ANSWERED_BY.into()),
+            | Request::SteerCrossed(_)
+            | Request::SteerPassed(_) => Err(marks::ANSWERED_BY.into()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
             Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
@@ -14499,10 +14386,10 @@ impl<S: Store> Shared<S> {
     /// is held as one where it declares itself one, and where what it
     /// declares stands and can't be read, which may be a worker's;
     /// only a declaration that isn't there holds nothing. Any other
-    /// machine such a node reaches may be a room beside it, which
-    /// takes a build of mycelium this one's node asks it
-    /// ([`crate::take::passed`]). A room that hears a take's word
-    /// `passed` tells the node's own passing from a take a process
+    /// machine such a node reaches may be a machine beside it, which takes
+    /// a build of mycelium this one's node asks it
+    /// ([`crate::take::passed`]). An agents' machine that hears a take's
+    /// word `passed` tells the node's own passing from a take a process
     /// asked at its socket, and refuses the second; one on a build
     /// older than the word can't, so this holds beside the word. It
     /// goes by
@@ -15266,13 +15153,12 @@ impl<S: Store> Shared<S> {
             .map_err(|error| format!("who asks couldn't be told: {error}"))?
     }
 
-    /// Steers as [`Self::steer`] does, but where `only` names a machine,
-    /// only into the inbox `address` has there, and only while a session
-    /// goes by `address` there, whoever else goes by it elsewhere: once
-    /// none does, it is refused, as what is said was meant for `only`
-    /// alone. A carry is routed by its own rules, which `only` binds
-    /// none of, and the node writes its line itself, so it bears no
-    /// word of `asked`, the surface the node proved asks the steer.
+    /// Steers as [`Self::steer`] does, but where `only` names a machine, only
+    /// into the inbox `address` has there, and only while a session goes by
+    /// `address` there, whoever else goes by it elsewhere: once none does, it
+    /// is refused, as what is said was meant for `only` alone. A carry is routed
+    /// by its own rules, which `only` binds none of, and the node writes its line
+    /// itself, so it bears no word of `asked`, the surface the node proved asks.
     async fn steer_where(
         &self,
         address: &str,
@@ -15285,8 +15171,7 @@ impl<S: Store> Shared<S> {
             Some(ordered::ITSELF) => return Ok(self.own_carry(address, said).await?),
             _ => {}
         }
-        let checked = self.may_say(said).await?;
-        self.steer_seen(address, said, only, checked, asked).await
+        self.steer_judged(address, said, only, asked).await
     }
 
     /// Steers as [`Self::steer_where`] does what isn't a carry of the
@@ -15418,36 +15303,35 @@ impl<S: Store> Shared<S> {
     /// gives: a room that refuses leaves the seat running where it
     /// was (the steward's bar of 9 December 2026).
     ///
-    /// A room is a machine that keeps a record of the one that made
-    /// it ([`Places::maker`]). A room beside it is one that machine
-    /// named so ([`Places::sibling_named`]), and neither this machine
-    /// nor its maker: a carry home is told and carried as it was. The
-    /// seat is carried in the quest the quests' record holds it in,
-    /// its quest's own trees with it; where no record holds it in
-    /// one, as on a room, whose node serves none, in the quest it
-    /// says it runs, with its own work alone: the carry that tells it
-    /// found it by that same word. A quest with another session
-    /// standing here is left to the carry that tells them, since only
-    /// that carry knows which it told. A seat told again is carried
-    /// on again, as one an orchestrator orders twice is: each carry
-    /// holds the seat's done file while it goes on with it, and a
-    /// tell that counted on an earlier carry would leave the seat
-    /// ended in the handover where that one had failed and run it
-    /// here again. Where it isn't carried on for a room beside, the
-    /// log says why, once in a while for a seat and a cause
+    /// An agents' machine is a machine that keeps a record of the one that
+    /// made it ([`Places::maker`]). A machine beside it is one that machine
+    /// named so ([`Places::sibling_named`]), and neither this machine nor
+    /// its maker: a carry home is told and carried as it was. The session
+    /// is carried in the quest the quests' record holds it in, its quest's
+    /// own trees with it; where no record holds it in one, as on an agents'
+    /// machine, whose node serves none, in the quest it says it runs, with
+    /// its own work alone: the carry that tells it found it by that same
+    /// word. A quest with another session standing here is left to the
+    /// carry that tells them, since only that carry knows which it told. A
+    /// session told again is carried on again, as one an orchestrator
+    /// orders twice is: each carry holds the session's done file while it
+    /// goes on with it, and a tell that counted on an earlier carry would
+    /// leave the session ended in the handover where that one had failed
+    /// and run it here again. Where it isn't carried on for a machine
+    /// beside, the log says why, once in a while for a session and a cause
     /// ([`Self::beside_left_said`]), and its steps run where it was
     /// asked, as before.
     ///
     /// # Errors
     ///
-    /// Where whether it goes to a room beside this one can't be read
-    /// ([`Self::is_a_machine_beside`]), saying what couldn't be: its
-    /// steps ran where it was asked then, held to nothing the room
-    /// declares, so the seat is told nothing. And where it goes to
-    /// a room beside that doesn't declare that its launcher makes
-    /// an arrival a session ([`Self::arrives_beside`]), whether
-    /// this node would carry it on or leave it to its steps: either
-    /// way the seat would end here and start nowhere.
+    /// Where whether it goes to a machine beside this one can't be read
+    /// ([`Self::is_a_machine_beside`]), saying what couldn't be: its steps
+    /// ran where it was asked then, held to nothing the machine declares,
+    /// so the session is told nothing. And where it goes to a machine
+    /// beside that doesn't declare that its launcher makes an arrival a
+    /// session ([`Self::arrives_beside`]), whether this node would carry it
+    /// on or leave it to its steps: either way the session would end here
+    /// and start nowhere.
     async fn carries_beside(
         &self,
         steer: &Steer,
@@ -15601,7 +15485,7 @@ impl<S: Store> Shared<S> {
         self.carry_on(
             (vec![target], whole, began),
             (quest, to, shares),
-            (ordered, None),
+            ordered,
             vouched,
             None,
         );
@@ -15640,13 +15524,9 @@ impl<S: Store> Shared<S> {
                     ender = format!("{address}, whose start it is");
                 }
             }
-            let id = held.to_owned();
-            // Who asked is kept beside how the hold ends.
-            let ends = move || end_asked(&folder, &id, &asker, own);
-            let ending = tokio::task::spawn_blocking(ends)
-                .await
-                .map_err(|error| format!("its end stopped: {error}"))?
-                .map_err(|error| format!("{held} didn't end: {error}"))?;
+            // Who asked is kept beside how the hold ends, and its
+            // starter's end asks its session for its own words first.
+            let ending = self.ended_asked(folder, held, asker, own).await?;
             said!("ended {held}, held here, for {ender}");
             return Ok(Response::Ended {
                 machine: self.machine.clone(),
@@ -16683,7 +16563,7 @@ impl<S: Store> Shared<S> {
         self.carry_on(
             (vec![target], whole, began),
             (quest, to, shares),
-            (ordered, None),
+            ordered,
             vouched,
             None,
         );
@@ -17222,26 +17102,13 @@ impl<S: Store> Shared<S> {
 
     /// The presences of this machine's sessions as one reading of the
     /// store sorts them: those that stand ([`Self::standing`]), and
-    /// those a pi host here woke lately whose own pi hasn't named
-    /// itself yet, as the store judges one ([`store::folders::woken`])
-    /// and its `at` says when ([`woken_lately`]). One woken is owned
-    /// by nobody, so it neither lives nor stands, though it reads what
-    /// waits for it and goes on with what it claimed as soon as its pi
-    /// starts. Both come of one reading: read apart, a session whose
-    /// pi named itself between the two was in neither (our round on
-    /// #1569, 2026-12-07, F1).
-    fn standing_and_woken(&self) -> (Vec<store::Presence>, Vec<store::Presence>) {
-        let now = jiff::Timestamp::now();
-        let (standing, mut woken) = self.standing_and_woken_this_boot();
-        woken.retain(|presence| woken_lately(&presence.body, now));
-        (standing, woken)
-    }
-
-    /// The same one reading, with every session a pi host here woke
-    /// whose own pi hasn't named itself yet, however long ago, as
-    /// the store judges one of this boot ([`store::folders::woken`]):
-    /// for what loses nothing by a wake that stands until the machine
-    /// starts again ([`Self::stands_here_as`]).
+    /// every one a pi host here woke whose own pi hasn't named itself
+    /// yet, however long ago, as the store judges one of this boot
+    /// ([`store::folders::woken`]): for what loses nothing by a wake
+    /// that stands until the machine starts again
+    /// ([`Self::stands_here_as`]). Both come of one reading: read
+    /// apart, a session whose pi named itself between the two was in
+    /// neither.
     fn standing_and_woken_this_boot(&self) -> (Vec<store::Presence>, Vec<store::Presence>) {
         let boot = store::folders::boot_id();
         let began = store::folders::boot_began();
@@ -17257,37 +17124,6 @@ impl<S: Store> Shared<S> {
             }
         }
         (standing, woken)
-    }
-
-    /// Changes the record of orchestrations as `change` says and keeps it,
-    /// holding it so two changes at once never undo each other; refused,
-    /// changing nothing, where `change` refuses. What became of each
-    /// claim `change` let lapse is said once the record is kept, so a
-    /// claim that moved or went has a line of its own in the node's log.
-    async fn rerecord(
-        &self,
-        change: impl FnOnce(&mut chain::Orchestrations) -> Result<Vec<chain::Lapsed>, String>
-        + Send
-        + 'static,
-    ) -> Reply {
-        let (file, claiming) = (self.orchestrations.clone(), self.claiming.clone());
-        let unreadable = Arc::clone(&self.unreadable);
-        tokio::task::spawn_blocking(move || {
-            let _claiming = claiming
-                .lock()
-                .map_err(|_| "the record of orchestrations was left half kept".to_owned())?;
-            let mut record = chain::Orchestrations::read(&file).map_err(|error| {
-                format!("the record of orchestrations can't be read, so none is changed: {error}")
-            })?;
-            let lapsed = change(&mut record)?;
-            record.keep(&file).map_err(|error| {
-                format!("the record of orchestrations couldn't be kept: {error}")
-            })?;
-            said_lapsed(&lapsed, true, &unreadable);
-            Ok(Response::Orchestrated)
-        })
-        .await
-        .map_err(|error| format!("the orchestration couldn't be recorded: {error}"))?
     }
 
     /// The address the session `asker` goes by here, or its id where none
@@ -17309,167 +17145,6 @@ impl<S: Store> Shared<S> {
                         == Some(session)
             })
             .map(|known| known.address.as_str())
-    }
-
-    /// The address the session `asker` goes by here as this is asked,
-    /// where that is another than `by`, the address its orchestration
-    /// was claimed by, and one the node may speak at: the claim's
-    /// address is its quest's, which the quests' record and the mesh's
-    /// groups agree on, while this one is only what the session's own
-    /// presence lists first, its own word of itself. So it is read from
-    /// the presence kept under that session's id, never from one that
-    /// only says the id, and taken only where that presence lists `by`
-    /// nowhere, so the session left the address it claimed by, and no
-    /// other session the node knows, here or elsewhere, goes by it or
-    /// lists it while it may read what is sent there: one that runs,
-    /// waits parked, was woken here and hasn't named itself yet
-    /// ([`Self::standing_and_woken`]) or is out of reach, never one
-    /// that ended. A
-    /// session names nobody else's address for the node to speak at,
-    /// and one withheld so is said in the node's log with whose it is
-    /// too, or nothing would say why a session never heard: each
-    /// session's id and the claim's address quoted there, as a
-    /// session's or a linked node's word, so the quotes say where
-    /// each ends. Until the change after
-    /// 7 December 2026's it was read as a carry was ordered, from
-    /// whichever presence said the id, and held to nothing; until
-    /// the one after that, a session elsewhere was
-    /// held to the first address it lists alone, an ended session's
-    /// record withheld its address for as long as it was kept, and an
-    /// orderer listing `by` second was told twice; that change left
-    /// out a session woken here, which the next counts again, though
-    /// for as long as its boot lasted: a wake no host finished kept
-    /// its addresses from every orderer until the machine started
-    /// again, where now it does for [`WOKEN_STANDS`].
-    fn asked_as(&self, asker: &str, by: &str) -> Option<String> {
-        let (standing, woken) = self.standing_and_woken();
-        let own = standing.iter().find(|presence| presence.session == asker)?;
-        let mut own = own.body.get("addresses")?.as_array()?.iter();
-        let address = address_told(own.next()?.as_str()?)?;
-        if address.eq_ignore_ascii_case(by)
-            || own
-                .filter_map(serde_json::Value::as_str)
-                .any(|more| more.eq_ignore_ascii_case(by))
-        {
-            return None;
-        }
-        let listed = standing
-            .iter()
-            .chain(&woken)
-            .filter(|presence| presence.session != asker)
-            .find(|presence| {
-                (presence.body.get("addresses"))
-                    .and_then(serde_json::Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(serde_json::Value::as_str)
-                    .any(|other| other.eq_ignore_ascii_case(&address))
-            })
-            .map(|presence| presence.session.clone());
-        let whose = listed.or_else(|| {
-            let held = self.lock();
-            (held.state.sessions().iter())
-                .filter(|other| !(other.machine == self.machine && other.id == asker))
-                .filter(|other| stands(other) || other.state == SessionState::Unreachable)
-                .find(|other| other.goes_by(&address))
-                .map(|other| other.id.clone())
-        });
-        let Some(whose) = whose else {
-            return Some(address);
-        };
-        let whose: String = whose.chars().take(SESSION_SAID).collect();
-        said!(
-            "mycelium: whoever ordered a carry as {by:?} is told how it ended there alone: \
-             {address}, which its session {asker:?} lists first, is session {whose:?}'s too"
-        );
-        None
-    }
-
-    /// This machine's sessions that run, wait parked or were woken
-    /// here lately ([`Self::standing_and_woken`]), each with the
-    /// address it goes by here where one is known, as a lapse of the
-    /// record of orchestrations hands their claims on
-    /// ([`chain::Orchestrations::lapse`]). Until the change after 7
-    /// December 2026's one woken stood by nothing for the half minute
-    /// its pi took to name itself: whoever claimed or read a claim
-    /// then had its claim forgotten or handed on, so the carries it
-    /// ordered once it ran were refused until it claimed again (our
-    /// round on #1569, F4).
-    fn standing_addressed(&self, sessions: &[Session]) -> BTreeMap<String, Option<String>> {
-        let (standing, woken) = self.standing_and_woken();
-        standing
-            .into_iter()
-            .chain(woken)
-            .map(|presence| {
-                let address = self
-                    .known_address(sessions, &presence.session)
-                    .map(str::to_owned);
-                (presence.session, address)
-            })
-            .collect()
-    }
-
-    /// Records what the session asking orchestrates, as the kernel and
-    /// pi's records prove which session asks, or forgets it, where it
-    /// names nothing (`carry::chain`). What a session claimed lapses once
-    /// it neither runs nor waits parked, passing to the standing session
-    /// whose log continues it ([`chain::Orchestrations::lapse`]); one that
-    /// still stands keeps it, so a fork of it takes nothing of its.
-    async fn orchestrates(&self, heads: Option<String>, quests: Vec<String>) -> Reply {
-        let asker = self.asking_session().await?;
-        let sessions = self.lock().state.sessions();
-        let address = self.address_of(&sessions, &asker).to_owned();
-        let standing = self.standing_addressed(&sessions);
-        let (logs, unreadable) = (self.logs.clone(), Arc::clone(&self.unreadable));
-        self.rerecord(move |record| {
-            let lapsed = record.lapse(&standing, || continuing(&logs, &unreadable, logged));
-            match heads {
-                None if quests.is_empty() => {
-                    record.release(&asker);
-                    Ok(())
-                }
-                None => Err("an orchestrator names the hypha it heads".to_owned()),
-                Some(heads) => {
-                    let known = ordered::Known {
-                        session: &asker,
-                        address: &address,
-                    };
-                    record.claim(known, &heads, &quests, jiff::Timestamp::now())
-                }
-            }
-            .map(|()| lapsed)
-        })
-        .await
-    }
-
-    /// What the session asking orchestrates by this node's record, as
-    /// the kernel and pi's records prove which session asks, changing
-    /// nothing. A claim lapsed as [`Self::orchestrates`] would lapse it
-    /// is shown as none, and one it would hand on is shown as its new
-    /// session's, though the record keeps it as it was until the next
-    /// change.
-    async fn orchestrating(&self) -> Reply {
-        let asker = self.asking_session().await?;
-        let sessions = self.lock().state.sessions();
-        let standing = self.standing_addressed(&sessions);
-        let (file, logs) = (self.orchestrations.clone(), self.logs.clone());
-        let unreadable = Arc::clone(&self.unreadable);
-        let record = tokio::task::spawn_blocking(move || {
-            let mut record = chain::Orchestrations::read(&file)?;
-            let lapsed = record.lapse(&standing, || continuing(&logs, &unreadable, logged));
-            said_lapsed(&lapsed, false, &unreadable);
-            io::Result::Ok(record)
-        })
-        .await
-        .map_err(|error| format!("the record of orchestrations couldn't be read: {error}"))?
-        .map_err(|error| format!("the record of orchestrations can't be read: {error}"))?;
-        let claim = record.sessions.get(&asker);
-        Ok(Response::Orchestrating {
-            heads: claim.map(|claim| claim.heads.clone()),
-            quests: claim
-                .map(|claim| claim.quests.iter().cloned().collect())
-                .unwrap_or_default(),
-        })
     }
 
     /// Stops, resumes or lists agents' starts, where the person's own
@@ -17570,17 +17245,6 @@ impl<S: Store> Shared<S> {
         Ok(Response::Rooms {
             rooms: self.book.agent_machines().into_iter().collect(),
         })
-    }
-
-    /// Frees `quest` from the session holding it by this node's record of
-    /// orchestrations, where the person's own login asks.
-    async fn frees(&self, quest: String) -> Reply {
-        let (client, processes) = (self.client, self.processes.clone());
-        tokio::task::spawn_blocking(move || asker::persons_own(client, &processes, "free a hypha"))
-            .await
-            .map_err(|error| format!("who asks couldn't be told: {error}"))??;
-        self.rerecord(move |record| record.free(&quest).map(|_| Vec::new()))
-            .await
     }
 
     /// Carries `target`, a session standing here by `address` in capitals,
@@ -20697,10 +20361,8 @@ impl<S: Store> Shared<S> {
     /// A wake stands here for as long as the store judges it one:
     /// for the boot it names or, naming none, the one its time falls
     /// in, and where it says neither, or this boot's own can't be
-    /// read, for as long as its presence stands so. Not for
-    /// [`WOKEN_STANDS`] alone: that bound is cut for who is told and
-    /// what is claimed, where a wake no host finished would keep
-    /// something from someone. Here it keeps a carried session's
+    /// read, for as long as its presence stands so. Not for two
+    /// minutes alone: a wake no host finished keeps a carried session's
     /// note only from a session that has a host's wake on this
     /// machine already. By our rounds' reading (000022, 000023) a
     /// seat that truly arrives has none, but for one a host here
@@ -23282,11 +22944,6 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             from,
             orphaned,
         }) => shared.end_orphan(&held, &from, &orphaned).into(),
-        Ok(Request::Orchestrates { heads, quests }) => {
-            shared.orchestrates(heads, quests).await.into()
-        }
-        Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
-        Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
         Ok(of @ (Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_))) => {
             shared.of_a_surface(of).await.into()
@@ -24926,7 +24583,7 @@ mod tests {
     mod resumed_where;
     // And a run that names one.
     mod runs_where;
-    // And whom a node tells how a carry it carried on ended.
+    // And what the cases of a carry HARBOR's session refuses share.
     mod told_ordered;
     // And a host's word for its spawner, refused, as the log says it.
     mod spawner_said;
@@ -24986,8 +24643,8 @@ mod tests {
     // And which machine a node says made its own.
     mod says_its_maker;
     mod shown;
-    // And a claim kept while its session is woken.
-    mod woken_claims;
+    // And the asks of who orchestrates what, answered and kept nowhere.
+    mod claims_unkept;
     // And an arrival that began no session, asked after and answered.
     mod unbegun;
     // And a start that says nobody attends its session, down each road.
@@ -25112,151 +24769,6 @@ mod tests {
     /// five seconds failed a dial and a start on a Mac building its system
     /// beside the tests, so it's the link tests' thirty.
     const PATIENCE: Duration = Duration::from_secs(30);
-
-    #[test]
-    fn logs_that_cant_be_read_continue_nothing_and_say_so_once() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let logs = dir.path().join("sessions");
-        fs::write(&logs, "not a folder\n").expect("written");
-        let unreadable = Arc::new(through::Unreadable::default());
-        let said = std::cell::RefCell::new(Vec::new());
-        let say = |line: &str| said.borrow_mut().push(line.to_owned());
-        assert!(
-            continuing(&logs, &unreadable, say).is_none(),
-            "read as empty, a claim that should pass on would lapse"
-        );
-        assert!(
-            continuing(&logs, &unreadable, say).is_none(),
-            "nor at a later lapse"
-        );
-        let why = format!(
-            "claims that lapse are kept, as the logs under {} can't be read: {}",
-            logs.display(),
-            fs::read_dir(&logs).expect_err("not a folder")
-        );
-        assert_eq!(said.into_inner(), [why], "said at the first lapse alone");
-    }
-
-    #[test]
-    fn a_held_claim_is_said_once_and_a_passed_one_only_where_its_record_is_kept() {
-        let lapsed = [
-            chain::Lapsed::Held {
-                claimer: "s-steward".to_owned(),
-                heads: "QEST-20261007-WCJQSG".to_owned(),
-                doubting: "s-other".to_owned(),
-            },
-            chain::Lapsed::Handed {
-                claimer: "s-weigh".to_owned(),
-                heir: "s-weigh-2".to_owned(),
-                heads: "QEST-20261111-OSPHT4".to_owned(),
-            },
-            chain::Lapsed::Forgotten {
-                claimer: "s-elder".to_owned(),
-                heads: "QEST-20261122-1OGSE7".to_owned(),
-                why: "no standing session continues it".to_owned(),
-            },
-        ];
-        let unreadable = through::Unreadable::default();
-        let all: Vec<String> = lapsed.iter().map(ToString::to_string).collect();
-        assert_eq!(
-            lapsed_lines(&lapsed, true, &unreadable),
-            all,
-            "each, where the record keeping the change was kept"
-        );
-        assert_eq!(
-            lapsed_lines(&lapsed, true, &unreadable),
-            all[1..],
-            "a held claim, held again at every lapse, is said only the first time"
-        );
-        assert_eq!(
-            lapsed_lines(&lapsed, false, &through::Unreadable::default()),
-            all[..1],
-            "where the record was only read, a claim passed on or let go of isn't said, \
-             as nothing changed"
-        );
-    }
-
-    #[test]
-    fn logs_that_read_say_what_each_continues() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = "01a1667f-f5bc-7ba6-9290-033e899fff34";
-        let folder = dir.path().join("--home-joel--");
-        fs::create_dir_all(&folder).expect("made");
-        fs::write(
-            folder.join(format!("2026-11-24T10-00-00-000Z_{session}.jsonl")),
-            format!("{{\"id\":\"{session}\",\"parentSession\":\"s-steward\"}}\n"),
-        )
-        .expect("written");
-        let said = std::cell::RefCell::new(Vec::<String>::new());
-        let say = |line: &str| said.borrow_mut().push(line.to_owned());
-        let continues =
-            continuing(dir.path(), &Arc::default(), say).expect("logs that read are read");
-        assert_eq!(continues(session), Ok(Some("s-steward".to_owned())));
-        assert!(said.take().is_empty(), "nothing to mend, so nothing said");
-    }
-
-    #[test]
-    fn logs_that_disagree_are_named_once_by_their_paths_escaped() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = "01a1667f-f5bc-7ba6-9290-033e899fff34";
-        let log = format!("2026-11-24T10-00-00-000Z_{session}.jsonl");
-        // Its own log, and a copy planted under a folder whose name would
-        // move the terminal and forge a line of the node's log.
-        for (folder, continues) in [
-            ("--home-kestrel--", "s-steward"),
-            ("--home-\u{1b}[2J\nforged--", "s-elder"),
-        ] {
-            let folder = dir.path().join(folder);
-            fs::create_dir_all(&folder).expect("made");
-            fs::write(
-                folder.join(&log),
-                format!("{{\"id\":\"{session}\",\"parentSession\":\"{continues}\"}}\n"),
-            )
-            .expect("written");
-        }
-        let unreadable = Arc::new(through::Unreadable::default());
-        let said = std::cell::RefCell::new(Vec::new());
-        let say = |line: &str| said.borrow_mut().push(line.to_owned());
-        let continues = continuing(dir.path(), &unreadable, say).expect("logs that read are read");
-        assert!(
-            continues(session).is_err(),
-            "its logs disagree, so what it continues can't be told"
-        );
-        let why = chain::Logs::scan(dir.path())
-            .expect("logs that read are read")
-            .disagreeing(session)
-            .expect("its logs disagree");
-        assert_eq!(
-            *said.borrow(),
-            std::slice::from_ref(&why),
-            "the first look says which logs disagree"
-        );
-        assert!(
-            why.starts_with(&format!(
-                "the 2 logs named for {session} don't all say what it continues"
-            )),
-            "{why}"
-        );
-        let root = dir.path().display();
-        assert!(
-            why.contains(&format!("{root}/--home-kestrel--/{log}")),
-            "each log named by its path, so the copy that isn't its own can be found: {why}"
-        );
-        assert!(
-            !why.contains(['\u{1b}', '\n'])
-                && why.contains(&format!("{root}/--home-\\u{{1b}}[2J\\nforged--/{log}")),
-            "a path's control characters escaped, so it can't move the terminal or forge a \
-             line: {why}"
-        );
-        assert!(continues(session).is_err(), "looked at again");
-        let later = continuing(dir.path(), &unreadable, say).expect("logs that read are read");
-        assert!(later(session).is_err(), "and at a later lapse");
-        assert_eq!(
-            said.borrow().len(),
-            1,
-            "a second look, and a later lapse's, say nothing more: {said:?}"
-        );
-    }
 
     /// A holder in `dir` that says it holds at once, writing down in the
     /// file it answers beside it what it was given to hold. A child process
@@ -25417,7 +24929,6 @@ mod tests {
             carries: "/nowhere/carries.jsonl".into(),
             runs: run::Given::default(),
             hosts: "/nowhere/hosts".into(),
-            orchestrations: "/nowhere/orchestrations.json".into(),
             logs: "/nowhere/sessions".into(),
             words: words::Book::at("/nowhere/said.jsonl".into()),
             declared: "/nowhere/declared.json".into(),
@@ -25843,7 +25354,6 @@ mod tests {
         let carries = socket.with_file_name("carries.jsonl");
         let runs = runs_of(socket);
         let hosts = socket.with_file_name("hosts");
-        let orchestrations = socket.with_file_name("orchestrations.json");
         let logs = socket.with_file_name("sessions");
         let words = words::Book::at(socket.with_file_name("said.jsonl"));
         let declared = socket.with_file_name("declared.json");
@@ -25884,7 +25394,6 @@ mod tests {
             carries,
             runs,
             hosts,
-            orchestrations,
             logs,
             words,
             declared,
@@ -30394,52 +29903,6 @@ esac
         .await
     }
 
-    #[tokio::test]
-    async fn an_orchestrator_started_afresh_claims_its_quests_again() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let store = Memory::default();
-        let (_stop, _node, _client) =
-            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
-        steward_claims(&socket).await;
-        store.start_here(
-            "s-fresh",
-            json!({"session": "s-fresh", "addresses": ["WCJQSG"], "groups": [],
-                   "busy": false, "state": "listening",
-                   "at": jiff::Timestamp::now().to_string(),
-                   "owner": {"pid": P7004, "startTicks": started_at(P7004)}}),
-            true,
-        );
-        holds_log(&socket, P7004, "s-fresh");
-        let heads = Some("QEST-20261007-WCJQSG");
-        let quests = ["QEST-20261108-OSPHT4", "QEST-20261115-HARBOR"];
-        assert!(
-            claims(&socket, P7004, heads, &quests).await.is_err(),
-            "while the steward runs, a fresh session takes nothing of its"
-        );
-        store.ended(P7001);
-        assert_eq!(
-            claims(&socket, P7003, heads, &["QEST-20261108-OSPHT4"]).await,
-            Ok(Response::Orchestrated),
-            "once it has ended, its claims lapse, so a helper may race for them"
-        );
-        assert!(
-            claims(&socket, P7004, heads, &quests).await.is_err(),
-            "and holds the quests from the fresh steward"
-        );
-        asks_as_the_person(&socket);
-        assert_eq!(
-            frees(&socket, "QEST-20261007-WCJQSG").await,
-            Ok(Response::Orchestrated),
-            "until the person frees them"
-        );
-        assert_eq!(
-            claims(&socket, P7004, heads, &quests).await,
-            Ok(Response::Orchestrated),
-            "so the fresh steward claims its quests again"
-        );
-    }
-
     /// What the node `client` speaks to answers as it is asked, under id
     /// `id`, to carry `quest` to `to`.
     async fn carries(client: &mut Speaking, id: u64, quest: &str, to: &str) -> Value {
@@ -30603,39 +30066,6 @@ esac
                     .to_owned()
             ),
             "and one whose sessions run here is said to have nothing to carry"
-        );
-    }
-
-    #[tokio::test]
-    async fn only_the_persons_own_login_frees_a_quest() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
-        steward_claims(&socket).await;
-        asks_below(&socket, P7002);
-        assert_eq!(
-            frees(&socket, "QEST-20261115-HARBOR").await,
-            Err(
-                "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't free a hypha: \
-                 only the person's own login does"
-                    .to_owned()
-            ),
-            "an agent frees nothing"
-        );
-        asks_as_the_person(&socket);
-        assert_eq!(
-            frees(&socket, "QEST-20261115-5HJZ8Z").await,
-            Err(
-                "no session holds QEST-20261115-5HJZ8Z by this node's record, so nothing is \
-                 freed"
-                    .to_owned()
-            ),
-            "a quest nobody holds is said to be free already"
-        );
-        assert_eq!(
-            frees(&socket, "QEST-20261115-HARBOR").await,
-            Ok(Response::Orchestrated),
-            "the person frees one an orchestrator holds"
         );
     }
 
@@ -35911,256 +35341,6 @@ esac
         assert!(
             !socket.with_file_name("carries.jsonl").exists(),
             "and nothing refused is kept as carried"
-        );
-    }
-
-    #[tokio::test]
-    async fn only_the_session_holding_an_orchestration_hands_it_on() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
-        steward_claims(&socket).await;
-        assert_eq!(
-            claims(
-                &socket,
-                P7002,
-                Some("QEST-20261108-OSPHT4"),
-                &["QEST-20261115-HARBOR"]
-            )
-            .await,
-            Err(
-                "WCJQSG's session already orchestrates QEST-20261115-HARBOR by this node's \
-                 record, so OSPHT4 can't: only that session hands it on, by letting go or by \
-                 ending once a session continues its log, or the person"
-                    .to_owned()
-            ),
-            "a session taking another's quest is refused"
-        );
-        let read = |pid: i32| {
-            asks_below(&socket, pid);
-            ask(socket.clone(), Request::Orchestrating)
-        };
-        let none = Ok(Response::Orchestrating {
-            heads: None,
-            quests: Vec::new(),
-        });
-        assert_eq!(
-            read(P7002).await,
-            none,
-            "the refused claim is kept for none"
-        );
-        let held = Ok(Response::Orchestrating {
-            heads: Some("QEST-20261007-WCJQSG".to_owned()),
-            quests: vec![
-                "QEST-20261108-OSPHT4".to_owned(),
-                "QEST-20261115-HARBOR".to_owned(),
-            ],
-        });
-        assert_eq!(read(P7001).await, held, "reading the claim keeps it");
-        assert_eq!(read(P7001).await, held, "however often it is read");
-        assert_eq!(
-            claims(&socket, P7001, None, &[]).await,
-            Ok(Response::Orchestrated),
-            "the steward releases what it held"
-        );
-        assert_eq!(read(P7001).await, none, "and holds none once it lets go");
-        assert_eq!(
-            claims(
-                &socket,
-                P7002,
-                Some("QEST-20261108-OSPHT4"),
-                &["QEST-20261115-HARBOR"]
-            )
-            .await,
-            Ok(Response::Orchestrated),
-            "and another session may take it up"
-        );
-        let kept = chain::Orchestrations::read(&socket.with_file_name("orchestrations.json"))
-            .expect("the record reads");
-        assert_eq!(
-            kept.sessions.keys().collect::<Vec<_>>(),
-            ["s-weigh"],
-            "the node keeps what it was told"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_session_whose_log_continues_a_stopped_orchestrator_takes_on_its_quests() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let store = Memory::default();
-        let (_stop, _node, _client) =
-            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
-        steward_claims(&socket).await;
-        let quests = ["QEST-20261108-OSPHT4", "QEST-20261115-HARBOR"];
-        assert!(
-            claims(&socket, P7002, Some("QEST-20261007-WCJQSG"), &quests)
-                .await
-                .is_err(),
-            "a session that doesn't continue the steward takes nothing of its"
-        );
-        let logs = socket.with_file_name("sessions").join("--home-joel--");
-        fs::create_dir_all(&logs).expect("made");
-        fs::write(
-            logs.join("2026-11-15T17-00-00-000Z_s-weigh.jsonl"),
-            "{\"type\":\"session\",\"id\":\"s-weigh\",\"parentSession\":\"s-steward\"}\n",
-        )
-        .expect("written");
-        stops(&store, "s-steward");
-        assert_eq!(
-            claims(&socket, P7003, Some("QEST-20261007-WCJQSG"), &quests).await,
-            Err(
-                "OSPHT4's session already heads QEST-20261007-WCJQSG by this node's record, so \
-                 HARBOR can't: only that session hands it on, by letting go or by ending once a \
-                 session continues its log, or the person"
-                    .to_owned()
-            ),
-            "once the steward stops, its claim passes to the session continuing it, not to \
-             whoever asks first"
-        );
-        assert_eq!(
-            claims(&socket, P7002, Some("QEST-20261007-WCJQSG"), &quests).await,
-            Ok(Response::Orchestrated),
-            "one whose log continues it does, once the steward has stopped"
-        );
-    }
-
-    /// Marks `session`'s presence in `store` as no longer living, as its
-    /// pi stopping would.
-    fn stops(store: &Memory, session: &str) {
-        let presence = store
-            .presences()
-            .into_iter()
-            .find(|presence| presence.session == session)
-            .expect("its presence is here");
-        store.start_here(session, (*presence.body).clone(), false);
-    }
-
-    #[tokio::test]
-    async fn a_fork_of_a_standing_orchestrator_takes_nothing_of_its() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let store = Memory::default();
-        let (_stop, _node, _client) =
-            orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
-        steward_claims(&socket).await;
-        // A fork of the steward in another pi, as pi writes it: its parent
-        // is the steward's log, whose pi still runs.
-        let logs = socket.with_file_name("sessions").join("--home-joel--");
-        fs::create_dir_all(&logs).expect("made");
-        let parent = logs.join("2026-11-15T14-00-00-000Z_s-steward.jsonl");
-        fs::write(
-            logs.join("2026-11-15T17-00-00-000Z_s-weigh.jsonl"),
-            format!(
-                "{{\"type\":\"session\",\"id\":\"s-weigh\",\"parentSession\":{}}}\n",
-                json!(parent.to_str().expect("a path in words"))
-            ),
-        )
-        .expect("written");
-        let quests = ["QEST-20261108-OSPHT4", "QEST-20261115-HARBOR"];
-        assert_eq!(
-            claims(&socket, P7002, Some("QEST-20261007-WCJQSG"), &quests).await,
-            Err(
-                "WCJQSG's session already heads QEST-20261007-WCJQSG by this node's record, so \
-                 OSPHT4 can't: only that session hands it on, by letting go or by ending once a \
-                 session continues its log, or the person"
-                    .to_owned()
-            ),
-            "a fork of a steward still running takes nothing of its"
-        );
-        let kept = chain::Orchestrations::read(&socket.with_file_name("orchestrations.json"))
-            .expect("the record reads");
-        assert_eq!(
-            kept.sessions.keys().collect::<Vec<_>>(),
-            ["s-steward"],
-            "and the steward keeps what it claimed"
-        );
-    }
-
-    // A2VLJN's finding (2026-11-23): WCJQSG's session rolled into a new
-    // log at 11:31 and never said `mycelium orchestrates` again, so its
-    // claim lapsed and at 11:50 its ordered carry was refused.
-    #[tokio::test]
-    async fn an_ordered_carrys_chain_is_found_after_its_orchestrator_continues_in_a_new_log() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let store = Memory::default();
-        let mut quests = orchestrations();
-        quests["quests"][0]["sessions"] = json!(["s-steward", "s-steward-2"]);
-        let (_stop, _node, _client) = orchestrated_in(&store, &socket, &quests, &[]).await;
-        steward_claims(&socket).await;
-        // The steward's pi rolls over into a new log, which names the old
-        // one's file as its parent, as pi writes it, and holds that log
-        // open in place of the old.
-        let logs = socket.with_file_name("sessions").join("--home-joel--");
-        let log = logs.join("2026-11-23T11-31-00-000Z_s-steward-2.jsonl");
-        let parent = logs.join("2026-11-23T09-00-00-000Z_s-steward.jsonl");
-        fs::write(
-            &log,
-            format!(
-                "{{\"type\":\"session\",\"id\":\"s-steward-2\",\"parentSession\":{}}}\n",
-                json!(parent.to_str().expect("a path in words"))
-            ),
-        )
-        .expect("written");
-        let held = procs_of(&socket)
-            .join(P7001.to_string())
-            .join("fd")
-            .join("3");
-        fs::remove_file(&held).expect("the old log is let go");
-        crate::stand_in::holds_open(held.parent().expect("its folder"), "3", &log);
-        let at = jiff::Timestamp::now().to_string();
-        let presence = |session: &str| {
-            json!({"session": session, "addresses": ["WCJQSG"],
-                   "groups": ["#orchestration/wcjqsg"], "busy": false,
-                   "state": "listening", "at": at, "quest": "QEST-20261007-WCJQSG",
-                   "orchestratedBy": "WCJQSG", "fence": "strict",
-                   "owner": {"pid": P7001, "startTicks": started_at(P7001)}})
-        };
-        store.start_here("s-steward", presence("s-steward"), false);
-        store.start_here("s-steward-2", presence("s-steward-2"), true);
-        // The node learns of it on a turn of its own, and an order is
-        // judged by the sessions it has listed. One sooner than that is
-        // refused, which is known and left: it fails shut, and its
-        // orderer may ask again.
-        listed_as(socket.clone(), "s-steward-2", |_| true).await;
-        let read = || {
-            asks_below(&socket, P7001);
-            ask(socket.clone(), Request::Orchestrating)
-        };
-        assert_eq!(
-            read().await,
-            Ok(Response::Orchestrating {
-                heads: Some("QEST-20261007-WCJQSG".to_owned()),
-                quests: vec![
-                    "QEST-20261108-OSPHT4".to_owned(),
-                    "QEST-20261115-HARBOR".to_owned(),
-                ],
-            }),
-            "the new session holds what the old one claimed, though it never claimed it"
-        );
-        let ordered = orders_harbour(&socket, P7003).await;
-        assert!(
-            matches!(ordered, Ok(Response::Steered { .. })),
-            "so the chain of its ordered carry is still found: {ordered:?}"
-        );
-        assert!(
-            claims(&socket, P7003, Some("QEST-20261007-WCJQSG"), &[])
-                .await
-                .is_err(),
-            "and the quests aren't free for a helper to race for"
-        );
-        assert_eq!(
-            claims(&socket, P7002, Some("QEST-20261108-OSPHT4"), &[]).await,
-            Ok(Response::Orchestrated),
-            "OSPHT4 heads its own quest"
-        );
-        let kept = chain::Orchestrations::read(&socket.with_file_name("orchestrations.json"))
-            .expect("the record reads");
-        assert_eq!(
-            kept.sessions.keys().collect::<Vec<_>>(),
-            ["s-steward-2", "s-weigh"],
-            "the record keeps the claim under the session that goes on"
         );
     }
 

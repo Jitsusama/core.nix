@@ -12,5 +12,6 @@ the person's own machine.
   listing names it, and no road for a strict session or a machine
   none made.
 - `page-at-home.test.ts`: the words the program a home machine's
-  act runs is asked with, a host taken by its whole name alone, and
-  a page that ended on a sign-in or off the list.
+  act runs is asked with, a host taken by its whole name alone and
+  held to the addresses named under it, and a page that ended on a
+  sign-in or off the list.

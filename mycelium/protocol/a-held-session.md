@@ -344,6 +344,10 @@ id, and with no words after `--`, no `--host` and no
 WORKER of a build from before the word, which runs nothing. It is a
 worker machine's word and no person's, so `attach --help` doesn't list
 it, and under a pinned key it is refused as no ask a key makes.
+The words a node says open a session it lists of a relayed stub
+say `--through-here` too, to the machine whose node told the stub,
+over whatever way the node's link says runs a command there ([The Daemon
+Interface](the-socket/the-daemon-interface.md#the-daemon-interface)).
 
 WORKER opens none where it lacks one of three. The first is its
 maker's key: the asker's is pinned to a name that isn't the machine
@@ -474,6 +478,32 @@ as this login reads the file. An attach asked through a machine's
 link key is told only that nothing is held, and that the session
 ended, never how.
 
+`mycelium attach --piped <id>` joins the session held as `<id>` for a
+terminal on another machine. What comes in on its input goes to the
+holder as it came, and what the holder shows goes out as it came;
+nothing else is written out. The terminal says a join's own frames
+into the stream, which ends at the holder, so this end passes them
+on unread. It is a join as any other: marked beside its hold's record
+where the holder counts none itself, and over once the holder lets go
+or its input ends, so a window that dropped is never counted as
+joined. A link key may ask it, as an attach, of a hold named by its id
+alone, and a node from before this refuses the words as no ask a key
+makes.
+
+A window on a machine that dials nothing waits to be joined back. It
+binds a socket of its own in the held folder, `<token>.back` (mode
+0600), under a token made new, sixteen digits of hex, and takes the
+one connection that comes to it as its stream to the holder. It says
+a join's own frames into that stream. `mycelium attach --back <token>`
+is what reaches that socket: what comes in on its input goes to the
+window as it came, and what the window says goes out as it came. A
+token is good for one use and ends with its socket, which is gone once
+a connection is taken or the wait ends with none, so a token said
+twice, or after its window has gone, is refused: `no window waits by
+that token: join by the token of a window that waits now`. A link key
+may ask it, as `attach-back`, by a token alone, and a node from before
+this refuses the words as no ask a key makes.
+
 A holder is told to end by a mark and a signal and knows nothing of
 who asked, so a node that passes an end on keeps who asked it first,
 beside the hold's record, as `<id>.asker` (mode 0600): `{"since",
@@ -510,7 +540,22 @@ hold at all it asks nothing and says so. The cell this node's book
 of starts names as the starter
 of a start held here ends it as its starter, and the log says whose
 start it was: a hold whose program parked before any session ran has
-no session to end it. No other session ends a hold, whatever it
+no session to end it. Before the node that holds it ends a hold for
+its starter, asked at its own socket or over a link, it says one
+question to the session that runs in the hold: the ask a session
+ending with its hypha is said, for what it learnt and what it leaves
+undone, written as a line of its reply that opens `necromass:`. The
+hold ends once that session's presence says a turn ended since the ask,
+or 120 s on, the node looking as its sessions change and each second
+all the same, and a node that asked the end over a link waits that
+much longer on its answer. Nothing is asked where no session runs
+in the hold, where the hold began under 600 s ago and its session's
+presence lists no landing, or where the question can't be said; the
+log says which. The person's end asks
+nothing, nor does a session's end of its own hold, nor an end the
+worker socket's `EndStarted` asks of a lane held here, which a
+harness says only of a lane whose hypha has ended.
+No other session ends a hold, whatever it
 leads or says of itself, and a presence that names a hold or an
 orchestrator proves nothing: such a session is refused as `<machine>
 ends <held> for the session that runs in it or the cell that started

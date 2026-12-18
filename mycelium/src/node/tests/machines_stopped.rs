@@ -1,7 +1,7 @@
 //! The tests of the person's stop of agents' starts, said where they
-//! work, reaching the rooms that machine's links reach: each is
-//! stopped with it, one that links while it stands is stopped as it
-//! links, and their resume lets go the rooms it stopped and no other.
+//! work, reaching the machines that machine's links reach: each is stopped
+//! with it, one that links while it stands is stopped as it links, and
+//! their resume lets go the machines it stopped and no other.
 //!
 //! The person stops agents starting sessions by one word at the node
 //! of the machine they work at. Until 10 December 2026 that word

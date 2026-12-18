@@ -28,6 +28,7 @@ import "../When.js" as When
 import "Ago.js" as Ago
 import "AnswersUngiven.js" as AnswersUngiven
 import "AskChanged.js" as AskChanged
+import "AskLife.js" as AskLife
 import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
 import "ForYouDrawers.js" as ForYouDrawers
@@ -3670,7 +3671,8 @@ Provider {
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
                 Sessions.notReached(session), before.whole, before.words,
-                before.wordsCut, before.sameAsk, put, before.changed.whole],
+                before.wordsCut, before.sameAsk, JSON.stringify(before.turned), put,
+                before.changed.whole],
             () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
@@ -4055,7 +4057,7 @@ Provider {
                             value: one.description ? `${one.label} \u00b7 ${one.description}`
                                 : one.label
                         })), before.whole === "" ? []
-                            : [fact("answeredBefore", before.whole)],
+                            : [fact("answeredBefore", before.whole)], before.turned,
                         answers.own ? typedFact(before) : [],
                         before.changed.whole === "" ? []
                             : [fact("changedAfter", before.changed.whole)],
@@ -4224,9 +4226,18 @@ Provider {
     // it is not known (`wordsCut`, null). Words beside no why, or that say nothing,
     // are none. Beside the why the daemon says its kind, one word of its own set
     // (`answerRefusedBy`), `reworded` where what it asks changed after he answered.
-    // Only a kind said, and not that one, says his words were typed to what it
-    // asks now (`sameAsk`): a daemon from before the mark says none, and an
-    // unknown is held as changed, since a yes is only ever to the same thing asked.
+    // Only a kind the daemon names as leaving what it asks as it was (keptToTheAsk)
+    // says his words were typed to what it asks now (`sameAsk`): a daemon from
+    // before the mark says none, and an unknown is held as changed, since a yes is
+    // only ever to the same thing asked, and a kind this shell doesn't know must
+    // never send for him (VV0WMB, 2026-12-17).
+    //
+    // One its session turned back (`turned`) bears a mark of it beside the why
+    // (`turnedBack`, wants/kept/turned.rs): when the first was, how many were and
+    // the session's own why of the newest. Its drawer says those after his answer
+    // (`turned`, turnedFacts), read from the mark alone, so a shell begun since the
+    // receipt says them as one that heard it does.
+    readonly property var keptToTheAsk: ["aged", "raised", "ended", "node", "turned"]
     function gaveBefore(record) {
         const said = Words.of("on:waiting").said ?? {};
         const changed = changedSaid(record);
@@ -4242,12 +4253,28 @@ Provider {
                 : filledIn(said.answerRefusedWhole ?? "", { clock, why }),
                 words: typed, wordsCut: typed === "" ? null
                     : typeof record.answerWordsCut === "boolean" ? record.answerWordsCut : null,
-                sameAsk: typeof record.answerRefusedBy === "string"
-                    && !["", "reworded"].includes(record.answerRefusedBy.trim()), changed };
+                sameAsk: keptToTheAsk.includes(record.answerRefusedBy),
+                turned: record.answerRefusedBy === "turned"
+                    ? turnedFacts(record.turnedBack, said) : [], changed };
         }
         const lost = words => clock === "" ? "" : filledIn(words ?? "", { clock });
         return { side: lost(said.answerLost), whole: lost(said.answerLostWhole),
-            words: "", wordsCut: null, sameAsk: false, changed };
+            words: "", wordsCut: null, sameAsk: false, turned: [], changed };
+    }
+    // The lines of an ask's drawer that say its session turned his answer back, from
+    // the mark the daemon serves (gaveBefore): when, or how many times and when the
+    // first was, and what its session said of it, whole and on one line, where it
+    // said anything. A mark that says no time says no when, and none that is no
+    // mark says nothing.
+    function turnedFacts(mark, said) {
+        if (typeof mark !== "object" || mark === null)
+            return [];
+        const clock = Number.isFinite(mark.at) ? forYouSaid(Date.now()).clock(mark.at) : "";
+        const when = clock === "" ? "" : Number.isInteger(mark.times) && mark.times > 1
+            ? filledIn(said.turnedTimes ?? "", { times: mark.times, clock }) : clock;
+        const why = typeof mark.why === "string" ? mark.why.replace(/\s+/g, " ").trim() : "";
+        return (when === "" ? [] : [fact("turnedBack", when)]).concat(
+            why === "" ? [] : [fact("turnedWhy", why)]);
     }
     // What a want says of being one its session raised in place of another, saying
     // something else after a word of his reached it: a line he typed there, a pick or
@@ -4378,7 +4405,8 @@ Provider {
                         value: one.description ? `${one.label} \u00b7 ${one.description}`
                             : one.label
                     })), before.whole === "" ? [] : [fact("answeredBefore", before.whole)],
-                    answers?.own ? typedFact(before) : [], [fact("session", stands)])
+                    before.turned, answers?.own ? typedFact(before) : [],
+                    [fact("session", stands)])
             }),
             returns: null,
             verb: "more",
@@ -6173,6 +6201,50 @@ Provider {
             commands: () => provider.filterCommands(null),
             run: () => provider.launcher?.enter(provider.waiting)
         });
+    }
+
+    // The shell's check of its own list (AskLife.js): each ask of his the agents daemon
+    // serves that he hasn't put off, held against the items For You gives a place before
+    // what he took out is taken off, the looks standing among his looks and those he
+    // answered. Those on none, as words, so a session's move that changes neither reaches
+    // nothing here. Asked only once the node's sessions were heard, since every ask reads
+    // as off his list until they are, and where Agents gives the sessions their rows.
+    readonly property string asksUndrawn: !Sessions.heard || !provider.source("agents") ? ""
+        : AskLife.undrawn(AskLife.served(Sessions.asksStanding, asksLive.split(" ")),
+            AskLife.drawn(forYouItems, looks.waiting.concat(looks.reading), looks.history))
+            .join("\n")
+    // The addresses of the sessions the shell holds, running or parked, as words: the
+    // sessions move every few seconds, and who is held far less often.
+    readonly property string asksLive: Sessions.running.concat(Sessions.parked)
+        .map(session => String(session.address ?? "").toUpperCase()).sort().join(" ")
+    // How long an ask may stand on no row before it is said, in milliseconds: a minute
+    // and a half. The daemon's record and its session's presence are two feeds, one a
+    // pace ahead of the other at every turn, and a machine's link being made again rides
+    // a minute; what hurt him was minutes long.
+    readonly property int asksBound: 90000
+    // Since when each has stood on none, and whether the journal was told (AskLife.js's
+    // weighed): one past its bound is said once, as the shell's own pain, which the
+    // journal's follower counts under `ask-life`. One timer is set for the next to pass,
+    // and none while his list is whole.
+    property var asksUndrawnKept: ({})
+    onAsksUndrawnChanged: asksWeighed()
+    function asksWeighed() {
+        const weighed = AskLife.weighed(asksUndrawnKept,
+            asksUndrawn === "" ? [] : asksUndrawn.split("\n"), Date.now(), asksBound);
+        asksUndrawnKept = weighed.kept;
+        for (const key of weighed.said)
+            console.info(AskLife.saidOf(key, Presented.quoted));
+        if (weighed.due === null) {
+            askLife.stop();
+            return;
+        }
+        askLife.interval = weighed.due;
+        askLife.restart();
+    }
+    Timer {
+        id: askLife
+
+        onTriggered: provider.asksWeighed()
     }
 
     // What For You lists from, so a change in any while For You or a step

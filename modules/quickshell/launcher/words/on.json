@@ -501,6 +501,7 @@
         "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
         "answerRefused": "your answer could not be given: {why}",
         "answerRefusedWhole": "given {clock} \u00b7 could not be given: {why}",
+        "turnedTimes": "{times} times, first at {clock}",
         "changedAfter": "changed since your word {clock} \u00b7 needs your answer",
         "changedAfterThere": "changed since your word {clock} \u00b7 answer in its window",
         "changedAfterWhole": "asks something else since your word in its session, {clock}",
@@ -640,6 +641,16 @@
       "id": "on:waiting:answeredBefore",
       "in": "on:waiting",
       "name": "Your Answer"
+    },
+    {
+      "id": "on:waiting:turnedBack",
+      "in": "on:waiting",
+      "name": "Turned Back"
+    },
+    {
+      "id": "on:waiting:turnedWhy",
+      "in": "on:waiting",
+      "name": "Its Session Said"
     },
     {
       "id": "on:waiting:changedAfter",

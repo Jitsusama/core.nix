@@ -299,6 +299,56 @@ describe("what the person's own machine writes back", () => {
 		expect(answerFrom(fitted(open, 1 << 20))?.html).toBe("<p>Kept</p>");
 	});
 
+	it("leaves a hidden or password input's value at home, and keeps a shown one's", () => {
+		const form = {
+			...PAGE,
+			html: [
+				'<form><input type="hidden" name="authenticity_token" value="t0ken">',
+				"<INPUT VALUE='t0ken > 1' TYPE='Hidden' data-value=\"kept\">",
+				"<input name=a value=t0ken type=hidden>",
+				'<input type="password" value="t0ken">',
+				'<input type="text" name="q" value="shown">',
+				'<input name="plain" value="shown too"></form>',
+			].join(""),
+		};
+
+		const back = answerFrom(fitted(form, 1 << 20));
+
+		expect(back?.html).toBe(
+			[
+				'<form><input type="hidden" name="authenticity_token">',
+				"<INPUT TYPE='Hidden' data-value=\"kept\">",
+				"<input name=a type=hidden>",
+				'<input type="password">',
+				'<input type="text" name="q" value="shown">',
+				'<input name="plain" value="shown too"></form>',
+			].join(""),
+		);
+		expect(back?.html).not.toContain("t0ken");
+	});
+
+	it("leaves out a meta tag whose name says a token, and keeps any other", () => {
+		const head = {
+			...PAGE,
+			html: [
+				'<head><meta name="csrf-token" content="t0ken">',
+				'<meta content="t0ken" name="csrf-param">',
+				"<META NAME='Authenticity_Token' CONTENT='t0ken'>",
+				'<meta property="fetch-nonce" content="t0ken">',
+				'<meta name="X-XSRF" content="t0ken"/>',
+				'<meta name="description" content="A token of thanks">',
+				'<meta charset="utf-8"></head>',
+			].join(""),
+		};
+
+		expect(answerFrom(fitted(head, 1 << 20))?.html).toBe(
+			[
+				'<head><meta name="description" content="A token of thanks">',
+				'<meta charset="utf-8"></head>',
+			].join(""),
+		);
+	});
+
 	it("reads nothing from what is no page", () => {
 		for (const said of ["", "not json", "[]", '{"url":"https://a"}']) {
 			expect(answerFrom(said)).toBeUndefined();

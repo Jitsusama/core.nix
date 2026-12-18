@@ -21,7 +21,8 @@
 # whatever names its lines carry and all of them twenty, the first past
 # each said, beginning again with the next hour; the count failing
 # failing nothing; a follower that ended failing ending it alike with
-# its cursor kept; 64 for a wrong asking and 66 for a table that can't be
+# its cursor kept; a plain line journald kept as bytes read by its plain
+# letters; 64 for a wrong asking and 66 for a table that can't be
 # read. Given the table the unit is given, every row of it is held to
 # count a line made of its own words, and every place of the agents' in
 # it to be heard from by no line.
@@ -31,9 +32,10 @@
 # The count's script and the journalctl here are stand-ins: the one adds
 # the words it was given to a file, the other keeps what it was asked and
 # prints the lines the case laid that the journal would give for what
-# heard.sh asks: those with either kind, and the node's. The table is
-# three rows of the node's: one with an opening, one without, and one
-# its program counted to a bar of its own.
+# heard.sh asks: those with either kind, and every plain line. The table
+# is rows of the node's, one with an opening, one without, and one its
+# program counted to a bar of its own among them, and one of a shell
+# that colours its lines, which journald then keeps as bytes.
 set -euo pipefail
 
 hears=$1
@@ -101,7 +103,11 @@ cat > "$work/lines.json" << 'EOF'
             "kind": "failed", "words": "A link stayed down while another stood"},
            {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
             "opens": "lane: ", "named": true, "holds": ["was left"], "ends": "unasked",
-            "kind": "failed", "words": "was left unasked"}]}
+            "kind": "failed", "words": "was left unasked"},
+           {"program": "shell", "comm": ".shell-wra", "unit": "shell", "slice": "session",
+            "logged": "  INFO qml: ", "opens": "sessions: own pain: ",
+            "holds": ["A held bell rang at a later raising"],
+            "kind": "failed", "words": "A held bell rang at a later raising"}]}
 EOF
 echo '{"agents": [], "persons": [], "lines": []}' > "$work/no-lines.json"
 
@@ -145,6 +151,16 @@ plain() {
   printf ',"_SYSTEMD_CGROUP":"%s/%s/%s"' "$manager" "${6:-agents.slice}" "$3"
   [ -z "${7:-}" ] || printf ',"__REALTIME_TIMESTAMP":"%s000000"' "$7"
   printf ',"SYSLOG_IDENTIFIER":"%s","MESSAGE":"%s"}\n' "$4" "$5"
+}
+# A line of the shell's as journald keeps one that holds a colour: its
+# cursor, then what it said, given as the bytes of it.
+coloured() {
+  jq --compact-output --null-input --arg at "$1" --arg said "$2" --arg place \
+    "$manager/session.slice/shell.service" '{
+      __CURSOR: $at, _COMM: ".shell-wra", _SYSTEMD_USER_UNIT: "shell.service",
+      _SYSTEMD_CGROUP: $place, SYSLOG_IDENTIFIER: "shell-hands-over",
+      MESSAGE: ($said | explode)
+    }'
 }
 
 # Runs it over the lines laid, with the table or the one named, and holds
@@ -204,7 +220,7 @@ real=$(realpath "$work/own-pain.mjs")
 # kind and the lines of the table's process.
 asked=$(< "$ASKED")
 either="OWN_PAIN=failed OWN_PAIN=refused"
-want="--user --follow --output=json --lines=0 $either + _COMM=mycelium"
+want="--user --follow --output=json --lines=0 $either + _COMM=.shell-wra _COMM=mycelium"
 [ "$asked" = "$want" ] || fail "the journal was asked [$asked], not [$want]"
 # The last line's cursor is kept, tried, and the next start begins after it.
 [ "$(< "$cursor")" = c2 ] || fail "the last cursor wasn't kept"
@@ -318,6 +334,39 @@ counted "met|failed|mycelium|Lanes ended with no end asked|0" \
 [ ! -s "$work/out" ] || fail "a plain line passed over was spoken of"
 [ "$(< "$cursor")" = t19 ] || fail "a plain line passed over moved the cursor"
 
+# A line journald kept as bytes, as it keeps every line of a program that
+# colours what it writes, is read with each colour taken out whole and
+# every other byte that is no plain letter as a space: it is said as its
+# row tells where what is left opens as the program's logger does and
+# then as the row says, and holds its words. So is the same line come as
+# text, from a shell that colours nothing, and one with a tab where the
+# row's opening has a space. Passed over: one of the shell's with other
+# words; the row's line written by another process; one whose bytes are
+# not all numbers; one of the shell's that only quotes the row's line,
+# as it quotes what a session said; and one with a byte that is no plain
+# letter inside a word, which read as nothing would make the word whole.
+shown=$'\e[32m  INFO\e[97m qml\e[0m: '
+rang="sessions: own pain: A held bell rang at a later raising"
+tab=$'\t'
+{
+  coloured b1 "${shown}${rang}"
+  coloured b2 "${shown}sessions: own pain: a row was drawn late"
+  plain b3 mycelium mycelium.service mycelium "  INFO qml: $rang"
+  coloured b4 "${shown}${rang}" | jq --compact-output '.MESSAGE += ["s"]'
+  plain b5 .shell-wra shell.service shell-hands-over "  INFO qml: $rang" session.slice
+  coloured b6 "${shown}sessions: a want of 0AB12C said \"${rang}\""
+  coloured b7 "${shown}${rang/bell/be\\ll}" |
+    jq --compact-output '.MESSAGE |= map(if . == 92 then 195, 169 else . end)'
+  coloured b8 "${shown}${rang/pain: /pain:$tab}"
+  coloured b9 "${shown}sessions: a want of 0AB12C was heard"
+} > "$LAID"
+run 0
+counted "met|failed|shell|A held bell rang at a later raising|0" \
+  "met|failed|shell|A held bell rang at a later raising|0" \
+  "met|failed|shell|A held bell rang at a later raising|0"
+[ ! -s "$work/out" ] || fail "a line kept as bytes that was passed over was spoken of"
+[ "$(< "$cursor")" = b8 ] || fail "a line kept as bytes that was passed over moved the cursor"
+
 # A line asked wrongly is passed over, said so once for each way, and its
 # cursor still kept; the line after it is said. So is one written from a
 # unit of the agents', by its program's name. A window that stands among
@@ -333,6 +382,8 @@ counted "met|failed|mycelium|Lanes ended with no end asked|0" \
   line w4 OWN_PAIN failed SYSLOG_IDENTIFIER "--help" OWN_PAIN_WORDS "A window failed"
   line w5 OWN_PAIN failed SYSLOG_IDENTIFIER "a b" OWN_PAIN_WORDS "A window failed"
   line w6 OWN_PAIN failed SYSLOG_IDENTIFIER portal OWN_PAIN_WORDS null
+  line w6b OWN_PAIN failed SYSLOG_IDENTIFIER portal OWN_PAIN_WORDS null |
+    jq --compact-output '.OWN_PAIN_WORDS = ("A window was given as bytes" | explode)'
   line w7 OWN_PAIN failed SYSLOG_IDENTIFIER "$(printf 'p%.0s' {1..61})" OWN_PAIN_WORDS "Too long"
   portal w8 failed "A host said so" _SYSTEMD_CGROUP "$manager/agents.slice/pi-host-a.service"
   portal w9 failed "A job said so" _SYSTEMD_CGROUP "$manager/jobs.slice/jobs-work.slice/run-1.scope"
@@ -484,7 +535,8 @@ if [ -n "$built" ]; then
       _SYSTEMD_CGROUP: "\($manager)/\(.value.slice).slice/\(.value.unit).service",
       __REALTIME_TIMESTAMP: "\($now + .key * 3600)000000",
       SYSLOG_IDENTIFIER: "bash",
-      MESSAGE: ((.value.opens // "") + (if .value.named == true then "a.kind:of-it " else "X" end)
+      MESSAGE: ((.value.logged // "") + (.value.opens // "")
+        + (if .value.named == true then "a.kind:of-it " else "X" end)
         + (.value.holds | join("X")) + (if .value.named == true then "X" + .value.ends else "" end))
     }),
     (.agents | to_entries[] | {

@@ -230,14 +230,19 @@ How this repository keeps Joel's repository standard:
   checks `tools/merge-net/left-to-the-gate.txt` names at the head's
   merge base (`mycelium`, `mycelium-tests-pass-in-dev` and
   `mycelium-needs-no-libraries`), which build the crate again to run
-  the tests the writers' gate ran, where the head is its commit and
-  moves paths under this folder alone, none of them a `Cargo.toml`,
-  a `Cargo.lock`, a `build.rs`, a toolchain file, a Nix file, a file
-  of `nix/` or one under a `.cargo` folder, and adds or removes no
-  line of the crate's Rust that holds `cfg(`, `cfg!(` or
-  `cfg_attr(`, a line that is `#[cfg(test)]` alone aside. Only a run
-  of Intel Linux's checks, which the writers' gate builds for,
-  leaves them. It says which it left in a line opening
+  the tests the writers' gate ran, where the head is its commit,
+  unless the change moves a file outside this folder that those
+  checks' evaluation read, or a manifest, lock, `mycelium/nix/` or
+  cfg line: a `Cargo.toml`, a `Cargo.lock`, a `build.rs`, a
+  toolchain file, a Nix file, a file of `nix/` or one under a
+  `.cargo` folder, or a line of the crate's Rust, added or removed,
+  that holds `cfg(`, `cfg!(` or `cfg_attr(`, a line that is
+  `#[cfg(test)]` alone aside. Where they are built, the debug tests
+  alone are, and the optimised and static ones run on the main that
+  holds the merge, by the list `tools/merge-net/left-to-the-merge.txt`
+  at the head's merge base, unless the change moves one of those.
+  Only a run of Intel Linux's checks, which the writers' gate builds
+  for, leaves them. It says which it left in a line opening
   `changed-checks: left to the writers' gate:`, and where it builds
   them all the same it says why. A head whose merge base holds no
   such list, as one cut before the list was main, has them built.

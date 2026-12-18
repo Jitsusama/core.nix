@@ -1,4 +1,4 @@
-//! The room a carry goes to, asked before the seat is told anything.
+//! The machine a carry goes to, asked before the session is told anything.
 //!
 //! On 10 December 2026 a seat on one room was carried to a room
 //! beside it whose launcher took no arrival. The seat was told, wrote
@@ -7,23 +7,23 @@
 //! Every step before the telling had judged the carry by what the
 //! leaving room knew of the other, and nothing had asked that room.
 //!
-//! So a room's node carrying a seat to a room beside asks two things
-//! first, with the seat still running and nothing kept:
+//! So an agents' machine's node carrying a session to a machine beside asks
+//! two things first, with the session still running and nothing kept:
 //!
-//! - what the room it goes to declares of itself: that its launcher
-//!   makes an arrival a session there (`arrives_fenced`). A room
-//!   that doesn't say so is no room to carry a seat to. Only the
-//!   room knows it, and no ask of its node could find it out.
-//! - the room's own end of the link between them, once
+//! - what the machine it goes to declares of itself: that its launcher
+//!   makes an arrival a session there (`arrives_fenced`). An agents'
+//!   machine that doesn't say so is no machine to carry a session to. Only
+//!   the machine knows it, and no ask of its node could find it out.
+//! - the machine's own end of the link between them, once
 //!   ([`crate::link::starts::Asks::weigh`]): whether it would let
 //!   the arrival this carry will ask, judged there by the steps the
 //!   arrival itself is judged by, with nothing marked, handed on or
 //!   started.
 //!
 //! Anything but a yes refuses the carry here, saying why: a no in
-//! the other room's words, a silence past the ask's bound, a link
-//! that is down or too old to carry the ask. It is asked once and
-//! never again of itself: a carry asked anew asks anew.
+//! the other machine's words, a silence past the ask's bound, a link that
+//! is down or too old to carry the ask. It is asked once and never again of
+//! itself: a carry asked anew asks anew.
 //!
 //! The ask waits on another machine, so it is made with nothing
 //! held: the lock every carry here is judged and kept under
@@ -43,16 +43,15 @@
 //!
 //! What it can't foresee: a launcher that starts the arrival and
 //! dies, a node that refuses to place the start when it comes, or a
-//! mark that can't be made then. Those leave the seat ended with its
-//! arrival failed, which the node of the room it left mends by what
-//! the other room's node answers after ([`super::unbegun`]).
+//! mark that can't be made then. Those leave the session ended with its
+//! arrival failed, which the node of the machine it left mends by what the
+//! other machine's node answers after ([`super::unbegun`]).
 //!
-//! The person's own carry of a seat between two rooms is held to the
-//! first of these alone ([`Shared::arrives_beside`]): the machine
-//! that made both tells the room it goes to of that carry as it asks
-//! it here, over another link than the one this room would ask on,
-//! so an ask made here could come before that word and be refused
-//! for want of it.
+//! The person's own carry of a session between two machines is held to the
+//! first of these alone ([`Shared::arrives_beside`]): the machine that made
+//! both tells the machine it goes to of that carry as it asks it here, over
+//! another link than the one this machine would ask on, so an ask made here
+//! could come before that word and be refused for want of it.
 //!
 //! A session's own carry to a worker machine the maker of both named
 //! no machine beside this one is asked the same two things

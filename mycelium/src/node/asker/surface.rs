@@ -201,6 +201,38 @@ const AN_AGENTS: &str = "its asker is an agent's process";
 /// at.
 const UNNAMED: &str = "nothing names the process that asks it";
 
+/// What this machine's node proves a surface by, where it can prove
+/// one at all: the kernel's folder of processes, which names the
+/// unit each runs in, and what the machine declares as proving its
+/// surfaces, as far as that is `known`; else why it proves none,
+/// whoever asks.
+fn proves_by<'node>(
+    processes: &'node Processes,
+    known: &'node Result<Option<Declared>, NotKnown>,
+) -> Result<(&'node Path, &'node ProvesSurfaces), String> {
+    let declared = known
+        .as_ref()
+        .map_err(|NotKnown| "what this machine declares gave no answer as it was read")?;
+    let proves = declared
+        .as_ref()
+        .and_then(|declared| declared.proves_surfaces.as_ref())
+        .ok_or("this machine declares nothing as proving its surfaces")?;
+    let Processes::Folder(procs) = processes.kernel() else {
+        return Err("this machine's kernel names no unit of a process".to_owned());
+    };
+    Ok((procs.as_path(), proves))
+}
+
+/// Whether this machine's node can prove a surface of any asker
+/// ([`proves_by`]): where it can't, no steer asked here bears one,
+/// so a pick made here is one no other machine's node passes on.
+pub(in crate::node) fn can_prove(
+    processes: &Processes,
+    known: &Result<Option<Declared>, NotKnown>,
+) -> bool {
+    proves_by(processes, known).is_ok()
+}
+
 /// The unit the asker runs in, where it is proved the program this
 /// machine declares as proving its surfaces; else why it isn't.
 fn proved(
@@ -212,16 +244,7 @@ fn proved(
     if by != By::Person {
         return Err(AN_AGENTS.to_owned());
     }
-    let declared = known
-        .as_ref()
-        .map_err(|NotKnown| "what this machine declares gave no answer as it was read")?;
-    let proves = declared
-        .as_ref()
-        .and_then(|declared| declared.proves_surfaces.as_ref())
-        .ok_or("this machine declares nothing as proving its surfaces")?;
-    let Processes::Folder(procs) = processes.kernel() else {
-        return Err("this machine's kernel names no unit of a process".to_owned());
-    };
+    let (procs, proves) = proves_by(processes, known)?;
     let pid = client.ok_or(UNNAMED)?;
     let process = procs.join(pid.to_string());
     in_its_unit(&process, proves)?;

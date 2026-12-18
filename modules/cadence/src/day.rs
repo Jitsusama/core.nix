@@ -6,12 +6,16 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{builders, gate, health, holders, machine};
+use crate::{builders, gate, health, machine};
 
+mod failed;
 pub mod passed;
 pub mod phases;
 mod switches;
 
+pub use failed::{
+    Boots, Failures, boots_ended, boots_known, failed_units, runs_to_ask, starts_unread,
+};
 pub use switches::switches;
 
 /// One day's figures, kept as `day/<date>.json` in cadence's folder so the
@@ -509,126 +513,6 @@ pub fn crashes(json: &str) -> BTreeMap<String, u32> {
         *named.entry(name).or_insert(0) += 1;
     }
     named
-}
-
-/// Each unit that failed, from `journalctl -o json` of systemd's message
-/// for a unit that failed, a system's and the account's alike, but for
-/// runs: those `holders::a_run` names, and a start of systemd-run's in
-/// `runs` that nobody `held`, since a session that names a run for itself
-/// or holds it by an owner line is told, unless the run is a red one,
-/// which has to fail (`holders::red`). A part of its name that's only
-/// digits, a scope's pid, is put as `*`, so the agents' many work scopes
-/// are one name. Nor is the account's manager one when its stop ran out
-/// of time as its boot ended: it is given five seconds so a restart is
-/// quick, and systemd says a manager still stopping its units then as
-/// failed by `timeout`. The message doesn't say a stop from a start, so
-/// only a timeout within [`AT_ITS_END`] of the last entry of a boot in
-/// `ended` is taken for that limit; one at any other time, or in the
-/// boot still running, is counted.
-#[must_use]
-pub fn failed_units(
-    json_lines: &str,
-    runs: &holders::Runs,
-    held: &dyn Fn(&str) -> bool,
-    ended: &Boots,
-) -> BTreeMap<String, u32> {
-    #[derive(Deserialize)]
-    struct Entry {
-        #[serde(rename = "UNIT")]
-        unit: Option<String>,
-        #[serde(rename = "USER_UNIT")]
-        user_unit: Option<String>,
-        #[serde(rename = "INVOCATION_ID")]
-        invocation: Option<String>,
-        #[serde(rename = "USER_INVOCATION_ID")]
-        user_invocation: Option<String>,
-        #[serde(rename = "UNIT_RESULT")]
-        result: Option<String>,
-        #[serde(rename = "_BOOT_ID")]
-        boot: Option<String>,
-        #[serde(rename = "__REALTIME_TIMESTAMP")]
-        at: Option<String>,
-    }
-    let mut named = BTreeMap::new();
-    for line in json_lines.lines() {
-        let Ok(entry) = serde_json::from_str::<Entry>(line) else {
-            continue;
-        };
-        let last = entry.boot.as_ref().and_then(|boot| ended.get(boot));
-        let at = entry.at.as_ref().and_then(|at| at.parse::<i64>().ok());
-        let limit = entry.result.as_deref() == Some("timeout")
-            && last
-                .zip(at)
-                .is_some_and(|(last, at)| at <= *last && last - at <= AT_ITS_END);
-        let manager = |unit: &String| unit.starts_with("user@") && unit.ends_with(".service");
-        let unit = entry.unit.filter(|unit| !(limit && manager(unit)));
-        let Some(unit) = entry.user_unit.or(unit) else {
-            continue;
-        };
-        let invocation = entry.user_invocation.or(entry.invocation);
-        let a_run = invocation.is_some_and(|id| runs.contains_key(&id))
-            && (!held(&unit) || holders::red(&unit));
-        if holders::a_run(&unit) || a_run {
-            continue;
-        }
-        *named.entry(without_pids(&unit)).or_insert(0) += 1;
-    }
-    named
-}
-
-/// Each boot that has ended, by its id, with when its last entry was
-/// written, in microseconds since 1970.
-pub type Boots = BTreeMap<String, i64>;
-
-/// How long before its boot's last entry the account's manager may time
-/// out and be taken for its stop limit, in microseconds: five minutes.
-/// On 10 December the boot's last entry came 0.65 s after it.
-const AT_ITS_END: i64 = 300_000_000;
-
-/// The boots that have ended, from `journalctl --list-boots -o json`:
-/// each but the one `running`, which /proc names with dashes the
-/// journal's ids don't hold. Why not, where the list doesn't parse or
-/// the running boot isn't known: its reader then says so and takes no
-/// timeout for a boot's end, so each is counted.
-///
-/// # Errors
-///
-/// When `running` names no boot, or `json` isn't the list of boots.
-pub fn boots_ended(json: &str, running: &str) -> Result<Boots, String> {
-    #[derive(Deserialize)]
-    struct Boot {
-        boot_id: String,
-        last_entry: i64,
-    }
-    let running = running.trim().replace('-', "");
-    if running.is_empty() {
-        return Err("the boot now running has no id".to_owned());
-    }
-    let boots = serde_json::from_str::<Vec<Boot>>(json)
-        .map_err(|error| format!("the list of boots doesn't read: {error}"))?;
-    Ok(boots
-        .into_iter()
-        .filter(|boot| boot.boot_id != running)
-        .map(|boot| (boot.boot_id, boot.last_entry))
-        .collect())
-}
-
-/// The boots that ended as they were `read`, and none where they
-/// weren't, with the line cadence's journal then says: every timeout
-/// of the account's manager is counted, so a `user@*.service` finding
-/// back after a reboot has its cause there, in the journal alone.
-#[must_use]
-pub fn boots_known(read: Result<Boots, String>) -> (Boots, Option<String>) {
-    match read {
-        Ok(ended) => (ended, None),
-        Err(why) => (
-            Boots::new(),
-            Some(format!(
-                "cadence: the boots that ended are unread, so each timeout of the account's \
-                 manager is counted as a failed unit, its stop limit at a reboot too: {why}"
-            )),
-        ),
-    }
 }
 
 /// A unit's name with each part that is a number said as `*`, so the

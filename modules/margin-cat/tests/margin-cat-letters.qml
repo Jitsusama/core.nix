@@ -197,10 +197,13 @@ QtObject {
                 Mail.DRAWN.posts.includes(first.puppy.pose), during("comes").every(on => on.stands
                     .lie.length === 0 && on.stands.bag === null && on.stands.held === null)],
             [true, -1, true, true]);
-        expect("his trot stops over two shorter steps, and the bag is set down where it stays",
+        expect("his trot stops over two shorter steps into a stand of 180 ms, as hers does, and "
+            + "the bag is set down where it stays",
             [during("comes").slice(-3).map(on => on.stands.puppy.x),
+                during("comes").slice(-1).map(on => [on.stands.puppy.pose,
+                    Math.round(on.ms / Trots.TICK)]),
                 during("unloads").map(on => on.stands.bag), one.done.bag],
-            [[46, 45, 44], [null, null, 51], 51]);
+            [[45, 44, 44], [[Mail.DRAWN.posts[Trots.STOOD], 11]], [null, null, 51], 51]);
         // Tugged out from under the bag's lip, his head right down at it
         // and then drawn back, two pixels a frame, and up in his jaws
         // from there, for the one somebody waits on.
@@ -232,7 +235,7 @@ QtObject {
                     "puppyNosingB", "puppyNosingEasing", "puppyNosingA", "puppyNosingB",
                     "puppyNosingB", "puppyNosingB", "puppyNosingB", "puppyNosingEasing",
                     "puppyNosingA", "puppyNosingB", "puppyNosingB", "puppyNosingEasing"],
-                [10, 3, 2, 2, 2, 4, 6, 6, 3, 2, 2, 4, 6, 6, 3, 4, 6],
+                [10, 3, 2, 2, 2, 4, 8, 8, 3, 2, 2, 4, 8, 8, 3, 4, 8],
                 [[2], [2, 2], [4, 2], [6, 2], [6, 4], [6, 4, 2], [8, 6, 3]]]);
         // No trot run backwards: he goes down and back in one movement.
         expect("he sinks eight pixels back off it into his crouch, and never trots backwards",
@@ -467,8 +470,8 @@ QtObject {
                 && on.stands.bag === null && on.stands.held.x === on.stands.puppy.x - Mail.JAWS
                 && on.stands.held.y === (dipped(on) ? Mail.DIPS : Mail.CARRIED)),
                 coming.some(dipped), coming[0].stands.puppy.x, coming[coming.length - 1].stands],
-            [true, true, 139, Object.assign(Mail.bare(), { side: 1, held: Mail.jaws(44, Mail.DIPS),
-                puppy: { pose: "puppyBearingAOn", x: 44, faces: -1, set: "afoot", lifted: 0,
+            [true, true, 139, Object.assign(Mail.bare(), { side: 1, held: Mail.jaws(44, Mail.CARRIED),
+                puppy: { pose: Mail.DRAWN.bears[Trots.STOOD], x: 44, faces: -1, set: "afoot", lifted: 0,
                     past: 0 } })]);
         const shrugs = Ledge.drawn(Ledge.plan(Mail.bare(), 1, true))
             .filter(on => on.beat === "unloads");
@@ -481,11 +484,11 @@ QtObject {
         // Where he stops, his tail goes on a drawing, never a dead halt,
         // and that's when she looks over at him.
         const hailed = Ledge.drawn(straight).filter(on => on.beat === "hails");
-        expect("stopped at the bag's place his tail follows through, a fifth of a second in all",
+        expect("stopped at the bag's place his tail follows through, a quarter of a second in all",
             [Ledge.posed(hailed), hailed.map(on => Math.round(on.ms / Trots.TICK)),
                 Ledge.posed(Ledge.drawn(Ledge.plan(Mail.bare(), 1, false))
                     .filter(on => on.beat === "hails"))],
-            [[Mail.DRAWN.halts.both, Mail.DRAWN.bears[Trots.STOOD]], [6, 6],
+            [[Mail.DRAWN.halts.both, Mail.DRAWN.bears[Trots.STOOD]], [8, 8],
                 [Mail.DRAWN.halts.bag, Mail.DRAWN.posts[Trots.STOOD]]]);
         // His bag down, a forepaw sweeps the rest out of it, drawn back
         // as they start under the lip and reached as they go, and it's on

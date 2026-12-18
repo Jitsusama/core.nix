@@ -74,7 +74,7 @@ fn asked_by_its_harness(dir: &Path) {
 
 /// How many of `logged` are `line`, said of the cell 4UHC5Q in its
 /// hold.
-fn times(logged: &[String], line: &str) -> usize {
+pub(super) fn times(logged: &[String], line: &str) -> usize {
     let line = format!("4UHC5Q in 5e551011 {line}");
     logged.iter().filter(|said| **said == line).count()
 }

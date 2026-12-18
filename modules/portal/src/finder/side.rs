@@ -147,10 +147,12 @@ fn fitted(words: &str, room: usize) -> String {
 /// What a look is in a word or a few: that it asks him to pick or
 /// wants words of his, both where it takes either, and where those
 /// are given, here only a pick of a look its session can be told
-/// of; and else its kind.
+/// of; and else its kind. A to-do says its kind alone: what it
+/// offers is that it is done, which is no pick among answers.
 fn kind(look: &Look) -> &'static str {
     let (picks, words) = (!look.offers.choices.is_empty(), look.offers.words);
     match (look.kind, look.cut) {
+        (Kind::ToDo, _) => look.kind.word(),
         (Kind::Asked, _) if answer::offered(look) && words => {
             "asks you to pick, or :Answer and your words"
         }
