@@ -46,7 +46,7 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
 /// one, and its watch of them hasn't answered. Once it has, no network
 /// held is a mycelium with none, as a machine with no node has none:
 /// either is answered as no network's, however long it is asked.
-fn unheard(realm: &Realm) -> bool {
+pub(crate) fn unheard(realm: &Realm) -> bool {
     !realm.named.is_empty() && !realm.inputs.networks_read
 }
 

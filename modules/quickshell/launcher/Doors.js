@@ -1,9 +1,11 @@
 .pragma library
 // What the doors into Agents from the launcher's other places read of the
 // rows the agents daemon serves (Doors.qml): which of them a host's row
-// leads to, and how its own rows stand with the door among them; and
-// two rules the launcher keeps for every door, Agents' own too: how much
-// of a walk he already stands on (along), and whether an act only goes
+// leads to, and how its own rows stand with the door among them; what
+// a row of a cut in AI Spend is a row of, what the daemon is asked of
+// those and where its answer says each leads; and two rules the
+// launcher keeps for every door, Agents' own too: how much of a walk
+// he already stands on (along), and whether an act only goes
 // somewhere (goesOnly). Kept apart from Doors.qml so Qt's own engine
 // runs its cases (tests/doors.qml), with no daemon and no launcher.
 
@@ -154,4 +156,73 @@ function withAct(acts, act, verb) {
     const returns = verb === undefined ? 0 : acts.findIndex(one => one.verb === verb);
     const at = returns === 0 ? 1 : 0;
     return acts.slice(0, at).concat([act], acts.slice(at));
+}
+
+// The things a row of a cut in AI Spend is a row of, each by the word
+// spend-watch says it under in what the row holds (its ready.rs), the
+// list the agents daemon is asked of it in and the word its answer
+// says where it leads by (its doors.rs).
+const CUTS = [["session", "sessions", "address"], ["machine", "machines", "machine"],
+    ["repository", "repositories", "network"]];
+
+// What `row`, one of AI Spend's as served, is a row of: its `kind`, a
+// session, a machine or a repository, and which (`of`), as spend-watch
+// names it; null for a row of none, as every row but a cut's is, and for
+// one whose word isn't text.
+function cutOf(row) {
+    for (const [kind] of CUTS) {
+        const of = row?.held?.[kind];
+        if (typeof of === "string" && of !== "") {
+            return { kind, of };
+        }
+    }
+    return null;
+}
+
+// What the agents daemon is asked of `rows`, AI Spend's as served: every
+// session, machine and repository its cuts' rows are of, each once and
+// in its names' order, written out, so the same things in other rows or
+// another order ask nothing again; "" where no row is of any.
+function cutsAsked(rows) {
+    const cuts = rows.map(row => cutOf(row)).filter(cut => cut !== null);
+    const asked = {};
+    for (const [kind, list] of CUTS) {
+        // Inherits nothing, being keyed by names another program chose.
+        const things = Object.create(null);
+        for (const cut of cuts.filter(one => one.kind === kind)) {
+            things[cut.of] = true;
+        }
+        asked[list] = Object.keys(things).sort();
+    }
+    return cuts.length === 0 ? "" : JSON.stringify(asked);
+}
+
+// Where each thing asked of leads in Agents, of the daemon's `answer` to
+// the ask `doors`: by kind and then by the thing as spend-watch names it,
+// a session's cell by its address, a machine by the name the node says
+// and a repository's network by its name. A thing the answer leaves out
+// leads nowhere, which is its answer. Null where it can't be told, with
+// no daemon to ask or one that hasn't read the node yet, which is never
+// taken as leading nowhere. Each map inherits nothing, being read by a
+// name another program chose.
+function cutDoors(answer) {
+    const said = answer?.doors;
+    if (!said || answer.error !== undefined) {
+        return null;
+    }
+    const led = {};
+    for (const [kind, list, to] of CUTS) {
+        led[kind] = Object.create(null);
+        const told = Array.isArray(said[list]) ? said[list] : [];
+        for (const one of told.filter(each => leads(each, kind, to))) {
+            led[kind][one[kind]] = one[to];
+        }
+    }
+    return led;
+}
+
+// Whether `one` of an answer's list names a thing of `kind` and where
+// it leads, under `to`, each as text.
+function leads(one, kind, to) {
+    return typeof one?.[kind] === "string" && typeof one[to] === "string" && one[to] !== "";
 }

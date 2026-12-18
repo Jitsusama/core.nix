@@ -319,6 +319,8 @@ session's `seat`: prose and what is shown say machine and session.
 | allowance | how much of a budget one window allows: a share of a Claude plan's five hours or week, or dollars of the AI proxy's week | limit | `5h`, `wk` |
 | window | the stretch of time an allowance counts over, such as five hours or a week | | |
 | runs out | of a plan's window: when its allowance is all used at the rate it last rose, said only where that comes before the window resets, "runs out about 14:58" on its row in AI Spend and in Health's Budgets, and Runs Out in its drawer; one read as all used ran out, Ran Out | | budgets.json's `runsOut`, `spend:runs-out`, `spend:ran-out` |
+| its machine, its network | the acts on a row of AI Spend's cuts that names a machine or a repository, beside a session's Its Cell: each opens that thing's page in Agents, the repository's being its network's, and a row whose thing Agents doesn't hold has none | | `verb:agent:machine`, `verb:agent:network`, the agents daemon's `doors` |
+| By Cell | the row of AI Spend, and of Footprint, that leads to the cells in an order of its own: from AI Spend the one that spent the most today first, from Footprint the heaviest first | | `spend:by-cell`, `lens/costliest`, `lens/heaviest` |
 | Joel | the human every session works for | user, human, operator | |
 | status line | the line under a session saying how it stands | status bar | |
 

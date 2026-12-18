@@ -159,6 +159,7 @@ pub mod contract;
 pub mod day_figures;
 pub mod delivered;
 pub mod desk;
+pub mod doors;
 pub mod drawer;
 pub mod feedback;
 pub mod figures;

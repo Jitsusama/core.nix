@@ -1693,6 +1693,30 @@ again. A node that answered with no network, and a machine that runs no node, ha
 by any name and answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
 `{"network": null}` at once.
 
+**Where a cut's things lead.** AI Spend's cuts name a session by pi's
+id for it, a machine by the name its logs are read under and a
+repository as a session's folder names one, and none of those is a
+place here. So the shell asks, once for all its rows hold, `{"ask":
+"doors", "sessions": [...], "machines": [...], "repositories":
+[...]}`, at most 256 of each, and is answered `{"doors": {"sessions":
+[{"session", "address", "place": "cell/<address>"}], "machines":
+[{"machine", "place": "machine/<name>"}], "repositories":
+[{"repository", "network", "place": "network/<name>"}]}}`, each list
+holding only what has a place: a session a cell here holds, live or
+ended; a machine the node says by that very name; a repository whose
+network the node holds. A thing left out has no door, and its row stays
+a figure. A repository is `host/owner/name` or a tree's `name/zone`,
+and leads to `repo.<name>` where the node holds that network with the
+shape `repository`: by its name alone, as the mesh names it, so a fork
+and its upstream lead to one network, and a folder of one part names no
+repository. It is answered on the road a search takes; until the
+node's watches have answered it is `{"doors": null, "error": {"code":
+"unread"}}`, which is not that nothing leads anywhere, and the shell
+asks again, a bounded number of times. The shell draws each as a
+second act of the row, Its Cell, Its Machine or Its Network, Return
+still copying the figure, and AI Spend's own rows end on By Cell, which
+says `head:lens/costliest`'s line and opens that lens under Cells.
+
 ## Machines
 
 Rows of kind `machine`: this machine first, which is the one the node

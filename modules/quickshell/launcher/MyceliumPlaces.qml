@@ -206,6 +206,18 @@ Scope {
             answer => then(Mycelium.named(answer, name)));
     }
 
+    // Where the sessions, machines and repositories `asked` names stand in Agents, asked
+    // of the daemon on the same link and as a search is (the seam's Where a Cut's Things
+    // Lead): `then` is given its answer as it came, a round trip on, or null where there's
+    // no daemon serving places to ask.
+    function doorsAsked(asked, then) {
+        if (!served || !home) {
+            then(null);
+            return;
+        }
+        home.find(Object.assign({ ask: "doors" }, asked), then);
+    }
+
     // A place a step holds, watched while it's held, or the one the selection rests on,
     // watched ahead of its step (`ahead`). A place a step held keeps its rows once it's
     // left, so a step back draws them at once, and past `keptMost` one is let go (`follow`);

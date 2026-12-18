@@ -43,7 +43,7 @@ use crate::rested::Rested;
 use crate::session::Session;
 use crate::sources::{Heard, Paths};
 use crate::typed::Typed;
-use crate::{cells_search, clock, in_view, named, portals};
+use crate::{cells_search, clock, doors, in_view, named, portals};
 
 /// How long a watch beginning waits for what it names to be made,
 /// whoever makes it. A place is made in a few milliseconds; past this
@@ -397,6 +397,8 @@ fn found(
     in_realm(inputs, desk, name, |realm| {
         if said["ask"] == named::ASK {
             named::answer(realm, said)
+        } else if said["ask"] == doors::ASK {
+            doors::answer(realm, said)
         } else {
             cells_search::answer_keeping(realm, said, readied)
         }

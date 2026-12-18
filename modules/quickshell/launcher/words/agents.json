@@ -1399,6 +1399,24 @@
       "glyph": "agent"
     },
     {
+      "id": "verb:agent:machine",
+      "command": "edit",
+      "argument": "machine",
+      "in": "agents",
+      "name": "Its Machine",
+      "verb": "more",
+      "glyph": "computer"
+    },
+    {
+      "id": "verb:agent:network",
+      "command": "edit",
+      "argument": "network",
+      "in": "agents",
+      "name": "Its Network",
+      "verb": "more",
+      "glyph": "networks"
+    },
+    {
       "id": "verb:agent:take-back",
       "command": "take",
       "in": "agents",

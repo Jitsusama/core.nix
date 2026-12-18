@@ -16,6 +16,7 @@ use crate::acts;
 use crate::asker;
 use crate::by_page;
 use crate::clock;
+use crate::doors;
 use crate::named;
 use crate::offers;
 use crate::places;
@@ -467,11 +468,12 @@ pub fn sprouts_for_the_shell(
 /// a second go (TalkAnswers.js's `SENT_STANDS_MS`). A search of the
 /// mycelium's places makes a realm to find in (asks.rs), and would
 /// hold the next letter's search and a star behind it.
-const SLOW: [&str; 10] = [
+const SLOW: [&str; 11] = [
     "answer",
     "feedback",
     "search",
     named::ASK,
+    doors::ASK,
     sprout::ASK,
     void::ASK,
     places::ASK,

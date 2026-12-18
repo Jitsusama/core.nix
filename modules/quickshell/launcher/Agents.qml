@@ -2241,6 +2241,28 @@ Provider {
             glyph: Words.glyph("agents:cells")
         });
     }
+    // The place that lists every cell by what it spent today, and the
+    // walk to it, under Cells as every lens of them stands, its row
+    // saying `name`, as the door that opens it is called, since its
+    // head says no name of its own.
+    function costliestLens() {
+        return "lens/costliest";
+    }
+    function costliestWalk(name) {
+        return places.pageWalk("cells", costliestLens(), {
+            key: "lens:costliest",
+            name: name,
+            glyph: Words.glyph("agents:cells")
+        });
+    }
+    // Where the things AI Spend's cuts are rows of stand in Agents, asked
+    // of the daemon (the seam's Where a Cut's Things Lead): `asked` holds
+    // the sessions, machines and repositories as spend-watch names them,
+    // and `then` is given the daemon's answer as it came, or null with
+    // no daemon to ask (Doors.js's cutDoors reads it).
+    function doorsAsked(asked, then) {
+        places.doorsAsked(asked, then);
+    }
     function networkCellsWalk(name) {
         const walk = places.networkWalk(name);
         if (walk.length === 0)

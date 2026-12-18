@@ -32,14 +32,16 @@
 use crate::survey::Cell;
 
 /// What begins the name of a repository's network.
-const NAMED: &str = "repo.";
+pub(crate) const NAMED: &str = "repo.";
 
 /// A repository's name as the mesh spells it in a network's name:
 /// lower-cased, each run of anything but letters and digits one hyphen,
 /// none at either end. The harness's `part()` (lib/mesh/scope.ts) is the
 /// rule itself, which the repositories' page spells by too
-/// (modules/repos/site/joins.ts): the three change together.
-fn spelled(name: &str) -> String {
+/// (modules/repos/site/joins.ts): the three change together. Open to
+/// the crate, since a door from AI Spend names a repository's network
+/// by the same spelling (doors.rs).
+pub(crate) fn spelled(name: &str) -> String {
     let mut spelling = String::with_capacity(name.len());
     for letter in name.to_lowercase().chars() {
         if letter.is_ascii_lowercase() || letter.is_ascii_digit() {
