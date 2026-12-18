@@ -2941,7 +2941,7 @@ fn split(
     root: &Path,
     manager: &str,
     value: &str,
-    holder: &mut Option<u32>,
+    (holder, reads): (&mut Option<u32>, &mut Reads),
     by_quest: Option<&mut quests::Weights>,
     warned: &mut bool,
 ) {
@@ -2949,7 +2949,7 @@ fn split(
         return;
     };
     let mut by_quest = by_quest;
-    let procs = samples(&root.join(cgroup));
+    let procs = reads.samples(&root.join(cgroup));
     if holder.is_none_or(|pid| !procs.iter().any(|proc| proc.pid == pid)) {
         *holder = main_pid(unit);
     }
@@ -4636,7 +4636,7 @@ fn ask_for_idle_cache(root: &Path, settings: &Settings, lists: lists::Lists) {
 fn split_each(
     settings: &Settings,
     account: (&Path, &str),
-    holders: &mut [Option<u32>],
+    (holders, reads): (&mut [Option<u32>], &mut Reads),
     weights: &mut quests::Weights,
     warned: &mut bool,
 ) {
@@ -4645,8 +4645,9 @@ fn split_each(
         let quest_slices = slice_and_unit(cgroup)
             .is_some_and(|(_, slice, _)| settings.by_quest.iter().any(|base| base == slice));
         let by_quest = quest_slices.then_some(&mut *weights);
-        split(root, manager, cgroup, holder, by_quest, warned);
+        split(root, manager, cgroup, (holder, reads), by_quest, warned);
     }
+    reads.forget_unread();
 }
 
 /// Begins the walk the rest of a pass reads, once what was split has
@@ -4689,6 +4690,9 @@ fn run(settings: &Settings) -> Result<(), String> {
         warned: false,
     };
     let mut holders: Vec<Option<u32>> = vec![None; settings.split.len()];
+    // What splitting reads each second of the units it splits, the same
+    // three lists and the processes in them, kept open.
+    let mut splitting = Reads::default();
     let mut weights = weights_from(settings);
     let mut pass: u32 = 0;
     let windows = settings.windows();
@@ -4737,7 +4741,8 @@ fn run(settings: &Settings) -> Result<(), String> {
         // After the terminals' work is moved, so what moved is split too.
         weigh_quests(&mut weights, &settings.by_quest);
         let account = (root.as_path(), manager.as_str());
-        split_each(settings, account, &mut holders, &mut weights, &mut warned);
+        let split = (holders.as_mut_slice(), &mut splitting);
+        split_each(settings, account, split, &mut weights, &mut warned);
         walk_anew(&mut census, &root, settings.door.as_deref());
         if pass.is_multiple_of(real_time::EVERY) {
             let looking = Looking {
@@ -4772,12 +4777,11 @@ fn doorway_from(settings: &Settings, root: &Path) -> Doorway {
         .calls_elsewhere
         .as_ref()
         .map(|(sockets, mycelium)| elsewhere::Elsewhere::follow(sockets, mycelium));
-    let processors = thread::available_parallelism().map_or(1, usize::from);
     doorway.shares = settings.brake;
     doorway.power = Some(power::Power::follow(Path::new(power::SUPPLIES)));
     doorway.brake = brake::Brake::found(
         |place| braked_cpu_max(place, root),
-        brake::quotas(processors, settings.brake),
+        brake::quotas(doorway.processors, settings.brake),
     );
     doorway
 }
@@ -4795,6 +4799,11 @@ struct Doorway {
     /// The share of the processors a call holds each of them to, as a
     /// percentage.
     shares: [u64; brake::BRAKED.len()],
+    /// How many processors those shares are of, asked once as the door
+    /// is made: asking reads the sorter's own cgroup and the quota of
+    /// each cgroup above it, nine files, which every look did to be told
+    /// the same.
+    processors: usize,
     /// Whether the machine runs on its battery, as a thread follows it
     /// (src/power.rs), and none in a door that follows nothing.
     power: Option<power::Power>,
@@ -4839,6 +4848,7 @@ impl Doorway {
             elsewhere: None,
             brake: brake::Brake::default(),
             shares: brake::SHARES,
+            processors: thread::available_parallelism().map_or(1, usize::from),
             power: None,
             battery: battery::Hold::default(),
             ceiling: ceiling::Ceiling::default(),
@@ -4864,8 +4874,7 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     let (here, there) = calling(doorway, now);
     let testing = doorway.calls.as_ref().is_some_and(calls::Calls::testing);
     let wanted = brake::wanted(here, testing, there);
-    let processors = std::thread::available_parallelism().map_or(1, usize::from);
-    let quotas = brake::quotas(processors, doorway.shares);
+    let quotas = brake::quotas(doorway.processors, doorway.shares);
     let read = |place| braked_cpu_max(place, account);
     let lost = doorway.brake.check(read, wanted, quotas, now);
     let due = doorway.brake.due(wanted, now);
