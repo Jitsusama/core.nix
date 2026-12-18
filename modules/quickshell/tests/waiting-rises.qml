@@ -310,6 +310,13 @@ QtObject {
                 [["sign"], [key(cable), key(sign)],
                     [`a notice was given for ${signName}, raised anew while its row was off the`
                         + " person's list"]]]);
+        const heldGone = Rises.weighed(held.stood, heard([cable], held.noticed,
+            { over: { forget: false } }));
+        expect("told no longer for an instant while its row was off his list, it was off his"
+            + " list all the same: back raised anew it rings, and saying the raising it said"
+            + " it doesn't",
+            [signAnew, sign].map(one => read(Rises.weighed(heldGone.stood,
+                heard([cable, one], heldGone.noticed)))[0]), [["sign"], []]);
         const waitsAnew = Rises.weighed(held.stood, heard([cable], held.noticed,
             { later: [signAnew], over: { told: both } }));
         const waitsOn = Rises.weighed(waitsAnew.stood, heard([cable], waitsAnew.noticed,

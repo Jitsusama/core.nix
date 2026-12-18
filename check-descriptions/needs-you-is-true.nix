@@ -23,7 +23,8 @@
   he can't yet, and one that only says the raising weighed for it doesn't; one he can't do
   yet under the key of one he can takes nothing from it; one told no longer is forgotten
   at the second end of the withdrawing moment to find it gone, so told gone and back before
-  it rings nothing, whatever raising it says, and is new should it rise after; a notice is
+  it rings nothing where its row stood, whatever raising it says, and is new should it rise
+  after; a notice is
   withdrawn at the second end to find its row not one he can do; one back under his word
   rings
   only where a bell is owed that return, which a done asking otherwise is, its time come

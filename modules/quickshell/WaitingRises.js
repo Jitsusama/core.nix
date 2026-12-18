@@ -284,9 +284,10 @@ function draw(said, rows, item, drawn) {
 // from off it, its key told all the while, or owed already as its row
 // waited under later. One held back for an ask of its session's that
 // he has had is owed none, nor is one told no longer for a moment and
-// back, whose row stood.
+// back whose row stood; one that had no row then was off his list all
+// the same.
 function owes(item, one, at) {
-    const anew = one.before === undefined && one.went === undefined
+    const anew = one.before === undefined && one.went?.row === undefined
         && Date.parse(item.raisedAt) > at;
     return !hushedOf(item, one) && (anew || (one.before ?? one.went?.row)?.owed === true);
 }
