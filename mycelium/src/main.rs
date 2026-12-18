@@ -30,6 +30,7 @@ use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::launcher::{Follows, Launcher};
 use mycelium::hold::start::{Scope, Starter};
+use mycelium::kept::lines as kept_lines;
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
@@ -6756,24 +6757,6 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
         }
         None => print_line(&mycelium::hindsight::judge(&records, &readings)),
     }
-}
-
-/// Every line of the day files in `folder` from `since` on that reads as
-/// a `T`, in day order; a folder not yet made holds none, and a line that
-/// doesn't read is passed over, as one cut short by a crash would be.
-fn kept_lines<T: serde::de::DeserializeOwned>(
-    folder: &Path,
-    since: jiff::civil::Date,
-) -> io::Result<Vec<T>> {
-    let mut lines = Vec::new();
-    for path in mycelium::placements::days_since(folder, since)? {
-        let text = std::fs::read_to_string(path)?;
-        lines.extend(
-            text.lines()
-                .filter_map(|line| serde_json::from_str(line).ok()),
-        );
-    }
-    Ok(lines)
 }
 
 /// How long `swarm` waits on each of the node's answers, as `health` does.
