@@ -1089,6 +1089,7 @@ async fn carry(
 #[cfg(test)]
 mod tests {
     mod fed;
+    mod lay_ahead;
     mod machine_moved;
     mod out_of_shape;
     mod quests;
