@@ -20,6 +20,12 @@
  * names the machine reads for itself (machine.ts's `namesHere`), and
  * a hostname alone, under which no done file lies while one lies
  * under another name, lets nothing go.
+ *
+ * A settle is refused whole while a pi here runs the session again,
+ * its place here being in use. One asker is past that: a carry of the
+ * session from this machine, of a tree the session released where it
+ * came back from (given-back.ts). The session runs here then, as it
+ * must to be carried on, and every other hold on the tree stands.
  */
 
 import { readdirSync, statSync } from "node:fs";
@@ -65,6 +71,13 @@ export interface SettleAsked {
 	readonly self: number;
 	/** The names this machine reads for itself, where they aren't read here. */
 	readonly names?: NamesHere;
+	/**
+	 * Set by a carry of the session from this machine that asks of a
+	 * tree it released on the machine it came back from
+	 * (given-back.ts): the session runs here again, and that tree is
+	 * no place of its own, so its running here keeps nothing.
+	 */
+	readonly givenBack?: true;
 }
 
 /** Whether a file lies at `path`. */
@@ -158,7 +171,8 @@ export async function settledHere(asked: SettleAsked): Promise<number> {
 		session,
 		home,
 		tree,
-		runsHere: runsAgain(sessionRegistryDir(), session),
+		runsHere:
+			asked.givenBack !== true && runsAgain(sessionRegistryDir(), session),
 		holderOf: (folder) =>
 			holderIn(folder, {
 				brokerHolds: async (held) =>

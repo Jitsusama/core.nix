@@ -2049,6 +2049,13 @@ then the release again. Where the work is kept and git then can't
 take the folder away, the tree stands held with that work staged,
 and the refusal says the commit and the removal to run.
 
+A release that goes through, whole or of the session's share
+alone, is noted for the session (`tools/answer.ts`,
+`lib/internal/carry/released.ts`), so its next carry from this
+machine says the tree was given back, as Carrying a Hypha to
+Another Machine says why. A refused release notes nothing, and a
+note that can't be written says nothing against the release.
+
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
 another. So a row whose pi had ended still counted as a holder to a
@@ -3230,6 +3237,28 @@ checkout of its own stays, being the person's. One line a tree,
 "kept", "why"?}`, then `{"kind": "settled", "session", "let"}`. It
 exits 1 when it kept them, and settling again finds each tree gone
 and settles.
+
+A session carried back inside that day finds its trees whole, and
+those it released where it had gone stood here all the same: on 18
+December a session released sixteen of twenty trees, came back to
+the machine that still held copies of all twenty, and its next
+carry from there took the sixteen along again. So a release that
+goes through is noted for its session in the machine's state,
+beside the tree records (`lib/internal/carry/released.ts`), and
+the session's next done file from there says, as `released`, each
+noted tree it doesn't hold as it leaves. A carry from a machine
+the session came back to reads that word in the done file it came
+by (`lib/internal/carry/given-back.ts`): each tree so named that
+this machine's own earlier carry left, that the tree records name
+the session on, and that the session didn't bring again is asked
+of that same settle, the one tree alone, and where it is let go it
+is carried no further. One holding anything since its carry, one
+the session runs in, and one whose word is older than the carry
+that left it are carried on as before. Not mended by this: a
+release is said only to the next machine, so a copy on a third
+stands until its node settles it; until the session next leaves,
+its list here still names the trees it gave back; and a tree it
+took up again here, unchanged since its carry, goes with the rest.
 
 ## What It Will Not Do
 

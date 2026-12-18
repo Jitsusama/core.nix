@@ -14,6 +14,7 @@ import { chooseTree, treeInPlay } from "../../../lib/core/work/inplay.ts";
 import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
 import { createGitStacks } from "../../../lib/core/work/stacks.ts";
 import { heldNames } from "../../../lib/core/work/survey.ts";
+import { noteReleased } from "../../../lib/internal/carry/released.ts";
 import { unattendedExec } from "../../../lib/internal/sandbox/unattended-exec.ts";
 import { treeBroker, treeExec } from "../broker.ts";
 import { GLYPH } from "../render.ts";
@@ -71,6 +72,12 @@ export interface WorkArgs {
 	replace?: boolean;
 	trunk?: string;
 	order?: string[];
+}
+
+/** Whether `answer` says the session gave its tree back, as every release that went through says. */
+function gaveBack(answer: Answer): boolean {
+	const details = answer.details as { released?: unknown } | undefined;
+	return details?.released !== undefined;
 }
 
 /** Answer one call of `work`, under the signal that may stop it. */
@@ -197,8 +204,16 @@ export async function answerWork(
 			}
 			case "status":
 				return await statusOf(history, found, ctx);
-			default:
-				return await releaseTree(broker, history, found, signal);
+			default: {
+				const answer = await releaseTree(broker, history, found, signal);
+				// For its next carry from here to say, so a copy another
+				// machine still holds of the tree isn't carried back
+				// (lib/internal/carry/released.ts).
+				if (session !== undefined && gaveBack(answer)) {
+					noteReleased(session, found.path);
+				}
+				return answer;
+			}
 		}
 	} catch (error) {
 		return refuse(`${GLYPH.refused} ${messageOf(error)}`);

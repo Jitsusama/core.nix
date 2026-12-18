@@ -149,6 +149,14 @@ export interface Handover {
 	 */
 	readonly sizes?: unknown;
 	/**
+	 * The trees its session released on the machine that wrote it and
+	 * doesn't hold as it leaves, each within home (released.ts); absent
+	 * where it released none and from older harnesses. It is not judged
+	 * with the rest, so one that is no list of places never turns the
+	 * done file away: read it through released.ts's `releasedIn`.
+	 */
+	readonly released?: unknown;
+	/**
 	 * What of its quest's scratch came with it, in one archive beside
 	 * the done file, and what stayed (scratch-packed.ts), or that it
 	 * held nothing; absent from older harnesses and where the carry

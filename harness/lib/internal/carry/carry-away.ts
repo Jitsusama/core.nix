@@ -46,6 +46,7 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import type { CarriedAbove } from "./above.ts";
 import { BRANCHES_BUNDLE } from "./branches-along.ts";
 import type { RanBehind } from "./current-code.ts";
+import { withoutGivenBack } from "./given-back.ts";
 import { nameFor } from "./handed-name.ts";
 import {
 	doneFileOf,
@@ -68,6 +69,7 @@ import {
 } from "./log-rolled.ts";
 import { neverAddedIn } from "./never-added.ts";
 import type { CarriedNote } from "./notes.ts";
+import { releasedSaid } from "./released.ts";
 import {
 	ownSettingsAsideOnRoom,
 	type RoomTrees,
@@ -271,7 +273,21 @@ async function carryAll(
 	// each snapshot this carry doesn't take: a carry held so is tried
 	// again and again until a person acts. One it takes is tried, so git
 	// says whether it reads a tree there.
-	const paths = heldOnce(carrying.trees, home);
+	// Without those the session released where it came back from, each
+	// let go here first where it stands as its carry left it
+	// (given-back.ts).
+	const paths = await withoutGivenBack({
+		exec: carrying.exec,
+		home,
+		into,
+		quest: carrying.quest,
+		session: session.id,
+		trees: heldOnce(carrying.trees, home),
+		stands: [
+			session.cwd,
+			...(carrying.start === undefined ? [] : [carrying.start.folder]),
+		],
+	});
 	const held = await lastCopiesOf(carrying.exec, pins, [], paths);
 	if (held.length > 0) throw new CarryNotWhole(held);
 	const logged = async () => {
@@ -347,6 +363,7 @@ async function carryAll(
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		...(await treesLeftBy(exec, trees, home)),
 		...neverAddedIn(trees, carrying.start?.kept),
+		...releasedSaid(session.id, handed),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...filesOfLog(log),
