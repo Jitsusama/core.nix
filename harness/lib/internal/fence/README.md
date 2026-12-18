@@ -350,7 +350,9 @@ would miss what another binds over it.
   it, says it first was. On a worker machine, where no person is
   there to remove a record, a process that refuses a home only
   because its own install holds or lies in it writes no record of
-  it, and a read that keeps a home records it again as it stands.
+  it, and a read that keeps a home records it again as it stands. A
+  process the test runner started writes a record only in the run's
+  temp folder, and says where it wrote none.
 - **`fence-seed.ts`**: those own homes seeded from what the person's
   programs already downloaded (cargo's crates, index and git clones),
   copied one way by reflink, again at most every ten minutes.

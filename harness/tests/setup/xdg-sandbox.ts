@@ -1,6 +1,6 @@
 /**
- * Point every XDG directory at a throwaway tree, for the whole unit
- * suite.
+ * Point every XDG directory, and the home folder, at a throwaway tree,
+ * for the whole unit suite.
  *
  * The code under test resolves its state, data and cache directories
  * through the XDG variables, falling back to the real `~/.local` when
@@ -29,7 +29,7 @@
  * removes when the run ends.
  */
 
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { useSecretStore } from "../../lib/core/internal/keyring/secrets.ts";
@@ -40,6 +40,15 @@ import { dropHeldSession } from "./held-session.ts";
 
 const sandbox = mkdtempSync(join(tmpdir(), "pi-xdg-sandbox-"));
 
+// What reads its place from the home folder alone follows none of the
+// XDG variables below: the fence reads the repository homes the person's
+// settings name, and pi's record of each, there and nowhere else. A
+// test that named no home of its own read the account's, and one run
+// from a tree in a named home wrote into the machine's record that pi
+// found no folder there. A case that means the account's own home asks
+// the system for it (`userInfo().homedir`).
+mkdirSync(join(sandbox, "home"));
+process.env.HOME = join(sandbox, "home");
 process.env.XDG_STATE_HOME = join(sandbox, "state");
 process.env.XDG_DATA_HOME = join(sandbox, "data");
 process.env.XDG_CACHE_HOME = join(sandbox, "cache");
