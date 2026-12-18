@@ -420,24 +420,24 @@ QtObject {
         const poses = came.to.map(on => on.stands.puppy.pose.replace(/^puppyPosting/, ""))
             .filter((pose, at, all) => at === 0 || pose !== all[at - 1]);
         const air = came.to.filter(on => on.stands.puppy.lifted > 0);
-        expect("new mail and her top's end out in the screen: he jumps in over the screen's "
-            + "edge and gallops to her along the tops, in sight all the way and never from "
-            + "over the screen's top",
+        expect("new mail and her top's end out in the screen: he's in over the screen's "
+            + "edge in his stride and gallops to her along the tops, in sight all the way "
+            + "and never from over the screen's top",
             [Ledge.beats(came.showing).slice(0, 4), poses.slice(0, 4), came.to[0].stands.puppy.x,
                 poses.some(pose => pose.indexOf("Bolting") >= 0), air.length,
                 Math.max.apply(null, air.map(on => on.stands.puppy.lifted)),
                 came.to.every(on => on.stands.puppy.past === 1)],
             [["follows", "hails", "unloads", "unpacks"],
-                ["Leaping", "Tucked", "Reaching", "Landing"], 921, true, 35, Follows.LEAPS.rises,
-                true]);
+                ["puppyBoltingB", "puppyBoltingC", "puppyBoltingD", "puppyBoltingA"], 915, true,
+                20, 7, true]);
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
-                came.showing.done.puppy.set], [218, true, [14, 19, 24], "sat"]);
+                came.showing.done.puppy.set], [199, true, [14, 19, 24], "sat"]);
         const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
-            [218, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+            [199, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
         const long = brought("under", ["west", "east", "under"], {});
         const plain = brought("under", null, {});
         expect("a way along the tops of over five seconds isn't taken: he drops in beside "

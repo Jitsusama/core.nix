@@ -61,6 +61,8 @@ function hop(to, leg, bears) {
     const jump = bears ? Follows.JUMPS.both : Follows.JUMPS.bag;
     const off = leg.from;
     const on = leg.to;
+    // Toward her, or `faces` out where it drops on its way round (Comes.rounds).
+    const facing = leg.faces ?? -1;
     const ceiling = to.screen.top - Letters.SQUARE;
     const top = Math.max(off.up, on.up) + leg.rises;
     const pull = Follows.LEAPS.gravity;
@@ -110,7 +112,7 @@ function hop(to, leg, bears) {
         lands: { pose: air.drops[1], jaws: air.jaws.drops?.[1] }
     };
     const stood = (count, pose, where) => Rounds.held(to, count,
-        { pose, x: where.x, y: where.up, facing: -1, jaws: air.jaws[pose === air.lands
+        { pose, x: where.x, y: where.up, facing, jaws: air.jaws[pose === air.lands
             ? "lands" : "gathers"] });
     const squat = Rests.spread(to, Mail.HELD.squats, 2);
     const flown = Array.from({ length: frames }, (_, nth) => {
@@ -118,14 +120,15 @@ function hop(to, leg, bears) {
         const now = drawn[name];
         const arc = nth + 1 === frames ? on.up : Math.round(high(nth + 1));
         const low = Math.min(off.up, on.up) + CLEAR[name];
-        return Rounds.held(to, 1, { pose: now.pose, facing: -1, jaws: now.jaws,
+        return Rounds.held(to, 1, { pose: now.pose, facing, jaws: now.jaws,
             x: Math.round(across(nth + 1)),
             y: Math.min(arc, ceiling + CLEAR[name], under(nth + 1) ? low : arc) });
     });
     const settles = far.falls ? [Rounds.held(to, Rounds.AIRS.settles,
-        { pose: air.settles, x: on.x, y: on.up, facing: -1 })] : [];
-    return [stood(squat, air.gathers, off)].concat(flown,
-        [stood(Rests.spread(to, Rounds.AIRS.lands, 1), air.lands, on)], settles);
+        { pose: air.settles, x: on.x, y: on.up, facing })] : [];
+    // Dropped on its way round it lands running, no stand and no settle (drops()).
+    return [stood(squat, air.gathers, off)].concat(flown, leg.faces ? []
+        : [stood(Rests.spread(to, Rounds.AIRS.lands, 1), air.lands, on)].concat(settles));
 }
 
 // How many frames more a script's steps from `from` on must wait to
@@ -222,8 +225,11 @@ function skirts(to, told, up) {
     Mail.show(to, HIDES.least, "follows", {});
     const hid = to.steps[to.steps.length - 1];
     hid.stands.puppy.past = 1;
+    // In at its gallop until its halt's own paces slow it (E6N55C, 2026-12-18): it's
+    // never there before her, since it sets off no sooner than that lets it (goes()).
     Waits.strides(to, back.up, back.runs, { gaps: back.gaps, lands: pace,
-        within: back.bound ? back.gaps[0].from - Letters.SQUARE - back.runs : undefined });
+        within: back.bound ? back.gaps[0].from - Letters.SQUARE - back.runs
+            : Trots.HURRIES + Trots.SLOWS + Trots.QUICKENS });
     const [first] = to.steps[to.steps.length - 1].way;
     const bolt = Math.round((Trots.BOLTS * pace) / Trots.STEP);
     const high = Math.abs(seen[seen.length - 1].y - first.y);
@@ -266,16 +272,17 @@ function plays(to, chase, wait) {
     Waits.rouses(to, wait === 0 && Boolean(first.turns) && to.now.puppy.faces > 0
         && to.now.puppy.x >= first.runs - Mail.TURNS);
     Waits.still(to, wait);
-    if (first.leaves) {
-        flush();
-        skirts(to, chase, up);
-        return;
-    }
     for (const leg of chase.legs) {
+        // Dropped to the floor on its way round, it goes round from there.
+        if (leg.leaves) {
+            flush();
+            skirts(to, Object.assign({}, chase, { legs: chase.legs.slice(-3) }), up);
+            return;
+        }
         if (leg.hops) {
             flush();
             const steps = hop(to, leg, bears);
-            Rounds.stood(to, leg.to.x, -1);
+            Rounds.stood(to, leg.to.x, leg.faces ?? -1);
             up = leg.to.up;
             to.steps.push({ ms: Trots.lasts(steps), beat: "follows", way: steps, bears, past: 1,
                 stands: Mail.copied(to.now), rest: false });
@@ -309,6 +316,26 @@ function plays(to, chase, wait) {
             trots(leg.runs, leg.gaps, turned);
         }
     }
+}
+
+// As she climbs it drops to the floor, the hop of its `chase`'s way round that
+// follows its run to its top's end (Comes.rounds), and gallops along the floor to
+// its run-up short of the screen's edge, where its way is found anew and it waits
+// for her: the last place in sight before its round (E6N55C, 2026-12-18).
+function drops(to, chase) {
+    const [, leg, end] = chase.legs;
+    const bears = to.now.held !== null;
+    const begun = to.steps.length;
+    Waits.levels(to);
+    const steps = hop(to, leg, bears);
+    Rounds.stood(to, leg.to.x, leg.faces ?? -1);
+    to.steps.push({ ms: Trots.lasts(steps), beat: "follows", way: steps, past: 1, bears,
+        stands: Mail.copied(to.now), rest: false });
+    Waits.strides(to, leg.to.up, end.runs - end.leaves, { gaps: [],
+        lands: chase.pace ?? Trots.STEP, within: Trots.HURRIES + Trots.SLOWS + Trots.QUICKENS });
+    Waits.lifts(to, begun, leg.to.up);
+    Waits.raised(to.now, leg.to.up);
+    to.steps[to.steps.length - 1].rest = true;
 }
 
 // Packed and stood or sat with its bag on, it goes after her by its

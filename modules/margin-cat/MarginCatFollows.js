@@ -285,14 +285,14 @@ function jumps(to, steps, gaps, bears) {
         // the fastest pace of its way takes, in as out: off her top's end
         // it's at its run yet, and at that it hung a second and a half
         // over the gap. It rises as far as there's room, and with too
-        // little for its arc, as under the screen's top, it comes from
-        // LEAPS.low under her ground at the most, or `falls` away so far
-        // (Trots.arcs): flat, it was a thing fired along a wire. It lands
-        // into its gallop's gather, no drawing held, so it never stops.
+        // little for its arc it comes from LEAPS.low under her ground at
+        // the most, or `falls` away so far (Trots.arcs): flat, it was fired
+        // along a wire. A gap at its way's start is at the pace it comes to.
         const long = gap.to - gap.from > Rounds.LEAPS + 0.5;
         const pace = long && run.length > 1
             ? Math.max(fastest(run, tick), Trots.FLIES * (to.glass ?? 1))
-            : off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick) : 0;
+            : off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick)
+                : fastest(run.slice(0, on + 1), tick);
         const ground = from - land;
         // One drawing of its gallop's before and after, the one it was in.
         const up = Trots.launched(run.slice(0, off), calmed, tick);

@@ -221,6 +221,31 @@ function counted(lies, at, puppy, side) {
         lifted: Math.round((next.y - lies.y) / next.pixel + (puppy.lifted ?? 0)) };
 }
 
+// Its fall to the floor forward off the end, on that `side`, of the
+// `perch` it stands on under her seat to be, the ledge laid `at` it:
+// down the gap there as a hop falls (hop()), the puppy as it `stands`
+// counted from her seat (counted()), `around` as heads() takes it
+// with the `floor` (Grounds.floor). It gives the `end` it runs to, the
+// `fall` and where it lands `under` her ground. Null from the floor,
+// from over her, among floating windows or with no gap to fall down.
+function sinks(stands, at, around, side) {
+    const { next, out, x, lifted } = stands;
+    const { floor, tiles, perch } = around;
+    if (!floor || !next || perch.floors || at.column.top >= perch.top
+        || tiles.some(tile => tile.floats)) {
+        return null;
+    }
+    const ends = out(side > 0 ? perch.left + perch.width : perch.left);
+    const room = Math.min.apply(null, [next.ends + next.screen.ends].concat(tiles
+        .map(tile => Math.min(out(tile.left), out(tile.left + tile.width)))
+        .filter(from => from >= ends - 0.5))) - ends;
+    const [lane, end] = [beside(ends, room), Math.floor(ends - Letters.SQUARE)];
+    const under = { x: lane, lifted: Math.round((at.column.top - floor.top) / next.pixel) };
+    const fall = hop({ x: end, up: lifted }, { x: lane, up: under.lifted }, lane, false);
+    return room < 1 || x > end || fall === null ? null
+        : { end, under, fall: Object.assign(fall, { faces: 1 }) };
+}
+
 // Whether her seat to be, the ledge laid `at` it, is on the very top
 // the `puppy` stands on with its bag on, as where she turned back while
 // it waited for her on its own: the `side` the pile lies on next, the
