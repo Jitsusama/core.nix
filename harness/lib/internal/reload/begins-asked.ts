@@ -61,6 +61,13 @@ export const byName: Runs = (program, words) => {
 	};
 };
 
+/**
+ * How long a program that ended by itself is given for what it printed
+ * to close, once its time is up: a turn of the loop where nothing else
+ * holds it open, and no longer where something it started does.
+ */
+const CLOSES_WITHIN_MS = 500;
+
 /** {@link Runs}, with nothing waiting on the program meanwhile. */
 type RunsOff = (program: string, words: readonly string[]) => Promise<Ran>;
 
@@ -79,10 +86,17 @@ function ended(
 /**
  * As {@link byName} runs one, by the same path and within the same
  * time, `withinMs`, which is counted here rather than left to the
- * program's end: at that time it is killed and no answer is taken,
- * whether or not it has died, or one it started still holds what it
- * printed to. So a program that heeds no signal holds its asker no
- * longer than one that ends.
+ * program's end: one still running at that time is killed and no
+ * answer is taken, whether or not it has died. So a program that
+ * heeds no signal holds its asker no longer than one that ends.
+ *
+ * A thread held past that time finds the timer due though the program
+ * ended within it, and node reads a program's end only after its
+ * timers. So the end is looked for one turn on, and one that has ended
+ * is given {@link CLOSES_WITHIN_MS} more for what it printed to close,
+ * which is when its answer is whole; past that it is given up as one
+ * still running is, since another it started still holds what it
+ * printed to.
  */
 export const byNameOff = (
 	program: string,
@@ -90,23 +104,30 @@ export const byNameOff = (
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<Ran> =>
 	new Promise((resolve) => {
+		let answered = false;
+		const giveUp = (): void => {
+			child.kill("SIGKILL");
+			child.stdout?.destroy();
+			child.stderr?.destroy();
+			resolve({ status: null, stdout: "", failed: "ETIMEDOUT" });
+		};
 		const child = execFile(
 			program,
 			[...words],
 			{ encoding: "utf8" },
 			(error, stdout, stderr) => {
+				answered = true;
 				clearTimeout(stops);
 				resolve({ ...ended(error), stdout, stderr });
 			},
 		);
-		const stops = setTimeout(() => {
-			// A thread held past its time finds this due beside an answer
-			// that came in time: one more turn lets that answer be taken.
+		let stops = setTimeout(() => {
 			setImmediate(() => {
-				child.kill("SIGKILL");
-				child.stdout?.destroy();
-				child.stderr?.destroy();
-				resolve({ status: null, stdout: "", failed: "ETIMEDOUT" });
+				// Its answer came between the time and this look: nothing is left
+				// to wait on, so no clock is set that nothing would clear.
+				if (answered) return;
+				if (child.exitCode === null) giveUp();
+				else stops = setTimeout(giveUp, CLOSES_WITHIN_MS);
 			});
 		}, withinMs);
 		// It is asked with nothing to read, as byName asks it.

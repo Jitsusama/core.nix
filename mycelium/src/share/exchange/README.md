@@ -76,7 +76,9 @@ in its own `tests`, under `tests/`, and:
   machines that have a folder of marks and the names in one, each
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
-  it moved.
+  it moved. A link's look is answered from what the table of what
+  moved remembers, and asks the disk of a mark only once that table
+  heard its machine's marks move.
 - `held_already.rs`: a copy the machine that made this one sends
   or names that this end holds already, as one a worker beside it
   brought first: said held as its body comes, and at the next look
@@ -153,7 +155,9 @@ in its own `tests`, under `tests/`, and:
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where another
   account keeps the machine's scratches, by that account, asked
-  by the process that swept.
+  by the process that swept, and one that stayed while a session
+  of its hypha was held here asked of afresh once that session
+  goes.
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.

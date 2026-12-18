@@ -106,8 +106,10 @@ no caller reads by.
   process started, which only a new process loads afresh; and, on a
   room, where its node's harness link leads and the asks that have
   the node start a seat's hold again, at once or at its next wake,
-  or end it (`laid.ts`), when a seat's follower saw the first lay
-  it lacks land, which places it against the bar a carry goes
+  or end it (`laid.ts`), the mark a node's pacing of a lay puts on
+  a refusal of that ask (`lay-mark.ts`), when a seat's follower saw
+  the first lay it lacks land, which places it against the bar a
+  carry goes
   inside (`lacked.ts`), what an ask from outside to begin again
   is answered (`begin-again.ts`), the asking of the room's own program
   where a carried seat's start begins (`begins-asked.ts`), and
@@ -255,6 +257,8 @@ no caller reads by.
 - **`paths.ts`**: the package's configuration, data, state and cache
   paths, by the XDG base directories, and the quest store a machine
   shares with its node.
+- **`plain-line.ts`**: whether a text is already one line of plain
+  words, asked before a text is folded onto one line.
 - **`process-ticks.ts`**: a process's start in the kernel's ticks
   since boot, which no suspend or clock change moves, and the one
   judgement of whether a recorded process (a mesh presence, a

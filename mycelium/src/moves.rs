@@ -6,11 +6,15 @@
 //! that carried it on keeps one line of it ([`Carry`]): this machine's
 //! own in its timings, and that of a machine it made in the file that
 //! machine lays in the quest's outbox ([`CARRIED`]), which this one
-//! takes home to `outbox.from-<machine>/` of the quest's scratch. The
+//! takes home to `outbox.from-<machine>/` of the quest's scratch. An
+//! outbox comes home only of a quest this machine began or was
+//! given, so the node of a machine it made tells its own of every
+//! carry that left that machine too, with what it took once it
+//! ended, and that is read as the same line (`moves/told.rs`). The
 //! machine a session landed on says how its arrival went in a file it
-//! sends home the same way, or keeps in the quest's `arrivals/` where
-//! it landed here. So the machine that made the others holds each
-//! half, and joins them here by the session's id.
+//! sends home as an outbox comes, or keeps in the quest's `arrivals/`
+//! where it landed here. So the machine that made the others holds
+//! each half, and joins them here by the session's id.
 //!
 //! A move took as long as its carry: from when it was asked until the
 //! session's pi said it runs where it went, by the clock of the
@@ -21,7 +25,10 @@
 //! `answer.pi`, the pi's start, which is what is left of the close
 //! and the answer once the arrival is taken from them, since an
 //! arrival begins as its start is answered. Its slowest step is the
-//! longest of those.
+//! longest of those. A carry its node told of and said no time for,
+//! as a node from before tells every carry and any node one on its
+//! way, is a move whose end wasn't said, and takes no time said
+//! anywhere.
 //!
 //! How it landed is the arrival's own word and nothing softer: whole
 //! where its file says `whole`, and of a scratch it brought that it
@@ -36,12 +43,13 @@
 //!
 //! Another machine's line and an arrival's file are that machine's
 //! claims, and the hour's line is sent on to groups. So a line is
-//! taken as from the machine its folder names and of the quest whose
-//! scratch it came home to, and one that names anything by other than
-//! a plain name is no line: no word of a machine's own choosing is
-//! said on. Where such a line's move went is such a word too, so the
-//! hour's line names that machine only where it is the one that
-//! reads or one its book says it made.
+//! taken as from the machine its folder or its file names and of the
+//! quest whose scratch it came home to, or one it names by an id,
+//! and one that names anything by other than a plain name is no
+//! line: no word of a machine's own choosing is said on. Where such
+//! a line's move went is such a word too, so the hour's line names
+//! that machine only where it is the one that reads or one its book
+//! says it made.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -55,6 +63,7 @@ use crate::timings::{Act, CARRIED, CARRIED_KEPT, Carry, Moved, Timed, Took};
 
 #[cfg(test)]
 mod tests;
+mod told;
 
 /// The folders of a quest's scratch another machine's outbox lands in
 /// open with this, that machine's name after it
@@ -106,7 +115,8 @@ pub enum End {
     /// Its carry failed at this step.
     Failed(String),
     /// Its line was laid as the answer step began and none came after,
-    /// as from a machine stopped before its carry ended.
+    /// as from a machine stopped before its carry ended, or its node
+    /// told of it and said nothing of what it took.
     Unsaid,
 }
 
@@ -126,8 +136,8 @@ pub struct Move {
     pub to_known: bool,
     /// When it was asked, where its line says, else when it ended.
     pub at: String,
-    /// How long its carry took, in milliseconds.
-    pub ms: u64,
+    /// How long its carry took, in milliseconds, where a line says.
+    pub ms: Option<u64>,
     /// Each step, in the order they finished.
     pub steps: Vec<Took>,
     /// How it ended.
@@ -147,15 +157,14 @@ impl Move {
 
     /// The move as one line of `key=value` words, a step that didn't
     /// happen left out and never said as zero. Its `whole` is how long
-    /// the whole of it took, in seconds; how it landed is `landed`.
+    /// the whole of it took, in seconds, left out where no line says;
+    /// how it landed is `landed`.
     #[must_use]
     pub fn said(&self) -> String {
-        let mut line = format!(
-            "clock kind=move of={} at={} whole={}",
-            self.of,
-            self.at,
-            seconds(self.ms)
-        );
+        let mut line = format!("clock kind=move of={} at={}", self.of, self.at);
+        if let Some(ms) = self.ms {
+            let _ = write!(line, " whole={}", seconds(ms));
+        }
         if let Some(slowest) = self.slowest() {
             let _ = write!(line, " slowest={}:{}", slowest.step, seconds(slowest.ms));
         }
@@ -339,7 +348,7 @@ fn moves_of(carry: &Carry, quest: &Path, here: &str, to_known: bool) -> Vec<Move
             to: record.to.clone().unwrap_or_default(),
             to_known,
             at: asked.unwrap_or(&record.at).to_owned(),
-            ms: record.ms,
+            ms: Some(record.ms),
             steps: steps(carry, moved, arrive.as_ref()),
             end: ended(carry),
             landed,
@@ -367,9 +376,12 @@ pub struct Held<'a> {
     pub machine: &'a str,
     /// The machines its book says it made, let go since or not.
     pub made: &'a BTreeSet<String>,
+    /// The folder its node keeps what each machine told it of its
+    /// carries in, a file a machine.
+    pub told: &'a Path,
 }
 
-/// The folders in `folder`, by name; none where it can't be listed.
+/// What lies in `folder`, by name; nothing where it can't be listed.
 fn folders(folder: &Path) -> Vec<PathBuf> {
     let listed = fs::read_dir(folder).into_iter().flatten().flatten();
     let mut folders: Vec<PathBuf> = listed.map(|entry| entry.path()).collect();
@@ -383,9 +395,11 @@ fn named(path: &Path) -> Option<&str> {
 }
 
 /// The moves that ended from `since` until `until` that `held` holds
-/// a line of: the carries its own timings keep, and each another
-/// machine laid in a quest's outbox that was taken home. Such a line
-/// is that machine's claim, so it is taken as from the machine its
+/// a line of: the carries its own timings keep, each another machine
+/// laid in a quest's outbox that was taken home, and each another
+/// machine's node told this one's of ([`told::carries`]), a move
+/// said twice counted once ([`told::Told::joins`]). Such a line is
+/// that machine's claim, so it is taken as from the machine its
 /// folder names and only of the quest whose scratch it came home to.
 /// They come oldest first.
 #[must_use]
@@ -404,6 +418,10 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
             moves_of(carry, &quest, held.machine, true)
         })
         .collect();
+    let known = |carry: &Carry| {
+        let to = carry.record.to.as_deref();
+        to.is_some_and(|to| to == held.machine || held.made.contains(to))
+    };
     for quest in folders(held.scratch) {
         for taken in folders(&quest) {
             let Some(from) = named(&taken).and_then(|name| name.strip_prefix(TAKEN_FROM)) else {
@@ -417,10 +435,17 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
             for mut carry in carries {
                 from.clone_into(&mut carry.record.from);
                 if within(&carry) && named(&quest) == Some(&carry.record.subject) {
-                    let to = carry.record.to.as_deref();
-                    let known = to.is_some_and(|to| to == held.machine || held.made.contains(to));
-                    moves.extend(moves_of(&carry, &quest, held.machine, known));
+                    moves.extend(moves_of(&carry, &quest, held.machine, known(&carry)));
                 }
+            }
+        }
+    }
+    for told in told::carries(held.told, held.machine) {
+        let carry = &told.carry;
+        if within(carry) {
+            let quest = held.scratch.join(&carry.record.subject);
+            for one in moves_of(carry, &quest, held.machine, known(carry)) {
+                told.joins(&mut moves, one);
             }
         }
     }
@@ -452,7 +477,8 @@ pub fn said(moves: &[Move], hours: u16) -> Option<String> {
         moves.len() - software
     );
     let mut ran: Vec<&Move> = moves.iter().filter(|one| one.end == End::Ran).collect();
-    ran.sort_by_key(|one| one.ms);
+    let took = |one: &Move| one.ms.unwrap_or(0);
+    ran.sort_by_key(|one| took(one));
     match ran.last() {
         Some(slowest) => {
             // The middle one by nearest rank, as a spread takes it.
@@ -465,8 +491,8 @@ pub fn said(moves: &[Move], hours: u16) -> Option<String> {
             let _ = write!(
                 line,
                 ": median {} s, slowest {} s ({} {} to {to}",
-                seconds(median.ms),
-                seconds(slowest.ms),
+                seconds(took(median)),
+                seconds(took(slowest)),
                 slowest.quest,
                 slowest.from
             );

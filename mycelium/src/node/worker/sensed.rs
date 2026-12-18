@@ -206,6 +206,29 @@ pub(super) async fn sense<S: Store>(
     }
 }
 
+/// Answers the process `client` names what may be sensed on this
+/// machine, as the node's own socket answers it
+/// ([`Shared::lane_senseable`]). It is refused to nobody and nothing
+/// of the node's start line is weighed, since it names sources and
+/// rows and never what a unit holds: a process in a hold here whose
+/// fence this node says is told the rows open to that fence, where
+/// it names the address a session of that hold goes by, and any
+/// other the rows open to every session.
+pub(super) async fn senseable<S: Store>(
+    asked: &crate::wire::Senseable,
+    shared: &Shared<S>,
+    client: reads::Asker,
+    mut writing: OwnedWriteHalf,
+) {
+    let held = hold_of(shared, client).ok();
+    let held = held.as_ref().map(|(hold, wake)| {
+        let told = reads::nodes_word(shared, hold).ok().flatten();
+        (wake.as_str(), told)
+    });
+    let reply: Reply = Ok(shared.lane_senseable(asked, held));
+    let _ = write(&mut writing, &reply).await;
+}
+
 /// What a `Sense` through this socket is said to sense ([`sense`]).
 const ITSELF: &str = "what the node reads of itself";
 

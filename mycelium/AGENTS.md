@@ -1,7 +1,7 @@
 # Working on Mycelium
 
-Mycelium is a nimble core for agent networks: one small node per machine,
-linked with the nodes of the other machines in its realm. The
+Mycelium is a nimble core for agent networks: one small node per
+machine, linked with the nodes of the other machines in its realm. The
 [README](README.md) says what it is for, and [PROTOCOL.md](PROTOCOL.md)
 says what crosses between machines and how clients speak to a node.
 
@@ -35,11 +35,11 @@ says what crosses between machines and how clients speak to a node.
   session is a session. «Room» stays only where it is how much more
   a machine can take, where it takes no plural, no article that names
   a machine, and «capacity» could stand in its place. The names that
-  still hold either word only fall: `tests/sources/old.rs` counts
-  them by file against `tests/old-words.txt`, and refuses a file
-  past its line and a sum that rises. A word
-  that stays is a line of `tests/old-words-kept.txt`, a file, the
-  word and why. Prose is each file's owner's to mend.
+  hold either word only fall: `tests/sources/old.rs` counts them by
+  file against `tests/old-words.txt`, and refuses a file past its
+  line and a sum that rises. A word that stays is a line of
+  `tests/old-words-kept.txt`, a file, the word and why. Prose is each
+  file's owner's to mend.
 - A sentence a person or a session reads says hypha, never quest; a
   key, a flag, a field and a subject named quest stay.
   `tests/sources/quest_said.rs` counts the sentences that say
@@ -61,8 +61,10 @@ says what crosses between machines and how clients speak to a node.
   wrong in a landing line says «mended now in HEAD», «waits on X»,
   a need's id or «dropped».
 - A page of `protocol/` says what is so now: no date, no person, no
-  incident. An older node is «a node from before this», and a head
-  that changes what a page describes changes the page with it.
+  incident, and no word of before or after («still», «yet»,
+  «already», «then», «no longer»). An older node is «a node from
+  before this», and a head that changes what a page describes
+  changes the page with it.
 - A page's prose wraps at 72; a link or a code line may run past.
 - A refusal is under 240 characters, names its machine first and
   ends on a way that works.
@@ -73,15 +75,13 @@ says what crosses between machines and how clients speak to a node.
   node or a person. A bound that only ages a figure is said with the
   figure, one bounded ask is a sentence of its page, and a test that
   runs itself again gets no row.
-- A page or list that main and a head both moved keeps the head's
-  gate where git joins them clean and the head's lines are unchanged.
 - A new command names its heading in `HEADINGS`
   (`src/main/helped.rs`).
 - The crate is built on a machine lent for builds, never in a
   session's scratch beside sessions. A run builds with
   `CARGO_INCREMENTAL=0`; a session's own builds keep the cache, less
   the stale sessions the crate's shell sheds after each
-  (`nix/cargo-for-agents.sh` says what the cache buys and costs).
+  (`nix/cargo-for-agents.sh`).
 - The repository is public, so nothing names a real machine, employer,
   account or place: machines are kestrel, osprey, skiff and tern, and
   addresses come from the documentation ranges. The `names-stay-out`
@@ -145,18 +145,15 @@ How this repository keeps Joel's repository standard:
   sha, of whoever builds the checks left for main. Every head's
   landing line says, of each code file past 800 lines it touches, the
   lines before and after.
-  Among the checks a merge does wait for, `mycelium-passes-clippy` also
+  Of the checks a merge waits for, `mycelium-passes-clippy` also
   runs the command's own tests, those in `src/main.rs` and under
-  `src/main/`, and those of
-  `tests/sources/`, which read the source alone, and no other test,
+  `src/main/`, and those of `tests/sources/`, and no other test,
   so a red there is clippy's
   or those tests', and its last lines say which. Another,
   `mycelium-says-its-pages`, runs `tests/written.rs`,
-  `tests/mission_written.rs` and `tests/idle_written.rs`, which read
-  the protocol's pages against
-  what the crate makes public, from the one source that holds the
-  pages, so a head of pages alone builds it and no other check that
-  runs a test. Another,
+  `tests/mission_written.rs` and `tests/idle_written.rs` from the
+  one source that holds the pages, so a head of pages alone builds
+  it and no other check that runs a test. Another,
   `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac
   on Linux, its tests and benches with it, linking nothing and
   running no test; what a Mac's linker and its tests say is
@@ -174,14 +171,13 @@ How this repository keeps Joel's repository standard:
   file laid in such a folder is brought unchanged, its time kept
   (`cp -p`), never into a keeper's folder by hand, and whoever rests
   a yes on it says the run's name, its machine and how it ended: the
-  gate can't tell a carried file from one made by hand, as it can't
-  in an account's own folder on a machine with no keeper, so those
+  gate can't tell a carried file from one made by hand, so those
   terms are the carrier's to keep.
   Those four are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there. Its yes is for SHA, on main's own line,
-  and all it held. A debug build shows the tests that race under load,
-  the more so at main beside the release builds. So a check red on
+  and all it held. A debug build shows the tests that race under
+  load. So a check red on
   one test alone, at a head or at
   main, where that test then passes run alone many times there, is
   built once more before the red is laid to any change, and whoever
@@ -204,7 +200,7 @@ How this repository keeps Joel's repository standard:
   left for main reads it at its head, within the hour of being asked;
   where that is its writer, whoever reads a wire word does. A change
   that only tightens the rule, or touches the scripts' flow and words,
-  merges as any other. What is guarded is the take, not the merge. To
+  merges as any other. To
   merge, a head that changes a path under `mycelium/` goes five steps
   in this order, and its writer takes each itself. First, the
   writers' gate, on a machine lent for builds and never on one a
@@ -281,7 +277,7 @@ How this repository keeps Joel's repository standard:
   a check, ready holds that log as well to naming the copy of the
   gate that ran and to a line opening `lib-build-rc=0`, which the
   gate writes as the library's build ends well, and refuses a pass
-  without either as saying too little. The `rc.txt` beside it is the
+  without either. The `rc.txt` beside it is the
   folder's last run's, whatever its head, and judges nothing: ready
   says it only where the head has no log. The `lib-build.out` there
   is its last run's too, and isn't read. Ready then builds its
@@ -321,7 +317,7 @@ How this repository keeps Joel's repository standard:
   the old-words list and a file its lines count are moved one by
   each, below.
   Where main moves a file the head touches after that run is green,
-  the run stands, and no new one is asked, where the landing
+  the run stands where the landing
   line says all of these raw: the run was the library's tests
   whole, green, its build's log holding `Compiling mycelium v`, on
   a merge of the head as it stands; git merges the head with the
@@ -337,7 +333,7 @@ How this repository keeps Joel's repository standard:
   folder's Rust, and no quoted string it takes out or rewords under
   this folder, is in a line main added under it since, a name being
   looked for in no page and counted as taken out only where no Rust
-  here defines it still; and
+  here defines it; and
   `lints-as-mycelium-passes-clippy --locked`, clippy as main's
   check asks it, ends 0 in this folder's shell on the newer merge's
   tree.
@@ -435,9 +431,8 @@ How this repository keeps Joel's repository standard:
   Each `-e` holds one short run of the old words, as the source's
   line holds it, that no line break or filled-in value cuts there
   and that holds no double quote, dollar, backtick, backslash or
-  brace, each of which cuts a run as a line break does: as many runs
-  as the words allow, up to three, each taking in words that
-  changed. The paths are read from the top wherever it is run. At main
+  brace: as many runs as the words allow, up to three, each taking
+  in words that changed. At main
   the source's own line holds the old words, so a pattern that
   finds nothing is a wrong pattern, not a pass. It mends what it
   finds in the same pull, and says in the landing line each pattern
@@ -458,13 +453,12 @@ How this repository keeps Joel's repository standard:
   `nix/tree.sh` fails on any file no linter reads, and lists the files
   that need none.
 - **Tests:** unit tests beside the code they prove, with the fakes in
-  `src/store/memory.rs`; tests of the command as its own process go in
-  `tests/`. A test that reads the source alone lives in
+  `src/store/memory.rs`. A test that reads the source alone lives in
   `tests/sources/`, and one that reads the protocol's pages against
   the crate in `tests/written.rs`, or, that being full, in
   `tests/mission_written.rs` where it is of the socket's pages and
   in `tests/idle_written.rs` where it is of the page of ending an
-  idle cell: every merge's checks run all four.
+  idle cell.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or

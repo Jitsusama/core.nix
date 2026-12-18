@@ -24,13 +24,8 @@
 rustPlatform.buildRustPackage rec {
   pname = "console-font";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-    ];
+  src = import ../../crate-source lib {
+    manifest = ./Cargo.toml;
   };
   sourceRoot = "${src.name}/console/font";
   # The unpacked source is read-only above the source root.

@@ -42,7 +42,11 @@ read a cell's records. Each module beside it keeps one part apart:
 - `rekeyed.rs`: records found under a key no sense stands at now.
 - `rolled.rs`: what a session that went left, kept a minute for the
   session whose log rolled over from it.
+- `senseable.rs`: what may be sensed here, answered to whoever
+  asks, with the rows of the table open to the fence it is judged by.
 - `machines.rs`: what a room is told of the units its own cells sense.
+- `staying.rs`: a unit its source says stays here, as a worker
+  machine asks of it: open by its fence, each line of it judged.
 - `lanes.rs`: the tray on a room, where a reader running as the lanes'
   account says what it found, and every record is marked as their word.
 - `tied.rs`: the ties a find makes, from a receptor to each cell it

@@ -52,7 +52,7 @@ describe("why each job waits", () => {
 		expect(waitReasons(jobs, pressed, NOW).get("a")).toBe("memory");
 	});
 
-	// 10 November: pushes of World that peaked at 3 MB and ran 3 to 14 s
+	// 10 November: pushes of Wharf that peaked at 3 MB and ran 3 to 14 s
 	// waited 481 to 618 s on memory, booked as 6 GiB walks (WJATIN).
 	it("gives a small push its quick turn ahead of a flake check, while memory is pressed", () => {
 		const jobs = [

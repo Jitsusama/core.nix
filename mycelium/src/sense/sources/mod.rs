@@ -42,9 +42,10 @@
 //! naming what is no unit is.
 //!
 //! A source may say `stays`, a list of words: a unit whose first part
-//! is one of them is told to cells of this machine alone, and to no
-//! machine this one made, whatever fence that machine says its cell
-//! runs in ([`Sources::stays`]). It is for what is read of the person
+//! is one of them is told to cells of this machine, and to a machine
+//! this one made only of a session the node shows to be its realm's
+//! work ([`Sources::stays`]), and never with a sum of what it is of
+//! ([`Sources::sums`]). It is for what is read of the person
 //! on the machine they sit at, as that they typed a line there, where
 //! a made machine's own table would otherwise be the only judge of
 //! whether to ask. Each word is one a first part of some shape of the
@@ -56,6 +57,10 @@
 //! one the source has, holding what its kind may. One thing outside
 //! them refuses the line whole, and why names the source and the
 //! field, never a value.
+//!
+//! A source may also say what it is in sentences, `about` and
+//! `means`, which the node holds to bounds and never reads
+//! ([`described`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -67,6 +72,8 @@ use serde_json::{Map, Value};
 
 use super::changes::{self, Fields, Said};
 use super::{Sense, Unit, range};
+
+pub mod described;
 
 /// The most sources a table says: twice the seven a receptor counts
 /// for and `changes` beside them, so a table written by hand never
@@ -232,6 +239,9 @@ struct Source {
     /// The first parts whose units are told to no machine this one
     /// made.
     stays: BTreeSet<String>,
+    /// What the table says of it in sentences, for whoever asks what
+    /// may be sensed.
+    sentences: described::Sentences,
 }
 
 impl Source {
@@ -338,6 +348,12 @@ pub(super) struct Written {
     /// words, where it is said.
     #[serde(default, deserialize_with = "said_at_all")]
     stays: Option<Value>,
+    /// What the source is and how its units are read, in a sentence.
+    #[serde(default)]
+    about: Option<String>,
+    /// What each field holds, a sentence a field.
+    #[serde(default)]
+    means: Option<Named<String>>,
 }
 
 /// A value the file says, whatever it is: a `null` is kept as one,
@@ -365,9 +381,10 @@ impl Sources {
     /// it has no field or more than [`MOST_FIELDS`], a field not named
     /// as a term's key is, named `on`, `into` or twice, or one whose kind this
     /// build has none of; when a list holds no word, more than
-    /// [`MOST_WORDS`], or what is no word; or when `stays` is no such
+    /// [`MOST_WORDS`], or what is no word; when `stays` is no such
     /// list, or holds a word no first part of a shape of its source
-    /// may be.
+    /// may be; or when `about` or `means` is past what a sentence of
+    /// a table is held to ([`described`]).
     pub(super) fn written(written: Named<Written>) -> Result<Self, String> {
         let Named(written) = written;
         if written.len() > MOST_SOURCES {
@@ -412,12 +429,13 @@ impl Sources {
     }
 
     /// Whether `unit` stays on this machine: its source says, under
-    /// `stays`, the word its first part is. Such a unit is told to no
-    /// machine this one made, whatever list opens it here and whatever
-    /// fence that machine says: a made machine's own table is its
-    /// sessions' to change, and so no judge of what may leave here.
-    /// The node answers it as any unit that isn't open, so the answer
-    /// says nothing of why.
+    /// `stays`, the word its first part is. A line of such a unit is
+    /// told a machine this one made only where the node's judge of
+    /// what leaves answers for the session it names, whatever list
+    /// opens it here and whatever fence that machine says: a made
+    /// machine's own table is its sessions' to change, and so no
+    /// judge of what may leave here. A line held back is left out of
+    /// the answer, which says nothing of why.
     #[must_use]
     pub fn stays(&self, unit: &Unit) -> bool {
         let first = unit.parts().first();
@@ -425,6 +443,17 @@ impl Sources {
             .get(unit.source())
             .zip(first)
             .is_some_and(|(shaped, first)| shaped.stays.contains(&first[..]))
+    }
+
+    /// Whether `field` of `unit`'s source holds a sum, its kind
+    /// `hex`. Of a unit that stays a sum is of the thing itself, as
+    /// of the words of a line typed, and whoever holds what it was
+    /// made with can try a guess against it: so no machine this one
+    /// made is told one.
+    #[must_use]
+    pub fn sums(&self, unit: &Unit, field: &str) -> bool {
+        let shaped = self.said.get(unit.source());
+        shaped.is_some_and(|shaped| shaped.fields.get(field) == Some(&Kind::Hex))
     }
 
     /// Whether `unit` holds a name: it is, whole, a shape of a source
@@ -687,10 +716,12 @@ fn source_of(name: &str, written: Written) -> Result<Source, String> {
              one a unit's first part may be"
         ));
     }
+    let sentences = described::Sentences::written(name, &kinds, written.about, written.means)?;
     Ok(Source {
         shapes,
         fields: kinds,
         stays,
+        sentences,
     })
 }
 

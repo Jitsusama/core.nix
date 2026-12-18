@@ -158,6 +158,11 @@ pub(super) enum Asked {
         #[serde(default)]
         after: u64,
     },
+    /// What may be sensed on this machine, as the node's own socket
+    /// takes it ([`crate::wire::Request::Senseable`]), as the first
+    /// and only ask of a connection of its own, to any asker
+    /// ([`sensed::senseable`]).
+    Senseable(crate::wire::Senseable),
     /// The cells of this machine alone, as `mycelium cells` draws them,
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't

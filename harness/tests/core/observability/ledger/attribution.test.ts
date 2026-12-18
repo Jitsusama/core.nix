@@ -58,7 +58,7 @@ describe("TurnStore attribution", () => {
 		const store = await openTurnStore(":memory:");
 		await store.recordSession(session({ sessionId: "s1" }));
 		await store.recordSession(
-			session({ sessionId: "s2", repo: "world/system/longshore" }),
+			session({ sessionId: "s2", repo: "wharf/system/longshore" }),
 		);
 		await store.recordTurns([
 			turn({ digest: "d1", sessionId: "s1" }),
@@ -69,7 +69,7 @@ describe("TurnStore attribution", () => {
 		const slices = await store.costBy("repo");
 		expect(slices[0]?.key).toBe("github.com/Harbour/wharf");
 		expect(slices[0]?.cost).toBeCloseTo(2, 5);
-		expect(slices[1]?.key).toBe("world/system/longshore");
+		expect(slices[1]?.key).toBe("wharf/system/longshore");
 		await store.close();
 	});
 

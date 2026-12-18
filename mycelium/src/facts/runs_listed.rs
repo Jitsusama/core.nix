@@ -34,7 +34,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::Sources;
+use super::{Machine, Readiness, Sources};
 use crate::node::demand::names_a_machine;
 
 /// The file's name, in the folder of the queue's record a node is
@@ -86,6 +86,15 @@ impl RunsListed {
             Err(_) => Err("can't be read as a plain file"),
         };
         said.map_err(|why| unsaid(&file, why)).ok().map(Box::new)
+    }
+
+    /// The lists said by those of `machines` a link reaches: one
+    /// out of reach or stopped says what it said last, and a list
+    /// so old may name machines its placer counts on no longer.
+    pub fn reached(machines: &[Machine]) -> impl Iterator<Item = &Self> {
+        let reached = |one: &&Machine| one.state == Readiness::Ready;
+        let said = machines.iter().filter(reached);
+        said.filter_map(|one| one.runs_listed.as_deref())
     }
 
     /// Why this is no list, or none where it is one: it names more

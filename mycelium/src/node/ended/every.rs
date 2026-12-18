@@ -635,11 +635,11 @@ impl Ends {
         kept.looked && !self.short()
     }
 
-    /// Whether anything is kept of `session`: that it ended here for
-    /// good, or left. Either way a session of it was present here.
+    /// What `session` last said here, where anything is kept of it:
+    /// that it ended here for good, or left. It was present here then.
     #[must_use]
-    pub fn knows(&self, session: &str) -> bool {
-        self.lock().lines.contains_key(session)
+    pub fn last_said(&self, session: &str) -> Option<String> {
+        (self.lock().lines.get(session)).map(|line| line.at.clone())
     }
 
     /// When the carry `session` is kept as having refused was

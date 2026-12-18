@@ -44,6 +44,13 @@
 //! Looks so woken come no closer than [`WOKEN_EVERY`], and are
 //! counted among none of those that read who was given what.
 //!
+//! What a look asks of the marks under this machine's state is
+//! answered from what the table remembers of them, while it can
+//! say that none moved ([`Moved::looking`]): a whole look then
+//! asks the disk of no mark, and a mark that moved and told the
+//! table nothing is found by no look until one of its machine's
+//! moves.
+//!
 //! [`Watch::stirred`]: super::super::watch::Watch::stirred
 
 use std::collections::BTreeSet;
@@ -287,6 +294,8 @@ impl Exchange {
     ///
     /// As [`Self::look_whole`] fails.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
+        // What it asks of the marks its table may answer from memory.
+        let _looking = self.rest.moved.looking();
         let at = now();
         self.says_took(at);
         self.rest.wake.looks_from(self.rest.moved.count());

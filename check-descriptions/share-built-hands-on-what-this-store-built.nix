@@ -9,5 +9,8 @@
   since when it keeps them, which a run that bounds then leaves, passes over a part its push
   fails and hands it on at the next run, builds first for a keeper what the store lacks, and
   ends 0 with one line where the push runs past its bound, a build fails, no record is kept or
-  the store can't be asked
+  the store can't be asked; and, given derivations in place of a main, hands on once what they
+  make and all that refers to, of what the store built itself and under the same sizes, keeps
+  those as named for no main, and hands on nothing where the store lacks one of them or holds
+  no output of theirs
 ''

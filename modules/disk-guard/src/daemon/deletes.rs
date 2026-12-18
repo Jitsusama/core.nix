@@ -23,7 +23,8 @@ pub(super) struct Spacing {
     /// or another process writes Nix's database.
     pub spaced: bool,
     /// Whether the guard's rest after the last delete still ran as the
-    /// pass began.
+    /// pass began, or a healthy store's routine deletes were gathered
+    /// then and the pass is of the routine.
     pub resting: bool,
     /// Whether they're spaced only as the deletes before took too little
     /// on a nearly full disk.
@@ -53,10 +54,37 @@ pub(super) fn ends_waiting(
     why == Why::Collect && waits && taken.is_empty() && !matches!(end, End::Reached)
 }
 
+/// Whether a pass for `why` is of the routine, whose Nix deletes a
+/// healthy store gathers for an hour after the last, as
+/// [`crate::band::HEALTHY_DELETES_GATHER`] says, or wants room now and
+/// waits on the rest alone. Of the passes offered Nix's garbage today,
+/// upkeep and the garbage's own are the routine, and a reach and an
+/// account's ask want room; the rest survey a part and are offered
+/// none, and are sorted here so that one which comes to be is sorted on
+/// purpose, as a reason added later is.
+pub(super) fn gathered(why: Why) -> bool {
+    match why {
+        Why::Upkeep | Why::Garbage | Why::Producers | Why::Ended => true,
+        Why::Reach | Why::Collect | Why::Clear => false,
+    }
+}
+
+/// Whether a pass that ended `end` left garbage it was offered, the
+/// `left` of [`PassDeletes`]: a batch kept for the rest or for another
+/// process writing Nix's database, what it judged none of as it gave
+/// way, or what it never came to as its length cut it. A pass that
+/// reached its target was offered no more than it took.
+pub(super) fn left_some(end: &End, deletes: Deletes, gave_way_in: Option<Band>) -> bool {
+    deletes.again() || gave_way_in.is_some() || matches!(end, End::Unfinished)
+}
+
 impl Guard {
     /// How a pass on the watched filesystem `device`, made `band` for
     /// `why` and starting at `tick`, spaces its Nix deletes, or none for a
-    /// filesystem not watched.
+    /// filesystem not watched. A pass of the routine rests too while a
+    /// healthy store's deletes are gathered, as [`gathered`] has it,
+    /// unless the store is near Nix's own `min-free`, under which Nix
+    /// collects by itself and holds every build behind it.
     pub(super) fn deletes_on(
         &self,
         tick: &Tick,
@@ -66,8 +94,13 @@ impl Guard {
     ) -> Option<Spacing> {
         let unpaid = self.delete_rest.unpaid();
         let now = tick.wall + self.stepped.elapsed().as_secs_f64();
-        let resting = self.delete_rest.resting(now);
+        let gathers = gathered(why) && self.delete_rest.gathering(now) && !self.near_min_free();
+        let rests = self.delete_rest.resting(now);
         self.watched.get(&device).map(|watched| {
+            // Only a disk healthy now gathers. Each step's measure ends
+            // a gathering in any other band already, so this is a second
+            // guard, for a band that moved with no measure read.
+            let resting = rests || (gathers && watched.band == Band::Healthy);
             let forecast = matches!(why, Why::Reach).then_some(band);
             let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
             let spaced = spacing(unpaid);
@@ -139,6 +172,7 @@ impl Guard {
             band,
             last: deletes.last,
             listed: self.listed_size(&taken),
+            left: left_some(end, deletes, gave_way_in),
             ended,
         };
         if let Some(begun) = self.delete_rest.after(pass) {

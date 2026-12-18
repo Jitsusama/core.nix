@@ -79,6 +79,7 @@ fn moved(
         scratch: &scratch,
         machine: &machine,
         made: &made(&state, realm),
+        told: &state.join("claims"),
     };
     let moves = moves::read(&held, hour);
     let Some(said) = moves::said(&moves, asked.hours) else {

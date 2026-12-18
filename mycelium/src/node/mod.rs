@@ -231,7 +231,7 @@ mod start_behind;
 mod start_unread;
 mod starter_ends;
 mod steer_surface;
-use start_unread::start_taken;
+use start_unread::{start_taken, started_at};
 mod start_refused;
 use start_refused::{
     paced_for_an_agent, refused_as_admitted, stopped_for_an_agent, unbegun_as_admitted,
@@ -2249,15 +2249,6 @@ fn placed(by: By, connected: Option<(i32, u64)>, processes: &Processes, home: &P
     }
 }
 
-/// When the process `pid` started, in clock ticks since boot, where the
-/// machine's processes can be read; none otherwise, as on a Mac.
-fn started_at(pid: Option<i32>, processes: &Processes) -> Option<u64> {
-    match (pid, processes.kernel()) {
-        (Some(pid), Processes::Folder(procs)) => asker::started(procs, pid),
-        _ => None,
-    }
-}
-
 /// How long a machine made has to link: a provider's machine is ready in
 /// seconds, and its node in a few more.
 const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
@@ -3957,8 +3948,8 @@ async fn rested(
 /// none, as each does when its node starts, so its first dial may take the
 /// other's link over the once, as that machine's does this one's when it
 /// comes again; a claim that can't be looked at rests nothing, said where
-/// it ends a rest; and only a machine beside is rested on, never its
-/// machine or the maker this machine keeps.
+/// it ends a rest; and only a machine beside is rested on, never a
+/// machine this one made or the maker this machine keeps.
 ///
 /// The room is the one the way keeps the name of
 /// ([`Dial::machine`]) or, of a way that keeps none, as the node's
@@ -4018,8 +4009,8 @@ async fn resting_on_its_dial(
 /// one it was given and didn't make, no worker of its own by its way in,
 /// that said it declares itself a worker as this machine does, and that the
 /// record of which machine made this one, which must be read, doesn't name.
-/// So a maker's dial of its machine and an agents' machine's of the maker
-/// it keeps are never this, nor is a machine yet to say what it declares,
+/// So a maker's dial of the machine it made and an agents' machine's of the
+/// maker it keeps are never this, nor is a machine yet to say what it declares,
 /// or any where that record can't be read or this node keeps no folder it
 /// would stand in.
 ///
@@ -13841,14 +13832,14 @@ impl<S: Store> Shared<S> {
                 quests: Vec::new(),
             }),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
-            Request::MachineSenses {
+            Request::MachineSenses(crate::wire::MachineSenses {
                 machine: name,
                 source,
                 units,
                 after,
                 fences,
                 ..
-            } => self.machine_senses((&name, &source), &units, after, &fences),
+            }) => self.machine_senses((&name, &source), &units, after, &fences),
             other => elsewhere::said(&other),
         }
     }
@@ -14021,9 +14012,9 @@ impl<S: Store> Shared<S> {
     /// judged it, so an agent's process on such a connection is
     /// refused as an agent's: the cause may be the node's own
     /// failed read, which its log says, and only a new connection
-    /// is read afresh. Where
-    /// the node reads no start, as on a Mac, the number is taken at
-    /// its word. And where a listing tells a machine's processes,
+    /// is read afresh. Where the kernel tells neither a start nor,
+    /// as a Mac's does, its own number for a process, the number is
+    /// taken at its word. And where a listing tells a machine's processes,
     /// as on a Mac, no fence's mark is read, so a process an agent
     /// left behind, below no pi and claimed by no session, is
     /// answered as the person there, as its carry is. A listing
@@ -14090,7 +14081,7 @@ impl<S: Store> Shared<S> {
     /// asks couldn't be told.
     async fn held_to_its_asker(&self, pid: i32) -> Result<(), String> {
         let (began, processes) = (self.client_started, self.processes.clone());
-        if began.is_none() && worker::reads_starts(&processes) {
+        if began.is_none() && start_unread::tells_apart(&processes) {
             return Err(START_UNREAD.to_owned());
         }
         tokio::task::spawn_blocking(move || worker::still_the_asker((pid, began), &processes))
@@ -15067,7 +15058,7 @@ impl<S: Store> Shared<S> {
         asked: Option<String>,
     ) -> Result<Response, Unsteered> {
         let mut steer = Steer::new(address, said)?;
-        steer.seen(said, checked)?;
+        steer.taken(said, checked, asked.as_deref())?;
         // The person's words and acts are kept, and go with a talk, so
         // whether they were taken up and answered is its session's own
         // word; a park, which carries nothing else, is kept without one.
@@ -15138,7 +15129,7 @@ impl<S: Store> Shared<S> {
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
-                self.keep_told(&steer, &machine, unopened, person);
+                self.steer_told(&steer, &machine, unopened, (person, asked.is_some()));
             }
             return steered.map_err(Unsteered::from);
         }
@@ -15154,7 +15145,7 @@ impl<S: Store> Shared<S> {
         self.told_carry_may_go(&steer, said, &sessions).await?;
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
         let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
-        self.keep_told(&steer, &machine, None, person);
+        self.steer_told(&steer, &machine, None, (person, surface.is_some()));
         let carries_on = beside.is_some();
         if let Some(beside) = beside {
             self.carry_beside_on(beside, began);
@@ -19012,12 +19003,12 @@ impl<S: Store> Shared<S> {
     }
 
     /// The `starter` a carry's line keeps of a session leaving the
-    /// hold `held` here: the cell this node's book names as starting
-    /// it, and nothing where it names none, as of one the person
-    /// started or one two sessions claim.
+    /// hold `held` here: the cell this node's book says started it
+    /// ([`starts::Said`]), one that asked a start relayed here too,
+    /// and nothing of one the person started or two sessions claim.
     fn starter_of(&self, held: &str) -> Option<(String, serde_json::Value)> {
         let sessions = self.lock().state.sessions();
-        let starters = self.starts.starters().but_shared(claims(&sessions));
+        let starters = self.starts.said().but_shared(claims(&sessions));
         let starter = starters.of(&self.machine, held)?;
         Some(("starter".to_owned(), starter.into()))
     }
@@ -21761,7 +21752,7 @@ impl<S: Store> Shared<S> {
             }
             let kinds = run_beside::told(bounds, &asked);
             let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
-            let shell = shell_for(asked.asked_by, &home);
+            let shell = run_launcher::shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = (asked.command, input.is_some());
             let words = run::fed::words(launcher, &self.realm, self.kit(), words, shell);
@@ -22684,27 +22675,22 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             take_turn(&shared, &session, true, lines, writing).await;
             return;
         }
-        if let Ok(Request::SensedWithin {
-            cell,
-            after,
-            within,
-        }) = request
-        {
+        if let Ok(Request::SensedWithin(asked)) = request {
             // A cell that waits says nothing more; anything it does
             // send, or its hanging up, ends its wait.
             tokio::select! {
-                sensed = shared.sensed_within(cell, after, within) => {
+                sensed = shared.sensed_within(asked.cell, asked.after, asked.within) => {
                     let _ = write(&mut writing, &sensed).await;
                 }
                 _ = lines.next_line() => {}
             }
             return;
         }
-        if let Ok(asked @ Request::MachineSenses { .. }) = request {
+        if let Ok(Request::MachineSenses(asked)) = request {
             return hold_machine_senses(&shared, asked, lines, writing).await;
         }
-        if let Ok(Request::DialTurn { machine, within }) = request {
-            return tell_dial_turn(&shared, (&machine, within), lines, writing).await;
+        if let Ok(Request::DialTurn(of)) = request {
+            return tell_dial_turn(&shared, (&of.machine, of.within), lines, writing).await;
         }
         let carry = (request.as_ref().ok()).and_then(link::carried::Carries::asked);
         if let Some((machine, said)) = carry {
@@ -22723,8 +22709,8 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         if let Ok(Request::Lend(lend)) = request {
             return hand_on_lend(&shared, lend, lines, writing).await;
         }
-        if let Ok(Request::LendBeside { from, lend }) = request {
-            lend_beside(&shared, (from, lend), lines, writing).await;
+        if let Ok(Request::LendBeside(of)) = request {
+            lend_beside(&shared, (of.from, of.lend), lines, writing).await;
             return;
         }
         if let Ok(Request::Watch(asks)) = request {
@@ -22797,7 +22783,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Regrow(asked)) => shared.regrow_asked(asked).await.into(),
-        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_))) => {
+        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_) | Request::BulkLanded(_))) => {
             shared.bulk_asked(of).await.into()
         }
         Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),
@@ -22815,11 +22801,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell).await.into()
         }
-        Ok(Request::EndOrphan {
-            held,
-            from,
-            orphaned,
-        }) => shared.end_orphan(&held, &from, &orphaned).into(),
+        Ok(Request::EndOrphan(of)) => shared.end_orphan(&of.held, &of.from, &of.orphaned).into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
         Ok(of @ (Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_))) => {
             shared.of_a_surface(of).await.into()
@@ -22828,11 +22810,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
-        Ok(Request::Spawned {
-            pid,
-            started,
-            session,
-        }) => shared.spawned((pid, started), session).await.into(),
+        Ok(Request::Spawned(of)) => shared
+            .spawned((of.pid, of.started), of.session)
+            .await
+            .into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(of) if ended::asked_there::is_one(&of) => shared.sessions_there(of).await.into(),
@@ -22843,8 +22824,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of) if marks::is_one(&of) => shared.of_a_mark(of).await.into(),
         Ok(take @ Request::Take { .. }) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
-        Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
-        Ok(Request::Sensed { cell, after }) => shared.sensed(cell, after).await.into(),
+        Ok(of) if sensed::senseable::is_one(&of) => shared.of_a_sense(of).await.into(),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.
         Ok(Request::Send(said)) if said.draft.from.contains('@') => Answer::Err(
@@ -23233,19 +23213,6 @@ fn asked_by(recast: bool, judged: By, run: &Run) -> Option<By> {
         run.asked_by
     } else {
         None
-    }
-}
-
-/// The shell a run here goes through: for the person's run sent here as
-/// an agent's ([`asked_by`]), one that reads no profile of `home`, the
-/// node's own, nor of the `HOME` its launcher gives it, which the agent
-/// may have written, and finds no tool in either; the login shell for
-/// every other.
-fn shell_for(asked_by: Option<By>, home: &Path) -> run::Shell<'_> {
-    if asked_by == Some(By::Person) {
-        run::Shell::Plain { home }
-    } else {
-        run::Shell::Login
     }
 }
 
@@ -24048,21 +24015,18 @@ async fn tell_dial_turn<S: Store>(
 /// or its hanging up, ends the hold.
 async fn hold_machine_senses<S: Store>(
     shared: &Shared<S>,
-    asked: Request,
+    asked: crate::wire::MachineSenses,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
-    let Request::MachineSenses {
+    let crate::wire::MachineSenses {
         machine: name,
         source,
         units,
         after,
         fences,
         ..
-    } = asked
-    else {
-        return;
-    };
+    } = asked;
     tokio::select! {
         told = shared.machine_senses_held((&name, &source), &units, after, &fences) => {
             let _ = write(&mut writing, &told).await;
@@ -30082,8 +30046,8 @@ esac
         };
 
         let refused = ask(socket.clone(), end("tern")).await;
-        let not_terns = "skiff ends e0d4 for its starter only where it took it as a start \
-                         relayed from tern, and its book says no such start landed as it";
+        let not_terns = "skiff ends e0d4 for its starter only where it took it as a start relayed \
+            from tern or as an arrival that starter began, and its book says neither landed as it";
         assert_eq!(
             refused,
             Err(not_terns.to_owned()),
@@ -30143,8 +30107,8 @@ esac
         };
         let not_its = |held: &str, from: &str| -> Reply {
             Err(format!(
-                "skiff ends {held} for its starter only where it took it as a start \
-                 relayed from {from}, and its book says no such start landed as it"
+                "skiff ends {held} for its starter only where it took it as a start relayed from \
+                 {from} or as an arrival that starter began, and its book says neither landed as it"
             ))
         };
 
@@ -50747,11 +50711,11 @@ esac
         asks_below_spawner(&socket, P7102, P7101);
         let forged = ask(
             socket.clone(),
-            Request::Spawned {
+            Request::Spawned(crate::wire::Spawned {
                 pid: P7102,
                 started: started_at(P7101) + 1,
                 session: "s-two".to_owned(),
-            },
+            }),
         )
         .await;
         assert!(
@@ -50760,11 +50724,11 @@ esac
         );
         let overlong = ask(
             socket.clone(),
-            Request::Spawned {
+            Request::Spawned(crate::wire::Spawned {
                 pid: P7102,
                 started: started_at(P7101) + 1,
                 session: "s".repeat(257),
-            },
+            }),
         )
         .await;
         assert!(
@@ -52045,18 +52009,9 @@ esac
         let Ok(Response::Placement(placement)) = answer else {
             panic!("a placement: {answer:?}");
         };
-        let days: Vec<PathBuf> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .map(|entry| entry.expect("an entry").path())
-            .collect();
-        let [day] = days.as_slice() else {
-            panic!("one day's file: {days:?}");
-        };
-        let records: Vec<placements::Record> = fs::read_to_string(day)
-            .expect("the day's file")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a record"))
-            .collect();
+        let days = placements::days_since(&kept, jiff::civil::Date::MIN).expect("the log's days");
+        assert_eq!(days.len(), 1, "one day's file: {days:?}");
+        let (records, _) = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         let [record] = records.as_slice() else {
             panic!("one placement kept: {records:?}");
         };
@@ -52184,15 +52139,8 @@ esac
                 .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
             "and each start placed nowhere is refused for the machine it names: {answers:?}"
         );
-        let mut records: Vec<placements::Record> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .flat_map(|entry| {
-                let day = fs::read_to_string(entry.expect("an entry").path()).expect("a day");
-                day.lines()
-                    .map(|line| serde_json::from_str(line).expect("a record"))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
+        let (mut records, _) =
+            placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         // A day's file each, so asks crossing midnight are put back in order.
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
@@ -54761,18 +54709,9 @@ exec sleep 30 >/dev/null 2>&1
                 && why.ends_with(&format!("osprey lacks 7 cores free{NO_FLAG}")),
             "a refusal recast opens with the words all the same: {why}"
         );
-        let days: Vec<PathBuf> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .map(|entry| entry.expect("an entry").path())
-            .collect();
-        let [day] = days.as_slice() else {
-            panic!("one day's file: {days:?}");
-        };
-        let records: Vec<placements::Record> = fs::read_to_string(day)
-            .expect("the day's file")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a record"))
-            .collect();
+        let days = placements::days_since(&kept, jiff::civil::Date::MIN).expect("the log's days");
+        assert_eq!(days.len(), 1, "one day's file: {days:?}");
+        let (records, _) = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         let [record] = records.as_slice() else {
             panic!("the run's placement kept, once: {records:?}");
         };
@@ -55432,14 +55371,14 @@ exec sleep 30 >/dev/null 2>&1
         let home = Path::new("/home/tern");
         assert!(
             matches!(
-                shell_for(Some(By::Person), home),
+                run_launcher::shell_for(Some(By::Person), home),
                 run::Shell::Plain { home: plain } if plain == home
             ),
             "the person's run sent as an agent's goes through the plain shell, in its home"
         );
         for asked in [None, Some(By::Agent(Kind::Fence))] {
             assert!(
-                matches!(shell_for(asked, home), run::Shell::Login),
+                matches!(run_launcher::shell_for(asked, home), run::Shell::Login),
                 "a run asked by {asked:?} goes through the login shell"
             );
         }
@@ -64044,19 +63983,12 @@ esac
 
     /// How many placements the log kept in `kept` placed on `name`.
     fn logged_on(kept: &Path, name: &str) -> usize {
-        let mut placed = 0;
-        for day in fs::read_dir(kept).expect("the log's folder") {
-            let day = day.expect("an entry").path();
-            for line in fs::read_to_string(day).expect("the day's file").lines() {
-                let record: placements::Record = serde_json::from_str(line).expect("a record");
-                if matches!(&record.decision.placement,
-                    Placement::Placed { machine, .. } if machine == name)
-                {
-                    placed += 1;
-                }
-            }
-        }
-        placed
+        let (records, _) = placements::read(kept, jiff::civil::Date::MIN).expect("the log reads");
+        let on = |record: &&placements::Record| {
+            matches!(&record.decision.placement,
+                Placement::Placed { machine, .. } if machine == name)
+        };
+        records.iter().filter(on).count()
     }
 
     #[test]

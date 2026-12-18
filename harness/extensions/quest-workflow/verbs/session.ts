@@ -22,6 +22,14 @@ import {
 	unsayBegun,
 } from "../../../lib/internal/fence/fence-begun.ts";
 import {
+	afterNone,
+	listedAs,
+	listedAsBefore,
+	loweredDetails,
+	loweringRefused,
+	type TookUp,
+} from "../../../lib/internal/fence/fence-begun-again.ts";
+import {
 	type DeclaredFence,
 	declarationSaid,
 	declarationSettled,
@@ -66,7 +74,8 @@ import { strictStartsIn } from "../../../lib/internal/sandbox/unfenced-folder.ts
 import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import { settledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
-import { runsAsAsked } from "../../../lib/mesh/node.ts";
+import { lowerFenceAt } from "../../../lib/mesh/fence-lowering.ts";
+import { nodeSocket, runsAsAsked } from "../../../lib/mesh/node.ts";
 import { realmHandedOn } from "../../../lib/mesh/presence-realm.ts";
 import { startFromARoom, withRoomsRoad } from "../../../lib/mesh/rooms-road.ts";
 import {
@@ -131,7 +140,12 @@ import {
 	sessionResumedBy,
 	spawnedByLauncher,
 } from "./spawn-launcher.ts";
-import { modelWords, spawnModelOf } from "./spawn-model.ts";
+import {
+	modelWords,
+	spawnKindRefused,
+	spawnModelOf,
+	spawnOnKind,
+} from "./spawn-model.ts";
 import {
 	claimRunning,
 	insideSandbox,
@@ -167,6 +181,8 @@ interface SpawnSaid {
 	defaulted?: boolean;
 	/** Its starter's why for no fence, and whether it was kept beside it. */
 	none?: { readonly why: string; readonly kept: boolean };
+	/** The session a none takes up, and what its node said of its fence. */
+	tookUp?: TookUp;
 }
 
 /**
@@ -219,11 +235,17 @@ function withBegun(result: QuestResult, said: SpawnSaid): QuestResult {
 		? "kept beside the session, where `pi-fence census` says it"
 		: "which couldn't be kept beside the session";
 	const more = said.none
-		? `Its starter's word is fence none: "${said.none.why}", ${kept}. A session of it that already runs keeps its fence until it next starts, as when it parks and is woken.`
+		? `Its starter's word is fence none: "${said.none.why}", ${kept}. ${afterNone(said.tookUp)}`
 		: said.defaulted
 			? "The fence is the default for a fresh session an agent starts on the person's own machine: where its work needs what the fence refuses there, which most work that can only live on that machine does, begin it again with fence none and a reason, which keeps its session and log: expected, no fault."
 			: undefined;
-	return more ? { ...result, message: `${result.message} ${more}` } : result;
+	return more
+		? {
+				...result,
+				message: `${result.message} ${more}`,
+				details: { ...result.details, ...loweredDetails(said.tookUp) },
+			}
+		: result;
 }
 
 /**
@@ -428,19 +450,20 @@ type Signing = (session: string) => string | undefined;
 async function spawnNaming(
 	state: QuestState,
 	ctx: ExtensionContext,
-	params: QuestToolParams,
+	called: QuestToolParams,
 	said: SpawnSaid,
 	signing?: Signing,
 ): Promise<QuestResult> {
+	// A host target is explicit and goes alone, so a clash is refused
+	// before anything else is read, and a machine naming this one dropped.
+	const target = hostTargetOf(called, isThisMachine);
+	if (!target.ok) return refuse(target.refusal);
+	const { params } = target;
 	// A suffixed verb names its layout; a bare one, the call's or none.
 	const suffix = params.action.startsWith("spawn-")
 		? params.action.slice("spawn-".length)
 		: undefined;
 	const asked = params.layout ?? suffix;
-	// A host target is explicit and goes alone, so a clash is refused
-	// before anything else is read.
-	const target = hostTargetOf(params);
-	if (!target.ok) return refuse(target.refusal);
 	// A model the new pi can't start on is refused now, since one started
 	// on it exits at once and the spawn would answer for a dead session.
 	const runsOn = spawnModelOf(params, ctx.modelRegistry, {
@@ -451,6 +474,8 @@ async function spawnNaming(
 	});
 	if (!runsOn.ok) return refuse(runsOn.refusal);
 	if (runsOn.said) said.model = runsOn.said;
+	const unkind = spawnKindRefused(params);
+	if (unkind) return refuse(unkind);
 	// A note is the spawner's order to the new session, so it says whose
 	// limit it puts on a verdict, as a pivot does (unasked-limits.ts).
 	const unasked = params.note ? unaskedLimit(params.note) : undefined;
@@ -646,12 +671,16 @@ async function spawnNaming(
 		resume && "id" in resume && !params.command?.trim() ? resume.id : undefined;
 	// None is listed before anything starts: under the session it takes
 	// up, which lifts its fence as it next starts, else under the hypha a
-	// fresh one loads.
+	// fresh one loads. What a session it takes up was listed as is read
+	// first, for its node's no to leave it so.
+	const listedBefore =
+		none && resuming && !params.dryRun ? listedAs(resuming) : undefined;
 	if (none && !params.dryRun) {
 		const begun = { fence: "none", why: none.why, by: askingCell } as const;
 		if (resuming) unlistedDefault(resuming);
 		const kept = listedBegun(resuming ?? questIdForSpawn, begun);
 		said.none = { why: none.why, kept };
+		if (resuming) said.tookUp = { session: resuming };
 	}
 	// A start that says no none takes off what an earlier one left: a
 	// fresh one its hypha's listing, which the pi it was written for may
@@ -664,10 +693,22 @@ async function spawnNaming(
 			unlistedBegun(resuming);
 	}
 	const hold = resuming ? await hostHold(resuming) : undefined;
-	if (resuming && hold)
-		return reachedInHost(resuming, hold, {
+	if (resuming && hold) {
+		const reached = reachedInHost(resuming, hold, {
 			...(params.dryRun ? { dryRun: true } : {}),
 		});
+		// A kind the spawn named chose nothing for it, which its answer says
+		// as the window road's does.
+		const { said: ofKind } = await spawnOnKind(
+			params,
+			runsOn,
+			{ fresh: false },
+			ctx.modelRegistry,
+		);
+		return reached.ok && ofKind
+			? { ...reached, message: `${reached.message} ${ofKind}` }
+			: reached;
+	}
 	// The machine it starts held on, the one named or placed. A restart
 	// landing here is settled first rather than started beside itself
 	// (restartsHere, below), and its claim is none as any reopen's is.
@@ -765,13 +806,43 @@ async function spawnNaming(
 		...(staged ? { [STAGE_VARIABLE]: staged } : {}),
 		...declaredSandbox(sandbox),
 	};
+	const spawned = resolveSpawnCommand(params.command, resume);
+	// A restart landing here is settled rather than started held, so it
+	// never sets spawnHost aside as a held start does, however its machine
+	// was chosen: a quest's own needs can place a plain spawn's resume
+	// here (council 000083, A, over 000065's C).
+	const restartAsked =
+		spawned.resumedSessionId ??
+		resumedBy(spawned.command)?.id ??
+		sessionResumedBy(spawned.command);
+	// A kind of work the spawn names chooses what a fresh pi runs on, now
+	// that where it lands is settled (spawn-model.ts).
+	const kinded = await spawnOnKind(
+		params,
+		runsOn,
+		{
+			fresh: restartAsked === undefined,
+			...(landsHere || machine === undefined ? {} : { machine }),
+			swapped: swappedAgents(realmAgents, here),
+		},
+		ctx.modelRegistry,
+	);
+	const runs = kinded.runs;
+	if (kinded.said) {
+		// A role the kind chose stands in place of the model the spawn's own
+		// words came to, so the answer names one model and not two.
+		const stood =
+			kinded.runs === runsOn || !runsOn.said
+				? said.model
+				: said.model?.replace(runsOn.said, "").trim();
+		said.model = [stood, kinded.said].filter(Boolean).join(" ");
+	}
 	// The host the call names, or for a plain spawn the one spawnHost says;
 	// asked again, not held here, when a held start falls back (council
 	// 000053, B), so the fallback goes where a spawn with no node would.
 	const askHost = (heldHere: boolean) =>
 		spawnByHost({
-			...(target.kind ? { asked: target.kind } : {}),
-			params,
+			target,
 			...(machine !== undefined && !isThisMachine(machine)
 				? { elsewhere: machine }
 				: {}),
@@ -783,25 +854,14 @@ async function spawnNaming(
 				chosenBy,
 				...(params.note !== undefined ? { note: params.note } : {}),
 				...(picked ? { resume: picked } : {}),
-				...(runsOn.model ? { model: runsOn.model } : {}),
-				...(runsOn.thinkingLevel
-					? { thinkingLevel: runsOn.thinkingLevel }
-					: {}),
+				...(runs.model ? { model: runs.model } : {}),
+				...(runs.thinkingLevel ? { thinkingLevel: runs.thinkingLevel } : {}),
 				env: sessionEnv(ctx).snapshot(),
 				...(Object.keys(carried).length > 0 ? { carried } : {}),
 				...(inside ? { inside } : {}),
 				...(params.dryRun ? { dryRun: true } : {}),
 			},
 		});
-	const spawned = resolveSpawnCommand(params.command, resume);
-	// A restart landing here is settled rather than started held, so it
-	// never sets spawnHost aside as a held start does, however its machine
-	// was chosen: a quest's own needs can place a plain spawn's resume
-	// here (council 000083, A, over 000065's C).
-	const restartAsked =
-		spawned.resumedSessionId ??
-		resumedBy(spawned.command)?.id ??
-		sessionResumedBy(spawned.command);
 	// A restart replaces the session's window rather than adding one: one
 	// a holder runs is left, one held parked is woken in its own window,
 	// and a dead one's windows are closed first. It is settled before any
@@ -817,6 +877,19 @@ async function spawnNaming(
 		const settled = await settleHere([restartAsked]);
 		const held = settledAnswer(settled, restartAsked, cwd, spawned.command);
 		if (held) return held;
+	}
+	// A session begun again with none that nothing holds has ended, and
+	// this call starts it: its node, which judges it by the strictest
+	// fence it ever saw it in, is asked to lower that fence first. Its no
+	// starts nothing and leaves the session listed as it was, since a none
+	// left listed would lift the fence at its next start all the same.
+	if (none && resuming && listedBefore) {
+		const lowering = await lowerFenceAt(nodeSocket(), resuming, none.why);
+		if (lowering.kind === "refused") {
+			listedAsBefore(resuming, listedBefore, () => stagedById(resuming, stage));
+			return refuse(loweringRefused(lowering.refusal, resuming));
+		}
+		said.tookUp = { session: resuming, lowering };
 	}
 	const byHost = await askHost(
 		heldOn !== undefined && isThisMachine(heldOn) && restartAsked === undefined,
@@ -856,7 +929,7 @@ async function spawnNaming(
 	// declares keeps its own, since its models aren't this one's.
 	const command =
 		spawnsPi && runsAsAsked(spawned.command, agents)
-			? carryingModel(agents, modelWords(runsOn))
+			? carryingModel(agents, modelWords(runs))
 			: agents;
 	// A pi that will stop at the folder-trust prompt is said so at once;
 	// one held on another machine is that machine's to judge.

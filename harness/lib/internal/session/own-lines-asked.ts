@@ -82,6 +82,12 @@ const ASKS: readonly RegExp[] = [
 		String.raw`\banything left\b${within(3)}(?:for|regarding|on|in)\W+(?:this|your)\W+${CELL}\b`,
 		"iu",
 	),
+	// «any more work … this cell's hypha»: whether it still has one,
+	// typed to a resting cell on 17 December and counted by no shape.
+	new RegExp(
+		String.raw`\b(?:any|no) more work\b${within(8)}(?:this|your)\W+${CELL}\b(?!\W+${NO_CELL}\b)`,
+		"iu",
+	),
 	// «is this the cell looking at …?», «which cell is this».
 	new RegExp(String.raw`\bis this the ${CELL}\b(?!\W+${NO_CELL}\b)`, "iu"),
 	new RegExp(
@@ -156,10 +162,18 @@ function unframed(words: string): string {
 /** How a line came that the person typed or said themselves. */
 const THEIR_OWN: ReadonlySet<unknown> = new Set(["typed", "outside"]);
 
+/** A line the person typed or said, as the record keeps it. */
+export interface TheirOwn {
+	readonly at: number;
+	readonly session: string;
+	/** The quest its session had loaded, where it had one. */
+	readonly quest?: string;
+	/** Their words, without the frame the launcher put round them. */
+	readonly words: string;
+}
+
 /** A line of the record the person typed or said, or nothing where it is none. */
-function ownOf(
-	line: string,
-): { at: number; session: string; words: string } | undefined {
+function ownOf(line: string): TheirOwn | undefined {
 	let said: unknown;
 	try {
 		said = JSON.parse(line);
@@ -180,8 +194,43 @@ function ownOf(
 	return {
 		at,
 		session,
+		...(typeof said.quest === "string" ? { quest: said.quest } : {}),
 		words: said.how === "outside" ? unframed(words) : words,
 	};
+}
+
+/**
+ * Hand `each` every line of the record in `folder` typed or said from
+ * `from` up to and including `to`, and say how many day files were
+ * read for the span and how many could not be, a folder that can't be
+ * listed as one. Never throws: a folder that is missing holds no line.
+ */
+export function eachOwn(
+	folder: string,
+	from: number,
+	to: number,
+	each: (own: TheirOwn) => void,
+): { readonly files: number; readonly passedOver: number } {
+	const found = dayFiles(folder);
+	// A file is named for the person's day, at most a day off UTC's.
+	const since = dayOf(from - DAY_MS);
+	const until = dayOf(to + DAY_MS);
+	let files = 0;
+	let passedOver = typeof found === "string" ? 1 : 0;
+	for (const { day, name } of typeof found === "string" ? [] : found) {
+		if (day < since || day > until) continue;
+		const read = linesOf(join(folder, name));
+		if (typeof read === "string") {
+			passedOver += 1;
+			continue;
+		}
+		files += 1;
+		for (const line of read) {
+			const own = ownOf(line);
+			if (own !== undefined && own.at >= from && own.at <= to) each(own);
+		}
+	}
+	return { files, passedOver };
 }
 
 /**
@@ -200,31 +249,14 @@ export function countAsked(
 	if (!(Number.isFinite(from) && Number.isFinite(to))) {
 		return { asked: 0, askedOf: 0, said: 0, files: 0, passedOver: 0 };
 	}
-	const found = dayFiles(folder);
-	// A file is named for the person's day, at most a day off UTC's.
-	const since = dayOf(from - DAY_MS);
-	const until = dayOf(to + DAY_MS);
 	const asked = new Set<string>();
 	let lines = 0;
 	let said = 0;
-	let files = 0;
-	let passedOver = typeof found === "string" ? 1 : 0;
-	for (const { day, name } of typeof found === "string" ? [] : found) {
-		if (day < since || day > until) continue;
-		const read = linesOf(join(folder, name));
-		if (typeof read === "string") {
-			passedOver += 1;
-			continue;
-		}
-		files += 1;
-		for (const line of read) {
-			const own = ownOf(line);
-			if (own === undefined || own.at < from || own.at > to) continue;
-			said += 1;
-			if (!asksWhatFor(own.words)) continue;
-			lines += 1;
-			asked.add(own.session);
-		}
-	}
+	const { files, passedOver } = eachOwn(folder, from, to, (own) => {
+		said += 1;
+		if (!asksWhatFor(own.words)) return;
+		lines += 1;
+		asked.add(own.session);
+	});
 	return { asked: lines, askedOf: asked.size, said, files, passedOver };
 }

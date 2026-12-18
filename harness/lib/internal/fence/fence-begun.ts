@@ -22,6 +22,12 @@
  * refuses a command, who started it and how it is begun again
  * (`wayBack`). The census says each none beside its session
  * (fence-census.ts).
+ *
+ * The listing frees a session's commands and nothing more: its node
+ * judges it by the strictest fence it ever saw it in. A spawn that
+ * begins an ended session again asks the node to lower that fence
+ * before it starts it (lib/mesh/fence-lowering.ts), and puts the
+ * listing back as it was where the node says no.
  */
 
 import {
@@ -197,19 +203,27 @@ export function settleBegun(
  * a starter whose work needs one of them says none. The package names
  * no place's hosts, so the work's own services are said by their role.
  * Every session sends it on every turn, in two tools' words: keep it
- * to the list.
+ * to the list. The last is the node's refusal and not the fence's: a
+ * machine's table of senses may open a change or a Slack channel to
+ * unfenced cells alone.
  */
 export const FENCED_AT_HOME =
-	"The agent fence on the person's own machine refuses: user manager units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), the node's verbs by sockets kept out, desktop and browser, home devices' sockets, secret asks.";
+	"The agent fence on the person's own machine refuses: user units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), node verbs by kept-out sockets, desktop, browser, home devices, secret asks, senses on changes and Slack.";
 
 /**
  * What a refusal ends on in a session begun fenced by default: who
- * started it, and how that cell begins it again with none.
+ * started it, and how that cell begins it again with none. It says
+ * what that brings back only sometimes too: the node keeps the
+ * strictest fence it ever saw a session in and judges a sense by it,
+ * and lowers it only when asked for a session that has ended, which a
+ * node older than the ask never does. So the words promise the
+ * commands, say what brings the rest back, and name a fresh session
+ * with none as the way where it didn't.
  */
 export function wayBack(begun: Begun | undefined): string | undefined {
 	if (begun?.fence !== "default") return undefined;
 	const starter = begun.by
 		? `its starter, ${begun.by}, by address (mesh_send, intent question)`
 		: "the cell that started it, by address (mesh_send, intent question)";
-	return `pi: this session was begun in the agent fence by default, as each fresh session an agent starts on the person's own machine is. Where its work can't be done inside the fence, ask ${starter} to begin it again with none: \`hypha inoculate\` with this hypha's id, fence none and the reason. That keeps this session and its log, and it runs with no fence from its next start.`;
+	return `pi: this session was begun in the agent fence by default, as each fresh session an agent starts on the person's own machine is. Where its work can't be done inside the fence, ask ${starter} to begin it again with none: \`hypha inoculate\` with this hypha's id, fence none and the reason. That keeps this session and its log, and its commands run with no fence from its next start. What this machine's node refuses a session it has once seen fenced, as senses on a change or a Slack channel, comes back only where the node lowers the fence it kept: it is asked to where the session has ended before it is begun again, and the starter's answer says whether it did. Where it didn't, ask for a fresh session with none in its place.`;
 }

@@ -1,0 +1,7 @@
+{
+	"name": "CLOSES_WITHIN_MS",
+	"where": "lib/internal/reload/begins-asked.ts",
+	"number": 500,
+	"unit": "ms",
+	"why": "How long a program that ended by itself is given for what it printed to close, once its time to answer is up. Where nothing else holds its output open that is one turn of the loop, so half a second is ample on a loaded machine; where something it started holds it open, no wait would end, and the answer it gave is let go as one that came too late."
+}

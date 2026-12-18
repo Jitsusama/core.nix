@@ -165,6 +165,7 @@ describe("pi-carry", () => {
 			]),
 		});
 
+		const asked = performance.now();
 		const arrived = await piCarry(
 			{ ...to.env, MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock" },
 			"arrive",
@@ -174,6 +175,7 @@ describe("pi-carry", () => {
 			"--session",
 			SESSION,
 		);
+		const took = performance.now() - asked;
 
 		const tree = join(to.home, "src", "app");
 		expect(arrived).toEqual({
@@ -197,13 +199,30 @@ describe("pi-carry", () => {
 			timed: {
 				arrive: {
 					ms: expect.any(Number),
-					steps: ["wait", "tree", "notes", "place"].map((step) => ({
+					steps: ["loaded", "wait", "tree", "notes", "place"].map((step) => ({
 						step,
 						ms: expect.any(Number),
 					})),
 				},
 			},
 		});
+		const { ms, steps } = JSON.parse(
+			readFileSync(
+				join(handover, "..", "outbox", `${SESSION}.arrival.json`),
+				"utf8",
+			),
+		).timed.arrive as { ms: number; steps: { step: string; ms: number }[] };
+		expect(
+			steps[0]?.ms,
+			"its program took some time to load, and no longer than it ran",
+		).toBeGreaterThan(0);
+		expect(ms, "the whole is no longer than its process ran").toBeLessThan(
+			took,
+		);
+		expect(
+			steps.reduce((sum, step) => sum + step.ms, 0),
+			"the whole counts every step, the load among them, each rounded",
+		).toBeLessThanOrEqual(ms + steps.length);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(from.head);
 		expect(await git(tree, "status", "--porcelain")).toBe("M README.md");
 		expect(
@@ -297,6 +316,16 @@ describe("pi-carry", () => {
 							}),
 				},
 				{ kind: "settled", session: SESSION, let: 0 },
+				// This machine's record of how the session left, said last: no
+				// machine has said home that it landed, so it is not whole.
+				{
+					kind: "record",
+					session: SESSION,
+					whole: false,
+					lacks: expect.arrayContaining([
+						"No word of its landing has reached this machine.",
+					]),
+				},
 			],
 		});
 		expect(
@@ -687,6 +716,12 @@ describe("pi-carry", () => {
 			expect(lines).toMatchObject([
 				{ act: "arrive", subject: SESSION, failed: "wait" },
 			]);
+			// The log is the one place a machine that is no room says how
+			// long the program took to load, first and counted in the whole.
+			const [{ ms, steps }] = lines;
+			expect(steps[0]).toEqual({ step: "loaded", ms: expect.any(Number) });
+			expect(steps[0].ms).toBeGreaterThan(0);
+			expect(ms).toBeGreaterThanOrEqual(steps[0].ms);
 			expect(said).toContain("Stopped while waiting for");
 		} finally {
 			arriving.kill("SIGKILL");

@@ -176,6 +176,14 @@ link onto a folder of versions. Once the link moves, a steer's run ends
 with the host reloading the conversation, and its new runtime says the
 move was its own and that it runs the new version.
 
+role-open.process.test.ts opens a conversation for a kind of work by
+each road a start hands one on where sessions live in a shared host:
+on a role, `role/find`, as a spawn names it, and on no model with a
+seed that says the kind, as a node lays it for a sprout. The seal's
+roles table names the scripted provider's second model for that role
+and its settings default to the first, and every answer comes from
+the second, with the log keeping what the role was moved onto.
+
 reload-frees.test.ts reloads a hosted conversation onto new versions
 of such an install and reads the sealed host through its inspector:
 a snapshot of its heap names no script of a replaced version held but

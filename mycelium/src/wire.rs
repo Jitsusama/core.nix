@@ -9,12 +9,10 @@
 //! here, with what it may read back said once in the files beside it, so
 //! the node, its clients and PROTOCOL.md hold to one shape.
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::declared::Kind;
 use crate::flow::Crossing;
 use crate::group::Pattern;
 use crate::placement::Work;
@@ -26,7 +24,7 @@ pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod answer;
-pub use answer::Answer;
+pub use answer::{Answer, Reply};
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bearing;
@@ -34,7 +32,7 @@ pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
 mod bulk;
-pub use bulk::{BulkAsked, BulkFared, BulkPart};
+pub use bulk::{BulkAsked, BulkFared, BulkLanded, BulkPart};
 mod by;
 pub use by::By;
 mod business;
@@ -50,9 +48,11 @@ pub use carry_asked::{ByAProgram, CarryAsked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
 mod dial_turn;
-pub use dial_turn::DialTurn;
+pub use dial_turn::{DialTurn, DialTurnFor};
 mod draft;
 pub use draft::Draft;
+mod end_orphan;
+pub use end_orphan::EndOrphan;
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
@@ -74,6 +74,10 @@ mod kept_hold;
 pub use kept_hold::KeptHold;
 mod laid;
 pub use laid::{Laid, LaidAs, LaidStands, OfLaid};
+mod lend_beside;
+pub use lend_beside::LendBeside;
+mod machine_senses;
+pub use machine_senses::MachineSenses;
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
 mod maker;
@@ -109,8 +113,16 @@ mod run;
 pub use run::{Cores, Run};
 mod saying;
 pub use saying::Saying;
+mod secret;
+pub use secret::Secret;
+mod senseable;
+pub use senseable::Senseable;
+mod sensed_within;
+pub use sensed_within::SensedWithin;
 pub mod sessions_on;
 pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
+mod spawned;
+pub use spawned::Spawned;
 mod sprout;
 pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout};
 mod stands;
@@ -364,6 +376,8 @@ pub enum Request {
     BulkSend(BulkAsked),
     /// How each part of such a send fared ([`Response::BulkFared`]).
     BulkFared(BulkAsked),
+    /// Every part of a session's scratch landed here ([`BulkLanded`]).
+    BulkLanded(BulkLanded),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -380,21 +394,8 @@ pub enum Request {
     /// with no reply first, until it ends. A client that hangs up lets it
     /// go.
     Lend(crate::lend::Lend),
-    /// Lend a model call to `from`, a machine beside this one, from what
-    /// this machine was handed to lend itself, as the end of a link
-    /// `from` dialled asks for it: answered as a `Lend` is, a
-    /// [`crate::lend::Lent`] a line with no reply first, until it ends.
-    /// Only a link's end is to say it, and a node takes it only from an
-    /// asker that speaks for a link; any other is refused in its first
-    /// line. A node built before it answers one line that is no `Lent`,
-    /// which the end tells the other machine as a refusal.
-    LendBeside {
-        /// The machine the link's key or line proved the other end to
-        /// be, which borrows it.
-        from: String,
-        /// What it asks.
-        lend: crate::lend::Lend,
-    },
+    /// A lend to a machine beside, asked by a link's end ([`LendBeside`]).
+    LendBeside(LendBeside),
     /// Lend from now on as `hands` says, as the link reaching `from`, the
     /// machine this one lends from, carried it: answered
     /// [`Response::Handed`], or refused where `from` is any other machine.
@@ -423,10 +424,10 @@ pub enum Request {
     },
     /// End the session held here as `held` for good, as the node of the
     /// linked machine `from` asks for `cell`, whose start it is by that
-    /// node's book: only where this node's own book let that start go
-    /// ahead as an agent's relayed from `from`, and landed here. Only
-    /// this node's own process, or one judged the person's, as a link's
-    /// end is, asks it.
+    /// node's book: only where this node's own book took it as relayed
+    /// from `from`, or as an arrival that left started by `cell`, heard
+    /// on `from`. Only this node's own process, or one judged the
+    /// person's, as a link's end is, asks it.
     EndStart {
         /// Its held id, as `holds` lists it.
         held: String,
@@ -435,22 +436,8 @@ pub enum Request {
         /// The cell whose start it is, as that node proved it asks.
         cell: String,
     },
-    /// What a client from before this asks to end the session held here
-    /// as `held` for the cell that led its starter, once that starter
-    /// has ended. A node ends nothing for it and refuses in words. A
-    /// variant of its own that is still read, since read as
-    /// [`Request::EndStart`] with a field dropped it would end the hold
-    /// as the starter's own end.
-    EndOrphan {
-        /// Its held id, as `holds` lists it.
-        held: String,
-        /// The machine whose node asks it.
-        from: String,
-        /// The ended starter, the cell that led it and asks in its
-        /// place, the hypha the work returns to and what that cell
-        /// says of its tree.
-        orphaned: crate::hold::end::Orphaned,
-    },
+    /// An end asked for an ended starter's cell, refused ([`EndOrphan`]).
+    EndOrphan(EndOrphan),
     /// The latest messages to the groups `groups` hears, oldest first.
     Messages {
         /// Which groups.
@@ -487,35 +474,8 @@ pub enum Request {
         /// The machine asked.
         machine: String,
     },
-    /// A turn to dial `machine`, asked by what dials it otherwise than
-    /// as the node's own link: a window's join, after its connection
-    /// dropped and before it dials again. The node answers how long
-    /// from now the dial starts ([`DialTurn::In`]), counted against
-    /// its one budget of dials (RETRIES.md); or
-    /// [`DialTurn::NotYet`], where it keeps a way to the machine and
-    /// its own link there is down, or where the machine's count of
-    /// dials not known to have reached their login is spent: seven
-    /// in fifteen seconds, five of them at the most turns asked so.
-    /// With `within` over nothing the ask is held while either
-    /// stands, for that many seconds at the most and no more than a
-    /// minute: answered as the link stands and the count clears, its
-    /// turn after the link's, so the asker waits on the node's word
-    /// and not on a tick. An asker that hangs up leaves the wait. It
-    /// changes nothing but the budget's count and that the machine
-    /// is one a window watches, whose link goes ahead of others as
-    /// the network returns; a machine the node keeps no way to is
-    /// watched nowhere, and counted with every other such as one.
-    /// The session's own turn to resume is [`Self::Turn`], which
-    /// this is no kin of.
-    DialTurn {
-        /// The machine to dial.
-        machine: String,
-        /// How long to hold the ask while the node's link to the
-        /// machine is down, in seconds; left out or nothing for an
-        /// answer at once.
-        #[serde(default)]
-        within: u32,
-    },
+    /// A turn to dial a machine, asked by what dials it ([`DialTurnFor`]).
+    DialTurn(DialTurnFor),
     /// Lay the mark that keeps `machine` on the build it runs,
     /// whatever the machines beside it pass on, or `lift` it, and say what
     /// stands there after ([`crate::take::passed::STAYS`]). A machine takes
@@ -563,9 +523,9 @@ pub enum Request {
     /// Whether the arrival of a carried session that another
     /// machine's carry asked of this one began no session here
     /// ([`Unbegun`]), answered [`Response::Noted`] where none did:
-    /// no hold here names the session, none of it waits to start,
-    /// and none was ever present here. Anything else is refused
-    /// saying which, and is no yes. A node answers it only to the
+    /// no hold here names the session, none of it waits to start, and
+    /// none was present here since its start was asked. Anything else
+    /// is refused saying which, and is no yes. It is answered only to the
     /// end of its link with the machine that asks, which says that
     /// machine as `from`; a client that says no `from` is refused:
     /// a session has no say in where another runs.
@@ -726,21 +686,8 @@ pub enum Request {
     /// join's stands in it, and counts the joins of one hosted here.
     /// Taken only from the person's own login, and said nothing more.
     Joined(Joined),
-    /// A pi host's word that its child `pid`, started `started` clock
-    /// ticks after boot as the host read it before handing it any command,
-    /// is the pi-spawner it started for `session`, so a command asking
-    /// below it asks for that session alone. Taken only from the host
-    /// itself, as the kernel names the process at the other end, and only
-    /// for a session it proves; see PROTOCOL.md's A Hosted Session's
-    /// Spawner.
-    Spawned {
-        /// The spawner's process.
-        pid: i32,
-        /// When it started, in clock ticks since boot.
-        started: u64,
-        /// The session it serves.
-        session: String,
-    },
+    /// A pi host's word of the spawner it started ([`Spawned`]).
+    Spawned(Spawned),
     /// A tender's word that it tends a session a pi host here holds,
     /// from the hold it runs in, kept while the connection stays open
     /// ([`Tends`]); see PROTOCOL.md's A Session's Tender.
@@ -806,6 +753,9 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
+    /// What may be sensed on this machine by whoever asks
+    /// ([`Senseable`]), answered [`Response::Senseable`].
+    Senseable(Senseable),
     /// A recall for a linked machine, as [`RecallFor`]'s note says it.
     Recall(RecallFor),
     /// Say the entries of the log a session writes, as the reader
@@ -837,75 +787,11 @@ pub enum Request {
     /// of that session's hold. A variant of its own: a node too old
     /// to know it refuses it whole, never as [`Request::EntriesFor`].
     EntriesAs(EntriesAs),
-    /// What the machine `machine`, one this node made or holds as a
-    /// worker, wants told of `source`: the units its own cells sense
-    /// there, said whole in place of all it said of that source
-    /// before, answered [`Response::MachineSensed`] with what moved of
-    /// them after the count `after`, at once or once something does.
-    /// Only the end of the link to that machine is to ask it, naming
-    /// `machine` as its way in pinned it: the request proves nothing
-    /// of who asks, so a node is to take it only from a process it
-    /// reads as a link's end. `ask` and `opened` tell a later ask of
-    /// one machine and source from an earlier one, whichever reaches
-    /// the node first: the later came over the link that opened later,
-    /// or over one link bears the greater number. That holds of the
-    /// asks a node holds at once and no further, so a node is to
-    /// keep neither word past the ask that said it: a clock set back
-    /// makes a later link read as the earlier, and two links that
-    /// opened within a millisecond, as an end built before the
-    /// words, say nothing that tells their asks apart. It is written
-    /// in its older words, which every node reads, and read in either.
+    /// What a machine wants told of its cells' senses ([`MachineSenses`]).
     #[serde(rename = "RoomSenses", alias = "MachineSenses")]
-    MachineSenses {
-        /// The machine, as its link's way in names it.
-        #[serde(rename = "room", alias = "machine")]
-        machine: String,
-        /// The source, as a unit opens with it.
-        source: String,
-        /// The units its cells sense of that source.
-        units: Vec<String>,
-        /// The count the machine has read up to, or none for all.
-        #[serde(default)]
-        after: u64,
-        /// The number the machine's end gave the ask, which an end that
-        /// asks is to count upward over one link; nought from an end
-        /// built before the word.
-        #[serde(default)]
-        ask: u64,
-        /// When the link the ask came over opened, in milliseconds of
-        /// the wall clock of the machine whose node is asked: a
-        /// link's numbers start over as it opens again, so this
-        /// tells one link's asks from the next's, unless that clock
-        /// was set back between the two or both opened within a
-        /// millisecond. It is the asked node's own machine's clock,
-        /// so one ahead of that clock is no link's. Nought from an
-        /// end built before the word.
-        #[serde(default)]
-        opened: i64,
-        /// The fence the cell that senses each unit runs in on the
-        /// machine, by the unit as `units` says it: handed on only by the
-        /// end of a link this node dialled by its own program to a machine
-        /// a make of its booked under that very name. A unit none is said
-        /// of, and every unit of an ask from any other end or one built
-        /// before the word, is judged at the strictest.
-        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-        fences: BTreeMap<String, Kind>,
-    },
-    /// As `Sensed`, held open: answered once a record of the cell's
-    /// own has moved after `after`, or with none once `within` seconds
-    /// pass; an asker that hangs up leaves the wait. An ask of its own
-    /// rather than a word more on `Sensed`, which a node that can't
-    /// wait would pass over and answer at once, as though it had
-    /// waited and nothing moved.
-    SensedWithin {
-        /// The cell's address.
-        cell: String,
-        /// The count the asker has read up to, or none for all.
-        #[serde(default)]
-        after: u64,
-        /// How long to wait for a record to move, in seconds.
-        within: u32,
-    },
+    MachineSenses(MachineSenses),
+    /// A cell's wait for a record of its own to move ([`SensedWithin`]).
+    SensedWithin(SensedWithin),
     /// The whole state, then each change, for as long as the client stays.
     Watch(Watch),
     /// What the node reads of itself, cells and machines, sensed by a
@@ -919,98 +805,6 @@ pub enum Request {
         after: u64,
     },
 }
-
-/// A secret's value on its way to the one command the person
-/// approved for it ([`Request::Secret`]): the session that asked,
-/// its want, the command and the variable the value goes in as the
-/// machine that showed them to the person says them, how long the
-/// command may run, and the value. Nothing of it is the asking
-/// session's to say here: what runs is what the person saw.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Secret {
-    /// The session that asked for it.
-    pub session: String,
-    /// Its want's id, as its harness named it.
-    pub want: String,
-    /// The variable of the command's environment the value goes in.
-    pub given: String,
-    /// The command and its arguments.
-    pub argv: Vec<String>,
-    /// The most minutes the command may run.
-    pub minutes: u32,
-    /// The value.
-    pub value: crate::hidden::Hidden,
-    /// The machine that sends it, as the end of its link with this
-    /// one says; absent where a client asks, which is refused.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-}
-
-impl Secret {
-    /// The longest session one may name, in bytes; an id is 36.
-    pub const SESSION_MOST: usize = 128;
-
-    /// The longest want one may name, in bytes; a want's id is its
-    /// kind and a time, some forty.
-    pub const WANT_MOST: usize = 128;
-
-    /// The longest name of a variable, in bytes.
-    pub const GIVEN_MOST: usize = 128;
-
-    /// The most bytes of a command, its words joined by spaces, as
-    /// a run's are measured.
-    pub const ARGV_MOST: usize = 8192;
-
-    /// The most minutes a command may be given: the hour a secret
-    /// ask is waited on at the most.
-    pub const MINUTES_MOST: u32 = 60;
-
-    /// The most bytes of a value: as much as an ask or its answer
-    /// may hold.
-    pub const VALUE_MOST: usize = 64 * 1024;
-
-    /// What of this is past a bound or can't be what it says, in
-    /// fixed words that say nothing of the value, or nothing where
-    /// it is within them all: a session and a want that are named
-    /// and no longer than their bounds; a variable's name of
-    /// letters, digits and `_` that opens with no digit; a command
-    /// of at least one word, the first not empty, no longer than
-    /// its bound; minutes from one to the most; and a value of at
-    /// least one byte and no more than its bound that holds no NUL,
-    /// which no variable can. What it gives: what a link's end and
-    /// a node keep and run of one is bounded and well formed,
-    /// whoever sends it, and nothing is ever cut to fit.
-    #[must_use]
-    pub fn amiss(&self) -> Option<&'static str> {
-        let named = |word: &str, most: usize| !word.is_empty() && word.len() <= most;
-        let variable = |name: &str| {
-            let mut letters = name.bytes();
-            letters
-                .next()
-                .is_some_and(|first| first == b'_' || first.is_ascii_alphabetic())
-                && letters.all(|letter| letter == b'_' || letter.is_ascii_alphanumeric())
-        };
-        let command = self.argv.iter().map(String::len).sum::<usize>() + self.argv.len();
-        if !named(&self.session, Self::SESSION_MOST) || !named(&self.want, Self::WANT_MOST) {
-            Some("it names no session or want, or one past 128 bytes")
-        } else if !named(&self.given, Self::GIVEN_MOST) || !variable(&self.given) {
-            Some("the variable it names is none a command's environment takes")
-        } else if self.argv.first().is_none_or(String::is_empty) || command > Self::ARGV_MOST {
-            Some("it names no command, or one past 8192 bytes")
-        } else if self.minutes == 0 || self.minutes > Self::MINUTES_MOST {
-            Some("its minutes are none from 1 to 60")
-        } else if self.value.is_empty() || self.value.len() > Self::VALUE_MOST {
-            Some("its value is empty or past 64 KiB")
-        } else if self.value.reveal().contains(&0) {
-            Some("its value holds a byte no variable can")
-        } else {
-            None
-        }
-    }
-}
-
-/// The node's answer to one request.
-pub type Reply = Result<Response, String>;
 
 #[cfg(test)]
 mod tests;

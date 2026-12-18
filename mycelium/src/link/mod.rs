@@ -16613,7 +16613,7 @@ mod tests {
         // the catch-up its Have asks. Half an hour old, it is from before
         // how far the next link reaches back by a stamp, so only what
         // the last link kept brings it.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -16693,7 +16693,7 @@ mod tests {
         // Proves a message held back for good, its peer living on another
         // machine, doesn't pull the link's mark back to when it was sent,
         // so the link never reads as down since then.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -16719,7 +16719,7 @@ mod tests {
         // go as the link keeps what it holds, so a worker's link, which
         // holds back nearly every message, keeps an hour's, not a week's,
         // while one held within the hour stays kept for the next link.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let old = recent(2 * 3_600_000, "16V6F4", 0);
         said(&skiff, &old, "@20KSI7");
         let held = recent(1_800_000, "16V6F4", 1);
@@ -16793,7 +16793,7 @@ mod tests {
     #[tokio::test]
     async fn what_a_keep_sets_aside_past_the_hour_is_said() {
         let before = crate::lines::said().len();
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let older = recent(3 * 3_600_000, "16V6F4", 0);
         said(&skiff, &older, "@20KSI7");
         let old = recent(2 * 3_600_000, "16V6F4", 1);
@@ -17349,7 +17349,7 @@ mod tests {
         // its peer's machine has been out of reach ten minutes it goes
         // where it may be carried on, though nothing of kestrel's moved.
         // Half an hour old, it is from before the reach.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -17384,8 +17384,7 @@ mod tests {
         // the link that sent it dropped and the far end's Have doesn't list it, even beside a
         // later hold the record keeps, and though it was sent over an hour ago; and that a
         // Have listing it takes it off what is kept. It is said once a first line is heard.
-        let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
-        makers::first_line_heard(&skiff, &mut lines).await;
+        let (skiff, skiff_end, mut far_writing, mut lines) = makers::skiff_caught_up().await;
         skiff
             .put_presence(
                 "tern-1",
@@ -22296,7 +22295,7 @@ mod tests {
         // what this is about.
         let mut ended = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. } =
+            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan(_) =
                 request
             {
                 ended = Some(request);
@@ -41020,7 +41019,7 @@ mod tests {
         let ended = heard.into_iter().find(|request| {
             matches!(
                 request,
-                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. }
+                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan(_)
             )
         });
         (answers.remove(&2).expect("its end is answered"), ended)
@@ -43110,7 +43109,7 @@ mod tests {
                         return;
                     };
                     let source = match &asked {
-                        crate::wire::Request::MachineSenses { source, .. } => source.clone(),
+                        crate::wire::Request::MachineSenses(of) => of.source.clone(),
                         _ => String::new(),
                     };
                     let _ = heard.send(asked);
@@ -43256,14 +43255,14 @@ mod tests {
             );
             // Each word is named, so one the request gains is weighed
             // here; when the link opened is held by the test after.
-            let crate::wire::Request::MachineSenses {
+            let crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                 machine: named,
                 source,
                 units,
                 after,
                 ask,
                 ..
-            } = told(&mut sensing.asks).await
+            }) = told(&mut sensing.asks).await
             else {
                 panic!("{how:?}: skiff's node hears an ask of what a room senses");
             };
@@ -43311,11 +43310,10 @@ mod tests {
             says(&mut sensing.far, &[Frame::Senses(asked)]).await;
             let answers = started_for(&mut sensing.lines, &[1]).await;
             assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{how:?}: answered");
-            let crate::wire::Request::MachineSenses { fences: heard, .. } =
-                told(&mut sensing.asks).await
-            else {
+            let crate::wire::Request::MachineSenses(heard) = told(&mut sensing.asks).await else {
                 panic!("{how:?}: skiff's node hears an ask of what a room senses");
             };
+            let heard = heard.fences;
             let said = if handed {
                 fences.clone()
             } else {
@@ -43340,7 +43338,7 @@ mod tests {
         let answers = started_for(&mut sensing.lines, &[1]).await;
         assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{how:?}: answered");
         match told(&mut sensing.asks).await {
-            crate::wire::Request::MachineSenses { fences, .. } => fences,
+            crate::wire::Request::MachineSenses(of) => of.fences,
             _ => panic!("{how:?}: skiff's node hears an ask of what a room senses"),
         }
     }
@@ -43390,11 +43388,11 @@ mod tests {
             let mut sensing = skiff_sensing_for(How::Made, Some(Ok(sensed()))).await;
             for ask in [3, 9] {
                 says(&mut sensing.far, &[senses_asked(ask, "threads", &[SENSED])]).await;
-                let crate::wire::Request::MachineSenses {
+                let crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                     ask: numbered,
                     opened: at,
                     ..
-                } = told(&mut sensing.asks).await
+                }) = told(&mut sensing.asks).await
                 else {
                     panic!("link {link}: skiff's node hears an ask of what a room senses");
                 };
@@ -43494,11 +43492,10 @@ mod tests {
             assert_eq!(answers.get(&ask), Some(&refused), "ask {ask}");
         }
         assert_eq!(answers.get(&6), Some(&Ok(sensed())), "the most an ask may");
-        let crate::wire::Request::MachineSenses { units, .. } = told(&mut sensing.asks).await
-        else {
+        let crate::wire::Request::MachineSenses(of) = told(&mut sensing.asks).await else {
             panic!("skiff's node hears an ask of what a room senses");
         };
-        assert_eq!(units.len(), SENSES_MOST, "the one let, whole");
+        assert_eq!(of.units.len(), SENSES_MOST, "the one let, whole");
         assert!(sensing.asks.try_recv().is_err(), "and no other");
     }
 
@@ -43600,7 +43597,7 @@ mod tests {
         let (mut asks, mut hung_up) = senses_node(&socket, None);
         let (back, mut answered) = mpsc::unbounded_channel();
         let (_stop, stopped) = oneshot::channel();
-        let asked = crate::wire::Request::MachineSenses {
+        let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
             machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec![SENSED.to_owned()],
@@ -43608,7 +43605,7 @@ mod tests {
             ask: 4,
             opened: 0,
             fences: BTreeMap::new(),
-        };
+        });
         let within = Duration::from_millis(50);
         let node = (socket, "skiff".to_owned());
         tokio::spawn(sensed_by_node(
@@ -43661,7 +43658,7 @@ mod tests {
             let _node = senses_node(&socket, Some(said));
             let (back, mut answered) = mpsc::unbounded_channel();
             let (_stop, stopped) = oneshot::channel();
-            let asked = crate::wire::Request::MachineSenses {
+            let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                 machine: "tern".to_owned(),
                 source: "threads".to_owned(),
                 units: vec![SENSED.to_owned()],
@@ -43669,7 +43666,7 @@ mod tests {
                 ask: 4,
                 opened: 0,
                 fences: BTreeMap::new(),
-            };
+            });
             let node = (socket, "skiff".to_owned());
             tokio::spawn(sensed_by_node(node, asked, (4, back), PATIENCE, stopped));
             assert_eq!(told(&mut answered).await, (4, passed));

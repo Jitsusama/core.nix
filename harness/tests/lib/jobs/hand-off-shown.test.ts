@@ -132,7 +132,8 @@ describe("what a handed-off call has shown so far", () => {
 
 		const spec = job.spec();
 
-		expect(spec).toEqual({ kind: "shell", label: "council on a change" });
+		expect(spec).toMatchObject({ kind: "shell", label: "council on a change" });
+		expect(spec?.shown, "nothing it shows is kept").toBeUndefined();
 		expect(job.handOff).not.toContain("read");
 	});
 

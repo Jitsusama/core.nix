@@ -22,3 +22,20 @@ this build. `pi-windowed-takes-what-was-made-ahead`
 holds that the patched loader still reads what the harness's build made
 ahead for it, on the pi a session of a machine that takes the harness as a
 path runs, by the `.sh` of its name here.
+`pi-windowed-loads-the-built-harness-as-its-source` holds, on that same
+pi, that the harness's extensions as its build built them register what
+their source registers, by the harness's own script
+(../harness-whole/built-registers-as-source.sh).
+
+`on-1-10/` keeps the two windowed patches as they apply to pi 1.10.0,
+and nothing else of the build above: what each adds and removes is what
+its patch here does, and only the lines around differ. core's own pi is
+older, and a repository built on core whose pi is 1.10 names them there
+by path, over its own patches. Its `default.nix` builds pi's own 1.10.0
+with those two alone, exactly, taking none of the host's patches, and
+`pi-windowed-patches-hold-on-pi-1-10` runs the three tests here on that
+build. A change to a patch here is made to its form there in the same
+change, which `pi-windowed-forms-make-the-same-change` holds by the
+`.sh` of its name here, shown to fail on each difference by the
+`-tells.sh` beside it, and the folder goes once core's own pi is 1.10
+and the patches here are those.

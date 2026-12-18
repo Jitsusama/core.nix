@@ -8,7 +8,7 @@
 
 use serde_json::{Value, json};
 
-use super::Steer;
+use super::{Steer, turns};
 
 /// The field of a steer's line saying who asked it, as the node that
 /// wrote the line proved it: the person, by which surface, and when
@@ -184,10 +184,35 @@ impl Steer {
         Ok(())
     }
 
+    /// As [`Self::seen`], of a steer the node's own socket took,
+    /// `asked` by the surface the node proved, where it proved one.
+    /// The log counts a `no_turn` the steer lost for claiming the
+    /// person ([`turns::counted`]), naming that surface.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::seen`] says why.
+    pub fn taken(
+        &mut self,
+        said: &Value,
+        checked: bool,
+        asked: Option<&str>,
+    ) -> Result<(), String> {
+        self.seen(said, checked)?;
+        let road = asked.map_or_else(
+            || "asked by no surface this node proved".to_owned(),
+            |surface| format!("asked by {surface}"),
+        );
+        turns::counted(&self.address, said, &road);
+        Ok(())
+    }
+
     /// A steer for `address` saying `said`, as [`Self::new`] reads
     /// it, that crossed a link `from` its other end. It bears
     /// [`TYPED`] where `said` says the person typed it and that end
-    /// is this machine's maker, whose node saw the person ask.
+    /// is this machine's maker, whose node saw the person ask. The
+    /// log counts a `no_turn` it lost for claiming the person, which
+    /// only a node from before that hands over ([`turns::counted`]).
     ///
     /// # Errors
     ///
@@ -202,6 +227,7 @@ impl Steer {
             }
             steer.body.insert(TYPED.to_owned(), true.into());
         }
+        turns::counted(&steer.address, said, "handed over by a link");
         Ok(steer)
     }
 
@@ -235,6 +261,11 @@ fn says_typed(said: &Value) -> Result<bool, String> {
 /// steer's `from`: naming nobody, Joel, or the person, in any case.
 #[must_use]
 pub fn claims_the_person(said: &Value) -> bool {
-    let from = said.get("from").and_then(Value::as_str).unwrap_or("");
+    names_the_person(said.get("from"))
+}
+
+/// As [`claims_the_person`], of a steer's `from` alone, said or not.
+pub(super) fn names_the_person(from: Option<&Value>) -> bool {
+    let from = from.and_then(Value::as_str).unwrap_or("");
     from.is_empty() || from.eq_ignore_ascii_case("joel") || from.eq_ignore_ascii_case("person")
 }

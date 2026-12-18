@@ -817,7 +817,7 @@ describe("the reading of an index's gitlinks", () => {
 	});
 
 	// Council 000002 on #2670 (F5, F26, F33): the listing ran on pi's one
-	// loop, seconds at a time for an index as large as World's.
+	// loop, seconds at a time for an index as large as Wharf's.
 	it.skipIf(!keepsLarge)(
 		"is kept by a reading made ahead, off pi's loop",
 		async () => {

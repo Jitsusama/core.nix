@@ -6,9 +6,11 @@ pragma ComponentBehavior: Bound
 // summary, part and machine kinds; holds each part by its name, the
 // summary aside, and this machine's own record as `machine`, as Machine's
 // home row reads it, the other machines aside; follows a part told anew
-// and one let go; and, the daemon gone, holds no part, so no old
-// judgement reads as current. It exits 0 once every case holds,
-// and otherwise 1, saying which didn't.
+// and one let go; paces its watch while the launcher's card is down, at
+// which the daemon leaves its owners be, and asks the same watch again
+// with no pace as the card comes up; and, the daemon gone, holds no
+// part, so no old judgement reads as current. It exits 0 once every case
+// holds, and otherwise 1, saying which didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -67,6 +69,12 @@ ShellRoot {
                     }
                     asked.write(`${JSON.stringify(answer)}\n`);
                     asked.flush();
+                    // A watch asked again is answered whole here, where
+                    // the daemon answers one kept on with only what it
+                    // held back: neither changes what's held, so the
+                    // cases that wait on one are stepped from here.
+                    if (ask.ask === "watch")
+                        root.step();
                 }
             }
         }
@@ -99,6 +107,10 @@ ShellRoot {
                 root.networkTold();
             else if (root.waiting === "power let go")
                 root.powerGone();
+            else if (root.waiting === "the card up")
+                root.cardUp();
+            else if (root.waiting === "the card down")
+                root.cardDown();
             else if (root.waiting === "the daemon gone")
                 root.daemonGone();
         } catch (error) {
@@ -116,6 +128,7 @@ ShellRoot {
         root.waiting = "the network told anew";
         Expect.same("the summary, parts and machines watched", root.watched.kind,
             ["summary", "part", "machine"]);
+        Expect.same("paced while the launcher's card is down", root.watched.every, 120000);
         Expect.same("each part by its name, the summary and other machines aside",
             Object.keys(parts).sort(), ["machine", "network", "power"]);
         Expect.same("this machine's own record as its machine", parts.machine.side,
@@ -140,9 +153,30 @@ ShellRoot {
     function powerGone() {
         if (SystemParts.parts.power !== undefined)
             return;
-        root.waiting = "the daemon gone";
+        root.waiting = "the card up";
         Expect.same("the part let go is gone, the rest kept",
             Object.keys(SystemParts.parts).sort(), ["machine", "network"]);
+        Launched.up = true;
+    }
+
+    // The launcher's card up, the same watch is asked again with no pace,
+    // which has the daemon ask its owners at once and tell it as it does.
+    function cardUp() {
+        if (root.watched.every !== undefined)
+            return;
+        root.waiting = "the card down";
+        Expect.same("the same watch, asked again", [root.watched.id, root.watched.kind],
+            ["all", ["summary", "part", "machine"]]);
+        Expect.same("what was held stays heard", SystemParts.heard, true);
+        Launched.up = false;
+    }
+
+    // And down again, it's paced again.
+    function cardDown() {
+        if (root.watched.every === undefined)
+            return;
+        root.waiting = "the daemon gone";
+        Expect.same("paced again once the card is down", root.watched.every, 120000);
         root.watch.socket.connected = false;
     }
 

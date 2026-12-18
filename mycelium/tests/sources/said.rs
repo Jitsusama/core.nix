@@ -25,7 +25,7 @@ fn a_hidden_values_bytes_are_reached_by_name_at_the_places_named_here_alone() {
     reached.sort();
     assert_eq!(
         reached,
-        ["hidden.rs", "wire.rs"],
+        ["hidden.rs", "wire/secret.rs"],
         "a new place that reaches a value's bytes is named here, with why"
     );
     let hidden = std::fs::read_to_string(src().join("hidden.rs")).expect("a source");

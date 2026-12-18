@@ -12,6 +12,7 @@ stand-ins, which conftest.py gives each test as its fixtures.
 import json
 from typing import TYPE_CHECKING
 
+import machines_folder
 import pytest
 from stand_ins import PYTEST_SCRIPT, StandIn, Tool
 
@@ -196,7 +197,7 @@ def test_a_check_that_isnt_a_vm_test_is_refused_and_never_excused(
         "subtests; build it whole",
     )
 
-    assert tool.main(["--there", "the-launcher-answers-on-niri", "x"]) == tool.USAGE
+    assert tool.main(["--there", "the-launcher-answers-on-niri", "x"]) == machines_folder.USAGE
     said = capsys.readouterr().err
     # The build's own line is echoed too, so only the tool's words show it
     # read that line as a refusal.
@@ -224,7 +225,7 @@ def test_a_script_refused_inside_the_build_elsewhere_is_refused_and_never_excuse
         "tests to pytest (tests/lib/vm_pytest.py), so it has none to pick",
     )
 
-    assert tool.main(["--there", "vm-desktop-x", "launcher"]) == tool.USAGE, (
+    assert tool.main(["--there", "vm-desktop-x", "launcher"]) == machines_folder.USAGE, (
         "a refusal inside the build was taken for the check failing"
     )
     said = capsys.readouterr().err

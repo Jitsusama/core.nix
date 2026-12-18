@@ -108,8 +108,12 @@ Two have no barrel yet, and are imported file by file.
   reply again.
 - **[`roles/`](roles/)**: which of a provider's models are premium,
   primary, light or archaic; and the kinds of work a session is
-  started for, the table that names each kind's models, and how a
-  kind resolves on a machine.
+  started for, the table that names each kind's models, how a
+  kind resolves on a machine, the kinds a session says when it
+  hands work on, the kind a start's seed hands its session, and
+  the one move up of a session whose work drifts into building:
+  which sessions may be moved, what the log says of it and how a
+  machine turns it off.
 - **[`thinking/`](thinking/)**: the thinking levels pi accepts,
   written down once for the review and subagent sides.
 - **[`verification/`](verification/)**: which check the

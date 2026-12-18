@@ -17,6 +17,7 @@ use super::reads::{client_of, worker_below, worker_machine};
 use crate::store::memory::Memory;
 
 mod any_machine;
+mod by_document;
 mod by_tag;
 mod cell_view;
 mod chemosense;
@@ -25,6 +26,7 @@ mod in_no_hold;
 pub(super) mod older;
 mod own_socket;
 mod shared;
+mod view_of_a_copy;
 mod viewed;
 
 const KESTRL: &str = "QEST-20261116-KESTRL";

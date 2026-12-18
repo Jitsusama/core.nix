@@ -102,26 +102,38 @@ function namer() {
 describe("a carried pi's naming, its launcher's program asked for real", () => {
 	it("names it where the program says it begins where its record lies, asked once and off the thread", async () => {
 		const asked = join(dir, "asked");
-		programThat(`echo "$*" >> '${asked}'\nsleep 0.3\necho '${tree}'`);
+		programThat(`echo "$*" >> '${asked}'\nsleep 2\necho '${tree}'`);
 		const { names, heard } = namer();
-		let turns = 0;
-		const turning = setInterval(() => {
-			turns += 1;
-		}, 10);
 
-		names.runs(carried());
-		await until("it is named", () => heard.named.length === 1, 4_000).finally(
-			() => clearInterval(turning),
-		);
+		// A tick each 50 ms through the whole ask: the longest gap between
+		// two says how long the thread was held, wherever in the naming the
+		// program is asked, and not only in what runs before its first wait.
+		let last = performance.now();
+		let held = 0;
+		const ticks = setInterval(() => {
+			const now = performance.now();
+			held = Math.max(held, now - last);
+			last = now;
+		}, 50);
+		try {
+			names.runs(carried());
+			held = Math.max(held, performance.now() - last);
+			await until("it is named", () => heard.named.length === 1, 8_000);
+		} finally {
+			clearInterval(ticks);
+		}
 
 		expect(heard.named).toEqual([
 			["pi", "--session", SESSION, "--model", "kestrel/large"],
 		]);
 		expect(heard.unnamed).toEqual([]);
 		expect(readFileSync(asked, "utf8")).toBe(`begins --session ${SESSION}\n`);
-		// Waited on as a seat waits, no timer would have come due at all.
-		expect(turns).toBeGreaterThan(0);
-	});
+		expect(
+			held,
+			"the thread went on throughout: waited on as a seat waits, it would have been held the program's two seconds",
+		).toBeLessThan(1_000);
+		// Longer than the wait for its naming, so that wait's own words show.
+	}, 12_000);
 
 	it("names none where the program says it begins elsewhere", async () => {
 		programThat("echo /trees/another");

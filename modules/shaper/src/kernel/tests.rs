@@ -12,6 +12,45 @@ fn attribute(kind: u16, payload: &[u8]) -> Vec<u8> {
     made
 }
 
+#[test]
+fn a_ruleset_generation_is_big_endian_and_never_guessed() {
+    let mut body = vec![0; 4];
+    body.extend(attribute(2, &90_u32.to_be_bytes()));
+    assert_eq!(generation_in(&body), None, "only the writer's pid");
+    body.extend(attribute(1, &123_456_u32.to_be_bytes()));
+    assert_eq!(generation_in(&body), Some(123_456));
+    body.pop();
+    assert_eq!(generation_in(&body), None, "short generation");
+}
+
+#[test]
+fn a_vpn_flow_reads_its_two_ports_in_network_order_with_word_padding() {
+    let flow = |bytes: &[u8]| {
+        let mut elem = attribute(1, &attribute(1, bytes));
+        elem.extend(attribute(4, &300_000_u64.to_be_bytes()));
+        let mut body = vec![1, 0, 0, 4];
+        body.extend(attribute(3, &attribute(1, &elem)));
+        body
+    };
+    let key = [192, 0, 2, 7, 1, 187, 0, 0, 0x10, 0x20, 0, 0];
+    let answer = flow(&key);
+    let json = flows_in(&[answer.clone(), answer]).expect("two records");
+    assert_eq!(
+        crate::pin::ends(&json),
+        Some(vec![crate::pin::End {
+            to: [192, 0, 2, 7].into(),
+            port: 443,
+            from_port: 4128,
+        }])
+    );
+    assert_eq!(flows_in(&[flow(&key[..9])]), None, "a short key");
+    assert_eq!(flows_in(&[vec![1; 4]]), None, "no list");
+    assert_eq!(
+        flows_in(&[]).as_deref().and_then(crate::pin::ends),
+        Some(vec![])
+    );
+}
+
 /// A tin of CAKE's, as the kernel nests it, by its number from one.
 fn tin(number: u16, sent: (u32, u64), backlog: u32, drops: (u32, u32), video: bool) -> Vec<u8> {
     let mut counts = Vec::new();
@@ -214,6 +253,11 @@ fn a_dump_takes_its_own_messages_until_done_and_answers_an_error_as_one() {
         take(&framed(NLMSG_DONE, 7, &[0; 4]), 7, &mut bodies).expect("it reads"),
         "the dump's end wasn't taken as its end"
     );
+    let mut interrupted = framed(NLMSG_DONE, 7, &[0; 4]);
+    interrupted[6..8].copy_from_slice(&0x10_u16.to_ne_bytes());
+    take(&interrupted, 7, &mut bodies).expect_err("an interrupted dump is incomplete");
+    let failed = framed(NLMSG_DONE, 7, &(-2_i32).to_ne_bytes());
+    take(&failed, 7, &mut bodies).expect_err("the dump ended with an error");
     let refused = framed(NLMSG_ERROR, 7, &(-1_i32).to_ne_bytes());
     let error = take(&refused, 7, &mut bodies).expect_err("an error was taken as an end");
     assert_eq!(

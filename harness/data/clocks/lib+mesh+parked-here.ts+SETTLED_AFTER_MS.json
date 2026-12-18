@@ -1,0 +1,7 @@
+{
+	"name": "SETTLED_AFTER_MS",
+	"where": "lib/mesh/parked-here.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long after the folder of park markers last changed what a session read of it is kept between message landings. A disk stamps a change to the nearest few milliseconds, so a marker written just after a read made within those would leave the folder's times as that read saw them and a parked peer unwoken; two seconds is past any disk's stamp, and until then each landing reads the markers again, as every landing did before."
+}

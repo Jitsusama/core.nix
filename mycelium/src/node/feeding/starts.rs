@@ -130,6 +130,7 @@ impl DeskStart {
             behind: false,
             quest: Some(self.quest.clone()),
             quest_as: None,
+            give: false,
             unattended: Unattended::Said,
             once: Some(self.once()),
             surface: None,

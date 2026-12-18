@@ -32,7 +32,8 @@
  * program of the machine's writes `"from": "machine"` and may name itself
  * as `by` (`"by": "nix-offload"`), which the session is told. A steer that
  * names a program so is the machine's whomever its `from` claims, the
- * person or nobody among them (`steerFrom`). A
+ * person or nobody among them (`steerFrom`); so is one whose words ask
+ * no turn, `"no_turn": true` (steer-no-turn.ts). A
  * carry a session asked of itself, `{"act": "ordered-carry", "to", "why", "by"}`,
  * which mycelium's node writes stamped with that session's own address as
  * `by` and `from`, is read as `ordered`, never as an act, so nothing that
@@ -55,7 +56,9 @@
  * as the person that reaches the inbox can write either, so the name says
  * whom the steer claims, not who wrote it: a talk, an answer, a close
  * and a carry that claim the person are his only where this machine's
- * node says it laid them (steer-vouch.ts). The
+ * node says it laid them (steer-vouch.ts). An answer the machine's
+ * daemon kept before it could hand it on says so as `kept`
+ * (steer-kept.ts). The
  * session going by that address takes it by renaming it again, so two
  * sessions looking at once deliver it once, then reads and removes it.
  * A file that is not a steer is set aside as `.bad`, never retried.
@@ -77,19 +80,19 @@ import { isMoveTarget } from "../internal/session/move.ts";
 import {
 	type GivenAnswer,
 	givenFrom,
-	HOME_ASK_WANT,
 	isRaising,
 	NO_RAISING,
 } from "../internal/session/wants.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { saysRegrown } from "./regrown-word.ts";
+import { type KeptAnswer, keptIn } from "./steer-kept.ts";
+import { LAID, laidSteer, saysLaid, TO_DO_WANT } from "./steer-laid.ts";
 import {
-	LAID,
-	laidSteer,
-	saysLaid,
-	TO_DO_PROGRAM,
-	TO_DO_WANT,
-} from "./steer-laid.ts";
+	answersSecretAsk,
+	endsSecretAsk,
+	findsToDo,
+} from "./steer-machine-acts.ts";
+import { saysNoTurn } from "./steer-no-turn.ts";
 import {
 	type AsksSteered,
 	answerAsked,
@@ -224,52 +227,7 @@ export function isPersonsTalk(
 	return who === "joel" || who === FROM_PERSON;
 }
 
-/** How the id of a want that is a secret ask sent home opens. */
-const SECRET_ASK_WANT = `${HOME_ASK_WANT}@`;
-
-/** Whether a steer answers a want whose id opens with `opening`. */
-function answersA(parsed: object, opening: string): boolean {
-	return (
-		"act" in parsed &&
-		parsed.act === "answer" &&
-		"want" in parsed &&
-		typeof parsed.want === "string" &&
-		parsed.want.startsWith(opening)
-	);
-}
-
-/** Whether a steer answers a want that is a secret ask sent home. */
-function answersSecretAsk(parsed: object): boolean {
-	return answersA(parsed, SECRET_ASK_WANT);
-}
-
 export { TO_DO_WANT };
-
-/**
- * Whether a steer is the machine's own finding of a to-do, that it is
- * done or ready: the other act a machine may give.
- */
-function findsToDo(parsed: object, from: string): boolean {
-	return (
-		from === FROM_MACHINE &&
-		answersA(parsed, TO_DO_WANT) &&
-		"by" in parsed &&
-		parsed.by === TO_DO_PROGRAM
-	);
-}
-
-/**
- * Whether a steer is the machine's answer, in words, to a want that is
- * a secret ask sent home: one of the two acts a machine may give.
- */
-function endsSecretAsk(parsed: object, from: string): boolean {
-	return (
-		from === FROM_MACHINE &&
-		answersSecretAsk(parsed) &&
-		"other" in parsed &&
-		!("value" in parsed)
-	);
-}
 
 /** One thing the person said, as the inbox carries it. */
 export interface Steer {
@@ -314,6 +272,12 @@ export interface Steer {
 	 */
 	readonly raised?: number;
 	/**
+	 * When the person gave it and the since of the ask it answered,
+	 * where the machine's daemon kept it before it could be handed on
+	 * and the steer claims the person (steer-kept.ts).
+	 */
+	readonly kept?: KeptAnswer;
+	/**
 	 * Whether its words go into the run under way, rather than waiting for
 	 * it to end; only for words, never for an act, and honoured only for a
 	 * steer naming the person or nobody (extensions/mesh-workflow/steer.ts).
@@ -326,6 +290,8 @@ export interface Steer {
 	readonly ordered?: OrderedCarry;
 	/** Whether its words are its node's that it regrew the session (regrown-word.ts). */
 	readonly regrown?: true;
+	/** Whether its words ask no turn, and are handed over with none (steer-no-turn.ts). */
+	readonly noTurn?: true;
 	/**
 	 * What this machine's node laid on it, where the node said at a
 	 * socket that it proved the person asked it (steer-vouch.ts). Never
@@ -407,9 +373,11 @@ export function steerFrom(
 	// A steer that names the program that wrote it is the machine's,
 	// though it claims the person or nobody: a file says whom it claims,
 	// never who wrote it, and this one says a program did. Its words go
-	// under the harness's header and its acts are a machine's two.
-	const from =
-		program !== undefined && isFromPerson(claimed) ? FROM_MACHINE : claimed;
+	// under the harness's header and its acts are a machine's two. So is
+	// one whose words ask no turn: nobody waits on them.
+	const quiet = saysNoTurn(parsed);
+	const machines = program !== undefined || quiet;
+	const from = machines && isFromPerson(claimed) ? FROM_MACHINE : claimed;
 	const ordered = orderedFrom(parsed, from, here);
 	if (ordered) {
 		const at = "at" in parsed && typeof parsed.at === "string" ? parsed.at : "";
@@ -519,6 +487,8 @@ export function steerFrom(
 		...(!act && text !== "" && saysRegrown(parsed, from)
 			? { regrown: true as const }
 			: {}),
+		...(quiet ? { noTurn: true as const } : {}),
+		...(isFromPerson(from) ? keptIn(parsed) : {}),
 		file,
 	};
 }
@@ -694,7 +664,7 @@ interface Held {
 }
 
 /** The steers ready to take among an inbox's `names`, by name. */
-function readyOf(names: string[]): string[] {
+export function readyOf(names: string[]): string[] {
 	return names.filter((name) => name.endsWith(READY)).sort();
 }
 

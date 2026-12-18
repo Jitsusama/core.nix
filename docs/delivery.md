@@ -238,20 +238,53 @@ filled them was runs that told nobody anything new.
   evaluating at once, at 15.8 and 19.9 processors, took one holding 74
   sessions to a load of 99.5. Such a machine says so
   (`jitsusama.nix-offload.holdsSessions`, or by hand `nix-offload/holds-sessions`
-  in XDG's config folder, JSON naming `unless` and `says`), and then every
-  `nix-offload there --changed` asked on it, a gate, a run that only names
-  and one that would wait its turn alike, ends 75 at once and is told that
-  the machine holds sessions and, last, what `says`: where the machine's
-  runs go. `changed-checks --here` is refused there with 77, and a run
-  that wasn't sent isn't told that `--here` runs it. A pass kept for the
+  in XDG's config folder, JSON naming `unless` and `says`), and then, where
+  it builds for itself, every `nix-offload there --changed` asked on it, a
+  gate, a run that only names and one that would wait its turn alike, ends
+  75 at once and is told that the machine holds sessions and, last, what
+  `says`: where the machine's runs go. One that sends its runs away sends
+  them as ever, and a run it couldn't send, or that no builder took, is
+  told the same words, not that changed-checks runs it there. On either
+  `changed-checks --here` is refused with 77, and a run that wasn't sent
+  isn't told that `--here` runs it. A file that is there and can't be
+  read still says the machine holds sessions and names no mark, and a
+  mark named by no whole path frees nothing: either has a run turned
+  away told the file, whole, and that it isn't read as the home module
+  writes it. A pass kept for the
   commit is still said again, so one earned where the run was taken and
   laid on the machine is read there. Whether a machine holds sessions
   changes while it's up, so the file may name marks (`unless`), each a
   path whose being there says the machine holds none now, as one kept for
   runs alone and one lent to build each have their own: while any stands
-  the machine's runs are its own again, four at once. `there --takes` says
-  `holds-sessions`, last, while the machine holds them. What it asks of
-  `there --run`, and of `nix-offload there` to build, still runs on it.
+  the machine's runs are its own again, four at once. A run that waited
+  for one of the four is asked again as it gets its turn, so one that
+  came while a mark stood isn't evaluated beside sessions laid since;
+  so is one asked `--here` that waited behind another evaluating there. A
+  mark belongs where only whoever fills the machine can write and the
+  sessions' account can still see: one that account can lay frees the
+  machine for any session, and one it can't reach frees nothing. Whoever
+  moves a machine from one mark to another lays the new before taking
+  the old away, since with neither there a run that waited an hour for
+  its turn is turned away. `there --takes` says `holds-sessions`, last,
+  while the machine holds them, whether or not it builds for itself. The
+  file binds a session that goes by it, and is no fence against one that
+  doesn't: the config folder is the account's own to name. What it asks
+  of `there --run`, and of `nix-offload there` to build, still runs on
+  it, and six things there are not as elsewhere:
+  `merge-net needs` can't compare, so until a pass for the head is laid
+  there it names every VM test the change's areas name, where `merge-net
+  needs --touched` evaluates nothing; the run `merge-net ready` starts
+  again itself ends 75 and is written down as one that didn't pass; a
+  tree cut before 18 December 2026 brings a changed-checks that still
+  takes `--here`, as does any run with `CHANGED_CHECKS_HERE` set;
+  changed-checks reads the word from the nix-offload on its path, so
+  where that can't be asked, or was laid before 18 December 2026 on a
+  machine that sends its runs away, `--here` still evaluates; a
+  `--here` run let through while a mark stood is asked again after it
+  waited for its turn and not after it waited for a base another run
+  evaluates; and a run that names no `--system` counts the flake's
+  checks by name, about a second and 158 MB, before the machine is
+  asked.
 - A gate is a command of its own. The harness's queue lets a run straight
   to the builder only when every heavy step in its command sends its work
   away, so a `git push` in the same command kept one 18 minutes at place 6
@@ -274,6 +307,15 @@ filled them was runs that told nobody anything new.
   there --here-when-idle` builds nothing on such a machine either. What
   must touch that machine's hardware is typed so and says so:
   `NIX_OFFLOAD_CARGO=here cargo build`, or `nix-offload there --here`.
+  A cargo typed so ends saying the processor seconds it took there, and
+  leaves a line in `nix-offload/typed-here.jsonl` under the state folder
+  (its subcommand, its session, what it took), so the machine's load can
+  be read against what was typed for it. Asked with no such word, what
+  changes or watches the files where it runs (`fix`, `install`,
+  `insta`, `fuzz`, `watch`) is refused, and a subcommand asked only its
+  help or version runs. A dev shell's cargo that is cargo itself for an
+  agent there, marked as a run sent there or beside no nix-offload,
+  says so.
   On 2026-12-18 an agent's clippy, a crate's 859 tests and its debug
   builds all ran on such a machine, its lender gone since 4 December,
   as 495 processor seconds in an hour.

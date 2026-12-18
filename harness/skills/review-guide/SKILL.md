@@ -64,6 +64,7 @@ Start here. Find the row, make the call.
 | Say one thing on another's change | `review_draft verdict verdict:comment body:"..."`, then `plan` and `publish` |
 | Put a reaction on a comment | `review_say react comment:C3 reaction:rocket` |
 | Get several reviewers to read it | `review_ask council` |
+| Get only some of the roster's reviewers to read it | `review_ask council only:[id,id]` |
 | Boil their findings down to one list | `review_ask judge` |
 | Have them argue with that list | `review_ask critique` |
 | Know which inbound threads are already fixed | `review_ask audit` |
@@ -469,6 +470,16 @@ undoes the merge, worked out from the commit it made; tell the person
 both in the reply that ends the run, the undoing as what you do at
 their word ("say so and I revert it"), never as a command for them to
 run. Say `undo` yourself only where a revert is not the whole of it.
+
+Every merge says `wrong` too: what is known wrong with what lands,
+worst first, in one line: what never ran on a real machine, what no
+check covers, what is left undone. Where nothing is, say the one word
+`none`. A merge without it is refused before anything merges, unless
+it is `handed`. The mesh tells the repository's network of the
+landing by itself, once, with the commit, what undoes it and that
+line, so write no landing line of your own after a merge. Tell by
+address only a cell whose work one of those wrongs changes, and only
+that wrong.
 A merge typed in the shell on github.com (`gh pr merge`, or `gh api`
 on a pull request's merge) is blocked, since it tells the person
 nothing.
@@ -667,6 +678,22 @@ each is, and which personas exist on disk that nothing currently
 asks. Reach for it before overriding anything: the ids it
 prints are the only ids an override may name.
 
+`only` names the roster's reviewers one council or one start asks,
+and leaves out the rest:
+
+```jsonc
+{ "action": "start", "only": ["correctness-and-tests", "security-attacker"] }
+```
+
+Each reviewer asked costs a reviewer's run, so a small change is
+worth a thin round: this one starts two reviewers where the roster
+has four. The answer, the listing of rounds and the round's record
+name who was asked and who was left out, and a retry of somebody
+left out is refused as one the round never asked. It is refused,
+with nobody asked, when it names nobody, when it names an id the
+roster's reviewers lack, the judge's among them, and on every other
+action: a judge is asked as the roster has it.
+
 `who` changes any of that for one round, without touching the file:
 
 ```jsonc
@@ -693,8 +720,13 @@ with a lot to read more wall leaves its liveness guard where it was.
 This is the adjustment to make when a round comes back saying somebody
 hit a limit.
 
-Three things `who` will not do:
+Four things `who` will not do:
 
+- **It leaves nobody out.** `who` changes how a participant is asked,
+  never whether, so an entry that sets nothing, as an empty object
+  does, is refused and not passed over: twice a round meant for two
+  reviewers named them so and paid for four. `only` names who is
+  asked, and `who` naming somebody `only` left out is refused too.
 - **A name this round will not ask is refused**, not ignored. A round
   that quietly skipped the setting still costs what a round costs, and
   the setting was the reason for asking. Membership of the roster is

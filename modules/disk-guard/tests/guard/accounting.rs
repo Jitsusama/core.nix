@@ -157,6 +157,7 @@ pub(crate) fn trees(trees: u64) -> Class {
         roots: vec![PathBuf::from("/home/u/trees")],
         made_by: "the harness".to_owned(),
         what_for: "one for each session's work".to_owned(),
+        part: String::new(),
         items: (1..=trees)
             .map(|tree| Item {
                 name: format!("tree-{tree}"),
@@ -184,6 +185,7 @@ pub(crate) fn counted(disk: u64, at: f64) -> Counted {
         kept_bytes: 2_000,
         notes: Vec::new(),
         walked_of: None,
+        whole: true,
     }
 }
 

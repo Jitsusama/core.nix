@@ -71,7 +71,7 @@ pub(super) const LAID: &str = "laid";
 pub(super) const MACHINE: &str = "machine";
 
 /// The fields only an answer carries.
-pub(super) const ANSWERING: [&str; 4] = ["want", "look", "value", "other"];
+pub(super) const ANSWERING: [&str; 5] = ["want", "look", "value", "other", "cleared"];
 
 /// Where a move goes, as the harness's `MOVE_TARGETS` says: a host of
 /// its realm, by kind, or plain pi.

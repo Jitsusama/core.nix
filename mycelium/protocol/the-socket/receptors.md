@@ -1540,15 +1540,34 @@ to 16 words, none twice:
 ```
 
 A unit whose first part is one of those words stays on this machine:
-it is told to this machine's cells as the lists open it, and to no
-worker machine this one made, whatever fence that machine says its
-cell runs in ([A Link](../a-link.md#a-link)). The node answers such a
-unit as shut, as it answers any unit that isn't open, keeps nothing of
-it for the machine that asked and so never has its reader read it for
-one.
+it is told to this machine's cells as the lists open it, and to a
+worker machine this one made only of a session shown to be the
+realm's work ([A Link](../a-link.md#a-link)). Its second part is the
+address of a session of this machine, the last eight letters and
+digits of the session's id, in capitals. The node opens such a unit
+to a worker machine as it opens any other, by the fence that machine
+says its cell runs in, keeps it for the machine that asked and has
+its reader read it for one. A line of it is then told the worker
+only where a session of this machine goes by that address and the
+node's judge of what leaves the machine shows each that does to be
+the realm's work, as it is asked before a session's words are sent:
+the node's record lists the session on a hypha whose README names
+the node's realm and doesn't keep its documents home, or the
+session's presence says the person chose its realm. A line so told
+goes with no field of the kind `hex`: a sum of what stays is of the
+thing itself, and whoever holds what it was made with can try a
+guess against it, so it is told to this machine's cells alone. Any
+other line is left out of what the worker is told, and its unit is
+not named in `shut`, so a session shown later is told of from its
+next line.
+The judge is asked anew at each answer and nothing of what it said
+is kept between two; each answer a line was held to is a line of
+the day's record of what leaves, under the road `sense`. On a
+machine that was itself made to work the judge is asked nothing and
+every line is told, each with no such field.
 The answer still carries the node's one count of what moved, as every
-answer does, so a machine told nothing of a unit that stays can still
-tell that something on this node moved, and about when. The word
+answer does, so a machine told nothing of a line can still tell that
+something on this node moved, and about when. The word
 is for what a machine reads of the person where they sit, as that
 they typed a line there: a worker machine is otherwise told any unit
 one of the lists names, its own table being the only judge of what it
@@ -1558,7 +1577,88 @@ one that is a later part's, refuses the table. A word beside it in the
 same level that the list leaves out doesn't stay. A node built before
 `stays` takes no table that says it, as with anything else of a
 source it doesn't know, so a table says it only on a machine whose
-node reads it.
+node reads it. A node from before this rule answers every unit that
+stays as shut to a worker machine, at any fence, and keeps nothing
+of it for one.
+
+A source may also say what it is in sentences, beside its `units` and
+`fields`: `about`, one sentence of what the source is and how its
+units are read, and `means`, an object naming a field and one sentence
+of what that field holds:
+
+```json
+{"fenced": ["disks/kestrel"],
+ "sources": {"disks": {
+   "units": [[["kestrel"], "name"]],
+   "fields": {"used": "count"},
+   "about": "A disk of a machine, by its mount's name.",
+   "means": {"used": "the percent of it in use, 0 to 100"}}}}
+```
+
+They are the person's words, as the whole table is, and the node never
+reads them. It holds `about` to 480 bytes and each sentence of `means`
+to 240, each at least one byte of plain text with no control
+character, so one line wherever it is shown, and `means` to fields the
+source has, none twice; a table that says one past a bound is refused.
+They are said back only to an ask of what may be sensed, so a source
+new to a machine explains itself to a session there and no program
+beside the node has to know it. A node from before them takes no table
+that says either, as with `stays`.
+
+A session asks what may be sensed on its machine with `mycelium
+senseable --session ADDRESS`, the ask `{"Senseable": {"address"?}}`,
+answered `{"Senseable": {"fence", "sources"}}`, which the command
+prints as one line of JSON:
+
+```json
+{"fence": "fence",
+ "sources": {
+   "cells": {
+     "units": [["NODE"], ["NODE", "MACHINE"],
+               ["NODE", "MACHINE", "ADDRESS"]],
+     "fields": {"machine": "name", "quest": "name", "title": "name",
+                "state": ["busy", "idle", "ended", "unreachable"]},
+     "about": "The sessions a node lists, from its own records.",
+     "means": {"state": "how its presence stands"},
+     "open": ["cells/kestrel"]},
+   "disks": {
+     "units": [[["kestrel"], "name"]],
+     "fields": {"used": "count"},
+     "about": "A disk of a machine, by its mount's name.",
+     "means": {"used": "the percent of it in use, 0 to 100"},
+     "open": ["disks/kestrel"]}}}
+```
+
+`sources` holds each source by name. One the table says is said in the
+table's own words: its `units`, its `fields` and the sentences it
+says. The node's own have no table to say their shapes, so each level
+of a unit of `cells`, `machines` and `changes` is the capitals these
+pages write it in, as `HOST`, a field that holds a name says `name`
+and one that holds a list of them `names`, and their `about` and
+`means` are the node's. `open` is the units open to the asker that
+are of the source, those of the table in the table's order: a sense
+is said at or beneath one. `cells` and `machines` are open to every
+asker at their node's name. `changes` and a source of the table are
+said only where the table opens a unit of them to the asker, and a
+unit it opens of a source nothing says comes with `open` alone.
+
+`fence` is the fence the units were judged by, `none`, `fence` or
+`strict`, and null for the person's own login, which is told every
+unit of the table. A session is told those open to the fence the node
+judges it by, as its senses are judged, where `--session` names the
+address it goes by and the node proves the asker to be that session
+and no other of its machine. It needs no sense of its own for that,
+so it asks before it says its first: the look at its process is the
+ask's own, and what it shows is kept nowhere. Any other asker is told
+the units open to every session, and `fence` says `strict`. Such an
+asker is one that names no address; one proved only by the name its
+process gives, to which the tray too shows only records of units every
+session may read; or one whose fence can't be told. The answer is
+refused to nobody and opens nothing: it names sources and units, never
+what a unit holds, and no unit that the refusal of a sense wouldn't
+name to the same asker. A node from before the ask refuses it as no
+request it knows, and the command ends 69, as it does where no node
+answers.
 
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each

@@ -26,9 +26,14 @@
  * ends fires no signal: a script ended at its limit left the panel a
  * call of its own had asked standing, with nobody to take its answer.
  * So what asks may be told of its call's end ({@link onCallEnded}).
+ *
+ * A call that may move to the background carries a note of what its
+ * work asks the person (`call-asks.ts`), which what asks finds the
+ * same way ({@link callAsks}).
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { CallAsks } from "./call-asks.ts";
 
 /** Where every copy of this module finds the one store. */
 const STORE_KEY = Symbol.for("agentic-harness.core/exec/call-signal");
@@ -44,6 +49,8 @@ interface Call {
 	ended: boolean;
 	/** What is told once it ends; none on a call an older copy made. */
 	told?: Set<() => void>;
+	/** The note of what its work asks the person, where it may move. */
+	readonly asks?: CallAsks;
 }
 
 /** Where every copy of this module keeps its two stores. */
@@ -79,13 +86,21 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 
 /**
  * Run `fn` with `signal` as the signal of every command it starts, and
- * of every command started by anything it awaits.
+ * of every command started by anything it awaits. A call that may
+ * move to the background gives `asks`, the note each approval its
+ * work asks the person is kept on while it stands.
  */
 export function withCallSignal<T>(
 	signal: AbortSignal | undefined,
 	fn: () => T,
+	asks?: CallAsks,
 ): T {
-	const call: Call = { signal, outer: calls().getStore(), ended: false };
+	const call: Call = {
+		signal,
+		outer: calls().getStore(),
+		ended: false,
+		...(asks ? { asks } : {}),
+	};
 	const end = (): void => {
 		call.ended = true;
 		for (const told of call.told ?? []) told();
@@ -135,6 +150,24 @@ export function onCallEnded(told: () => void): (() => void) | undefined {
 	live.told ??= new Set();
 	live.told.add(told);
 	return () => void live.told?.delete(told);
+}
+
+/**
+ * The note of the call this code is running for, where that call
+ * may move to the background: the innermost call still running that
+ * carries one. A call's context outlives it, and what asks inside it
+ * once its work is over is no ask of that work. Nor is what asks in
+ * work a call let go of, run with no signal and no note of its own:
+ * a stop of the call never reaches it, so a panel there is no wait
+ * of the call's job, and stopping the job would not take it down.
+ */
+export function callAsks(): CallAsks | undefined {
+	let call = calls().getStore();
+	while (call && (call.ended || call.asks === undefined)) {
+		if (!call.ended && call.signal === undefined) return undefined;
+		call = call.outer;
+	}
+	return call?.asks;
 }
 
 /**

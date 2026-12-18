@@ -29,6 +29,7 @@
  * works on, which a listing can spare.
  */
 
+import { isPlainLine } from "../internal/plain-line.ts";
 import { UNSEEN } from "../internal/unseen.ts";
 
 /** A run of what may break, rearrange or hide inside a line, as one class. */
@@ -67,8 +68,13 @@ export function codesShown(text: string): string {
 	});
 }
 
-/** Text said on one line, however many it came on. */
+/**
+ * Text said on one line, however many it came on. A line of plain
+ * words is asked for first and answered as it came (plain-line.ts):
+ * of its characters only the space is a break.
+ */
 export function oneLine(text: string): string {
+	if (isPlainLine(text)) return text;
 	return text.replace(BREAKS, " ").trim();
 }
 

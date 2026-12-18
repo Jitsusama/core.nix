@@ -1396,7 +1396,11 @@ fn says_what_it_takes() {
         println!("{}", there::BUILDS_ITSELF);
     }
     // Nor a thing it takes: where it evaluates no changed-checks run at
-    // all, so changed-checks runs none there for `--here`.
+    // all, so changed-checks runs none there for `--here`. Said whether
+    // or not the machine builds for itself: kept to one that does, the
+    // word left `--here` to evaluate beside the sessions of every
+    // machine that sends its runs away, and of one whose own files had
+    // gone wrong together.
     if holds_sessions().is_some() {
         println!("{}", there::HOLDS_SESSIONS);
     }
@@ -2480,17 +2484,32 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
 
 /// How a changed-checks run that went to no builder ends, for `why`: its
 /// caller runs it here, unless it's kept to the lent builders, which
-/// leaves nothing to run here.
+/// leaves nothing to run here, or the machine holds sessions. Either
+/// way a machine that holds sessions says so last, with where its runs
+/// go ([`told_last`]): one kept to the lent builders is a fenced
+/// session's own, which those words were written for.
 fn unsent(why: &str) -> Failure {
     if there::lent_only() {
+        let last = told_last("; ", "");
         return ended::backs_off(
             left_unbuilt(),
-            format!("{why}, and --lent-only runs nothing here"),
+            format!("{why}, and --lent-only runs nothing here{last}"),
         );
     }
-    ended::backs_off(
-        taken_nowhere(),
-        format!("{why}, so changed-checks runs here"),
+    let last = told_last("and ", "so changed-checks runs here");
+    ended::backs_off(taken_nowhere(), format!("{why}, {last}"))
+}
+
+/// What a changed-checks run that wasn't sent is told last of running
+/// on this machine: `unheld` where it holds no sessions, and where it
+/// does, `joined` to what it is told before, that it holds them and
+/// where its runs go. changed-checks evaluates nothing beside them,
+/// asked `--here` or not, so a run told that changed-checks runs it
+/// there was sent to a way that is refused.
+fn told_last(joined: &str, unheld: &str) -> String {
+    holds_sessions().map_or_else(
+        || unheld.to_owned(),
+        |held| format!("{joined}{}", held.turns_away()),
     )
 }
 
@@ -2501,10 +2520,13 @@ fn unsent(why: &str) -> Failure {
 /// evaluate here for 8 minutes. So none runs here unasked.
 fn none_answered(lending: bool) -> Failure {
     if lending {
+        let last = told_last("", "changed-checks --here runs it on this machine");
         return ended::backs_off(
             left_unbuilt(),
-            "no builder or evaluator answered, and a lender runs, so nothing was evaluated \
-             here; changed-checks --here runs it on this machine",
+            format!(
+                "no builder or evaluator answered, and a lender runs, so nothing was \
+                 evaluated here; {last}"
+            ),
         );
     }
     unsent("no builder or evaluator answered")
@@ -3558,7 +3580,8 @@ impl Sent<'_> {
     /// (`changed/itself.rs`), and else away, as `away` has it. Such a
     /// machine that holds sessions runs it nowhere, saying where the
     /// machine sends it (`changed/sessions.rs`): it sends nothing
-    /// away, and evaluates nothing beside them.
+    /// away, and evaluates nothing beside them. One that sends its runs
+    /// away sends this one as ever, sessions or none.
     fn somewhere(
         &self,
         arguments: &[String],
@@ -3567,8 +3590,7 @@ impl Sent<'_> {
         vm_apart: bool,
     ) -> Option<Finished> {
         if builds_itself() {
-            if let Some(held) = holds_sessions() {
-                eprintln!("nix-offload: {}", held.turns_away());
+            if turns_away_for_sessions() {
                 return None;
             }
             return self.here(arguments);
@@ -3756,6 +3778,12 @@ impl Sent<'_> {
             }
             None => Vec::new(),
         };
+        // Asked again with the turn had: a run may wait an hour for
+        // one, and a machine kept for runs alone as it came may hold
+        // sessions by then. The turn goes back as this returns.
+        if turns_away_for_sessions() {
+            return None;
+        }
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
         let before = changed::runs::length_here(&state());
         let finished = changed::itself::run(&self.sending(arguments), held)
@@ -5493,6 +5521,16 @@ fn builds_itself() -> bool {
 /// doesn't say so, holds none now or has no such folder.
 fn holds_sessions() -> Option<changed::sessions::Held> {
     gate::config().and_then(|config| changed::sessions::holds_sessions(&config))
+}
+
+/// Whether this machine holds sessions now, a changed-checks run having
+/// been told so here, and where the machine's runs go, which ends it
+/// as a run nothing took.
+fn turns_away_for_sessions() -> bool {
+    holds_sessions().is_some_and(|held| {
+        eprintln!("nix-offload: {}", held.turns_away());
+        true
+    })
 }
 
 /// What this machine says of sending its builds away, as its own file

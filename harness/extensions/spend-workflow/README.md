@@ -288,17 +288,24 @@ A session may be started on a role in a model's place: a name for the
 kind of work it is for, which its machine resolves to a model. pi
 writes what a new session was started on as its log's first
 `model_change`, and a role there is a model of the provider `role`, so
-the log already says it. A pass keeps it on the session's row of the
-ledger, as `sessions.role` ([`roles.ts`](roles.ts), over
-`lib/ledger/role.ts`):
+the log already says it. A session may be handed a kind of work in
+its seed instead, naming no model: its log opens on the model its
+machine starts any session on, and the entry its move writes before
+its first request, `started-on-role`, says the kind's role, whether
+or not the machine had a model for it. Only an entry that says the
+kind is read so: a start on a role writes one too, saying none, and
+may write it after answers. A pass keeps either on the
+session's row of the ledger, as `sessions.role`
+([`roles.ts`](roles.ts), over `lib/ledger/role.ts`):
 
 - **Read from the log's head, once.** After its logs are read, a pass
   reads the first lines of each log whose session's row holds no word
-  of a role: up to the first `model_change`, or the first answer where
-  one comes before any. What they say is kept and never changed, so a
-  log is read for it once. A log that says neither yet is read again
-  by the next pass, and so is one with a line before them that will
-  not read, which may have been the start itself.
+  of a role: up to a first `model_change` that names a role, the
+  entry of a start handed a kind, or the first answer, whichever comes
+  first. What they say is kept and never changed, so a log is read
+  for it once. A log that holds none of them yet is read again by the
+  next pass, and so is one with a line before them that will not
+  read, which may have been the start itself.
 - **No further than the head.** A head is a log's first 64 KiB, read
   four at a time, and pi writes what a session was started on within
   the first of them. A log that has not said by the end of its head
@@ -316,7 +323,8 @@ ledger, as `sessions.role` ([`roles.ts`](roles.ts), over
   keeps it, while its log is on disk.
 - **A log that continues another's says its history's role.** A rolled
   log and a fork open with the entries of the log they continue, its
-  first `model_change` among them. A turn both logs hold is in the
+  first `model_change` and the entry of its start among them. A turn
+  both logs hold is in the
   ledger once, under whichever log gave it first, and both say one
   role, so spend by role counts it once and under that role.
 - **On the session's row, in either shape.** The column is added where
@@ -328,6 +336,10 @@ Where it stops:
 
 - A copy started on another role than its history's is counted under
   its history's role, its own turns too.
+- A session handed a kind of work says its role in the entry of its
+  start alone. A pi still running a harness that keeps roles and is
+  from before that entry was read keeps no role for such a log where
+  its pass reads the head first, and what is kept is never changed.
 - A log whose history held an answer before any `model_change`, as a
   pi from before the start was written leaves it, and named a role
   later, rolls into a log that opens on that role. Its own turns are
@@ -343,6 +355,52 @@ Where it stops:
   other machines' sessions took are not cut by role.
 - A session started under no role is not sorted into one by what it
   did.
+
+### The Role a Session Was Moved To
+
+A session started on a role other than `build` may be moved up to
+what `build` runs on at a compaction, once (`model-roles-workflow`,
+A Move up at a Compaction), and its log says so in an entry,
+`moved-on-drift`, stamped as it is written. A pass keeps the move on
+the session's row as `sessions.moved_role` and `sessions.moved_at`,
+and spend by role books each turn stamped at or after `moved_at` to
+`moved_role`, and the turns before it to the role the session was
+started under (`keepMoves` in [`roles.ts`](roles.ts)):
+
+- **Read on, not from the head.** The entry lies wherever the log
+  stood at the move. After the roles are kept, a pass reads the log
+  of each session started under a role other than `build`, whose row
+  holds no move, from where the pass before stopped to its last whole
+  line, and keeps how far that is as `sessions.moves_read`. Only a
+  line that holds the entry's name is read as an entry.
+- **A bounded amount a pass, newest first.** A pass reads 16 MiB of
+  such logs at most, to the end of the line that takes it there, and
+  the next reads on: the first pass of a harness that keeps moves
+  meets every such log unread. It reads the newest logs first, by
+  the names their sessions' starts gave them, so a move made today
+  is kept ahead of the logs from before moves were read. A log with
+  nothing added since it was read is not opened, the session's own
+  work is let in between two logs, and a pass that is stopped reads
+  no further and keeps what it had read.
+- **Once.** A row that holds a move keeps it and its log is read for
+  no other, as a session is moved once.
+- **A log that continues a moved one's says the same move.** A roll
+  keeps the entry as it was written, ahead of the fresh log's own
+  turns, so those are all booked to `moved_role`.
+
+Where it stops:
+
+- The turn that wrote the summary which named the kind is stamped
+  before the move and stays under the role the session was started
+  under.
+- Turns rolled into a row a day are stamped at that day's noon, so
+  the day of a move older than sixty days is split at noon and not at
+  the move.
+- A ledger written anew by a harness from before this loses its
+  moves and how far each log was read. Both are read again from the
+  logs still on disk, from their tops.
+- A session whose log is gone before a pass read its move stays
+  under the role it was started under.
 
 ### Keeping It Current
 
@@ -888,7 +946,8 @@ defines for itself:
 
 A role is not a column of these: join `sessions` on `session_id` and
 read its `role`, the empty string for a session started under none
-and null where no log was read for it.
+and null where no log was read for it. A turn stamped at or after its
+session's `moved_at` is booked to `moved_role` instead.
 
 The query runs on a read-only connection, so it cannot change the
 ledger whatever it says. An answer past 5,000 rows is refused rather
@@ -963,7 +1022,8 @@ dependency, and it is DuckDB doing the retrospecting either way.
   `carried.ts` keeps where each pass stopped in a log, over
   `lib/ledger/carry.ts`, which writes a scan's state as JSON.
 - `roles.ts`: the role each session was started under, read from the
-  head of its log once a pass has read the logs.
+  head of its log once a pass has read the logs, and the role one was
+  moved up to, read on from where the pass before stopped.
 - `report.ts`: pure formatting, tested without loading pi.
 - `grouping.ts`: what the tool groups by and the word each is said
   by: the ledger keeps a hypha under `quest`, the tool's `by` says

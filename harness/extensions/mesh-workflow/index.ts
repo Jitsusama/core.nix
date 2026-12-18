@@ -46,6 +46,7 @@ import { questsDir, stateDir } from "../../lib/internal/paths.ts";
 import { doingFolder } from "../../lib/internal/quest/sessions/doing.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { carriedTrust } from "../../lib/internal/session/carried-trust.ts";
+import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
 import { treeRecordDir } from "../../lib/internal/work-records.ts";
 import { nodeClaims } from "../../lib/mesh/gone-elsewhere.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
@@ -213,6 +214,9 @@ export function meshWorkflow(
 		m.atRunEnd.push(() => void waits.judgeOwn());
 		const hearing = createHearing(m, handing);
 		const steerer = createSteerer(m);
+		// A steer's words that asked no turn are said heard by the turn
+		// that read them (peer/no-turn.ts).
+		onTurnEnd(pi, steerer.wordsHeard);
 		registerCommands(m, handing);
 		const heavy = watchHeavyWork(m);
 		const sensing = announceSensing(m);

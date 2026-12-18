@@ -103,6 +103,8 @@ export interface Opening {
 	readonly first?: string;
 	/** The quest it opens on, by id. */
 	readonly quest?: string;
+	/** The seed a node handed its start, as written. */
+	readonly sprout?: string;
 }
 
 /**

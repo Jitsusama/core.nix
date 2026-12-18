@@ -150,9 +150,11 @@ DOZEN = (
 )  # fmt: skip
 # What making a cell's row makes: the row, and its Return, an act of the shell's own.
 ROW_AND_RETURN = 2
-# The two seconds a session's drawer must stay on its row to read its answer, and a while longer.
-A_STAY = 2.0
+# Past the two seconds a session's drawer kept on its row once took to tell its answer read:
+# a shell that still read by a stay would have said so by then.
 PAST_A_STAY = 2.5
+# The pointer's stops down the launcher's card, close enough that it passes over every row.
+POINTER_STOPS = 24
 # Long past a round trip to the lab's agents daemon, a few milliseconds, so a drawer watched
 # ahead as another is drawn is held by then.
 PAST_A_ROUND_TRIP = 0.5
@@ -2062,14 +2064,19 @@ def test_a_sessions_close_asks_saying_what_stays_and_return_steers_it_closed(
     assert [(one["act"], one["from"]) for one in told] == [("close", "joel")], told
 
 
+def in_history(shell: Shell) -> None:
+    """Open Now and step into For You's History."""
+    in_for_you(shell)
+    shell.down_to("History")
+    shell.step_in()
+
+
 def in_history_once_tried(shell: Shell) -> None:
     """Wait for To Try to leave Might Interest You, then step into For You's History."""
     in_interest(shell)
     shell.launcher_until(lambda shown: "To Try" not in shown["rows"])
     shell.close_launcher()
-    in_for_you(shell)
-    shell.down_to("History")
-    shell.step_in()
+    in_history(shell)
 
 
 def test_landed_keeps_each_landing_and_what_to_try_waits_in_for_you_until_read(
@@ -2565,47 +2572,16 @@ def agents_at_home(shell: Shell) -> str:
     return reads[0] if reads else ""
 
 
-def passed_over_unread(
-    shell: Shell, talk: Path, unread: str, answering: Callable[[Json], bool]
-) -> None:
-    """Pass over a session's drawer, found and gone again, and see the talk left unread."""
-    # Typing went past the session's row a letter at a time, its drawer out for as long as
-    # the letters took, which a loaded builder stretches past a stay: that's a read, as the
-    # shell is right to say (Y2YBTS, 2026-11-12). With nothing selected now no stay runs, so
-    # once any read begun while typing has landed, the talk is made unread again.
-    time.sleep(PAST_A_STAY)
-    talk.write_text(unread)
-    # Passed over: found, then gone again at one more letter. The shell's drawer is out only
-    # between the Backspace sent and its going seen, so that bounds it: under a stay, a read
-    # is wrong. A loaded builder can stretch it past one, where a read is right, so that pass
-    # proves nothing and is tried again with the talk unread.
-    for _ in range(3):
-        sent = time.monotonic()
-        shell.send_key("backspace")
-        shell.launcher_until(answering)
-        shell.send_chars("x")
-        shell.launcher_until(lambda shown: not answering(shown))
-        out = time.monotonic() - sent
-        # Past a stay, the shell would have read it by now if it reads a pass-over.
-        time.sleep(PAST_A_STAY)
-        read = '"stage":"read"' in talk.read_text()
-        if out < A_STAY:
-            assert not read, f"a drawer out at most {out:.1f} s was read"
-            return
-        talk.write_text(unread)
-    slow = "no pass over a drawer took under two seconds in three"
-    raise AssertionError(slow)
-
-
-def test_an_answered_talk_is_counted_at_home_until_joel_reads_it_in_its_drawer(
+def test_an_answered_talk_is_counted_at_home_until_a_key_of_joels_reads_it(
     shell: Shell,
 ) -> None:
-    """A session that answered Joel's talk is counted at home, calmly, until he reads it.
+    """A session that answered Joel's talk is counted at home, calmly, until his key reads it.
 
-    Its drawer leads with what he asked and what came back; keeping it there two seconds is
-    reading it, which the daemon says in the talk's own file, so the count goes, but the drawer
-    keeps it there while he reads (Joel, 2026-11-11: "how do i know when a sessions answers a
-    talk?"). A drawer only passed over isn't read (VKCF3Z, 2026-11-12, on #3547).
+    Its drawer leads with what he asked and what came back (Joel, 2026-11-11: "how do i know
+    when a sessions answers a talk?"), and kept on its row however long it marks nothing: the
+    selection resting on a row is no act of his (Joel, 2026-12-18: "some just hovering over
+    them marks them as read"). His Talk on its page shows the answer under the field, which
+    reads it, as the daemon says in the talk's own file, so the count goes.
     """
     asked, answer = "is the harbour light lit?", "Yes, since nine, and the fog has lifted."
     replies = STEER / "LISTEN" / "replies"
@@ -2624,10 +2600,6 @@ def test_an_answered_talk_is_counted_at_home_until_joel_reads_it_in_its_drawer(
         shell.launcher_ready()
         shell.launcher_until(lambda _: " \u00b7 1 answer \u00b7 " in agents_at_home(shell))
         shell.close_launcher()
-        # One letter past its name finds no session, so its drawer shows only from the
-        # Backspace below, for as long as the test takes to type the letter again.
-        opened(shell)
-        shell.type_in("listening questx")
         # The answer says when it came after it, a moment as every place's row words one.
         answered = f"{answer} \u00b7 11 Nov 21:01"
 
@@ -2637,16 +2609,22 @@ def test_an_answered_talk_is_counted_at_home_until_joel_reads_it_in_its_drawer(
             values = cast("list[str]", drawer.get("values", []))
             return facts[:2] == ["You Asked", "Its Answer"] and values[:2] == [asked, answered]
 
-        assert shell.showing()["selected"] is None, shell.showing()
-        passed_over_unread(shell, talk, unread, answering)
-        shell.send_key("backspace")
+        found(shell, "listening quest", "Listening Quest")
         shell.launcher_until(answering)
-        deadline = time.monotonic() + 10
+        # Kept under the selection past the stay that once read it, it's unread still.
+        time.sleep(PAST_A_STAY)
+        assert '"stage":"read"' not in talk.read_text(), (
+            "an answer was marked read with no key of his, by its drawer kept on its row: "
+            f"{talk.read_text()}"
+        )
+        assert shell.showing()["drawer"]["values"][:2] == [asked, answered], shell.showing()
+        shell.close_launcher()
+        # His Talk on its page shows it under the field, and that reads it.
+        talk_opened(shell)
+        deadline = time.monotonic() + 60
         while '"stage":"read"' not in talk.read_text():
             assert time.monotonic() < deadline, talk.read_text()
             time.sleep(0.1)
-        # Read, it's still there to read on.
-        assert shell.showing()["drawer"]["values"][:2] == [asked, answered], shell.showing()
         shell.close_launcher()
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
@@ -5280,6 +5258,11 @@ def unreached_answers_laid() -> None:
     ]
     UNREACHED.parent.mkdir(parents=True, exist_ok=True)
     UNREACHED.write_text(json.dumps({"answers": entries}))
+
+
+def unreached_kept() -> list[Json]:
+    """Give the answers that reached nobody as the daemon's file keeps them now."""
+    return cast("list[Json]", json.loads(UNREACHED.read_text())["answers"])
 
 
 def in_to_read_holding(shell: Shell, title: str) -> None:
@@ -7993,70 +7976,6 @@ def still_held(session: str, began: float) -> str:
     )
 
 
-def test_a_drawer_reads_an_answer_only_once_it_leads_with_it(shell: Shell) -> None:
-    """A drawer kept on a session asking at length reads no answer until it leads with one.
-
-    One asking at length folds its talk under what it asks, and a stay on its row told the
-    answer read all the same, two seconds into his reading the ask, the answer never drawn.
-    The drawer names the answer its glance leads with, and the shell counts a stay only on
-    what is named: none under the fold, and one from when the ask is answered and the drawer
-    comes to lead with the answer, the cursor never having left the row (a council,
-    2026-12-11). Here and not in a unit case, since the stay is the shell's own.
-    """
-    asked, answer = "is the ebb past the bar?", "Not yet, another hour."
-    replies = STEER / "FOLDS" / "replies"
-    replies.mkdir(parents=True, exist_ok=True)
-    talk = replies / "talk-1794414593810.jsonl"
-    lines = [
-        {"stage": "delivered", "at": "2026-11-11T21:00:00.000Z", "session": "s-folds",
-         "from": "joel", "text": asked},
-        {"stage": "replied", "at": "2026-11-11T21:01:00.000Z", "text": answer},
-    ]  # fmt: skip
-    talk.write_text("".join(json.dumps(line) + "\n" for line in lines))
-    line = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
-    at_length = {**line, "asked": LONG_ASK}
-    lay("FOLDS", "Folding Quest", {"state": "listening", "busy": False, "wants": at_length})
-
-    def drawn(shown: Json) -> tuple[bool, list[str], object]:
-        drawer = cast("Json", shown["drawer"] or {})
-        on_it = (shown["selected"] or {}).get("name") == "Folding Quest"
-        return on_it, cast("list[str]", drawer.get("facts", []))[:2], drawer.get("body")
-
-    try:
-        shell.close_launcher()
-        shell.as_account(shell.ipc("toggle"))
-        shell.launcher_ready()
-        # The daemon holds the answer, unread, before any stay is weighed.
-        shell.launcher_until(lambda _: "answer" in agents_at_home(shell))
-        shell.close_launcher()
-        found(shell, "folding", "Folding Quest")
-        shell.launcher_until(
-            lambda shown: drawn(shown) == (True, ["Needs You For"], LONG_ASK_DRAWN)
-        )
-        # Past a stay on a drawer that folds the answer: the shell would have said it read
-        # by now if it counted a stay there. A slow builder only stretches the stay, which
-        # proves less and never fails a shell that is right.
-        time.sleep(PAST_A_STAY)
-        assert '"stage":"read"' not in talk.read_text(), (
-            f"a stay on a drawer that folds its answer told it read: {talk.read_text()}"
-        )
-        # The ask answered, its drawer leads with the talk, under a cursor that stayed.
-        lay("FOLDS", "Folding Quest", {"state": "listening", "busy": False, "wants": line})
-        leads = (True, ["You Asked", "Its Answer"])
-        shell.launcher_until(lambda shown: drawn(shown)[:2] == leads)
-        deadline = time.monotonic() + 10
-        while '"stage":"read"' not in talk.read_text():
-            assert time.monotonic() < deadline, (
-                f"a drawer come to lead with its answer wasn't read: {talk.read_text()}"
-            )
-            time.sleep(0.1)
-    finally:
-        talk.unlink()
-        (PRESENCE / "folds.json").unlink(missing_ok=True)
-        shell.close_launcher()
-        left_the_node("s-folds")
-
-
 def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
     shell: Shell, shoot: Callable[[str], None]
 ) -> None:
@@ -8254,7 +8173,7 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
 ) -> None:
     """Ctrl+] into a landing in For You's To Try, its drawer out, leaves it unread.
 
-    A landing is read once its drawer leaves it, and the drawer goes in as a row is stepped
+    A landing was read once its drawer left it, and the drawer goes in as a row is stepped
     into, so the step read it: its row left To Try while Joel stood in its step, and To Try,
     then holding nothing, was left for For You, as a row there whose last row goes is, so the
     step went from under him. Its Open then walks to it in Landed, which reads it.
@@ -8274,11 +8193,13 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
         shell.launcher_until(lambda shown: "To Try" in shown["rows"])
         shell.down_to("To Try")
         shell.step_in()
+        # The landing every case finds laid may stand here too: no rest reads it, so it
+        # waits wherever no case before this one pressed Return on it.
+        shell.launcher_until(lambda shown: trying in shown["rows"])
+        shell.down_to(trying)
         shell.launcher_until(
             lambda shown: (
-                shown["rows"] == [trying]
-                and (shown["drawer"] or {}).get("out") is True
-                and shown["drawer"]["title"] == trying
+                (shown["drawer"] or {}).get("out") is True and shown["drawer"]["title"] == trying
             )
         )
         stood = [*shell.showing()["held"], trying]
@@ -8290,16 +8211,123 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
         held = shell.showing()
         assert held["held"] == stood, f"the landing's step went from under him: {held}"
         assert held["rows"][:1] == ["Open"], f"the step's acts changed: {held}"
-        # Its Open walks to it where it lives and reads it, so it's left To Try.
+        # Its Open walks to it where it lives and reads it, so it's in History.
         shell.send_key("ret")
         shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", trying])
         shell.close_launcher()
-        in_interest(shell)
-        shell.launcher_until(lambda shown: "To Try" not in shown["rows"])
+        in_history(shell)
+        shell.launcher_until(lambda shown: trying in shown["rows"])
     finally:
         (PRESENCE / "trystp.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-trystp")
+
+
+def pointer_over_the_rows(shell: Shell) -> None:
+    """Pass the pointer down the launcher's card, over every row, and rest it on the first.
+
+    Through a virtual pointer (WLRCTL), which moves by a distance, so it's taken to the top
+    left corner first and is at the same point from wherever it was left.
+    """
+    card = shell.showing()["card"]
+    wlrctl = os.environ["WLRCTL"]
+    corner = launcher_on_niri.TO_THE_CORNER
+    across = (card["left"] + card["right"]) // 2
+    tall = card["foot"] - card["top"]
+    shell.as_account(f"{wlrctl} pointer move {corner} {corner}")
+    shell.as_account(f"{wlrctl} pointer move {across} {int(card['top'])}")
+    for _ in range(POINTER_STOPS - 1):
+        shell.as_account(f"{wlrctl} pointer move 0 {int(tall // POINTER_STOPS)}")
+    shell.as_account(f"{wlrctl} pointer move {corner} {corner}")
+    shell.as_account(f"{wlrctl} pointer move {across} {int(card['top'] + tall // FIRST_ROW)}")
+
+
+def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_pointer_rests(
+    shell: Shell,
+) -> None:
+    """A landing in To Try is read by Joel's Return on it, and by nothing that only rests there.
+
+    The selection resting on a row brings its drawer out unasked, and a landing was read once
+    that drawer left it: an arrow past it took it out of To Try (Joel, 2026-12-18: "some just
+    hovering over them marks them as read"). So the selection rests on one landing and moves
+    on by his arrow, the pointer passes over every row and rests on one, and only the landing
+    his Return is pressed on is read, which is also the one his keys left selected, the
+    pointer having moved no selection. That it's unread is seen once the other's read has come
+    back from the agents daemon, which was asked after it, so no wait is timed.
+    """
+    # Each line opens with an act the agents daemon reads as asking him to try (landed.rs's
+    # ACTS), or it serves no try of it and the landing never waits in To Try.
+    rested, pressed = "Move past what to try.", "Press Return on what to try."
+    landed = datetime.now(UTC)
+    landings = [
+        {
+            "at": (landed - timedelta(minutes=1)).isoformat(),
+            "ref": "core.nix#6052",
+            "what": "A Rest Reads Nothing",
+            "person": f"{rested} It stays to try.",
+            # Said as one to try: said after the daemon started, one of no kind asks nothing.
+            "noticeKind": "interest",
+        },
+        {
+            "at": landed.isoformat(),
+            "ref": "core.nix#6053",
+            "what": "A Return Reads",
+            "person": f"{pressed} It goes to History.",
+            "noticeKind": "interest",
+        },
+    ]
+    lay("RESTED", "Resting Quest", {"state": "listening", "busy": False, "landings": landings})
+
+    def drawn(title: str) -> Callable[[Json], bool]:
+        return lambda shown: (
+            (shown["drawer"] or {}).get("out") is True and shown["drawer"]["title"] == title
+        )
+
+    # The landing every case finds laid may stand in To Try beside these: no rest reads
+    # it, so it waits wherever no case before this one pressed Return on it.
+    def in_to_try(waiting: list[str], read: str = "") -> None:
+        in_interest(shell)
+        shell.launcher_until(lambda shown: "To Try" in shown["rows"])
+        shell.down_to("To Try")
+        shell.step_in()
+        shell.launcher_until(
+            lambda shown: set(waiting) <= set(shown["rows"]) and read not in shown["rows"]
+        )
+
+    try:
+        in_to_try([rested, pressed])
+        # The selection rests on the one, its drawer out unasked, and his arrow moves it on.
+        shell.down_to(rested)
+        shell.launcher_until(drawn(rested))
+        shell.down_to(pressed)
+        shell.launcher_until(drawn(pressed))
+        pointer_over_the_rows(shell)
+        # His Return goes to the one his keys left selected, whatever the pointer is over.
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", pressed])
+        shell.close_launcher()
+        in_history(shell)
+        shell.launcher_until(lambda shown: pressed in shown["rows"])
+        history = shell.showing()["rows"]
+        assert rested not in history, (
+            "a thing to try was marked read with no key of his, by where the selection or "
+            f"the pointer rested: {history}"
+        )
+        shell.close_launcher()
+        # It waits in To Try until his own Return on it, which reads it.
+        in_to_try([rested], read=pressed)
+        shell.down_to(rested)
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", rested])
+        shell.close_launcher()
+        in_history(shell)
+        shell.launcher_until(lambda shown: rested in shown["rows"])
+    finally:
+        corner = launcher_on_niri.TO_THE_CORNER
+        shell.as_account(f"{os.environ['WLRCTL']} pointer move {corner} {corner}")
+        (PRESENCE / "rested.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-rested")
 
 
 def gone_from(shown: Json, thing: str) -> bool:
@@ -9161,6 +9189,37 @@ def turned_back(inbox: Path, steer: Json, why: str) -> None:
     said.write_text(json.dumps({"stage": "failed", "why": why, "at": at}) + "\n")
 
 
+def turned_back_is_read_and_cleared(shell: Shell, address: str, title: str, chose: str) -> None:
+    """Read the answer `address` turned back, its ask gone, as a row to read, and clear it.
+
+    The daemon keeps it as an answer that reached nobody, by the sentence a turning back is
+    said in and no word of its kind. Its row, by the ask's `title`, says what he `chose`,
+    which the daemon was told as the node took the answer, and his Return clears it there.
+    """
+    ours = [one for one in unreached_kept() if one["address"] == address]
+    whys = [(one.get("answerRefused"), one.get("answerRefusedBy")) for one in ours]
+    assert whys == [("its session turned the answer back", None)], (
+        f"the daemon keeps his answer turned back as {ours}"
+    )
+    in_to_read_holding(shell, title)
+    row = rested_on_unreached(shell, title, "it reached nobody", "Why It Reached Nobody")
+    side = str(row["side"]).replace("\xa0", " ")
+    assert side == f"you answered {chose} \u00b7 it reached nobody", (
+        f"his answer turned back says {side!r} at its side"
+    )
+    assert row["verb"] == "clear", f"Return on his answer turned back says {row['verb']!r}"
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: all(
+            one["gone"]
+            for name, one in zip(shown["rows"], shown["things"], strict=False)
+            if name == title
+        )
+    )
+    kept = [one["address"] for one in unreached_kept()]
+    assert address not in kept, f"the daemon still keeps {kept} once his was cleared"
+
+
 def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_be(
     shell: Shell,
 ) -> None:
@@ -9177,7 +9236,8 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
     order, a session reading his answer after it stopped asking, and the daemon said
     nothing of it unless the node's word of the talk and of the session reached it in one
     waking, which no case can arrange: it keeps the talk of an ask that left and reads
-    it after (modules/agents/src/wants/kept/turned/parted.rs).
+    it after (modules/agents/src/wants/kept/turned/parted.rs). No ask is left to bear that
+    one, so it is a row to read that says what he chose, and his Return clears it.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
@@ -9232,6 +9292,9 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
             "agents: TURNER turned back an answer of the person's to an ask it asks no more: "
             "20 letters of why"
         )
+        # No ask is left to bear that, so it stands to read as one that reached nobody.
+        shell.close_launcher()
+        turned_back_is_read_and_cleared(shell, "TURNER", "Turning Quest", "Right")
     finally:
         (PRESENCE / "turner.json").unlink(missing_ok=True)
         # Each steer and receipt too, as the cases above take theirs back.
@@ -9284,6 +9347,11 @@ def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
 
     Said in place is the rows where they stood and the cursor on its row. The seam's pace is
     a second and a round trip; the case gives it five, on a builder shared with other checks.
+
+    What's found is waited for as it was laid, roomy: a cell laid anew under a name the case
+    before filled is found as that case left it until its new record is heard. On a builder
+    at load it was found reading the 84% of the case before, and the case failed on what it
+    had not yet done (core#15027's road, 18 December).
     """
     today = datetime.now().astimezone().date().isoformat()
     roomy = {**FULL, "day": today, "context": {"used": 100000, "limit": 1000000}}
@@ -9302,6 +9370,7 @@ def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
             lambda shown: (
                 shown["typed"] == "ebbing"
                 and sorted(shown["rows"]) == ["Ebbing Quest", "Ebbing Tide"]
+                and not fills(shown)
             )
         )
         shell.down_to("Ebbing Tide")

@@ -58,9 +58,9 @@
 //! more on a worker than here: a unit asked for a cell the ask says
 //! runs strictly fenced, or with no fence said, as an older worker
 //! asks, is judged at the strictest ([`Open::opens`](crate::sense::Open::opens)
-//! of [`Kind::Strict`]). A unit its source says stays here is open to no worker at any
-//! fence ([`Sources::stays`](crate::sense::Sources::stays)). Each unit not open so is
-//! answered as shut, for the worker to tell its cell so. Only the end of a link this node
+//! of [`Kind::Strict`]). Each unit not open so is answered as shut, for the
+//! worker to tell its cell so. A unit its source says stays here is open so too,
+//! and a line of it is told only as [`super::staying`] says. Only the end of a link this node
 //! dialled by its own program, which releases the machine, and knew
 //! its name before its hello, hands a fence on: a make of its booked
 //! that very name, or the place the program was given, as by a line
@@ -107,6 +107,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::source::{Reads, shown};
+use super::staying::{Judging, leaves, opens_to_machine, unsummed};
 use super::{Kept, Shared, Tray};
 use crate::declared::Kind;
 use crate::sense::{Open, Unit};
@@ -470,32 +471,19 @@ fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
     line
 }
 
-/// Whether `open` tells a worker machine of `unit`, for the fence
-/// `fences` says its cell runs in there, by the unit written as a unit
-/// writes itself: where the table names it, for a cell in an agent's
-/// fence or none, whose reach the worker's own table judged; and where
-/// it opens it to the strictest, for a strict cell or one with no fence
-/// said; and never one its source says stays here, at any fence.
-fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
-    match fences.get(&unit.to_string()) {
-        _ if open.sources().stays(unit) => false,
-        Some(Kind::None | Kind::Fence) => open.names(unit),
-        Some(Kind::Strict) | None => open.opens(unit, Kind::Strict),
-    }
-}
-
 /// The answer that tells a worker machine each of `moved`, the units to
 /// tell it by the count each moved at, lowest first, and `shut`: cut to
 /// [`MOST_LINES`] and to [`LONGEST`], with the count to ask after next,
 /// which is the last line's where it was cut and `seq`, the node's own,
 /// where every one was told. A line says whether its unit ended only
 /// where `ends`, as a line of `changes` does and one of a source the
-/// table says doesn't.
+/// table says doesn't, and a line of a unit `table` says stays here
+/// goes with no sum ([`unsummed`]).
 fn answered(
     moved: BTreeMap<u64, (&Unit, &Kept)>,
     shut: Vec<String>,
     seq: u64,
-    ends: bool,
+    (ends, table): (bool, &Open),
 ) -> Response {
     // What the answer costs before any line, its count written as
     // long as one can be.
@@ -507,7 +495,7 @@ fn answered(
     let mut room = LONGEST.saturating_sub(written(&Ok(bare)));
     let (mut lines, mut count, all) = (Vec::new(), seq, moved.len());
     for (at, (unit, kept)) in moved {
-        let line = told(unit, kept, ends);
+        let line = unsummed(table, unit, told(unit, kept, ends));
         // With the comma that sets it apart from the line before.
         let long = line.to_string().len() + 1;
         // The first is told however long, since an answer cut to
@@ -542,7 +530,9 @@ impl Tray {
     /// it was told. A line is as its source's reader says one: of
     /// `changes` with whether the unit ended, and of a source the table
     /// says without, so the worker's node takes either as it takes its
-    /// own reader's.
+    /// own reader's. A line of a unit its source says stays here is
+    /// told only where `judged` answers for it ([`leaves`]), and is
+    /// otherwise passed by, the count going on past it.
     ///
     /// # Errors
     ///
@@ -561,7 +551,7 @@ impl Tray {
         (machine, source): (&str, &str),
         units: &[String],
         after: u64,
-        fences: &BTreeMap<String, Kind>,
+        (fences, judged): Judging<'_>,
     ) -> Reply {
         let Some(table) = self.open() else {
             return Err(
@@ -591,8 +581,9 @@ impl Tray {
             return Err(past.why);
         }
         let after = if after > held.seq { 0 } else { after };
-        let moved = held.told_beneath(&open, after, &named);
-        Ok(answered(moved, shut, held.seq, ends))
+        let mut moved = held.told_beneath(&open, after, &named);
+        moved.retain(|_, (unit, _)| leaves(&table, unit, judged));
+        Ok(answered(moved, shut, held.seq, (ends, table.as_ref())))
     }
 
     /// Each unit some worker machine asks of, having let go of what
@@ -735,10 +726,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     .to_owned(),
             );
         }
-        let told = self
-            .sensing
-            .tray
-            .told_a_machine((machine, source), units, after, fences);
+        let told = self.told_what_leaves((machine, source), units, after, fences);
         if told.is_ok() {
             let now = jiff::Timestamp::now().as_millisecond();
             self.sensing.machines_ask(now);

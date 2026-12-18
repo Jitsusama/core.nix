@@ -1766,7 +1766,37 @@ name.
   times as long as the last Nix run took, refused or timed out included,
   so deleting takes at most a fifth of the store's time, a rest a
   restart forgets at the cost of one delete; a batch temporary roots
-  hold whole runs no Nix and earns none. Nor does a delete begin short
+  hold whole runs no Nix and earns none. A healthy store gathers
+  besides: once a pass on its disk has had Nix delete something, which
+  is when Nix reads its links folder, and has left nothing it was
+  offered, what the routine is offered waits an hour from the pass's end
+  and goes in one delete, kept meanwhile as for the rest and journalled
+  in the rest's words, since a healthy disk wants no room and the rest
+  alone let a delete of seconds bring the next within the minute, five
+  such passes in one hour on 18 December, each reading the links
+  folder. A pass whose deletes took nothing begins no such hour, most
+  being a delete Nix refused, which read no links; nor does a pass that
+  left some it was offered, a batch kept for the rest or for a writer
+  of Nix's database, what it gave way with unjudged, or what it never
+  came to as its length cut it, and such a pass that deleted ends an
+  hour under way, as an ask's within one may, so garbage of more than
+  a batch, 8 GiB, goes a batch a rest as it did, an hour between them
+  saving no read and keeping the disk fuller. A pass that reached its
+  target was offered no more than it took, and begins the hour. Of the
+  passes offered Nix's garbage,
+  upkeep and the garbage's own are the routine; a reach and an
+  account's ask wait on the rest alone. Only a store's disk healthy now
+  gathers: measured in any other band it ends the gathering at once,
+  between passes too, and a restart forgets it. Nor does a store
+  within 10 GiB of Nix's own `min-free` gather, healthy or not, since
+  under that floor Nix collects by itself and every build waits behind
+  it. Known and left: the
+  hour and the rest are both kept by the wall clock, so a clock set
+  back holds Nix's deletes short of nearly full as far as it moved, or
+  until a restart; and the journal gives a batch the hour keeps the
+  rest's reason, so it says neither which of the two held it nor when
+  the hour ends. Nor
+  does a delete begin short
   of nearly full while another process holds Nix's database for
   writing, as the kernel answers for a write lock on byte 120 of
   `db/db.sqlite-shm` beside the temp roots, since that writer, a build
@@ -2252,7 +2282,84 @@ name.
   way, it stands down as a writers' hold begins, the hours end, the
   charger goes, power comes to be saved or a disk comes to be nearly
   full, through the tally too,
-  and goes on from the subvolumes it finished. A pass says in the
+  and goes on from the subvolumes it finished. A count rests where the
+  machine names files to rest for (`account.rests_while_locked`):
+  files another program holds locked while it works the disk hard, as
+  a machine that runs builds for others keeps one locked for each
+  build under way, and the system one for the length of its switch; a
+  folder named stands for every file straight in it, its first 4,096
+  entries, through no link. While another holds one locked a count,
+  by night or by hand, waits where it is, reading nothing, and goes on
+  from the folder it was in once the lock is let go, saying that it
+  rests, by the file, again each hour it rests still, and that it
+  goes on, with why (`src/counting/rests.rs`). A file's name is
+  another program's to choose, so one a line can't say as it is is
+  said quoted.
+  A walk cut short keeps nothing, so a count stood down for each
+  build would never end on a machine that has one under way most of
+  the time. A rest lasts as long as the lock and no longer: the
+  kernel lets a lock go with its last holder, so no age is asked of a
+  holder that died, and a file left behind unlocked rests nothing.
+  Beside a list of locks that stops reading, nothing else ends a rest
+  but what ends the count: a night's hours, the timer's span, or by
+  hand the hand that asked. So whoever may read a file named, or make
+  one in a folder named, can hold every count for as long as it keeps
+  a lock there, a shared one too, and through a count at rest the
+  locks that count keeps: to read a file is enough to lock it, so a
+  machine names only files and folders closed to every account it
+  doesn't trust with that.
+  The count reads the kernel's list of locks (`/proc/locks`), once a
+  second at most while it reads and each second while it rests, and
+  opens none of the files: a lock it took to ask, even for a moment,
+  would refuse whoever asks for the file without waiting, as a switch
+  of the system asks for its own. `linux::locked` holds the reading of
+  the list: a held lock of the kinds `FLOCK`, `POSIX` and `OFDLCK`
+  counts, a waiter's line and a lease don't, nor a lock the count's
+  own process took, since a count that rested for its disk's lock
+  would rest for itself, and a file is known by its device's two
+  numbers and its own. Its own is told by the process's number, which
+  a lock whose taker has ended keeps in the list: a count handed that
+  number anew reads beside such a lock. That is no chance alone: the
+  list is open to every account, numbers are handed out in order and
+  the count's hour is known, so an account that starts processes
+  enough can bring the number round, and gains a niced count reading
+  beside the work. The list is read only while a file named
+  stands, and once more where it names none, since the kernel lists a
+  page at a time and can leave a held lock out of one reading; a look
+  reads it a line at a time to its end, however long, since a list
+  refused for its length would end every rest at the word of any
+  process that took locks enough on files of its own. Such a process
+  sets instead how long a look takes, two readings of its list, so a
+  look asks every 4,096 lines whether the count is to stop and reads
+  no further where it is. A list that stops
+  reading under a count at rest ends the rest, and the count says
+  that and not that the lock let go. What ends a night's count ends one at rest within a second,
+  and the line says what ended it. A count at rest keeps what it had
+  in mind, its disk's lock and the lock its machine names
+  (`account.reads_lock`), and the seconds it says it took hold the
+  rest. Five things are known and left: a file on Btrfs is never found
+  locked, the list naming its device by numbers stat doesn't give, so
+  a machine names a lock on a disk of another kind, as `/run` is; a
+  count run inside a namespace of processes isn't shown a lock whose
+  taker has ended, though what it started holds it still; a Mac's
+  kernel lists no locks, and a count there says once, as a warning,
+  that it rests for none, as any count does whose list won't read; a
+  lock taken and let go within a second may never be seen; and a
+  count rests for a lock only, never for a writers' mark or a call,
+  which stand a night's count down as they did. A machine that is
+  made, used and unmade runs no guard, since nothing on it is its own
+  to clear, collect or link: it takes [`count.nix`][count] in
+  `nixos.nix`'s place, whose timer asks the command for a count of
+  each disk the machine names once a night
+  (`jitsusama.disk-guard.count`), at idle priority for processor and
+  disk, for no longer than the machine says, and which a switch
+  neither starts nor ends; the unit may write nowhere but the guard's
+  state folder, and a machine that takes both modules is refused as
+  it is built. A VM test starts the unit under a lock another program
+  holds, on a disk of each kind (`tests/vm/disks/disk-count.nix`). A
+  count the timer's span ends keeps
+  nothing of the disk it was reading, which the journal says, and the
+  count before stays with its own time. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on
   (`src/daemon/counting/says.rs`): a count reads gigabytes, and what
@@ -2263,6 +2370,9 @@ name.
   on it while it reads and lets it go as it ends
   (`src/daemon/counting/lock.rs`), so whatever else reads the disk
   hard by night and locks the same file never reads beside a count.
+  A count at rest keeps it, so on a machine that names files to rest
+  for as well, whatever else locks this one waits for as long as the
+  count rests, hours where a build runs for hours.
   A count that finds the lock held waits, said as the wait begins and
   each hour it goes on, with the tool named that tells the holder
   (`lslocks`, or `lsof` on a Mac); hours that end on the wait say, as a warning, that the
@@ -2310,7 +2420,9 @@ name.
   things of such a night are known and
   unmended. A walk told to stand down keeps nothing and starts again,
   and the guard's line says so: one that takes longer than the night
-  leaves it between stand-downs never ends. And its memory is held in
+  leaves it between stand-downs never ends, which a machine that
+  names what to rest for is spared for the work it names. And its
+  memory is held in
   the guard's own unit, under the bound that unit was given for a guard
   that holds far less. The disks after a walk that never ends don't wait
   behind it: a disk whose count a stop cut short is asked through after
@@ -2490,7 +2602,32 @@ name.
   the guard and read by any account, as its status file is: it names
   every class and every thing straight in an `each` root with its bytes,
   so declare `each` only where those names may be read by every account
-  on the machine. A disk not counted for thirty days has its count and
+  on the machine. A class says which part of the machine's disk it is
+  where its machine declares one (`part`: one word of the letters a to
+  z, as `trees` or `store`, refused at the config check otherwise), so
+  a reader that knows none of the machine's paths sums the classes'
+  own bytes by it; a class of no part says none. A workstation's
+  classes say four (`nixos.nix`): `trees` for the agents' work trees,
+  `scratch` for the quests' scratch, `logs` for pi's session logs and
+  `store` for the Nix store. A count that met less
+  than it was asked of says `"whole": false`: a walk that left a root
+  unread, couldn't read something beneath one or came to the most it
+  keeps in mind, and a count of a disk's trees that left a root out as
+  a link or read a disk it couldn't write to, whose notes say which,
+  so its classes hold more than it says. A root reached through a
+  link is of no disk the count can tell without following it, so it
+  leaves every disk's count of trees short, not one's. A folder gone
+  between its listing and its opening holds nothing and leaves a walk
+  whole, as a root that isn't there does: a count that rested for
+  hours meets many. One moved meanwhile reads the same, and is
+  counted where it lies now only if the walk came there after, so a
+  note says how many were gone, with the first: the least there were,
+  since a name gone between its folder's listing and its own stat is
+  met not at all. A count says nothing
+  of being whole otherwise, one kept before this
+  was said reads as whole, and a walk stood down is kept not at all.
+  Both are in the file alone: the account's own words say neither. A
+  disk not counted for thirty days has its count and
   its runs let go, its folder left with the `lock` alone: removed too, a
   count of that disk could make another and begin on runs being
   removed. Its age is asked again once the lock is held, since a count
@@ -4444,6 +4581,7 @@ For such a count the account's `runs`, `subvolumes` and `read` say the files cou
 given and the roots read.
 
 [1]: ../disk-account/AGENTS.md
+[count]: count.nix
 [darwin]: darwin.nix
 [home]: home.nix
 [nixos]: nixos.nix

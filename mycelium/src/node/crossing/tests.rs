@@ -364,7 +364,7 @@ async fn only_a_fyi_finding_or_question_to_peers_crosses() {
         pid: None,
         hosted: false,
         invite: None,
-        rest: serde_json::Map::new(),
+        rest: crate::record::Rest::default(),
     };
     let crossing = crate::flow::Crossing {
         message: hold.clone(),
@@ -383,8 +383,7 @@ async fn only_a_fyi_finding_or_question_to_peers_crosses() {
     hold.pid = Some(1);
     hold.hosted = true;
     hold.invite = Some("#harness".to_owned());
-    hold.rest
-        .insert("starts".to_owned(), json!("2026-11-03T21:15:00Z"));
+    hold.rest = std::iter::once(("starts".to_owned(), json!("2026-11-03T21:15:00Z"))).collect();
     let crossing = crate::flow::Crossing {
         message: hold.clone(),
         from_realm: "personal".to_owned(),
@@ -402,7 +401,7 @@ async fn only_a_fyi_finding_or_question_to_peers_crosses() {
         "said and written as the taking node's own"
     );
     assert!(
-        !first.hosted && first.invite.is_none() && first.rest.is_empty(),
+        !first.hosted && first.invite.is_none() && first.rest == crate::record::Rest::default(),
         "the sender's conversation, invite and unread fields stay behind: {first:?}"
     );
     assert!(
@@ -440,7 +439,7 @@ async fn a_receptors_signal_never_crosses_into_another_realm() {
                 pid: None,
                 hosted: false,
                 invite: None,
-                rest: serde_json::Map::new(),
+                rest: crate::record::Rest::default(),
             },
             from_realm: "personal".to_owned(),
         };

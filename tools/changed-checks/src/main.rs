@@ -303,7 +303,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     match sent::elsewhere(options, &root, &base, &system).map_err(broke)? {
         Went::Ended(0) => return Ok(()),
         Went::Ended(code) => return Err(Failure::passed(code, "the run sent elsewhere failed")),
-        Went::TurnedAway(ended) => return Err(ended),
+        Went::TurnedAway(ended) | Went::Held(ended) | Went::Unsent(ended) => return Err(ended),
         Went::Nowhere => {}
     }
     // Asked to, or the far side's run, which runs where it was sent.
@@ -333,18 +333,13 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     }
     // The far side's runs share a builder made for them; this machine's
     // take turns (`turn.rs` says why).
-    let _turn =
-        if env::var_os(HERE).is_none() {
-            let lock = cache().join("changed-checks/evaluating-here.lock");
-            Some(turn::taken(&lock, || {
-            eprintln!(
-                "changed-checks: another run evaluates on this machine, so this waits its turn"
-            );
-        })
-        .map_err(broke)?)
-        } else {
-            None
-        };
+    // One that waited is asked again whether the machine holds sessions.
+    let _turn = if env::var_os(HERE).is_none() {
+        let lock = cache().join("changed-checks/evaluating-here.lock");
+        Some(sent::turn_here(&lock)?)
+    } else {
+        None
+    };
     let held = lands::beside(quarantine::on_main(&root, ORIGIN_MAIN), &root, ORIGIN_MAIN);
     let mut noted = Run::new(&base, &system);
     noted.aged(runs::committed(&root));
@@ -372,19 +367,7 @@ fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
     let system = busiest_system(&format!("git+file://{root}"))?;
     let options = Options::parse(std::iter::once("--keep-base".to_owned()))
         .map_err(|failure| failure.what)?;
-    Ok(match sent::elsewhere(&options, &root, head, &system)? {
-        Went::Ended(0) => true,
-        // No builder answered while a lender runs, as when a switch
-        // replaces one, or a builder the keep is counted on lacks its
-        // record: either is sent again in minutes. So is a machine that
-        // builds for itself, having waited its longest for a turn and
-        // given up, or holding sessions for now.
-        Went::Ended(UNANSWERED) | Went::TurnedAway(_) => false,
-        Went::Ended(_) => return Err("the far side's run failed".to_owned()),
-        // Not sent at all, for a reason that holds as long as the head
-        // does, so it waits as long as a failure.
-        Went::Nowhere => return Err("it wasn't sent to a builder".to_owned()),
-    })
+    sent::elsewhere(&options, &root, head, &system)?.kept()
 }
 
 /// The system whose checks are the most, `checks::busiest` says why. Only

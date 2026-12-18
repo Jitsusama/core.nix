@@ -933,7 +933,7 @@ in
               default = false;
               description = ''
                 Whether the node starts a cell for the desk where it
-                holds changes and none of its quest's cells runs, one
+                holds changes and none of its hypha's cells runs, one
                 ask in ten minutes at the most. A node from before
                 starts refuses a table naming it and says nothing at
                 all, so set it only once every node of this machine
@@ -945,8 +945,8 @@ in
       );
       default = [ ];
       description = ''
-        The person's desks: quests fed the reviews asked of the person on
-        changes no quest here claims, each on those a receptor says are
+        The person's desks: hyphae fed the reviews asked of the person on
+        changes no hypha here claims, each on those a receptor says are
         by an author it names and on no other. A receptor's word of an
         author proves none, as `by` says. The desks are the person's
         word alone, in the same store file as `stimuli`, so a desk is
