@@ -105,6 +105,9 @@ pub struct Telling {
     /// Systems built elsewhere refused for themselves since an update last
     /// went through.
     untaken: Option<Untaken>,
+    /// When an update last went through, whoever asked for it, in seconds
+    /// since 1970.
+    updated: Option<u64>,
 }
 
 /// A run of systems built elsewhere the daemon refused for themselves.
@@ -190,7 +193,8 @@ impl Telling {
     /// person's, as `went_through` does, except for a pause: a person's
     /// ask runs through a pause and is no sign it ended, so a pause told
     /// stays told, and a pause's notice still to give stands.
-    pub fn someone_updated(&mut self) {
+    pub fn someone_updated(&mut self, at: u64) {
+        self.updated(at);
         self.told = None;
         self.untaken = None;
         let a_pause = |from: &str| held::paused_by(from).is_some();
@@ -204,6 +208,12 @@ impl Telling {
         {
             self.retell = None;
         }
+    }
+
+    /// Counts an update that went through at `at`, in seconds since 1970,
+    /// whoever asked for it.
+    pub fn updated(&mut self, at: u64) {
+        self.updated = self.updated.max(Some(at));
     }
 
     /// Counts an ask refused for `why` at `now`, in seconds since 1970,
@@ -369,7 +379,7 @@ mod tests {
         };
         assert!(
             why.starts_with(&format!("{NOT_TAKEN_OPENING} 61 minutes, refused 4 times"))
-                && why.contains("`update-to-main ask`")
+                && why.contains("an update asked for at this machine builds main here")
                 && why.ends_with(
                     "The last refusal: checking the built system is signed by a key \
                      this machine trusts failed: error: path '/nix/store/d' is untrusted"
@@ -482,7 +492,7 @@ mod tests {
         );
         f.told();
         // The person builds main here, as the notice says.
-        a_persons_update(&mut f);
+        a_persons_update(&mut f, at_hour + 30);
         let after = at_hour + 60;
         assert_eq!(
             answered_at(&mut f, "c", &not_taken("c"), after),
@@ -504,12 +514,13 @@ mod tests {
             followed: Followed::new(),
             boots: None,
         };
-        f.saw_ended(&at("a"), &format!("{}\n", before.json()));
+        f.saw_ended(&at("a"), &format!("{}\n", before.json()), 0);
         f
     }
 
-    /// Shows `f` an update a person asked for that ended done at `b`.
-    fn a_persons_update(f: &mut Follower) {
+    /// Shows `f` an update a person asked for that ended done at `b`,
+    /// `wall` seconds since 1970.
+    fn a_persons_update(f: &mut Follower, wall: u64) {
         let theirs = Line::Done {
             commit: "b".to_owned(),
             applied: crate::line::Applied::Now,
@@ -518,7 +529,7 @@ mod tests {
             boots: None,
             followed: Followed::new(),
         };
-        f.saw_ended(&at("b"), &format!("{}\n", theirs.json()));
+        f.saw_ended(&at("b"), &format!("{}\n", theirs.json()), wall);
     }
 
     /// A refusal of a pause asked by uid 1000 at `at`, in the daemon's own
@@ -551,9 +562,76 @@ mod tests {
             "a pause was told without how long or who: {told}"
         );
         assert!(
-            told.contains("`update-to-main resume`"),
-            "a pause was told without the way out: {told}"
+            told.contains("once they're resumed"),
+            "a pause was told without what ends it: {told}"
         );
+    }
+
+    #[test]
+    fn a_pause_is_told_only_a_day_after_the_last_update_went_through() {
+        let day = PAUSE_TOLD_AFTER;
+        let paused = paused_at(1_000);
+        let updated = 1_000 + day * 3;
+        // A switch starts the follower again, knowing nothing it told, and
+        // the profile says when: that switch was an update someone asked
+        // for, which runs through a pause.
+        let mut started_again = Follower::default();
+        started_again.saw_switched_at(updated);
+        let mut saw_theirs = seen_running();
+        a_persons_update(&mut saw_theirs, updated);
+        let mut its_own = Follower::default();
+        let through = Line::Unchanged {
+            commit: "c".to_owned(),
+            followed: Followed::new(),
+            boots: None,
+        };
+        answered(&mut its_own, &through, updated);
+        for (whose, mut f) in [
+            ("a switch its profile names", started_again),
+            ("someone's ask", saw_theirs),
+            ("its own ask", its_own),
+        ] {
+            for after in [60, day - 1] {
+                assert_eq!(
+                    answered(&mut f, &paused, updated + after),
+                    None,
+                    "a pause three days old was told {after} s after an update, by {whose}, \
+                     went through"
+                );
+            }
+            assert!(
+                answered(&mut f, &paused, updated + day)
+                    .is_some_and(|told| told.contains("for 4 days,")),
+                "a pause went untold a day after the last update, by {whose}, went through"
+            );
+        }
+    }
+
+    #[test]
+    fn no_notice_hands_its_person_a_command_to_type() {
+        let mut f = Follower::default();
+        let unparsed = refused(&held::said_of(&held::parsed(Some("{"))));
+        let pause = answered(&mut f, &paused_at(1_000), 1_000 + PAUSE_TOLD_AFTER);
+        let unread = answered(&mut f, &unparsed, 1_800_000_000);
+        let mut f = Follower::default();
+        answered_at(&mut f, "a", &not_taken("a"), 1_000);
+        let untaken = answered_at(&mut f, "a", &not_taken("a"), 1_000 + NOT_TAKEN_TOLD_AFTER);
+        for told in [pause, unread, untaken] {
+            let told = told.expect("a notice went untold");
+            assert!(
+                !told.contains('`') && !told.contains("update-to-main "),
+                "a notice handed its person a command to type: {told}"
+            );
+        }
+        // A Mac's notice says its own words for each, and names only the
+        // follower's log, whose name no space follows.
+        let mac = include_str!("../tells-on-a-mac.sh");
+        for said in mac.lines().filter(|line| !line.starts_with('#')) {
+            assert!(
+                !said.contains("update-to-main "),
+                "a Mac's notice handed its person a command to type: {said}"
+            );
+        }
     }
 
     #[test]
@@ -592,7 +670,7 @@ mod tests {
         answered(&mut f, &paused, first).expect("a pause two days old went untold");
         f.told();
         // A person's ask runs through the pause, which stands after it.
-        a_persons_update(&mut f);
+        a_persons_update(&mut f, first + 60);
         assert_eq!(
             answered(&mut f, &paused, first + 20 * 60),
             None,
@@ -645,7 +723,7 @@ mod tests {
     }
 
     #[test]
-    fn a_notice_still_to_give_is_dropped_by_a_persons_update_unless_a_pauses() {
+    fn a_notice_still_to_give_is_dropped_by_a_persons_update() {
         // Systems not taken: the person built main here, as it says.
         let at_hour = 1_000 + NOT_TAKEN_TOLD_AFTER;
         let mut f = seen_running();
@@ -653,7 +731,7 @@ mod tests {
         let why = answered_at(&mut f, "a", &not_taken("a"), at_hour)
             .expect("systems not taken for an hour went untold");
         f.not_told(&why, at_hour);
-        a_persons_update(&mut f);
+        a_persons_update(&mut f, at_hour + 30);
         assert_eq!(
             f.to_tell(at_hour + RETELL_AT_MOST),
             None,
@@ -665,22 +743,28 @@ mod tests {
         f.asked(at("a"), &refused(&why), "refused", None, Instant::now());
         let told = f.to_tell(1_000).expect("a wait for a person went untold");
         f.not_told(&told, 1_000);
-        a_persons_update(&mut f);
+        a_persons_update(&mut f, 1_030);
         assert_eq!(
             f.to_tell(1_000 + RETELL_AT_MOST),
             None,
             "a wait for a hold was tried again after a person's update made the switch"
         );
-        // A pause still stands after a person's ask ran through it.
+        // A pause stands after a person's ask ran through it, but the
+        // machine was updated, so its notice waits a day with no update.
         let mut f = seen_running();
         let now = 1_000 + PAUSE_TOLD_AFTER;
-        let told = answered(&mut f, &paused_at(1_000), now).expect("a pause a day old went untold");
+        let paused = paused_at(1_000);
+        let told = answered(&mut f, &paused, now).expect("a pause a day old went untold");
         f.not_told(&told, now);
-        a_persons_update(&mut f);
+        a_persons_update(&mut f, now + 30);
         assert_eq!(
             f.to_tell(now + RETELL_FIRST),
-            Some(told),
-            "a pause's notice still to give was dropped by a person's update"
+            None,
+            "a pause's notice still to give was given a minute after a person's update"
+        );
+        assert!(
+            answered(&mut f, &paused, now + 30 + PAUSE_TOLD_AFTER).is_some(),
+            "a pause's notice a person's update dropped ungiven was never raised again"
         );
     }
 
@@ -854,13 +938,11 @@ mod tests {
             "a held file that won't parse was told as an old pause: {told}"
         );
         assert!(
-            told.contains("`update-to-main resume`") && told.contains("no longer held"),
-            "no way out, or no word of the holds it lost: {told}"
+            told.contains("no longer held"),
+            "no word of the holds it lost: {told}"
         );
-        let hold = told
-            .find("`update-to-main hold")
-            .expect("no way to hold again");
-        let resume = told.find("`update-to-main resume`").expect("no way out");
+        let hold = told.find("hold any again").expect("no word to hold again");
+        let resume = told.find("resumed").expect("no word of what ends it");
         assert!(
             hold < resume,
             "resuming was told before holding again, dropping the last guard first: {told}"

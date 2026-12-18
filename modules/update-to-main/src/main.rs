@@ -391,7 +391,7 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                 unread = None;
                 seen = Some(heads.clone());
                 let ended = fs::read_to_string(&config.ended).unwrap_or_default();
-                follower.saw_ended(&heads, &ended);
+                follower.saw_ended(&heads, &ended, follow::wall());
                 if let Some(at) = follow::profile_changed(&config.profile, Instant::now()) {
                     follower.saw_switch(at);
                 }

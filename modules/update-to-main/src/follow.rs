@@ -293,7 +293,7 @@ impl Follower {
     /// person's ask runs through a pause and doesn't end it. The first
     /// read may be from before a rollback, which writes no ending, so it's
     /// only kept to compare with.
-    pub fn saw_ended(&mut self, heads: &Followed, ended: &str) {
+    pub fn saw_ended(&mut self, heads: &Followed, ended: &str, wall: u64) {
         if self.ended.as_deref() == Some(ended) {
             return;
         }
@@ -308,7 +308,7 @@ impl Follower {
             ) = serde_json::from_str(ended.trim())
         {
             self.current = self.ran(heads, &commit, &followed);
-            self.telling.someone_updated();
+            self.telling.someone_updated(wall);
         }
         self.ended = Some(ended.to_owned());
     }
@@ -376,6 +376,12 @@ impl Follower {
         if self.switched.is_none_or(|switched| at > switched) {
             self.switched = Some(at);
         }
+    }
+
+    /// Counts when the machine last switched, in seconds since 1970, as
+    /// its system profile says (`switched_at`).
+    pub fn saw_switched_at(&mut self, wall: u64) {
+        self.telling.updated(wall);
     }
 
     /// Counts whether someone is at the machine at a look made at `at`.
@@ -3132,7 +3138,7 @@ pub(crate) mod tests {
         // A person's update switched the machine to b.
         let theirs = ended_file(&switched_to("b"));
         f.saw_system(Some(system_n(2)));
-        f.saw_ended(&main_at("b"), &theirs);
+        f.saw_ended(&main_at("b"), &theirs, 0);
         let refused_at = t + EVERY;
         f.asked(
             main_at("b"),
@@ -3141,14 +3147,14 @@ pub(crate) mod tests {
             Some(system_n(2)),
             refused_at,
         );
-        f.saw_ended(&main_at("b"), &theirs);
+        f.saw_ended(&main_at("b"), &theirs, 0);
         assert!(
             !f.should_ask(&main_at("b"), &theirs, refused_at + BUSY_AGAIN, EVERY),
             "a machine someone else's update switched was asked again each minute for what it runs"
         );
         // Someone rolled it back, which writes no ending.
         f.saw_system(Some(system_n(3)));
-        f.saw_ended(&main_at("b"), &theirs);
+        f.saw_ended(&main_at("b"), &theirs, 0);
         assert!(
             f.should_ask(&main_at("b"), &theirs, refused_at + 2 * BUSY_AGAIN, EVERY),
             "a rollback after someone else's update counted as running what that update named"
@@ -3160,7 +3166,7 @@ pub(crate) mod tests {
         let mut f = Follower::default();
         f.saw_system(Some(system_n(1)));
         // A rollback since may have left the machine on another system.
-        f.saw_ended(&main_at("a"), &ended_file(&unchanged("a")));
+        f.saw_ended(&main_at("a"), &ended_file(&unchanged("a")), 0);
         assert_eq!(
             f.runs(),
             None,
@@ -3211,13 +3217,13 @@ pub(crate) mod tests {
         f.saw_system(Some(system_n(1)));
         let mut heads = main_at("folder");
         heads.insert("core".to_owned(), "c1".to_owned());
-        f.saw_ended(&heads, "");
+        f.saw_ended(&heads, "", 0);
         let theirs = Line::Unchanged {
             commit: "mains-head".to_owned(),
             followed: Followed::from([("core".to_owned(), "c1".to_owned())]),
             boots: None,
         };
-        f.saw_ended(&heads, &ended_file(&theirs));
+        f.saw_ended(&heads, &ended_file(&theirs), 0);
         assert_eq!(
             f.runs().map(|runs| &runs.heads),
             Some(&heads),
