@@ -69,6 +69,23 @@ import { parseQuestFrontMatter } from "../../../../lib/quest/index.ts";
 import { type FakePi, fakePi } from "../../../support/fake-pi.ts";
 import { succeeded } from "../_helpers.ts";
 
+/**
+ * When the machine says it booted, for a case that sets it: a start
+ * reads the machine's own, and one that runs moments after a boot
+ * would find no start late.
+ */
+const boot = vi.hoisted((): { at: number | undefined } => ({ at: undefined }));
+vi.mock("../../../../lib/internal/machine/booted.ts", async (original) => {
+	const real =
+		await original<
+			typeof import("../../../../lib/internal/machine/booted.ts")
+		>();
+	return {
+		...real,
+		machineBooted: (read?: () => string) => boot.at ?? real.machineBooted(read),
+	};
+});
+
 let root: string;
 /** The log the session under test runs on, and another. */
 let log: string;
@@ -147,6 +164,7 @@ beforeEach(() => {
 	clearDiscoveryCache();
 });
 afterEach(() => {
+	boot.at = undefined;
 	for (const id of ["a", "b", "tab", "aaaaaa"]) restartOver(id);
 	clearDiscoveryCache();
 	vi.restoreAllMocks();
@@ -298,7 +316,7 @@ describe("a conversation its host holds", () => {
 
 		expect(startAwaited("a"), "it runs on: none is awaited").toBeUndefined();
 		expect(
-			releaseStartsThatNeverCame(new Date(Date.now() + 10 * 60_000)),
+			releaseStartsThatNeverCame(new Date(Date.now() + 3_600_000), () => 0),
 			"so no later start detaches a session that runs",
 		).toEqual([]);
 		expect(listed(state.questDir, "a")?.status).toBe("active");
@@ -433,12 +451,13 @@ describe("a conversation its host holds", () => {
 		await shutDown(pi, "a", log);
 		const said = startAwaited("a");
 		if (!said) throw new Error("no start awaited");
-		// Its end was longer ago than a start takes.
+		// Its end was longer ago than a start takes, on a machine up longer.
 		const long = new Date(Date.now() - START_COMES_WITHIN_MS - 1000);
 		writeFileSync(
 			join(startsAwaitedDir(), "a.json"),
 			JSON.stringify({ ...said, at: long.toISOString() }),
 		);
+		boot.at = Date.now() - 3_600_000;
 
 		await start(fakePi(), "b", null);
 
@@ -506,6 +525,8 @@ describe("a pi in a window of its own", () => {
 describe("what an end and a start say of a start awaited", () => {
 	const at = new Date("2026-12-18T20:00:00.000Z");
 	const later = (ms: number) => new Date(at.getTime() + ms);
+	/** A machine that won't say when it booted: the file's time counts. */
+	const unsaid = () => undefined;
 
 	/** A hypha listing `id` as held by the process `instanceId`. */
 	async function listing(id: string, instanceId: string): Promise<string> {
@@ -594,7 +615,7 @@ describe("what an end and a start say of a start awaited", () => {
 
 	it("says nothing came where no end awaited a start", () => {
 		expect(startCame("aaaaaa", null, "came")).toBe(false);
-		expect(releaseStartsThatNeverCame(at)).toEqual([]);
+		expect(releaseStartsThatNeverCame(at, unsaid)).toEqual([]);
 	});
 
 	it("detaches only a start that is late, and only the process that left", async () => {
@@ -628,13 +649,13 @@ describe("what an end and a start say of a start awaited", () => {
 		writeFileSync(join(startsAwaitedDir(), "notes.txt"), "kept");
 
 		expect(
-			releaseStartsThatNeverCame(later(START_COMES_WITHIN_MS)),
+			releaseStartsThatNeverCame(later(START_COMES_WITHIN_MS), unsaid),
 			"at the bound it is still awaited",
 		).toEqual([]);
 		expect(listed(late, "aaaaaa")?.status).toBe("active");
 
 		expect(
-			releaseStartsThatNeverCame(later(START_COMES_WITHIN_MS + 1)),
+			releaseStartsThatNeverCame(later(START_COMES_WITHIN_MS + 1), unsaid),
 		).toEqual(["aaaaaa"]);
 
 		expect(listed(late, "aaaaaa")?.status).toBe("detached");
@@ -645,5 +666,42 @@ describe("what an end and a start say of a start awaited", () => {
 			.filter((entry) => entry.isFile())
 			.map((entry) => entry.name);
 		expect(files.sort()).toEqual(["bbbbbb.json", "notes.txt"]);
+	});
+
+	// A machine stopped for days with its sessions between an end and a
+	// start: the first one back would detach each of the others.
+	it("counts a start's lateness from the machine's boot, where that is the later", async () => {
+		const questDir = await listing("aaaaaa", "left");
+		awaitStart({ session: "aaaaaa", instanceId: "left", questDir }, at);
+		const days = 16 * 24 * 3_600_000;
+		const booted = () => at.getTime() + days;
+
+		expect(
+			releaseStartsThatNeverCame(later(days + START_COMES_WITHIN_MS), booted),
+			"sixteen days old, on a machine up for as long as a start takes",
+		).toEqual([]);
+		expect(listed(questDir, "aaaaaa")?.status).toBe("active");
+		expect(startAwaited("aaaaaa"), "still awaited").toBeDefined();
+
+		expect(
+			releaseStartsThatNeverCame(
+				later(days + START_COMES_WITHIN_MS + 1),
+				booted,
+			),
+		).toEqual(["aaaaaa"]);
+		expect(listed(questDir, "aaaaaa")?.status).toBe("detached");
+	});
+
+	it("counts from its file's time on a machine that booted before it", async () => {
+		const questDir = await listing("aaaaaa", "left");
+		awaitStart({ session: "aaaaaa", instanceId: "left", questDir }, at);
+		const booted = () => at.getTime() - 3_600_000;
+
+		expect(
+			releaseStartsThatNeverCame(later(START_COMES_WITHIN_MS), booted),
+		).toEqual([]);
+		expect(
+			releaseStartsThatNeverCame(later(START_COMES_WITHIN_MS + 1), booted),
+		).toEqual(["aaaaaa"]);
 	});
 });
