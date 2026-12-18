@@ -78,6 +78,29 @@ describe("a done file's word that its session left at rest", () => {
 		});
 	});
 
+	it("keeps of its flags only those that choose its model, each as two words", () => {
+		const flags = [
+			"--no-extensions",
+			"--model=anthropic/claude-opus-5:high",
+			"--models",
+			"opus*,sonnet-4.5",
+			"--tools",
+			"read",
+		];
+
+		expect(parkedSaidIn(done(kept({ flags })))).toMatchObject({
+			lands: "parked",
+			parked: {
+				flags: [
+					"--model",
+					"anthropic/claude-opus-5:high",
+					"--models",
+					"opus*,sonnet-4.5",
+				],
+			},
+		});
+	});
+
 	it("never reads the wake file of the machine it left", () => {
 		const read = parkedSaidIn(done(kept({ wake: "/run/holds/abc.wake" })));
 
@@ -163,6 +186,33 @@ describe("a done file's word that its session left at rest", () => {
 			"flags",
 		],
 		["a flag that is no word", kept({ flags: ["--model", 5] }), "flags"],
+		// What a node's screen of a wake's command refuses, refused here
+		// too: these words reach a pi started outside any fence.
+		[
+			"a model named by a word that opens as a flag",
+			kept({ flags: ["--model", "-e"] }),
+			"flags",
+		],
+		[
+			"a model named by a path",
+			kept({ flags: ["--model", "/scratch/x.ts"] }),
+			"flags",
+		],
+		[
+			"a provider named with a blank",
+			kept({ flags: ["--provider", "a b"] }),
+			"flags",
+		],
+		[
+			"a list of models one of which climbs",
+			kept({ flags: ["--models", "opus*,../x"] }),
+			"flags",
+		],
+		[
+			"a pattern where one model is named",
+			kept({ flags: ["--model=opus*"] }),
+			"flags",
+		],
 	])("lands awake, saying why, on %s", (_what, said, names) => {
 		const why = unread(said);
 

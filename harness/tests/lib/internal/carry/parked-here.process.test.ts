@@ -9,7 +9,14 @@
  * (`tests/scripts/pi-carry-lands-parked.process.test.ts`).
  */
 
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
@@ -27,14 +34,18 @@ const QUEST = "QEST-20261218-HERE01";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
+/** The name its log goes by, which a done file that names a session to arrive says. */
+const LOG = "2026-12-18T14-00-00-000Z_01a19111-pi-here.jsonl";
+
 /**
  * An arrival that ended, its done file saying `parked` of a session at
- * rest and whatever else `more` says of it.
+ * rest and whatever else `more` says of it, run under `env`.
  */
 function arrived(
 	parked: Record<string, unknown>,
 	whole = true,
 	more: Record<string, unknown> = {},
+	env: NodeJS.ProcessEnv = {},
 ) {
 	const top = folder(made, "here");
 	const handover = join(top, "handover");
@@ -48,6 +59,7 @@ function arrived(
 			quest: QUEST,
 			cwd: "~/work",
 			trees: [],
+			sessionFile: LOG,
 			landsParked: true,
 			parked: {
 				addresses: ["HU14ZQ"],
@@ -71,7 +83,7 @@ function arrived(
 		copyHere: false,
 		say: (line) => said.push(line),
 		pid: process.pid,
-		env: {},
+		env,
 		starts: async (command, at) => {
 			started.push(command);
 			startedAt.push(at);
@@ -111,26 +123,67 @@ describe("a parked arrival that doesn't park", () => {
 		).toEqual({ at: expect.any(String), from: "osprey", ...line });
 	});
 
-	it("starts it in the folder it arrived in, under the fence it left under", async () => {
-		const log = "2026-12-18T14-00-00-000Z_01a19111-pi-here.jsonl";
-		const fenced = arrived({}, true, { sessionFile: log, fence: "strict" });
-		const unfenced = arrived({}, true, { sessionFile: log, fence: "none" });
-		const unsaid = arrived({}, true, { sessionFile: log });
+	it("starts it in the folder it arrived in, told its hypha, under the fence it left under", async () => {
+		const fenced = arrived({}, true, { fence: "strict" });
+		const unfenced = arrived({}, true, { fence: "none" });
+		const unsaid = arrived({}, true);
 
 		for (const one of [fenced, unfenced, unsaid]) await landedParked(one.given);
 
 		// No tree came with it, so it arrived in its hypha's scratch.
 		expect(fenced.startedAt).toEqual([
-			{ cwd: fenced.scratch, sandbox: "strict" },
+			{ cwd: fenced.scratch, sandbox: "strict", quest: QUEST },
 		]);
 		expect(
 			unfenced.startedAt,
-			"one that ran unfenced is started so, whatever this process runs under",
-		).toEqual([{ cwd: unfenced.scratch, sandbox: "off" }]);
+			"one that ran unfenced is started so where its hold names no fence",
+		).toEqual([{ cwd: unfenced.scratch, sandbox: "off", quest: QUEST }]);
 		expect(
 			unsaid.startedAt,
 			"one whose done file says no fence starts as this process runs",
-		).toEqual([{ cwd: unsaid.scratch, sandbox: undefined }]);
+		).toEqual([{ cwd: unsaid.scratch, sandbox: undefined, quest: QUEST }]);
+	});
+
+	it.each<[string, string, string | undefined]>([
+		// Its hold's own fence, what its done file says, what it is set to.
+		["strict", "none", undefined],
+		["strict", "fence", undefined],
+		["fence", "none", undefined],
+		["fence", "strict", "strict"],
+		["off", "fence", "fence"],
+	])(
+		"never loosens the fence its hold was started in: in %s, having left under %s",
+		async (holds, left, sets) => {
+			const one = arrived({}, true, { fence: left }, { PI_SANDBOX: holds });
+
+			await landedParked(one.given);
+
+			expect(one.startedAt).toMatchObject([{ sandbox: sets }]);
+		},
+	);
+
+	it("starts nothing, and ends 1, where the fence it left under can't be told", async () => {
+		// A done file that names no session to arrive says no fence of one.
+		const one = arrived({}, true, { sessionFile: undefined });
+
+		expect(await landedParked(one.given)).toBe(1);
+		expect(one.started, "rather than start it looser").toEqual([]);
+	});
+
+	it("keeps how it landed through no folder made a link", async () => {
+		const one = arrived({});
+		const outside = folder(made, "outside");
+		// A fenced command of the hypha can write its scratch.
+		symlinkSync(outside, join(one.scratch, "arrivals"));
+
+		await landedParked(one.given);
+
+		expect(readdirSync(outside), "nothing is written where it leads").toEqual(
+			[],
+		);
+		expect(one.said, "and how it landed is still said").toMatchObject([
+			{ kind: "landed", parked: false },
+		]);
 	});
 
 	it("starts no pi where a launcher starts it, and ends as the arrival's last words were said", async () => {
@@ -226,13 +279,23 @@ describe("the session's pi started where this process can't be replaced", () => 
 
 	it("ends 127 where no such program is on its path, never reading a folder named loosely", async () => {
 		const bin = binWith("pi", "exit 0");
+		// A pi lying where a folder named loosely leads from the folder
+		// it starts in, which a fenced command can write.
+		const into = folder(made, "arrived-in");
+		mkdirSync(join(into, "relative"));
+		writeFileSync(join(into, "relative", "pi"), "#!/bin/sh\nexit 9\n");
+		chmodSync(join(into, "relative", "pi"), 0o755);
 
 		expect(await asChild(["pi"], folder(made, "empty")), "none there").toBe(
 			127,
 		);
 		expect(
-			await asChild(["pi"], `relative:${bin}`),
-			"a folder that isn't a whole path is passed over, the next read",
+			await asChild(["pi"], "relative", into),
+			"one found only through a folder that isn't a whole path is never run",
+		).toBe(127);
+		expect(
+			await asChild(["pi"], `relative:${bin}`, into),
+			"such a folder is passed over, the next read",
 		).toBe(0);
 	});
 });

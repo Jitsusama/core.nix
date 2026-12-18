@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
+	rmSync,
 	statSync,
 	symlinkSync,
 	writeFileSync,
@@ -49,7 +50,10 @@ const carry = (more: Partial<WarmingCarry> = {}): WarmingCarry => ({
 	...more,
 });
 
-/** A handover folder, and the two folders a landing lays into. */
+/** The moment the landing lays them: half an hour after the carry's last refresh. */
+const NOW = Date.parse("2026-12-18T15:00:00.000Z");
+
+/** A handover folder, the two folders a landing lays into, and the moment. */
 function landing() {
 	const top = folder(made, "warm");
 	const handover = join(top, "handover");
@@ -58,7 +62,21 @@ function landing() {
 		handover,
 		warming: join(top, "state", "warming"),
 		pending: join(top, "state", "warming-pending"),
+		now: NOW,
 	};
+}
+
+/** `held`'s file as it would lie with `field` said as the number `written`. */
+function withNumber(
+	held: WarmingCarry,
+	field: "at" | "refreshedAt" | "warms",
+	written: string,
+): Buffer {
+	const said = JSON.stringify(held).replace(
+		`"${field}":${held[field]}`,
+		`"${field}":${written}`,
+	);
+	return gzipSync(said);
 }
 
 /** Whether anything was laid in either folder of `at`. */
@@ -107,6 +125,25 @@ describe("a parked session's cache carry, laid where it lands", () => {
 			"a neighbour learns it is due from the folder's listing",
 		).toBe(carry().refreshedAt);
 		expect(file.mode & 0o777, "it is the conversation").toBe(0o600);
+	});
+
+	// The carry's own writer leaves these out, and a fenced command of
+	// the hypha can write the file: a neighbour's pi sends its headers.
+	it("lays no header that could carry a credential", () => {
+		const at = landing();
+		const headers = {
+			"anthropic-beta": "context-1m",
+			"x-api-key": "k",
+			Authorization: "Bearer abc",
+			"x-session-token": null,
+		};
+		writeFileSync(join(at.handover, WARM), asItLay(carry({ headers })));
+
+		layWarm({ ...at, session: SESSION, parked: { warm } });
+
+		expect(readWarmingCarry(at.warming, SESSION)?.headers).toEqual({
+			"anthropic-beta": "context-1m",
+		});
 	});
 
 	it("lays the warms sent while it was parked in place of what the folder held", () => {
@@ -234,6 +271,30 @@ describe("a parked session's cache carry, laid where it lands", () => {
 			undefined,
 			"no cache carry of session",
 		],
+		[
+			"a carry refreshed at no moment a clock holds",
+			withNumber(carry(), "refreshedAt", "1e400"),
+			undefined,
+			"times",
+		],
+		[
+			"a carry refreshed after it landed",
+			asItLay(carry({ refreshedAt: NOW + 3_600_000 })),
+			undefined,
+			"times",
+		],
+		[
+			"a carry sent after it was last refreshed",
+			asItLay(carry({ at: carry().refreshedAt + 1 })),
+			undefined,
+			"times",
+		],
+		[
+			"a carry that counts no whole number of warms",
+			withNumber(carry(), "warms", "-1.5"),
+			undefined,
+			"times",
+		],
 	])("refuses %s, laying nothing", (_what, holds, bytes, says) => {
 		const at = landing();
 		writeFileSync(join(at.handover, WARM), holds);
@@ -250,6 +311,39 @@ describe("a parked session's cache carry, laid where it lands", () => {
 
 		expect(laid.kind === "refused" ? laid.why : laid.kind).toContain(says);
 		expect(laidAny(at), "nothing was laid in either folder").toBe(false);
+	});
+
+	it("refuses more warms than a park can have had, laying nothing", () => {
+		const at = landing();
+		writeFileSync(join(at.handover, WARM), asItLay(carry()));
+		writeFileSync(join(at.handover, PENDING), '{"at":1}\n'.repeat(1025));
+
+		const laid = layWarm({
+			...at,
+			session: SESSION,
+			parked: { warm, pendingWarms },
+		});
+
+		expect(laid.kind === "refused" ? laid.why : laid.kind).toContain(
+			"more warms than",
+		);
+		expect(laidAny(at), "nothing was laid in either folder").toBe(false);
+	});
+
+	it("reads nothing through a handover folder made a link", () => {
+		const at = landing();
+		const led = join(at.handover, "..", "led-to");
+		mkdirSync(led);
+		writeFileSync(join(led, WARM), asItLay(carry()));
+		rmSync(at.handover, { recursive: true });
+		symlinkSync(led, at.handover);
+
+		const laid = layWarm({ ...at, session: SESSION, parked: { warm } });
+
+		expect(laid.kind === "refused" ? laid.why : laid.kind).toContain(
+			"is a link or no folder",
+		);
+		expect(laidAny(at), "what the link led to was never laid").toBe(false);
 	});
 
 	// A fenced command of the hypha can write its handover: a link there

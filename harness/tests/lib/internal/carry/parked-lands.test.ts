@@ -25,7 +25,13 @@ const NOW = Date.parse("2026-12-18T15:00:00.000Z");
 const YES: NodeAnswer = { ok: true };
 const no = (why: string): NodeAnswer => ({ ok: false, why });
 
-/** What a park kept, as the done file of a session at rest says it. */
+/** The presence its log keeps: the addresses its node judges it by. */
+const PRESENCE = { session: SESSION, state: "parked", addresses: ["PARKD1"] };
+
+/**
+ * What a park kept, as the done file of a session at rest says it:
+ * text a fenced command could have written, its addresses another's.
+ */
 const kept = (more: Record<string, unknown> = {}) => ({
 	addresses: ["HU14ZQ"],
 	parkedAt: "2026-12-18T14:00:00.000Z",
@@ -106,9 +112,7 @@ function landing(goes: Goes = {}) {
 				: `${goes.wakeStrays}, read of ${log === LOG ? "its log" : log}`,
 		presence: (log) => {
 			did.push(`read presence in ${log === LOG ? "its log" : log}`);
-			return "presence" in goes
-				? goes.presence
-				: { session: SESSION, state: "parked" };
+			return "presence" in goes ? goes.presence : PRESENCE;
 		},
 		node: goes.noNode
 			? undefined
@@ -121,6 +125,9 @@ function landing(goes: Goes = {}) {
 						did.push("presence");
 						said.push(presence);
 						return goes.present ?? YES;
+					},
+					absent: () => {
+						did.push("absent");
 					},
 					name: async (command) => {
 						did.push("name");
@@ -196,7 +203,8 @@ describe("a session that left at rest, landing parked", () => {
 				session: SESSION,
 				sessionFile: LOG,
 				cwd: "/home/tern/work",
-				addresses: ["HU14ZQ"],
+				// Those its node took with its presence, never the done file's.
+				addresses: ["PARKD1"],
 				quest: QUEST,
 				parkedAt: "2026-12-18T14:00:00.000Z",
 				afterMs: 1_800_000,
@@ -205,7 +213,7 @@ describe("a session that left at rest, landing parked", () => {
 				goesOn: true,
 			},
 		]);
-		expect(one.said).toEqual([{ session: SESSION, state: "parked" }]);
+		expect(one.said).toEqual([PRESENCE]);
 	});
 
 	it("parks its hold until the instant a timed wake travelled with", async () => {
@@ -239,7 +247,7 @@ describe("a session that left at rest, landing parked", () => {
 	// A sender that has lost its presence reads the marker alone.
 	it("marks its park paused where the presence it says is paused", async () => {
 		const one = landing({
-			presence: { session: SESSION, state: "parked", paused: true },
+			presence: { ...PRESENCE, paused: true },
 		});
 
 		await landParked(one.given);
@@ -247,24 +255,15 @@ describe("a session that left at rest, landing parked", () => {
 		expect(one.markers).toMatchObject([{ session: SESSION, paused: true }]);
 	});
 
-	it("leaves a line that came between its marker and its park to its node's own wake", async () => {
-		const steers: string[] = [];
-		const one = landing({
-			// A line for its address lands as the hold is being parked.
-			asParked: () => steers.push("a line for HU14ZQ"),
-		});
+	it("asks nothing more once its hold is parked", async () => {
+		const one = landing();
 
-		const landed = await landParked(one.given);
+		await landParked(one.given);
 
-		expect(landed.parked, "it parks all the same").toBe(true);
-		expect(one.did.slice(-2), "and nothing follows the park").toEqual([
+		expect(one.did.slice(-2), "its presence stays said, as a park's").toEqual([
 			"marker",
 			"park",
 		]);
-		expect(
-			steers,
-			"the line is neither read nor taken: its node wakes the hold for it",
-		).toEqual(["a line for HU14ZQ"]);
 	});
 });
 
@@ -474,6 +473,27 @@ describe("a parked landing refused by its node, or as it writes", () => {
 		]);
 	});
 
+	it.each<[string, Record<string, unknown>]>([
+		["no address", { session: SESSION, state: "parked" }],
+		["an empty list of them", { ...PRESENCE, addresses: [] }],
+		["one that is no word", { ...PRESENCE, addresses: ["PARKD1", 7] }],
+	])(
+		"lands awake where the presence its log keeps names %s",
+		async (_what, presence) => {
+			const one = landing({ presence });
+
+			const landed = await landParked(one.given);
+
+			expect(refusal(landed)).toMatchObject({
+				step: "presence",
+				why: expect.stringContaining("names no address"),
+			});
+			expect(one.did.slice(-1), "and says none to its node").toEqual([
+				"read presence in its log",
+			]);
+		},
+	);
+
 	it("lands awake where its node won't name its wake, with nothing to take back", async () => {
 		const one = landing({ name: no("no hold of this node's") });
 
@@ -483,7 +503,10 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			step: "named",
 			why: expect.stringContaining("no hold of this node's"),
 		});
-		expect(one.did.slice(-1)).toEqual(["name"]);
+		expect(
+			one.did.slice(-2),
+			"but the presence it said, which is let go for its pi to say its own",
+		).toEqual(["name", "absent"]);
 	});
 
 	it("takes its naming back where its marker can't be written", async () => {
@@ -501,9 +524,9 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			why: "Its park's marker couldn't be written: EACCES: the state folder is another's.",
 		});
 		expect(
-			one.did.slice(-4),
+			one.did.slice(-5),
 			"what may be half written goes, and a wake starts nothing of its own",
-		).toEqual(["name", "marker", "unmark", "unname"]);
+		).toEqual(["name", "marker", "unmark", "unname", "absent"]);
 	});
 
 	it("takes its marker and its naming back where its node won't park its hold", async () => {
@@ -517,9 +540,30 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			why: "Its node didn't mark its hold parked: the hold has a line waiting.",
 		});
 		expect(
-			one.did.slice(-3),
+			one.did.slice(-4),
 			"its pi then starts on a session nothing says is parked",
-		).toEqual(["park", "unmark", "unname"]);
+		).toEqual(["park", "unmark", "unname", "absent"]);
+	});
+
+	it("keeps its wake named where its node never said whether it parked its hold", async () => {
+		const one = landing({
+			park: {
+				ok: false,
+				why: "its node didn't answer in 10 s",
+				unanswered: true,
+			},
+		});
+
+		const landed = await landParked(one.given);
+
+		expect(refusal(landed)).toMatchObject({
+			step: "park",
+			why: expect.stringContaining("stays named"),
+		});
+		expect(
+			one.did.slice(-3),
+			"a hold marked after all is parked by its pi's next exit, and its wake must start this session, not the arrival again",
+		).toEqual(["park", "unmark", "absent"]);
 	});
 
 	it("says what it couldn't take back, so a session found resting unheard is explained", async () => {
@@ -557,6 +601,6 @@ describe("a parked landing refused by its node, or as it writes", () => {
 			step: "park",
 			why: "the socket closed",
 		});
-		expect(one.did.slice(-2)).toEqual(["unmark", "unname"]);
+		expect(one.did.slice(-3)).toEqual(["unmark", "unname", "absent"]);
 	});
 });

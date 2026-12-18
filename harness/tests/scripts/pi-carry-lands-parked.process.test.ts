@@ -90,8 +90,8 @@ const CARRY: WarmingCarry = {
  * log keeping the presence it last said there and its cache carry
  * beside it; and the machine it arrives on, with a stand-in `pi` first
  * on its path that writes the words it was started with, the folder
- * it was started in and what `PI_SANDBOX` it was given, and ends
- * {@link PI_ENDED}.
+ * it was started in, what `PI_SANDBOX` it was given and the hypha it
+ * was told to load, and ends {@link PI_ENDED}.
  */
 async function packedParked() {
 	const { cache, from, to } = await leavingAndArriving(made, QUEST, SESSION);
@@ -148,7 +148,7 @@ async function packedParked() {
 	const started = join(bin, "started-with");
 	writeFileSync(
 		join(bin, "pi"),
-		`#!/bin/sh\nprintf '%s\\n' "$@" > "${started}"\nprintf '%s\\n' "$(pwd -P)" "\${PI_SANDBOX-unset}" > "${started}-in"\nexit ${PI_ENDED}\n`,
+		`#!/bin/sh\nprintf '%s\\n' "$@" > "${started}"\nprintf '%s\\n' "$(pwd -P)" "\${PI_SANDBOX-unset}" "\${QUEST_WORKFLOW_AUTOLOAD_ID-unset}" > "${started}-in"\nexit ${PI_ENDED}\n`,
 	);
 	chmodSync(join(bin, "pi"), 0o755);
 	const env = { ...to.env, PATH: `${bin}:${to.env.PATH}` };
@@ -157,7 +157,7 @@ async function packedParked() {
 		existsSync(started)
 			? readFileSync(started, "utf8").split("\n").filter(Boolean)
 			: undefined;
-	/** The folder the stand-in pi was started in, and its `PI_SANDBOX`. */
+	/** The folder the stand-in pi was started in, its `PI_SANDBOX` and the hypha it was told. */
 	const piStartedIn = (): string[] =>
 		readFileSync(`${started}-in`, "utf8").split("\n").filter(Boolean);
 	/** What `pi-carry where` and `pi-carry fence` answer of the session here. */
@@ -371,8 +371,8 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 		const [where = "", fence] = await one.arrivedWith();
 		expect(
 			one.piStartedIn(),
-			"in the folder it arrived in, under the fence it left under",
-		).toEqual([realpathSync(where), fence]);
+			"in the folder it arrived in, under the fence it left under, told its hypha to load",
+		).toEqual([realpathSync(where), fence, QUEST]);
 		expect(where, "which is its tree here").toBe(join(one.home, "src", "app"));
 		expect(ran.lines.at(-1)).toEqual({
 			kind: "landed",
