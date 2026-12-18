@@ -109,7 +109,7 @@ fn a_record_that_is_a_link_out_of_the_store_is_watched_by_its_own_path() {
         BTreeSet::from([records.clone(), records.join(OTHER)]),
         "the store, and the record the store's root can't hear"
     );
-    let said = crate::lines::said_holding("is a link out of");
+    let said = crate::lines::said_holding("is a link that leads out of");
     assert_eq!(said.len(), 1, "said once: {said:?}");
     assert!(said[0].contains(OTHER), "naming the record: {said:?}");
 

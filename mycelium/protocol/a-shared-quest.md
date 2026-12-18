@@ -1938,12 +1938,13 @@ descriptor is numbered 10,240 or higher. So on a Mac an end
 gives its watcher the folder that holds every quest's record once,
 whole, and no path a record. What that one path hears of a record the
 end doesn't watch is let go as it is heard, before a look or a link is
-told of it. A record that is a link out of that folder is watched by
-its own path, the log saying so once, and a named scratch folder is
-watched by its own path on every system. Where the folder itself is
-heard removed or renamed, each record under it is walked and the
-folder is put to the watcher again at the look after. On Linux, whose
-watch holds no descriptor a path, each record is watched by its own.
+told of it. A record that is a link leading out of that folder is
+watched by its own path, the log saying so once, and a named scratch
+folder is watched by its own path on every system. Where the folder
+itself is heard removed or renamed, each record under it is walked
+and the folder is put to the watcher again at the look after. On
+Linux, whose watch holds no descriptor a path, each record is watched
+by its own.
 
 Whether a quest has ended here is its README's word, read by one
 open that waits on no pipe, judged by what was opened and read no

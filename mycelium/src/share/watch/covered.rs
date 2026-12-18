@@ -177,8 +177,8 @@ impl Watch {
         for id in &alone {
             if covered.alone.insert((*id).to_owned()) {
                 said!(
-                    "hypha {id}'s record is a link out of the records' folder, so it is \
-                     watched by its own path"
+                    "hypha {id}'s record is a link that leads out of the records' folder, \
+                     so it is watched by its own path"
                 );
             }
         }
