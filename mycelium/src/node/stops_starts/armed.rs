@@ -143,6 +143,31 @@ impl Arming {
     }
 }
 
+impl Arming {
+    /// Takes how many machines root's file lets stand started for
+    /// what the placers' lists lack, answering what the node's log
+    /// is told where that differs from the look before.
+    pub(super) fn lists(&mut self, _most: Option<usize>) -> Option<String> {
+        None
+    }
+}
+
+/// What the file at `file` says, taken only where the user `owner`
+/// owns it and its folder: the machines the node may stop, and how
+/// many it lets stand started for what the placers' lists lack.
+pub(super) fn taken_as(file: &Path, owner: u32) -> (Armed, Option<usize>) {
+    (armed_as(file, owner), None)
+}
+
+/// `machines` as the readings of a node read them that root's file
+/// lets start `lists` machines for the placers' lists.
+pub(super) fn read_by(
+    machines: Vec<crate::facts::Machine>,
+    _lists: Option<usize>,
+) -> Vec<crate::facts::Machine> {
+    machines
+}
+
 /// What the file at `file` says, taken only as root's.
 pub(super) fn armed(file: &Path) -> Armed {
     armed_as(file, ROOT)

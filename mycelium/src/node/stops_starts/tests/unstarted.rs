@@ -322,6 +322,7 @@ async fn a_machine_kept_up_for_another_reason_says_nothing_of_a_start() {
 #[test]
 fn a_start_the_unlisted_hold_back_says_so() {
     let mut hands = Hands::default();
+    hands.starting.lists = Some(8);
     let mut short = read(Some(Verdict::OneMore), 0);
     short.pack = Some(Box::new(at_once(6, 24)));
     let need = &mut hands.starting.need;
@@ -379,6 +380,7 @@ fn a_start_the_unlisted_hold_back_says_so() {
 #[test]
 fn a_machine_started_for_the_lists_and_stopped_again_is_held_its_hour() {
     let mut hands = Hands::default();
+    hands.starting.lists = Some(8);
     let mut short = read(Some(Verdict::OneMore), 0);
     short.pack = Some(Box::new(at_once(6, 4)));
     let need = &mut hands.starting.need;
@@ -398,5 +400,51 @@ fn a_machine_started_for_the_lists_and_stopped_again_is_held_its_hour() {
         held.holds("osprey", &stops, &names(&["osprey"])),
         (Start::Unlisted, None),
         "of four listed one may stand unlisted, and kestrel, stopped again, is that one still"
+    );
+}
+
+// Root's file says how many machines may stand started for the
+// lists at a time, the brake inside that: one started for them
+// counts until it reads stopped again, listed or not, and a start
+// that most holds back says so in the look's line.
+#[test]
+fn a_start_roots_most_for_the_lists_holds_back_says_so() {
+    let mut hands = Hands::default();
+    hands.starting.lists = Some(2);
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack = Some(Box::new(at_once(6, 40)));
+    let need = &mut hands.starting.need;
+    assert_eq!(need.read(short.pack.as_deref()), 0, "one reading alone");
+    assert_eq!(need.read(short.pack.as_deref()), 6, "two together");
+    let began = Instant::now();
+    for machine in ["kestrel", "tern"] {
+        let asks = &hands.starting.asks;
+        assert!(asks.begin(machine, began), "{machine} is asked");
+        asks.for_lists(machine);
+        asks.end(machine, began, true);
+    }
+    let stops = line(true, Act::Stop, Some("gull"));
+    let says = |others: &[crate::facts::Machine]| {
+        let held = Held::of(&short, &hands, others, began + SETTLES_WITHIN);
+        held.holds("osprey", &stops, &names(&["osprey"]))
+    };
+    let listed = lists(&["kestrel", "tern"]);
+    assert_eq!(
+        says(std::slice::from_ref(&listed)),
+        (Start::ListsMost, None),
+        "the two root lets stand are up, each named by a list: none more"
+    );
+    let mut stopped = osprey(Some(0), 0, 0);
+    "tern".clone_into(&mut stopped.name);
+    stopped.state = crate::facts::Readiness::Stopped;
+    assert_eq!(
+        says(&[listed, stopped]),
+        (Start::Due, None),
+        "tern reads stopped again: one more may stand"
+    );
+    assert_eq!(
+        serde_json::to_value(Start::ListsMost).ok(),
+        Some(json!("lists-most")),
+        "as the look's line words it"
     );
 }

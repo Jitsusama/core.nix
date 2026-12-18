@@ -381,6 +381,29 @@ async fn a_looks_own_start_waits_on_those_asked_at_need() {
     );
 }
 
+// A look's own start is counted against nothing root's file says
+// of the lists, so a look whose reading asks at once for what they
+// lack begins none: the readings between looks start for the
+// lists, each counted against root's most and the brake.
+#[tokio::test]
+async fn a_look_starts_none_itself_where_its_reading_asks_at_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_beside_osprey(dir.path(), &osprey(Some(0), 0, 600), "exit 0");
+    let folder = looks(dir.path());
+    keep_stopped(&folder, "osprey").expect("osprey is kept as stopped");
+    let armed = armed_for_osprey();
+    let (stopping, mut starting) = (Acting::default(), Starting::default());
+    starting.at_once = true;
+    let start = line(true, Act::Start, None);
+    let held = (&stopping, &mut starting);
+    skiff.starts_by(&start, &armed, held, &folder).await;
+    assert!(
+        stopping.begin("osprey", Instant::now()),
+        "the look began no asking of its own"
+    );
+    assert_eq!(asked(dir.path()), None, "and its provider is asked nothing");
+}
+
 // Six machines were lacking for half an hour and one was started:
 // a machine started counted as meeting the need once it was
 // weighed, though its placer's word stayed as short until it
@@ -455,14 +478,20 @@ fn a_start_for_the_lists_is_held_against_them_until_listed_or_an_hour_on() {
 
 /// How many starts skiff's node, beside osprey that it stopped,
 /// has out after two readings together say `short`, a start by a
-/// look of its having ended well that second.
-async fn out_after_a_looks_start(dir: &Path, short: Pack) -> (usize, Starting) {
+/// look of its having ended well that second and root's file
+/// letting `lists` machines stand started for the lists.
+async fn out_after_a_looks_start(
+    dir: &Path,
+    short: Pack,
+    lists: Option<usize>,
+) -> (usize, Starting) {
     let skiff = skiff_beside_osprey(dir, &osprey(Some(0), 0, 600), "exit 0");
     let folder = looks(dir);
     keep_stopped(&folder, "osprey").expect("osprey is kept as stopped");
     let armed = armed_for_osprey();
     let (stopping, mut starting) = (Acting::default(), Starting::default());
     starting.started.at(Instant::now());
+    starting.lists = lists;
     let mut reading = read(Some(Verdict::OneMore), 0);
     reading.pack = Some(Box::new(short));
     for _ in 0..2 {
@@ -480,7 +509,7 @@ async fn out_after_a_looks_start(dir: &Path, short: Pack) -> (usize, Starting) {
 #[tokio::test]
 async fn what_the_lists_lack_is_started_though_a_looks_start_just_ended_well() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (out, starting) = out_after_a_looks_start(dir.path(), at_once(3, 12)).await;
+    let (out, starting) = out_after_a_looks_start(dir.path(), at_once(3, 12), Some(8)).await;
     assert_eq!(out, 1, "three short of twelve listed: one more is begun");
     assert_eq!(
         asked_soon(dir.path()).await.as_deref(),
@@ -494,13 +523,25 @@ async fn what_the_lists_lack_is_started_though_a_looks_start_just_ended_well() {
         "and osprey is held against the lists until one names it"
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (out, _) = out_after_a_looks_start(dir.path(), at_once(3, 2)).await;
+    let (out, _) = out_after_a_looks_start(dir.path(), at_once(3, 2), Some(8)).await;
     assert_eq!(
         out, 0,
         "three short of two listed: the look's start is the one that may stand unlisted"
     );
+    for (lists, why) in [
+        (
+            Some(1),
+            "root lets one stand started for the lists, and the look's is that one",
+        ),
+        (None, "root's file arms no start for the lists"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (out, _) = out_after_a_looks_start(dir.path(), at_once(3, 12), lists).await;
+        assert_eq!(out, 0, "three short of twelve listed: {why}");
+    }
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (out, _) = out_after_a_looks_start(dir.path(), pack(Verdict::OneMore, Some(3))).await;
+    let short = pack(Verdict::OneMore, Some(3));
+    let (out, _) = out_after_a_looks_start(dir.path(), short, Some(8)).await;
     assert_eq!(
         out, 0,
         "three short by no list: a look's start holds the rest ten minutes, as it did"

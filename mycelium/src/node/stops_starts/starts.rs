@@ -335,6 +335,12 @@ pub(super) struct Starting {
     /// Why the file of machines it stopped wasn't read, as its log
     /// was last told, so it is told once as that changes.
     unread: Option<String>,
+    /// How many machines root's file lets stand started for what
+    /// the placers' lists lack, as the last look read it.
+    pub(super) lists: Option<usize>,
+    /// Whether the last look's reading asked at once for what the
+    /// placers' lists lack.
+    pub(super) at_once: bool,
 }
 
 impl Starting {

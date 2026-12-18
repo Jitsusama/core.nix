@@ -62,6 +62,9 @@ pub(super) enum Start {
     /// the machines the node started for them that no list names
     /// yet are as many as may stand so ([`super::needs::Asks::unlisted`]).
     Unlisted,
+    /// More is wanted at once by what the placers' lists lack, and
+    /// as many machines stand started for them as root's file lets.
+    ListsMost,
     /// More is wanted, and another machine is asked first.
     Another,
     /// It is the one a start would ask next.
