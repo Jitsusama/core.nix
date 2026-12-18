@@ -193,6 +193,53 @@ async fn a_comment_under_a_line_that_says_neither_started_nor_stopped_is_no_note
     );
 }
 
+// A vias file keeps a stopped machine's line, with a note under it
+// that says so. Each line of the file was named afresh, and so
+// dialled, at every change to any line of it: fifty-five stopped
+// lines, each a tunnel begun to a machine that isn't there.
+#[tokio::test]
+async fn a_line_with_a_note_under_it_is_named_afresh_by_that_note_alone() {
+    // Proves a line whose note stands is named as it was while its
+    // file changes around it, and afresh once its own note changes,
+    // while a line with no note under it is named afresh by either.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (tern, skiff) = (
+        "moorage-link:tern\n# tern stopped\n",
+        "moorage-link:skiff\n",
+    );
+    written(dir.path(), &format!("{tern}{skiff}"));
+    let mut found = followed(dir.path());
+    let (_, noted) = next(&mut found, "tern, the file's first line").await;
+    let (_, bare) = next(&mut found, "skiff, the file's second line").await;
+    let (was, bare_was) = (noted.write(), bare.write());
+
+    written(dir.path(), &format!("{tern}{skiff}moorage-link:osprey\n"));
+    let around = tokio::time::timeout(PATIENCE, bare.afresh(bare_was)).await;
+    let (stood, bare_then) = (noted.write(), bare.write());
+    let started = "moorage-link:tern\n# tern started 2\n";
+    written(
+        dir.path(),
+        &format!("{started}{skiff}moorage-link:osprey\n"),
+    );
+    let own = tokio::time::timeout(PATIENCE, noted.afresh(was)).await;
+    let beside = tokio::time::timeout(PATIENCE, bare.afresh(bare_then)).await;
+
+    assert!(
+        around.is_ok(),
+        "skiff's line has no note under it, and no read in {PATIENCE:?} named it afresh \
+         as a line was added to its file"
+    );
+    assert_eq!(
+        stood, was,
+        "tern's note stood while a line was added to its file, so tern is named as it was"
+    );
+    assert!(
+        own.is_ok() && beside.is_ok(),
+        "tern's own note changed, which names tern afresh, and skiff with it as its \
+         file's text changed: {own:?} {beside:?}"
+    );
+}
+
 // A file written in place can be read half written, so a line is
 // taken out only once two reads by the clock, a beat apart, don't
 // name it. Two reads a change wakes may fall inside one write.
