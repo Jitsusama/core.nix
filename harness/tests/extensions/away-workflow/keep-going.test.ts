@@ -312,6 +312,68 @@ describe("reading a run from pi's messages", () => {
 	});
 });
 
+// On 18 December 2026 a reply answered its person's line and ended;
+// a continuation asked as the session settled never ran, the settling
+// was read as one that said nothing, and the ask they had answered
+// went back to waiting on them.
+describe("a run's end in which nothing was said, after a reply that ended with words", () => {
+	const reply = (text: string, more: Record<string, unknown> = {}) => ({
+		role: "assistant",
+		stopReason: "stop",
+		content: [{ type: "text", text }],
+		...more,
+	});
+	const REPLY = "Merged it, as you said.";
+	const first = summarize([reply(REPLY, { timestamp: 1_000 })], 2_000);
+
+	it("leaves that reply the run's last where the end held no message at all", () => {
+		expect(summarize([], 9_000, first)).toEqual(first);
+	});
+
+	it("leaves it so where the end held a reply of no words, or one that failed", () => {
+		expect(summarize([reply("")], 9_000, first)).toMatchObject({
+			lastText: REPLY,
+			repliedAt: 1_000,
+		});
+		expect(
+			summarize([reply(" \n", { stopReason: "error" })], 9_000, first),
+		).toMatchObject({ lastText: REPLY, repliedAt: 1_000 });
+	});
+
+	it("adds what was done since to what the run did", () => {
+		const called = {
+			role: "assistant",
+			stopReason: "toolUse",
+			content: [{ type: "toolCall", name: "bash" }],
+		};
+
+		expect(summarize([called, reply("")], 9_000, first)).toMatchObject({
+			lastText: REPLY,
+			toolCalls: 1,
+			changes: 1,
+		});
+	});
+
+	it("gives way to a later end that was stopped, which is the run's own end", () => {
+		const stopped = summarize(
+			[reply("", { stopReason: "aborted" })],
+			9_000,
+			first,
+		);
+
+		expect(stopped).toMatchObject({ lastText: "", aborted: true });
+		expect(stopped.repliedAt, "no reply ended it").toBeUndefined();
+	});
+
+	it("stands for no words said before a tool call, which ended no reply", () => {
+		const before = summarize([
+			reply("Let me look.", { stopReason: "toolUse" }),
+		]);
+
+		expect(summarize([reply("")], 9_000, before).lastText).toBe("");
+	});
+});
+
 // A message that waited while a reply was written starts the next
 // before the session settles, and only the last text was judged.
 describe("an ask a reply ended on, with a reply after it in the same settling", () => {
@@ -351,8 +413,9 @@ describe("an ask a reply ended on, with a reply after it in the same settling", 
 
 		expect(both.earlierAsk).toEqual({ lastText: ASK, endedAt: 1_000 });
 		expect(both.lastText).toBe("Told the peer.");
+		// An end with nothing said leaves the reply before it the last.
 		expect(summarize([], 5_000, both)).toMatchObject({
-			lastText: "",
+			lastText: "Told the peer.",
 			earlierAsk: { lastText: ASK, endedAt: 1_000 },
 		});
 	});
@@ -413,7 +476,9 @@ describe("an ask a reply ended on, with a reply after it in the same settling", 
 			earlierAskOf(summarize([said(ASK), said(last)], 1_000));
 
 		expect(judged("Told the peer.")).toBeDefined();
-		expect(judged("")).toBeDefined();
+		// A reply of no words leaves the ask the run's last, which governs.
+		expect(judged("")).toBeUndefined();
+		expect(summarize([said(ASK), said("")], 1_000).lastText).toBe(ASK);
 		expect(judged("Needs you: may I merge it.")).toBeUndefined();
 		expect(judged("Needs you: nothing")).toBeUndefined();
 		expect(judged("Done: it is merged.")).toBeUndefined();

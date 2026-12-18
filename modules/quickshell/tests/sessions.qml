@@ -563,6 +563,8 @@ ShellRoot {
             `${lockedHeard} rung`);
         bellIsHeldOnACall(bells, heardAnew);
         bellAsksTheFocus(live, bells, heardAnew);
+        bellAsksTheLayer(live, bells, heardAnew);
+        bellAsksTheLock(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
         bellRingsForEachThing(live, bells);
         bellLeavesWhatCameUpFromBeneath(live, bells);
@@ -572,6 +574,7 @@ ShellRoot {
         bellRingsOnceForAnAnswerTurnedBack(live, bells);
         bellRingsOnceForAnAnswerLetGo(live, bells);
         bellLeavesWhatAParkHeld(live, bells);
+        bellAsksTheLayerOfAnAnswerBack(live, bells);
         aWantIsNoticedWhereItHadItsBell();
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
@@ -2221,6 +2224,264 @@ ShellRoot {
         shownInKitty.setText("");
     }
 
+    // While a layer of the shell's holds his keys, the launcher's card,
+    // the talk line, a question of polkit's or the askpass's, or the
+    // region picker, no window shows a session to him: he is in the
+    // layer, not reading the cell beneath it. niri goes on naming the
+    // window beneath as the one his keys were in, so a session with a
+    // window of its own was spared the bell there, while a portal's
+    // cell rang, its file taken away as kitty lost the keys: one sight,
+    // two answers (his laptop, 2026-12-18, the launcher open; DM2UB0's
+    // ruling that day; Joel, 2026-12-10: "cloud machines and non cloud
+    // machines need to be treated the same"). Each row takes its layers
+    // as the surfaces tell them (Sessions' layerTook), lets some go,
+    // puts his keys' window and the portal's file as it says, and hears
+    // the record's ask as new: with any layer up it rings, whichever
+    // window is beneath and whatever a portal's file still says, and
+    // with none up, or one come and gone, it is spared as ever. What is
+    // said under each bell is read from the journal (sessions-heard.sh).
+    //
+    // Two things stay as they were under a layer: an ask come up from
+    // beneath one that went by the bell rings for nothing, and so does
+    // the same ask reaching again, its record gone and back.
+    //
+    // And a look lets a notice go only for what is in front of him: the
+    // notice of a bell rung for the window beneath a layer stands while
+    // the layer does, though that window comes to be the one niri names
+    // under it, and is let go as the last layer gives the keys back onto
+    // that window; given back onto another, it stands.
+    function bellAsksTheLayer(live, bells, heardAnew) {
+        const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead,
+            rung: Sessions.rung };
+        const p = Quickshell.env("PORTAL_PID");
+        const own = live.window.id;
+        Niri.windows = Object.assign({}, kept.listed,
+            { "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" } });
+        Sessions.kittyPidRead = "4242";
+        const cell = `LIVE01 ${p}\n`;
+        const rows = [
+            ["no layer is up over its own window", [], [], own, "", 0],
+            ["the launcher is up over its own window", ["the launcher"], [], own, "", 1],
+            ["the launcher is up over a portal whose file still says its cell",
+                ["the launcher"], [], 90, cell, 1],
+            ["the launcher is up over a portal that took its file away",
+                ["the launcher"], [], 90, "", 1],
+            ["the talk line is up over its own window", ["the talk line"], [], own, "", 1],
+            ["a question of polkit's is up over its own window", ["polkit's question"], [],
+                own, "", 1],
+            ["a question of the askpass's is up over its own window",
+                ["the askpass's question"], [], own, "", 1],
+            ["the region picker is up over its own window", ["the region picker"], [], own, "",
+                1],
+            ["the launcher came and went over its own window", ["the launcher"],
+                ["the launcher"], own, "", 0],
+            ["the talk line stands, the launcher taken over it gone again",
+                ["the talk line", "the launcher"], ["the launcher"], own, "", 1],
+            ["the launcher stands over the talk line, taken first",
+                ["the talk line", "the launcher"], [], own, "", 1],
+            ["the launcher is up over no window", ["the launcher"], [], null, "", 1],
+            ["no layer is up over a portal showing its cell", [], [], 90, cell, 0]
+        ];
+        const got = rows.map(([, took, left, current, says]) => {
+            took.forEach(whose => Sessions.layerTook(whose));
+            left.forEach(whose => Sessions.layerLeft(whose));
+            Niri.current = current;
+            shownInKitty.setText(says);
+            const before = bells();
+            const rang = heardAnew() - before;
+            took.forEach(whose => Sessions.layerLeft(whose));
+            return rang;
+        });
+        const wanted = rows.map(row => row[5]);
+        expect("the want bell rings while a layer of the shell's holds his keys, whatever "
+            + "window is beneath, and is spared as ever with none up: "
+            + rows.map(row => row[0]).join("; "),
+            JSON.stringify(got) === JSON.stringify(wanted),
+            `${JSON.stringify(got)}, wanted ${JSON.stringify(wanted)}`);
+        shownInKitty.setText("");
+        // An ask of its own want, raised under the launcher over its own
+        // window; one from beneath it; and the first reaching again.
+        const first = Sessions.wants.LIVE01;
+        const now = new Date().toISOString();
+        const ask = (mark, raised) => ({
+            known: `LIVE01 approval@layered raised:${raised}`, wants: "approval", since: now,
+            rings: true, putOff: false, said: `Allow ${mark}?`,
+            answers: { want: "approval@layered", own: false, raised: raised, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } });
+        const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        Niri.current = own;
+        Sessions.layerTook("the launcher");
+        const before = bells();
+        const under = [() => told([ask("upper", 60)]), () => told([ask("lower", 55)]),
+            () => told([ask("upper", 60)]),
+            () => {
+                told(null);
+                told([ask("upper", 60)]);
+            }].map(step => {
+            step();
+            return bells() - before;
+        });
+        expect("under a layer a new ask of a session whose own window is beneath rings, and "
+            + "for nothing as one comes up from beneath it, as it is told again or as its "
+            + "record leaves and is back",
+            JSON.stringify(under) === "[1,1,1,1]", JSON.stringify(under));
+        // Its notice, through the layer and as the layer leaves.
+        const noticed = [Sessions.ringing === live];
+        Niri.current = 90;
+        Niri.current = own;
+        noticed.push(Sessions.ringing === live);
+        Sessions.layerTook("the talk line");
+        Sessions.layerLeft("the launcher");
+        noticed.push(Sessions.ringing === live);
+        Sessions.layerLeft("the talk line");
+        noticed.push(Sessions.ringing === live);
+        // And one raised after it, rung under a layer that then gives
+        // the keys back onto another window.
+        Sessions.layerTook("the launcher");
+        told(null);
+        told([ask("elsewhere", 70)]);
+        Niri.current = 90;
+        Sessions.layerLeft("the launcher");
+        noticed.push(Sessions.ringing === live);
+        Niri.current = own;
+        noticed.push(Sessions.ringing === live);
+        expect("the notice of a bell rung for the window beneath a layer stands while a "
+            + "layer does, that window coming under it and one layer leaving another up, "
+            + "and is let go as the last gives the keys back onto it; given back onto "
+            + "another window it stands, until he is in its own",
+            JSON.stringify(noticed) === "[true,true,true,false,true,false]",
+            JSON.stringify(noticed));
+        told(null);
+        Niri.windows = kept.listed;
+        Niri.current = kept.current;
+        Sessions.kittyPidRead = kept.pid;
+        Sessions.rung = kept.rung;
+    }
+
+    // Behind the lock no window shows a session to him either, for a
+    // session with a window of its own and a portal's cell alike
+    // (DM2UB0's ruling, 2026-12-18): an ask that comes then goes by the
+    // bell's road whole, its sound held and spent, and what it is kept
+    // by is what the notice is of, which stands at his return. Asked of
+    // the window beneath, which niri goes on naming, such an ask of a
+    // session whose own window that was went by as shown and left no
+    // notice, where a cell's left one. Each row forgets what the bell
+    // last rang for, locks or doesn't, puts his keys' window and the
+    // portal's file as it says and hears the record's ask as new, then
+    // unlocks and weighs what rings again: how many bells sounded
+    // through it all, and whether the notice stands after. Unlocked,
+    // with no layer up, both are spared as ever and no notice comes.
+    // sessions-heard.sh counts the line said under each one's sound.
+    function bellAsksTheLock(live, bells, heardAnew) {
+        const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead,
+            rung: Sessions.rung };
+        const p = Quickshell.env("PORTAL_PID");
+        const own = live.window.id;
+        Niri.windows = Object.assign({}, kept.listed,
+            { "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" } });
+        Sessions.kittyPidRead = "4242";
+        const cell = `LIVE01 ${p}\n`;
+        const rows = [
+            ["locked over its own window", true, own, "", [0, true]],
+            ["locked over a portal whose file still says its cell", true, 90, cell, [0, true]],
+            ["locked over a portal that took its file away", true, 90, "", [0, true]],
+            ["locked over no window", true, null, "", [0, true]],
+            ["unlocked, its own window with the keys", false, own, "", [0, false]],
+            ["unlocked, a portal with the keys showing its cell", false, 90, cell, [0, false]]
+        ];
+        const got = rows.map(([, locked, current, says]) => {
+            Sessions.rung = "";
+            Niri.current = current;
+            shownInKitty.setText(says);
+            const before = bells();
+            Sessions.behindTheLock = locked;
+            heardAnew();
+            Sessions.behindTheLock = false;
+            Sessions.lockLetGo = true;
+            Sessions.stoppedChanged();
+            return [bells() - before, Sessions.ringing === live];
+        });
+        const wanted = rows.map(row => row[4]);
+        expect("an ask that comes behind the lock sounds nothing, then or at his return, and "
+            + "its notice stands after, whatever window is beneath; unlocked, one shown by "
+            + "the window with his keys leaves none: " + rows.map(row => row[0]).join("; "),
+            JSON.stringify(got) === JSON.stringify(wanted),
+            `${JSON.stringify(got)}, wanted ${JSON.stringify(wanted)}`);
+        shownInKitty.setText("");
+        Niri.windows = kept.listed;
+        Niri.current = kept.current;
+        Sessions.kittyPidRead = kept.pid;
+        Sessions.rung = kept.rung;
+    }
+
+    // An answer of his come back, turned back by its session or let go
+    // by the agents daemon, and the notice of an ask whose record left
+    // and is back, each ask whether the window with his keys shows the
+    // session, and each is answered no while a layer of the shell's
+    // holds them: the bell rings for the answer turned back and for the
+    // one let go, and the notice come back stands, his keys' window its
+    // own beneath the launcher throughout. With no layer each is spared
+    // there, as the cases above each hold.
+    function bellAsksTheLayerOfAnAnswerBack(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const kept = { rung: Sessions.rung, current: Niri.current, counts: Sessions.turnCounts };
+        const now = new Date().toISOString();
+        const raised = 1797417048910;
+        const asks = (pile, gone) => Object.assign({ wants: "approval", since: now, rings: true,
+            putOff: false, said: `Layer ${pile}?`,
+            sum: `bbbbbbbbbbbbbbb${["turned", "let", "back"].indexOf(pile)}`,
+            known: `LIVE01 approval@layer-${pile} raised:${raised}`,
+            answers: { want: `approval@layer-${pile}`, raised: raised, own: false, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } },
+            gone ?? {});
+        const beside = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const leading = record => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [record] }));
+        const before = bells();
+        Niri.current = live.window.id;
+        Sessions.layerTook("the launcher");
+        const stood = [
+            // Turned back before its ask stands, the launcher's foot not saying it.
+            () => {
+                Sessions.answerTurned("live01", "approval@layer-turned",
+                    { why: "", open: false, at: new Date(raised + 1000).toISOString() });
+                beside([asks("turned")]);
+            },
+            // Rung for, answered from the launcher, and served again let go.
+            () => {
+                beside(null);
+                leading(Object.assign({}, first, asks("let")));
+                Sessions.visit("live01");
+                leading(first);
+                leading(Object.assign({}, first, asks("let", { answeredAt: 1797420000000,
+                    answerRefused: "your yes grew old", answerRefusedBy: "aged" })));
+            },
+            // Rung for, its record leaving and coming back.
+            () => {
+                leading(first);
+                beside([asks("back")]);
+                beside(null);
+                beside([asks("back")]);
+            }].map(step => {
+            step();
+            return [bells() - before, Sessions.ringing === live];
+        });
+        Sessions.layerLeft("the launcher");
+        beside(null);
+        Sessions.turnsKeep({});
+        Sessions.turnsPaired = {};
+        Sessions.turnCounts = kept.counts;
+        Niri.current = kept.current;
+        Sessions.rung = kept.rung;
+        expect("under a layer, his keys' window its own beneath, the bell rings for an "
+            + "answer of his its session turned back and for one the agents daemon let go, "
+            + "the second after the bell its ask had by itself, and the notice of an ask "
+            + "whose record left and is back stands",
+            JSON.stringify(stood) === "[[1,true],[3,true],[4,true]]", JSON.stringify(stood));
+    }
+
     // An answer he didn't wait for, a reply the harness files as a want and
     // marks, makes its own softer sound in the bell's place (Joel,
     // 2026-12-11: "softer sound makes sense, and a slightly different
@@ -2540,6 +2801,38 @@ ShellRoot {
                 `${none}niri says no pid of it`, `${none}the sessions' terminal draws it`,
                 named("a?b??1m?c"), named("no app id"), named(`${"x".repeat(64)}...`)]),
             JSON.stringify(others));
+        // Where a layer of the shell's held his keys as the shell asked,
+        // or his screen was locked, no window had them for him: the line
+        // says which did, the layer by the name it told the sessions and
+        // the lock ahead of any layer, and the window beneath by niri's
+        // number and its app id, kitty's too, said as any app id is; one
+        // the shell holds no record of by its number alone, and none as
+        // none. Nothing is said of a portal's file there. On 2026-12-18,
+        // the launcher open, the line said window 184 had the keys.
+        const over = [Object.assign({}, typed, reads[2], { layer: "the launcher" }),
+            Object.assign({}, browser, reads[0], { layer: "the talk line" }),
+            { focused: "92", window: null, layer: "polkit's question" },
+            { focused: "", window: null, layer: "the region picker" },
+            Object.assign({}, browser, reads[0], { app: "a b\u001b[1m\nc",
+                layer: "the askpass's question" }),
+            Object.assign({}, typed, reads[2], { layer: "the launcher", locked: true }),
+            { focused: "92", window: null, locked: true, layer: "" },
+            { focused: "", window: null, locked: true, layer: "" },
+            Object.assign({}, typed, reads[2], { layer: "", locked: false })]
+            .map(SessionWindows.keysSaid);
+        const layered = "sessions: as it rang a layer of the shell's had the keys, ";
+        const lock = "sessions: as it came the lock had his screen, over ";
+        expect("a bell says the layer of the shell's that had his keys, or that the lock "
+            + "had his screen, and the window beneath, in place of the window having them",
+            JSON.stringify(over) === JSON.stringify([
+                `${layered}the launcher, over window 90 (kitty)`,
+                `${layered}the talk line, over window 8 (google-chrome)`,
+                `${layered}polkit's question, over window 92, one the shell holds no record of`,
+                `${layered}the region picker, over no window`,
+                `${layered}the askpass's question, over window 8 (a?b??1m?c)`,
+                `${lock}window 90 (kitty)`,
+                `${lock}window 92, one the shell holds no record of`, `${lock}no window`,
+                `${his}showing OUTRCH`]), JSON.stringify(over));
     }
 
     // A node out of reach refuses a wake at once, inside wake(), so that

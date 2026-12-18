@@ -84,7 +84,11 @@ copied back under its name is vouched no second time. At the node's
 own socket it is answered only to the process the node proves owns a
 session here that goes by `address`; at a worker socket, only on the
 connection that holds a presence that goes by it. A refusal drops no
-mark.
+mark. The node spends a mark itself where it sends the marked steer
+on to the machine its session was carried to parked (A Held
+Session): it reads the mark by the file's name and the sum of the
+bytes it sends, which drops none, and drops it as that machine
+answers that the steer was told.
 
 A session asks of the first words it was handed as it started with
 `{"WasStarted": {"session", "sha"}}`: its own id, and the SHA-256 of

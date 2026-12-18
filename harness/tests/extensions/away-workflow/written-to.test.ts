@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writtenToText } from "../../../extensions/away-workflow/written-to.ts";
 import {
 	carriedWants,
+	KEPT_FOR_MS,
 	readKept,
 	writeKept,
 } from "../../../lib/internal/session/kept-wants.ts";
@@ -584,13 +585,48 @@ describe("the mark as it is kept and carried", () => {
 		]);
 	});
 
-	it("is left behind by a carry: the run their line started stays where it ran", () => {
-		const carried = carriedWants(
-			[{ kind: "question", said: LINE, since, writtenTo: at }],
-			T0 + 2 * MINUTE,
-		);
+	// A carry starts the session again on another machine: the run their
+	// line began is cut as any start cuts it, and its reply there settles
+	// the mark. Left behind, the ask they had answered landed waiting on
+	// them, with no bell.
+	it("crosses a carry with its want, a question's and a block's, with when the ask first stood", () => {
+		const first = new Date(T0 - 5 * MINUTE).toISOString();
+		const wants = [
+			{ kind: "question", said: LINE, since, firstSince: first, writtenTo: at },
+			{ kind: "blocked", said: "on a key", since, writtenTo: at },
+		];
 
-		expect(carried).toEqual([{ kind: "question", said: LINE, since }]);
+		expect(carriedWants(wants, T0 + 2 * MINUTE)).toEqual(wants);
+	});
+
+	it("crosses a carry only as times that could be, spelled afresh", () => {
+		const now = T0 + 2 * MINUTE;
+		const carried = (writtenTo: unknown, firstSince?: unknown) =>
+			carriedWants(
+				[{ kind: "question", said: LINE, since, writtenTo, firstSince }],
+				now,
+			)[0];
+		const wordy = `Dec 16 2026 14:04:47 GMT+0000 (${"y".repeat(1000)})`;
+
+		expect(carried(wordy)?.writtenTo, "a time and no more").toBe(at);
+		expect(
+			carried("2999-01-01T00:00:00Z")?.writtenTo,
+			"no later than its arrival",
+		).toBe(new Date(now).toISOString());
+		expect(
+			carried("0001-01-01T00:00:00Z")?.writtenTo,
+			"no earlier than the ask stood",
+		).toBe(since);
+		expect(carried("soon"), "none that is no time").not.toHaveProperty(
+			"writtenTo",
+		);
+		expect(
+			carried(at, "0001-01-01T00:00:00Z")?.firstSince,
+			"a first start no older than a kept file lies",
+		).toBe(new Date(now - KEPT_FOR_MS).toISOString());
+		expect(carried(at, at), "nor one after its start").not.toHaveProperty(
+			"firstSince",
+		);
 	});
 
 	it("crosses in a session's presence as a time, and as nothing where it reads as none", () => {

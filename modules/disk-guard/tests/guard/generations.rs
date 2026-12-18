@@ -1,4 +1,5 @@
-use disk_guard::generations::{Boot, entries, expire, expired, profiles};
+use disk_guard::band::Band;
+use disk_guard::generations::{Boot, Expired, entries, expire, expired, profiles};
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
 use std::collections::BTreeSet;
 use std::fs;
@@ -7,6 +8,12 @@ use std::path::{Path, PathBuf};
 
 const DAY: f64 = 86400.0;
 const NOW: f64 = 100.0 * DAY;
+
+/// The day a generation was made in, as a case counts them: whole days
+/// from the epoch.
+fn day(made: f64) -> f64 {
+    (made / DAY).floor()
+}
 
 /// A profile `name` in `dir` with a generation for each `(number, days
 /// ago)`, the current one being `current`, each pointing at its own system.
@@ -111,10 +118,76 @@ fn what_stays_and_what_goes_routinely_and_on_a_filling_disk() {
     let system = &profiles(dir.path()).unwrap()[0];
     let in_use = [PathBuf::from("/nix/store/2-system")];
     let boot = Boot::Entries(BTreeSet::from([3]));
-    let (routine, pressed) = expired(system, &in_use, &boot, 2, 7.0 * DAY, NOW);
+    let expired = expired(system, &in_use, &boot, 2, 7.0 * DAY, NOW, day);
     // 4 is current, 2 is in use, 3 has a boot entry, 7 and 8 the newest two.
-    assert_eq!(routine, [1], "and 5 and 6 are under a week old");
-    assert_eq!(pressed, [5, 6], "which a filling disk takes too");
+    assert_eq!(expired.routine, [1], "and 5 and 6 are under a week old");
+    assert_eq!(expired.filling, [5], "which a filling disk takes too");
+    assert_eq!(expired.nearly_full, [6], "the last made in its day");
+}
+
+// On 9 December 2026 eleven passes on a laptop each took every
+// generation under a week old but the newest five, on a disk read that
+// day at 22.4% free against a filling line at 25%: the way back to any
+// system of the week before went with the first.
+#[test]
+fn the_newest_generation_made_in_each_day_stays_until_the_disk_is_nearly_full() {
+    let dir = tempfile::tempdir().unwrap();
+    let ages = [
+        (1, 30.0),
+        (2, 6.5),
+        (3, 6.2),
+        (4, 5.9),
+        (5, 3.5),
+        (6, 3.4),
+        (7, 3.1),
+        (8, 1.5),
+        (9, 0.6),
+        (10, 0.5),
+        (11, 0.4),
+        (12, 0.1),
+    ];
+    profile(dir.path(), "system", &ages, 12);
+    let system = &profiles(dir.path()).unwrap()[0];
+    let expired = expired(system, &[], &Boot::NotBooted, 2, 7.0 * DAY, NOW, day);
+    assert_eq!(
+        expired,
+        Expired {
+            routine: vec![1],
+            filling: vec![2, 5, 6, 9, 10],
+            nearly_full: vec![3, 4, 7, 8],
+        },
+        "3, 4, 7 and 8 are the last made in their days, and the last made today is \
+         among the newest two, which stay anyway"
+    );
+    let taken = [
+        Band::Healthy,
+        Band::Filling,
+        Band::NearlyFull,
+        Band::CriticallyFull,
+    ]
+    .map(|band| expired.young(band));
+    let all = vec![2, 3, 4, 5, 6, 7, 8, 9, 10];
+    assert_eq!(
+        taken,
+        [vec![], vec![2, 5, 6, 9, 10], all.clone(), all],
+        "the young a disk judged healthy, filling, nearly full and critically full lets go"
+    );
+}
+
+// A profile's owner dates its links, and a day's last may bear the
+// lowest number: the last made counts, not the highest numbered.
+#[test]
+fn a_day_keeps_the_generation_made_last_in_it_whatever_its_number() {
+    let dir = tempfile::tempdir().unwrap();
+    let ages = [(1, 3.1), (2, 3.4), (3, 3.5), (4, 0.2), (5, 0.1)];
+    profile(dir.path(), "system", &ages, 5);
+    let system = &profiles(dir.path()).unwrap()[0];
+    let expired = expired(system, &[], &Boot::NotBooted, 1, 7.0 * DAY, NOW, day);
+    assert_eq!(
+        (expired.filling, expired.nearly_full),
+        (vec![2, 3, 4], vec![1]),
+        "1 was made last of its day's three"
+    );
 }
 
 #[test]
@@ -122,13 +195,14 @@ fn an_unreadable_boot_partition_expires_nothing_of_the_system() {
     let dir = tempfile::tempdir().unwrap();
     profile(dir.path(), "system", &[(1, 30.0), (2, 29.0), (3, 1.0)], 3);
     let system = &profiles(dir.path()).unwrap()[0];
-    let (routine, pressed) = expired(system, &[], &Boot::Unreadable, 1, 7.0 * DAY, NOW);
-    assert!(
-        routine.is_empty() && pressed.is_empty(),
-        "expired {routine:?} routinely and {pressed:?} filling"
+    let unread = expired(system, &[], &Boot::Unreadable, 1, 7.0 * DAY, NOW, day);
+    assert_eq!(unread, Expired::default(), "with the boot partition unread");
+    let unbooted = expired(system, &[], &Boot::NotBooted, 1, 7.0 * DAY, NOW, day);
+    assert_eq!(
+        unbooted.routine,
+        [1, 2],
+        "a profile nothing boots needs no entries"
     );
-    let (routine, _) = expired(system, &[], &Boot::NotBooted, 1, 7.0 * DAY, NOW);
-    assert_eq!(routine, [1, 2], "a profile nothing boots needs no entries");
 }
 
 #[test]

@@ -141,6 +141,11 @@ ShellRoot {
     property int unbowed: 0
     // How many runs after her were planned, since last set to none.
     property int runs: 0
+    // How many strides he was drawn in with his bag on and a letter in his
+    // jaws, and in how many of those the letter wasn't two of his pixels on
+    // from his jaws' place, clear of his bag (MarginCatHolds.js).
+    property int laden: 0
+    property int unclear: 0
     property var failures: []
     // What's waited for next, and what's done once it's so.
     property var waits: null
@@ -260,6 +265,10 @@ ShellRoot {
                 const bows = /Crouching|Nosing/.test(ledge.pose);
                 root.bowed += bows ? 1 : 0;
                 root.unbowed += bows === (root.headed() === 20) ? 0 : 1;
+                const jaws = ledge.stands.held;
+                const bears = jaws !== null && /^puppyBearing[A-D](On)?$/.test(ledge.pose);
+                root.laden += bears ? 1 : 0;
+                root.unclear += bears && ledge.held.x !== jaws.x + 2 * ledge.faces ? 1 : 0;
                 if (ledge.pose !== "")
                     root.seen.push({ beat: ledge.beat, past: ledge.past, from: ledge.reach.from,
                         to: ledge.reach.to, x: ledge.puppyAt, up: ledge.lifted, pose: ledge.pose });
@@ -1099,8 +1108,28 @@ ShellRoot {
             until("gone over the screen's edge", () => ledge.showing === null && !ledge.up, () => {
                 expect("he went out along the tops, never up over the screen's",
                     [seen.some(on => on.x > 300), seen.every(on => on.up < 50)], [true, true]);
-                sides();
+                bears();
             });
+        });
+    }
+
+    // Somebody waits as mail comes: he's in with his bag on and that
+    // letter in his jaws, and its end met his bag's edge, the two one
+    // shape (Joel, 2026-12-17: "Even his bag changes sizes when it is on
+    // or off him"). The row draws it clear of his bag.
+    function bears(): void {
+        laden = 0;
+        unclear = 0;
+        MarginSays.waited = true;
+        MarginSays.letters = 1;
+        until("in and holding it out", () => ledge.showing === null
+            && ledge.stands.offers === true, () => {
+            expect("in with his bag on and a letter in his jaws, the view draws the letter "
+                + "two pixels clear of his bag in every stride",
+                [laden > 0, unclear], [true, 0]);
+            MarginSays.waited = false;
+            MarginSays.letters = 0;
+            until("gone with it again", () => ledge.showing === null && !ledge.up, sides);
         });
     }
 

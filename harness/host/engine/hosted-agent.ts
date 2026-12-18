@@ -41,6 +41,7 @@ import {
 } from "./hosted-agent/compaction-head.ts";
 import {
 	defaultConvertToLlm,
+	givableAsInput,
 	jsonCopy,
 	normalizePromptInput,
 	userContent,
@@ -93,6 +94,14 @@ export type {
 	ShowQueued,
 } from "./hosted-agent/binding.ts";
 export type { HostedAgentState } from "./hosted-agent/state.ts";
+
+/** Why durable settles a continue it made no request for: its transcript ends on an answer. */
+const NOTHING_TO_ANSWER = "nothing_to_answer";
+
+/** What a continue durable can't answer is said as, in the conversation and to the host. */
+const UNANSWERABLE_CONTINUE =
+	"The run could not go on: pi asked to continue on messages the host's durable transcript " +
+	"lacks, and durable found nothing to answer, so no request was made.";
 
 /** A tool's parameters as durable sees them: pi validates the arguments itself, with its own texts. */
 const ANY_ARGUMENTS = { type: "object" } as const;
@@ -574,6 +583,10 @@ export class HostedAgent {
 	 * refusal is a run never admitted, as for pi's own loop; the
 	 * recovery's ask again is the carried run itself, so its refusal is
 	 * that run failing, and is left unmarked.
+	 *
+	 * pi's own continue first gives durable what pi holds and durable never
+	 * heard (`admitContinue`), looked up inside the run, so no other run
+	 * can begin between the look and the admission.
 	 */
 	private async continueRunRefusing(marked = true): Promise<{
 		readonly run: Run;
@@ -584,7 +597,8 @@ export class HostedAgent {
 			await this.emit({ type: "agent_start" });
 			await this.emit({ type: "turn_start" });
 			try {
-				await this.admit(started, { type: "continue" });
+				if (marked) await this.admitContinue(started);
+				else await this.admit(started, { type: "continue" });
 			} catch (error) {
 				started.refused = marked;
 				refused = { error };
@@ -592,6 +606,38 @@ export class HostedAgent {
 			}
 		});
 		return refused ? { run, refused } : { run };
+	}
+
+	/**
+	 * Admit pi's continue. A word a boundary's handler had pi commit after
+	 * the answer, asking to go on, is pi's alone: durable's transcript ends
+	 * on the answer, so a bare continue found nothing to answer and ended
+	 * quiet, twice in one conversation on 18 December. So what pi holds
+	 * after the newest message durable holds is given to durable as the
+	 * run's input, which pi already shows and its request already carries,
+	 * and durable keeps it for a restart. What holds an answer or a result
+	 * can't be given so, and the continue goes bare, noted on the run so a
+	 * settle with nothing to answer is said (`sayNothingToAnswer`).
+	 */
+	private async admitContinue(run: Run): Promise<void> {
+		const unheard = await this.transcript.unheard().catch(
+			// A read that fails leaves the continue bare, whose own admission says what is wrong.
+			() => [],
+		);
+		if (unheard.length === 0 || !givableAsInput(unheard)) {
+			run.continued = await this.admit(run, { type: "continue" });
+			return;
+		}
+		const hostId = randomUUID();
+		const data: InputData = { hostId, messages: unheard };
+		// pi holds them already: marked before admission, so the mirror never shows them again.
+		this.transcript.markShown(hostId);
+		await this.admit(run, {
+			type: "input",
+			content: userContent(unheard),
+			whenBusy: "reject",
+			entry: { kind: INPUT_KINDS.prompt, data },
+		});
 	}
 
 	private runWithLifecycle(start: (run: Run) => Promise<void>): Promise<Run> {
@@ -702,8 +748,27 @@ export class HostedAgent {
 			for (const message of run.placed.splice(0))
 				await this.transcript.show(run, message);
 		}
+		await this.sayNothingToAnswer(run);
 		await this.emit({ type: "agent_end", messages: run.newMessages });
 		run.ended = true;
+	}
+
+	/**
+	 * Throw, for the run to end on as a failed answer, where durable settled
+	 * pi's continue with nothing to answer: pi asked on a context ending in
+	 * something to answer that durable doesn't hold, as an answer it never
+	 * committed, so the run that ended with no request is said in the
+	 * conversation and to the host rather than ended quiet. Told to the host
+	 * here, since the failed answer reaches only the conversation.
+	 */
+	private async sayNothingToAnswer(run: Run): Promise<void> {
+		if (!run.continued || run.newMessages.length > 0) return;
+		const settled = await run.continued.wait(this.durable.context);
+		if (settled.status !== "unanswered" || settled.reason !== NOTHING_TO_ANSWER)
+			return;
+		const error = new Error(UNANSWERABLE_CONTINUE);
+		this.reportJoined?.(error);
+		throw error;
 	}
 
 	private async fail(run: Run, error: unknown): Promise<void> {

@@ -4,7 +4,8 @@
  *
  * A hypha names who asked for it as it is made
  * (./asker-at-birth.ts): the person where the run that makes it is
- * on a line of theirs, else the hypha the session has loaded. A session a
+ * on a line of theirs, or for a ramus the hypha that leads it, else
+ * the hypha the session has loaded. A session a
  * cell starts has none loaded as it makes its own first one, so that
  * hypha named nobody, and one that names nobody is read as the
  * person's. On 16 December five cells on worker machines each held a
