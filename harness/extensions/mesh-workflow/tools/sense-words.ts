@@ -46,7 +46,7 @@ export const needTold = (units: readonly string[]) =>
  * that the node took it.
  */
 export const standsRefused = (id: string, said: string, why: string) =>
-	`Wanted as ${id}: ${said}. The node refuses it for now${why}. It stands in this cell's presence all the same, one of the 64 a cell may hold: the node judges it again by itself, at each gathering and as its machine's table of senses is taken again, and takes it once its unit is open. This cell is told once when it does, with what the unit then holds, as the word of a wait (action wait) or at its next read; the same refusal said again wakes nothing. So say it no more, and drop it only once it is no longer wanted.`;
+	`Wanted as ${id}: ${said}. The node refuses it for now${why}. It stands in this cell's presence all the same, one of the 64 a cell may hold: the node judges it again by itself, at each gathering and as its machine's table of senses is taken again, and takes it once its unit is open. This cell is told once when it does, as the word of a wait (action wait) or at its next read, and of what the unit holds from then on as of any want taken; the same refusal said again wakes nothing. So say it no more, and drop it only once it is no longer wanted.`;
 
 /**
  * The way on, set after what is said of `records` where the node
