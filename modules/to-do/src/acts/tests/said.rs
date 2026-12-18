@@ -45,7 +45,7 @@ fn each_refusal_says_what_was_not_kept_and_ends_on_what_mends_it() {
             "Q:far is no longer the to-do that was shown, so nothing was kept: its row as \
              it reads now shows what can be done with it",
             "no act \"sing\" is taken on a to-do, so nothing was kept: ask with the act \
-             done or notNow",
+             done, notNow or clear",
             "no done is taken on Q:lost, whose session gives no address and name a done \
              could be told to, so nothing was kept: ask with the act notNow",
         ],

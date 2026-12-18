@@ -1,7 +1,8 @@
 //! Joel's word, the two asks the to-do daemon answers itself: on a to-do,
 //! kept in settled.json (settle.rs), and on a look, kept in its own file
-//! (looked.rs). A put-off of his on a to-do is taken back by an act of
-//! its own (acts/back.rs). The daemon's watches on them then tell every watch as they
+//! (looked.rs). A put-off of his on a to-do, and his clear on one
+//! (acts/clear.rs), are taken back by acts of their own
+//! (acts/back.rs). The daemon's watches on them then tell every watch as they
 //! tell any write, in no set order with the act's answer, since the write
 //! is heard on the daemon's own thread. Everything else asked is answered
 //! by daemon-serve from the records the daemon's loop hands it.
@@ -54,7 +55,7 @@ use crate::laid::Lays;
 use crate::looked::{iso, settle_look};
 use crate::owed::Done;
 use crate::sends::{self, Sends};
-use crate::settle::{Saying, field_of, settle};
+use crate::settle::{CLEARED, Saying, field_of, settle};
 use crate::stream::{SAID, Settled, done_word, said};
 
 /// What wakes the daemon's loop to tell the shell again.
@@ -130,6 +131,9 @@ pub struct Acts {
     /// key and by who says the to-do, the last he gave on each. Only he
     /// adds one, an act at a time.
     far: Mutex<BTreeMap<(String, String), Far>>,
+    /// His clears on those to-dos, kept in a file of their own
+    /// (acts/clear.rs); held after `far` where both are.
+    cleared: Mutex<clear::Book>,
     /// What the journal was told this run, by kind, each kind once: of
     /// an act that names nobody kept on a key a session elsewhere says
     /// (`bare`), and of one refused for naming its to-do's sayer or its
@@ -256,6 +260,7 @@ impl Acts {
             looks,
             told: Mutex::default(),
             far: Mutex::new(BTreeMap::new()),
+            cleared: Mutex::default(),
             journal: Mutex::default(),
             sends: OnceLock::new(),
             lays: OnceLock::new(),
@@ -263,12 +268,6 @@ impl Acts {
             turned: Mutex::default(),
             wake,
         })
-    }
-
-    /// Keeps his clears on far to-dos in the file at `path` from now
-    /// on. Nothing yet: the cases of it are written first.
-    pub fn clearing(&self, path: PathBuf) {
-        drop(path);
     }
 
     /// Has the session of a far to-do whose row the launcher says it
@@ -394,8 +393,8 @@ impl Acts {
     }
 
     /// Makes `records` ready to tell and takes them as told: each to-do
-    /// of `afar` marked as one said elsewhere ([`marked`]), one his
-    /// put-off stands on giving the ask that takes it back, one whose
+    /// of `afar` marked as one said elsewhere ([`marked`]), each giving
+    /// the ask that clears it or takes his word on it back, one whose
     /// done is owed and late saying so, and all of them kept for the
     /// acts to come.
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
@@ -450,7 +449,8 @@ impl Acts {
     /// not, and not while it is owed its session and late, unless that
     /// session has ended, whose to-do stays done however long his done
     /// is owed the session that has its hypha loaded; and a put-off as
-    /// the file's is told, current while it says the same.
+    /// the file's is told, current while it says the same. His clear on
+    /// one is told beside them, of whichever saying of that one's.
     pub fn word(&self, file: &Settled, afar: &Afar) -> Settled {
         let late = self.late();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
@@ -466,6 +466,8 @@ impl Acts {
                 here.say(word.field, key, &word.said, word.at);
             }
         }
+        let cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
+        cleared.say(&mut here, afar);
         file.beside(&here, afar)
     }
 
@@ -605,11 +607,19 @@ impl Acts {
     /// What an act on a to-do is answered with, once Joel's word is kept:
     /// done, or why not. Its id is daemon-serve's to give.
     fn acted(&self, act: &Act) -> Value {
-        let item = &act.item;
         let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
-        if act.word == back::ACT {
-            return self.back(act, &told);
+        if let Some(taken) = back::taken_by(&act.word) {
+            return self.back(taken, act, &told);
         }
+        let answer = self.given(act, &told);
+        clear::heard(act, &answer);
+        answer
+    }
+
+    /// What his word `act` gives on a to-do is answered with, among
+    /// the to-dos as last `told`.
+    fn given(&self, act: &Act, told: &Told) -> Value {
+        let item = &act.item;
         let Some(record) = told.to_dos.get(&format!("to-do:{item}")) else {
             let gone = format!(
                 "no to-do {item} is told here now, so nothing was kept: where its row \
@@ -654,6 +664,7 @@ impl Acts {
                 );
                 error(&Value::Null, "bad-act", &nobody)
             }
+            Ok(CLEARED) => self.clear_afar(item, says, now),
             Ok(field) => self.kept(item, says, field, now),
             Err(refused) => error(&Value::Null, refused.code, &refused.message),
         }
@@ -756,6 +767,7 @@ fn now_ms() -> u64 {
 }
 
 mod back;
+mod clear;
 mod passed;
 mod turned;
 pub use passed::Holds;

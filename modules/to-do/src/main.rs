@@ -48,7 +48,9 @@
 //! there as `verdicts.json` beside VERDICTS, none kept without it.
 //! FAR is the file it keeps each to-do a session on another machine
 //! said in, so one stays listed while its session isn't heard; without
-//! it they are held in memory alone (far/kept.rs).
+//! it they are held in memory alone (far/kept.rs). His clears on such
+//! to-dos are kept beside it, as `cleared.json`, and none is taken
+//! without it (acts/clear.rs).
 //! SOCKET is where it answers, none served without it; LOOKS
 //! the harness's folder of looks, each of which it writes as Joel opens
 //! or clears it; SETTLED the file of Joel's word, which it writes as he
@@ -1120,11 +1122,16 @@ struct Sockets {
 /// Follows the realm's node at `node` for the to-dos sessions on other
 /// machines say (far.rs): its sessions, and its machines. Where the
 /// shell is served, his done on such a to-do is handed to its session
-/// through that node too (sends.rs).
-fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>) {
+/// through that node too (sends.rs), and his clears on them are kept
+/// beside the file `paths` names for them, in one of the acts' own,
+/// read here so they stand before the first is told (acts/clear.rs).
+fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>, paths: &Paths) {
     if let Some(acts) = acts {
         acts.sending(sends::Sends::through(node.clone(), waking(tell)));
         acts.laying(laid::Lays::through(node.clone()));
+        if let Some(kept) = &paths.far {
+            acts.clearing(kept.with_file_name("cleared.json"));
+        }
     }
     // Its sessions are asked for only what is read of one here, so a
     // session's every beat is a few bytes to read (far/read.rs).
@@ -1197,7 +1204,7 @@ fn run(
         follow_journal(tools.journalctl, unit, tell.clone());
     }
     if let Some(node) = sockets.node {
-        follow_node(node, &tell, shared.as_ref().map(|(_, acts)| acts));
+        follow_node(node, &tell, shared.as_ref().map(|(_, acts)| acts), &paths);
     }
     let heard = caught::Caught::default().opening_reviews_at(paths.reviews_at.clone());
     if let Some(folder) = &paths.caught {

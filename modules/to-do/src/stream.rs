@@ -6,16 +6,19 @@
 //! A to-do's record is `to-do:<quest>:<id>`: `item`, the item whole as
 //! `mesh_wait` wrote it; `verdict`, what this daemon found, as
 //! `mission/verdicts.json` says it; `joel`, his word from the shell's
-//! `mission/settled.json`, done or not now, or of a to-do a session on
+//! `mission/settled.json`, done, not now or cleared, or of a to-do a session on
 //! another machine said, his word as the daemon alone keeps it, with
 //! `far` and `of`, who says that to-do (acts.rs); `state`, For You's list
 //! for it, worked out as Waiting.js does: `done` once found done or Joel
-//! says so, `now` once ready and not put off, `later` otherwise; and
+//! says so, `cleared` while a clear of his stands on one not done, which
+//! is then in no list and never `ready`, `now` once ready and not put
+//! off, `later` otherwise; and
 //! `order`, its place in that list, as Waiting.js's `before` puts it. An
 //! item with no title is left out, as For You says nothing of one. A look's
 //! record is `look:<id>`, its file whole as the harness wrote it, under
-//! `look`. `waiting:summary` counts the to-dos in each state and the looks
-//! in each of theirs. Given the launcher's words, each to-do's record is
+//! `look`. `waiting:summary` counts the to-dos in each state, the cleared
+//! only while there is one, and the looks in each of theirs. Given the
+//! launcher's words, each to-do's record is
 //! worded for For You beside its item too (worded.rs).
 //!
 //! His word holds to what a to-do asks of him, as the shell holds it
@@ -40,6 +43,7 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 
 use crate::interface::SUMMARY;
+use crate::settle::CLEARED;
 use crate::todo::{ToDo, as_javascript};
 use crate::verdicts::{State, Verdict, iso};
 use crate::worded::worded;
@@ -64,23 +68,26 @@ const ASKS: [(&str, usize); 4] = [("title", 0), ("steps", 7), ("at", 8), ("deadl
 /// `done`, by identity, when he said it; `notNow`, by identity, what the
 /// item said when he put it off, how it was known done where it said,
 /// when, and the raising it was given on; `doneOn`, by identity, the
-/// same of a done (settle.rs). `elsewhere` is the keys sessions on
+/// same of a done; `cleared`, by identity, the same of one he cleared
+/// without doing it (settle.rs). `elsewhere` is the keys sessions on
 /// other machines say, where his word is the daemon's own (`beside`).
 #[derive(Debug, Default)]
 pub struct Settled {
     done: Map<String, Value>,
     done_on: Map<String, Value>,
     not_now: Map<String, Value>,
+    cleared: Map<String, Value>,
     elsewhere: BTreeSet<String>,
 }
 
 impl Settled {
     /// Keeps his word on `item` in `field` (settle.rs's `field_of`), as
     /// settled.json would: when he said done, or what the item said as
-    /// he put it off and when.
+    /// he put it off or cleared it and when.
     pub fn say(&mut self, field: &str, item: &str, said: &str, at: u64) {
         let (kept, word) = match field {
             "done" => (&mut self.done, json!(at)),
+            CLEARED => (&mut self.cleared, json!({"said": said, "at": at})),
             _ => (&mut self.not_now, json!({"said": said, "at": at})),
         };
         kept.insert(item.to_owned(), word);
@@ -104,6 +111,7 @@ impl Settled {
             done: told(&self.done, &far.done),
             done_on: told(&self.done_on, &far.done_on),
             not_now: told(&self.not_now, &far.not_now),
+            cleared: told(&self.cleared, &far.cleared),
             elsewhere: afar.keys().cloned().collect(),
         }
     }
@@ -119,6 +127,7 @@ pub fn settled(text: &str) -> Option<Settled> {
             done: field("done").unwrap_or_default(),
             done_on: field("doneOn").unwrap_or_default(),
             not_now: field("notNow").unwrap_or_default(),
+            cleared: field(CLEARED).unwrap_or_default(),
             elsewhere: BTreeSet::new(),
         }
     })
@@ -425,6 +434,8 @@ enum Word {
     Done,
     /// He put it off, and it asks the same.
     PutOff,
+    /// He cleared it without doing it, and it asks the same.
+    Cleared,
     /// None of his holds: none given, or one it waits again under.
     Open,
 }
@@ -451,6 +462,11 @@ fn raised_since(word: &Value, item: &Value) -> Option<bool> {
 /// another machine's clock, and is brought back by the saying his word
 /// was given on (acts.rs). The later of his two words is his word: a
 /// put-off he gives on a done that came back is read, not that done.
+///
+/// A clear of his is read where a put-off is, and of the two the one
+/// he gave later is his word. It holds to what the to-do asks and to
+/// no raising: he said «not this», so the same asked anew stays
+/// cleared, and only one that asks otherwise waits on him again.
 fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, Word) {
     let folders = !settled.elsewhere.contains(&todo.key);
     let done = settled.done.get(&todo.key);
@@ -467,40 +483,47 @@ fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, Word) {
         && on
             .and_then(|on| raised_since(on, &todo.item))
             .unwrap_or_else(raised_after);
+    let put = settled.not_now.get(&todo.key);
+    let clear = settled.cleared.get(&todo.key);
+    let cleared = clear.is_some_and(|clear| put.is_none_or(|put| given(&clear) >= given(&put)));
+    let last = if cleared { clear } else { put };
     if let Some(at) = done.filter(|_| !anew) {
         let changed = on.and_then(|on| asks_otherwise(on, &todo.item));
         let Some(changed) = changed.filter(|changed| !changed.is_empty()) else {
             return (Some(json!({"said": "done", "at": at})), Word::Done);
         };
-        let put = settled.not_now.get(&todo.key);
-        let later = put.and_then(|put| given(&put)).zip(since);
-        if later.is_none_or(|(put, done)| put <= done) {
+        let later = last.and_then(|last| given(&last)).zip(since);
+        if later.is_none_or(|(last, done)| last <= done) {
             let word = json!({"said": "done", "at": at, "current": false, "changed": changed});
             return (Some(word), Word::Open);
         }
     }
-    let put = settled
-        .not_now
-        .get(&todo.key)
-        .filter(|put| !(anew && given(put).zip(since).is_some_and(|(put, done)| done > put)));
-    let Some(put) = put else {
+    let last = last.filter(|last| {
+        !(anew
+            && given(last)
+                .zip(since)
+                .is_some_and(|(last, done)| done > last))
+    });
+    let Some(last) = last else {
         let word = done.map(|at| json!({"said": "done", "at": at, "anew": true}));
         return (word, Word::Open);
     };
-    let at = put.get("at").cloned().unwrap_or(Value::Null);
-    if folders && raised_since(put, &todo.item) == Some(true) {
+    let said = if cleared { "cleared" } else { "not now" };
+    let at = last.get("at").cloned().unwrap_or(Value::Null);
+    if !cleared && folders && raised_since(last, &todo.item) == Some(true) {
         return (
-            Some(json!({"said": "not now", "at": at, "anew": true})),
+            Some(json!({"said": said, "at": at, "anew": true})),
             Word::Open,
         );
     }
-    let changed = asks_otherwise(put, &todo.item);
+    let changed = asks_otherwise(last, &todo.item);
     if changed.as_ref().is_some_and(Vec::is_empty) {
-        let word = json!({"said": "not now", "at": at, "current": true});
-        return (Some(word), Word::PutOff);
+        let word = json!({"said": said, "at": at, "current": true});
+        let stands = if cleared { Word::Cleared } else { Word::PutOff };
+        return (Some(word), stands);
     }
     let changed = changed.unwrap_or_default();
-    let word = json!({"said": "not now", "at": at, "current": false, "changed": changed});
+    let word = json!({"said": said, "at": at, "current": false, "changed": changed});
     (Some(word), Word::Open)
 }
 
@@ -528,9 +551,12 @@ pub fn records(
         let verdict = found.get(&todo.key);
         let (word, stands) = joel(todo, settled);
         let done = verdict.is_some_and(|v| v.state == State::Done) || matches!(stands, Word::Done);
-        let ready = ready(&todo.item, verdict);
+        let cleared = !done && matches!(stands, Word::Cleared);
+        let ready = ready(&todo.item, verdict) && !cleared;
         let state = if done {
             "done"
+        } else if cleared {
+            "cleared"
         } else if ready && !matches!(stands, Word::PutOff) {
             "now"
         } else {

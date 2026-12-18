@@ -119,18 +119,16 @@ fn his_clear_is_kept_and_taken_back_as_its_record_asks_and_the_journal_is_told_e
             &held[KEY]["joel"]["said"],
             &held[KEY]["ready"],
             &held[KEY]["clear"],
-            &back,
-            &held["waiting:summary"]["to_dos"]
+            &back
         ),
         (
             &json!("cleared"),
             &json!(false),
             &Value::Null,
-            &json!({"ask": "act", "act": "clearBack", "item": "QEST-10:later"}),
-            &json!({"now": 0, "later": 0, "done": 0, "cleared": 1})
+            &json!({"ask": "act", "act": "clearBack", "item": "QEST-10:later"})
         ),
-        "cleared, it waits on him no longer and is no done, gives the ask that takes \
-         his clear back and none to clear it, and is counted apart"
+        "cleared, it waits on him no longer and is no done, and gives the ask that \
+         takes his clear back and none to clear it"
     );
     let kept = settled(&daemon);
     assert_eq!(

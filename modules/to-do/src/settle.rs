@@ -11,9 +11,12 @@
 //! The daemon writes it as Mark It Done and Put It Off ask it to, so the
 //! shell writes no file for them (Y2YBTS, 2026-11-10), and reads the file
 //! afresh first, since the orchestrator may clear what Joel said. A
-//! put-off he takes back leaves `notNow`, and nothing else moves. It's
-//! written beside and renamed into place, so nothing reads it half
-//! written, and the daemon's own watch on it hears it as any write.
+//! put-off he takes back leaves `notNow`, and nothing else moves.
+//! `cleared`, by identity, is a to-do he cleared without doing it, kept
+//! as a put-off is and beside whatever else he said of it, so taken
+//! back it leaves the to-do where it stood; no reader of `done` reads
+//! it. It's written beside and renamed into place, so nothing reads it
+//! half written, and the daemon's own watch on it hears it as any write.
 
 use std::fs;
 use std::io;
@@ -35,17 +38,21 @@ pub fn refused(code: &'static str, message: impl Into<String>) -> Refused {
     }
 }
 
-/// The field Joel's word `act` is kept in, `done` or `notNow`, or why it
-/// is no act on a to-do.
+/// The field his clear is kept in.
+pub const CLEARED: &str = "cleared";
+
+/// The field Joel's word `act` is kept in, `done`, `notNow` or
+/// `cleared`, or why it is no act on a to-do.
 pub fn field_of(act: &str) -> Result<&'static str, Refused> {
     match act {
         "done" => Ok("done"),
         "notNow" => Ok("notNow"),
+        "clear" => Ok(CLEARED),
         _ => Err(refused(
             "bad-act",
             format!(
                 "no act {act:?} is taken on a to-do, so nothing was kept: ask with the act \
-                 done or notNow"
+                 done, notNow or clear"
             ),
         )),
     }
@@ -62,16 +69,43 @@ pub struct Saying<'a> {
     pub raised: Option<&'a str>,
 }
 
-/// That no put-off of Joel's stands on the to-do `item`, so there was
-/// none to take back.
-pub fn no_not_now(item: &str) -> Refused {
-    refused(
-        "no-not-now",
-        format!(
-            "no not-now of his stands on {item}, so there was none to take back: its row \
-             as it reads now shows what can be done with it"
-        ),
-    )
+/// A word of his that an act of its own takes back: the field it is
+/// kept in, what it is called, and the code of the refusal where none
+/// of his stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taken {
+    pub field: &'static str,
+    pub name: &'static str,
+    pub none: &'static str,
+}
+
+/// His put-off, as it is taken back.
+pub const NOT_NOW: Taken = Taken {
+    field: "notNow",
+    name: "not-now",
+    none: "no-not-now",
+};
+
+/// His clear, as it is taken back.
+pub const CLEAR: Taken = Taken {
+    field: CLEARED,
+    name: "clear",
+    none: "no-clear",
+};
+
+impl Taken {
+    /// That none of this word of Joel's stands on the to-do `item`, so
+    /// there was none to take back.
+    pub fn none_on(self, item: &str) -> Refused {
+        refused(
+            self.none,
+            format!(
+                "no {} of his stands on {item}, so there was none to take back: its row \
+                 as it reads now shows what can be done with it",
+                self.name
+            ),
+        )
+    }
 }
 
 /// All Joel said, as the file at `path` holds it now; nothing where
@@ -89,25 +123,25 @@ fn read(path: &Path) -> Result<Map<String, Value>, Refused> {
     }
 }
 
-/// Drops Joel's put-off on the to-do `item`, whatever it was given on,
-/// so the to-do is told by what else he said of it; where the file
-/// holds none for it, nothing is written.
-pub fn taken_back(path: &Path, item: &str) -> Result<(), Refused> {
+/// Drops Joel's word `taken` on the to-do `item`, whatever it was
+/// given on, so the to-do is told by what else he said of it; where
+/// the file holds none for it, nothing is written.
+pub fn taken_back(path: &Path, taken: Taken, item: &str) -> Result<(), Refused> {
     let mut word = read(path)?;
-    let put = word.get_mut("notNow").and_then(Value::as_object_mut);
-    if put.and_then(|put| put.remove(item)).is_none() {
-        return Err(no_not_now(item));
+    let kept = word.get_mut(taken.field).and_then(Value::as_object_mut);
+    if kept.and_then(|kept| kept.remove(item)).is_none() {
+        return Err(taken.none_on(item));
     }
     written(path, &Value::Object(word).to_string())
         .map_err(|error| refused("refused", error.to_string()))
 }
 
-/// Keeps Joel's word `act`, `done` or `notNow`, on the to-do `item`,
-/// which says `now`, at `at` milliseconds.
+/// Keeps Joel's word `act`, `done`, `notNow` or `clear`, on the to-do
+/// `item`, which says `now`, at `at` milliseconds.
 pub fn settle(path: &Path, act: &str, item: &str, now: Saying, at: u64) -> Result<(), Refused> {
     let field = field_of(act)?;
     let mut word = read(path)?;
-    for each in ["done", "notNow"] {
+    for each in ["done", "notNow", field] {
         if !word.get(each).is_some_and(Value::is_object) {
             word.insert(each.to_owned(), json!({}));
         }
