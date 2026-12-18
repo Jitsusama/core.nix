@@ -158,7 +158,11 @@ pub fn in_hand_most(here: &str) -> String {
 /// sends a file of that name to `to` for the same hypha already.
 #[must_use]
 pub fn handed_in_hand(here: &str, file: &str, to: &str) -> String {
-    todo!("what {here} says of {file}, which it sends to {to} already")
+    let (here, file, to) = (short(here, MACHINE), short(file, FILE), short(to, MACHINE));
+    format!(
+        "{here}'s node sends {file} to {to} for that hypha already, so this one isn't sent; \
+         ask the act again once that send is over"
+    )
 }
 
 /// What `here` says where it couldn't count a send among what it

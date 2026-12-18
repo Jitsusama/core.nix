@@ -95,18 +95,30 @@ pub fn no_done_file(here: &str, from: &str, file: &str) -> String {
 }
 
 /// What `here` says of a file an act handed, sent by `from`, that no
-/// session of its hypha wrote it awaits from there: the same
-/// whatever is unlike.
+/// session of its hypha wrote it awaits from there
+/// ([`super::awaited`]): the same whatever is unlike.
 #[must_use]
 pub fn not_awaited(here: &str, from: &str, file: &str) -> String {
-    todo!("what {here} says of {file} from {from}, which nobody awaits")
+    let (here, from, file) = (
+        short(here, MACHINE),
+        short(from, FOUR_NAMES),
+        short(file, FILE),
+    );
+    format!(
+        "{here} takes no {file} from {from}: no session of that hypha awaits it; say it is \
+         awaited, in the hypha's scratch, and ask the act again"
+    )
 }
 
 /// What `here` says of a file an act handed that holds `bytes`,
-/// more than the `most` the session that awaits it takes.
+/// more than the `most` it is awaited at.
 #[must_use]
 pub fn past_awaited(here: &str, file: &str, bytes: u64, most: u64) -> String {
-    todo!("what {here} says of {file}, of {bytes} bytes where {most} are awaited")
+    let (here, file) = (short(here, MACHINE), short(file, FILE));
+    format!(
+        "{here} takes no {file}: it holds {bytes} bytes and is awaited at {most} at the \
+         most; await more and ask the act again"
+    )
 }
 
 /// What `here` says before a session's first part where its disk,

@@ -132,8 +132,8 @@ pub struct Act {
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
 /// each `{"runs": [words], "does": "a line", "apart_s": seconds,
-/// "hyphae": [ids]}`, the
-/// last three left out where it names none. They are taken only
+/// "hyphae": [ids], "hands": true}`, the
+/// last four left out where it names none. They are taken only
 /// from a file no account but `declarers` can change, as a fence's
 /// launcher is ([`crate::declared::launcher`]), and no program they
 /// name is looked at. A row whose name is

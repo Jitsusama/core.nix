@@ -12694,9 +12694,9 @@ there for whoever asks the name: what a cell on one machine needs
 done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
-seconds, "hyphae": [ids]}}`, a name being one to 64 small letters,
-digits and dashes, `does`, `apart_s` and `hyphae` each left out
-where the machine names none. The
+seconds, "hyphae": [ids], "hands": true}}`, a name being one to 64
+small letters, digits and dashes, `does`, `apart_s`, `hyphae` and
+`hands` each left out where the machine names none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
 and only where the first of an act's words is a whole path. It
@@ -12712,7 +12712,8 @@ row whose name is none, that isn't in that shape or that runs no
 words is left out, and the others stand; so is one whose `apart_s`
 is anything but a whole number from 1 to 4294967295, which is never
 read as an act held apart by nothing, and so is one that holds any
-key but `runs`, `does`, `apart_s` and `hyphae`: a key read past is
+key but `runs`, `does`, `apart_s`, `hyphae` and `hands`: a key read
+past is
 one of them misspelt as soon as it is anything, and an act run unheld is worse
 than an act not run. The node's log says each of those two, once for
 what the row holds, again when that changes and again where the row
@@ -12721,7 +12722,8 @@ read, so it's left out: its "apart_s" holds <what it held>, and the
 seconds its runs are held apart are a whole number from 1 to
 4294967295, or the key is left out`, and as `the act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-"runs", "does", "apart_s" and "hyphae" and no other`, the first such
+"runs", "does", "apart_s", "hyphae" and "hands" and no other`, the
+first such
 key as
 they sort, said before its `apart_s` where both are so, what it held
 and the key each as JSON says it, cut at 64 letters. What was said
@@ -12875,6 +12877,86 @@ against a node that says otherwise of its session, so no act is
 declared whose harm depends on who asked. A node from before the
 key leaves a row that says it out, above, so a row says it only
 once every node that reads it runs such a build.
+
+An act whose row says `"hands": true` hands its asker a file. An
+act answers in what it writes, a line of a link at a time, so what
+it has for its asker at any size, as a repository's bundle, crosses
+by the bulk road. Where a row says `hands`, its act's run is given a
+folder of its own, and the one file its program leaves there is sent
+to the machine that asked the act, into the scratch of its asker's
+hypha. The folder lies under the node's own state, its account's
+alone, and is named whole in `MYCELIUM_ACT_HANDS`, the one variable
+such a run has. The program names its file on the last line it
+writes to its standard output that holds anything: one JSON object
+of 1024 bytes at the most whose `file` is a plain name as a bulk
+stream's are, `bytes` how many bytes it holds and `sha256` their
+sum, any other key read past. Its asker hears all it writes, that
+line too. Where the run ends well the node sees that the file lies
+in the folder as named, a plain file of one name with those bytes
+and that sum, and takes it as a send ([A File an Act
+Hands](the-bulk-road.md#a-file-an-act-hands)); only then is the act
+said to have ended well. Whatever else lies in the folder goes with
+it: once the send is over, or at once where nothing is sent. A
+folder a node that ended left goes as the next such run's is made.
+
+Where the file goes is the node's word and nobody else's: the machine
+is the one whose own link brought the ask, and the hypha the one the
+node holds of the asking session on that machine, read as for `hyphae`
+above, so a filter and no proof. No word of the ask names either, and
+none of the program. What the node knows before the act runs refuses it
+then, with nothing run. One asked on the machine itself, as `<machine>
+hands <name>'s file to the machine that asked, and this ask was made on
+<machine> itself. Ask it from a session on another machine`. One
+another node handed on, which came from that node whatever it says of
+where it was asked, as `<machine> hands <name>'s file only to the
+machine whose link asked, and <machine> asked for another machine. Ask
+it from a session on <machine>`. One whose asker the node holds no
+hypha of, the person among them, as `<machine> hands <name>'s file into
+the scratch of its asker's hypha on <machine>, and the session that
+asked extends none. Ask it from a session that extends a hypha`. One
+asked from a machine the node keeps no way to that carries a bulk
+stream, as `<machine>'s act <name> hands a file, and <machine>'s node
+keeps no way to <machine> that carries a bulk stream, so it wasn't run.
+What mends it is a link between the two over SSH or a provider's
+program, which is for whoever keeps <machine> to bring about. No ask
+hands a file to <machine> until then:` then the telling. One asked from
+a machine that doesn't declare `takes_bulk`, as `<machine>'s act <name>
+hands a file, and <machine> doesn't declare that it lands a bulk stream
+("takes_bulk"), so it wasn't run. What mends it is a build of mycelium
+on <machine> that lands one, which is for whoever keeps <machine> to
+bring about. No ask hands a file to <machine> until then:` then the
+telling. One asked while the node has 64 sends in hand, in the bulk
+road's words for that. And one whose folder can't be made, as
+`<machine>'s act <name> hands a file, and it wasn't run, since its node
+couldn't make the folder its run leaves that file in: <why>. What mends
+it is the folder of the node's state letting the node's account make a
+folder in it, which is for whoever keeps <machine> to bring about:`
+then the telling.
+
+An act that ran and left nothing to send ends as one that didn't start
+does, 255 to its asker, in words: `<machine>'s act <name> ran and named
+no file it hands, so nothing was sent: an act that hands one ends its
+standard output on a line that is one JSON object of "file", a plain
+name of 64 bytes at the most, "bytes" and "sha256". What mends it is
+the program <machine> declares for <name> writing that line, which is
+for whoever keeps <machine> to bring about:` then the telling; and
+`<machine>'s act <name> ran and named <file> as the file it hands, and
+<why>, so nothing was sent. What mends it is the program <machine>
+declares for <name> leaving the file its line names, which is for
+whoever keeps <machine> to bring about:` then the telling, `<why>` one
+of `the folder of its run holds no such file`, `it is no plain file`,
+`it bears another name as well`, `it holds <n> bytes where the act's
+line says <n>`, `it hashes to another sum than the act's line says` and
+`it couldn't be read (<why>)`, the error's own words kept to 60 bytes.
+So is one whose file is handed by a name the node still sends for that
+hypha and machine, or that can't be counted among the machine's holds,
+in the bulk road's words. One that ends otherwise than well ends as it
+did, and nothing is sent. What the machine sent to refuses once the
+stream runs is said to no asker: the act ended well, and the file
+doesn't come. A node from before the key leaves a row that says it out,
+above, so a row says it only once every node that reads it runs such a
+build; and the machine sent to takes the file only where its own
+mycelium knows a handed file.
 
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says
