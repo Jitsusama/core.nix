@@ -114,6 +114,8 @@ describe("the person's plain yes to an act held for their word", () => {
 		"you have my word",
 		"go ahead",
 		"yes, do all three",
+		// 18 December: a yes with a letter typed twice ended the wait.
+		"yees",
 	])(
 		"does the act on %j, and tells them which line it went on",
 		async (line) => {

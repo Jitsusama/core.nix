@@ -21,6 +21,18 @@
  * the morning. So a word that only acknowledges is none. A no is
  * read broadly, since a no that is missed lets an act go against his
  * word and one wrongly heard costs him one more line.
+ *
+ * A word of assent is read through one slip of the fingers. On
+ * 18 December he typed "yees" to a merge held for his word: it was
+ * read as any other line, which ended the wait, and the three plain
+ * yeses he typed after it took nothing. So a word that is one of
+ * those with a letter typed again, one left out or two neighbours
+ * changed round is that word ({@link meant}), unless it is a word of
+ * its own or says no: "approve" is an order and no "approved". A
+ * letter in another's place is no such slip, since most words one
+ * letter from a yes are words ("yet", "yen", "sore"). A saying is
+ * read as it is spelled, since its words are ordinary ones and a
+ * slip of one is often another.
  */
 
 import type { Act } from "./asked-acts.ts";
@@ -45,6 +57,56 @@ const PLAIN_YES = new RegExp(
 	`^(?:(?:${WORD}|${SAYING}|please|pls|and) )*(?:${WORD}|${SAYING})(?: (?:${HOW_MANY}))?(?: (?:please|pls))?$`,
 );
 
+/** Each word that assents by itself. */
+const WORDS: readonly string[] = WORD.split("|");
+
+/** The fewest letters a word has for one left out or changed round to be read. */
+const SLIP_FEWEST = 3;
+
+/**
+ * The slips of a word of assent that are words of their own, so none
+ * is read as the word it is near: "up" is no "yup", "sue" no "sure".
+ */
+const OWN_WORD: ReadonlySet<string> = new Set(
+	"up|sue|suer|approve|ranted|grated|alight|aright|oaky".split("|"),
+);
+
+/** `word` with each run of one letter typed once. */
+const typedOnce = (word: string) => word.replace(/(.)\1+/g, "$1");
+
+/** Whether `typed` is `word` with one letter left out, or two neighbours changed round. */
+function slipOf(typed: string, word: string): boolean {
+	if (word.length < SLIP_FEWEST) return false;
+	for (let at = 0; at < word.length; at++) {
+		const before = word.slice(0, at);
+		if (typed === before + word.slice(at + 1)) return true;
+		const round = word.charAt(at + 1) + word.charAt(at);
+		if (typed === before + round + word.slice(at + 2)) return true;
+	}
+	return false;
+}
+
+/**
+ * The word of assent `typed` was meant as, where it is one with a
+ * slip of one kind: letters typed more than once ("yees", "yesss"),
+ * or one left out ("definitly"), or two neighbours changed round
+ * ("yse"). Anything else is `typed` as it stands: a word of assent
+ * itself, a word of its own, one that says no, a word with another
+ * letter in a letter's place ("yet"), and one two slips from a word.
+ */
+function meant(typed: string): string {
+	if (WORDS.includes(typed) || OWN_WORD.has(typed)) return typed;
+	if (OPENS_NO.test(typed) || HOLDS_NO.test(typed)) return typed;
+	const once = typedOnce(typed);
+	return (
+		WORDS.find(
+			(word) =>
+				(typed.length > word.length && once === typedOnce(word)) ||
+				slipOf(typed, word),
+		) ?? typed
+	);
+}
+
 /** A line as its words: lower case, its points and marks of emphasis left out. */
 function wordsOf(line: string): string[] {
 	return line
@@ -66,14 +128,17 @@ function ownLines(typed: string): string[] {
 /**
  * Whether what the person typed is a yes and nothing else: "yes",
  * "do it", "go ahead", "you have my word", "ok, do all three". Every
- * line of it is one, and none asks anything.
+ * line of it is one, and none asks anything. A word of assent is
+ * read through one slip of the fingers ({@link meant}).
  */
 export function saysPlainYes(typed: string): boolean {
 	const lines = ownLines(typed);
 	return (
 		lines.length > 0 &&
 		lines.every(
-			(line) => !line.includes("?") && PLAIN_YES.test(wordsOf(line).join(" ")),
+			(line) =>
+				!line.includes("?") &&
+				PLAIN_YES.test(wordsOf(line).map(meant).join(" ")),
 		)
 	);
 }
