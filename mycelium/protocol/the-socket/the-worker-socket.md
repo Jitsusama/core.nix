@@ -1078,7 +1078,17 @@ the ask goes on to say and whatever fence the hold runs in, since
 what it names is its asker's own start. Beside the record's keys
 the node adds `own_session`, the id of the hold's own session as
 the node holds it then, left out while it holds none, and a node
-from before this leaves it out always. It is answered `{"Err":
+from before this leaves it out always. It adds `from_made_alike`,
+true, where the hold's start landed a carried session parked
+(Carrying a Quest) and the machine that session left was made by
+the machine that made this one: this node's record of it says so,
+and names the maker this node reads for itself. That machine is
+the one this node's book of starts keeps as relaying the arrival
+over a link a key proved, saying it kept the carry, and never one
+the start's words name. It is left out of every other answer, a
+marked hold's among them, and it says of neither machine what it
+holds or spends. A node from before this leaves it out always.
+It is answered `{"Err":
 "why"}` as `StartedOwn` is, and where the hold is held no longer,
 and may open a connection or be asked on the one that holds a
 presence, as `StartedOwn` may. It writes nothing and the node's log

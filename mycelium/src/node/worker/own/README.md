@@ -25,6 +25,12 @@ What `../own.rs` keeps apart from itself:
   node's own, and the hold that went first on it with what became
   of it. How that stands is said with the machine's facts
   (`lay/README.md`).
+- `made_alike.rs`: whether the machine a hold's session left was
+  made by the machine that made this one, said beside the hold's
+  record: only of a hold whose start landed a carried session
+  parked, of the machine the book of starts keeps as relaying that
+  start with its carry kept, by this node's own record of that
+  machine and its own reading of its maker.
 - `marks.rs`: the person's marks at a worker socket. A line is
   said typed only on the connection that holds its session's
   presence, marked unfenced always; a steer's mark is answered

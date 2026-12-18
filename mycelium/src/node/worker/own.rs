@@ -22,6 +22,7 @@ mod arriving;
 pub(super) mod first;
 mod launched;
 pub(super) mod lay;
+mod made_alike;
 pub(super) mod marks;
 pub(super) mod settle;
 mod started;
@@ -639,16 +640,19 @@ pub(super) fn stood<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) ->
 /// its asker's own start, and which hold each session of the room
 /// runs in the sessions say already. It writes nothing, and the log
 /// says nothing of a read. Beside the record it says the session
-/// this node holds as that hold's own ([`ItsHold`]).
+/// this node holds as that hold's own, and whether the machine that
+/// session left was made as this one ([`ItsHold`]).
 pub(super) fn held<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
     let id = asker_hold(&shared.held, client, &shared.processes)?;
     let kept = crate::hold::held(&shared.held);
     let record = kept.into_iter().find(|one| one.id == id);
     let record = record.ok_or_else(|| format!("{id} is held here no longer"))?;
     let own_session = shared.in_holds.first_of(&id);
+    let from_made_alike = made_alike::left_one(shared, &record);
     Ok(Said::HeldOwn(ItsHold {
         record,
         own_session,
+        from_made_alike,
     }))
 }
 
@@ -668,6 +672,11 @@ pub(super) struct ItsHold {
     /// the node holds none as that.
     #[serde(skip_serializing_if = "Option::is_none")]
     own_session: Option<String>,
+    /// Whether the machine the hold's session left was made by the
+    /// machine that made this one ([`made_alike::left_one`]), left
+    /// out wherever the node doesn't hold it so.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    from_made_alike: bool,
 }
 
 /// Answers `writing`, a connection whose first and only ask is one
