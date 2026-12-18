@@ -17,4 +17,5 @@ Many entries because each module is one thing the look calls on its own,
 and the look reads several from every group in one pass: the census
 answers the door, the ranks and the memory alike, so folders by group
 would put each away from what it is read beside. A part that grows parts
-of its own takes a folder, as `census/`, `elsewhere/` and `revive/` have.
+of its own takes a folder, as `cache/`, `census/`, `elsewhere/` and
+`revive/` have.

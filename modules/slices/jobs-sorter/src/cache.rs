@@ -30,6 +30,11 @@
 //! would sit in swap. So a piece's ceiling is what its programs hold
 //! themselves, `anon` and `shmem` in its `memory.stat`, with the cache it
 //! is allowed on top, and a look every [`EVERY`] moves it as they change.
+//! A look lists the pieces again only when one came or went
+//! (src/cache/found.rs), and reads a piece's `memory.stat` only where
+//! what it holds, its ceiling or its count of meeting it moved since it
+//! was last read (src/cache/reads.rs), so a piece that stands costs three
+//! short reads of files kept open.
 //! A look also adds what they grew since the look before, room for the
 //! same again before the next. A ceiling stays where it stands while it
 //! is no more than a [`SHORT`]h of the cache allowed under that and an
@@ -115,6 +120,9 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::ceiling;
+
+mod found;
+mod reads;
 
 const MIB: u64 = 1 << 20;
 
@@ -284,7 +292,10 @@ impl Ceilings {
     /// what the piece's programs hold now. A unit no longer seen is
     /// forgotten, its ceiling gone with its cgroup.
     pub fn look(&mut self, seen: &[Seen], off: bool) -> (Vec<Act>, Vec<String>) {
-        let there = |unit: &String| seen.iter().any(|piece| piece.unit == *unit);
+        // Asked of each ceiling at every look, so by name and not by going
+        // through the pieces for each.
+        let units: HashSet<&str> = seen.iter().map(|piece| piece.unit.as_str()).collect();
+        let there = |unit: &String| units.contains(unit.as_str());
         self.given.retain(|unit, _| there(unit));
         self.ours.retain(there);
         self.fresh.clear();
@@ -415,24 +426,6 @@ pub fn pieces(base: &Path, tiers: &[String]) -> Vec<(String, PathBuf)> {
     pieces
 }
 
-/// Each of the `pieces` as it reads now.
-fn see(pieces: &[(String, PathBuf)]) -> Vec<Seen> {
-    pieces
-        .iter()
-        .map(|(unit, folder)| {
-            // A piece that ended since it was found has no file to read:
-            // it's seen as unread, which a look leaves as it is.
-            let read = |file: &str| fs::read_to_string(folder.join(file)).ok();
-            Seen {
-                unit: unit.clone(),
-                high: high(read("memory.high").as_deref()),
-                holding: read("memory.stat").as_deref().and_then(holding),
-                met: read("memory.events").as_deref().and_then(met),
-            }
-        })
-        .collect()
-}
-
 /// Whether the hand's file in `folder` lifts every ceiling at `now`: it's
 /// there, and under [`OFF_FOR`] old, or dated ahead of the clock.
 pub fn off(folder: &Path, now: SystemTime) -> bool {
@@ -501,6 +494,44 @@ fn list(folder: &Path, base: &Path, cgroups: &[PathBuf]) -> io::Result<()> {
     }
     fs::write(&writing, text)?;
     fs::rename(writing, folder.join(named))
+}
+
+/// Lists in `folder` the cgroup of each of the `found` pieces under
+/// `base` whose ceiling is the sorter's, where the list as `written`
+/// doesn't name them already, and says whether it names them now. A list
+/// that couldn't be written is said once, and tried again at the next
+/// look.
+fn listing(
+    folder: &Path,
+    base: &Path,
+    found: &[(String, PathBuf)],
+    ceilings: &Ceilings,
+    written: &mut Vec<PathBuf>,
+    failed: &mut bool,
+) -> bool {
+    let cgroups: Vec<PathBuf> = found
+        .iter()
+        .filter(|(unit, _)| ceilings.ours(unit))
+        .map(|(_, cgroup)| cgroup.clone())
+        .collect();
+    if cgroups == *written {
+        return true;
+    }
+    match list(folder, base, &cgroups) {
+        Ok(()) => {
+            *written = cgroups;
+            true
+        }
+        Err(error) => {
+            if !std::mem::replace(failed, true) {
+                eprintln!(
+                    "Couldn't list the cache ceilings in {}, so a stop would leave them: {error}",
+                    folder.display()
+                );
+            }
+            false
+        }
+    }
 }
 
 /// Writes what `act` says into the `memory.high` of the unit's `cgroup`.
@@ -615,6 +646,11 @@ pub fn watch(places: Places, allowed: u64) -> Tender {
         let mut ceilings = Ceilings::allowing(allowed, left);
         let mut was_off = false;
         let mut failed = false;
+        let mut finder = found::Found::new();
+        let mut reads = reads::Reads::default();
+        // Whether the list as written may no longer name each ceiling
+        // given: it's made again only at a look that could have moved it.
+        let mut relist = true;
         loop {
             let is_off = off(&folder, SystemTime::now());
             if is_off != was_off {
@@ -631,8 +667,9 @@ pub fn watch(places: Places, allowed: u64) -> Tender {
                 );
                 was_off = is_off;
             }
-            let found = pieces(&base, &tiers);
-            let seen = see(&found);
+            let (found, anew) = finder.look(&base, &tiers);
+            relist |= anew;
+            let seen = reads.see(found);
             let (acts, lines) = ceilings.look(&seen, is_off);
             for line in lines {
                 eprintln!("{line}");
@@ -645,6 +682,7 @@ pub fn watch(places: Places, allowed: u64) -> Tender {
                     Ok(()) => {
                         ceilings.landed(&act);
                         failed = false;
+                        relist = true;
                     }
                     // A unit gone since the look has nothing to set.
                     Err(_) if !cgroup.exists() => {}
@@ -655,23 +693,8 @@ pub fn watch(places: Places, allowed: u64) -> Tender {
                     }
                 }
             }
-            let cgroups: Vec<PathBuf> = found
-                .into_iter()
-                .filter_map(|(unit, cgroup)| ceilings.ours(&unit).then_some(cgroup))
-                .collect();
-            if cgroups != written {
-                match list(&folder, &base, &cgroups) {
-                    Ok(()) => written = cgroups,
-                    Err(error) => {
-                        if !std::mem::replace(&mut failed, true) {
-                            eprintln!(
-                                "Couldn't list the cache ceilings in {}, so a stop would leave \
-                                 them: {error}",
-                                folder.display()
-                            );
-                        }
-                    }
-                }
+            if relist {
+                relist = !listing(&folder, &base, found, &ceilings, &mut written, &mut failed);
             }
             let after = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
             ended.store(after, Ordering::Relaxed);
