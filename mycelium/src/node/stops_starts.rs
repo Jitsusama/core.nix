@@ -729,12 +729,7 @@ impl<S: Store> Shared<S> {
                 self.fills_named(None, &hands, &folder).await;
                 continue;
             };
-            let (read, lists) = armed::read().await;
-            let (may, said) = arming.take(read);
-            let of_lists = may.as_ref().and_then(|_| arming.lists(lists));
-            for said in said.into_iter().chain(of_lists) {
-                said!("{said}");
-            }
+            let (may, lists) = arming.reads().await;
             hands.starting.lists = lists;
             self.reads_how_it_empties(&mut hands).await;
             let machines = self.as_heard(self.machines());

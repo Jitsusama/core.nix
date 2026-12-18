@@ -162,6 +162,22 @@ impl Arming {
         self.told = now;
         (may, Some(said))
     }
+
+    /// Reads the arming file at a look and takes it, telling the
+    /// node's log what differs from the look before: answering the
+    /// machines the node may stop, none where it isn't armed, and
+    /// how many the file lets stand started for what the placers'
+    /// lists lack. The look's loop is a long file, so the reading
+    /// and its telling are kept here, beside what they read.
+    pub(super) async fn reads(&mut self) -> (Option<May>, Option<usize>) {
+        let (read, lists) = read().await;
+        let (may, said) = self.take(read);
+        let of_lists = may.as_ref().and_then(|_| self.lists(lists));
+        for said in said.into_iter().chain(of_lists) {
+            said!("{said}");
+        }
+        (may, lists)
+    }
 }
 
 impl Arming {
@@ -195,7 +211,7 @@ impl Arming {
 /// What the file at [`ARMED_AT`] says at a look, taken only as
 /// root's: the machines the node may stop, and how many it lets
 /// stand started for what the placers' lists lack.
-pub(super) async fn read() -> (Armed, Option<usize>) {
+async fn read() -> (Armed, Option<usize>) {
     let read = tokio::task::spawn_blocking(|| taken_as(Path::new(ARMED_AT), ROOT));
     let unread = |error: tokio::task::JoinError| (Armed::Untaken(error.to_string()), None);
     read.await.unwrap_or_else(unread)
