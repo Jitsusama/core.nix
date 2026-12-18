@@ -321,7 +321,8 @@ export function unattendedRefusal(what: string): string {
  * This is the one door to all an ask of the person's does: held
  * while they are away, taken back unanswered, down with the call
  * that asked, and one ask for one act, the act being the guard,
- * title and body given here.
+ * title and body given here. With no body given there is no act to
+ * tell from another, and each call asks.
  *
  * The body is a thunk for the same reason as in `asksUnder`.
  */

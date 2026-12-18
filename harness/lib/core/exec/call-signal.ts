@@ -156,11 +156,17 @@ export function onCallEnded(told: () => void): (() => void) | undefined {
  * The note of the call this code is running for, where that call
  * may move to the background: the innermost call still running that
  * carries one. A call's context outlives it, and what asks inside it
- * once its work is over is no ask of that work.
+ * once its work is over is no ask of that work. Nor is what asks in
+ * work a call let go of, run with no signal and no note of its own:
+ * a stop of the call never reaches it, so a panel there is no wait
+ * of the call's job, and stopping the job would not take it down.
  */
 export function callAsks(): CallAsks | undefined {
 	let call = calls().getStore();
-	while (call && (call.ended || call.asks === undefined)) call = call.outer;
+	while (call && (call.ended || call.asks === undefined)) {
+		if (!call.ended && call.signal === undefined) return undefined;
+		call = call.outer;
+	}
 	return call?.asks;
 }
 

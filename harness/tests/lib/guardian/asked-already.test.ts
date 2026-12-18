@@ -140,9 +140,10 @@ async function refusal(asking: Asking): Promise<string> {
 /**
  * A script whose one call asks the person a yes for the act, handed
  * off as a job at once. Answers once it is a job, with the job's stop
- * and what the guard told the script's call.
+ * and what the guard told the script's call. A script that asks
+ * `twice` makes the same call again as a job, its first still up.
  */
-async function scriptAsking() {
+async function scriptAsking(twice = false) {
 	const bus = createEventBus();
 	const jobs: AbortController[] = [];
 	disposers.push(
@@ -179,6 +180,10 @@ async function scriptAsking() {
 		afterMs: 10,
 		run: async (): Promise<AgentToolResult<undefined>> => {
 			first = asked();
+			if (twice) {
+				await until("the script to be a job", () => jobs.length > 0);
+				told.push(await asked().answer);
+			}
 			told.push(await first.answer);
 			return { content: [{ type: "text", text: "done" }], details: undefined };
 		},
@@ -223,6 +228,39 @@ describe("the same act asked again while its first asking stands", () => {
 
 		expect(told).toBe(
 			`Not asked again (${TITLE}): the ${GUARD} guard's first asking of this same act still stands unanswered, under background script j1, so the person was asked nothing new and nothing was sent. Their yes runs the act once, in j1. Wait for j1's result, which arrives as a message of its own, or stop j1 with the jobs tool where the act is no longer wanted, and make the call again only then.`,
+		);
+	});
+
+	it("is told it asked already where the job that asks makes the call again", async () => {
+		const { told } = await scriptAsking(true);
+		await until(
+			"the script's second call to be refused",
+			() => told.length > 0,
+		);
+
+		expect(told).toEqual([
+			{
+				takenBack: `Not asked again (${TITLE}): the ${GUARD} guard's first asking of this same act still stands unanswered, asked earlier by this same background script j1, so the person was asked nothing new and nothing was sent. Their yes runs the act once, in the asking made first. This second asking ran nothing: where the act is wanted twice, make the second once the first has answered.`,
+			},
+		]);
+	});
+
+	it("is told it asked already where one call asks twice before it is a job", async () => {
+		let second: Asking | undefined;
+		void withCallSignal(
+			new AbortController().signal,
+			async () => {
+				asked();
+				await rowUp();
+				second = asked();
+			},
+			{ standing: [] },
+		);
+		await until("the second asking", () => second !== undefined, WITHIN_MS);
+		if (!second) throw new Error("the call never asked again");
+
+		expect(await refusal(second)).toBe(
+			`Not asked again (${TITLE}): the ${GUARD} guard's first asking of this same act still stands unanswered, asked earlier in this same call, so the person was asked nothing new and nothing was sent. Their yes runs the act once, in the asking made first. This second asking ran nothing: where the act is wanted twice, make the second once the first has answered.`,
 		);
 	});
 
@@ -275,6 +313,18 @@ describe("the same act asked again while its first asking stands", () => {
 		await until("the panel to be shown", () => again.shown, WITHIN_MS);
 		expect(standingAsks(), "the one asking is the new one").toHaveLength(1);
 	});
+
+	it("is asked anew once the first's panel has thrown", async () => {
+		const approval = approvalUnder(GUARD, TITLE, () => BODY);
+		if (approval.kind !== "ask") throw new Error(`it ${approval.kind}`);
+		const threw = approval.asked(() => Promise.reject(new Error("no screen")));
+		await expect(threw).rejects.toThrow("no screen");
+
+		const again = asked();
+		await until("the panel to be shown", () => again.shown, WITHIN_MS);
+
+		expect(standingAsks(), "the one asking is the new one").toHaveLength(1);
+	});
 });
 
 describe("an act a byte apart from the one that stands", () => {
@@ -290,6 +340,29 @@ describe("an act a byte apart from the one that stands", () => {
 		await until("the second panel to be shown", () => other.shown, WITHIN_MS);
 
 		expect(standingAsks()).toHaveLength(2);
+	});
+
+	it("is asked where its gate hands over no body, since a title tells no act from another", async () => {
+		const show = (closer: { signal: AbortSignal }) =>
+			new Promise<null>((resolve) => {
+				closer.signal.addEventListener("abort", () => resolve(null));
+			});
+		const bare = () => {
+			const approval = approvalUnder(GUARD, TITLE);
+			if (approval.kind !== "ask") throw new Error(`it ${approval.kind}`);
+			return approval.asked;
+		};
+		void bare()(show);
+
+		let shown = false;
+		void bare()((closer) => {
+			shown = true;
+			return show(closer);
+		});
+
+		expect(shown, "a gate with no body asks each time").toBe(true);
+		takeBackStanding(TITLE);
+		takeBackStanding(TITLE);
 	});
 
 	it("is asked where its gate names no guard, which sums no act", async () => {

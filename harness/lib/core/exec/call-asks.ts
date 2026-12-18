@@ -61,11 +61,12 @@ export function waitsOnApproval(asks: CallAsks): string | undefined {
 const TITLE_CHARS = 80;
 
 /**
- * A title on one line and cut to {@link TITLE_CHARS}, since it can
- * carry words a stranger wrote and the state is the harness speaking.
+ * A title on one line, with no control character, and cut to
+ * {@link TITLE_CHARS}, since it can carry words a stranger wrote and
+ * the state is the harness speaking, in a terminal too.
  */
 function oneLine(title: string): string {
-	const line = title.replace(/\s+/g, " ").trim();
+	const line = title.replace(/[\s\p{Cc}]+/gu, " ").trim();
 	return line.length <= TITLE_CHARS
 		? line
 		: `${line.slice(0, TITLE_CHARS - 1).trimEnd()}\u2026`;

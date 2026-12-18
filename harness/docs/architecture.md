@@ -81,7 +81,10 @@ when nobody answers it, and taken down the second the call that
 asked is stopped. The same act asked again in the session while its
 first asking stands, the act being its guard, title and body, is
 refused at once and asks the person nothing new: one act is one
-ask. A job whose call stands at such a panel says what it waits on.
+ask. A gate that hands over no body sums no act and asks each time,
+since a title alone tells no act from another, so what tells one
+write from the next belongs in the title or the body. A job whose
+call stands at such a panel says what it waits on.
 A gate that shows a panel of its own, past the door, gets only the
 fall with its call and the job's word, and a pack's gate is no
 exception: it declares its guard with `declareGuard` and asks

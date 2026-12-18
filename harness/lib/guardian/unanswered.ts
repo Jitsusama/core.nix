@@ -295,9 +295,10 @@ export function askInTime(asking: Asking): AskInTime {
 		const standing = stood();
 		const act = actOf(asking);
 		const first = askedAlready(standing, act);
+		const under = callAsks();
 		if (first) {
 			const said = titleSaid(asking.title);
-			return { takenBack: refusedAsAsked(asking, said, first) };
+			return { takenBack: refusedAsAsked(asking, said, first, under) };
 		}
 		const closing = new AbortController();
 		const taken: { cause?: Cause } = {};
@@ -316,7 +317,6 @@ export function askInTime(asking: Asking): AskInTime {
 		// A call that ends with its panel standing, as a script ended at
 		// its limit does, fires no signal and leaves nobody to answer.
 		const unhearEnd = onCallEnded(callStopped);
-		const under = callAsks();
 		const self: Stood = {
 			ask: {
 				title: asking.title,
