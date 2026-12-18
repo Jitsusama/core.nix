@@ -1538,7 +1538,8 @@ The lines are:
    the node's word off its book of starts and never the session's:
    a `rehearsalAs` the presence says of itself is dropped first by
    the sender, and the other end keeps one only as `true`, only
-   beside a `held`, only of a session that isn't relayed, and only
+   beside a `held` that is an id a hold could have, only of a
+   session that isn't relayed, and only
    from an end whose `Hello` says `rehearsal`, so an end older than
    the word, which drops none, makes no session a rehearsal. The
    node's listing reads it into a row's `rehearsal` only from a

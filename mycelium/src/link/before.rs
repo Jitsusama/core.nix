@@ -44,7 +44,8 @@
 //! ([`mesh::REHEARSAL_AS`]). The sending end lays it from what its
 //! node answers of a held session and from nothing the session
 //! says ([`its_nodes_words`]). The hearing end keeps it only as
-//! `true`, only of a session the frame says a hold keeps, never of
+//! `true`, only of a session the frame says a hold keeps by an id
+//! a hold could have, never of
 //! a stub, and only from an end whose hello says its node keeps
 //! the word ([`Before::keeping`]): an end from before it lays
 //! none, so one it sent is its session's own. The word hides what
@@ -161,10 +162,10 @@ impl Before {
         fields.remove(mesh::RETURNING_AS);
         let rehearsal = fields.remove(mesh::REHEARSAL_AS) == Some(Value::Bool(true));
         let stub = fields.contains_key(crate::link::stubs::RELAYED_FROM);
+        let held = held.filter(|held| hold::is_an_id(held));
         if rehearsal && self.rehearsals && held.is_some() && !stub {
             fields.insert(mesh::REHEARSAL_AS.to_owned(), Value::Bool(true));
         }
-        let held = held.filter(|held| hold::is_an_id(held));
         let mut before: Vec<String> = Vec::new();
         for id in self.stood_in {
             let stands = held.is_some_and(|held| held != id);
