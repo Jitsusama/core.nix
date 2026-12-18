@@ -25,7 +25,8 @@ its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
 `trees-packed.ts` for the trees of a carry leaving a room packed
 several at a time, and held back together once one of a hypha's own
-is refused,
+is refused, `tree-hand.ts` for the process each of them is packed
+by, so the carry's own thread starts none of their gits,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays,
 `log-rolled.ts` for a session's log staged rolled, down to what the

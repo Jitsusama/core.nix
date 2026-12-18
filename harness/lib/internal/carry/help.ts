@@ -75,6 +75,7 @@ Usage:
   pi-carry brings FOLDER
   pi-carry reads FOLDER [BEGAN]
   pi-carry packs FOLDER [BEGAN]
+  pi-carry packs-tree FILE
   pi-carry lays --session ID
 
 Forms:
@@ -142,6 +143,10 @@ Forms:
   packs    for the same carry, run the same way: print one JSON
            line, then the bytes of the checkout's bundle and of
            its patch, each as long as the line says
+  packs-tree  for a carry leaving a cloud room to run for each
+           of its trees, and nobody else: make the bundle and
+           the patch of the tree FILE names, where FILE says,
+           and print as one JSON line what came of it
   lays     lay the archive of a scratch that landed after its
            session started here without it, write the arrival's
            record anew and, on a room, say the same home; then
