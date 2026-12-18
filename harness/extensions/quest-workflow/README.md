@@ -91,11 +91,25 @@ shipped and tested.
   given, must be one that change touched.
 - **Dry runs**: an action that can't preview refuses
   `dryRun: true` and does nothing, rather than dropping it
-  and acting for real. That includes `autolyse` and
-  `regress` of the loaded hypha, and `sporulate` and `abort`
-  of a document, which only
-  the sweep previews. The list of actions that preview is
-  in `dry-run.ts`.
+  and acting for real. That includes `sporulate` and `abort`
+  of a document. The list of actions that preview is
+  in `dry-run.ts`. `autolyse` and `regress` of the loaded
+  hypha, named alone by its id, read its close and change
+  nothing (`verbs/conclude.ts`): what would refuse it, in the
+  words the close itself is given, judged as a call that
+  gives no reason and raising no row; its scratch folder and
+  its temporary folder by path, how many entries each holds
+  and whether the close removes them or leaves them, with
+  why; each tree on this machine with the work git reads in
+  it, uncommitted or on no remote, and whether its provider
+  would be asked to release it or it would be left; each
+  document and the stage it would be left at; and it ends by
+  saying it was a dry run. Each is read by the function the
+  seal judges with, asked to list only. It asks the changes'
+  hosts and the node as a close does, and says what it does
+  not read: what waits on the person, parked sessions and
+  sprouted lanes. A list that names the loaded hypha among
+  others is the sweep's preview, as it was.
 - **Aliases**: `alias-add`, `alias-remove`.
 - **Orchestration**: nothing writes the `orchestrator` mark and
   no session answers to one: `orchestrate` refuses and names `works-to`
@@ -1356,7 +1370,14 @@ while it waits its turn leaves without running.
   session is on, and that session closes it on its own word, with
   no row. On 18 December a session's regress of a ramus it had
   germinated itself was held for their word, and the end of a
-  trial ramus's session stood on their list 31 minutes. A session
+  trial ramus's session stood on their list 31 minutes. A ramus
+  never says `person`: where a line of theirs would name them it
+  names the hypha that leads it, whether its maker is on that
+  hypha or on another, since a piece cut off a hypha is that
+  hypha's to close and their say is on the hypha. On 18 December
+  a session's regress of a ramus under its own hypha, made in a
+  run their lines began, rang on their machine while their keys
+  were in another session. A session
   on no hypha names `person` where a line of theirs stands
   anywhere in its log, else the
   cell its node says asked the session's start
@@ -1380,7 +1401,13 @@ while it waits its turn leaves without running.
   hypha under it holds open. A record made before 18 December
   says `person` wherever they had ever typed to its maker, and no
   session can correct one, so the close of a hypha that says
-  `person` reads its making first (`sessions/says-at-close.ts`):
+  `person` reads it again first (`sessions/says-at-close.ts`). A
+  ramus is read as the work of the hypha that leads it while that
+  hypha stands, neither sealed nor missing from this machine
+  (`lib/internal/quest/fields/ramus-leading.ts`): it closes on its
+  session's word, its Journey says so, and what an autolyse of it
+  leaves unticked goes to that hypha. Any other is read by its
+  making:
   where the log of the session that made it is on this machine
   and shows a session on a hypha made it in a run no line of
   theirs began or came into, it closes as that hypha's work, on
@@ -1390,7 +1417,17 @@ while it waits its turn leaves without running.
   to be read, it is held as theirs. A session's own end reads the
   record alone. Until a cell's harness runs this, it calls no
   regress, autolyse or `mesh_end` on such a ramus and leaves it
-  latent. A hypha made
+  latent. A regress of a ramus read as its leading hypha's is
+  never silent (`lib/internal/quest/sessions/ramus-given-up.ts`):
+  once it has gone on, the session of the leading hypha is told
+  what was given up and why, in the regress's own answer where it
+  is the one that regressed and else as a finding to the leading
+  hypha's address, and says it in its next reply to the person
+  where they asked for that piece in words or it can't tell.
+  Where the words reach nobody, the session that regressed is
+  told to say them by address or write them into that hypha's
+  Journey. An autolyse gives nothing up and tells nobody so. A
+  hypha made
   before its record named a cell says no `asker`, so the cell
   its `split-from` names is read as its asker
   (`lib/internal/quest/fields/asker.ts`), and the session's own

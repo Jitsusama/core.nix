@@ -52,8 +52,8 @@ pub struct Presses {
     /// Whether a connection is a portal's: asker/keyed.rs's `a_portal`.
     pub portal: Proof,
     /// What rehearsals ask, which only a hand shown to be none of
-    /// those three answers (wants/rehearsed.rs).
-    pub rehearsals: Wants,
+    /// those three answers, beside what he is asked (wants/rehearsed.rs).
+    pub rehearsals: rehearsed::Asks,
 }
 
 impl Presses {
@@ -66,13 +66,15 @@ impl Presses {
             shell: asker::the_shell,
             sites: asker::the_sites,
             portal: asker::keyed::a_portal,
-            rehearsals: Wants::default(),
+            rehearsals: rehearsed::Asks::default(),
         }
     }
 
-    /// These, a hand's answer found among the asks `rehearsals` holds.
+    /// These, a hand's answer found among the asks `rehearsals` holds
+    /// and told from an answer to what `his` hold.
     #[must_use]
-    pub fn rehearsing(self, rehearsals: Wants) -> Self {
+    pub fn rehearsing(self, rehearsals: Wants, his: Wants) -> Self {
+        let rehearsals = rehearsed::Asks::of(rehearsals, his);
         Self { rehearsals, ..self }
     }
 }

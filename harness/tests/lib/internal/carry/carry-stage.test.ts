@@ -32,6 +32,7 @@ import {
 } from "../../../../lib/internal/carry/carry-away.ts";
 import { readHandover } from "../../../../lib/internal/carry/handover.ts";
 import { stagingOf } from "../../../../lib/internal/carry/stage.ts";
+import { pidNamespaceHere } from "../../../../lib/internal/process/pid-namespace.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
 	bareOrigin,
@@ -141,6 +142,7 @@ function plant(
 			owner: "s-p",
 			machine: hostname(),
 			pid: spawnSync(process.execPath, ["-e", ""]).pid,
+			pidSpace: pidNamespaceHere(),
 			placed: [],
 			...record,
 		}),
@@ -642,6 +644,7 @@ describe("a carry staged before the handover", () => {
 				owner: "s-g",
 				machine: hostname(),
 				pid: spawnSync(process.execPath, ["-e", ""]).pid,
+				pidSpace: pidNamespaceHere(),
 				placed,
 			}),
 		);
@@ -692,6 +695,7 @@ describe("a carry staged before the handover", () => {
 				owner: "s-p",
 				machine: hostname(),
 				pid: spawnSync(process.execPath, ["-e", ""]).pid,
+				pidSpace: pidNamespaceHere(),
 				placed: [],
 			}),
 		);
@@ -707,22 +711,29 @@ describe("a carry staged before the handover", () => {
 		expect(staging(into)).toContain("carrying-whole");
 	});
 
-	it("never reads a record planted in the quest's own scratch, which the fence lets it write", async () => {
-		const { home, into } = await homeWithWork();
-		mkdirSync(into, { recursive: true });
-		writeFileSync(join(into, "someone.txt"), "kept\n");
-		const planted = plant(
-			into,
-			"carrying-planted",
-			{ placed: ["someone.txt"] },
-			join(dirname(dirname(into)), "tmp"),
-		);
+	it.each([
+		["its temporary folder", "tmp"],
+		// Where a pack in the hypha's fence stages, and no carry outside one.
+		["where a fenced pack stages", join("tmp", ".carrying")],
+	])(
+		"never reads a record planted in the quest's own scratch, which the fence lets it write: %s",
+		async (_where, under) => {
+			const { home, into } = await homeWithWork();
+			mkdirSync(into, { recursive: true });
+			writeFileSync(join(into, "someone.txt"), "kept\n");
+			const planted = plant(
+				into,
+				"carrying-planted",
+				{ placed: ["someone.txt"] },
+				join(dirname(dirname(into)), under),
+			);
 
-		await carryQuestTrees(exec, [], into, home, QUEST);
+			await carryQuestTrees(exec, [], into, home, QUEST);
 
-		expect(readFileSync(join(into, "someone.txt"), "utf8")).toBe("kept\n");
-		expect(existsSync(planted), "it is left as it was").toBe(true);
-	});
+			expect(readFileSync(join(into, "someone.txt"), "utf8")).toBe("kept\n");
+			expect(existsSync(planted), "it is left as it was").toBe(true);
+		},
+	);
 
 	it.each([
 		["the handover", (into: string) => into],

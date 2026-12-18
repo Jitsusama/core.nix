@@ -63,13 +63,14 @@ impl<S: Store> End<S> {
         let first = self.held_back.take_first_from();
         let mut ids = first.map_or_else(Vec::new, |from| self.owed_from_before(from.max(week)));
         ids.extend(listed);
-        let within: HashSet<&String> = ids.iter().collect();
+        let within: HashSet<&str> = ids.iter().map(String::as_str).collect();
         // And what waited a minute for the other end's word that
         // it got it, which may be stamped before the reach.
         let due = self.held_back.awaited.due();
-        let kept: Vec<String> = (self.held_back.ids().chain(&due))
+        let kept: Vec<String> = (self.held_back.ids())
+            .chain(due.iter().map(String::as_str))
             .filter(|id| !within.contains(id))
-            .cloned()
+            .map(str::to_owned)
             .collect();
         ids.extend(kept);
         self.send_messages(ids, writing, true).await?;
@@ -201,7 +202,7 @@ impl<S: Store> End<S> {
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
         for id in self.lines_that_cross(ids) {
-            if self.held_back.aged.contains(&id) {
+            if self.held_back.aged.contains(id.as_str()) {
                 continue;
             }
             if self.has.contains(&id) {

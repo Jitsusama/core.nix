@@ -33,12 +33,14 @@ import {
 	hyphae,
 	lineOf,
 	MADE,
+	type Passed,
 	pass,
 	recordAt,
 	root,
 	SESSION,
 	standing,
 	stands,
+	twinFiled,
 } from "./support/carried-pass.ts";
 
 carriedPassRig();
@@ -68,6 +70,31 @@ const read = (file: string): Record<string, unknown> =>
 /** What a pass wrote to the sweep's log, as each line's first key. */
 const keys = (logged: readonly Record<string, unknown>[]): string[] =>
 	logged.map((line) => Object.keys(line)[0] ?? "");
+
+/**
+ * A tree due to go and the pass that would take it, with `at` run at
+ * each asking of who works in it, told which asking it is and where
+ * the tree's record lies: the first is the pass's own judging, the
+ * second the take's.
+ */
+async function dueWhileAsked(
+	at: (asked: number, record: string) => void | Promise<void>,
+): Promise<Passed & { path: string; record: string }> {
+	const path = await carriedTree();
+	const record = filed(path);
+	await pass(MADE);
+	let asked = 0;
+	const passed = await pass(A_DAY_ON, {
+		sight: {
+			busy: async () => {
+				asked += 1;
+				await at(asked, record);
+				return new Set();
+			},
+		},
+	});
+	return { path, record, ...passed };
+}
 
 describe("a carried tree due to go, judged once more as it goes", () => {
 	it("stands where the node says its session runs again by then, though it said ended as the pass began", async () => {
@@ -136,33 +163,37 @@ describe("a carried tree due to go, judged once more as it goes", () => {
 	});
 
 	it("stands where its record was written after the pass began, before the take reached it", async () => {
-		const path = await carriedTree();
-		const record = filed(path);
-		await pass(MADE);
-		let asked = 0;
-
-		const { told } = await pass(A_DAY_ON, {
-			sight: {
-				busy: async () => {
-					asked += 1;
-					// As the pass first judges it, well before its take: an
-					// arrival files the tree again, dated as it writes.
-					if (asked === 1) {
-						// A real pause is the point: the file's time must read
-						// later than when the pass began, by the machine's clock.
-						await wait(20);
-						const now = new Date();
-						utimesSync(record, now, now);
-					}
-					return new Set();
-				},
-			},
+		// As the pass first judges it, well before its take: an arrival
+		// files the tree again, dated as it writes.
+		const { path, told } = await dueWhileAsked(async (asked, record) => {
+			if (asked !== 1) return;
+			// A real pause is the point: the file's time must read later
+			// than when the pass began, by the machine's clock.
+			await wait(20);
+			const now = new Date();
+			utimesSync(record, now, now);
 		});
 
 		expect(lineOf(told, path)).toContain(
 			"stays, since its records changed since the pass looked",
 		);
 		expect(standing(path)).toBe("stands");
+	});
+
+	it("stands where a session asked for it, or filed it again, after the pass read its records", async () => {
+		// The second asking is the take's own, its records read already:
+		// a session files the tree again just then.
+		const { path, record, told } = await dueWhileAsked((asked, at) => {
+			if (asked !== 2) return;
+			const later = new Date(Date.now() + 60_000);
+			utimesSync(at, later, later);
+		});
+
+		expect(lineOf(told, path)).toContain(
+			"stays, since its records changed since the pass looked",
+		);
+		expect(standing(path)).toBe("stands");
+		expect(read(record).going, "the mark of its removal").toBeUndefined();
 	});
 
 	it("stands where no record of a carry's names it by then", async () => {
@@ -186,15 +217,7 @@ describe("a carried tree due to go, judged once more as it goes", () => {
 
 	it("stands where the work tool filed it under a name of its own too, whose sweep judges it", async () => {
 		const path = await carriedTree();
-		writeFileSync(
-			recordAt("worktree-app"),
-			JSON.stringify({
-				identity: { key: "worktree-app", shareable: false },
-				path,
-				providerId: "git-worktree",
-				sessions: [SESSION],
-			}),
-		);
+		twinFiled(path);
 
 		await pass(MADE);
 		const { told, logged } = await pass(A_DAY_ON);

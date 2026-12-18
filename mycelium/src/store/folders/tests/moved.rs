@@ -28,6 +28,8 @@ use crate::store::Store;
 use crate::store::reading::Watching;
 
 #[cfg(target_os = "linux")]
+mod apart;
+#[cfg(target_os = "linux")]
 mod closed;
 #[cfg(target_os = "linux")]
 mod opened;

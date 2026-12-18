@@ -44,6 +44,10 @@ import {
 } from "../../lib/internal/quest/documents/unticked-at-seal.ts";
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
+import {
+	ramiAtRegress,
+	withGivenUpTold,
+} from "../../lib/internal/quest/sessions/ramus-given-up.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
 import { withAddedHeld } from "../../lib/internal/quest/workspace/added-tree.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
@@ -72,7 +76,7 @@ import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
 import { budgetSweep } from "./verbs/budget-sweep.ts";
-import { concludeOrRetire } from "./verbs/conclude.ts";
+import { concludeOrRetire, ownCloseRead } from "./verbs/conclude.ts";
 import { config } from "./verbs/config.ts";
 import {
 	checkedItem,
@@ -589,6 +593,9 @@ async function dispatch(
 		case "conclude":
 		case "retire": {
 			const { action } = params;
+			// A dry run of this session's own hypha's close reads it, whole.
+			const read = await ownCloseRead(state, pi, ctx, action, params, signal);
+			if (read) return read;
 			const taken = takenInLog(state, ctx, action, params);
 			if (typeof taken === "object") return taken;
 			const said = (result: QuestResult) =>
@@ -596,6 +603,8 @@ async function dispatch(
 			// What the loaded hypha would leave unticked, read before the seal
 			// and put to the cell that asked for it once the seal has gone on.
 			const unticked = untickedAtSeal(state, params);
+			// The rami a regress gives up, said to each leading hypha after it.
+			const givenUp = ramiAtRegress(state, params);
 			// Asked before anything is counted, and first, since a change its
 			// host says has merged is then held against their machines: only
 			// a change read open now, or one whose host won't say, is open.
@@ -656,7 +665,8 @@ async function dispatch(
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
-			const whole = saidWithSeal(sealed, undelivered);
+			const closed = saidWithSeal(sealed, undelivered);
+			const whole = await withGivenUpTold(closed, givenUp, pi.events);
 			if (!sealed.ok || !whole.ok || unticked === undefined) {
 				return said(whole);
 			}

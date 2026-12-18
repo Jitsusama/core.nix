@@ -13,10 +13,12 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import {
 	createJobs,
+	ENDED_KEPT,
 	type Jobs,
 } from "../../../extensions/job-workflow/jobs.ts";
 import type { JobResult } from "../../../extensions/job-workflow/outbox.ts";
 import {
+	type CarriedJobs,
 	MOST_READ_CHARS,
 	MOST_READ_LINES,
 	READ_LINES,
@@ -46,7 +48,7 @@ function olderRegistry(posted: JobResult[]): Omit<Jobs, "stopForAgent"> {
 }
 
 /** The tool, reading `jobs` as the session's registry. */
-function toolOver(jobs: Omit<Jobs, "stopForAgent">) {
+function toolOver(jobs: CarriedJobs) {
 	let tool: Tool | undefined;
 	const pi = {
 		registerTool: (registered: Tool) => {
@@ -251,6 +253,9 @@ describe("the jobs tool reading a running job", () => {
 		expect(unknown.text, "a job stopped here said no result").toContain(
 			"unless it was stopped here",
 		);
+		expect(unknown.text, "where the rest of an older end is").toContain(
+			`not among the last ${ENDED_KEPT} to end in this process`,
+		);
 	});
 
 	it("still tells a stop with no id that stop needs one", async () => {
@@ -260,6 +265,117 @@ describe("the jobs tool reading a running job", () => {
 		expect(bare.text).toBe(
 			"Nothing was stopped: stop needs an id. Call jobs list to see them.",
 		);
+	});
+});
+
+describe("the jobs tool reading a job that has ended", () => {
+	/** A command's end, as the hand-off says it, with what it said. */
+	const ended = (output: string, kept?: string) => ({
+		summary: "said in its message",
+		said: {
+			how: "exited 1 after 3 minutes",
+			output,
+			...(kept !== undefined ? { kept } : {}),
+		},
+	});
+
+	it("says how it ended and its last lines, once its result is in the session and the job let go", async () => {
+		const jobs = registry();
+		const job = jobs.start({ kind: "shell", label: "pnpm test" });
+		job.finish(ended(numbered(3)));
+		jobs.delivered(() => false);
+
+		const answer = await toolOver(jobs)({ action: "read", id: job.id });
+
+		expect(answer).not.toMatchObject({ isError: true });
+		expect(answer.text).toBe(
+			`${job.id} shell (ended): pnpm test\nIt exited 1 after 3 minutes. Its end was said in a message of its own. Its last output:\nline 1\nline 2\nline 3`,
+		);
+	});
+
+	it("says as many of its last lines as asked, and the file all of them are kept in", async () => {
+		const jobs = registry();
+		const job = jobs.start({ kind: "shell", label: "pnpm test" });
+		job.finish(ended(numbered(300), "/tmp/pi-bash-s-1-j1.log"));
+		jobs.delivered(() => false);
+		const call = toolOver(jobs);
+
+		const plain = await call({ action: "read", id: job.id });
+		const more = await call({ action: "read", id: job.id, lines: 120 });
+
+		const said = plain.text.split("\n");
+		expect(said.slice(2, -1)).toEqual(
+			numbered(300).split("\n").slice(-READ_LINES),
+		);
+		expect(said.at(-1)).toBe(
+			"All of its output is kept in /tmp/pi-bash-s-1-j1.log",
+		);
+		expect(more.text.split("\n").slice(2, -1)).toEqual(
+			numbered(300).split("\n").slice(-120),
+		);
+	});
+
+	it("says one that said nothing said nothing", async () => {
+		const jobs = registry();
+		const job = jobs.start({ kind: "shell", label: "true" });
+		job.finish(ended(""));
+		jobs.delivered(() => false);
+
+		const answer = await toolOver(jobs)({ action: "read", id: job.id });
+
+		expect(answer.text).toBe(
+			`${job.id} shell (ended): true\nIt exited 1 after 3 minutes. Its end was said in a message of its own. It said nothing.`,
+		);
+	});
+
+	it("says a job whose work kept nothing to read kept none, as a fleet's doesn't", async () => {
+		const jobs = registry();
+		const job = jobs.start({ kind: "subagent", label: "three lanes" });
+		job.finish({ summary: "agreed" });
+		jobs.delivered(() => false);
+
+		const answer = await toolOver(jobs)({ action: "read", id: job.id });
+
+		expect(answer).not.toMatchObject({ isError: true });
+		expect(answer.text).toBe(
+			`${job.id} subagent (ended): three lanes\nIts end was said in a message of its own. What it said isn't kept for reading here: only a call handed to the background keeps it, and a stopped one only once its work is down.`,
+		);
+	});
+
+	it("says what a command stopped here had said, once its work is down", async () => {
+		const jobs = registry();
+		const job = jobs.start({ kind: "shell", label: "pnpm test" });
+		const call = toolOver(jobs);
+
+		const stop = await call({ action: "stop", id: job.id });
+		const before = await call({ action: "read", id: job.id });
+		job.finish({
+			summary: "said by nothing",
+			said: { how: "stopped after 12 seconds", output: "ran 40 of 300" },
+		});
+		const after = await call({ action: "read", id: job.id });
+
+		expect(stop.text).toContain(
+			`a read of ${job.id} says what a stopped command had said, once its work is down.`,
+		);
+		expect(before.text).toBe(
+			`${job.id} shell (stopped here): pnpm test\nIt was stopped here, so no message said its end. What it said isn't kept for reading here: only a call handed to the background keeps it, and a stopped one only once its work is down.`,
+		);
+		expect(after.text).toBe(
+			`${job.id} shell (stopped here): pnpm test\nIt stopped after 12 seconds. It was stopped here, so no message said its end. Its last output:\nran 40 of 300`,
+		);
+	});
+
+	it("refuses one that ended in a registry from before ended jobs were kept", async () => {
+		const { endOf: _newer, ...older } = registry();
+		const job = older.start({ kind: "shell", label: "pnpm test" });
+		job.finish(ended("ran"));
+		older.delivered(() => false);
+
+		const answer = await toolOver(older)({ action: "read", id: job.id });
+
+		expect(answer).toMatchObject({ isError: true });
+		expect(answer.text).toMatch(/holds nothing in the background as j1/);
 	});
 });
 

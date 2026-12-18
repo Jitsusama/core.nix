@@ -1,0 +1,7 @@
+{
+	"name": "PARK_STAYS_WHILE_WARMED_MS",
+	"where": "lib/internal/carry/parked-along.ts",
+	"number": 120000,
+	"unit": "ms",
+	"why": "How long a neighbour's claim on a parked session's cache carry keeps that session from being packed where it lies: longer than a warm's send lasts, which is a model call of one token over a cached prompt. A pack inside it would copy a carry about to be written again, so the session is woken to carry itself; a claim older than this is one its neighbour left behind, and holds nothing."
+}

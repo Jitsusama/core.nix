@@ -1,7 +1,10 @@
 //! Nix profiles' generations: which may go, and deleting them, so that
 //! the closures only they keep become garbage. The running and booted
-//! systems, the newest few and any the boot loader can still boot stay.
+//! systems, the newest few and any the boot loader can still boot stay,
+//! and of those under a week old the last made in each day stays until
+//! the disk is nearly full.
 
+use crate::band::Band;
 use regex_lite::Regex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -138,31 +141,78 @@ pub fn entries(boot: &Path) -> io::Result<BTreeSet<u32>> {
     Ok(numbers)
 }
 
+/// A profile's generations that may go, by what takes them, each list
+/// by number.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Expired {
+    /// Those routine takes.
+    pub routine: Vec<u32>,
+    /// Those under a week old, which only a filling disk takes.
+    pub filling: Vec<u32>,
+    /// Of those under a week old, the last made in each day, which
+    /// only a nearly full disk takes.
+    pub nearly_full: Vec<u32>,
+}
+
+impl Expired {
+    /// The young ones a disk judged in `band` lets go
+    /// (`decide::judged`): none while healthy, all but each day's
+    /// last while filling, and all from nearly full.
+    #[must_use]
+    pub fn young(&self, band: Band) -> Vec<u32> {
+        let mut young = match band {
+            Band::Healthy => Vec::new(),
+            Band::Filling => self.filling.clone(),
+            Band::NearlyFull | Band::CriticallyFull => {
+                [self.filling.as_slice(), &self.nearly_full].concat()
+            }
+        };
+        young.sort_unstable();
+        young
+    }
+}
+
 /// The profile's generations that may go: those routine may take, and
-/// those under `young` seconds old that only a filling disk takes. The current
+/// those under `young` seconds old that only a filling disk takes, and
+/// of those the last made in each day, as `day` names the day of a
+/// wall time, which only a nearly full disk takes. So a disk that sits
+/// past its filling line for days keeps a way back to each day: on 9
+/// December 2026 eleven passes on a laptop each took every one under a
+/// week old, its disk read at 22.4% free against a filling line at 25%.
+/// A day's last that stays anyway, as
+/// today's among the newest, keeps no other of its day. The current
 /// generation stays, as do any linking to a system `in_use`, the newest
 /// `keep` and any with a boot entry; with the boot partition unreadable,
 /// all of them.
-pub fn expired(
+pub fn expired<Day: PartialEq>(
     profile: &Profile,
     in_use: &[PathBuf],
     boot: &Boot,
     keep: usize,
     young: f64,
     now: f64,
-) -> (Vec<u32>, Vec<u32>) {
-    let (mut routine, mut pressed) = (Vec::new(), Vec::new());
+    day: impl Fn(f64) -> Day,
+) -> Expired {
+    let mut expired = Expired::default();
     if *boot == Boot::Unreadable {
-        return (routine, pressed);
+        return expired;
     }
-    let newest: BTreeSet<u32> = profile
-        .generations
+    let generations = &profile.generations;
+    let days: Vec<Day> = (generations.iter())
+        .map(|generation| day(generation.made))
+        .collect();
+    // The later of two is the one made later, and of two made in one
+    // second the higher numbered.
+    let made = |at: usize| (generations[at].made, generations[at].number);
+    let last_of_its_day =
+        |at: usize| !(0..days.len()).any(|other| days[other] == days[at] && made(other) > made(at));
+    let newest: BTreeSet<u32> = generations
         .iter()
         .rev()
         .take(keep)
         .map(|generation| generation.number)
         .collect();
-    for generation in &profile.generations {
+    for (at, generation) in generations.iter().enumerate() {
         let booted = matches!(boot, Boot::Entries(numbers) if numbers.contains(&generation.number));
         let stays = profile.current == Some(generation.number)
             || in_use.contains(&generation.target)
@@ -171,13 +221,16 @@ pub fn expired(
         if stays {
             continue;
         }
-        if now - generation.made < young {
-            pressed.push(generation.number);
+        let list = if now - generation.made >= young {
+            &mut expired.routine
+        } else if last_of_its_day(at) {
+            &mut expired.nearly_full
         } else {
-            routine.push(generation.number);
-        }
+            &mut expired.filling
+        };
+        list.push(generation.number);
     }
-    (routine, pressed)
+    expired
 }
 
 /// Deletes the profile's generations `numbers` through `nix-env` beside

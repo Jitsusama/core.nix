@@ -22,6 +22,9 @@ mod sessions_here;
 // A window joined back, asked of the end that dialled.
 mod joins_back;
 
+// The moves a machine holds, asked over its link by a worker it made.
+mod moves_here;
+
 /// What skiff, a machine kestrel made, answers each ask of `asks` that
 /// `carrier` makes by the lines `asked`, as JSON, and what its node
 /// was asked for them.
@@ -46,8 +49,21 @@ async fn asked_of_skiff(
     let kept = dir.path().join("worker");
     std::fs::create_dir_all(&kept).expect("its folder");
     let starting = steering(&kept);
-    let mut node = node(&starting.node);
-    let (mut lines, mut far) = skiff_opened_by(carrier, &kept, starting).await;
+    let node = node(&starting.node);
+    let (lines, far) = skiff_opened_by(carrier, &kept, starting).await;
+    answers_of_skiff(lines, far, node, asked, asks).await
+}
+
+/// What skiff's end, read by `lines` and told by `far`, answers each
+/// ask of `asks` made by the lines `asked`, as JSON, and what `node`
+/// heard its node asked for them.
+async fn answers_of_skiff(
+    mut lines: FarLines,
+    mut far: WriteHalf<DuplexStream>,
+    mut node: mpsc::UnboundedReceiver<Value>,
+    asked: &str,
+    asks: &[u64],
+) -> (Vec<Value>, Vec<Value>) {
     far.write_all(asked.as_bytes()).await.expect("it asks");
     let mut answers = started_for(&mut lines, asks).await;
     let answers = asks

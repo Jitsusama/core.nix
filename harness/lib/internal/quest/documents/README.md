@@ -13,8 +13,8 @@ of what a far hypha attaches, the same list and each file of it read
 from the folder of a hypha this machine keeps (`attached-here.ts`),
 and the lines the person typed that a hypha holds whole beside the
 Journey's files, with the state its cell sets against each, the unticked lines a hypha a cell
-asked for leaves at its seal, put whole to that cell
-(`unticked-at-seal.ts`), and what a hypha's primary plan leaves
+asked for leaves at its seal, put whole to that cell, or for a ramus
+to the hypha that leads it (`unticked-at-seal.ts`), and what a hypha's primary plan leaves
 unchecked, none where that plan is sporulated, or aborted and stood
 in for by something delivered (`plan-drift.ts`), with what a close
 says of that plan: the first such item, named to a session refused a

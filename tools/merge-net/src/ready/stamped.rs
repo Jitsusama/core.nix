@@ -44,7 +44,8 @@
 //!   is refused and written as a no too. Asking again once it passes
 //!   writes the yes back.
 //! - That `ready` wrote it. GitHub takes it from any login that may
-//!   push, so whoever can ask `ready` can write it with no ask.
+//!   push, so whoever can ask `ready` can write it with no ask. The
+//!   net writes it on each head it lands itself (`watch/vouched.rs`).
 //! - What was weighed. A yes that built nothing at the merge, as a
 //!   Mac's does, is written in the same words.
 //! - Anything past the hundred newest statuses of the commit: a yes
