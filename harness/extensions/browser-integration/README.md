@@ -161,6 +161,15 @@ a large image in a transcript costs more than it explains.
 `see status` lists everything written, because a file in an
 unnamed temporary directory is unopenable.
 
+A browser opened with `cookies` carries the person's Chrome cookies
+for each page it is sent to, but none for a page this machine itself
+serves: `localhost` and any name under it, a loopback address, or a
+name that resolves to one. A server there may take a cookie as proof
+that the browser is the person's own, and a browser a session drives
+must never be that browser, so such a page opens signed out. What the
+session signs in to there itself stays signed in
+(`lib/core/web/cookies/this-machine.ts`).
+
 Calls on one browser take turns, so two parallel calls never act
 on the same page at once; calls on different browsers run side by
 side. Escape stops a call at once, whether it is waiting its turn

@@ -57,6 +57,19 @@ Nothing takes a hosted conversation's captures when its host closes
 it, since a closed conversation is opened again, by its host or in
 plain pi, and cites them still.
 
+## A Page of the Person's Own Machine
+
+On a machine that holds the person's Chrome profile a read carries
+the cookies that profile keeps for the page's host, so a page behind
+a sign-in reads as the person sees it. It carries none for a page the
+machine itself serves: `localhost` and any name under it, a loopback
+address, or a name that resolves to one. A server there may take a
+cookie as proof that the browser asking is the person's own and let
+its page act as the person, and a read, or a browser a session
+drives, must never be that browser. Such a page reads signed out; the
+same rule holds for `browser_go` with `cookies`
+(`lib/core/web/cookies/this-machine.ts`).
+
 ## A Page Behind a Sign-In
 
 A machine made for the work, as a cloud one, holds no browser profile
