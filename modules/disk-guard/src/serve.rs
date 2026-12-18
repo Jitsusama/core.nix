@@ -399,7 +399,7 @@ pub fn steps(
         // A disk nothing has measured yet is in no status, so a step
         // that left one is as one that failed to what says the wait.
         let left = stepped.ok().and(told_by.as_ref());
-        let left = left.filter(|status| status.filesystems.len() == guard.watches());
+        let left = left.filter(|status| status.filesystems.len() == guard.disks_watched());
         if wait(every.after(left)) {
             // The journal shows how long after systemd's stop signal the
             // guard took it, which a step can hold up.

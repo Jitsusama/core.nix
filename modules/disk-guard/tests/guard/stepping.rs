@@ -366,7 +366,11 @@ fn the_loop_keeps_its_step_while_a_disk_its_guard_watches_was_never_measured() {
         &mut err,
     );
     assert_eq!(
-        (waits, guard.watches(), guard.status(1.0).filesystems.len()),
+        (
+            waits,
+            guard.disks_watched(),
+            guard.status(1.0).filesystems.len()
+        ),
         (vec![5, 5, 5], 2, 1),
         "the loop eased while a disk its guard watches had never been measured, or \
          the guard doesn't watch two disks with one of them in its status: {}",

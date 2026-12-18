@@ -56,7 +56,7 @@ impl Guard {
     /// How many disks it watches, measured yet or not: a status says
     /// only those something has measured.
     #[must_use]
-    pub fn watches(&self) -> usize {
+    pub fn disks_watched(&self) -> usize {
         self.watched.len()
     }
 
