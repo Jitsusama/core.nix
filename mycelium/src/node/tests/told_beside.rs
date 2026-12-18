@@ -19,6 +19,9 @@ use super::shown::shares_in;
 use super::*;
 use crate::share::exchange::Exchange;
 
+// What a machine told stands while a link carries it, whatever its
+// mark.
+mod link_stands;
 // And what a worker's node owes the machine that made it of such a
 // carry past its day.
 mod owed_home;

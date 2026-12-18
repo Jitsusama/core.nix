@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	isMachineName,
+	namesHere,
 	thisMachine,
 	thisMachineOff,
 	thisMachineRead,
@@ -105,6 +106,43 @@ describe("this machine's name", () => {
 			() => thisMachineRead(recorded(), "skiff.local"),
 			"a record there but unread may name another machine",
 		).toThrow("EISDIR");
+	});
+
+	// A machine made for the mycelium is `nixos` to its kernel until a
+	// unit of its boot names it, and its sessions' account holds no
+	// record: the name it keeps for its node is the one its node goes by.
+	it("reads each name apart, with the one the machine keeps for its node", () => {
+		const keptAt = join(state, "name");
+		const recordAt = join(state, "mycelium", "machine");
+		writeFileSync(keptAt, "kestrel\n");
+
+		expect(namesHere(recorded(), "nixos", keptAt)).toEqual({
+			kept: "kestrel",
+			hostname: "nixos",
+			recordAt,
+			keptAt,
+		});
+		expect(namesHere(recorded("osprey\n"), "box-42.lan", keptAt)).toEqual({
+			record: "osprey",
+			kept: "kestrel",
+			hostname: "box-42",
+			recordAt,
+			keptAt,
+		});
+	});
+
+	it("leaves out a kept name that isn't there or names no machine", () => {
+		const keptAt = join(state, "name");
+		const only = { hostname: "skiff", keptAt };
+
+		expect(namesHere(recorded(), "skiff.local", keptAt)).toMatchObject(only);
+		expect(namesHere(recorded(), "skiff.local", keptAt)).not.toHaveProperty(
+			"kept",
+		);
+		writeFileSync(keptAt, "../osprey\n");
+		expect(namesHere(recorded(), "skiff.local", keptAt)).not.toHaveProperty(
+			"kept",
+		);
 	});
 
 	it("takes only what can be a folder's name and a word on a command line", () => {

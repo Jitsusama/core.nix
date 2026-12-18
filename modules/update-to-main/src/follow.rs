@@ -378,6 +378,31 @@ impl Follower {
         }
     }
 
+    /// Counts when the machine last switched, as its system profile says
+    /// at `now`, whoever asked for it: as an instant, for the spacing
+    /// after a switch (`saw_switch`), and in seconds since 1970, for what
+    /// it tells of a pause (`crate::tell`), since a switch before this
+    /// boot is no instant. A switch someone asked for under a pause
+    /// starts the follower again knowing nothing it told or saw end, so
+    /// the profile is what keeps it from telling of the pause at each
+    /// such switch. A rollback, and the way back from a switch that
+    /// failed, move the profile too and count the same: someone was at
+    /// the machine's updates inside the day.
+    pub fn saw_profile(&mut self, profile: &Path, now: Instant) {
+        if let Some(at) = profile_changed(profile, now) {
+            self.saw_switch(at);
+        }
+        if let Some(wall) = switched_at(profile) {
+            self.saw_switched_at(wall);
+        }
+    }
+
+    /// Counts when the machine last switched, in seconds since 1970, as
+    /// `saw_profile` read it.
+    pub(crate) fn saw_switched_at(&mut self, wall: u64) {
+        self.telling.switched(wall);
+    }
+
     /// Counts whether someone is at the machine at a look made at `at`.
     pub fn saw(&mut self, someone: bool, at: Instant) {
         if someone {
@@ -713,6 +738,17 @@ impl Follower {
 pub fn profile_changed(profile: &Path, now: Instant) -> Option<Instant> {
     let made = fs::symlink_metadata(profile).ok()?.modified().ok()?;
     now.checked_sub(SystemTime::now().duration_since(made).ok()?)
+}
+
+/// When the system profile last changed, which every switch does, in
+/// seconds since 1970, so a follower knows it across a boot and a start
+/// of its own: none when it can't be read. One the clock says is yet to
+/// come is given as it is, for what reads it to pass over
+/// (`crate::tell`), since the clock may be put right while it stands.
+pub fn switched_at(profile: &Path) -> Option<u64> {
+    let made = fs::symlink_metadata(profile).ok()?.modified().ok()?;
+    let since = made.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(since.as_secs())
 }
 
 /// The update-to-main a follower started as `started` should start in its
@@ -2844,12 +2880,26 @@ pub(crate) mod tests {
         let profile = dir.path().join("system");
         let now = Instant::now();
         assert_eq!(profile_changed(&profile, now), None);
+        assert_eq!(switched_at(&profile), None);
         std::os::unix::fs::symlink("system-1-link", &profile).unwrap();
+        let switched = switched_at(&profile).expect("a profile just made");
+        assert!(
+            wall().abs_diff(switched) < 5,
+            "a profile made now switched at {switched}, and now is {}",
+            wall()
+        );
         let changed = profile_changed(&profile, now).expect("a profile just made");
         assert!(
             now.duration_since(changed) < Duration::from_secs(5),
             "a profile made now changed {:?} ago",
             now.duration_since(changed)
+        );
+        // A follower a switch started again waits out the switch's spacing.
+        let mut f = Follower::default();
+        f.saw_profile(&profile, now);
+        assert!(
+            !f.should_ask(&at("a"), "", now, EVERY),
+            "a follower asked at once though its profile says the machine just switched"
         );
     }
 

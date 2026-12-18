@@ -16,7 +16,10 @@
 //! `{"upload": {"path": "/…"}}`, as this program asks itself once the
 //! picker has written one (saves.rs); and to follow the Meet calls open
 //! in windows of their own, `{"follow": {"codes": ["abc-defg-hij"]}}`,
-//! which asks Meet who's in each while they're followed (meet.rs).
+//! which asks Meet who's in each while they're followed (meet.rs); and
+//! to hold the rest of the unread inbox, the mail not marked important,
+//! `{"rest": {}}`, as what senses the mail asks each round a cell wants
+//! one sort of it (rest.rs).
 //!
 //! A line that isn't one of these is let go. The id goes into the path
 //! of a request to Google, so only the letters, digits and underscores
@@ -75,6 +78,9 @@ pub enum Ask {
     /// windows of their own, asking Meet who's in each while they are;
     /// none follows none.
     Follow { codes: Vec<String> },
+    /// Hold the rest of the unread inbox, the mail Gmail didn't mark
+    /// important, until this has gone unsaid a while.
+    Rest {},
 }
 
 /// What a line asks, or none when it asks nothing this program does.
@@ -90,7 +96,7 @@ pub fn read(line: &str) -> Option<Ask> {
         Ask::List { folder } => Folder::named(folder).is_some(),
         // A meeting ends after it starts, and both are after 1970.
         Ask::Move { id, start, end } => named(id) && 0 < *start && start < end,
-        Ask::Make {} => true,
+        Ask::Make {} | Ask::Rest {} => true,
         // Which staged file it is, if any, is the saves' to say.
         Ask::Upload { path } => Path::new(path).is_absolute(),
         // A code goes into Meet's filter, so only one Meet could make.
@@ -113,6 +119,12 @@ fn named(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rest_of_the_inbox_is_asked_for_with_nothing_named() {
+        assert_eq!(read(r#"{"rest": {}}"#), Some(Ask::Rest {}));
+        assert_eq!(read(r#"{"rest": {"most": 500}}"#), None);
+    }
 
     #[test]
     fn calls_are_followed_by_codes_meet_could_make() {
