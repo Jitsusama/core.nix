@@ -3,7 +3,7 @@
  * what is read there: a document's id, `attachments` for the list of
  * what the hypha attaches, or one of those by the name the list gives.
  *
- * The form was made for a hypha another machine keeps (../far/far.ts),
+ * The form was made for a hypha another machine keeps (far.ts),
  * and a hypha this machine keeps was refused it, with the folder its
  * files are in. A session can't tell beforehand which machine keeps a
  * hypha, so the form it was told to use for one failed for the other:

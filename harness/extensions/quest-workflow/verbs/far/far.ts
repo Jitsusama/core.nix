@@ -30,7 +30,7 @@
  * (lib/internal/quest/documents/far-attached.ts). An attachment is
  * said whole where it is short and outlined as a document is where it
  * is long. A hypha this machine's own files hold is read that way
- * from those files, asking no node (../beneath/beneath.ts).
+ * from those files, asking no node (beneath.ts).
  *
  * The tool names a hypha by its tag, which says nothing of the day
  * the long id holds. On 17 December a session on a room showed ten
@@ -109,14 +109,6 @@ import { count } from "../../../../lib/ui/count.ts";
 import { ancestorsOf, getQuestEntry } from "../../lookup.ts";
 import type { QuestState } from "../../state.ts";
 import { addressOf } from "../address.ts";
-import {
-	attachedList,
-	attachmentSaid,
-	beneath,
-	heldBeneath,
-	READ_BENEATH,
-	showBeneath,
-} from "../beneath/beneath.ts";
 import { readText, wordsSought } from "../document.ts";
 import { subdirForDocumentId } from "../queries.ts";
 import {
@@ -125,6 +117,14 @@ import {
 	type QuestToolParams,
 	refuse,
 } from "../shared.ts";
+import {
+	attachedList,
+	attachmentSaid,
+	beneath,
+	heldBeneath,
+	READ_BENEATH,
+	showBeneath,
+} from "./beneath.ts";
 import { type CellSeen, extending, farSessions } from "./cells.ts";
 
 /** Asks a node for a quest's record, and one document's text beside it. */

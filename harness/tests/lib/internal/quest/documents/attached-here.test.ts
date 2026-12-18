@@ -79,8 +79,10 @@ describe("the list of what a hypha kept here attaches", () => {
 
 		const listed = attachedHere(hypha);
 
-		expect(listed.files).toHaveLength(LOOKED_MOST);
-		expect(listed.past).toBe(true);
+		expect({ named: listed.files.length, past: listed.past }).toEqual({
+			named: LOOKED_MOST,
+			past: true,
+		});
 	});
 });
 
