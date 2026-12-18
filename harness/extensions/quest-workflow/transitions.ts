@@ -517,7 +517,7 @@ async function dispatch(
 		case "load":
 			return lettingGo(state, ctx, () => extend(state, pi, ctx, params));
 		case "unload":
-			return lettingGo(state, ctx, () => unload(state));
+			return lettingGo(state, ctx, () => unload(state, ctx));
 		case "show":
 		case "status":
 			// A document, a section or an item is read; a quest is projected.

@@ -244,9 +244,10 @@ shipped and tested.
   any detach clears the mark. A session that detaches itself from
   the hypha it has loaded, or still waits to load, puts that hypha
   down too, since each start attaches a session to the hypha it has
-  loaded. Its log then says which hypha it left, so a later start
-  standing in that hypha's folder or tree leaves it down; loading
-  any hypha, or a spawn for that one, takes the word back.
+  loaded. Its log then says which hypha it left, as the log of a
+  session that retracts does, so a later start standing in that
+  hypha's folder or tree leaves it down; loading any hypha, or a
+  spawn for that one, takes the word back.
 - **Working trees**: `tree-add`, `tree-adopt`, `tree-list`,
   `tree-release`, `tree-expand`. `tree-add` scaffolds a fresh
   worktree the hypha owns and auto-prunes on conclude; `tree-adopt`
@@ -391,7 +392,13 @@ shipped and tested.
   counts where its record reads live here or a cell present on the
   mesh, on any machine, says it extends the hypha; a handover, a
   record nothing can probe and an `inoculate` that only reaches the
-  live session go on. Sessions already sharing a tip are left.
+  live session go on. Sessions already sharing a tip are left. A
+  session that retracts holds the tip no longer: the hypha's list
+  says it detached, its own record is moved off the hypha, so its
+  presence says none (`sessions/put-down.ts`; `sessions/README.md`
+  says how), and its later starts leave the hypha down. A refusal
+  over a cell on another machine names that machine and says to
+  ask again.
 - **Terminal spawn**: `inoculate`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
