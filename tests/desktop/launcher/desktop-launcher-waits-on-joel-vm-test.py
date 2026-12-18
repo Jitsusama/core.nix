@@ -1620,9 +1620,26 @@ def draws_nothing_held_still(desktop: Desktop, who: str, on: str) -> None:
     )
 
 
-def once_d_is_read(desktop: Desktop, scale: str) -> Json:
-    """Give what's shown once the foot holds dd's word, read a frame late; at 2 it has no room."""
-    return desktop.launcher_until(lambda shown: scale == "2" or "dd clear" in shown["hints"])
+# What a look that only shows keeps on its foot whatever the room, in the order the launcher
+# tells its keys: what Return does and ends, the key that clears it and the key that saves it.
+LOOK_KEEPS = ["\u21b5 open, seen", "dd clear", "ss later"]
+
+
+def a_looks_foot(desktop: Desktop) -> list[str]:
+    """Give the look's foot once it names its three keys, read a frame late, and hold its order.
+
+    A thing is read only by a key whose foot said it would be, so at every scale the foot
+    keeps Return with what comes of it, dd clear and ss later. Every other key gives way
+    before them, the colon first, then - up, then Space ?, so none of those stands where the
+    one after it has gone (O3RDTN's ruling of 2026-12-18; modules/quickshell/tests/answers/
+    foot.js holds the order, and the nested niri the room at 1.5, 2 and 2.25).
+    """
+    shown = desktop.launcher_until(lambda shown: set(LOOK_KEEPS) <= set(shown["hints"]))
+    foot = cast("list[str]", shown["hints"])
+    assert [key for key in foot if key in LOOK_KEEPS] == LOOK_KEEPS, foot
+    gave_way = [key in foot for key in (": commands", "- up", "Space ? keys")]
+    assert gave_way == sorted(gave_way), foot
+    return foot
 
 
 def space_names_the_save(desktop: Desktop) -> None:
@@ -1662,9 +1679,8 @@ def to_look_at_by_its_menus(desktop: Desktop, scale: str, named: str) -> list[st
     if scale != "1":
         desktop.shoot(f"launcher-for-you-interest-at-{named}")
     desktop.normal()
-    # Short of room the colon gives way before the d that clears (Y2YBTS, 2026-12-07),
-    # read on the look's row, which d clears; a menu's own row takes no d.
-    whole = cast("list[str]", once_d_is_read(desktop, scale)["hints"])
+    # Read on the look's row, which d clears and s saves; a menu's own row takes neither.
+    whole = a_looks_foot(desktop)
     # A filter is For You's own, asked from among its menus.
     desktop.machine.send_chars("-")
     desktop.launcher_until(lambda shown: shown["path"][-1:] == ["For You"])
@@ -1719,16 +1735,11 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
                     and shown["rows"] == ["Read the plan"]
                 )
             )
-            # - is the one way back out of a filter, so its foot keeps - up wherever the look's
-            # row in its menu does, the look's y giving way first (VKCF3Z, 2026-11-08), then the
-            # colon, the ss that saves it and the dd that clears it last: at 1.5 - up and dd clear
-            # stand, its keys wanting more than its 413 of room; at 2 the screen, 636 across, has
-            # room for none of them.
-            hints = once_d_is_read(desktop, scale)["hints"]
+            # The look is the same entry in a filter as in its menu, so its foot there keeps
+            # Return with what it ends, dd clear and ss later at 1.5 and at 2 alike, and - is
+            # the one way back out of a filter, so - up stands wherever its row's foot had it.
+            hints = a_looks_foot(desktop)
             assert {"- up", ": commands"} & set(whole) <= set(hints), (scale, whole, hints)
-            # At 1.5 the colon gave way and d did not, on the row and in the filter alike.
-            for foot in (whole, hints) if scale == "1.5" else ():
-                assert {"- up", "dd clear", ": commands"} & set(foot) == {"- up", "dd clear"}
             if scale != "1":
                 desktop.shoot(f"launcher-for-you-filtered-at-{named}")
             else:
@@ -1738,10 +1749,8 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
                 desktop.launcher_until(
                     lambda shown: looks_drawer(shown) == ("Reef Quest \u00b7 paused", None, False)
                 )
-            # 413 has no room for the look's ss later beside them, so its foot there reads as it
-            # did and Space ? is what names the save (Y2YBTS, 2026-12-18).
+            # Space ? still lists the save by what it does, on the foot or given way.
             if scale == "1.5":
-                assert hints == ["\u21b5 open", "- up", "dd clear", "Space ? keys"], hints
                 space_names_the_save(desktop)
             desktop.machine.send_chars("-")
             desktop.launcher_until(lambda shown: shown["path"][-1:] == ["For You"])
