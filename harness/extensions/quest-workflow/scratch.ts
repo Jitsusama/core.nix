@@ -39,6 +39,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { bringTempAcross } from "../../lib/core/internal/quest/temp-across.ts";
 import {
 	makeQuestTemp,
 	questWorkspace,
@@ -321,8 +322,9 @@ function dropLink(link: string, questId: string): void {
  * The `TMPDIR` for a quest's commands, made on first need: a short link
  * to its temporary folder, or that folder itself when the link cannot
  * be made. The folder is its workspace's `tmp/`, or its own under
- * `tempsRoot` where temporary folders lie apart; one that can't be had
- * there is the `tmp/` after all, said once. Undefined for an ID that
+ * `tempsRoot` where temporary folders lie apart, which takes what its
+ * `tmp/` was left holding; one that can't be had there is the `tmp/`
+ * after all, said once. Undefined for an ID that
  * names no workspace.
  */
 export function questTempDir(
@@ -338,6 +340,11 @@ export function questTempDir(
 	makeWorkspace(dir, folders);
 	const { tmp, passedOver } = makeQuestTemp(workspaceRoot, questId, tempsRoot);
 	if (tempsRoot) sayApart(questId, tmp, passedOver);
+	const own = questWorkspace(workspaceRoot, questId).tmp;
+	if (tmp !== own && !across.has(tmp)) {
+		across.add(tmp);
+		bringTempAcross(own, tmp);
+	}
 	shareJitiCache(tmp, jitiCache);
 	const link = path.join(linkRoot, `${TEMP_LINK_PREFIX}${questId}`);
 	try {
@@ -355,6 +362,13 @@ export function questTempDir(
 	}
 	return tmp;
 }
+
+/**
+ * The folders apart this process has brought across what their quests'
+ * scratches still held in `tmp/` (temp-across.ts): once each, since
+ * nothing writes there once `TMPDIR` leads apart.
+ */
+const across = new Set<string>();
 
 /**
  * What was said of a `TMPDIR` that isn't as it should be, since it last

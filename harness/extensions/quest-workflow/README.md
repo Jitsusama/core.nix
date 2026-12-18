@@ -906,7 +906,10 @@ while it waits its turn leaves without running.
   `quest-temp/<ID>/` in the cache folder instead: a folder of the
   account's alone that no group can write, nor any folder above it,
   which conclude and retire remove with the scratch and a carry
-  takes nothing of. `GOCACHE` and
+  takes nothing of. What the scratch folder's `tmp/` still holds
+  from before the link led there is moved into it, once a process:
+  what the account made itself, no link, and never over a name that
+  stands there. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
