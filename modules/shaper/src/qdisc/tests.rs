@@ -387,8 +387,8 @@ fn one_queue_read_supplies_all_the_upload_counts() {
         16_000
     );
     assert_eq!(tins_in(&queues), tins(LANES));
-    assert!(crate::held::counts(&[]).is_none());
-    assert!(crate::classes::sent::in_queues(&[]).is_none());
+    assert_eq!(crate::held::counts(&[]), None);
+    assert_eq!(crate::classes::sent::in_queues(&[]), None);
 }
 
 #[test]

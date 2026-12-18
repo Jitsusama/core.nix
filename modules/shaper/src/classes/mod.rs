@@ -228,6 +228,8 @@ fn candidates(root: &Path) -> Option<Vec<u32>> {
             for entry in units {
                 let unit = entry.ok()?;
                 if unit.file_type().ok()?.is_dir() {
+                    // An unreadable list sends the whole scan back to proc,
+                    // so a unit that just went cannot hide other sessions.
                     let members = fs::read_to_string(unit.path().join("cgroup.procs")).ok()?;
                     for pid in members.lines() {
                         pids.push(pid.parse().ok()?);
@@ -940,7 +942,7 @@ mod tests {
         process(&proc, 10, "pi", &jobs);
         assert_eq!(read(), [20], "a process moved out after the listing");
         fs::remove_file(root.join(&host).join("cgroup.procs")).unwrap();
-        assert!(candidates(&root).is_none());
+        assert_eq!(candidates(&root), None, "missing members need a proc scan");
         assert_eq!(read(), [20], "a failed listing falls back to proc");
     }
 
