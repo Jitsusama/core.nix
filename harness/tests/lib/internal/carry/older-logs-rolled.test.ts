@@ -12,13 +12,7 @@
  * from.
  */
 
-import {
-	existsSync,
-	readdirSync,
-	readFileSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { rolledBeside } from "../../../../lib/internal/carry/log-rolled.ts";
@@ -27,7 +21,7 @@ import {
 	keptBefore,
 	olderLogsAside,
 } from "../../../../lib/internal/carry/older-logs.ts";
-import { folder, removeAll } from "./support/machines.ts";
+import { folder, lies, removeAll } from "./support/machines.ts";
 import { HEADER, keeping, line, linesIn } from "./support/rolling.ts";
 
 const made: string[] = [];
@@ -177,7 +171,7 @@ describe("a log that stands there and holds a message the session's whole log ma
 		const coming = await rolledFrom(WHOLE, ["d", "e"]);
 
 		expect(keptBefore(stood, coming, NOW)).toBe(`${stood}${KEPT}`);
-		expect(existsSync(`${stood}${ASIDE}`), "one put aside").toBe(false);
+		expect(lies(`${stood}${ASIDE}`), "one put aside").toBe("gone");
 	});
 
 	it("is kept first where an entry of the log that came lies before a message it took here", async () => {
