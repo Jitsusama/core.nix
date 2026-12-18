@@ -48,6 +48,7 @@ use crate::joels::{self, JoelCan};
 use crate::receipts;
 use crate::session::{Lives, Session};
 
+mod bare;
 mod bid;
 mod gave_way;
 pub mod kept;
@@ -1487,7 +1488,9 @@ pub(crate) fn changed_after_word(wants: &Value) -> Option<&str> {
 /// (`firstSince`, there only then); when a line of his own reached its
 /// session, until the reply settles it (`writtenTo`, there only
 /// then); when a word of his came that it was raised changed after
-/// (`changedAfterPersonsWord`, there only then); the answers it offers; the parts
+/// (`changedAfterPersonsWord`, there only then); the answers it offers,
+/// and which raising it is where it offers none and its session
+/// counts one (`bareRaised`, there only then, wants/bare.rs); the parts
 /// it says apart, what led to it among them (`parts`, there only
 /// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
@@ -1541,6 +1544,7 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
         record["later"] = json!(true);
     }
     unanswered::said(&mut record, wants);
+    bare::said(&mut record, wants);
     record
 }
 
@@ -2096,6 +2100,8 @@ fn sum(of: &str) -> u64 {
 /// every ask of the kind raised while another stands, so only the count
 /// tells one ask from the next, two alike among them. A session that
 /// names none, as one started before its harness counted, has none here.
+/// A want that offers no answers says its count beside this instead
+/// (`bareRaised`, wants/bare.rs).
 ///
 /// [`raising`] reads the count.
 pub(crate) fn answers(wants: &Value) -> Value {

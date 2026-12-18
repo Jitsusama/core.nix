@@ -16,7 +16,9 @@
 //! that bids of a post in his name, whose bidding is kept by this
 //! machine's node and read by another's. One that serves none is
 //! answered in its session's window, where the node says how to open
-//! it. What a session asks beside its first is not served: the node
+//! it, and says which raising it is beside the nothing it offers
+//! (bare.rs), as its choices would have. What a session asks
+//! beside its first is not served: the node
 //! passes a pick on only for the ask its presence leads with. And
 //! none is served where the node doesn't say of its own machine that
 //! a pick crosses from it (`picks_cross` on the stub's row): a node
@@ -134,7 +136,8 @@ pub fn asked_on(mut steer: Value, surface: Option<&str>) -> Value {
 /// machine this one only hears of, serve what crosses of `wants`:
 /// its picks alone ([`picks`]) where the node's `row` of it says a
 /// pick crosses, nothing beside its first, and the machine it lives
-/// on.
+/// on. One left offering nothing says which raising it is beside
+/// that, where its session counts one (bare.rs).
 pub(super) fn served(record: &mut Value, row: &Value, wants: &Value, on: &str) {
     record[FROM] = json!(on);
     record["answers"] = if crosses(row) {
@@ -143,6 +146,7 @@ pub(super) fn served(record: &mut Value, row: &Value, wants: &Value, on: &str) {
         Value::Null
     };
     record["also"] = json!([]);
+    super::bare::said(record, wants);
 }
 
 /// Why the answer `said` isn't sent where `record` is of a session
