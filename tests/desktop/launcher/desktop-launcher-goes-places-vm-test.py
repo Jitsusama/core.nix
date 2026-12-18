@@ -1253,7 +1253,7 @@ def into_the_todo(desktop: Desktop) -> None:
         lambda shown: (
             (shown["selected"] or {}).get("name") == "For You"
             and not shown["selected"]["count"]
-            and shown["selected"]["side"] == "1 to do"
+            and shown["selected"]["side"] == "1 needs you"
         )
     )
     desktop.step_in("ret")

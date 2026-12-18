@@ -1091,7 +1091,7 @@ def test_a_start_he_left_is_held_by_for_you_until_a_key_of_his_reads_it(desktop:
     first, no window opens under him and the journal says that end once. This machine draws
     no card, as Joel's draws none, and the notice is no letter of For You's, so Super+N opens
     For You and the notice is kept in its History, whose acts are History's own: nothing
-    there goes to the cell. So For You holds the cell itself, To Look At under Might Interest
+    there goes to the cell. So For You holds the cell itself, a look in Might Interest
     You, by its address: Return on it goes to it, its window opened holding the keys, and once
     he's gone to it so For You holds it no more, as the shell's own file of them says, the
     foot having said so. Held again, For You holds it until a line he types in its own window
@@ -1134,7 +1134,6 @@ def test_a_start_he_left_is_held_by_for_you_until_a_key_of_his_reads_it(desktop:
         machine.send_key("meta_l-n")
         desktop.launcher_ready()
         desktop.step_into("Might Interest You")
-        desktop.step_into("To Look At")
         held = desktop.launcher_until(
             lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
         )
@@ -1617,11 +1616,10 @@ def noticed(desktop: Desktop, body: str | None, before: int, within: dt.timedelt
 
 
 def for_you_holds(desktop: Desktop, row: str) -> None:
-    """Open For You's To Look At and go down to the start it holds, named `row`."""
+    """Open For You's Might Interest You and go down to the start it holds, named `row`."""
     desktop.machine.send_key("meta_l-n")
     desktop.launcher_ready()
     desktop.step_into("Might Interest You")
-    desktop.step_into("To Look At")
     desktop.launcher_until(lambda shown: row in shown["rows"])
     desktop.down_to(row)
 
@@ -1716,7 +1714,6 @@ def typed_line_reads(desktop: Desktop, left: str, began: str, since: str) -> Non
     desktop.launcher_ready()
     desktop.as_account(put)
     desktop.step_into("Might Interest You")
-    desktop.step_into("To Look At")
     desktop.launcher_until(lambda shown: any(row.startswith("SPROUT") for row in shown["rows"]))
     # A line he types in its own window reads it: its session says when he last wrote, two
     # seconds on so it's after the cell was left whatever part of a second that was.
