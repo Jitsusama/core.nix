@@ -5,8 +5,14 @@
 //! An end asks the node over its socket, as it asks what the node measures
 //! this machine to be, since an end SSH started runs apart from the node
 //! and its book. The ask runs in a task of its own, so a node slow to
-//! answer holds back none of the link's frames: presences go out with the
-//! starters known so far, and again once an answer names one more. A held
+//! answer holds back none of the link's frames but the first presence of
+//! a held session it is asked about, which a whole pass leaves to the
+//! pass the answer makes ([`Starters::awaited`]): said before, it named
+//! no starter and went again once the node named one, so the other
+//! machine wrote each such record twice as a link began, and for the
+//! time between kept no starter of any. A session said already goes
+//! with the starters known so far, and again once an answer names one
+//! more. A held
 //! id the node names a starter for is kept, as a book's line for a start
 //! never changes; one it names none for is asked about again, but no
 //! oftener than [`ASKED_AGAIN_AFTER`], with the next presence or the next
@@ -209,6 +215,14 @@ impl Starters {
             }
         }
         told
+    }
+
+    /// Whether the node's first answer of the session held as `held`
+    /// is still out: an ask is, and none yet named it a starter or
+    /// named it none. The answer comes, or the ask is given up on
+    /// within [`ANSWERED_WITHIN`], and either makes a pass.
+    pub(in crate::link) fn awaited(&self, held: &str) -> bool {
+        self.asking && !self.named.contains_key(held) && !self.unnamed.contains_key(held)
     }
 
     /// The starter of the session held as `held`, as the node last named.
