@@ -234,22 +234,25 @@ fn a_build_no_builder_can_take_is_held_to_the_load_beside_sessions_too() {
     for (name, script) in [("ssh", NEARBY_SSH), ("nix", nix)] {
         executable(&bin.join(name), script);
     }
-    let copy = folder.path().join("copy");
-    fs::create_dir(&copy).unwrap();
-    fs::write(copy.join("flake.nix"), "{ }").unwrap();
-    fs::write(
-        copy.join("flake.lock"),
-        r#"{"nodes": {"mint": {"locked": {"type": "path", "path": "/nix/store/x-mint"}}}}"#,
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
-    fs::write(bin.join("status"), "65").unwrap();
-    let config = folder.path().join("nix-offload");
-    fs::create_dir_all(&config).unwrap();
+    // A flake whose lock names an input this machine alone holds, a
+    // builder whose evaluation ends 65 on reading it, and the file
+    // that says the machine holds sessions.
+    let (copy, offload) = (folder.path().join("copy"), folder.path().join("offload"));
+    let lock = r#"{"nodes": {"mint": {"locked": {"type": "path", "path": "/nix/store/x-mint"}}}}"#;
     let says = serde_json::json!({ "says": SAYS }).to_string();
-    fs::write(config.join("holds-sessions"), says).unwrap();
+    for (file, text) in [
+        (copy.join("flake.nix"), "{ }"),
+        (copy.join("flake.lock"), lock),
+        (offload.join("store"), STORE),
+        (bin.join("status"), "65"),
+        (
+            folder.path().join("nix-offload/holds-sessions"),
+            says.as_str(),
+        ),
+    ] {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
     let flake = format!("path:{}", copy.display());
     let here = |load: &str| {
         there_command(&bin, &offload, folder.path())
