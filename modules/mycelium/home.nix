@@ -400,6 +400,18 @@ let
     inherit (readers) rounds;
     mycelium = nodeFrom;
   };
+  # The readers of the sources a module says for itself, each made as
+  # the changes reader's rounds are (readers/said.nix).
+  saidReaders = import ./readers/said.nix {
+    inherit
+      config
+      lib
+      pkgs
+      realms
+      ;
+    inherit (readers) roundsIn host;
+    inherit (refs) readsNames;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./links/reaches.nix { inherit lib; };
@@ -602,9 +614,12 @@ let
     inherit config lib;
     mycelium = nodeFrom;
   };
+  # The hyphae the account's configuration names by their ids, listed
+  # for a rename to read (harness/hyphae-named.nix).
+  hyphaeNamed = import ./harness/hyphae-named.nix { inherit config lib realms; };
   # Where the machine says its sessions' harness keeps its work
-  # (harness-state.nix).
-  harnessState = import ./harness-state.nix {
+  # (harness/state.nix).
+  harnessState = import ./harness/state.nix {
     inherit config lib;
     mycelium = nodeFrom;
   };
@@ -1247,6 +1262,7 @@ in
     refs.options
     typed.options
     runs.options
+    saidReaders.options
   ]
   // eases.options
   // agentsSocket.options
@@ -1259,6 +1275,7 @@ in
   // guards.options
   // pace.options
   // harnessState.options
+  // hyphaeNamed.options
   // tells.options;
 
   config = lib.mkMerge [
@@ -1272,6 +1289,10 @@ in
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
     { inherit (harnessState) warnings; }
+    {
+      inherit (hyphaeNamed) assertions;
+      xdg.configFile = hyphaeNamed.files;
+    }
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
@@ -1298,6 +1319,10 @@ in
     })
     (lib.mkIf (isLinux && serving && runs.sensed) {
       systemd.user = runs.units;
+    })
+    { inherit (saidReaders) assertions warnings; }
+    (lib.mkIf (isLinux && serving) {
+      systemd.user = saidReaders.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such

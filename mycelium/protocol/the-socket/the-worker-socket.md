@@ -2442,7 +2442,10 @@ the `quest` it works, its asker's realm chosen by no starter, runs
 as a pi fencing itself where every other lane runs within the
 strict fence's launcher. On a machine whose `declared` says
 `pi_fences_itself`, a bare `pi` and a sprout's own command each
-begin as a pi fencing itself.
+begin as a pi fencing itself. A Mac that says so is placed neither
+where the start is held in the agent fence, which pi lifts there
+(The Socket); a start held strictly fenced is placed there and
+begins strictly fenced.
 No refusal comes of it: a machine that can run no such launcher is
 placed no lane, whichever it names. A node from
 before it took the key refuses a sprout that says it, as it does
@@ -3316,11 +3319,29 @@ named in the command's place, below. `mycelium run`
 asks it where no
 socket is named with `--socket`, the node's own isn't there,
 `MYCELIUM_WORKER_SOCKET` is told for the realm asked, and the run
-needs one machine by name and nothing else, would rather and
-tolerates nothing, may not wait, says no time it lasts and names no
+needs one machine by name and, at most, the cores it says, would
+rather nothing, may not wait, says no time it lasts and names no
 folder: `mycelium run --need machine=ROOM -- COMMAND`. Any other run
-asks the node's own socket as ever. Any other
-field refuses the ask, so it names no folder, quest, fence or need. It
+asks the node's own socket as ever. Beside its command a run may say
+the cores it needs and each taint it tolerates, `{"Run": {"on",
+"command", "cores"?: 4, "tolerates"?: ["KEY"]}}`, as `mycelium run
+--need machine=MACHINE --need cores=4 --tolerate KEY -- COMMAND` asks
+it: `cores` a whole number above none, each of `tolerates` a taint
+by its key. Its cores go beside its work, as `cores` on the run a
+link carries ([A Link](../a-link.md#a-link)), for the launcher it
+goes through on the machine asked, which counts it by them: this
+node weighs none, since it holds no fresh word of that machine's
+queue. What it tolerates goes in its work, as a run's at the node's
+own socket does. A run that says neither writes neither key. A run
+at a commit and a run to lay say them the
+same way; an act, and an ask of a run laid before, say neither, and
+one that does is refused as `only a run says the cores it needs or
+what it tolerates, and this ask names an act or a run laid before,
+so nothing is asked: ask it without them`. A node from before the
+keys refuses a run that says either, as it refuses any field it
+doesn't read, so no run is counted as what it didn't say. Any other
+field refuses the ask, so it names no folder, quest, fence or other
+need. It
 is refused, in one line, with nothing placed or counted and no machine
 asked, where the command is empty, or longer than 8 KiB with its words
 joined by spaces; where the process runs in no hold here or in more

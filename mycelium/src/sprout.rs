@@ -22,7 +22,7 @@ use crate::wire::{Sprout, Start};
 
 mod asker;
 mod asks;
-mod guards;
+pub(crate) mod guards;
 mod kind;
 mod left_out;
 mod quest;
@@ -967,7 +967,7 @@ const LINGER: u32 = 10;
 /// The variable a sprouted session reads its seed from as data, so its
 /// harness makes the quest itself rather than asking the model to, as
 /// the first words do.
-const SEED_VARIABLE: &str = "QUEST_WORKFLOW_SPROUT";
+pub(crate) const SEED_VARIABLE: &str = "QUEST_WORKFLOW_SPROUT";
 
 /// The shape of a seed its session makes a quest from.
 const SEED_VERSION: u8 = 1;
@@ -1211,7 +1211,7 @@ pub fn is_sprout_id(name: &str) -> bool {
 
 /// The variable a sprouted session reads its first words from, with its
 /// `=`.
-const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
+pub(crate) const FIRST_TEXT: &str = "QUEST_WORKFLOW_FIRST_TEXT=";
 
 /// `command`, a sprout's ([`command`]), telling its session `more` after
 /// its first words, and in its seed's `told` where it has a seed, since

@@ -5,11 +5,12 @@
 //! never disagree with the rows it steps in to.
 
 use std::cell::OnceCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use crate::address::capitals;
 use crate::answered::{Answer, Waiting};
+use crate::cell_spend;
 use crate::desk::Desk;
 use crate::inputs::Inputs;
 use crate::mycelium::Part;
@@ -52,6 +53,13 @@ pub struct Realm<'a> {
     /// His talks to live cells still on their way to an answer, read
     /// as the answers are.
     waiting: OnceCell<Vec<Waiting>>,
+    /// The sessions the spend watch is trusted to have left out for
+    /// having spent nothing, by pi's id (`cell_spend.rs`'s `quiet`):
+    /// read of every cell when first asked for, so a list of a
+    /// thousand rows reads it once. Each id is kept as its own text:
+    /// a cell that borrows the realm's would make the realm invariant,
+    /// and no reader could pass it a cell of a shorter borrow.
+    quiet: OnceCell<HashSet<String>>,
     /// The top's seven parts (mycelium.rs), made when first asked for,
     /// so the top's rows, Home's row and each part's drawer made in one
     /// making read the realm for them once between them.
@@ -118,6 +126,7 @@ impl<'a> Realm<'a> {
             failed,
             answers: OnceCell::new(),
             waiting: OnceCell::new(),
+            quiet: OnceCell::new(),
             top: OnceCell::new(),
             found,
         }
@@ -146,6 +155,15 @@ impl<'a> Realm<'a> {
     pub fn waiting(&self, address: &str) -> Option<&Waiting> {
         let waiting = self.waiting.get_or_init(|| self.inputs.waiting());
         waiting.iter().find(|one| one.address == address)
+    }
+
+    /// Whether the session pi calls `id` is one the spend watch is
+    /// trusted to have left out for having spent nothing: what a
+    /// cell's page, its row and its drawer each read a day the watch
+    /// says nothing of by.
+    pub fn quiet(&self, id: &str) -> bool {
+        let read = || cell_spend::quiet(self).into_iter().map(str::to_owned);
+        self.quiet.get_or_init(|| read().collect()).contains(id)
     }
 
     /// Its answer where he hasn't read it, which its row says and its

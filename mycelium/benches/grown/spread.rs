@@ -31,15 +31,16 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::json;
 
 use crate::bounds::Measure;
+use crate::busiest::many_until;
 use crate::crossed::{self, Crossed, link_gone, taken_over};
-use crate::home::{self, Home, MACHINE, NOT_INHERITED, Node, SAMPLED_EVERY, TICKS_A_SECOND, mb};
+use crate::home::{self, Home, MACHINE, NOT_INHERITED, Node, TICKS_A_SECOND, mb};
 use crate::parts::{self, Parts};
 use crate::processes::{across, children};
 
@@ -505,11 +506,14 @@ impl Spread {
     /// person's node, every few seconds until `done`, on a thread of
     /// its own, and says what they took between them.
     pub fn sampled_until(&self, done: Arc<AtomicBool>) -> thread::JoinHandle<Vec<Measure>> {
-        let nodes: Vec<u32> = self.workers.iter().map(|(_, node)| node.pid()).collect();
+        let named: Vec<(String, u32)> = (self.numbered().zip(&self.workers))
+            .map(|((machine, _), (_, node))| (format!("tern-{machine:04}"), node.pid()))
+            .collect();
+        let nodes: Vec<u32> = named.iter().map(|(_, pid)| *pid).collect();
         let person = self.person();
         let apart = self.apart();
         thread::spawn(move || {
-            let mut measures = many_until("workers", "a worker's node", &nodes, &done);
+            let mut measures = many_until("workers", "a worker's node", &named, &done);
             // A way is ended by its age and another dialled in its
             // place, so the links are those that stand at the end.
             if let Some(person) = person {
@@ -643,69 +647,6 @@ fn lined<'a>(
     fs::write(&ssh, stands_in)?;
     fs::set_permissions(&ssh, fs::Permissions::from_mode(0o700))?;
     Ok(file)
-}
-
-/// Reads each of `pids` every few seconds until `done`, and says, of
-/// `what` in `part`, the busiest any one of them was, what they took
-/// between them and what they held.
-fn many_until(part: &'static str, what: &str, pids: &[u32], done: &AtomicBool) -> Vec<Measure> {
-    let mut last: Vec<Option<f64>> = pids.iter().map(|&pid| home::ticks(pid)).collect();
-    let first: f64 = last.iter().flatten().sum();
-    let begun = Instant::now();
-    let mut then = begun;
-    let mut busiest = 0.0_f64;
-    let mut held = 0_u64;
-    let mut due = begun + SAMPLED_EVERY;
-    while !done.load(Ordering::Relaxed) {
-        if Instant::now() < due {
-            thread::sleep(Duration::from_millis(100));
-            continue;
-        }
-        due += SAMPLED_EVERY;
-        let now = Instant::now();
-        let seconds = now.duration_since(then).as_secs_f64();
-        then = now;
-        let mut holding = 0;
-        for (&pid, before) in pids.iter().zip(&mut last) {
-            let ticks = home::ticks(pid);
-            if let (Some(ticks), Some(before)) = (ticks, *before)
-                && seconds > 0.0
-            {
-                busiest = busiest.max((ticks - before) / TICKS_A_SECOND / seconds);
-            }
-            *before = ticks;
-            holding += home::status(pid, "VmRSS:").unwrap_or(0);
-        }
-        held = held.max(holding);
-    }
-    let took: f64 = last.iter().flatten().sum::<f64>() - first;
-    let seconds = begun.elapsed().as_secs_f64().max(1.0);
-    vec![
-        Measure::said(
-            part,
-            format!("{what}, processor, busiest 5 s of any"),
-            busiest * 100.0,
-            "% of one",
-        )
-        .within(
-            90.0,
-            "a node answers its asks on one thread, so near a whole processor every answer \
-             waits",
-        ),
-        Measure::said(
-            part,
-            format!("{what}, processor, mean of all summed"),
-            took / TICKS_A_SECOND / seconds * 100.0,
-            "% of one",
-        )
-        .noted(format!("{} of them", pids.len())),
-        Measure::said(
-            part,
-            format!("{what}, memory held, most of all summed"),
-            mb(held),
-            "MB",
-        ),
-    ]
 }
 
 /// What each of `pids` took since it started and holds now, read

@@ -79,7 +79,9 @@ says what crosses between machines and how clients speak to a node.
   (`src/main/helped.rs`).
 - The crate is built on a machine lent for builds, never in a
   session's scratch beside sessions. A run builds with
-  `CARGO_INCREMENTAL=0`; a session's own builds keep the cache.
+  `CARGO_INCREMENTAL=0`; a session's own builds keep the cache, less
+  the stale sessions the crate's shell sheds after each
+  (`nix/cargo-for-agents.sh` says what the cache buys and costs).
 - The repository is public, so nothing names a real machine, employer,
   account or place: machines are kestrel, osprey, skiff and tern, and
   addresses come from the documentation ranges. The `names-stay-out`

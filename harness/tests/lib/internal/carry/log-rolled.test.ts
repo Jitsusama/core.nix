@@ -7,6 +7,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { constants, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	logBeside,
@@ -117,6 +118,43 @@ describe("a session's log rolled for a carry", () => {
 		expect(linesIn(parent)).toEqual([HEADER, ...whole]);
 	});
 
+	// A parent gzipped in one stream holds its session's leaving one
+	// thread's time for every byte of its log: on 18 December a log of
+	// 148 MB held a handover 7.4 seconds. Stretches gzipped apart take
+	// a thread each.
+	it("gzips the parent a stretch of the log at a time, each a gzip of its own, in the log's order", async () => {
+		const whole = [
+			line("a", null, "x".repeat(500)),
+			line("b", "a", "y".repeat(500)),
+		];
+		const { file, stage } = logOf(whole);
+		const log = readFileSync(file);
+
+		await rolledBeside(file, stage, keeping("b"), {
+			rolledPast: 0,
+			zippedAtOnce: 300,
+		});
+
+		const stretches: Buffer[] = [];
+		for (let at = 0; at < log.length; at += 300) {
+			stretches.push(
+				gzipSync(log.subarray(at, at + 300), {
+					level: constants.Z_BEST_SPEED,
+				}),
+			);
+		}
+		const parent = join(stage, `${NAME}${PARENT}.gz`);
+		expect(stretches.length, "the log is several stretches").toBeGreaterThan(3);
+		expect(
+			readFileSync(parent).equals(Buffer.concat(stretches)),
+			"the parent is each stretch's gzip, one after another",
+		).toBe(true);
+		expect(linesIn(parent), "and unzips to the whole log").toEqual([
+			HEADER,
+			...whole,
+		]);
+	});
+
 	it("names the parent so it sorts behind the rolled log, which a share that asks by name then takes first", async () => {
 		const { file, stage } = logOf([line("a", null), line("b", "a")]);
 
@@ -199,6 +237,32 @@ describe("a log a carry rolled before, leaving again", () => {
 			record,
 			...since,
 		]);
+	});
+
+	it("joins the parent that came and the lines since in their order, however short the stretches it is gzipped in", async () => {
+		const since = [line("c", RECORD_ID, "z".repeat(200)), line("d", "c")];
+		const laidBefore = [
+			HEADER,
+			line("a", null, "w".repeat(200)),
+			line("b", "a"),
+		];
+		const { file, stage, record } = rolledLog((at) => `${at}${PARENT}`, since);
+		writeFileSync(`${file}${PARENT}`, `${laidBefore.join("\n")}\n`);
+
+		const laid = await rolledBeside(
+			file,
+			stage,
+			{ roll: (parent) => rolledOf(parent, ["d"]) },
+			{ rolledPast: 0, zippedAtOnce: 64 },
+		);
+
+		const parent = join(stage, `${NAME}${PARENT}.gz`);
+		expect(linesIn(parent)).toEqual([...laidBefore, record, ...since]);
+		expect(laid?.sessionParent, "named by the file as it lies").toEqual({
+			file: `${NAME}${PARENT}.gz`,
+			bytes: statSync(parent).size,
+			sha256: sumOf(parent),
+		});
 	});
 
 	// A session no pi runs is given no roll, and a short log isn't

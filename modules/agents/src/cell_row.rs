@@ -385,10 +385,15 @@ fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
 /// What a cell spent today, for its row's side to end with: how much,
 /// and spend-watch's own figure as the cell's page says its Today, at
 /// the lowest keep, so the money is the first to give way on a narrow
-/// row and how it stands the last. A row has no place kept for money:
-/// it says an amount only where its page's Today says one, read by the
-/// one function (`cell_spend.rs`), and ends with nothing wherever
-/// that says none, unread or nothing at all, and of a cell that ended.
+/// row and how it stands the last. Where the watch says nothing of the
+/// cell, as of one on a machine whose logs it isn't brought, that is
+/// the floor its own harness counts of its own calls, "about $6.42+",
+/// as its page's Today says it, which the costliest lens orders among
+/// the watch's figures by what it is a floor of. A row has no place
+/// kept for money: it says an amount only where its page's Today says
+/// one, read by the one function (`cell_spend.rs`'s `today`), and ends
+/// with nothing wherever that says none, unread or nothing at all, and
+/// of a cell that ended.
 /// A session only the day's book names is said with no amount to order
 /// by, so the costliest lens lists it after every cell with one, and
 /// ahead of those of whom nothing is read. The cell's drawer says its
@@ -401,7 +406,9 @@ pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
     let spend = inputs.spend.as_ref();
     let short = cell_spend::short(spend, cell.session, realm.now_ms, "today");
     let who = cell_spend::Who::of(cell.session);
-    let (said, dollars) = cell_spend::amount(spend, inputs.sharing, who, short)?;
+    let own = cell_spend::Harness::of(cell.session, realm.now_ms);
+    let quiet = || realm.quiet(cell.session.id());
+    let (said, dollars) = cell_spend::today(spend, inputs.sharing, (who, short), own, quiet)?;
     Some((dollars, json!({"said": said, "keep": 1})))
 }
 

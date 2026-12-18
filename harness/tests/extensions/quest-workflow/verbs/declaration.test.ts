@@ -17,9 +17,12 @@ import {
  * when it applies. Lower this as the declaration shrinks. It rose
  * by 130 on 16 December for `answered`, a parameter of its own since
  * no other says the person answered: how to use it is said by the
- * refusal that holds a close, where it applies.
+ * refusal that holds a close, where it applies. It rose by 400 on
+ * 18 December for the fence a fresh session starts in on the person's
+ * own machine: its starter says none before the start, so what that
+ * fence refuses there is said where the start is asked.
  */
-const MOST_DECLARED = 6_430;
+const MOST_DECLARED = 6_830;
 
 /** What the declaration says of the argument `name`. */
 function said(name: keyof typeof QUEST_PARAMETERS.properties): string {

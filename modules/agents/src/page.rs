@@ -479,7 +479,7 @@ mod tests {
     #[test]
     fn a_figure_that_waits_says_the_mark_and_why_in_its_drawer() {
         let spoken = crate::spoken::spoken();
-        let why = "nothing reads it yet";
+        let why = "its machine's node is older than this figure";
         let row = waiting(
             &spoken,
             "machine/heron",
