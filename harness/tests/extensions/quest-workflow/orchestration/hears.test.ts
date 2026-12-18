@@ -3,10 +3,9 @@
  * through restarts and respawns and every session on it hears the same.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import {
@@ -14,26 +13,19 @@ import {
 	serializeQuestFrontMatter,
 } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { fakeCtx, homeFolder } from "../_helpers.ts";
 
-let tmpRoot: string;
-
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: { getSessionId: () => "sess-1" },
-	} as unknown as Parameters<typeof handle>[2];
-}
+const folder = homeFolder("hears-");
 
 function questsRoot() {
-	return join(tmpRoot, "quests");
+	return join(folder.root, "quests");
 }
 
 async function run(params: Parameters<typeof handle>[3]) {
 	return handle(
 		createQuestState({ questsRoot: questsRoot() }),
 		fakePi(),
-		fakeCtx(),
+		fakeCtx(folder.root),
 		params,
 	);
 }
@@ -48,21 +40,6 @@ function hearsOf(id: string) {
 	const readme = readFileSync(join(questsRoot(), id, "README.md"), "utf8");
 	return parseQuestFrontMatter(readme)?.frontMatter.hears;
 }
-
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "hears-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
-});
-afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
 
 describe("how a quest's sessions hear the mesh", () => {
 	it("is set to hear only what is put to them, and back to everything", async () => {
