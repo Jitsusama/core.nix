@@ -1022,8 +1022,13 @@ carried to another machine, where it lives on though no process here
 is its own. The node is asked once a run, before any record's lock
 is taken, by its own reader over the folder of tree records: at the
 worker socket the machine lays for each realm's node, and where it
-lays none, at the node's own. A session the node says nothing of
-keeps a tree only where this machine's side of a hypha's handover
+lays none, at the node's own. Every worker socket laid is asked,
+whether or not the environment names its realm, and where it names
+none the reader is told the realm of the socket it is asked at
+(`lib/mesh/nodes-asked.ts`): a sweep the machine's timer runs is
+given no realm and no runtime folder, and one on a cloud machine
+read no node at any of 220 runs for it. A session the node says
+nothing of keeps a tree only where this machine's side of a hypha's handover
 holds a done file of its carry that reads as one and it hasn't come
 back whole since; a file that is only a name marks nothing, nor does
 another machine's side. A tree kept this way is left whole for that
