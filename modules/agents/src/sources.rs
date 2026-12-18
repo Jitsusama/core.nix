@@ -582,10 +582,11 @@ impl Inputs {
     /// read `whole` and nothing owed a whole reading. Nothing they ask
     /// reads otherwise then, and it is kept before the next making
     /// instead (`weighed`). A time that brings something is said due,
-    /// and is kept here. Three things no wait says come as late as
+    /// and is kept here. Four things no wait says come as late as
     /// that making: an answer of his the node missed, handed again at
-    /// the first keeping a minute on; a yes twelve hours old, let go;
-    /// and the journal's counts of answers let go.
+    /// the first keeping a minute on; an answer handed again that the
+    /// node says nothing of, let go as turned back; a yes twelve hours
+    /// old, let go; and the journal's counts of answers let go.
     fn keep_wants_unless_spared(&mut self, whole: bool, ms: i64, paths: &Paths) {
         let moved = Moved::of(&self.weighing, true);
         let lightly = matches!(moved, Moved::Paced | Moved::Stands);
