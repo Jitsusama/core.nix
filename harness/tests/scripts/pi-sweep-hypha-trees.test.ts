@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { EndedTreesAsking } from "../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+import type { EndedTreesAsking } from "../../extensions/quest-workflow/sessions/trees/ended-trees-swept.ts";
 import { freesNothingFor } from "../../extensions/work-integration/node-word-frees.ts";
 import { loadHyphaTreeProviders } from "../../extensions/work-integration/sweep-provider-modules.ts";
 import {

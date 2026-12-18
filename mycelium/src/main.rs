@@ -3909,7 +3909,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         }
         Action::Balance(asked) => balance(reads, &realm, asked),
         Action::Placements(asked) => placements(reads, asked),
-        Action::Timings(asked) => timings(&realm, &asked),
+        Action::Timings(asked) => timings(&realm, &asked, via_worker),
         Action::Swarm {
             words,
             output,

@@ -586,6 +586,16 @@ QtObject {
             [Math.min(...walks.filter(one => one.up === 0).map(one => one.x)),
                 walks.length > 180 + 15, on[on.length - 1].x],
             [44, true, 44]);
+        // She has ten seconds of walk left as he sets off round: he holds back 92 frames.
+        const from = packed("tall", 896, { side: -1 });
+        const head = headed(from, "under", 420);
+        const lies = Letters.laid(laidOn("under", 420, { side: head.side }));
+        const round = Mail.script(Waits.raised(Mail.relaid(from.packs.done, head.side,
+            head.puppy), head.puppy.lifted), paced(lies, {}));
+        Leaps.goes(round, { legs: head.legs, her: 300, left: 10000, pace: 2 });
+        expect("how long he holds back before his legs is found in a dozen askings at the "
+            + "most, each his whole way played, not one for every four frames of it",
+            [round.asked <= 12, round.steps[0].ms > 0], [true, true]);
     }
 
     // Her mind changed as he waited, and there's no way to her from his

@@ -399,7 +399,7 @@ impl Holdings {
     /// however many marks there are, and only where a mark asks it:
     /// each mark names a session no connection holds, and one said
     /// again here is held from then.
-    fn take_up_kept<S: Store>(&self, shared: &Shared<S>, wake: Option<&str>) {
+    pub(super) fn take_up_kept<S: Store>(&self, shared: &Shared<S>, wake: Option<&str>) {
         let mut read: Option<Arc<Reading>> = None;
         let marks: Vec<PathBuf> = match wake {
             Some(wake) => vec![kept_for(wake)],

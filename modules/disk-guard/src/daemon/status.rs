@@ -24,6 +24,7 @@ use std::{fs, io};
 mod beaten;
 mod filesystem;
 mod out;
+mod pretended;
 mod run;
 #[cfg(test)]
 mod stepped;
@@ -351,6 +352,7 @@ impl Guard {
         self.memory.awake.observe(tick);
         // Its lines are a stepping guard's to say, as `watch` says.
         self.watch(tick);
+        self.judges_as_pretended(band, free);
         let kept = if fresh {
             None
         } else {
@@ -375,28 +377,9 @@ impl Guard {
         };
         let mut previews = Vec::new();
         for (&device, watched) in &self.watched {
-            let Ok(space) = self.space(&watched.path) else {
+            let Some((space, thresholds, band)) = self.pretended(&watched.path, band, free) else {
                 continue;
             };
-            let thresholds = Thresholds::new(&self.config.bands, space.total);
-            // A band asked for alone is pretended by free space just short
-            // of it, so a plan for nearly full shows what that band would take.
-            let short_of = match band {
-                Some(Band::Filling) => Some(thresholds.filling),
-                Some(Band::NearlyFull) => Some(thresholds.nearly_full),
-                Some(Band::CriticallyFull) => Some(thresholds.critically_full),
-                Some(Band::Healthy) | None => None,
-            };
-            let pretended = match (free, short_of) {
-                (Some(free), _) => free.of(space.total),
-                (None, Some(start)) => space.free.min(start.saturating_sub(1)),
-                (None, None) => space.free,
-            };
-            let space = Space {
-                free: pretended,
-                ..space
-            };
-            let band = band.unwrap_or_else(|| thresholds.band(&space, Band::Healthy));
             let goal = if band == Band::Healthy {
                 Goal::Upkeep
             } else {

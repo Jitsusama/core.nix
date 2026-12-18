@@ -18,6 +18,14 @@ use tokio::sync::mpsc;
 /// long queue still lets the link's other work in between.
 const FRAMES_LOOKED_THROUGH: usize = 1024;
 
+/// How many frames a queue heard out keeps space for while it waits
+/// for the next ([`pull`]). A link's start fills the queue to
+/// [`FRAMES_LOOKED_THROUGH`], and a queue lets go of no space by
+/// itself: a node with 41 links held 6.4 MiB in queues that stood
+/// empty. Each of those links heard of about a dozen sessions, so
+/// a word of each is taken without space being asked for anew.
+const KEPT_HEARD_OUT: usize = 64;
+
 /// How many frames in a row are heard ahead of a share or facts
 /// waiting first, before that one is heard in its turn ([`pull`]).
 pub(in crate::link) const HEARD_AHEAD_MOST: usize = 16;
@@ -136,7 +144,9 @@ impl Held {
 /// ([`Homed::unheard`]), for the whole of a link whose other end
 /// never declares. It is cancel safe, as `select!`
 /// needs: nothing is taken from `frames` but in the wait for its next,
-/// and what is taken is kept in `waiting` until it is pulled.
+/// and what is taken is kept in `waiting` until it is pulled. A
+/// queue heard out waits for that next with space for
+/// [`KEPT_HEARD_OUT`] frames and lets the rest go.
 ///
 /// Either takes a frame heard ahead before every share and fact
 /// waiting, one frame a turn, so a share was heard only at a turn
@@ -174,6 +184,7 @@ pub(in crate::link) async fn pull(
     waiting.passed = None;
     let queued = &mut waiting.frames;
     if queued.is_empty() {
+        queued.shrink_to(KEPT_HEARD_OUT);
         queued.push_back(frames.recv().await?);
     }
     while queued.len() < FRAMES_LOOKED_THROUGH
@@ -426,8 +437,53 @@ fn taken_at(queued: &mut VecDeque<io::Result<Frame>>, at: usize) -> Option<io::R
 
 #[cfg(test)]
 mod tests {
-    use super::{HEARD_AHEAD_MOST, HELD_AHEAD_MOST, Held};
+    use super::{FRAMES_LOOKED_THROUGH, HEARD_AHEAD_MOST, HELD_AHEAD_MOST, Held, Waiting, pull};
     use crate::link::KEEP_EVERY;
+    use crate::link::frames::kinds::Frame;
+    use tokio::sync::mpsc;
+
+    // A link's start brings every session of its far end in one
+    // breath, and the frames taken off it wait here to be heard. The
+    // space made for them stayed after the last was heard: a node
+    // with 41 links held 6.4 MiB in queues that stood empty.
+    #[tokio::test]
+    async fn a_queue_heard_out_lets_go_of_the_space_a_burst_took() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let ended = |nth: usize| Frame::Ended {
+            session: format!("kestrel{nth}"),
+        };
+        for nth in 0..FRAMES_LOOKED_THROUGH {
+            sender.send(Ok(ended(nth))).expect("sent");
+        }
+        let mut waiting = Waiting::default();
+        for nth in 0..FRAMES_LOOKED_THROUGH {
+            let pulled = pull(&mut waiting, &mut frames, false).await;
+            assert!(
+                pulled.is_some_and(|frame| frame.is_ok()),
+                "the burst is heard whole: none came at pull {nth}"
+            );
+        }
+        assert!(
+            waiting.frames.is_empty(),
+            "the burst is heard out: {} wait",
+            waiting.frames.len()
+        );
+
+        // One more comes to a queue heard out.
+        sender.send(Ok(ended(FRAMES_LOOKED_THROUGH))).expect("sent");
+        let last = pull(&mut waiting, &mut frames, false).await;
+
+        assert_eq!(
+            last.expect("a frame").expect("read"),
+            ended(FRAMES_LOOKED_THROUGH),
+            "the one that came after is heard"
+        );
+        assert!(
+            waiting.frames.capacity() < FRAMES_LOOKED_THROUGH / 4,
+            "a queue heard out keeps space for {} frames, as many as the burst",
+            waiting.frames.capacity()
+        );
+    }
 
     // No line is said before a link's first, so its first line of the
     // shares and facts held past their turns counts from none.

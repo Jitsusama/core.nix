@@ -136,6 +136,10 @@ pub(super) enum Asked {
     /// node's own socket takes the ask, on a connection of its own
     /// ([`super::starts_of`]).
     StartsOf(crate::starts_of::Asked),
+    /// The hour's moves, as `mycelium timings --moves` prints them,
+    /// asked of the machine that made this one, on a connection of
+    /// its own ([`super::moves`]).
+    Moves(crate::moves::asked::Asked),
     /// The cover: the units this machine's cells are taken to sense of
     /// outside sources, as the first and only ask of a connection of
     /// its own, answered only by a node started to say it. It names

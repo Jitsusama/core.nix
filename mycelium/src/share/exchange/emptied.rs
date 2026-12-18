@@ -17,6 +17,15 @@
 //! left empty may lack all this end's copy holds. So this end's
 //! copy is kept first, in mycelium's own folder of what went at
 //! another machine's word, and where it lies is said.
+//!
+//! So is what stands as a file another machine's sessions write
+//! where it stands other than this end holds it
+//! ([`super::Ledger::stands_unheld`]). No look says it, so that
+//! machine's next copy is laid over it, and its deletion taken of
+//! it, as over a copy held: what a hand wrote there would go with
+//! no copy of it anywhere. It is kept the same way first, unless
+//! it stands empty or only begins the copy laid, which then holds
+//! all of it.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -25,7 +34,7 @@ use std::path::{Path, PathBuf};
 
 use super::super::aside::copy_aside;
 use super::super::ledger::Seen;
-use super::{Deleted, Exchange, Held, Place, Quest, Settled, Shared};
+use super::{Deleted, Exchange, Held, Place, Quest, Settled, Shared, write_counted};
 
 /// What a link said of the files its worker held cut to nothing,
 /// by quest and file, each thing once a file, and of those it
@@ -105,7 +114,9 @@ impl Exchange {
     /// again where the write fails, the file being whole in its
     /// place, and where the write is made the log says where the
     /// copy lies and the quest's sessions are told, once a link a
-    /// file ([`Self::said_replaced`]). Once a file of the record is
+    /// file ([`Self::said_replaced`]). What stands there other than
+    /// this end holds another machine's file is kept first the same
+    /// way ([`Self::keep_stood`]). Once a file of the record is
     /// written that a worker given the quest to write sent, `held`
     /// keeps whether only workers have changed it
     /// ([`super::Ledger::taken_of_a_worker`]), while it still holds
@@ -119,6 +130,10 @@ impl Exchange {
         mode: Option<u32>,
     ) -> io::Result<Option<Seen>> {
         let kept = self.keep_replaced((id, key), (quest, shared), held)?;
+        let stood = match kept {
+            Some(_) => None,
+            None => self.keep_stood((id, key), (quest, shared), held, body)?,
+        };
         let written = self.write_whole((id, key), (quest, shared), body, mode);
         if written.is_ok() && shared.place == Place::Record && self.writes(id) {
             held.ledger.taken_of_a_worker(key, &self.machine);
@@ -130,19 +145,109 @@ impl Exchange {
             }
             (_, None) => {}
         }
+        let laid = body.is_some_and(|body| !body.is_empty());
+        self.stood_kept((id, key), stood.as_deref(), (written.is_ok(), laid));
         written
+    }
+
+    /// Takes away file `key` of quest `id` at the other end's word
+    /// that it is deleted, as [`write_counted`] does, counting into
+    /// `deleted` what went, with what stood there other than this
+    /// end holds another machine's file kept first
+    /// ([`Self::keep_stood`]).
+    pub(super) fn lets_go(
+        &self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        held: &Held,
+        deleted: &mut Deleted,
+    ) -> io::Result<()> {
+        let stood = self.keep_stood((id, key), (quest, shared), held, None)?;
+        let root = self.places.state.join("before-share");
+        let keeps = (self.keeps(id, key), root.as_path(), self.mover.as_ref());
+        let went = write_counted(((id, key), (quest, shared)), (None, None), keeps, deleted);
+        self.stood_kept((id, key), stood.as_deref(), (went.is_ok(), false));
+        went.map(|_| ())
+    }
+
+    /// Keeps what stands as file `key` of quest `id` where it is
+    /// another machine's to write and stands other than this end
+    /// holds it ([`super::Ledger::stands_unheld`]), answering where
+    /// it is kept ([`Self::kept_aside`]): `body`, that machine's
+    /// copy about to be laid over it, or its deletion about to be
+    /// taken of it, would take away bytes said to no machine, as
+    /// what a hand wrote there is. Nothing is kept of a file that
+    /// stands empty, of one that only begins `body`, which holds
+    /// all of it, or of one that goes kept as it is
+    /// ([`Self::keeps`]).
+    ///
+    /// # Errors
+    ///
+    /// When what stands can't be read or kept, so that nothing
+    /// takes the place of bytes that aren't kept.
+    fn keep_stood(
+        &self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        held: &Held,
+        body: Option<&[u8]>,
+    ) -> io::Result<Option<PathBuf>> {
+        let goes_kept = body.is_none_or(<[u8]>::is_empty) && self.keeps(id, key);
+        if goes_kept || !held.ledger.stands_unheld((quest, shared), &self.machine) {
+            return Ok(None);
+        }
+        let Some(file) = quest.unlinked(shared)? else {
+            return Ok(None);
+        };
+        let stood = match fs::read(&file) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            stood => stood?,
+        };
+        if stood.is_empty() || body.is_some_and(|body| body.starts_with(&stood)) {
+            return Ok(None);
+        }
+        self.kept_aside((id, key), &file).map(Some)
+    }
+
+    /// Ends the keeping of what stood as file `key` of quest `id`,
+    /// kept as `kept` ([`Self::keep_stood`]): where the write was
+    /// `made` the log says where the copy lies, and whether the
+    /// other end's copy was `laid` over what stood or what stood
+    /// was taken away at its word; where it failed the copy is
+    /// taken away again, the file being whole in its place. The
+    /// quest's sessions are told nothing: a machine stopped dead
+    /// leaves many such files at once, each a copy older than the
+    /// one laid.
+    fn stood_kept(&self, (id, key): (&str, &str), kept: Option<&Path>, (made, laid): (bool, bool)) {
+        let Some(kept) = kept else {
+            return;
+        };
+        if !made {
+            let _ = fs::remove_file(kept);
+            return;
+        }
+        let other = &self.other;
+        let how = if laid {
+            format!("{other}'s copy was laid over it")
+        } else {
+            format!("it was taken away at {other}'s word")
+        };
+        said!(
+            "kept what stood here as {} of {} under {} before {how}: the file is another \
+             machine's to write, and what stood was not what this machine's ledger holds \
+             of it",
+            crate::declared::controls_escaped(key),
+            crate::declared::controls_escaped(id),
+            kept.display(),
+        );
     }
 
     /// Keeps this end's copy of file `key` of quest `id` where what
     /// is about to be written over it is a worker's, written into a
     /// file that worker held cut to nothing from this very copy
-    /// ([`super::Ledger::holds_cut`]), answering where it is kept:
-    /// copied into mycelium's folder of what went at another
-    /// machine's word, under the quest and the second, at its place
-    /// and path, as a file cut to nothing at that word is, and what
-    /// is kept of the quest held to the same size. A worker's write
-    /// into a file it never held cut keeps nothing, as any change
-    /// does.
+    /// ([`super::Ledger::holds_cut`]), answering where it is kept
+    /// ([`Self::kept_aside`]). A worker's write into a file it
+    /// never held cut keeps nothing, as any change does.
     ///
     /// # Errors
     ///
@@ -161,10 +266,24 @@ impl Exchange {
         let Some(file) = quest.unlinked(shared)? else {
             return Ok(None);
         };
+        self.kept_aside((id, key), &file).map(Some)
+    }
+
+    /// Copies `file`, this end's file `key` of quest `id`, into
+    /// mycelium's folder of what went at another machine's word,
+    /// under the quest and the second, at its place and path, as a
+    /// file cut to nothing at that word is, and holds what is kept
+    /// of the quest to the same size, the oldest going first.
+    /// Answers where the copy is.
+    ///
+    /// # Errors
+    ///
+    /// When the copy can't be made.
+    fn kept_aside(&self, (id, key): (&str, &str), file: &Path) -> io::Result<PathBuf> {
         let root = self.places.state.join("before-share");
         let mut lot = Deleted::default();
         let under = lot.kept_under(&root, id).join(key);
-        let kept = copy_aside(&file, &under, &root).map_err(|error| {
+        let kept = copy_aside(file, &under, &root).map_err(|error| {
             let (file, under) = (file.display(), under.display());
             io::Error::new(
                 error.kind(),
@@ -173,7 +292,7 @@ impl Exchange {
         })?;
         lot.kept = 1;
         lot.hold_kept(id);
-        Ok(Some(kept))
+        Ok(kept)
     }
 
     /// Says in the log that this end's copy of file `key` of quest

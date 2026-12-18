@@ -93,6 +93,9 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Vita(_)
         | Action::TakenUp(_)
         | Action::Forage(_) => Taken::Read,
+        // The moves are the node's to read, a session's account
+        // holding none; the acts timed are read from a folder.
+        Action::Timings(asked) if asked.asks_a_node() => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
             // The list of them is read as the cells are.
             ReceptorAct::List { .. } => Taken::Begun,

@@ -333,10 +333,10 @@ function rises(to, beat) {
         show(to, HELD.squats, beat, { puppy: posed(DRAWN.squats, STANDS) });
         show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, STANDS) });
     } else if (set === "offering") {
-        show(to, HELD.squats, beat, { puppy: posed(DRAWN.heaves, SETTLES),
-            held: jaws(STANDS, OFFERED), offers: false });
-        show(to, HELD.stands, beat, { puppy: posed(DRAWN.carries[Trots.STOOD], STANDS),
-            held: jaws(STANDS, CARRIED) });
+        show(to, HELD.squats, beat, { puppy: posed(DRAWN.heaves, x + 1),
+            held: jaws(x + 2, OFFERED), offers: false });
+        show(to, HELD.stands, beat, { puppy: posed(DRAWN.carries[Trots.STOOD], x + 2),
+            held: jaws(x + 2, CARRIED) });
     } else if (set === "bowed") {
         show(to, HELD.lowers[0], beat, { puppy: posed(DRAWN.lowers[0], x) });
     } else if (set === "nosing") {

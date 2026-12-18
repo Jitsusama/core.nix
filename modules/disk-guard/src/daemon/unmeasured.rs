@@ -246,12 +246,14 @@ impl Watched {
     /// fails, and its band is the step's too: held as the last step
     /// to measure found it, a disk its pass then cleared was short
     /// of room to everything but the thaw for as long as the outage
-    /// ran. Said as it begins and a day on, and not at every step,
-    /// which come five seconds apart while a disk won't measure.
+    /// ran. Its young generations are judged in that band too: a rate
+    /// can't be said to hold on a disk that won't measure. Said as it
+    /// begins and a day on, and not at every step, which come five
+    /// seconds apart while a disk won't measure.
     fn wont_measure(&mut self, tick: &Tick, error: &io::Error) {
         (self.left, self.space) = (self.as_left().or(self.left), None);
         if let Some((_, band)) = self.left {
-            self.band = band;
+            (self.band, self.judged) = (band, band);
         }
         let (why, last) = (error.to_string(), Moment::now(tick.wall));
         let said = self.unmeasured.said.take();
@@ -425,6 +427,29 @@ mod tests {
     fn beat(missing: &mut Missing, why: Option<&str>, now: f64) {
         let error = why.map(io::Error::other);
         missing.beat(Path::new("/"), error.as_ref(), now);
+    }
+
+    // A collect asked at a step that can't measure the store's disk
+    // reads what that step holds of it. Left as the last step to
+    // measure it judged them, a disk its pass then cleared would let
+    // its young generations go for a band it was no longer in.
+    #[test]
+    fn a_disk_that_wont_measure_judges_its_young_generations_as_its_last_pass_left_it() {
+        let room = Space {
+            total: 1000,
+            free: 500,
+            btrfs: None,
+        };
+        let mut disk = watched_at("/", Band::Filling, Some(room));
+        disk.left = Some((room, Band::Healthy));
+        let now = Tick {
+            wall: 100.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        disk.measured(&now, Err(io::Error::other("short")));
+        assert_eq!((disk.band, disk.judged), (Band::Healthy, Band::Healthy));
     }
 
     // What is told of the beats is since their first failure, with

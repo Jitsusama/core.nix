@@ -283,7 +283,9 @@ archives),
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written
 for the machine it came to (the end of its hypha gives such a tree
-back, by `../quest/workspace/carried-here.ts`),
+back, by `../quest/workspace/carried-here.ts`, and the machine's
+sweep once its sessions have ended, by
+`../../core/work/carried-swept.ts`),
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's
@@ -304,6 +306,9 @@ for the hypha's temporary folder, shed once its trees are settled,
 `stood-at.ts` for where a hypha's tree its carry named at a place
 of its own stood, as its done file says it (`pathLeft`), and that
 tree as the machine it left settles it,
+`left-placed.ts` for that tree on its session's way back before any
+settle, let go by the arrival where it holds only what went, so the
+place is cut anew, and asked of by a machine asked beforehand,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname
@@ -322,8 +327,9 @@ arrival would refuse of that session's trees (`lands.ts`,
 room and fence, and `stands-there.ts` for what an arrival and that
 ask both read of a tree's place before anything is written there),
 an ended hypha's scratch taken away where its node couldn't empty it
-(`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
-owner closed to itself),
+(`shed-ended.ts`, whose taking of a temporary folder that lies
+apart the machine's own sweep of those asks too, and `opened-own.ts`
+for a folder in it that its owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`),

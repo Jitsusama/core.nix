@@ -42,6 +42,11 @@
  *   host's node speaks of the host's start and of no
  *   conversation's.
  *
+ * A node speaks of the hold a process runs in, which a session
+ * carried to another machine leaves. So a start keeps its node's
+ * yes in its log, and a log that keeps one is read before a node is
+ * asked, but in the strict sandbox (start-behind.ts).
+ *
  * Never where the session runs for another's, as a subagent does, or
  * where its node says its start has no person (no-person.ts).
  *
@@ -108,6 +113,7 @@ import { noPersonHere } from "./no-person.ts";
 import { cellSproutOpens } from "./own-lines.ts";
 import { rolledFrom } from "./rollover.ts";
 import { personLastWroteAt } from "./said-line.ts";
+import { behindBy, keepsNoStart, startBehindIn } from "./start-behind.ts";
 
 /** The log entry that keeps what a command line handed a session. */
 export const START_HANDED = "session-start-handed";
@@ -143,6 +149,8 @@ export type Behind =
 			readonly cell?: string;
 			/** Which of their own programs asked, where a node proved one. */
 			readonly surface?: string;
+			/** Read from the session's log, which kept a node's word of its start. */
+			readonly kept?: true;
 	  };
 
 /** Why a reading names nobody behind a session. */
@@ -701,6 +709,11 @@ export async function personBehind(
 	}
 	const state = kept(session);
 	if (state.start === undefined) {
+		// What an earlier start kept of its node's word, before the node
+		// here is asked: carried, the session runs in a hold nobody asked.
+		// A strict session's log may hold a stranger's doing, so it reads none.
+		const logged = keepsNoStart(env) ? undefined : startBehindIn(reads.branch);
+		if (logged !== undefined) return { behind: logged };
 		if (socket === undefined) {
 			const why = hosted() ? "hosted" : "no-socket";
 			return { none: { node: "not-asked", why } };
@@ -724,17 +737,7 @@ export async function personBehind(
 		}
 		state.start = said.who;
 	}
-	const start = state.start;
-	const cell = "cell" in start ? start.cell : undefined;
-	const surface = "surface" in start ? start.surface : undefined;
-	return {
-		behind: {
-			by: "start",
-			from: start.from,
-			...(cell === undefined ? {} : { cell }),
-			...(surface === undefined ? {} : { surface }),
-		},
-	};
+	return { behind: behindBy(state.start) };
 }
 
 /** A session's log as a kept seed is read from it: its entries, and whose it is. */

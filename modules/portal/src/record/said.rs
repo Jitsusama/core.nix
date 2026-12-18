@@ -15,7 +15,7 @@
 //! before, which whoever asked for it says (`stalled`): the line
 //! then says that it couldn't be read, until a stretch comes.
 
-use super::talk::{Before, Entry, Said, Stretch};
+use super::talk::{Before, Entry, Said, Stretch, Writing};
 use super::{COMING, Kind, Line, MISSING, Page, UNREAD, held};
 
 impl Page {
@@ -28,25 +28,26 @@ impl Page {
     /// the page did. That the talk can't be read, or is again,
     /// changes no line: the page holds what was read, and what
     /// shows it says the rest. Nor does whether a node follows it.
+    /// What its session writes now is held as lines before its
+    /// entry comes, and that entry takes them (`ahead`).
     pub fn says(&mut self, said: Said) -> bool {
         match said {
             Said::Newest(stretch) => {
                 let was = std::mem::take(&mut self.lines);
+                self.ahead = 0;
                 self.begins(&stretch);
                 self.lines != was
             }
             Said::Earlier(stretch) => self.begins(&stretch),
-            Said::Gained(entries) => {
-                let held = self.lines.len();
-                self.lines.extend(entries.iter().flat_map(lines));
-                self.lines.len() > held
-            }
+            Said::Gained(entries) => self.gains(&entries),
+            Said::Writing(Writing::SoFar(text)) => self.writes(&text),
             // A page draws one line of a call, and asks for no
             // entry whole.
             Said::Lacked(_)
             | Said::Stopped(_)
             | Said::Resumed
             | Said::Followed(_)
+            | Said::Writing(Writing::Gone)
             | Said::Whole(_)
             | Said::Withheld { .. } => false,
         }
@@ -97,7 +98,7 @@ impl Page {
 }
 
 /// The lines of the page `entry` holds, each naming it.
-fn lines(entry: &Entry) -> impl Iterator<Item = Line> + '_ {
+pub(super) fn lines(entry: &Entry) -> impl Iterator<Item = Line> + '_ {
     held(entry).into_iter().map(|(kind, text)| Line {
         kind,
         at: entry.id.clone(),

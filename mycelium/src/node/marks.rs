@@ -21,8 +21,10 @@
 //! whole bound the oldest of all goes. Nothing else ends a typed
 //! line's mark, and no clock does; a steer's is dropped as it is
 //! answered, so a file copied back under its name is vouched no
-//! second time, and a start's as it is answered, so a second pi
-//! handed the same first words is vouched by no mark of the first.
+//! second time, or as the machine its session was carried to says
+//! it was told the steer this node sent on by that mark, and a
+//! start's as it is answered, so a second pi handed the same first
+//! words is vouched by no mark of the first.
 //!
 //! Beside the marks it keeps which sessions it saw the person write
 //! to and when, a time for each address (`marks/written.rs`), one
@@ -127,6 +129,13 @@ struct Mark {
     says: Says,
 }
 
+/// Whether `one` is the mark of the steer written to `address`'s
+/// inbox as the file `name`, its bytes of the sum `sha`.
+fn names_steer(one: &Mark, address: &str, name: &str, sha: &str) -> bool {
+    matches!(&one.name, Name::Steer { address: to, name: file, sha: sum }
+        if to.eq_ignore_ascii_case(address) && file == name && sum == sha)
+}
+
 /// The marks a node keeps, oldest first, and the sessions it saw
 /// the person write to.
 #[derive(Debug, Default)]
@@ -201,15 +210,29 @@ impl Marks {
         });
     }
 
+    /// The mark of the steer so named, which is kept on: what
+    /// [`Self::was_steered`] would answer, for the node's own sending
+    /// on of a steer it delivered, which spends the mark only once
+    /// the machine it sends to says the steer was told. None where
+    /// none is kept.
+    // Built for its cases alone, as the end of a claim that asks it is.
+    #[cfg(test)]
+    pub(super) fn holds_steer(&self, address: &str, name: &str, sha: &str) -> Option<SteerMark> {
+        let kept = self.kept();
+        let held = kept
+            .iter()
+            .find(|one| names_steer(one, address, name, sha))?;
+        match &held.says {
+            Says::Steer(mark) => Some(mark.clone()),
+            Says::Line(_) => None,
+        }
+    }
+
     /// The mark of the steer so named, which is kept no longer: it is
     /// answered once. None where none is kept.
     pub(super) fn was_steered(&self, address: &str, name: &str, sha: &str) -> Option<SteerMark> {
         let mut kept = self.kept();
-        let named = |one: &Mark| {
-            matches!(&one.name, Name::Steer { address: to, name: file, sha: sum }
-                if to.eq_ignore_ascii_case(address) && file == name && sum == sha)
-        };
-        let at = kept.iter().position(named)?;
+        let at = (kept.iter()).position(|one| names_steer(one, address, name, sha))?;
         match kept.remove(at)?.says {
             Says::Steer(mark) => Some(mark),
             Says::Line(_) => None,
