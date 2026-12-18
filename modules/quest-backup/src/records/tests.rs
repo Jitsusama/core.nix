@@ -236,6 +236,68 @@ fn test_takes_a_day_of_the_journey_past_the_limits_an_attachment_keeps() {
 }
 
 #[test]
+fn test_takes_a_days_later_parts_as_documents_and_no_name_numbered_nearly_so() {
+    let scene = Scene::new();
+    let first = "attachments/journey/2026-12-04-from-laptop.md";
+    let second = "attachments/journey/2026-12-04.2-from-laptop.md";
+    let tenth = "attachments/journey/2026-12-04.10-from-a-room.1.md";
+    // A part with a null byte in it: as an attachment it would be held
+    // back, and the day's history from that part on lost with it.
+    let binary = "attachments/journey/2026-12-04.137-from-laptop.md";
+    // The README cites nothing, so nothing here is taken as cited.
+    scene.home.quest(
+        QUEST,
+        files![
+            "README.md" => "# One\n",
+            first => "- **2026-12-04 09:00 -05:00**: the day's first file.\n",
+            second => "- **2026-12-04 18:12 -05:00**: see `attachments/run.md`.\n",
+            tenth => "- **2026-12-04 23:00 +00:00**: a room's tenth part.\n",
+            binary => b"- an entry\0\n",
+            "attachments/run.md" => "a run\n",
+            "attachments/journey/2026-12-04.1-from-laptop.md" => "no part: a 1\n",
+            "attachments/journey/2026-12-04.0-from-laptop.md" => "no part: a 0\n",
+            "attachments/journey/2026-12-04.02-from-laptop.md" => "no part: a zero first\n",
+            "attachments/journey/2026-12-04.2x-from-laptop.md" => "no part: more than digits\n",
+            "attachments/journey/2026-12-04.2.3-from-laptop.md" => "no part: two dots\n",
+            "attachments/journey/2026-12-04.-from-laptop.md" => "no part: no digit\n",
+            "attachments/journey/2026-12-04-2-from-laptop.md" => "no part: a dash\n",
+            "attachments/other/2026-12-04.2-from-laptop.md" => "another folder\n",
+        ],
+    );
+
+    let selection = select_records(&scene.home.sources).unwrap();
+
+    assert_eq!(
+        keys(&selection.documents),
+        [
+            format!("quests/{QUEST}/README.md"),
+            format!("quests/{QUEST}/{first}"),
+            format!("quests/{QUEST}/{tenth}"),
+            format!("quests/{QUEST}/{binary}"),
+            format!("quests/{QUEST}/{second}"),
+        ]
+    );
+    // What a part cites is cited, as what the day's first file cites is.
+    assert_eq!(
+        keys(&selection.audited),
+        [
+            "governance/rules.json".to_owned(),
+            format!("quests/{QUEST}/attachments/run.md"),
+        ]
+    );
+    assert!(selection.held.is_empty(), "{:?}", selection.held);
+    assert!(
+        is_document(second) && is_document(tenth),
+        "a part would be audited as an attachment"
+    );
+    assert!(
+        !is_document("attachments/journey/2026-12-04.1-from-laptop.md")
+            && !is_document("attachments/journey/2026-12-04.02-from-laptop.md"),
+        "a name the harness reads as no part would be taken as one"
+    );
+}
+
+#[test]
 fn test_takes_a_journey_only_by_the_name_its_folder_lists() {
     let scene = Scene::new();
     // On a disk that folds case these answer for the Journey's own names,
