@@ -18,11 +18,9 @@ describe("detectUnquotedCommitHeredoc", () => {
 			"Leave the Co-Authored-By trailer out: the commit hook adds it",
 		);
 		expect(refused).toContain("or commit with `work record`");
-		expect(
-			refused.endsWith(
-				"git commit -F- <<'EOF'\ntype(scope): subject\n\nWhy, not what.\nEOF",
-			),
-		).toBe(true);
+		const form =
+			"git commit -F- <<'EOF'\ntype(scope): subject\n\nWhy, not what.\nEOF";
+		expect(refused.slice(-form.length)).toBe(form);
 	});
 
 	it("allows a quoted heredoc delimiter", () => {
