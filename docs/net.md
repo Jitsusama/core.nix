@@ -497,7 +497,11 @@ by the head's writer; and the line is taken at the log's word, as the rest
 of the log is. The log alone is still the pass. The checks left
 are built on what merged, by the set mycelium's keeper lays at the newest
 main that moved the crate, which may hold several merges and is where what
-only an optimised or a static build shows is found.
+only an optimised or a static build shows is found. The crate's test
+programs that read a file by its path are not given up: they run before the
+merge in the checks of `mycelium/nix/checks.nix` that run tests once their
+lints end, and the check `no-check-left-unbuilt-runs-what-the-gate-leaves`
+fails where a list here leaves one of those unbuilt.
 
 A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
 by no run before a merge, whatever the change moves; the line's second name
@@ -895,8 +899,16 @@ yes stands on the head, or on a commit under it that main doesn't hold
 where none of the listed files the head moves differs between the two. A
 read covers what its reader saw: where main has moved one of those files
 since the commit read left it, the read stands no more, whether the head
-is behind that main or took it in and kept its own side, and the head that
-holds main's move is read. The
+is behind that main or took it in and kept its own side. The head is then
+read as git joins it with main, with no push: its reader ends the id with
+`, joined with` and the forty hex of the main read, and the head's own yes
+then covers main as far as that commit, so it stands until main moves,
+after it, a listed file the head moves. The main named is one origin's main
+holds, no older than where the head left main, and git joins the head with
+main as it is with no clash; a yes that names anything else, or one found
+on a commit under the head, is held as one that names no main. The refusal
+names the files main moved, the newest commit of main's that moved one and
+the command with the main to name. The
 newest commit that bears a status speaks, so a reader's no on a later
 commit isn't passed over, and every status of a commit is asked for, a
 page after another. The refusal names the files and the command and says

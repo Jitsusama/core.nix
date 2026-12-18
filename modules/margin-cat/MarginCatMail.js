@@ -44,10 +44,10 @@ const DRAWN = {
     scratches: ["puppyScratchingA", "puppyScratchingB"],
     lies: "puppyLying",
     fronts: "puppyCarryingFacing",
-    shoulders: ["puppyShoulderingA", "puppyShoulderingB"],
+    shoulders: ["puppyShoulderingA", "puppyShoulderingSquatting", "puppyShoulderingSettling"],
     bears: strides("puppyBearing"),
     rushes: ["puppyRushingA", "puppyRushingB", "puppyRushingC", "puppyRushingD"],
-    unslings: ["puppyUnslingingA", "puppyUnslingingB"],
+    unslings: ["puppyUnslingingB", "puppyUnslingingSquatting", "puppyUnslingingSettling"],
     abouts: "puppyPostingAbout",
     bearsAbout: "puppyBearingAbout",
     // The drawings between, so no change of its body is a jump (Joel,
@@ -164,8 +164,8 @@ const TUG = 10;
 const HELD = {
     lowers: [8, 8], lets: 8, stands: 8, crouches: 8, gathers: [10, 16], pushes: 4, shoves: 3,
     rests: 10, settles: 10, sits: 30, wags: [12, 8], glances: 24, slides: 2,
-    shoulders: [8, 8], turns: 5, veers: 4, squats: 7, halts: 8, looks: 72, scratches: [10, 8],
-    tugs: 8, sweeps: 8, eases: 8, sinks: [8, 8]
+    turns: 5, veers: 4, squats: 7, halts: 8, looks: 72, scratches: [10, 8],
+    tugs: 8, sweeps: 8, eases: 8, sinks: [8, 8], heaves: 4
 };
 
 // The ledge with nothing on it: the `side` of her it's on, 0 for neither;

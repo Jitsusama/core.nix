@@ -151,10 +151,13 @@ fn what_a_floored_slice_holds_is_kept_as_its_span() {
 // wait is kept from, in a second in which two tasks on the machine
 // reclaimed for themselves, the apps waited 250 µs for the disk and the
 // backup's memory grew 1,312 MiB: the stall is kept as the kernel's
-// span, named by the reclaims and the backup, with each figure. The
-// session's own wait in that second is no stall of the apps. The files
-// are written one after another, so a second the collector reads between
-// two of them sets a figure against the wrong second, and a slow one
+// span, named by the reclaims and the backup, with each figure. A
+// timer's run in the apps' slice waited 77 µs in that second and is
+// over a second and a half on, before the stall's three quiet seconds
+// are: it's named all the same. The session's own wait in that second
+// is no stall of the apps. The files are written one after another, so
+// a second the collector reads between two of them sets a figure
+// against the wrong second, and a slow one
 // runs two tries into one stall; neither is the span looked for, and the
 // same is then done again, four times at the most.
 #[test]
@@ -198,15 +201,18 @@ fn a_stall_of_the_apps_however_short_is_kept_named_by_what_stood_beside_it() {
     );
     until("the socket", || UnixStream::connect(&socket).ok());
 
-    let wanted = [
-        r#""name":"memory stalls in app.slice""#,
-        r#""service":"kernel""#,
-        r#""named":"direct reclaim behind background.slice/quest-backup.service""#,
-        r#""waited_us":5901"#,
-        r#""stalled":"app.slice/app-chrome.scope 5901 us""#,
-        r#""direct_reclaims":2"#,
-        r#""disk_wait_us":250"#,
-    ];
+    let wanted = |time: u64| {
+        let login = format!("app.slice/login-{time}.service 77 us");
+        [
+            r#""name":"memory stalls in app.slice""#.to_owned(),
+            r#""service":"kernel""#.to_owned(),
+            r#""named":"direct reclaim behind background.slice/quest-backup.service""#.to_owned(),
+            r#""waited_us":5901"#.to_owned(),
+            format!(r#""stalled":"app.slice/app-chrome.scope 5901 us, {login}""#),
+            r#""direct_reclaims":2"#.to_owned(),
+            r#""disk_wait_us":250"#.to_owned(),
+        ]
+    };
     let spans = || {
         let out = ask(&store, &["spans", "--around", "10m", "--format", "jsonl"]);
         String::from_utf8(out.stdout).unwrap_or_default()
@@ -218,15 +224,24 @@ fn a_stall_of_the_apps_however_short_is_kept_named_by_what_stood_beside_it() {
         );
         says(&backup, &format!("{}\n", (88 + 1312 * time) << 20));
         says(&chrome, &pressure(40 + 5901 * time));
+        let login = cgroup(&format!("app.slice/login-{time}.service"));
+        says(&format!("{login}/memory.pressure"), &pressure(77));
         says(&disk, &pressure(9000 + 250 * time));
         says(&session, &pressure(100 + 7000 * time));
         says(&apps, &pressure(3_586_827 + 5901 * time));
-        // Its three quiet seconds come after the stalled one.
+        // Its three quiet seconds come after the stalled one, which is
+        // read within a second of the apps' file: the timer's run is
+        // over between the two.
+        let over = Instant::now() + Duration::from_millis(1500);
         let deadline = Instant::now() + Duration::from_secs(8);
         while Instant::now() < deadline {
+            if Instant::now() >= over {
+                // Gone already on every look but the first.
+                let _ = std::fs::remove_dir_all(root.join(&login));
+            }
             let found = spans()
                 .lines()
-                .find(|line| wanted.iter().all(|figure| line.contains(figure)))
+                .find(|line| wanted(time).iter().all(|figure| line.contains(figure)))
                 .map(str::to_owned);
             if found.is_some() {
                 return found;
@@ -238,7 +253,8 @@ fn a_stall_of_the_apps_however_short_is_kept_named_by_what_stood_beside_it() {
 
     assert!(
         kept.is_some(),
-        "no stall kept with {wanted:?} within four times 8 s: {}",
+        "no stall kept with {:?} within four times 8 s: {}",
+        wanted(1),
         spans()
     );
     let kept = spans();

@@ -12,3 +12,4 @@ pub(in crate::link) mod names;
 pub(in crate::link) mod past_few;
 pub(in crate::link) mod refusals;
 pub(in crate::link) mod unkept;
+pub(in crate::link) mod vouched;

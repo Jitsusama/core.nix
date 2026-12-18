@@ -117,6 +117,8 @@ export interface Sprouting {
 	 * never left, the answer says so (sprout-left-out.ts).
 	 */
 	readonly madeAs?: string;
+	/** The kind of work handed over, which its machine reads a model from (sprout-kind.ts). */
+	readonly kind?: string;
 }
 
 /**
@@ -153,21 +155,22 @@ type Unstarted = Extract<StartAnswer, { readonly ok: false }>;
 export type SproutAnswer =
 	| (Extract<StartAnswer, { readonly ok: true }> & LeftOut)
 	| ({ readonly ok: true; readonly sprouted: Lane } & LeftOut)
-	| (Unstarted & {
-			/**
-			 * The name it was asked under, where mycelium took one and ran:
-			 * whatever it came to, its ask may have reached the node, and
-			 * only an ask under this name is sure to begin no second lane.
-			 */
-			readonly under?: string;
-			/**
-			 * This machine's mycelium refused the name itself, before it
-			 * asked any node, as one whose node's own socket takes none
-			 * does: nothing began, and the same start asked under no name
-			 * begins no second.
-			 */
-			readonly unnamed?: true;
-	  });
+	| (Unstarted &
+			LeftOut & {
+				/**
+				 * The name it was asked under, where mycelium took one and ran:
+				 * whatever it came to, its ask may have reached the node, and
+				 * only an ask under this name is sure to begin no second lane.
+				 */
+				readonly under?: string;
+				/**
+				 * This machine's mycelium refused the name itself, before it
+				 * asked any node, as one whose node's own socket takes none
+				 * does: nothing began, and the same start asked under no name
+				 * begins no second.
+				 */
+				readonly unnamed?: true;
+			});
 
 /**
  * Whether `text` has the shape of a name: a start's, a hold's or a
@@ -391,6 +394,7 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		...asker,
 		...named("--once", nameOf(sprouting)),
 		...named(MADE_AS_FLAG, sprouting.madeAs),
+		...named("--kind", sprouting.kind),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
 		...(sprouting.behind && asker.length === 0 ? ["--behind"] : []),
 		...(models?.length && asker.length === 0
@@ -437,11 +441,10 @@ export async function sprout(
 	const answer = answered(ran, sprouting, patience);
 	if (answer.ok) return { ...answer, ...left };
 	if (tookNoName(ran, sprouting)) return { ...answer, unnamed: true };
-	// It ran, so its ask may be with the node whatever it came to: the
-	// name goes back with every ending, since a fresh one on the next
-	// ask would begin a second lane beside one this ask did begin.
+	// It ran, so its ask may be with the node whatever it came to: its name
+	// goes back, since a fresh one would begin a lane beside one it began.
 	const name = nameOf(sprouting);
-	return name ? { ...answer, under: name } : answer;
+	return { ...answer, ...left, ...(name ? { under: name } : {}) };
 }
 
 /** The flag mycelium takes a sprout's fence under. */

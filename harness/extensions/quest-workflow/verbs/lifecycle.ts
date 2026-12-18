@@ -13,7 +13,6 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import {
-	aKind,
 	KIND_WORDS,
 	PRIORITY_WORDS,
 	saidId,
@@ -36,7 +35,6 @@ import { appendJourneyByPath } from "../../../lib/internal/quest/documents/appen
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { sweepJourney } from "../../../lib/internal/quest/documents/journey-sweep.ts";
 import { nextRank } from "../../../lib/internal/quest/fields/ranking.ts";
-import { recordStructuralOp } from "../../../lib/internal/quest/fields/structural-journal.ts";
 import { atomicWriteFile } from "../../../lib/internal/quest/io.ts";
 import { formatRelativeAge } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
@@ -53,7 +51,6 @@ import { parseRef, urlForRef } from "../../../lib/refs/index.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import {
-	appendJourneyEntry,
 	attachCurrentSession,
 	autoFocusPlan,
 	autoFocusSaid,
@@ -66,7 +63,6 @@ import {
 	prunePhantomSessionsOnLoaded,
 	reconcileSessionMembership,
 	releaseSessionOnShutdown,
-	setLoadedKind,
 	setUnfocusedOnPurpose,
 	unfocusDocument,
 	unloadQuest,
@@ -145,46 +141,6 @@ export function questIdFromCwd(
 	return questIdForCwd(index, cwd);
 }
 
-/** Mint a new quest, optionally seeded from a URL. */
-/**
- * Change the loaded quest's kind (quest, subquest or sidequest), so a
- * misclassification made at create time is fixable in place instead
- * of forcing a delete-and-recreate.
- */
-export function reclassify(
-	state: QuestState,
-	params: QuestToolParams,
-): QuestResult {
-	if (!state.questId) return refuse("Extend a hypha first.");
-	const kind = params.kind as QuestKind | undefined;
-	if (!kind || !QUEST_KINDS_SET.has(kind)) {
-		return refuse(
-			`Pass the new kind: ${KIND_WORDS} (got "${params.kind ?? ""}").`,
-		);
-	}
-	const tag = saidId(state.questId);
-	const from = state.questKind;
-	const result = setLoadedKind(state, kind);
-	if (!result.ok) return refuse(result.guidance);
-	if (!result.changed) {
-		return ok(`${tag} is already ${aKind(kind)}.`, { from, to: kind });
-	}
-	state.questKind = kind;
-	// Journal the kind change so undo can reverse a misclassification
-	// the same way it reverses a status or priority change.
-	if (state.questId && from) {
-		recordStructuralOp(state.questsRoot, "reclassify", [
-			{ id: state.questId, field: "kind", old: from, new: kind },
-		]);
-	}
-	const was = from ? saidKind(from) : "?";
-	appendJourneyEntry(state, `Reclassified from ${was} to ${saidKind(kind)}.`);
-	return ok(`${tag} is now ${aKind(kind)} (was ${was}).`, {
-		from,
-		to: kind,
-	});
-}
-
 /**
  * The URL a create was given, or nothing. A caller filling every field
  * from a template passes the word "null" for no URL, and refusing that
@@ -197,6 +153,7 @@ function givenUrl(url: string | undefined): string | undefined {
 	return trimmed;
 }
 
+/** Mint a new quest, optionally seeded from a URL. */
 export async function create(
 	state: QuestState,
 	pi: ExtensionAPI,

@@ -51,7 +51,7 @@ use update_to_main::config::Config;
 use update_to_main::follow::{self, Answer, Follower, Look};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
-use update_to_main::{ask, busy, paused, serve, session};
+use update_to_main::{ask, busy, paused, serve, session, tell::Given};
 
 /// Where the daemon listens unless the config says otherwise, so an asker
 /// needn't be told.
@@ -348,11 +348,11 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
     if runs_file.is_none() {
         eprintln!(
             "update-to-main: no home to keep what the machine runs in, so a follower started \
-             again asks a loaded machine each minute until an ask ends"
+             again asks a loaded machine each minute until an ask ends, and tells a pause again"
         );
     }
     let mut kept = runs_file.as_deref().and_then(follow::kept_runs);
-    let mut follower = Follower::knowing(kept.clone());
+    let mut follower = Follower::knowing(kept.clone()).keeping_told(runs_file.as_deref());
     let mut unreadable = None;
     let mut unread = None;
     let mut unanswered = None;
@@ -718,14 +718,14 @@ fn tell_any(config: &Config, follower: &mut Follower) {
 }
 
 /// Tells the person why the machine can't update, with the command the
-/// module gives, and says in the log when that couldn't be done. False
-/// when the command failed, so it's tried again (`tell::Telling`); with
-/// no command, the log is all there is, so it counts as told.
-fn told(config: &Config, why: &str) -> bool {
+/// module gives, and says in the log when that couldn't be done. Not
+/// given when the command failed, so it's tried again (`tell::Telling`);
+/// with no command, the log is all there is, and it says so.
+fn told(config: &Config, why: &str) -> Given {
     let Some([program, args @ ..]) = config.follower_tells.as_deref() else {
         // Kept in the log, since there's nobody to tell it to.
         println!("{}", update_to_main::stamped(&format!("untold: {why}")));
-        return true;
+        return Given::ToLog;
     };
     match Command::new(program)
         .args(args)
@@ -735,17 +735,17 @@ fn told(config: &Config, why: &str) -> bool {
     {
         Ok(status) if status.success() => {
             println!("told: {why}");
-            true
+            Given::ByCommand
         }
         Ok(status) => {
             eprintln!(
                 "update-to-main: telling that it can't update ended {status}, so untold: {why}"
             );
-            false
+            Given::Not
         }
         Err(e) => {
             eprintln!("update-to-main: telling that it can't update: {e}, so untold: {why}");
-            false
+            Given::Not
         }
     }
 }

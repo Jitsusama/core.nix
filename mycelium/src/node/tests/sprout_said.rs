@@ -14,7 +14,7 @@ pub(super) mod surface;
 
 /// Keeps what `skiff` logs from here on in memory, and answers what
 /// reads it whole.
-fn logged_by(skiff: &mut Shared<Memory>) -> impl Fn() -> String + use<> {
+pub(super) fn logged_by(skiff: &mut Shared<Memory>) -> impl Fn() -> String + use<> {
     let kept = Arc::new(Mutex::new(Vec::<u8>::new()));
     let log: Arc<Mutex<Vec<u8>>> = Arc::clone(&kept);
     skiff.log = log;

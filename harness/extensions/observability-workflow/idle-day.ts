@@ -114,7 +114,11 @@ export function countLog(path: string): string {
  * reads them, each written or left out by `idle-cells.ts --sums`;
  * tests/scripts/idle-cells-day.test.ts holds the two equal.
  */
-export const CLOSE_OFFERS: readonly string[] = ["waits-on-one", "asks-reached"];
+export const CLOSE_OFFERS: readonly string[] = [
+	"waits-on-one",
+	"asks-reached",
+	"asks-of-cells",
+];
 
 /** The sign beside the sums at `path` of the sections their count offered. */
 export function offeredSign(path: string): string {

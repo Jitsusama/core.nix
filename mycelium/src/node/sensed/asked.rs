@@ -145,10 +145,15 @@ fn changed(was: Option<&Fields>, fields: &Fields) -> BTreeSet<String> {
 }
 
 /// What a place is told of `unit`, which `kept` holds, where `sense`
-/// takes `changed`; none where it doesn't, or no field it is shown
-/// changed. `whole` tells how it stands, as a cell's sense is told
-/// first, with nothing changed.
-fn told(sense: &Sense, unit: &Unit, kept: &Kept, changed: &BTreeSet<String>) -> Option<Value> {
+/// takes `changed`, from what `was` held; none where it doesn't, or
+/// no field it is shown changed. `whole` tells how it stands, as a
+/// cell's sense is told first, with nothing changed.
+fn told(
+    sense: &Sense,
+    unit: &Unit,
+    kept: &Kept,
+    (changed, was): (&BTreeSet<String>, Option<&Fields>),
+) -> Option<Value> {
     let whole = changed.is_empty();
     let fields = told_of(unit, &kept.fields, sense);
     let changed: BTreeSet<String> = if whole {
@@ -159,6 +164,7 @@ fn told(sense: &Sense, unit: &Unit, kept: &Kept, changed: &BTreeSet<String>) -> 
     };
     let event = Event {
         unit: Some(unit.clone()),
+        before: sense::before(was.filter(|_| !whole), &changed),
         changed,
         fields: kept.fields.clone(),
     };
@@ -256,7 +262,7 @@ impl Tray {
             said.extend(
                 senses
                     .iter()
-                    .filter_map(|sense| told(sense, unit, kept, &changed)),
+                    .filter_map(|sense| told(sense, unit, kept, (&changed, was.as_ref()))),
             );
         }
         let line = (whole || !said.is_empty()).then(|| json!({"seq": held.seq, "told": said}));

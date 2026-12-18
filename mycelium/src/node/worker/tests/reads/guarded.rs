@@ -48,3 +48,25 @@ async fn a_strict_hold_is_refused_the_networks_as_it_is_the_realm() {
         "refused as any read of the realm is: {why}"
     );
 }
+
+// The holds a cell started on other machines are a node's word to
+// the end of a link, asked at the node's own socket. A session on a
+// worker machine has the worker socket alone, which knows no such
+// ask: it is refused there as any word that socket doesn't know is,
+// and nothing of the node's book is said.
+#[tokio::test]
+async fn a_fenced_hold_on_a_machine_is_refused_the_holds_a_cell_started_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let mut reader = client_of(&machine);
+    let refused =
+        tokio::task::spawn_blocking(move || reader.ask(&json!({"StartedOn": ["4UHC5Q"]})))
+            .await
+            .expect("the reader's run");
+    assert!(
+        refused["Err"]
+            .as_str()
+            .is_some_and(|why| why.starts_with("not an ask of the worker socket")),
+        "wanted the ask refused as none the worker socket knows: {refused}"
+    );
+}

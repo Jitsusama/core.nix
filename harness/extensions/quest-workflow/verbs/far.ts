@@ -543,12 +543,23 @@ export const showFar = ofLongId(async (far) => {
 		? { quest: id, name: "README.md" }
 		: seen(state).get(id);
 	if (named === undefined) {
-		return isId(id) && subdirForDocumentId(id)
-			? saidAfter(
+		const folder = isId(id) ? subdirForDocumentId(id) : undefined;
+		if (!folder) return here;
+		// A document's id alone names its hypha to a node that reads
+		// one. The record answered is another machine's writing, so it
+		// is taken only where it is a hypha's and names the document.
+		const name = `${folder}/${id}.md`;
+		const heard = await far.ask(id, undefined, far.signal);
+		const names =
+			"record" in heard &&
+			isQuestId(heard.record.id) &&
+			heard.record.documents.some((document) => document.name === name);
+		return names
+			? shown(far, id, { quest: heard.record.id, name })
+			: saidAfter(
 					here,
 					`If it is a document of a hypha kept on another machine, give its hypha before it, as \`show\` with id <the hypha's tag>/${id}, or show that hypha by its id first: its record names its documents, and this then finds it.`,
-				)
-			: here;
+				);
 	}
 	return shown(far, id, named);
 }, "beneath");

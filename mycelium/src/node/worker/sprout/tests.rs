@@ -584,6 +584,8 @@ mod cut_here;
 mod emptied;
 mod ended;
 mod ends_with;
+mod extended;
+mod gift_kept;
 mod gives;
 #[cfg(target_os = "linux")]
 mod hosted;
@@ -617,6 +619,7 @@ mod sprouted_own;
 mod start_behind;
 #[cfg(target_os = "linux")]
 mod started_again;
+mod started_elsewhere;
 mod told_own;
 mod tolerated;
 mod typed;

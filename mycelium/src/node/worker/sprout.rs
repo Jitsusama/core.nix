@@ -84,10 +84,11 @@ use within::{asks_none, folder_within};
 /// this one's holds, and answered once a session of it is present there, or
 /// refused naming it, ended by nothing ([`beside::present`]). One that names
 /// the machine that made this one is asked of it so too, strict and with no
-/// repository ([`maker`]). One of its asker's quest on a worker machine
-/// beside this one gives that machine the quest first, on this machine's
-/// word ([`gives`]). With the lane it says the fence it declared for the
-/// lane's start.
+/// repository ([`maker`]). One that names a hypha a session this node
+/// holds extends, its asker's own among them, starts nothing
+/// ([`Shared::lane_extended`]). One that asks it has the machine its lane
+/// lands on given the hypha it names first, or starts nothing ([`gives`]).
+/// With the lane it says the fence it declared for the lane's start.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -96,6 +97,7 @@ pub(super) async fn sprout<S: Store>(
     let taken_up = tokio::time::Instant::now();
     // Held to what a sprout may say before its asker's hold is read.
     let (words, names) = early::judged(asked, (&shared.realm, &shared.machine))?;
+    shared.lane_extended(names.1, asked.once.as_deref())?;
     let words = words.as_str();
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
@@ -159,7 +161,7 @@ pub(super) async fn sprout<S: Store>(
         unfenced: None,
         sprouted_from: Some(hold.clone()),
     }));
-    let gift = gives::gift(shared, &session, names.1, &mut start).await;
+    let gift = gives::gift(shared, &session, (asked, names.1), &mut start).await?;
     let began = match node.started(start, 0).await {
         Ok(Response::Started(started)) => {
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));

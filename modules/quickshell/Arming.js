@@ -83,7 +83,10 @@ function stood(armed, keysTaken) {
 }
 
 // What Return does on the selected row, from what `how` says of it: an
-// answer being given is given, a Return doubling a landing does nothing
+// answer being given is given, but where a talk picked under its field
+// offers an act of its own (`picked`) that act is done ("picked"), as the
+// foot says its Return there, and no words are given by it; a Return
+// doubling a landing does nothing
 // more, a gone row is only run, and a held row is held before anything else, as every other
 // way in asks it first; then one that arms arms ("arming", for the
 // caller to press), one that steps in is entered, one that ends
@@ -91,7 +94,7 @@ function stood(armed, keysTaken) {
 // other runs.
 function returnAct(how) {
     if (how.asking) {
-        return "gave";
+        return how.picked === true ? "picked" : "gave";
     }
     if (how.landed) {
         return "";

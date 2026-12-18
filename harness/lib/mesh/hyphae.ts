@@ -29,7 +29,7 @@
  */
 
 import { isTag, tagOf } from "../core/quest/said.ts";
-import { isHyphaId } from "../internal/quest/creation/id.ts";
+import { isHyphaId, isId } from "../internal/quest/creation/id.ts";
 import { isRecord } from "../internal/record.ts";
 import { hearAt } from "./node.ts";
 import { cutWhole, isName, oneLine } from "./one-line.ts";
@@ -139,21 +139,32 @@ function documentsIn(value: unknown): {
 
 /**
  * Whether `id` is the id of the quest asked for as `quest`: `quest`
- * itself, or for a tag a quest's long id ending in it.
+ * itself, for a tag a quest's long id ending in it, or for a
+ * document's id a quest's long id whose record `names` that document.
  */
-function answers(id: unknown, quest: string): id is string {
+function answers(id: unknown, quest: string, names: boolean): id is string {
 	if (typeof id !== "string") return false;
 	if (id === quest) return !isTag(quest);
-	return isTag(quest) && isQuestId(id) && tagOf(id) === quest;
+	if (!isQuestId(id)) return false;
+	return isTag(quest) ? tagOf(id) === quest : names;
+}
+
+/** Whether `documents` name one whose id is `asked`, a document's id. */
+function listed(documents: readonly HyphaDocument[], asked: string): boolean {
+	return (
+		isId(asked) &&
+		!isQuestId(asked) &&
+		documents.some(({ name }) => name.endsWith(`/${asked}.md`))
+	);
 }
 
 function recordIn(value: unknown, quest: string): HyphaRecord | undefined {
 	if (!isRecord(value)) return undefined;
 	const { id, title, status, priority, parent, more } = value;
-	if (!answers(id, quest)) return undefined;
+	const { documents, given } = documentsIn(value.documents);
+	if (!answers(id, quest, listed(documents, quest))) return undefined;
 	const said =
 		typeof title === "string" ? cutWhole(oneLine(title), TITLE_CHARS) : "";
-	const { documents, given } = documentsIn(value.documents);
 	const unnamed =
 		typeof more === "number" && Number.isSafeInteger(more) && more > 0
 			? more

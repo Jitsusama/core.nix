@@ -149,7 +149,12 @@ function borne(now, hers, bore) {
 // gone, and it goes to her along her top as ever. A puppy `afoot`
 // (afoot()) is no row laid by her, and its top gone it falls even so.
 // Landed on the floor, which is nobody's tile, it's held to there as
-// she's unsaid yet.
+// she's unsaid yet. And where her seat is said elsewhere and she sits
+// where she sat yet, it's her own window niri has moved from under them
+// both and she not yet off with it: the row `holds` as she does, that
+// ground moved and not gone (a real niri at a sixteenth of its pace,
+// 2026-12-18: her window taken back into its stack, the tiles were
+// heard before she rode, and pile, bag and puppy fell and shook).
 function reads(kept, now, column) {
     const asks = Boolean(kept.on) && !kept.on.floors && !among([column], kept.on);
     const unsat = !kept.seated && stays(now);
@@ -158,8 +163,11 @@ function reads(kept, now, column) {
             waits: asks };
     }
     const on = under(now.tiles, kept.on, kept.spans, kept.across);
-    const drops = on === null && (kept.afoot || !kept.level);
-    return { asks, on: on ?? kept.on, holds: on !== null && unsat, falls: drops, waits: false };
+    const bides = on === null && kept.seated && Boolean(now.sitting && now.home && now.place)
+        && stays(now) && !Letters.there(now.place, now.home);
+    const drops = on === null && !bides && (kept.afoot || !kept.level);
+    return { asks, on: on ?? kept.on, holds: (on !== null && unsat) || bides, falls: drops,
+        waits: false };
 }
 
 // What she does `now` as the ledge takes it, a row up and drawn at

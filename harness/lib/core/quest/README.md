@@ -16,8 +16,8 @@ them takes the new.
 
 ## Folders
 
-- `verbs/`: the hypha tool's alias, reorder and structural verbs,
-  with the params and results they share.
+- `verbs/`: the hypha tool's alias, reclassify, reorder and
+  structural verbs, with the params and results they share.
   `extensions/quest-workflow/verbs` re-exports them beside the
   verbs only pi runs: create, load, show, the queries and the
   session story.

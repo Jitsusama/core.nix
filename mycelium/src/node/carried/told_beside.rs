@@ -22,7 +22,7 @@
 //! session went to tells of the carry by the line the one that left
 //! swore to, and this node gives by that (`sworn_beside.rs`).
 //!
-//! A worker tells so too of a quest a sprout of its gave the worker
+//! A worker tells so too of a hypha a sprout of its gave the worker
 //! beside it on its own word, for a lane it began there
 //! (`gave_beside.rs`): a line as a carry's, named by the sprout's
 //! id under `sprout` where a carry's names its session. It is given

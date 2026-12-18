@@ -12,6 +12,7 @@ use crate::receipts;
 
 mod begun;
 mod parted;
+mod record;
 
 /// Two answers as the launcher names their talks.
 const FIRST: &str = "answer-1797336000001-1";

@@ -1,13 +1,15 @@
 /**
  * Whether the person wrote in a session on a hypha, as it closes.
  *
- * A hypha a cell asked for is held as the person's where a line of
- * their own stands in a log of its sessions, and one whose record
- * names nobody is held only by such a line (../verbs/seal-asked.ts).
- * This is that reading, for the session that closes the hypha: its
- * own log first, which pi holds, and then the logs of the sessions
- * the hypha's record lists
- * (lib/internal/quest/sessions/wrote-in-another.ts). A line that
+ * A hypha whose record names nobody is held as the person's only by
+ * a line of their own in a log of its sessions
+ * (../verbs/seal-asked.ts). This is that reading, for the session
+ * that closes the hypha: its own log first, which pi holds, and then
+ * the logs of the sessions the hypha's record lists
+ * (lib/internal/quest/sessions/wrote-in-another.ts). A hypha a cell
+ * asked for is held by less: by the newest line they typed in the
+ * closing session only where it has no finished reply, and by a line
+ * in another session's log as before. A line that
  * only answered what its session asked them is no such line
  * (lib/internal/quest/sessions/only-answered.ts): each one left out
  * is written in the hypha's Journey as it closes, by its session and
@@ -27,11 +29,17 @@ import {
 	type WroteInAnother,
 	wroteInAnother,
 } from "../../../lib/internal/quest/sessions/wrote-in-another.ts";
+import { newestLineUnanswered } from "../../../lib/internal/session/line-unanswered.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { appendJourneyEntry, logOf } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
 import { currentSessionId } from "../verbs/shared.ts";
-import { type HeldAsTheirs, heldByLine, stampOf } from "./held-as-theirs.ts";
+import {
+	HELD_AS_THEIRS,
+	type HeldAsTheirs,
+	heldByLine,
+	stampOf,
+} from "./held-as-theirs.ts";
 
 /** A line left out as an answer, and the session whose log holds it. */
 type LeftOutIn = LeftOut & { readonly session: string };
@@ -61,17 +69,21 @@ const SAID_AS = {
  * is none of the hypha's own, as one that closes it by id is
  * (./held-by-id.ts): its log is then no log of the hypha's
  * and is read only where the hypha's record lists it, with the rest.
+ * With `others` set only the other sessions' logs are read, as for
+ * a hypha a cell asked for, whose closing session's own log is read
+ * another way ({@link heldByUnanswered}).
  */
 function wroteOnHypha(
 	state: QuestState,
 	quest: string,
 	session: ExtensionContext,
 	onIt: boolean,
+	others = false,
 ): WroteInAnother | undefined {
 	const here = currentSessionId(session, undefined);
 	const left: LeftOutIn[] = [];
 	LEFT_OUT.set(quest, left);
-	const own = onIt ? readForClose(logOf(session)) : undefined;
+	const own = onIt && !others ? readForClose(logOf(session)) : undefined;
 	left.push(
 		...(own?.leftOut ?? []).map((line) => ({
 			...line,
@@ -83,15 +95,15 @@ function wroteOnHypha(
 	const listed =
 		discoverQuests(state.questsRoot).index.quests.get(quest)?.doc.frontMatter
 			.sessions ?? [];
-	const others = wroteInAnother(
+	const rest = wroteInAnother(
 		state.questDir,
 		listed,
 		onIt ? here : undefined,
 		(id, lines) =>
 			left.push(...lines.map((line) => ({ ...line, session: id }))),
 	);
-	if (mine === undefined || others === "wrote") return others;
-	return typeof others === "object" ? newerAsk(mine, others) : mine;
+	if (mine === undefined || rest === "wrote") return rest;
+	return typeof rest === "object" ? newerAsk(mine, rest) : mine;
 }
 
 /**
@@ -105,6 +117,28 @@ export function heldByWriting(
 	onIt: boolean,
 ): HeldAsTheirs | undefined {
 	return heldByLine(wroteOnHypha(state, quest, session, onIt));
+}
+
+/**
+ * Why the hypha `quest`, which a cell asked for, is held as the
+ * person's all the same, as `session` closes it: the newest line
+ * they typed in that session has no finished reply, where `onIt`
+ * says the session is the hypha's own. A line of theirs there that
+ * has one holds nothing: it is delivered, and the work is its
+ * asker's. The other sessions on the hypha are read as
+ * {@link heldByWriting} reads them, since their logs are read
+ * without how each reply ended, and what can't be told is held.
+ */
+export function heldByUnanswered(
+	state: QuestState,
+	quest: string,
+	session: ExtensionContext,
+	onIt: boolean,
+): HeldAsTheirs | undefined {
+	if (onIt && newestLineUnanswered(logOf(session))) {
+		return HELD_AS_THEIRS.unanswered;
+	}
+	return heldByLine(wroteOnHypha(state, quest, session, onIt, true));
 }
 
 /**

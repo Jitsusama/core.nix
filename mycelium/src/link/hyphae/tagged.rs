@@ -25,6 +25,13 @@
 //! An end from before this refuses a tag as an id shaped as none's,
 //! which it is to that end, and its node holds no hypha by one: so a
 //! tag is refused there and never answered with another hypha.
+//!
+//! The id of a document is a word of the same kind ([`is_document`]):
+//! it is all a session handed a plan may know, and it says neither
+//! the plan's hypha nor that hypha's day. It names the hypha whose
+//! record names a document by it, so it is judged, asked and
+//! refused as a tag is, by the id that record says, and an end or a
+//! node from before it refuses it as an id shaped as none's.
 
 use std::io;
 use std::path::Path;
@@ -51,6 +58,34 @@ pub fn is_tag(word: &str) -> bool {
         && (word.bytes()).all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())
 }
 
+/// Whether `word` is shaped as the id of a hypha's document: a
+/// kind, a date and six letters or digits, as a plan's is.
+#[must_use]
+pub fn is_document(word: &str) -> bool {
+    crate::share::tree::is_document(&format!("{word}.md"))
+}
+
+/// Whether `word` is one a hypha is asked for by short of its whole
+/// id: its tag, or the id of a document its record names.
+#[must_use]
+pub fn is_tag_or_document(word: &str) -> bool {
+    is_tag(word) || is_document(word)
+}
+
+/// Whether `record`, a hypha's record, names a document whose id is
+/// `document`: a file so named, in whichever folder its kind keeps.
+fn lists(record: &serde_json::Value, document: &str) -> bool {
+    let named = |listed: &serde_json::Value| {
+        let name = listed.get("name").and_then(|name| name.as_str());
+        name.and_then(|name| name.rsplit_once('/'))
+            .is_some_and(|(_, file)| file.strip_suffix(".md") == Some(document))
+    };
+    (record
+        .get("documents")
+        .and_then(|documents| documents.as_array()))
+    .is_some_and(|documents| documents.iter().any(named))
+}
+
 /// The tag `id` ends in, where it is a hypha's whole id.
 #[must_use]
 pub fn tag_in(id: &str) -> Option<&str> {
@@ -68,15 +103,16 @@ pub fn names(asked: &str, id: &str) -> bool {
 
 /// The id `record`, a hypha's record as a machine answered it, says
 /// is its own, where that is the hypha `asked` names ([`names`]):
-/// the whole id of a hypha asked for by its tag. None where the
-/// record is another hypha's, or says no id.
+/// the whole id of a hypha asked for by its tag, or by the id of a
+/// document the record names. None where the record is another
+/// hypha's, or says no id.
 #[must_use]
 pub fn id_answered<'record>(
     asked: &str,
     record: &'record serde_json::Value,
 ) -> Option<&'record str> {
     let id = record.get("id").and_then(|id| id.as_str());
-    id.filter(|id| names(asked, id))
+    id.filter(|id| names(asked, id) || (is_document(asked) && lists(record, asked)))
 }
 
 /// The tag `asked` names a hypha by: the one a whole id ends in, and
@@ -91,10 +127,10 @@ pub fn tag_of(asked: &str) -> &str {
 /// What the node at `node` answers the other end of `between` for
 /// the hypha `quest` names and its `document`, asked for `asked_by`,
 /// where that end reaches the hypha by `reach`; or why it reaches
-/// none. A hypha named by its tag is judged by the id the node's
-/// index holds it under ([`id_of`]), and the node is asked by that
-/// id; a view's word is `viewed`, and goes to the node unjudged
-/// under the word it was asked by.
+/// none. A hypha named by its tag, or by a document's id, is judged
+/// by the id the node's index holds it under ([`id_of`]), and the
+/// node is asked by that id; a view's word is `viewed`, and goes to
+/// the node unjudged under the word it was asked by.
 ///
 /// # Errors
 ///
@@ -105,7 +141,7 @@ pub(super) fn read(
     (quest, document, asked_by): (String, Option<String>, Option<AskedBy>),
     viewed: bool,
 ) -> io::Result<Result<Reply, Unreached>> {
-    let (quest, kept) = if viewed || !is_tag(&quest) {
+    let (quest, kept) = if viewed || !is_tag_or_document(&quest) {
         (quest, None)
     } else {
         id_of(node, quest, asked_by.clone())?
@@ -127,9 +163,10 @@ pub(super) fn read(
     Client::connect_within(node, NODE_WITHIN)?.ask(&ask).map(Ok)
 }
 
-/// The whole id of the hypha `tag` names in the index of the node at
-/// `node`, asked as a record alone for `asked_by`; or `tag` as it
-/// was, where the node answers no one hypha whose id ends in it,
+/// The whole id of the hypha `tag`, a tag or a document's id, names
+/// in the index of the node at `node`, asked as a record alone for
+/// `asked_by`; or `tag` as it was, where the node answers no one
+/// hypha whose id ends in it or whose record names it,
 /// with the node's refusal where that says more than one does
 /// ([`SAME_TAG`]) or says to ask again. A node from before a tag
 /// holds none by one and refuses it.

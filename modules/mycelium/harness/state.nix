@@ -54,7 +54,7 @@ in
       `${word}`, and a node that knows the word judges by it whether
       a folder another machine's agent asks to run in is some
       session's work tree. Told a folder, the node reads the work
-      trees, their records and pi's records of its sessions' quests
+      trees, their records and pi's records of its sessions' hyphae
       there and none of the three under its own state home, so a
       folder may be told only on a machine whose node's own account
       holds no work tree of a session. Records under a folder told

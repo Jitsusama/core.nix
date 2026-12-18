@@ -213,6 +213,13 @@ function backLine(name, item, told) {
         return `${name} ${waits}, raised anew since the person's ${wordSaid(back.how)} was`
             + ` given on it (${told.which}), ${bell}`;
     }
+    // Its session turned his done back: how often, and never that
+    // session's why, which is its own words.
+    if ((back.turned ?? null) !== null) {
+        const often = back.turned.times > 1 ? `, ${back.turned.times} times` : "";
+        return `${name} ${waits}, the person's done turned back by its session${often}`
+            + ` (${told.which}), ${bell}`;
+    }
     const asks = back.changed.length === 0 ? "what it asked then can't be read"
         : back.changed.map(one => ASKED[one] ?? one).join(", ");
     return `${name} ${waits}, asking otherwise than the person's ${wordSaid(back.how)} was`
@@ -352,6 +359,13 @@ function tended(memory, heard, now) {
     }
     const same = !first && alike(next.back, was.back) && alike(next.same, was.same);
     return { memory: same ? memory : next, lines };
+}
+
+// What the journal is told as the bell owed a return raised anew is let
+// go: its session's own ask to him was the one notice of that raising.
+function unrungLine(name) {
+    return `${name}, back (a), rings nothing after all: that session's ask, which the`
+        + " person has had, was that raising's one notice";
 }
 
 // Whether a bell is owed the to-do `id` for the return `item` is.

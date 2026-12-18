@@ -221,10 +221,9 @@ pub(super) struct Tray {
     /// When the log last said, by the cell, that a read of it was
     /// kept from records of its own ([`Self::answered`]).
     said_held: Mutex<BTreeMap<String, i64>>,
-    /// The turn to say each cell and machine the node lists, with when
-    /// a saying for a place that began to sense last ended, in
-    /// milliseconds since the epoch.
-    kept_said: tokio::sync::Mutex<Option<i64>>,
+    /// The turn to say each cell and machine the node lists, with what
+    /// whoever holds it reads and keeps ([`kept_said::Turn`]).
+    kept_said: tokio::sync::Mutex<kept_said::Turn>,
     /// The machines whose moves named them since those were last
     /// said.
     named: Mutex<kept_said::Named>,
@@ -687,6 +686,7 @@ mod found;
 mod here;
 mod kept_said;
 mod lanes;
+mod machine_said;
 mod machines;
 mod moved;
 mod moves;
@@ -697,6 +697,7 @@ mod resting;
 mod retaken;
 mod rolled;
 mod source;
+mod staying;
 #[cfg(test)]
 mod tests;
 mod tied;
