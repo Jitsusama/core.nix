@@ -212,7 +212,7 @@ mod bulk_landing;
 mod helped;
 #[path = "main/opened_for.rs"]
 mod opened_for;
-use opened_for::{by_a_hand, for_a_hands_key, unsaid};
+use opened_for::{for_a_hands_key, opens_for_a_hand, unsaid};
 #[path = "main/piped.rs"]
 mod piped;
 #[path = "main/reader.rs"]
@@ -5849,9 +5849,9 @@ fn run_as_asked(
             };
             let opened = through_here(&socket, &realm, this, (maker, &from), (&machine, &id));
             let opened = match opened {
-                // A hand's key, of a machine that didn't make this one.
-                Err(Unopened::Refused { .. }) if by_a_hand(way, copies) => {
-                    let keep = |kept: &str| keep_refused(&state, &from, original, kept);
+                // A hand's key, on a machine none made.
+                Err(Unopened::Refused { kept, .. }) if opens_for_a_hand(way, copies, &kept) => {
+                    let keep = |why: &str| keep_refused(&state, &from, original, why);
                     for_a_hands_key((&socket, this), &from, (&realm, &machine, &id), keep)
                 }
                 opened => opened,
@@ -6032,7 +6032,7 @@ fn maker_laid(places: &Places) -> Result<String, String> {
         .map_err(|error| {
             format!("the record of which machine made this one can't be read ({error})")
         })?
-        .ok_or("no machine is kept as the one that made this one")?;
+        .ok_or(opened_for::MADE_BY_NONE)?;
     // Read after the record, which is put in place after its mark.
     match places.maker_said_first() {
         Ok(false) => Ok(maker),

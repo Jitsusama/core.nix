@@ -8,14 +8,15 @@
 //! others was made by none, so a window on a machine of the
 //! person's own that dials it, and is told of the sessions on the
 //! machines it lends only as stubs, had nothing to be opened
-//! through. A key a hand pinned is its person's word of which
+//! through. A key a hand pinned is the person's word of which
 //! machine holds it, where a way's key is the word of whichever
 //! machine passed the way on, and one that keeps copies is a
 //! machine lent to keep them. And a provider's program reaches
 //! only what this machine's own provider lends it, where SSH
 //! reaches whatever a way named. So such a key is opened the
 //! sessions this machine's node joins by that program, and no
-//! other: a machine that lends none opens none so.
+//! other, and only where it keeps no machine as its maker: one
+//! another made is lent, and opens for that one alone.
 //!
 //! What isn't opened is told in one sentence, whether its node
 //! reads no such hold, says no words for it now, or joins it over
@@ -37,7 +38,7 @@ const OPENS_FOR_A_HAND: &str = "this machine opens a session on another for a ke
 /// Whether a key's line was written by a hand, of a machine that
 /// keeps no copies: it says no `way` its key came from, in any
 /// word, and not that its machine keeps `copies`.
-pub(super) const fn by_a_hand(way: Option<&OsStr>, copies: bool) -> bool {
+const fn by_a_hand(way: Option<&OsStr>, copies: bool) -> bool {
     way.is_none() && !copies
 }
 
@@ -67,10 +68,17 @@ pub(super) const MADE_BY_NONE: &str = "no machine is kept as the one that made t
 /// Whether `kept`, why a key was read as no maker's, says this
 /// machine was made by none ([`MADE_BY_NONE`]), and not by another
 /// machine or by one whose word of it no hand has checked.
-pub(super) fn made_by_none(kept: &str) -> bool {
-    // A stand-in, until the code its case asks for is written.
-    let _ = (kept, MADE_BY_NONE);
-    false
+fn made_by_none(kept: &str) -> bool {
+    kept.ends_with(MADE_BY_NONE)
+}
+
+/// Whether this machine opens a session on another for a key not
+/// read as its maker's, by what its line says and by `kept`, why it
+/// was read so: a hand's key ([`by_a_hand`]), on a machine none
+/// made ([`made_by_none`]). A machine another made is lent, and
+/// opens for that one alone.
+pub(super) fn opens_for_a_hand(way: Option<&OsStr>, copies: bool, kept: &str) -> bool {
+    by_a_hand(way, copies) && made_by_none(kept)
 }
 
 /// The words that join, from this machine, the session held by the
