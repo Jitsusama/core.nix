@@ -14,12 +14,14 @@
 }:
 let
   # An account whose pi conversations run in one realm's hosts, saying
-  # what it likes of the swap.
+  # what it likes of the swap, and a pace between switches, which a
+  # swap that waits on the shell's mark is refused without.
   hosted =
     said:
     account (bareNixos [
       self.nixosModules.workstation
       {
+        home-manager.users.someone.jitsusama.pi-packages.every = "15min";
         home-manager.users.someone.jitsusama.pi = {
           hosts.one = {
             pi = "${pkgs.emptyDirectory}/pi";
@@ -95,7 +97,7 @@ onLinux {
             "pi-host-one-background.service"
           ]
         && lib.hasSuffix "/bin/systemctl" (lib.elemAt guard.after.command 1)
-        && guard.after.seconds == 180
+        && guard.after.seconds == 330
         && sat.systemd.user.services ? pi-host-one-attended
         && sat.systemd.user.services ? pi-host-one-background
         && !(plain.jitsusama.pi-packages.guards ? ${plain.jitsusama.pi-packages.harness.source})

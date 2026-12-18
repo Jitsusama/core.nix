@@ -27,9 +27,11 @@
 # every machine at once: while it names a commit, a version that holds
 # that commit is held, as whoever pushes it found the commit bad on the
 # machines that took it first. The mirror fetches every ref at each
-# update, so the ref is read there, as fresh as the version built. A
-# ref that names nothing holds nothing, and one that names no commit
-# git can place holds.
+# update, so the ref is read there. A ref that names nothing holds
+# nothing; one git can't read, one that names no commit git can place,
+# and a mirror this update couldn't fetch (PI_PACKAGES_FETCHED says no)
+# all hold, since a version built at an earlier update may have been
+# stopped since.
 #
 # The version built is read from PI_PACKAGES_TO_COMMIT, and its history
 # from PI_PACKAGES_MIRROR, the package's mirror.
@@ -70,9 +72,13 @@ place() {
 }
 
 if [[ -n ${ref} ]]; then
-  # show-ref ends 1 for a ref that isn't there, and says nothing.
-  named=$("${git}" --git-dir="${mirror}" show-ref --verify --hash -- "${ref}" 2> /dev/null) \
-    || named=
+  [[ ${PI_PACKAGES_FETCHED:-yes} == yes ]] \
+    || holds "the mirror wasn't fetched at this update, so ${ref} may stop this version unseen"
+  # for-each-ref ends 0 and says nothing of a ref that isn't there, and
+  # fails only where it can't read the mirror, which show-ref's ending
+  # doesn't tell apart.
+  named=$("${git}" --git-dir="${mirror}" for-each-ref --format='%(objectname)' "${ref}" \
+    2> /dev/null) || holds "git can't read ${ref} in ${mirror}"
   if [[ -n ${named} ]]; then
     place "${named}"
     case ${placed} in

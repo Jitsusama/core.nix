@@ -22,12 +22,14 @@ shopt -s inherit_errexit
 
 # Only same() answers 1: any other ending but 0, such as a command
 # failing under errexit or a node that can't run, is made 2.
+# The scratch folder is made under the trap, since its making can fail.
+scratch=
 going=
 ended=0
-scratch=$(mktemp -d)
 trap 'ended=$?
-  rm -rf "${scratch}"
+  [[ -z ${scratch} ]] || rm -rf "${scratch}"
   if [[ ${ended} != 0 && -z ${going} ]]; then exit 2; fi' EXIT
+scratch=$(mktemp -d)
 same() {
   going=1
   exit 1

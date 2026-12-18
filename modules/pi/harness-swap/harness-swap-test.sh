@@ -186,6 +186,18 @@ git -C "${repo}" update-ref -d refs/judged/not
 expect 0 "a line that holds with no ref standing" stopped "${cure}"
 says "held by DM2UB0"
 rm "${holds}"
+unfetched() {
+  PI_PACKAGES_FETCHED=no "$@"
+}
+expect 0 "a ref asked of a mirror this update couldn't fetch" unfetched stopped "${cure}"
+says "wasn't fetched at this update"
+expect 1 "no ref asked of a mirror this update couldn't fetch" unfetched hold "${cure}"
+unread() {
+  PI_PACKAGES_TO_COMMIT=$1 PI_PACKAGES_MIRROR=${scratch}/no-mirror \
+    bash "${held}" "${holds}" "${git}" refs/judged/not
+}
+expect 0 "a ref asked of a mirror git can't read" unread "${cure}"
+says "git can't read refs/judged/not"
 
 ## How the swap went for the hosts.
 
@@ -215,7 +227,7 @@ read_as() {
 }
 before() {
   stands pi-host-work-attended "${1:-active}" 10 0
-  stands pi-host-work-background active 20 0
+  stands pi-host-work-background active 20 "${2:-0}"
   : > "${units}/failed"
   expect 0 "the reading before" read_as before no
   cp "${scratch}/out" "${scratch}/before"
@@ -240,6 +252,25 @@ says "pi-host-work-background is inactive"
 stands pi-host-work-background active 22 1
 expect 1 "a host systemd restarted" read_as after yes
 says "systemd restarted pi-host-work-background 1 times"
+stands pi-host-work-background failed 0 0
+expect 1 "a host whose unit failed" read_as after yes
+says "pi-host-work-background has failed"
+# A host caught between its stop and its start is neither down nor up.
+for state in deactivating activating; do
+  stands pi-host-work-attended active 11 0
+  stands pi-host-work-background "${state}" 0 0
+  expect 2 "a host still ${state} at the end" read_as after yes
+  says "pi-host-work-background is still ${state}"
+done
+# systemd's count goes back to nothing as a host starts itself anew, so
+# a count from before the swap hides no crash after it.
+before active 2
+stands pi-host-work-attended active 11 0
+stands pi-host-work-background active 21 0
+expect 0 "a host that started anew from a count of two" read_as after yes
+stands pi-host-work-background active 22 1
+expect 1 "a host that fell once it had started anew" read_as after yes
+says "systemd restarted pi-host-work-background 1 times since it started anew"
 before
 echo "pi-conversation-1.service loaded failed failed A conversation" > "${units}/failed"
 expect 2 "a pi unit that failed since" read_as after no

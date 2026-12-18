@@ -121,7 +121,8 @@ in
       description = ''
         How long the reading after a swap waits for the hosts to be back
         on a process each, in seconds, before it says some have not
-        restarted yet, or turns back a swap that left one down.
+        restarted yet. It waits as long again for a host that is on its
+        way down or up, and then turns back a swap that left one down.
       '';
       type = lib.types.ints.between 30 3600;
       default = 150;
@@ -129,6 +130,15 @@ in
   };
 
   config = lib.mkIf (swapped && hosts != { }) {
+    assertions = [
+      {
+        # Without a pace the only update is a switch's own, when its
+        # person is most likely at the machine: a swap that restarts
+        # would wait from switch to switch, and nothing would say so.
+        assertion = cfg.away == null || packages.every != null;
+        message = "jitsusama.pi.harnessSwap.away makes a swap of the harness that restarts the pi hosts wait until nobody is at the machine, and nothing updates then: say how often in jitsusama.pi-packages.every.";
+      }
+    ];
     jitsusama.pi-packages.guards.${packages.harness.source} = {
       restarts = [
         "${restartsHosts}"
@@ -172,8 +182,9 @@ in
           (toString cfg.readsFor)
         ]
         ++ units;
-        # The reading's own seconds, and room to make its last look.
-        seconds = cfg.readsFor + 30;
+        # The reading's own seconds, as long again for a host caught
+        # between its stop and its start, and room to make its last look.
+        seconds = cfg.readsFor * 2 + 30;
       };
     };
   };

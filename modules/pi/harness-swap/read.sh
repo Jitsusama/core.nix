@@ -12,22 +12,31 @@
 # stands: whether it is active, its process and how often systemd has
 # restarted it; and the pi units that have failed. With `after`, once
 # `current` has moved, it reads the same against that file
-# (PI_PACKAGES_BEFORE), every three seconds for SECONDS at the most:
+# (PI_PACKAGES_BEFORE), every three seconds for SECONDS, and for as
+# long again while a host is on its way down or up, since a host parks
+# its conversations before it stops and one that began late is neither
+# down nor up when the seconds end:
 #
 # - 1, which turns the swap back, where systemd has restarted a host
-#   since, which it does for a crash alone (a host that restarts itself
-#   for new code is started, not restarted), or where a host that was
-#   active isn't once the seconds are up. A session armed each swap by
-#   hand through 17 December and read this itself, at 15, 45, 90 and
-#   150 seconds.
-# - 2, which leaves the swap and says it went unread, where a pi unit
-#   has failed that hadn't: it may be the version's doing or not.
+#   since, which it does for a crash alone, where a host's unit has
+#   failed, or where a host that was active is inactive once twice the
+#   seconds are up. A host that restarts itself for new code is started
+#   by hand, which puts systemd's count back to nothing, so a host on
+#   another process is held to a count of none and one on its old
+#   process to the count it had. A session armed each swap by hand
+#   through 17 December and read this itself, at 15, 45, 90 and 150
+#   seconds.
+# - 2, which leaves the swap and says it went unread, where a host is
+#   still on its way down or up once twice the seconds are up, or where
+#   a pi unit has failed that hadn't: it may be the version's doing or
+#   not.
 # - 0 otherwise: as soon as every host is active on a process of its
 #   own choosing, a new one where the swap restarts them
 #   (PI_PACKAGES_RESTARTS), and once ten seconds have passed; or, the
 #   seconds up, with every host active and some not yet restarted, said
-#   on stderr, since a host waits out a call and its conversations' own
-#   turns before it goes.
+#   on stderr for its asker to keep beside the swap, since a host waits
+#   out a call and its conversations' own turns before it goes, and
+#   what it does once it restarts is then read by nobody here.
 #
 # A host that wasn't active before is asked nothing after.
 # HARNESS_SWAP_SETTLES and HARNESS_SWAP_LOOKS are the ten seconds and
@@ -37,12 +46,15 @@ shopt -s inherit_errexit
 
 # Only turn_back() answers 1: any other ending but 0, such as a
 # command failing under errexit, is made 2, which turns nothing back.
+# The trap stands before anything can fail, the scratch folder's making
+# too.
 going=
 ended=0
-scratch=$(mktemp -d)
+scratch=
 trap 'ended=$?
-  rm -rf "${scratch}"
+  [[ -z ${scratch} ]] || rm -rf "${scratch}"
   if [[ ${ended} != 0 && -z ${going} ]]; then exit 2; fi' EXIT
+scratch=$(mktemp -d)
 turn_back() {
   going=1
   echo "$1" >&2
@@ -93,6 +105,7 @@ began=$(date +%s)
 while :; do
   elapsed=$(($(date +%s) - began))
   down=
+  moving=
   waiting=0
   hosts=0
   for unit in "$@"; do
@@ -107,18 +120,27 @@ while :; do
     read -r _ state pid now_restarts <<< "${now}"
     ((now_restarts <= was_restarts)) \
       || turn_back "systemd restarted ${unit} $((now_restarts - was_restarts)) times since the swap"
-    if [[ ${state} != active ]]; then
-      down="${unit} is ${state} ${elapsed} s after the swap"
-    elif [[ ${restarts} == yes && ${pid} == "${was_pid}" ]]; then
-      waiting=$((waiting + 1))
-    fi
+    case ${state} in
+      active)
+        if [[ ${pid} == "${was_pid}" ]]; then
+          [[ ${restarts} != yes ]] || waiting=$((waiting + 1))
+        elif ((now_restarts > 0)); then
+          turn_back "systemd restarted ${unit} ${now_restarts} times since it started anew"
+        fi
+        ;;
+      failed) turn_back "${unit} has failed ${elapsed} s after the swap" ;;
+      inactive) down="${unit} is inactive ${elapsed} s after the swap" ;;
+      *) moving="${unit} is still ${state} ${elapsed} s after the swap" ;;
+    esac
   done
-  if [[ -z ${down} ]] && ((elapsed >= settle)) && ((waiting == 0)); then
-    break
-  fi
-  if ((elapsed >= seconds)); then
+  if [[ -z ${down}${moving} ]]; then
+    if ((waiting == 0 && elapsed >= settle)) || ((elapsed >= seconds)); then
+      break
+    fi
+  elif ((elapsed >= seconds * 2)); then
     [[ -z ${down} ]] || turn_back "${down}"
-    break
+    echo "${moving}" >&2
+    exit 2
   fi
   sleep "${looks}"
 done
