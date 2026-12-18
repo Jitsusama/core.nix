@@ -133,6 +133,12 @@ impl Record {
         self.known.contains(&format!("{session} {line}"))
     }
 
+    /// Each line settled for `session`, by id, oldest first.
+    pub(super) fn settled_of<'a>(&'a self, session: &'a str) -> impl Iterator<Item = &'a str> {
+        let its = move |pair: &'a String| pair.strip_prefix(session)?.strip_prefix(' ');
+        self.pairs.iter().filter_map(its)
+    }
+
     pub(super) fn settle(&mut self, session: &str, line: &str) {
         let pair = format!("{session} {line}");
         if self.known.insert(pair.clone()) {

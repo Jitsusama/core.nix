@@ -12,3 +12,5 @@ pub(in crate::link) mod paths;
 pub(in crate::link) mod read_back;
 pub(crate) mod theirs;
 pub(in crate::link) mod whole;
+
+pub(crate) use self::held_back::HELD_FOR;
