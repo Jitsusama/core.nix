@@ -2,14 +2,15 @@
 
 A session's own files say a line was typed in it, and a steer's file
 says who asked it, and any process of the person's account can write
-either. So a node keeps marks of its own, in its memory alone: one of
+either. So a node keeps marks of its own, in its memory and in a file
+of its own account's: one of
 each line a pi says the person typed at its own terminal, one of each
 steer it delivered for an asker it saw was the person's own login,
 and one of each start it began here for such an asker. Whoever would
 treat words as the person's asks the node
 whether it holds their mark. No words reach a node: a mark is named
 by the SHA-256 of the words, written as 64 lowercase hex digits, and
-no file carries one.
+no file a session reads or writes carries one.
 
 A pi says a line was typed with
 `{"Typed": {"session", "sha", "at"}}`, only for a line its own
@@ -63,9 +64,10 @@ a reader takes one left out as `null`. With no `session` it is the
 newest mark of that sum; with one, that session's alone, since two
 sessions may be typed the same words. Any client of the node's own
 socket may ask, and any asker of a worker socket, on a connection of
-its own or on the one that holds its presence. A node answers from
-its memory alone: of marks said to it, at a socket of its own, since
-it last started. It asks no other machine.
+its own or on the one that holds its presence. A node answers of
+the marks it keeps: those said to it, at a socket of its own, in this
+run of it and in each run before whose marks its file held (below).
+It asks no other machine.
 
 A session asks of a steer it takes from its inbox with
 `{"WasSteered": {"address", "name", "sha"}}`: the address the inbox
@@ -88,7 +90,11 @@ mark. The node spends a mark itself where it sends the marked steer
 on to the machine its session was carried to parked (A Held
 Session): it reads the mark by the file's name and the sum of the
 bytes it sends, which drops none, and drops it as that machine
-answers that the steer was told.
+answers that the steer was told. The steer has crossed by then, so
+the mark is dropped from the node's memory whether or not the file
+the node keeps its marks in can be written; where it can't, the
+file holds the mark until a write ends well, and a node that starts
+before one holds it once more.
 
 A session asks of the first words it was handed as it started with
 `{"WasStarted": {"session", "sha"}}`: its own id, and the SHA-256 of
@@ -137,13 +143,16 @@ started there does, says it from that scope. The mark is
 taken back where the start began nothing on this machine: one
 refused, one that failed, and one a link took to another machine,
 whose node holds no mark of it. A start the node asks itself, as a
-feeding's, bears none. A mark is answered once and then dropped, so
-a second pi handed the same words is vouched by no mark of the
-first; two starts of the same words keep a mark each, the older
-answered first. At the node's own socket it is answered only to the
+feeding's, bears none. A mark is answered to one session alone: the
+first the node answers of its sum, to which it is bound for good.
+That session is answered it again, as often as it asks, since its
+pi begins again many times and asks anew each time. So a second
+session handed the same words is vouched by no mark of the first;
+two starts of the same words keep a mark each, the older bound
+first. At the node's own socket it is answered only to the
 process the node proves owns `session`, as a line said typed is
 taken; at a worker socket, only on the connection that holds that
-session's presence. A refusal drops no mark, and a node from before
+session's presence. A refusal binds no mark, and a node from before
 `WasStarted` refuses it as a word it doesn't know.
 
 A steer that crossed a link is written into its inbox by the link's
@@ -295,8 +304,42 @@ under the same sum takes the place of its mark. Past a share's bound
 that share's oldest mark goes first, so no session, hold or address
 spends another's; past the
 whole bound the oldest of all goes first, whichever kind. Nothing
-else ends a typed line's mark but the node's own restart, and no
-clock does.
+else ends a typed line's mark, and no clock does. A start's mark
+bound to a session counts in the starts' share as one bound to
+none does, and the oldest there goes first, bound or not.
+
+The node keeps its marks through its own start. It writes them to
+one file of its state folder, `marks-<realm>.json` beside
+`carries.jsonl`: each mark it holds, oldest first, by sums,
+sessions, addresses and files' names, never words. The file is for
+the node's account alone, written whole beside itself and renamed
+over what it held, and is not synced. A line's mark, and a steer's
+that crossed a link, is written before its asker is answered. A
+steer the node delivers at its own socket is written once its file
+is named in the inbox, behind the answer its asker waits for. A
+start's is written once its start began here, so a node that stops
+before that keeps none of a start it can't say began. A mark spent
+is written so before the answer that rests on it: a steer's as it
+is answered, a start's as it is bound.
+Where that write fails the answer is `null`, the mark stands as it
+stood, and the node's log says once, for as long as writes fail,
+that the marks aren't kept. So no start of the node vouches a
+second time for a steer's file copied back, or for a second session
+handed a start's first words.
+
+A node reads the file once, as it starts, and believes it only
+where the folder it lies in is its own account's and lets no group
+and no other account write there. The file must be a plain file of
+that account's, never a link, that no group and no other account
+may read or write. It is of 8 MiB at most, reads whole as the node
+writes it and holds 4096 marks at most. A file it doesn't believe
+gives it no mark, never some of what it holds: the log says so
+once, and the node writes its marks anew in its place. Where the
+folder is not so believed the node keeps its marks in memory alone,
+as a node from before the file does, and its log says so once. The
+marks it reads are laid in their order under the bounds above, and
+its starts are numbered on from them. The times beside the marks,
+below, are in no file.
 
 Beside the marks the node keeps when it last saw the person write
 to a session, for an act its row holds to their line
@@ -438,10 +481,28 @@ its ADDRESS and 40 of its MACHINE.
 | `Keyed` | own | `` HERE takes `Keyed` only from the program it declares as `proves_keys`, and process PID isn't read as running it: say it from the installed portal's own process `` |
 | `Keyed` | own | `HERE lists no session at ADDRESS on MACHINE, so nothing is kept: say both as its record of the cell names them` |
 
-What a mark does not say. A node that restarted holds none of the
-marks said before, so a line typed before it, and a steer delivered
-before it, are answered `null`: not marked, which says nothing of
-whose the words are. A reader holds a line to its mark's `session`
+What a mark does not say. A node that started again holds the marks
+its file held and no other. One that was not written before the node
+stopped is held by no node after: the file is not synced, so a
+machine that stops can lose the last written, a steer delivered at
+the node's own socket is written behind its answer, and a write can
+fail. A line typed, a steer delivered and a start begun before such
+a stop are answered `null`: not marked, which says nothing of whose
+the words are. A line's mark whose write failed is answered from
+memory until the node stops. Known wrong: on a machine whose
+sessions run as the node's own account, a process of that account
+that no fence holds can write the file, and a node that starts
+after believes what it wrote. This is wider in whom a mark can
+name: such a file names any session, by its id, as typed to,
+steered or started, where a mark in memory is laid only at the
+node's sockets, for a session its asker is proved to own. So a kept
+mark proves there against every fenced process and no more. Where
+sessions run as another account, as on a worker machine, none of
+them writes the file. A node
+of a build from before the file reads none of it and writes none,
+and one of this build started after it believes the file as it was
+left, so a steer's mark answered by the older build between them is
+answered once more. A reader holds a line to its mark's `session`
 and `at`, never to its sum alone, since a typed «yes» stays
 answerable. `at` is the pi's word, held only to the node's clock.
 `joined` counts terminals and not whose they are. Where `fenced` is
@@ -460,13 +521,20 @@ kernel counts no start the node reads. A steer between two of the
 person's machines neither of which made the other is not marked. A
 start's mark is named by the sum of its first words alone: which
 session a start made the node can't tell before that session stands,
-so the first pi it proves owns a session here and asks of that sum
-is told, whichever start made it. One whose session never asks stays
+so the first session whose pi it proves and that asks of that sum
+is told, whichever start made it, and it is bound to that one. One
+whose session never asks stays
 until the bounds drop it, and would vouch the next pi handed the same
 first words, so a reader holds its `at` to when its own session
-began. At a worker socket a command the session runs can hold a
-presence of its own and be told the mark first; its pi then reads
-`null`. A start's `typed: false` says its surface didn't say the
+began. One bound stays as long: the node drops none as its session
+ends, so a session of the same id is answered it for as long as it
+is kept. At a worker socket a command the session runs can hold a
+presence of its own, under another session's id, and be told the
+mark first; its pi reads `null` after. A command that holds the
+session's own presence there is told as its pi is. A session
+carried to another machine asks that machine's node, which holds no
+mark of its start, and reads `null`. A start's `typed: false` says
+its surface didn't say the
 words were typed there, not that they weren't. A start a link took
 to another machine is not marked. A
 sum of few words can be guessed, so whoever may ask `WasTyped` can

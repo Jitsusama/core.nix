@@ -1666,8 +1666,9 @@ the sum of the very bytes it read and sends; the mark is dropped as
 the machine answers `Steered` and stands where it doesn't. When
 the mark was laid doesn't cross: a `Steer` says the surface alone.
 With no
-such mark, as after the node started again, the file stays: it is
-sent neither checked nor as another's. A file that stays is said
+such mark, as where the node started again before it had written
+the mark to its file, the file stays: it is sent neither checked
+nor as another's. A file that stays is said
 once in the log, by its address and its name and with none of its
 words.
 

@@ -222,7 +222,8 @@ impl Shaped for WasSteered {
 /// whether the node began that start for an asker it saw was the
 /// person's own login: `{"session", "sha"}`. `session` is the id of
 /// the session that asks, in 1 to [`SESSION_MOST`] bytes; `sha` the
-/// sum of those first words. It is answered a [`SteerMark`], once.
+/// sum of those first words. It is answered a [`SteerMark`], to the
+/// first session that asks and to it again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WasStarted {
     /// The session that asks.
@@ -358,7 +359,7 @@ pub struct TypedMark {
 
 /// What a node holds of a steer it delivered, or of a start it began
 /// here, for an asker it saw was the person's own login, as it
-/// answers [`WasSteered`] or [`WasStarted`], once.
+/// answers [`WasSteered`], once, or [`WasStarted`], one session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SteerMark {
     /// The surface the node proved asked: none where it proved the

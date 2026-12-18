@@ -457,7 +457,7 @@ impl<S: Store> Present<'_, S> {
                         | Asked::WasTyped(_)
                         | Asked::WasSteered(_)
                         | Asked::WasStarted(_)),
-                    ) => self.marks(asked),
+                    ) => self.marks(asked).await,
                     Ok(
                         Asked::Watch { .. }
                         | Asked::Cells(_)

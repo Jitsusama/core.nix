@@ -8,7 +8,8 @@
 //! alone, its mark says `fenced: false` always, and a steer's mark is
 //! answered only on the connection that holds a presence going by
 //! the address the steer was sent to, and a start's only on the
-//! connection that holds the session asked for. Whether a line was
+//! connection that holds the session asked for, which the mark is
+//! then bound to. Whether a line was
 //! typed is answered to any asker. A line's mark counts against the
 //! hold its connection's process runs in, which is what the node
 //! proves of an asker here, and against its session where it runs in
@@ -76,11 +77,11 @@ impl<S: Store> Present<'_, S> {
     /// an address its session goes by asked of, its session's start
     /// asked of, and each other as a connection that holds none is
     /// answered ([`alone`]).
-    pub(in crate::node::worker) fn marks(&self, asked: Asked) -> Reply {
+    pub(in crate::node::worker) async fn marks(&self, asked: Asked) -> Reply {
         match asked {
-            Asked::Typed(said) => self.typed(said.0?),
-            Asked::WasSteered(said) => self.was_steered(&said.0?),
-            Asked::WasStarted(said) => self.was_started(&said.0?),
+            Asked::Typed(said) => self.typed(said.0?).await,
+            Asked::WasSteered(said) => self.was_steered(&said.0?).await,
+            Asked::WasStarted(said) => self.was_started(&said.0?).await,
             other => alone(self.shared, &other),
         }
     }
@@ -89,7 +90,7 @@ impl<S: Store> Present<'_, S> {
     /// and in no other. Whether a terminal was joined is read of the
     /// hold the connection's process runs in, where it runs in one
     /// and is still the process that connected.
-    fn typed(&self, line: TypedLine) -> Reply {
+    async fn typed(&self, line: TypedLine) -> Reply {
         if !within_the_clock(line.at) {
             return Err(marked::AT.to_owned());
         }
@@ -116,14 +117,14 @@ impl<S: Store> Present<'_, S> {
             joined: joined.map(|joined| joined > 0),
             fenced: false,
         };
-        (shared.marks).typed(share, line.sha, mark);
+        shared.marks.typed(share, line.sha, mark).await;
         Ok(Said::Typed)
     }
 
     /// Answers the mark of the steer `asked` names, and drops it,
     /// where the presence this connection holds goes by the address
     /// the steer was sent to. A refusal drops no mark.
-    fn was_steered(&self, asked: &WasSteered) -> Reply {
+    async fn was_steered(&self, asked: &WasSteered) -> Reply {
         let goes = self.holdings.of(self.id).is_some_and(|holding| {
             (holding.names.iter()).any(|name| name.eq_ignore_ascii_case(&asked.address))
         });
@@ -131,19 +132,20 @@ impl<S: Store> Present<'_, S> {
             return Err(none_goes_by(&asked.address));
         }
         let mark = (self.shared.marks).was_steered(&asked.address, &asked.name, &asked.sha);
-        Ok(Said::WasSteered(mark))
+        Ok(Said::WasSteered(mark.await))
     }
 
     /// Answers the mark of the start that handed its session the
-    /// first words `asked` sums, and drops it, where this connection
-    /// holds the presence of the session `asked` names. A refusal
-    /// drops no mark.
-    fn was_started(&self, asked: &WasStarted) -> Reply {
+    /// first words `asked` sums, and binds it to that session, where
+    /// this connection holds the presence of the session `asked`
+    /// names. A refusal binds no mark.
+    async fn was_started(&self, asked: &WasStarted) -> Reply {
         let holds =
             (self.holdings.of(self.id)).is_some_and(|holding| holding.session == asked.session);
         if !holds {
             return Err(not_held(&asked.session));
         }
-        Ok(Said::WasStarted(self.shared.marks.was_started(&asked.sha)))
+        let mark = (self.shared.marks).was_started(&asked.sha, &asked.session);
+        Ok(Said::WasStarted(mark.await))
     }
 }

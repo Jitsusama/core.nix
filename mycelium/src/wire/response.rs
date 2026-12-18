@@ -257,7 +257,8 @@ pub enum Response {
     WasTyped(Option<marked::TypedMark>),
     /// The mark of the steer asked of, dropped as answered; none where none is held.
     WasSteered(Option<marked::SteerMark>),
-    /// The mark of the start asked of, as a steer's is answered.
+    /// The mark of the start asked of, to the first session that asks of
+    /// it and to that session again; none to any other, or where none is held.
     WasStarted(Option<marked::SteerMark>),
     /// The steer that crossed is marked.
     SteerCrossed,
