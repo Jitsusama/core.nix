@@ -183,10 +183,11 @@ folder for each thing asked.
 - `sworn.rs`: the carries a worker swears to, as a link says them:
   the key the machine that made a worker says it, the lines a worker
   swears to the worker beside it, and those that worker tells the
-  machine that made it, each said once and again as it changes. A
-  key is said, and a telling kept, only for a worker that machine
-  held to its name before its hello, by a make's booking or by a
-  dial at a place that is the name.
+  machine that made it, each said once and again as it changes,
+  those with how each carry landed, which that machine keeps apart
+  (`src/moves/landed.rs`). A key is said, and a telling kept, only
+  for a worker that machine held to its name before its hello, by a
+  make's booking or by a dial at a place that is the name.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:

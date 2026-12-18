@@ -18,7 +18,10 @@ import {
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Part } from "../../../../lib/internal/carry/scratch-parts.ts";
-import { layParts } from "../../../../lib/internal/carry/scratch-parts-laid.ts";
+import {
+	layParts,
+	partsLaid,
+} from "../../../../lib/internal/carry/scratch-parts-laid.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { archiveOf, type RawEntry, wrote } from "./support/scratch-archive.ts";
 
@@ -57,11 +60,11 @@ const part = (n: number) => `bulk/skiff/${named(n)}`;
 /** What ends the word of a part the laying ended in. */
 const STAYS = "and it stays here, as does each part after it";
 
-/** Where a laying of one carry's parts is remembered, made for a case. */
-const remembered = (carry = "2026-12-16T19:00:00.000Z") => ({
-	file: join(folder(made, "state"), "laid.json"),
-	carry,
-});
+/** The carry a laying of parts is remembered as, made for a case. */
+const remembered = (carry = "2026-12-16T19:00:00.000Z") => ({ carry });
+
+/** The name a case's laying is remembered under, in its scratch. */
+const REMEMBERED = `${SESSION}@tern.parts.json`;
 
 /** Writes each of `parts` in `from`; what a done file says of them. */
 function partsIn(from: string, parts: readonly (readonly RawEntry[])[]) {
@@ -86,7 +89,9 @@ const laid = (
 		now: NOW,
 		synced: () => true,
 		...(bounds && { bounds }),
-		...(record && { record }),
+		...(record && {
+			record: { scratch: at.scratch, name: REMEMBERED, ...record },
+		}),
 	});
 
 /** The first of what `said` says stayed, and whether anything was laid. */
@@ -405,6 +410,58 @@ describe("the parts of a carried scratch, where an arrival is asked again", () =
 			"written since\n",
 		);
 	});
+
+	it("keep the first part, and each after it, where it was laid and that can't be written down", () => {
+		const at = landing();
+		const parts = two(at.from);
+		const elsewhere = folder(made, "elsewhere");
+		symlinkSync(elsewhere, join(at.scratch, "arrivals"));
+
+		const said = laid(at, parts, undefined, remembered());
+
+		expect(firstStayed(said)).toMatchObject({
+			laid: false,
+			path: part(1),
+			why: `it was laid, and that couldn't be written down here (${join(at.scratch, "arrivals")} is a link or no folder, so this laying isn't recorded through it.), ${STAYS}`,
+		});
+		expect(readdirSync(at.from), "both parts stay").toEqual([
+			named(1),
+			named(2),
+		]);
+		expect(readdirSync(elsewhere), "where the link led").toEqual([]);
+	});
+
+	it.each([
+		["the machine it left has a name of two steps", "a/b", SESSION],
+		["its session's id holds an @", "skiff", "a@osprey"],
+	])(
+		"aren't begun, and stay, where a carry is named and %s",
+		(_what, machine, session) => {
+			const at = landing();
+			const parts = two(at.from);
+			const landed = { machine, session, scratch: at.scratch, now: NOW };
+
+			const said = partsLaid(parts, { ...landed, ...remembered() });
+
+			expect(said).toMatchObject({
+				laid: false,
+				files: 0,
+				stayed: [
+					{
+						path: "./",
+						why: "this machine keeps how far a laying of parts came under the session's id and the name of the machine it left, and one of them is none a file's name may be made of, so the parts stay where they landed",
+					},
+				],
+			});
+			expect(readdirSync(at.from), "both parts stay").toEqual([
+				named(1),
+				named(2),
+			]);
+			expect(existsSync(join(at.scratch, "a.md")), "nothing is laid").toBe(
+				false,
+			);
+		},
+	);
 
 	it("are another carry's where its done file names another, and not remembered as laid", () => {
 		const at = landing();

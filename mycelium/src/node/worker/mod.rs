@@ -651,7 +651,7 @@ impl<S: Store> Present<'_, S> {
             .holdings
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
-        message::kept(self.shared, &holding, self.pid, message)
+        message::kept(self.shared, &holding, (self.pid, true), message)
     }
 
     /// Keeps `message`, said from the hold this connection's process

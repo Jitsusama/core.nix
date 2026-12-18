@@ -37,12 +37,14 @@ from desktop_session import (
     ARRANGED,
     KEPT_PLACES,
     PI_PRESENCE,
+    foot_said,
     handing,
     kept,
     listed_quest,
     presents,
     quests_listed,
     retry,
+    shell_told,
     sitting,
 )
 
@@ -1080,7 +1082,7 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
         desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
 
 
-def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop) -> None:
+def test_a_start_he_left_is_held_by_for_you_until_a_key_of_his_reads_it(desktop: Desktop) -> None:
     """A start come up after Joel shut the launcher opens nothing, and For You holds its cell.
 
     Where he no longer waits on its act, a cell come up may take no key of his, so it was
@@ -1091,7 +1093,9 @@ def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop
     For You and the notice is kept in its History, whose acts are History's own: nothing
     there goes to the cell. So For You holds the cell itself, To Look At under Might Interest
     You, by its address: Return on it goes to it, its window opened holding the keys, and once
-    he's been to it For You holds it no more, as the shell's own file of them says.
+    he's gone to it so For You holds it no more, as the shell's own file of them says, the
+    foot having said so. Held again, For You holds it until a line he types in its own window
+    reads it, by when its session says he last wrote.
     """
     machine = desktop.machine
     words = "count the harbour buoys"
@@ -1135,7 +1139,9 @@ def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop
             lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
         )
         desktop.down_to(next(row for row in held["rows"] if row.startswith("SPROUT")))
-        # Return goes to it, and going is his visit, so it's held no more.
+        assert LEFT_GOES in (foot := foot_said(desktop)), f"the foot says no such Return: {foot}"
+        left = desktop.as_account(f"jq -cs {shlex.quote(LEFT_KEPT)} {SHELL_KEEPS}").strip()
+        # Return goes to it, and going is his key, so it's held no more.
         machine.send_key("ret")
         opened_focused(desktop, before)
         shell_keeps(desktop, "SPROUT", None)
@@ -1148,6 +1154,9 @@ def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop
             lambda shown: any("Start New Work" in row for row in shown["rows"])
         )
         desktop.down_to(next(row for row in kept["rows"] if "Start New Work" in row))
+        desktop.as_account("qs ipc call launcher toggle")
+        desktop.launcher_until(lambda shown: shown["open"] is False)
+        typed_line_reads(desktop, left, began, since)
     finally:
         desktop.launcher_left_closed()
         sprout_swept(desktop, before)
@@ -1689,6 +1698,34 @@ START_SETTLES = dt.timedelta(seconds=5)
 ASKER_ANSWERS = dt.timedelta(seconds=75)
 # The starts he gave, as each shell keeps them through its restarts until they're seen through.
 SHELL_KEEPS = "~/.local/state/quickshell/by-shell/*/agents-starts-left.json"
+# The cell left SPROUT as the shells' files hold it.
+LEFT_KEPT = '[.[][] | select(.address == "SPROUT")]'
+# What the foot says Return on its row does, and its row's key as the journal quotes it.
+LEFT_GOES = "go to it, and it's read"
+LEFT_ROW = '"on:waiting:started:SPROUT"'
+
+
+def typed_line_reads(desktop: Desktop, left: str, began: str, since: str) -> None:
+    """Hold SPROUT's cell again as `left` had it, then type a line in its own window."""
+    put = f'for kept in {SHELL_KEEPS}; do printf %s {shlex.quote(left)} >"$kept"; done'
+    desktop.as_account(put)
+    # For You holds it again once the shell has followed its file, which it does a change
+    # late: what it reads as the file changes is the text from before (StartsLeft.qml's
+    # followed, whose reload has read nothing yet), so the file is written once more.
+    desktop.machine.send_key("meta_l-n")
+    desktop.launcher_ready()
+    desktop.as_account(put)
+    desktop.step_into("Might Interest You")
+    desktop.step_into("To Look At")
+    desktop.launcher_until(lambda shown: any(row.startswith("SPROUT") for row in shown["rows"]))
+    # A line he types in its own window reads it: its session says when he last wrote, two
+    # seconds on so it's after the cell was left whatever part of a second that was.
+    wrote = desktop.as_account("date -u -d '+2 seconds' +%FT%TZ").strip()
+    presents(desktop, "sprouted", "SPROUT", {"cwd": began, "spoken_at": wrote})
+    shell_keeps(desktop, "SPROUT", None)
+    shell_told(desktop, since, f"Now: read by a line he typed in its own window: {LEFT_ROW}")
+
+
 STARTS_NOTICED = '.notices[]? | select(.app == "Agents" and .summary == "Start New Work")'
 UNANSWERED = (
     "the node didn't answer in time; it may still start it, so look in Agents before asking again"

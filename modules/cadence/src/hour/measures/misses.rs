@@ -15,10 +15,13 @@ use serde_json::Value;
 
 use super::{Class, DAY, Measure, count, first_owner, lines, seconds};
 use crate::findings::shown::Live;
-use crate::{axes, command, write_whole};
+use crate::hour::mains;
+use crate::{axes, command, now_ms, write_whole};
 
 pub mod asked;
 mod held;
+#[cfg(test)]
+mod read_on;
 mod running;
 pub mod spared;
 // The causes measure lists the mesh's files by when they were written
@@ -154,12 +157,13 @@ fn renumbered(repo: &str, path: &Path) -> Option<bool> {
 
 /// The changes of `wanted` merged, `known` among them, and the repositories
 /// whose main couldn't be read: each repository still wanting one has its
-/// main's first-parent subjects read once, from its main as `main_of` finds
-/// it.
+/// main's first-parent subjects read, from its main as `main_of` finds
+/// it, on from what `folder` keeps of it ([`main_since`]).
 fn merged(
     wanted: &[(Named, i64)],
     repos: &Checkouts,
     known: &BTreeSet<Named>,
+    folder: &Path,
 ) -> (BTreeSet<Named>, BTreeSet<String>) {
     let mut found = known.clone();
     let mut unread = BTreeSet::new();
@@ -179,29 +183,18 @@ fn merged(
                 continue;
             }
         }
-        let path = path.to_string_lossy();
-        let main = main_of(&path);
-        let subjects = command(
-            "git",
-            &[
-                "-C",
-                &path,
-                "log",
-                "--first-parent",
-                &format!("--since=@{since}"),
-                "--format=%s",
-                main,
-            ],
-        )
         // An unread main leaves its misses open, which is safe, but says
         // why: at 10:10 on 15 November World's merge went unfound and
         // nothing told which step failed.
-        .unwrap_or_else(|error| {
-            eprintln!("cadence: couldn't read {repo}'s {main} at {path}: {error}");
+        let commits = main_since(folder, &repo, path, since).unwrap_or_else(|said| {
+            eprintln!("cadence: {said}");
             unread.insert(repo.clone());
-            String::new()
+            Vec::new()
         });
-        let numbers = merged_numbers(&subjects);
+        let numbers: BTreeSet<u64> = commits
+            .iter()
+            .flat_map(|commit| merged_numbers(&commit.said))
+            .collect();
         found.extend(
             wanted
                 .iter()
@@ -210,6 +203,31 @@ fn merged(
         );
     }
     (found, unread)
+}
+
+/// The commits on the first-parent line of `repo`'s main, in its checkout
+/// at `path`, since `since`, in seconds, newest first, each said by its
+/// subject; or what to say of a main that didn't read. They are read on
+/// from what `folder` keeps of that main, so an hour reads only what
+/// merged since the one before, as [`mains::since`] says.
+fn main_since(
+    folder: &Path,
+    repo: &str,
+    path: &Path,
+    since: i64,
+) -> Result<Vec<mains::Commit>, String> {
+    let path = path.to_string_lossy();
+    let main = main_of(&path);
+    let ask = mains::Ask {
+        name: repo,
+        more: &[],
+        main,
+        since,
+        now: now_ms() / 1000,
+    };
+    let git = |words: &[&str]| command("git", &[&["-C", &path], words].concat());
+    mains::since(folder, &ask, &git)
+        .map_err(|error| format!("couldn't read {repo}'s {main} at {path}: {error}"))
 }
 
 /// A checkout's main, as a full ref name so no other ref can shadow it:
@@ -329,7 +347,7 @@ pub fn live(
         .collect::<Vec<_>>()
         .join("\n");
     judged(&text, folder, checkouts, switches, |repos, judged| {
-        let (merged_at, unlogged) = merged_at(said, repos, judged.merged);
+        let (merged_at, unlogged) = merged_at(said, repos, judged.merged, folder);
         said.iter()
             .map(|(text, since)| {
                 let unread =
@@ -383,13 +401,15 @@ pub struct Lives {
 /// When each change `said` names that is among `merged` merged on its
 /// repository's main, in seconds, read from the main back to the oldest
 /// line naming one there. The changes found merged are kept without when,
-/// so this is read again, but only for a repository where one was found;
-/// a main whose log doesn't read is given back apart, so its changes are
-/// left unjudged rather than counting for nothing.
+/// so this is read again, but only for a repository where one was found,
+/// and from what `folder` keeps of its main ([`main_since`]); a main
+/// whose log doesn't read is given back apart, so its changes are left
+/// unjudged rather than counting for nothing.
 fn merged_at(
     said: &[(String, i64)],
     repos: &Checkouts,
     merged: &BTreeSet<Named>,
+    folder: &Path,
 ) -> (BTreeMap<Named, i64>, BTreeSet<String>) {
     let mut since: BTreeMap<String, i64> = BTreeMap::new();
     for (text, at) in said {
@@ -413,43 +433,27 @@ fn merged_at(
             unlogged.insert(repo);
             continue;
         }
-        let path = path.to_string_lossy();
-        let main = main_of(&path);
-        let log = match command(
-            "git",
-            &[
-                "-C",
-                &path,
-                "log",
-                "--first-parent",
-                &format!("--since=@{since}"),
-                "--format=%ct %s",
-                main,
-            ],
-        ) {
-            Ok(log) => log,
+        let commits = match main_since(folder, &repo, path, since) {
+            Ok(commits) => commits,
             // A change already known merged is read only here, so a main
             // that stops reading would leave its replies unjudged hour
             // after hour with nothing saying why.
-            Err(error) => {
-                eprintln!("cadence: couldn't read {repo}'s {main} at {path}: {error}");
+            Err(said) => {
+                eprintln!("cadence: {said}");
                 unlogged.insert(repo);
                 continue;
             }
         };
-        for (at, subject) in log.lines().filter_map(|line| line.split_once(' ')) {
-            let Ok(at) = at.parse::<i64>() else {
-                continue;
-            };
-            // The log runs newest first, so a change merged twice keeps
-            // its latest merge.
-            for number in merged_numbers(subject) {
+        for commit in &commits {
+            // The commits run newest first, so a change merged twice
+            // keeps its latest merge.
+            for number in merged_numbers(&commit.said) {
                 found
                     .entry(Named {
                         repo: repo.clone(),
                         number,
                     })
-                    .or_insert(at);
+                    .or_insert(commit.at);
             }
         }
     }
@@ -471,7 +475,7 @@ fn judged<T>(
         .ok()
         .and_then(|kept| serde_json::from_str(&kept).ok())
         .unwrap_or_default();
-    let (found, unread) = merged(&named_in(text, &repos), &repos, &known);
+    let (found, unread) = merged(&named_in(text, &repos), &repos, &known, folder);
     if found != known {
         write_whole(&kept_at, &serde_json::to_string(&found)?)?;
     }
@@ -1419,34 +1423,37 @@ mod tests {
         let said = [("harness #1".to_owned(), wanted[0].1 - DAY)];
         let known = BTreeSet::from([change("harness", 1)]);
         let at = |mirror: &Path| Checkouts::from([("harness".to_owned(), mirror.to_owned())]);
+        // Each mirror is another machine's, so each main is kept apart.
+        let keeps = |machine: &str| root.path().join(machine);
+        let none = BTreeSet::new();
         assert_eq!(
-            merged(&wanted, &at(&own), &BTreeSet::new()),
+            merged(&wanted, &at(&own), &none, &keeps("its-own")),
             (known.clone(), BTreeSet::new()),
             "a change merged in the harness's own repository wasn't found there"
         );
         assert_eq!(
-            merged(&wanted, &at(&core), &BTreeSet::new()),
+            merged(&wanted, &at(&core), &none, &keeps("in-core")),
             (BTreeSet::new(), BTreeSet::new()),
             "a harness change was found merged by core's change of its number"
         );
         let nowhere = root.path().join("nowhere");
         assert_eq!(
-            merged(&wanted, &at(&nowhere), &BTreeSet::new()),
+            merged(&wanted, &at(&nowhere), &none, &keeps("unread")),
             (BTreeSet::new(), BTreeSet::from(["harness".to_owned()])),
             "a mirror git couldn't read wasn't said unread"
         );
         assert_eq!(
-            merged_at(&said, &at(&nowhere), &known).1,
+            merged_at(&said, &at(&nowhere), &known, &keeps("unread")).1,
             BTreeSet::from(["harness".to_owned()]),
             "when a harness change merged was read from a mirror git couldn't say the owner of"
         );
-        let (found, unlogged) = merged_at(&said, &at(&own), &known);
+        let (found, unlogged) = merged_at(&said, &at(&own), &known, &keeps("its-own"));
         assert!(
             found.contains_key(&change("harness", 1)) && unlogged.is_empty(),
             "when a harness change merged wasn't read from its own repository"
         );
         assert_eq!(
-            merged_at(&said, &at(&core), &known),
+            merged_at(&said, &at(&core), &known, &keeps("in-core")),
             (BTreeMap::new(), BTreeSet::from(["harness".to_owned()])),
             "when a harness change merged was read from core's change of its number, or its \
              replies weren't left unjudged"
@@ -1599,7 +1606,7 @@ mod tests {
 
     /// Commits `subject` to `repo`'s main as made at `at`, in seconds,
     /// apart from the account's config, so it neither signs nor asks who.
-    fn commit_at(repo: &Path, subject: &str, at: i64) {
+    pub(super) fn commit_at(repo: &Path, subject: &str, at: i64) {
         let out = std::process::Command::new("git")
             .arg("-C")
             .arg(repo)

@@ -944,7 +944,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             view = args: { inherit args state; };
           in
           map view [
-            [ ]
+            [ "status" ]
             [ "nodes" ]
             [
               "nodes"

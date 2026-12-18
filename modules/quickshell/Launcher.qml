@@ -3856,6 +3856,16 @@ Scope {
         return kindOf(row) !== "" ? "open" : oneWord(Rank.verbIn(row.name ?? "") || "open");
     }
 
+    // Return's word for a row as the foot at rest alone says it: where the
+    // row, or the act its Return does, says it whole (`verbSaid`), those
+    // words, as "go to it, and it's read" tells what going there ends, so no
+    // row is read by a key whose foot didn't say it would be; else its one
+    // word (verbOf), which every other reader of a verb still takes.
+    function returnSaid(row) {
+        const said = String((row?.returns ?? row)?.verbSaid ?? "");
+        return said !== "" ? said : verbOf(row);
+    }
+
     // What the keys do for a row, as the foot says them, a key and its
     // word each: Return's verb, Shift+Return where it can, where the arrows
     // step. Tab is said in the field, at its right edge while there's a
@@ -4353,12 +4363,12 @@ Scope {
         // (VKCF3Z, 2026-11-07; design.md's Return table), and no arrow,
         // since the find's arrows move the caret.
         if (lands(choice))
-            return [["\u21b5", verbOf(choice)]];
+            return [["\u21b5", returnSaid(choice)]];
         // Going elsewhere keeps Return's own word, where it takes him.
         // Return going in says open, on the find and in normal alike, as
         // oil's Return opens a folder, it being the one way in: stepping in
         // has one word wherever it's done (1JQ9TO, 2026-11-05).
-        const more = leadsElsewhere(choice) ? verbOf(choice)
+        const more = leadsElsewhere(choice) ? returnSaid(choice)
             : ((Words.field.hints ?? {}).open ?? "");
         const stepping = stepsIn(choice) || stepsThing(choice);
         // Normal names its keys by letter and lowercase verb, from the
@@ -4370,7 +4380,7 @@ Scope {
         // nothing else steps by them (Joel, 2026-11-05). One with nothing to do yet (`still`), as the file chooser's Open
         // the Marked before anything is marked, says no Return at all
         // rather than a word Return wouldn't do (VKCF3Z, 2026-11-03).
-        const keys = choice.still ? [] : [["\u21b5", stepping ? more : verbOf(choice)]];
+        const keys = choice.still ? [] : [["\u21b5", stepping ? more : returnSaid(choice)]];
         keys.push(...findTaught(choice));
         // Where the line holds a prompt's words, it says how to get to
         // normal's keys and to the list of them, just before Return
@@ -4467,7 +4477,7 @@ Scope {
     // in, - where there's a place to go up to, then : and Space ?.
     function normalKeys(choice, stepping, more) {
         const hints = Words.field.hints ?? {};
-        const keys = choice.still ? [] : [["\u21b5", stepping ? more : verbOf(choice)]];
+        const keys = choice.still ? [] : [["\u21b5", stepping ? more : returnSaid(choice)]];
         // A row that opens on Return but holds parts says Tab goes into
         // them, drawn first, furthest from Return, so it is the first to give
         // way, and Space ? stays just before Return (VKCF3Z, 2026-11-07:
@@ -7310,6 +7320,25 @@ Scope {
     }
     // Words handed over, until the frame begun after them is swapped.
     property var wordsGiven: null
+
+    // A talk's `words` to the session at `address` were refused by its node, which
+    // came to live where no words reach it between their Return and its answer
+    // (Sessions' refusedAfar): kept as its draft, or under what he has typed to it
+    // since (Drafts.js's refused), and laid back whole in the field, their caret at
+    // their end, where the field they were typed in still asks for that address
+    // and is empty. Gives whether they stand in the field again: where they don't,
+    // its asker says where they are read.
+    function refusedBack(address, words) {
+        const key = String(address).toUpperCase();
+        drafts.refused(key, words);
+        if (!open || drafting !== key || prompt.text !== "")
+            return false;
+        const text = String(words).trim();
+        prompt.text = text;
+        prompt.caretTo(text.length);
+        drafted();
+        return true;
+    }
 
     // What a talk's field is still asking for, by whom it goes to.
     readonly property string drafting: asking?.draft ?? ""

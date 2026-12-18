@@ -48,8 +48,9 @@ fn held_before(store: &Memory, many: usize) -> Vec<String> {
         .collect()
 }
 
-/// Skiff's node over `store`, which has read none of its messages.
-fn skiff_over(dir: &Path, store: &Memory) -> Shared<Memory> {
+/// Skiff's node over `store`, which has read none of its messages,
+/// as a node that starts is, here and wherever a case starts one.
+pub(super) fn skiff_over(dir: &Path, store: &Memory) -> Shared<Memory> {
     let processes = Processes::Folder("/nowhere/proc".into());
     holding_skiff(dir, store.clone(), None, processes)
 }

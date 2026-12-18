@@ -262,9 +262,11 @@ is laid and taken away once it is,
 `disk-synced.ts` for the one sync of the scratch's disk that makes
 sure of a part laid, before it goes,
 `scratch-parts-record.ts` for what this machine writes down of
-that laying before a part goes, so an arrival asked again takes it
-up where it stood (`scratch-laid-stands.ts` is where a laying
-stands between two archives),
+that laying before a part goes, in the scratch beside its arrivals'
+records, where a laying run in the agent fence can write, so an
+arrival asked again takes it up where it stood
+(`scratch-laid-stands.ts` is where a laying stands between two
+archives),
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written

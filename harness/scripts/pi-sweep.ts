@@ -101,10 +101,9 @@
  * a capture keeps, keeps whole the git work of those set aside, takes
  * them once it's kept and their quiet days have passed, and tells a living
  * session of its own once (extensions/quest-workflow/sessions/lanes-swept.ts).
- * Then it lists
- * each tree of a hypha that is sealed or seven days without a live
- * cell, and asks that hypha's own release of those listed a day before
- * (pi-sweep-hypha-trees.ts), and each tree a carry brought, giving
+ * Then it lists each tree of a hypha that is sealed or seven days without
+ * a live cell, and asks that hypha's own release of those listed a day
+ * before (pi-sweep-hypha-trees.ts), and each tree a carry brought, giving
  * back those listed a day before whose sessions have ended and that
  * hold nothing their remote lacks (pi-sweep-carried-trees.ts).
  *

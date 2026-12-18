@@ -1876,6 +1876,23 @@ def laid_out(desktop: Desktop) -> Json:
     return cast("Json", was)
 
 
+def foot_said(desktop: Desktop) -> str:
+    """Give the launcher's foot as one line, its words in the order they're drawn."""
+    words = sorted(laid_out(desktop)["foot"], key=lambda word: word["starts"])
+    return " ".join(str(word["text"]) for word in words)
+
+
+def shell_told(desktop: Desktop, since: str, said: str) -> None:
+    """Wait for a line of the shell's journal after the mark `since` that holds `said`."""
+    desktop.machine.wait_until_succeeds(
+        desktop.in_session(
+            "journalctl --user --unit=quickshell --no-pager --output=cat"
+            f" --after-cursor={shlex.quote(since)} | grep -qF {shlex.quote(said)}"
+        ),
+        timeout=timedelta(seconds=30),
+    )
+
+
 def foot_overlaps(desktop: Desktop) -> list[str]:
     """Give each of the foot's words whose ink runs into the next one's, its one line read left on.
 

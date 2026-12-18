@@ -22,7 +22,10 @@
 //!   ([`End::hears_a_proven_sibling`]), a sworn line of each carry
 //!   its node told that left it for that machine;
 //! - and a worker's end tells the end kept as having made it the
-//!   lines it keeps so, first as each link opens, of none too.
+//!   lines it keeps so, first as each link opens, of none too, each
+//!   with how its carry landed where the record of its arrival says
+//!   (`src/moves/landed.rs`), which that end keeps apart from the
+//!   line.
 //!
 //! What a worker told of sworn lines over an earlier link is let go
 //! as the next link under its name opens, as what it told of its
@@ -42,6 +45,7 @@ use tokio::io::AsyncWrite;
 
 use crate::link::tally::Counted;
 use crate::link::{Arrivals, End, Frame, send};
+use crate::moves::landed;
 use crate::share::exchange::Places;
 use crate::share::exchange::carried_beside::sworn::{self, HeldBy, SwornBy};
 use crate::store::Store;
@@ -58,6 +62,9 @@ pub(in crate::link) struct Said {
     key: Option<SwornBy>,
     /// The sworn lines it last said, and none until it said any.
     lines: Option<Vec<Value>>,
+    /// The lines it last told the end that made its machine, as it
+    /// looked at the record of each one's arrival.
+    landed: landed::Said,
     /// Whether its log said why a key or lines weren't kept or said.
     refused: bool,
 }
@@ -91,7 +98,8 @@ impl<S: Store> End<S> {
     /// this one
     /// the lines this machine swears of the carries that left it for
     /// that one, and the end that made this machine the lines kept
-    /// here. Nothing to an end that doesn't say `swears`, nor where
+    /// here, each with how its carry landed
+    /// ([`landed::Said::with_words`]). Nothing to an end that doesn't say `swears`, nor where
     /// this machine shares nothing, which keeps none of it.
     pub(in crate::link) async fn say_sworn(
         &mut self,
@@ -105,7 +113,9 @@ impl<S: Store> End<S> {
         }
         let to_its_maker = self.arrivals == Arrivals::Keeps && self.made_by_other();
         let lines = if to_its_maker {
-            places.sworn_kept()
+            let landed = &mut self.carrying_back.sworn.landed;
+            let kept = places.sworn_kept();
+            kept.map(|lines| landed.with_words(&places.scratch, lines))
         } else if self.hears_a_proven_sibling() {
             self.sworn_to_the_other(&places)
         } else {
@@ -234,7 +244,8 @@ impl<S: Store> End<S> {
     /// Keeps the sworn lines `carries` the other end says: those a
     /// worker this machine held to its name tells it of
     /// ([`Self::keeps_carries_told`]), under that worker's name
-    /// ([`Places::keep_sworn_told`]), and those a worker beside
+    /// ([`Places::keep_sworn_told`]), with how each one's carry
+    /// landed where the worker said ([`landed::keep`]), and those a worker beside
     /// this one, which a pinned key proved, swore of carries to this
     /// machine ([`Places::keep_sworn`]): an end nothing proved could
     /// fill what this machine keeps of the name it says. Any other
@@ -254,8 +265,32 @@ impl<S: Store> End<S> {
                  pinned key proved"
             )),
         };
+        // A word of a landing is kept only of a telling that was.
+        let landed = match (&kept, &self.places) {
+            (Ok(()), Some(places)) if self.keeps_carries_told() => {
+                landed::keep(&places.state, other, carries, jiff::Timestamp::now()).map(drop)
+            }
+            _ => Ok(()),
+        };
         if let Err(why) = kept {
             self.say_unsworn(&why);
+        }
+        if let Err(error) = landed {
+            self.say_unlanded(&error);
+        }
+    }
+
+    /// Says in the log, where nothing was said so over this link
+    /// yet, that what the other end told of how its carries landed
+    /// isn't kept, and last the `error` that kept it out, which
+    /// nothing bounds.
+    fn say_unlanded(&mut self, error: &io::Error) {
+        if !std::mem::replace(&mut self.carrying_back.sworn.refused, true) {
+            said!(
+                "what {} told of how its carries landed can't be kept, said once while this \
+                 link stands: {error}",
+                self.other
+            );
         }
     }
 
