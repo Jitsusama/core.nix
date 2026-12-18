@@ -93,6 +93,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/pi-review-said-at-node.ts"),
 	"scripts/pi-branch-push-at-home.ts": () =>
 		import("../../../scripts/pi-branch-push-at-home.ts"),
+	"scripts/pi-commit-carry-at-home.ts": () =>
+		import("../../../scripts/pi-commit-carry-at-home.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
 	"scripts/pi-cloud-judge.ts": () =>
 		import("../../../scripts/pi-cloud-judge.ts"),

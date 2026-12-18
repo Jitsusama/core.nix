@@ -1,0 +1,7 @@
+{
+	"name": "WAIT_LEAST_MS",
+	"where": "lib/core/work/snapshot-home.ts",
+	"number": 120,
+	"unit": "s",
+	"why": "The least a snapshot waits for the file the person's own machine handed over, to which is added the time its bytes take at the slowest rate a send is taken to cross at. The act answers once the send is taken, so what is left is the landing; two minutes covers a landing end that starts cold, and past the bound the refusal says to ask again, which sends the same file anew."
+}
