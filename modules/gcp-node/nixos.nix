@@ -39,9 +39,10 @@
 # started with (node-said.sh). Metadata changed after the provider made
 # the VM changes nothing the node was told, but for an end put off.
 #
-# Root says two things back by the VM's guest attributes, which the
+# Root says three things back by the VM's guest attributes, which the
 # provider reads over Google's API with no link to the machine: its
-# host key, which every link pins, and whether its node runs.
+# host key, which every link pins, whether its node runs, and, last
+# at each boot, that this boot answers, which a start waits for.
 #
 # The node starts in mycelium's own manager, from boot and again 5 s
 # after each end, on what root kept (node-starts.sh), and lend serve
@@ -730,6 +731,60 @@ in
         OnBootSec = "2min";
         OnUnitActiveSec = "1min";
       };
+    };
+
+    # That this boot answers, said last at each boot to the guest
+    # attribute room/boot as the boot's own id, which the provider's
+    # start waits for before it says the machine started: a node that
+    # dialled at the cloud's word met an sshd that greeted it and then
+    # said nothing for 74 s while the boot went on (0KURZN, 18 Dec).
+    # The id is new at every boot, so the word of a boot before can't
+    # pass for this one's. Said once the boot's target is reached, with
+    # sshd and the host key's word before it, and once the node runs,
+    # waited for a minute at most: a node that never comes up is said
+    # by node-down-said, and a start held for it would be held to its
+    # end for nothing.
+    systemd.services.boot-answers-said = {
+      description = "Say that this boot answers";
+      wantedBy = [ "multi-user.target" ];
+      after = [
+        "multi-user.target"
+        "sshd.service"
+        "host-key-published.service"
+        "user@${toString cfg.myceliumUid}.service"
+        "network-online.target"
+      ];
+      wants = [ "network-online.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        Restart = "on-failure";
+        RestartSec = 5;
+        StandardError = "journal+console";
+      };
+      unitConfig = {
+        StartLimitIntervalSec = 900;
+        StartLimitBurst = 20;
+      };
+      # Kept in Nix because it's one wait and one call, naming
+      # systemctl, curl and the metadata server's address by what this
+      # file says of them. It asks as host-key-published does, reading
+      # no .curlrc, through no proxy.
+      script = ''
+        boot=$(</proc/sys/kernel/random/boot_id)
+        [[ "$boot" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || exit 1
+        systemctl=${config.systemd.package}/bin/systemctl
+        for _ in {1..60}; do
+          node=$($systemctl --user --machine=mycelium@ \
+            is-active ${cfg.nodeUnit} 2>/dev/null) || true
+          [[ "$node" != active ]] || break
+          sleep 1
+        done
+        ${curl} -q --noproxy '*' -fsS --max-time 30 \
+          --retry 20 --retry-all-errors --retry-delay 3 \
+          -X PUT -H 'Metadata-Flavor: Google' --data "$boot" \
+          ${cfg.metadata}/instance/guest-attributes/room/boot
+      '';
     };
   };
 }

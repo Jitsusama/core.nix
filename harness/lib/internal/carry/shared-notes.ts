@@ -61,6 +61,7 @@ import {
 import { type HeldReason, heldFact } from "../../memory/drop-rule.ts";
 import type { HeldEntry } from "../../memory/held-log.ts";
 import type { Fact, MemoryStore } from "../../memory/index.ts";
+import { sameHypha } from "../quest/creation/id.ts";
 import { isRecord } from "../record.ts";
 import { type KnownSecret, knownSecrets } from "../secrets/secrets.ts";
 import {
@@ -287,7 +288,9 @@ function sharedNotesIn(
 		return "it isn't JSON";
 	}
 	if (!isRecord(parsed)) return "it isn't an object";
-	if (parsed.quest !== quest) return "it names another hypha, or none";
+	if (typeof parsed.quest !== "string" || !sameHypha(parsed.quest, quest)) {
+		return "it names another hypha, or none";
+	}
 	if (parsed.machine !== machine) {
 		return "it names another machine than its name does, or none";
 	}
