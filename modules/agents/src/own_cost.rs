@@ -37,6 +37,17 @@
 //! reader takes a span through `over`, so a page, a sum and a lens
 //! say one floor of it, and `within` names the span a floor was
 //! taken from, for a drawer to say.
+//!
+//! The harness now counts a week and a month it begins from the day's
+//! own count, so one it seeds says none below its day (core#15145,
+//! `harness/lib/mesh/usage.ts`). This guard stays all the same: for a
+//! presence seeded before that mend, whose spans were counted apart,
+//! and for the three cases the mend leaves, where a span says a later
+//! `since` truly and so is under one inside it: a day begun afresh at
+//! a carry, under an hour said before it; a span that follows one
+//! another clock ended, under the day that clock's calls are in; and
+//! a span the log counts apart from a day that says no beginning or
+//! has ended.
 
 use serde_json::Value;
 
