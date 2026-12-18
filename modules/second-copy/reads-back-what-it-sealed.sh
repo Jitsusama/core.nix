@@ -4,7 +4,15 @@
 # serve, through a stand-in for ssh that hands the keeper's words to serve
 # as sshd does, with keys made here. A full copy is fetched sealed and
 # signed, a day later a differential, a file reads back out of each byte
-# for byte once a restore is asked and the keeper brings its copies, the
+# for byte once a restore is asked and the keeper brings its copies, a
+# restore that names no path reads all the newest copy holds in one run
+# of the keeper's, the full and its differential over it, with a folder
+# renamed since the full under its new name, a file under two names one
+# file under both, what was removed since gone and a read-only folder
+# taking what moved in it, into a folder of the account's alone, the
+# lines the keeper's note gives open the same by hand whatever TAPE
+# names, a run puts an older keeper's note right and is stopped by none
+# it can't write, the
 # older differential goes only once a newer is counted, a folder past a
 # root's bound is taken apart as far down as the settings say, so it is
 # carried less only what is itself past the bound, however that is
@@ -16,7 +24,9 @@
 # is made anew once the roots are chosen otherwise, so a file the
 # settings newly bring in is held, a count stopped part way goes on, no
 # root is dropped whose total tar says in words it can't read, a
-# forged copy is refused by both ends, a copy signed by
+# forged copy is refused by both ends, held for no full and opened
+# over none, a restore of everything waits where a copy came short or
+# changed as it lay, a copy signed by
 # another key is not kept, a call rests the copy and a silent machine
 # stands the keeper down, a stale copy fails the check, a line of either
 # list no run wrote and an ask in other words reach no shell, a machine
@@ -30,7 +40,14 @@ keeper=$2
 here=$(mktemp -d)
 home=${here}/home
 far=${here}/far
-mkdir -p "${home}/Documents/deep" "${home}/Pictures" "${home}/big" "${home}/checkouts/stash" \
+# Where a restore reads into, named with a mark tar reads as an
+# escape's, and how such a folder goes, a read-only one in it too.
+back=${here}/'read\back'
+gone() {
+  [[ ! -d $1 ]] || find "$1" -type d -exec chmod u+rwx {} +
+  rm -rf "$1"
+}
+mkdir -p "${home}/Documents/deep" "${home}/Pictures/fixed" "${home}/big" "${home}/checkouts/stash" \
   "${home}/.keys" "${home}/.browser/Cache" "${home}/mixed/within/deep" "${home}/mixed/within/Cache"
 
 fail() {
@@ -54,8 +71,21 @@ ssh-keygen -q -t ed25519 -N '' -f "${here}/another"
 
 echo "a letter kept nowhere else" >"${home}/Documents/deep/letter.txt"
 echo "a note at the top of the home" >"${home}/note.txt"
+# With rights of its own, whatever mask this runs under.
+chmod 644 "${home}/note.txt"
 echo "a note named with a mark tar reads as an escape" >"${home}/notes\\today"
 echo "a picture" >"${home}/Pictures/one.jpg"
+# A carried file under two names, one removed once a full is made, and
+# a folder renamed then from one carried place to another, no word in it
+# changed: no differential holds its file, only that it was renamed.
+ln "${home}/Pictures/one.jpg" "${home}/Pictures/one-again.jpg"
+echo "a picture removed since the full" >"${home}/Pictures/blurred.jpg"
+mkdir "${home}/Documents/pages"
+echo "a page, in a folder renamed since the full" >"${home}/Documents/pages/first.txt"
+# And a folder the account can't write, as a home holds, in which a
+# file is replaced once a full is made.
+echo "in a read-only folder, and removed since the full" >"${home}/Pictures/fixed/was.txt"
+chmod 555 "${home}/Pictures/fixed"
 echo "a key" >"${home}/.keys/id"
 echo "fetched again" >"${home}/.browser/Cache/blob"
 echo "a bookmark" >"${home}/.browser/Bookmarks"
@@ -194,10 +224,10 @@ done
 # whole, and what the settings leave out is neither.
 said_of_it() { "${program}" status "${settings}"; }
 says() { grep -qxF -- "$1" <<<"$(said_of_it)"; }
-says "The newest copy carried 8 roots of 14336 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
+says "The newest copy carried 8 roots of 19456 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
   fail "status doesn't count the roots the copy carried and their bytes: $(said_of_it)"
-for carried in "Documents (2048 bytes)" "note.txt (1024 bytes)" 'notes\today (1024 bytes)' \
-  ".keys (1536 bytes)" ".browser (1536 bytes)" "Pictures (1536 bytes)" "big (512 bytes)" \
+for carried in "Documents (3584 bytes)" "note.txt (1024 bytes)" 'notes\today (1024 bytes)' \
+  ".keys (1536 bytes)" ".browser (1536 bytes)" "Pictures (5120 bytes)" "big (512 bytes)" \
   "mixed (5120 bytes)"; do
   says "  ${carried}" || fail "status doesn't name ${carried} among what the copy carried: $(said_of_it)"
 done
@@ -218,10 +248,17 @@ done
 [[ $(fetches) == 0 && $(copies) == 1 ]] || fail "a second run the same day fetched a copy or failed: $(<"${here}/said")"
 
 # A day on, with a file changed, a folder moved into one that is taken
-# apart, and an old file moved onto the name of one the full left out,
+# apart, an old file moved onto the name of one the full left out, a
+# folder renamed from one carried place to another and a file removed,
 # a differential joins the full.
 days_pass 2
 echo "a letter, written again" >"${home}/Documents/deep/letter.txt"
+mv "${home}/Documents/pages" "${home}/Pictures/pages"
+rm "${home}/Pictures/blurred.jpg"
+chmod 755 "${home}/Pictures/fixed"
+rm "${home}/Pictures/fixed/was.txt"
+echo "in a read-only folder, and new since the full" >"${home}/Pictures/fixed/is.txt"
+chmod 555 "${home}/Pictures/fixed"
 mv "${home}/checkouts/stash" "${home}/mixed/stash"
 mv "${home}/checkouts/older" "${home}/mixed/large"
 [[ $(fetches) == 0 ]] || fail "the differential's run failed: $(<"${here}/said")"
@@ -236,14 +273,14 @@ says "  mixed/stash/large (300544 bytes)" ||
 # name; the others out of the full, and nothing the settings leave out.
 # The keeper is told no path a restore asks for.
 asks_back() {
-  rm -rf "${here}/back"
-  [[ $(ends "${program}" restore "${settings}" "$1" "${here}/back") == 0 ]] || fail "a restore of $1 couldn't be asked for: $(<"${here}/said")"
+  gone "${back}"
+  [[ $(ends "${program}" restore "${settings}" "$1" "${back}") == 0 ]] || fail "a restore of $1 couldn't be asked for: $(<"${here}/said")"
   [[ $(fetches) == 0 ]] || fail "the run that brings the copies for $1 failed: $(<"${here}/said")"
   ! grep -qF -- "${1%%$'\n'*}" "${here}/said" || fail "the keeper was told the path a restore asked for: $(<"${here}/said")"
 }
 read_back() {
   asks_back "$1"
-  cmp -s "${home}/$1" "${here}/back/$1" || fail "$1 read back other than it is: $(<"${here}/said")"
+  cmp -s "${home}/$1" "${back}/$1" || fail "$1 read back other than it is: $(<"${here}/said")"
   [[ $(said_of_it) == *"read $1 out of "*"$2"* ]] || fail "$1 was read out of another copy than the $2 one: $(said_of_it)"
 }
 read_back Documents/deep/letter.txt -on-
@@ -257,12 +294,102 @@ read_back mixed/small.txt -full
 read_back mixed/.hidden -full
 read_back mixed/within/small.txt -full
 read_back "mixed/odd"$'\n'"name" -full
-for kept_out in .browser/Cache/blob .browser/Draft checkouts/code film big/film big/film-again \
-  "mixed/s*" 'mixed/a\nb' mixed/within/large "mixed/within/two"$'\n'"lines" \
-  mixed/within/deep/small.txt mixed/within/Cache/blob mixed/stash/large; do
+left_out=(.browser/Cache/blob .browser/Draft checkouts/code film big/film big/film-again
+  "mixed/s*" 'mixed/a\nb' mixed/within/large "mixed/within/two"$'\n'"lines"
+  mixed/within/deep/small.txt mixed/within/Cache/blob mixed/stash/large)
+for kept_out in "${left_out[@]}"; do
   asks_back "${kept_out}"
-  [[ ! -e ${here}/back ]] || fail "${kept_out} is in a copy, though the settings leave it out"
+  [[ ! -e ${back} ]] || fail "${kept_out} is in a copy, though the settings leave it out"
   "${program}" status "${settings}" | grep -q "no kept copy" || fail "status doesn't say no copy holds ${kept_out}"
+done
+
+# A restore that names no path reads all the newest copy holds in one
+# run of the keeper's, which brings the differential before its full:
+# it is held until the full comes, and unpacked over it. The keeper is
+# told nothing of the home, nor the folder read into.
+everything_back() {
+  gone "${back}"
+  [[ $(ends "${program}" restore "${settings}" "${back}") == 0 ]] || fail "a restore of everything couldn't be asked for: $(<"${here}/said")"
+  says "A restore of all the newest copy holds waits for its-keeper to bring its copies." ||
+    fail "status doesn't say a restore of everything waits: $(said_of_it)"
+}
+# Every file in the folder $1 is the home's own, byte for byte, and no
+# file the copies leave out is there.
+is_the_home() {
+  local file
+  while IFS= read -r -d '' file; do
+    cmp -s "${home}/${file}" "$1/${file}" || fail "${file} was read back other than it is in the home"
+  done < <(cd "$1" && find . -type f -print0)
+  for file in "${left_out[@]}"; do
+    [[ ! -e $1/${file} ]] || fail "${file} was read back, though the settings leave it out"
+  done
+}
+everything_back
+[[ $(fetches) == 0 ]] || fail "the run that brings the copies for everything failed: $(<"${here}/said")"
+[[ $(grep -c "a-machine read what its restore asked for out of a-machine-.*-full.tar.zst.age$" "${here}/said") == 1 ]] ||
+  fail "the keeper's one run didn't end on the full everything was read out of: $(<"${here}/said")"
+! grep -qF -e "${back}" -e Documents -e letter "${here}/said" || fail "the keeper was told of the home, or where a restore reads into: $(<"${here}/said")"
+[[ $(said_of_it) == *"The last restore: read all of a-machine-"*"-full.tar.zst.age, and a-machine-"*"-on-"*".tar.zst.age over it, into ${back}."* ]] ||
+  fail "status doesn't say everything was read out of the full and the differential over it: $(said_of_it)"
+is_the_home "${back}"
+# Into a folder of the account's alone, wherever it was asked into:
+# what is read lay under a home no other account reads.
+[[ $(stat -c %a "${back}") == 700 ]] || fail "everything was read into a folder other accounts can read: $(stat -c %a "${back}")"
+# What changed or came since the full is as the differential holds it,
+# and the rest as the full does, a name over two lines among them.
+for whole in Documents/deep/letter.txt mixed/stash/old.txt mixed/large 'notes\today' note.txt .keys/id \
+  .browser/Bookmarks mixed/small.txt mixed/.hidden mixed/within/small.txt "mixed/odd"$'\n'"name" \
+  Pictures/one.jpg Pictures/one-again.jpg Pictures/pages/first.txt Pictures/fixed/is.txt; do
+  [[ -f ${back}/${whole} ]] || fail "${whole} is not among everything read back: $(find "${back}")"
+done
+# The folder renamed since the full is under its new name alone, though
+# no differential holds its file; the file under two names is one file
+# under both; and the file removed since the full is gone.
+[[ ! -e ${back}/Documents/pages ]] || fail "a folder renamed since the full was read back under its older name"
+[[ ${back}/Pictures/one.jpg -ef ${back}/Pictures/one-again.jpg ]] ||
+  fail "a file under two names was read back as two files"
+[[ ! -e ${back}/Pictures/blurred.jpg ]] || fail "a file removed since the full was read back"
+# The folder the full left read-only took what moved in it since, and
+# is read-only again.
+[[ ! -e ${back}/Pictures/fixed/was.txt && $(stat -c %a "${back}/Pictures/fixed") == 555 ]] ||
+  fail "a read-only folder didn't take what moved in it, or isn't read-only now: $(ls -la "${back}/Pictures/fixed")"
+[[ ! -e ${back}.part && ! -e ${here}/state/held.part && ! -e ${here}/state/brought.part ]] ||
+  fail "a restore of everything left a copy in the state folder, or a folder half read"
+
+# The lines the keeper's note gives open the same by hand, the full and
+# then the differential, with the folders the full left read-only made
+# to take what moved in them between the two, and read the copy they are
+# piped where TAPE names a tape that isn't there, which a tar given no
+# file would read. The note says the folder is to be new and empty,
+# since tar removes from it what a copy doesn't hold.
+by_hand() {
+  local line copy=far/${1##*/}
+  line=$(sed -n '/^  age --decrypt/,/--directory INTO$/p' "${far}/HOW-TO-OPEN.txt")
+  [[ -n ${line} ]] || fail "the keeper's note gives no line to open a copy by: $(<"${far}/HOW-TO-OPEN.txt")"
+  line=${line/IDENTITY/identity}
+  line=${line/NAME/${copy}}
+  line=${line/INTO/by-hand}
+  (cd "${here}" && TAPE=${here}/no-tape "${BASH}" -c "${line}") >"${here}/said" 2>&1 ||
+    fail "the line the keeper's note gives doesn't open ${1##*/}: ${line}: $(<"${here}/said")"
+}
+grep -q "a new, empty folder INTO, never one that holds files" "${far}/HOW-TO-OPEN.txt" ||
+  fail "the keeper's note doesn't say a copy is opened into an empty folder: $(<"${far}/HOW-TO-OPEN.txt")"
+mkdir "${here}/by-hand"
+by_hand "${full}"
+between=$(sed -n 's/^  find INTO /find by-hand /p' "${far}/HOW-TO-OPEN.txt")
+[[ -n ${between} ]] || fail "the keeper's note gives no line for the folders a full left read-only: $(<"${far}/HOW-TO-OPEN.txt")"
+(cd "${here}" && "${BASH}" -c "${between}") || fail "the line the keeper's note gives between two copies failed: ${between}"
+by_hand "$(find "${far}" -name '*-on-*.age')"
+diff -r "${back}" "${here}/by-hand" >"${here}/said" 2>&1 ||
+  fail "the lines the keeper's note gives open other than a restore of everything reads: $(<"${here}/said")"
+
+# A path is as a copy holds it, from the home down, and a folder to read
+# into is from the root down: a restore asked for otherwise waits on
+# nothing.
+for asked in "" "${home}/note.txt ${here}/back-2" "note.txt back-2" "note.txt ${here}/back-2 more" "${back}"; do
+  # shellcheck disable=SC2086 # each word of it is one the restore is asked with.
+  [[ $(ends "${program}" restore "${settings}" ${asked}) == 64 ]] || fail "a restore asked with '${asked}' didn't end 64: $(<"${here}/said")"
+  [[ $(said_of_it) != *"waits for"* ]] || fail "a restore asked with '${asked}' waits: $(said_of_it)"
 done
 
 # A newer differential replaces the older, which goes only then.
@@ -281,7 +408,7 @@ for more in $(seq 45); do
 done
 [[ $(fetches) == 0 ]] || fail "the second differential's run failed: $(<"${here}/said")"
 [[ $(copies) == 2 && ! -e ${first} ]] || fail "the older differential is still there, or more went than it: $(ls "${far}")"
-says "The newest copy carried 53 roots of 64000 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
+says "The newest copy carried 53 roots of 68096 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
   fail "status doesn't count the roots of a home that holds many: $(said_of_it)"
 says "  and 13 smaller, of 12800 bytes between them" || fail "status doesn't sum the roots past the 40 it names: $(said_of_it)"
 [[ $(grep -c '^  .* ([0-9]* bytes)$' <<<"$(said_of_it)") == 49 ]] ||
@@ -300,10 +427,13 @@ newest=$(find "${far}" -name '*-on-*.age')
 cp "${newest}" "${here}/true-copy"
 mkdir "${here}/forged"
 echo "another hand's letter" >"${here}/forged/letter.txt"
-tar --create --file=- --directory="${here}/forged" letter.txt | zstd -q |
+# Longer than any true copy here, so that it is a copy come whole and
+# not one come short.
+head -c 30000 /dev/urandom >"${here}/forged/padding"
+tar --create --file=- --directory="${here}/forged" letter.txt padding | zstd -q |
   age --encrypt --recipient "$(age-keygen -y "${here}/identity")" >"${newest}"
-rm -rf "${here}/back"
-[[ $(ends "${program}" restore "${settings}" letter.txt "${here}/back") == 0 ]] || fail "a restore couldn't be asked for: $(<"${here}/said")"
+gone "${back}"
+[[ $(ends "${program}" restore "${settings}" letter.txt "${back}") == 0 ]] || fail "a restore couldn't be asked for: $(<"${here}/said")"
 [[ $(fetches) == 1 ]] || fail "a run over a forged copy didn't fail: $(<"${here}/said")"
 grep -q "changed or removed" "${here}/said" || fail "the run didn't name the copy that changed: $(<"${here}/said")"
 [[ $(ends "${program}" check "${settings}") == 1 ]] || fail "the check passed over a forged copy"
@@ -311,18 +441,124 @@ grep -q "changed or removed" "${here}/said" || fail "the run didn't name the cop
 [[ $(SSH_ORIGINAL_COMMAND="bring ${newest##*/}" "${program}" serve "${settings}" <"${newest}" 2>"${here}/said") == next ]] ||
   fail "a forged copy was read: $(<"${here}/said")"
 grep -q "not as it was sent; nothing of it is opened" "${here}/said" || fail "the restore opened a forged copy, or didn't say why it is refused: $(<"${here}/said")"
-[[ ! -e ${here}/back && ! -e ${here}/back.part ]] || fail "a forged copy's file was left unpacked"
+[[ ! -e ${back} && ! -e ${back}.part ]] || fail "a forged copy's file was left unpacked"
 [[ ! -e ${here}/state/brought.part ]] || fail "a forged copy was left in the state folder"
+
+# A restore of everything tells a copy that is wrong from a line that
+# went wrong. The copy in the file $1 is brought as the keeper would
+# bring it, under its own name or the kept one $2.
+brings() {
+  local name=${2:-$1}
+  SSH_ORIGINAL_COMMAND="bring ${name##*/}" "${program}" serve "${settings}" <"$1" 2>"${here}/said"
+}
+# Nothing of a restore is left but its ask: no folder, whole or half
+# read, and no copy in the state folder but the differential held.
+nothing_read() {
+  [[ ! -e ${back} && ! -e ${back}.part && ! -e ${here}/state/brought.part ]] ||
+    fail "$1 left a folder read into, or a copy in the state folder"
+}
+waits() {
+  nothing_read "$1"
+  says "A restore of all the newest copy holds waits for its-keeper to bring its copies." ||
+    fail "the restore doesn't wait after $1: $(said_of_it)"
+}
+held_now() {
+  [[ $(brings "${here}/true-copy" "${newest}") == next && -s ${here}/state/held.part ]] ||
+    fail "a differential as it was sent isn't held for its full: $(<"${here}/said")"
+}
+cp "${newest}" "${here}/forged-copy"
+head -c 100 "${full}" >"${here}/short-full"
+head -c 100 "${here}/true-copy" >"${here}/short-copy"
+
+# A forged differential, brought whole, is not held for its full, which
+# is then read alone, and the restore says so.
+everything_back
+[[ $(brings "${newest}") == next ]] || fail "a forged differential wasn't passed by: $(<"${here}/said")"
+grep -q "not as it was sent; nothing of it is opened" "${here}/said" || fail "a restore of everything didn't say why a forged copy is refused: $(<"${here}/said")"
+[[ ! -e ${here}/state/held.part ]] || fail "a forged differential is held for its full"
+[[ $(umask 022 && brings "${full}") == restored ]] || fail "the full wasn't read with its differential forged: $(<"${here}/said")"
+[[ $(said_of_it) == *"-full.tar.zst.age into ${back}, and nothing that moved since it was made: ${newest##*/}, the differential on it, was not brought as it was sent."* ]] ||
+  fail "status doesn't say the full was read alone, its differential forged: $(said_of_it)"
+cmp -s "${home}/.keys/id" "${back}/.keys/id" || fail "the full wasn't read whole, its differential forged"
+# Into a folder of the account's alone here too, where the machine's
+# end ran under a mask that lets other accounts read what it makes,
+# as a login's does, and not under the keeper's.
+[[ $(stat -c %a "${back}") == 700 ]] ||
+  fail "a restore under a mask that lets others read made a folder they can read: $(stat -c %a "${back}")"
+[[ ! -e ${back}/letter.txt && ! -e ${back}/Pictures/two.jpg ]] || fail "a forged differential was opened over its full"
+
+# One held as it was sent that another hand changed as it lay is opened
+# over no full: the full is passed by and the restore waits, and reads
+# both once they are brought again.
+everything_back
+held_now
+cp "${here}/forged-copy" "${here}/state/held.part"
+[[ $(brings "${full}") == next ]] || fail "a full was read with its differential changed as it lay: $(<"${here}/said")"
+waits "a differential changed as it lay"
+[[ ! -e ${here}/state/held.part ]] || fail "a differential changed as it lay is still held"
+
+# So it waits where the line dropped as a copy was brought, which says
+# nothing of the copy the keeper holds: the differential come short is
+# not held and not counted wrong, so the full after it is passed by,
+# and a full come short ends nothing.
+[[ $(brings "${here}/short-copy" "${newest}") == next && ! -e ${here}/state/held.part ]] ||
+  fail "a differential that came short is held: $(<"${here}/said")"
+grep -q "came short as its-keeper brought it, 100 bytes of" "${here}/said" || fail "the machine didn't say a copy came short: $(<"${here}/said")"
+[[ $(brings "${full}") == next ]] || fail "a full was read alone after its differential came short: $(<"${here}/said")"
+waits "a differential that came short"
+held_now
+[[ $(brings "${here}/short-full" "${full}") == next ]] || fail "a full that came short ended the restore: $(<"${here}/said")"
+waits "a full that came short"
+
+# Asked for again with a differential held, as while the keeper's run is
+# between it and its full, the restore keeps it. And where the folder
+# asked into is there by the time the full is read, nothing is read
+# over it and nothing half read is left, a read-only folder in it or
+# not.
+everything_back
+[[ -s ${here}/state/held.part ]] || fail "a restore asked for again let go the differential held for its full"
+mkdir "${back}"
+[[ $(brings "${full}") == none && -z $(ls -A "${back}") && ! -e ${back}.part ]] ||
+  fail "a full was read over a folder that is there, or left half read: $(<"${here}/said")"
+[[ $(said_of_it) == *"the folder the restore reads into is there now"* ]] || fail "status doesn't say the folder was there: $(said_of_it)"
+
+# A full that came whole and is another hand's ends the restore with
+# nothing read, the differential held for it gone with it.
+everything_back
+held_now
+[[ $(brings "${here}/forged-copy" "${full}") == none ]] || fail "a forged full was read, or the restore goes on: $(<"${here}/said")"
+nothing_read "a forged full"
+[[ ! -e ${here}/state/held.part ]] || fail "a differential is still held for a full that was refused"
+[[ $(said_of_it) == *"The last restore: nothing was read into ${back}: "*"-full.tar.zst.age as its-keeper brought it is not as it was sent"* ]] ||
+  fail "status doesn't say why nothing was read out of a forged full: $(said_of_it)"
+
+# And the keeper's own run, the true copy back with it, reads both.
+everything_back
 cp "${here}/true-copy" "${newest}"
 [[ $(fetches) == 0 ]] || fail "the run after the true copy was put back failed: $(<"${here}/said")"
+[[ $(said_of_it) == *"-on-"*".tar.zst.age over it, into ${back}."* && -f ${back}/Pictures/two.jpg ]] ||
+  fail "the run after the true copy was put back didn't read everything: $(said_of_it)"
 [[ $(ends "${program}" check "${settings}") == 0 ]] || fail "the check still fails with the true copy back: $(<"${here}/said")"
 
 # A copy a week past, the keeper fetching none, fails the check, and a
-# silent machine still only stands the keeper down.
+# silent machine still only stands the keeper down: a run that still
+# puts right the note an older keeper laid beside the copies, which is
+# read on the day the machine no longer answers.
 days_pass 8
 touch "${here}/silent"
+echo "an older keeper's note" >"${far}/HOW-TO-OPEN.txt"
 [[ $(ends "${program}" check "${settings}") == 1 ]] || fail "a stale copy didn't fail the check: $(<"${here}/said")"
 [[ $(fetches) == 75 ]] || fail "a run with the machine silent ended otherwise than 75: $(<"${here}/said")"
+grep -qF -- "tar --extract --file=- " "${far}/HOW-TO-OPEN.txt" ||
+  fail "a run with the machine silent left an older keeper's note as it was: $(<"${far}/HOW-TO-OPEN.txt")"
+# A note that can't be written, as in a folder with no room, is said
+# and stops no run, and the note that was there stays whole.
+echo "an older keeper's note" >"${far}/HOW-TO-OPEN.txt"
+mkdir "${far}/HOW-TO-OPEN.txt.new"
+[[ $(fetches) == 75 ]] || fail "a run that couldn't write its note ended otherwise than 75: $(<"${here}/said")"
+grep -q "couldn't be written" "${here}/said" || fail "a run didn't say it couldn't write its note: $(<"${here}/said")"
+[[ $(<"${far}/HOW-TO-OPEN.txt") == "an older keeper's note" ]] || fail "a note that couldn't be written whole was written in part"
+rm -r "${far}/HOW-TO-OPEN.txt.new"
 rm "${here}/silent"
 
 # A month on a new full replaces everything, and it still reads back.
@@ -330,6 +566,17 @@ days_pass 30
 [[ $(fetches) == 0 ]] || fail "the second full's run failed: $(<"${here}/said")"
 [[ $(copies) == 1 && ! -e ${full} ]] || fail "after a second full the keeper holds more than it: $(ls "${far}")"
 read_back Documents/deep/letter.txt -full
+# And all of it does, out of a full that has no differential yet, each
+# file with the rights it had, though the keeper's mask, which the
+# machine's end runs under here, would take some.
+everything_back
+[[ $(fetches) == 0 ]] || fail "the run that brings a full alone for everything failed: $(<"${here}/said")"
+[[ $(stat -c %a "${back}/note.txt") == 644 ]] || fail "a file was read back with other rights than it had: $(stat -c %a "${back}/note.txt")"
+[[ $(said_of_it) == *"The last restore: read all of a-machine-"*"-full.tar.zst.age into ${back}."* ]] ||
+  fail "status doesn't say everything was read out of a full that has no differential: $(said_of_it)"
+is_the_home "${back}"
+[[ -f ${back}/many-45 && -f ${back}/Pictures/pages/first.txt ]] ||
+  fail "a full alone wasn't read whole: $(find "${back}")"
 
 # A count stopped part way, the copy's list and signature laid and the
 # copy not yet listed, goes on at the next ask.
@@ -400,7 +647,7 @@ says "Left out of the newest copy, each past a root's bound of 200000 bytes; a f
 says "  big (601600 bytes)" || fail "status doesn't name a root left out whole: $(said_of_it)"
 ! grep -q "^  mixed/" <<<"$(said_of_it)" || fail "a root was taken apart though the settings say none is: $(said_of_it)"
 asks_back mixed/small.txt
-[[ ! -e ${here}/back ]] || fail "mixed/small.txt is in a copy, though its root is left out whole"
+[[ ! -e ${back} ]] || fail "mixed/small.txt is in a copy, though its root is left out whole"
 read_back Documents/deep/letter.txt -full
 
 # A line in either list of what is kept that no run wrote reaches no

@@ -110,8 +110,9 @@ in
 // onLinux {
   # second-copy-keep run whole against second-copy serve, through a
   # stand-in for ssh, with keys made in the build: what is fetched is
-  # sealed and signed, reads back byte for byte, and is refused where
-  # another hand laid it (reads-back-what-it-sealed.sh).
+  # sealed and signed, reads back byte for byte, a path at a time or all
+  # of it in one run, opens by the line the keeper's note gives, and is
+  # refused where another hand laid it (reads-back-what-it-sealed.sh).
   second-copy-reads-back-what-it-sealed =
     pkgs.runCommandLocal "second-copy-reads-back-what-it-sealed"
       {
