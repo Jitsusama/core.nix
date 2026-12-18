@@ -26,7 +26,10 @@
  * hypha held by nobody, the one a person most needs told of, said
  * nothing. It is held as a presence holds one
  * (`lib/mesh/presence-mission.ts`), since the node carries the list
- * as it carries a presence.
+ * as it carries a presence. And it says who asked for it, as its
+ * record is read for one (`lib/internal/quest/fields/asker.ts`): the
+ * person, or a cell by its address, so a reader can lay the hyphae
+ * cells started under the one he asked for and say where each stands.
  *
  * The concluded and retired quests, which the launcher finds as it is
  * typed in, are kept apart in `ended.json`, with less of each: no
@@ -63,6 +66,7 @@ import {
 	type TakenUp,
 } from "../../lib/internal/quest/discovery/left-behind.ts";
 import { extractSectionParagraph } from "../../lib/internal/quest/documents/quest-doc.ts";
+import { askerSaid } from "../../lib/internal/quest/fields/asker.ts";
 import {
 	type Mission,
 	missionFrom,
@@ -123,6 +127,12 @@ export interface QuestIndexEntry {
 	 * both: left out, never null, where it states none or one not whole.
 	 */
 	readonly mission?: Mission;
+	/**
+	 * Who asked for it, as its record or the nearest above it says: the
+	 * person, or a cell's address. Left out where none says, which a
+	 * reader takes as the person's.
+	 */
+	readonly asker?: string;
 	readonly kind: string;
 	/**
 	 * The kind again, under a name the node leaves alone: it serves every
@@ -343,6 +353,7 @@ export function questsIn(
 						: lastLive;
 				const resume = reopened && { ...reopened, ...(at ? { at } : {}) };
 				const swarm = fm.aliases.find((alias) => alias.type === "swarm")?.value;
+				const asker = askerSaid(index, id);
 				const left = taken
 					? leftBehind(taken, id)
 					: running.length === 0
@@ -356,6 +367,7 @@ export function questsIn(
 					title: entry.doc.title ?? id,
 					...(summary ? { summary } : {}),
 					...missionKey(missionFrom(fm._extra)),
+					...(asker ? { asker } : {}),
 					kind: fm.kind,
 					"quest.kind": fm.kind,
 					status: fm.status,

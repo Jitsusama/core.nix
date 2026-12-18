@@ -374,6 +374,28 @@ describe("the quests the desktop lists", () => {
 		expect(unstated).not.toHaveProperty("mission");
 	});
 
+	it("say who asked for a quest: its own record, the cell it split from, or the quest above it", () => {
+		quest(MISSION, "status: active\nasker: person", "# Bootstrap osprey");
+		quest(
+			CHILD,
+			`kind: subquest\nstatus: active\nparent: ${MISSION}`,
+			"# A child",
+		);
+		quest(MIDDLE, "status: active\nsplit-from: misson", "# Split off");
+		quest(OLD, "status: active", "# Asked by nobody it names");
+
+		const listed = questsIn(discoverQuests(root).index, nothingKnown, root);
+		const asker = (id: string) =>
+			listed.find((entry) => entry.id === id)?.asker;
+
+		expect(asker(MISSION)).toBe("person");
+		expect(asker(CHILD)).toBe("person");
+		expect(asker(MIDDLE)).toBe("MISSON");
+		expect(listed.find((entry) => entry.id === OLD)).not.toHaveProperty(
+			"asker",
+		);
+	});
+
 	describe("say which a worker machine left behind", () => {
 		/** The node's answer of the child, taken up from kestrel. */
 		const taken = (namedBy: readonly string[]) =>
