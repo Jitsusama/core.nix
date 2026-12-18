@@ -22,6 +22,7 @@ import {
 	compileCacheFolder,
 	compileFolderOf,
 	keepCompileCacheOutOfReach,
+	loginNodeCompiled,
 	loginRuntimeFolder,
 	RUNTIME_COMPILE,
 	runtimeCompileFolders,
@@ -333,4 +334,56 @@ describe("where pi's compile cache is kept", () => {
 			expect(env[COMPILE_CACHE_VARIABLE]).not.toContain("/tmp/pi-quest-");
 		},
 	);
+});
+
+describe("where a pass finds every pi's node's cache to sweep", () => {
+	/** The cache's folder in the runtime folder, each level made private. */
+	function cache(): string {
+		const own = join(runtime, RUNTIME_COMPILE, "node");
+		mkdirSync(own, { recursive: true, mode: 0o700 });
+		chmodSync(join(runtime, RUNTIME_COMPILE), 0o700);
+		chmodSync(own, 0o700);
+		return own;
+	}
+
+	it("is the login's runtime folder's, whatever the environment names", () => {
+		const own = cache();
+		vi.stubEnv("XDG_RUNTIME_DIR", "");
+		expect(loginNodeCompiled(runtime)).toBe(own);
+	});
+
+	it("is none where no cache stands, and makes none", () => {
+		expect(loginNodeCompiled(runtime)).toBeUndefined();
+		expect(
+			statSync(join(runtime, RUNTIME_COMPILE), { throwIfNoEntry: false }),
+			"nothing was made",
+		).toBeUndefined();
+		expect(
+			loginNodeCompiled(null),
+			"nor with no login's folder",
+		).toBeUndefined();
+	});
+
+	it("is none where a level is a link or open to others", () => {
+		const own = cache();
+		chmodSync(own, 0o755);
+		expect(loginNodeCompiled(runtime), "one others may enter").toBeUndefined();
+
+		chmodSync(own, 0o700);
+		const elsewhere = join(dir, "elsewhere");
+		mkdirSync(join(elsewhere, RUNTIME_COMPILE, "node"), {
+			recursive: true,
+			mode: 0o700,
+		});
+		const linked = join(dir, "linked");
+		mkdirSync(linked, { mode: 0o700 });
+		symlinkSync(
+			join(elsewhere, RUNTIME_COMPILE),
+			join(linked, RUNTIME_COMPILE),
+		);
+		expect(
+			loginNodeCompiled(linked),
+			"one reached through a link",
+		).toBeUndefined();
+	});
 });

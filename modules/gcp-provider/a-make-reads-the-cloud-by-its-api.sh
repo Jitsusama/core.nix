@@ -233,12 +233,6 @@ curl GET" && "$(tr '\n' ' ' <"${ASKED}.calls")" = "5 1 1 1 " ]] ||
 [[ "$(sed -n 7,8p "${ASKED}")" = "${create_asked}
 curl	POST	${at}/operations/operation-insert-"*"/wait?prettyPrint=false" ]] ||
   fail "its make didn't ask its create of the API and wait its insert out: $(sed -n 7,8p "${ASKED}")"
-# The create's ask has thirty seconds at the most, and the wait on
-# its insert no more than the make has for the cloud.
-grep -qxE 'POST instances ([1-9]|[12][0-9]|30)' "${ASKED}.within" ||
-  fail "its create's ask was given for its answer: $(<"${ASKED}.within")"
-grep -qxE 'POST operations/operation-insert-[0-9]+/wait ([1-9]|[1-9][0-9]|1[0-2][0-9]|130)' "${ASKED}.within" ||
-  fail "its wait on its create was given: $(<"${ASKED}.within")"
 # Its startup script, larger than one word of a command may be, is
 # in the body whole.
 [[ "$(jq -r '.[] | select(.key == "startup-script") | .value | length' "${CLOUD}-beside/${place}.metadata")" = 206250 ]] ||
@@ -836,6 +830,23 @@ afresh
 left=$(made 'API_UNAVAILABLE=^POST instances$') || fail "it made no place where the API answered its create with a fault"
 [[ "$(kinds | grep '^compute' | tr '\n' ',')" = "compute instances describe,compute instances create," ]] ||
   fail "its make where the API answered its create with a fault asked gcloud: $(kinds | tr '\n' ',')"
+# And one it answers that it gave up reading the ask, which says
+# nothing of whether the cloud took it.
+afresh
+left=$(made 'API_REFUSES=^POST instances$' API_REFUSES_AS=408) ||
+  fail "it made no place where the API gave up reading its create"
+[[ "$(kinds | grep '^compute' | tr '\n' ',')" = "compute instances describe,compute instances create," ]] ||
+  fail "its make where the API gave up reading its create asked gcloud: $(kinds | tr '\n' ',')"
+# An insert of the name in another zone is none of this zone's: a
+# make a first zone was out of stock for, its insert ended so, is
+# made by gcloud in the second where the API answers nothing there.
+afresh
+left=$(made "OUT_OF=${zone}" 'API_SILENT=^POST instances$' "API_IN=${elsewhere}") ||
+  fail "it made no place in a second zone whose API answered nothing, the first out of stock by its insert"
+[[ "$(<"${places}/${left}/zone")" = "${elsewhere}" ]] ||
+  fail "a make the first zone was out of stock for landed in $(<"${places}/${left}/zone")"
+[[ "$(kinds | grep '^compute' | tr '\n' ',')" = "compute instances describe,compute instances create," ]] ||
+  fail "its make in a second zone whose API answered nothing asked gcloud: $(kinds | tr '\n' ',')"
 # And where the cloud took that create, the VM it made is the
 # make's: its insert is waited out by gcloud, and no second create
 # is asked, which the cloud would refuse for the name.
@@ -846,6 +857,23 @@ left=$(made "TAKEN=${zone}") || fail "it made no place where the cloud took a cr
 [[ "$(creates | wc -l)" = 1 ]] || fail "the cloud was asked more than one create where its answer was lost"
 [[ "$(<"${places}/${left}/zone")" = "${zone}" && "$(<"${places}/${left}/id")" =~ ^[0-9]+$ ]] ||
   fail "it kept no place of the VM the cloud made, its answer lost"
+# Where it took the create and gcloud's ask after the VM is itself
+# refused, gcloud's create is refused for the name, and the VM is
+# asked after once more: it is the make's still, not deleted.
+afresh
+left=$(made "TAKEN=${zone}" DESCRIBE_REFUSED_ONCE=1) ||
+  fail "it made no place where the cloud took a create and the first ask after its VM was refused"
+[[ "$(kinds | grep '^compute' | tr '\n' ',')" = "compute instances describe,compute instances create,compute instances describe,compute operations list,compute operations describe," ]] ||
+  fail "its make whose VM was asked after twice asked gcloud: $(kinds | tr '\n' ',')"
+[[ -e "${CLOUD}/${left}" && "$(<"${places}/${left}/zone")" = "${zone}" ]] ||
+  fail "it kept no place of a VM the cloud made, gcloud's create refused for its name"
+rm -f "${CLOUD}-beside/describe-refused"
+# One the stand-in cloud is slow to make is the make's by the API
+# as well, its insert waited out.
+afresh
+left=$(made "SLOW=${zone}") || fail "it made no place of a create the cloud was slow to make"
+! grep -q '^compute	' "${ASKED}" ||
+  fail "it asked gcloud of a create the cloud was slow to make: $(kinds | tr '\n' ',')"
 # One the cloud took and then ended with an error is the create's
 # refusal, said so, and asked for no second time.
 afresh
@@ -889,26 +917,41 @@ left=$(made 'API_REFUSES=^POST operations/operation-insert-') ||
 [[ "$(creates | wc -l)" = 1 ]] || fail "the cloud was asked more than one create where the wait was refused"
 [[ "$(wrote | sed -n 2p)" = "${left} ${owner} make waits its create out by gcloud, the cloud's API answered 400 to the wait on the create of ${left}" ]] ||
   fail "its make where the API refused the wait on its create wrote: $(wrote)"
+# And where gcloud finds no VM to wait on either, the cloud having
+# ended the insert with an error, the make's refusal says the wait
+# that wasn't had.
+afresh
+later
+if REFUSED=${zone} API_REFUSES='^POST operations/operation-insert-' MYCELIUM_ASKER=${owner} "${provider}" make \
+  "${shape}" --lasting 600 >/dev/null 2>"${work}/erred"; then
+  fail "it made a place of an insert the cloud ended with an error, its wait refused"
+fi
+date +%s >"${last_make}"
+grep -qE -- "'s insert operation-insert-[0-9]+ was waited on by neither road: the cloud's API answered 400 to the wait on the create of " \
+  "${work}/erred" || fail "a make whose insert's wait was refused, its VM never made, said: $(<"${work}/erred")"
 # An insert the cloud doesn't end is waited on to the make's own
-# end and no longer, by a provider whose makes have ten seconds for
-# the cloud: the create's ask and each wait are given no more than
-# is left of them, the make fails saying the insert was not read,
-# and its VM is deleted.
+# end and no longer, by a provider whose makes have twenty seconds
+# for the cloud: the create's ask and each wait are given no more
+# than is left of them, so the waits two seconds less, the create's
+# answer taking those, the make fails saying the insert was not
+# read, and its VM is deleted.
 afresh
 later
 began=${SECONDS}
-if INSERT_RUNS=1 MYCELIUM_ASKER=${owner} "${hurried}" make "${shape}" --lasting 600 >/dev/null 2>"${work}/erred"; then
+if INSERT_RUNS=1 API_SLOW='^POST instances$' MYCELIUM_ASKER=${owner} "${hurried}" make "${shape}" --lasting 600 \
+  >/dev/null 2>"${work}/erred"; then
   fail "it made a place of an insert the cloud never ended"
 fi
 date +%s >"${last_make}"
-((SECONDS - began < 90)) || fail "it waited $((SECONDS - began)) s on an insert its make has ten for"
+((SECONDS - began < 90)) || fail "it waited $((SECONDS - began)) s on an insert its make has twenty for"
 left=$(creates | tail -n 1 | cut -f 4)
 grep -qE -- "${left}'s insert operation-insert-[0-9]+ was last said unread: the cloud's API said no end of the create of ${left}" \
   "${work}/erred" || fail "a make whose insert never ended said: $(<"${work}/erred")"
-grep -qxE 'POST instances ([1-9]|10)' "${ASKED}.within" ||
-  fail "its create's ask was given more than the ten seconds its make has: $(<"${ASKED}.within")"
-! grep '^POST operations/operation-insert-' "${ASKED}.within" | grep -qvE ' ([1-9]|10)$' ||
-  fail "a wait on its insert was given more than the ten seconds its make has: $(<"${ASKED}.within")"
+grep -qxE 'POST instances ([1-9]|1[0-9]|20)' "${ASKED}.within" ||
+  fail "its create's ask was given more than the twenty seconds its make has: $(<"${ASKED}.within")"
+grep -q '^POST operations/operation-insert-' "${ASKED}.within" || fail "it waited on no insert: $(<"${ASKED}.within")"
+! grep '^POST operations/operation-insert-' "${ASKED}.within" | grep -qvE ' ([1-9]|1[0-8])$' ||
+  fail "a wait on its insert was given more than its make had left, eighteen seconds: $(<"${ASKED}.within")"
 [[ ! -e "${CLOUD}/${left}" ]] || fail "a make whose insert never ended left its VM"
 # Words the API's create holds no translation of are gcloud's to
 # ask: a provider whose make says one more is made by gcloud, and

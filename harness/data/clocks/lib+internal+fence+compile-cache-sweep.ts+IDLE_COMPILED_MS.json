@@ -1,0 +1,7 @@
+{
+	"name": "IDLE_COMPILED_MS",
+	"where": "lib/internal/fence/compile-cache-sweep.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "How long an entry of node's compile cache may lie in the login's runtime folder neither read nor written before a pass takes it. A day, where the cache on disk keeps a week, since that folder is memory every session shares; a read moves an entry's time there once a day, so one in steady use may go as its time turns a day old, which costs the next node to load it one compile."
+}

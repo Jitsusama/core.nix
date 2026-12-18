@@ -1160,7 +1160,10 @@
       "in": "on",
       "name": "Bring It Back",
       "verb": "back",
-      "glyph": "queued"
+      "glyph": "queued",
+      "said": {
+        "otherWay": "it's already kept for later \u00b7 :snooze! brings it back"
+      }
     },
     {
       "id": "verb:on:waiting:go",
@@ -1238,7 +1241,10 @@
       "glyph": "queued",
       "act": "ending",
       "ends": "later",
-      "lasts": true
+      "lasts": true,
+      "said": {
+        "otherWay": "it isn't kept for later \u00b7 :snooze saves it"
+      }
     },
     {
       "id": "verb:on:layer:release",

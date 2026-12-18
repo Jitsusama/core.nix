@@ -1,0 +1,7 @@
+{
+	"name": "ASK_ANSWER_MS",
+	"where": "host/service/came-back.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "The longest a realm's background host has to say who it is when the attended host asks, before a restart onto other host code, whether it has come back on that code. A list reads only what the host holds in memory, but a host's loop has held five seconds and more; past ten the restart is held as for a host that didn't answer, and the attended host asks again at its next look, a minute on."
+}

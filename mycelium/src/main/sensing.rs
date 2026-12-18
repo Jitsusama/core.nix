@@ -78,7 +78,7 @@ pub(super) fn sensed(
             after,
             within,
         }),
-        None => Request::Sensed { cell, after },
+        None => Request::Sensed(mycelium::wire::SensedAsked { cell, after }),
     };
     let reply = match answered(&mut client, &request) {
         Ok(reply) => reply,
