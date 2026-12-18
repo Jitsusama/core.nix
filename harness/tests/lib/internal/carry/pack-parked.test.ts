@@ -5,7 +5,13 @@
  * refused with nothing written.
  */
 
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	truncateSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
@@ -218,6 +224,25 @@ describe("a session that can't be packed where it lies", () => {
 			/doesn't rest here/u,
 		);
 		expect(held(home.into), "the handover holds nothing").toEqual([]);
+	});
+
+	it("is refused, with nothing written, where its hypha's scratch holds more than one archive carries", async () => {
+		const home = await parkedHome();
+		const scratch = join(home.into, "..", "..");
+		mkdirSync(scratch, { recursive: true });
+		// Sixty-five mebibytes of nothing: past what one archive takes of a file.
+		writeFileSync(join(scratch, "heavy.bin"), "");
+		truncateSync(join(scratch, "heavy.bin"), 65 * 1024 * 1024);
+
+		const whole = await packParked(home.packing);
+
+		expect(whole, "nothing was packed").toBe(false);
+		expect(home.said.length, "one line of why").toBe(1);
+		expect(
+			JSON.stringify(home.said[0]),
+			"naming what would have stayed behind",
+		).toContain("heavy.bin");
+		expect(held(home.into), "and nothing lies in the handover").toEqual([]);
 	});
 
 	it("is refused where its marker is another session's", async () => {
