@@ -21,8 +21,11 @@ use super::SettleAsked;
 /// its own carries and of where it sees the session; the arrival
 /// is a claim, which that machine's harness holds against the done
 /// file its own carry wrote; the node reads in it only that it
-/// says `whole`.
+/// says `whole`. An ask that says a key this build doesn't know
+/// is refused whole: one from later could narrow what is to be
+/// taken, and passing it by would take more than was asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SettleLanded {
     /// The session whose carry left the scratch.
     pub session: String,

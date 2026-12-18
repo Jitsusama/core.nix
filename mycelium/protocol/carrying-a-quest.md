@@ -3651,7 +3651,11 @@ running here, else `HERE sees that session running on HERE, so the
 scratch its carry left there is in use and stays`. And it sees the
 session running on `from`, else `HERE doesn't see that session
 running on FROM now, so it takes none of its scratch as FROM asks;
-it is asked again`. A carry kept for good, and one a settling or
+it is asked again`. And since the scratch is the hypha's, it sees
+no other session that says it extends the carry's hypha running or
+parked here, else `HERE sees another session of the same hypha
+running on HERE, so the scratch that carry left there is in use
+and stays; it is asked again`. A carry kept for good, and one a settling or
 another taking holds now, is refused as a settling asked is. The
 node reads nothing else in the arrival, which is a claim: the
 harness holds it against the done file this machine's own carry
@@ -3660,7 +3664,10 @@ log says nothing of a refusal; it says each ask it honours, `FROM's
 node asks that the scratch ADDRESS's carry left here be taken: its
 session landed there`. KNOWN WRONG: a scratch whose session was
 carried on from `from`, or ended there, before the ask was honoured
-stays until its hypha ends.
+stays until its hypha ends. KNOWN WRONG: where the session is seen
+is read once, before the run, and nothing holds an arrival behind a
+taking, so a session carried back here while its scratch is being
+taken lands under the run.
 
 Then the node runs `pi-carry settle <quest> --session <session>
 --landed`, the hypha and the session its own record of the carry

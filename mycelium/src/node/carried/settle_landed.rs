@@ -8,13 +8,15 @@
 //! session's arrival file, and asks this one over their link
 //! ([`crate::wire::Request::SettleLanded`]), handing that file.
 //!
-//! This node honours the ask by five things of its own, each read
+//! This node honours the ask by six things of its own, each read
 //! here and none taken from the asker's word: the asker is proved
 //! the end of this node's link with the machine it names; the
 //! newest carry of the session this node keeps is one from this
 //! machine; that carry's own line says the session left for the
-//! machine that asks; the session isn't seen running here; and
-//! this node itself sees it running on the machine that asks. The
+//! machine that asks; the session isn't seen running here; this
+//! node itself sees it running on the machine that asks; and no
+//! other session of its hypha is seen running here, since the
+//! scratch is the hypha's and one that is may stand in it. The
 //! arrival handed is a claim the node judges nothing of: it is
 //! written to `pi-carry settle --landed` with the machine that
 //! asks, and that program holds it against the done file this
@@ -31,6 +33,7 @@
 
 use super::super::Shared;
 use super::fixed_word::{Ended, Unrun, Word};
+use crate::carry::kept;
 use crate::declared::Kind;
 use crate::store::Store;
 use crate::wire::{Reply, Response, SettleLanded};
@@ -90,27 +93,7 @@ impl<S: Store> Shared<S> {
             ));
         };
         let carry = self.newest_from_here(&session).await?;
-        if carry.said("to") != from {
-            return Err(format!(
-                "{here}'s own record says that session left for another machine than {from}, \
-                 so it takes none of its scratch as {from} asks"
-            ));
-        }
-        match self.runs_on().get(&session) {
-            Some(on) if on == here => {
-                return Err(format!(
-                    "{here} sees that session running on {here}, so the scratch its carry \
-                     left there is in use and stays"
-                ));
-            }
-            Some(on) if *on == from => {}
-            _ => {
-                return Err(format!(
-                    "{here} doesn't see that session running on {from} now, so it takes none \
-                     of its scratch as {from} asks; it is asked again"
-                ));
-            }
-        }
+        self.scratch_free_for(&carry, &session, &from)?;
         said!(
             "{}'s node asks that the scratch {}'s carry left here be taken: its session \
              landed there",
@@ -147,5 +130,58 @@ impl<S: Store> Shared<S> {
             said!("{left_out}");
         }
         taken.answer.map(Response::Settled)
+    }
+
+    /// Whether `carry`, this node's own record of `session`'s
+    /// carry from here, and where this node sees sessions now let
+    /// the scratch it left be taken as `from` asks.
+    ///
+    /// # Errors
+    ///
+    /// In words for the asker: where the carry's own line says the
+    /// session left for another machine, the session is seen
+    /// running here or isn't seen running on `from`, or another
+    /// session that says it extends the carry's hypha is seen
+    /// running or parked here.
+    fn scratch_free_for(
+        &self,
+        carry: &kept::Kept,
+        session: &str,
+        from: &str,
+    ) -> Result<(), String> {
+        let here = &self.machine;
+        if carry.said("to") != from {
+            return Err(format!(
+                "{here}'s own record says that session left for another machine than {from}, \
+                 so it takes none of its scratch as {from} asks"
+            ));
+        }
+        match self.runs_on().get(session) {
+            Some(on) if on == here => {
+                return Err(format!(
+                    "{here} sees that session running on {here}, so the scratch its carry \
+                     left there is in use and stays"
+                ));
+            }
+            Some(on) if on == from => {}
+            _ => {
+                return Err(format!(
+                    "{here} doesn't see that session running on {from} now, so it takes none \
+                     of its scratch as {from} asks; it is asked again"
+                ));
+            }
+        }
+        let hypha = carry.said("quest");
+        let sessions = self.lock().state.shared_sessions();
+        let of_hypha = |one: &std::sync::Arc<crate::record::Session>| {
+            one.machine == *here && one.quest.as_deref() == Some(hypha) && super::super::stands(one)
+        };
+        if sessions.iter().any(of_hypha) {
+            return Err(format!(
+                "{here} sees another session of the same hypha running on {here}, so the \
+                 scratch that carry left there is in use and stays; it is asked again"
+            ));
+        }
+        Ok(())
     }
 }

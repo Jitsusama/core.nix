@@ -593,7 +593,7 @@ pub enum Request {
     Recall(RecallFor),
     /// A session's entries, as [`Entries`]'s note says them.
     Entries(Entries),
-    /// A session's entries asked for the person by a linked machine.
+    /// Entries asked for the person by a linked machine ([`EntriesFor`]).
     EntriesFor(EntriesFor),
     /// Say the entries of the log a session on this machine writes,
     /// as the node of the linked machine `from` asks for the session

@@ -19389,8 +19389,9 @@ onLinux {
         # and only where it settles carries, its newest carry of
         # that session is one it ordered from this machine, that
         # carry's own line says the session left for the machine
-        # that asks, it doesn't see the session running here, and
-        # it sees it itself running on the machine that asks. It
+        # that asks, it doesn't see the session running here, it
+        # sees it itself running on the machine that asks, and it
+        # sees no other session of that carry's hypha here. It
         # then runs the harness's `pi-carry settle` with that
         # carry's hypha and session and `--landed`, and no other
         # word, fed the asking machine's name and the arrival on its
