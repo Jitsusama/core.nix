@@ -236,14 +236,16 @@ impl<S: Store> Shared<S> {
                 self.marks.wrote_to(address, &self.machine);
             }
         }
-        (self.marks).typed(Share::Session(line.session), line.sha, mark);
+        let share = Share::Session(line.session);
+        self.marks.typed(share, line.sha, mark).await;
         Ok(Response::Typed)
     }
 
     /// Answers the mark of the steer `asked` names, and drops it, to
     /// the process this node proves owns a session here that goes by
     /// the address the steer was sent to, and to no other. A refusal
-    /// drops no mark.
+    /// drops no mark, and one whose dropping can't be written is
+    /// answered as none and stands.
     async fn was_steered(&self, asked: WasSteered) -> Reply {
         let client = (self.client.ok_or(NO_PROCESS_ASKS)?, self.client_started);
         let refused = format!(
@@ -272,16 +274,16 @@ impl<S: Store> Shared<S> {
         let looked = self.looked_for_a_mark(look).await?;
         looked.map_err(|why| why.unwrap_or(refused))?;
         let mark = (self.marks).was_steered(&asked.address, &asked.name, &asked.sha);
-        Ok(Response::WasSteered(mark))
+        Ok(Response::WasSteered(mark.await))
     }
 
     /// Answers the mark of the start that handed its session the
-    /// first words `asked` sums, and drops it, to the process this
-    /// node proves owns the session `asked` names, and to no other.
-    /// The mark is named by the sum alone: which session a start
-    /// made the node can't tell before that session stands, so the
-    /// first proved pi that asks of the sum is told. A refusal drops
-    /// no mark.
+    /// first words `asked` sums to the process this node proves owns
+    /// the session `asked` names, and to no other, and binds it to
+    /// that session, which alone is answered it again. The mark is
+    /// named by the sum alone: which session a start made the node
+    /// can't tell before that session stands, so the first proved
+    /// pi that asks of the sum is told. A refusal binds no mark.
     async fn was_started(&self, asked: WasStarted) -> Reply {
         let client = (self.client.ok_or(NO_PROCESS_STARTED)?, self.client_started);
         let refused = format!(
@@ -290,11 +292,12 @@ impl<S: Store> Shared<S> {
             client.0,
             named(&asked.session)
         );
-        let (read, session) = (self.read_for_a_mark(), asked.session);
+        let (read, session) = (self.read_for_a_mark(), asked.session.clone());
         let look = move || read.owns(client, &session).map(drop);
         let looked = self.looked_for_a_mark(look).await?;
         looked.map_err(|why| why.unwrap_or(refused))?;
-        Ok(Response::WasStarted(self.marks.was_started(&asked.sha)))
+        let mark = self.marks.was_started(&asked.sha, &asked.session);
+        Ok(Response::WasStarted(mark.await))
     }
 
     /// Marks the steer `asked` names, which crossed a link and which
@@ -330,7 +333,8 @@ impl<S: Store> Shared<S> {
             at: jiff::Timestamp::now().as_millisecond(),
             typed: asked.typed,
         };
-        (self.marks).steered(&asked.address, &asked.name, &asked.sha, mark);
+        let marks = &self.marks;
+        (marks.steered(&asked.address, &asked.name, &asked.sha, mark)).await;
         Ok(Response::SteerCrossed)
     }
 }

@@ -48,7 +48,7 @@ const QUEST: &str = "QEST-20261106-3WRKR5";
 const PATIENCE: Duration = Duration::from_secs(60);
 
 /// The carry of [`SESSION`] to tern, as the node keeps its line.
-fn carried() -> Kept {
+pub(super) fn carried() -> Kept {
     let at: jiff::Timestamp = "2026-12-18T16:00:00Z".parse().expect("a time");
     Kept {
         id: format!("{SESSION}:{at}"),
@@ -90,7 +90,7 @@ fn claims(shared: &Shared<Memory>) {
 }
 
 /// [`parked`], its hold claimed.
-async fn parked_and_claimed(dir: &Path) -> Shared<Memory> {
+pub(super) async fn parked_and_claimed(dir: &Path) -> Shared<Memory> {
     let shared = parked(dir).await;
     claims(&shared);
     shared
@@ -99,7 +99,7 @@ async fn parked_and_claimed(dir: &Path) -> Shared<Memory> {
 /// Links skiff's node with tern over a pipe, once skiff's node may
 /// ask tern: tern's end writes each steer it takes into an inbox of
 /// its own, under `dir`. Answers where [`ADDRESS`]'s inbox lies there.
-async fn lands_on_tern(shared: &Shared<Memory>, dir: &Path) -> PathBuf {
+pub(super) async fn lands_on_tern(shared: &Shared<Memory>, dir: &Path) -> PathBuf {
     let (near, far) = tokio::io::duplex(1 << 16);
     let of_work = |machine: &str| Realm {
         name: "work".to_owned(),
@@ -172,7 +172,7 @@ async fn until(what: &str, mut holds: impl FnMut() -> bool) {
 
 /// Each steer that stands in the inbox `folder`, by its file's name,
 /// oldest first; none where the folder isn't there.
-fn steers_in(folder: &Path) -> Vec<Value> {
+pub(super) fn steers_in(folder: &Path) -> Vec<Value> {
     let entries = fs::read_dir(folder).into_iter().flatten();
     let mut files: Vec<PathBuf> = (entries.filter_map(|entry| Some(entry.ok()?.path())))
         .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
@@ -198,8 +198,17 @@ fn lies_unread(shared: &Shared<Memory>, said: &Value) {
 /// person's, as skiff's node writes a steer it saw the person's own
 /// launcher ask: marked. Answers the file's name and the sum of its
 /// bytes, which name the mark.
-fn lies_marked(shared: &Shared<Memory>, text: &str) -> (String, String) {
-    let mut steer = Steer::new(ADDRESS, &json!({"text": text, "from": "person"})).expect("a steer");
+pub(super) fn lies_marked(shared: &Shared<Memory>, text: &str) -> (String, String) {
+    lies_marked_for(shared, ADDRESS, text)
+}
+
+/// [`lies_marked`], in the inbox of `address`.
+pub(super) fn lies_marked_for(
+    shared: &Shared<Memory>,
+    address: &str,
+    text: &str,
+) -> (String, String) {
+    let mut steer = Steer::new(address, &json!({"text": text, "from": "person"})).expect("a steer");
     steer.checked = true;
     assert!(
         steer.asked_by("launcher", 1_797_610_000_000),
@@ -209,15 +218,24 @@ fn lies_marked(shared: &Shared<Memory>, text: &str) -> (String, String) {
         .marks
         .delivered(&steer, &shared.steers)
         .expect("it is written into its inbox, marked");
-    let written = fs::read(shared.steers.join(ADDRESS).join(&name)).expect("its file reads");
+    let written = fs::read(shared.steers.join(address).join(&name)).expect("its file reads");
     let sum = crate::steer::sum(&written);
     (name, sum)
 }
 
-/// Whether skiff's node holds the mark of the steer `named`, which
-/// is kept no more once this has asked.
-fn marked(shared: &Shared<Memory>, (name, sum): &(String, String)) -> bool {
-    shared.marks.was_steered(ADDRESS, name, sum).is_some()
+/// Whether skiff's node holds the mark of the steer `named` in
+/// [`ADDRESS`]'s inbox, which this spends none of.
+pub(super) fn marked(shared: &Shared<Memory>, named: &(String, String)) -> bool {
+    marked_for(shared, ADDRESS, named)
+}
+
+/// [`marked`], of a steer in the inbox of `address`.
+pub(super) fn marked_for(
+    shared: &Shared<Memory>,
+    address: &str,
+    (name, sum): &(String, String),
+) -> bool {
+    shared.marks.holds_steer(address, name, sum).is_some()
 }
 
 /// Does what the holder of [`HOLD`] does as its claim goes with a

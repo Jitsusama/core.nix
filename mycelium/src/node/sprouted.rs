@@ -447,7 +447,7 @@ impl<S: Store> Shared<S> {
         // Its asker asked a sprout, so a machine that won't begin its
         // start at home is said to name the sprout's call.
         let reply = asking.start(start).await.map_err(at_home::a_sprouts);
-        self.marks.start_asked(laid, &reply, &self.machine);
+        (self.marks.start_asked(laid, &reply, &self.machine)).await;
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply.map_err(|why| left_out.unbegun(why)) {
             Ok(Response::Started(started)) => {

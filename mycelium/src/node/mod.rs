@@ -6441,7 +6441,7 @@ struct Shared<S> {
     fences: Arc<fences::Seen>,
     /// The looks it takes at its sessions' processes, each held to a bound.
     looks: Arc<looks::Looks>,
-    /// The person's marks it keeps, in its memory alone.
+    /// The person's marks it keeps, in memory and in a file of its own.
     marks: Arc<marks::Marks>,
     /// The holds it remembers starting, each with its holder's process
     /// and the fence it was started in, where it tells of processes by
@@ -9584,6 +9584,7 @@ impl<S: Store> Shared<S> {
             holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
+            marks: marks::Marks::kept_beside(&carries, &hello.realm),
             biddings: bidding::kept_beside(&carries, &hello.realm, &asks),
             arrangements: arrangements::beside(&carries, &hello.realm, &asks, sharing.as_ref()),
             let_gone: Arc::default(),
@@ -9635,7 +9636,6 @@ impl<S: Store> Shared<S> {
             unread: Arc::default(),
             spawners: Arc::new(asker::Spawners::on(&hello.machine)),
             tends: Arc::default(),
-            marks: Arc::default(),
             hosts,
             logs,
             words: Arc::new(words),

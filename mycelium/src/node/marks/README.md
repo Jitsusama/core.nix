@@ -9,8 +9,19 @@ apart from itself:
   the steer was sent to; a steer that crossed a link is marked for
   the end of the node's link with the machine that made it, by the
   surface that end says; a start's mark is answered to a process it
-  proves owns the session it asks for; and each refusal is said in
-  the words the protocol's page says.
+  proves owns the session it asks for, the first such session and
+  that one again; and each refusal is said in the words the
+  protocol's page says.
+- `kept.rs`: the file the node keeps its marks in, so a node that
+  starts again answers of each as it would have had it not stopped.
+  One file of the node's state folder, for its account alone,
+  written whole beside itself and renamed; a mark spent is written
+  so before the answer that rests on it, and a write that fails
+  answers none and spends nothing; the mark of a steer sent on is
+  spent whatever is written, since the steer has crossed. It is
+  read once, as the node
+  starts, and believed only whole and only where no other account
+  could have written it. The times of `written.rs` are in no file.
 - `passed.rs`: a pick passed on. The person picks an answer on
   another machine, for a session that machine knows only by a stub
   this node told it, and the end of this node's link with that
@@ -67,7 +78,9 @@ apart from itself:
 
 The marks at a worker socket are in `../worker/own/marks.rs`. The
 store has no cases beside it: what its two bounds let go, that a
-name said again takes its mark's place and that a steer's mark is
-answered once are held through both sockets, in
-`../tests/persons_marks.rs` and the folder beside it, where each is
-shown to fail on a node from before the store.
+name said again takes its mark's place, that a steer's mark is
+answered once, that a start's is answered to one session alone and
+that a node begun again over the same state answers of each are
+held through both sockets, in `../tests/persons_marks.rs` and the
+folder beside it, where each is shown to fail on a node from before
+what it holds.

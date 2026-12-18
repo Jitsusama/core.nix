@@ -21,7 +21,9 @@
 //! the bytes it wrote for an asker it proved. So a steer that claims
 //! the person crosses, as one this node checked, only where that
 //! mark stands, and the mark is spent as the machine says it was
-//! told. One with no mark, as after this node started again, is sent
+//! told (`Marks::sent_on`), in the node's memory and in the file it
+//! keeps its marks in through its own start. One with no mark, as
+//! one this node started again before it had written, is sent
 //! neither checked nor as anybody else's: it stays, and the log says
 //! so by its address and its file's name alone.
 
@@ -189,7 +191,7 @@ impl<S: Store> Shared<S> {
                 (steer.talk()).and_then(|talk| steer::open_talk(&self.steers, address, talk).err());
             match self.asks.steer_sent(to, steer).await {
                 Ok(Ok(Response::Steered { .. })) => {
-                    self.marks.was_steered(address, &name, &sum);
+                    self.marks.sent_on(address, &name, &sum).await;
                     let left = (std::fs::remove_file(folder.join(&name)).err())
                         .map(|error| format!("; it couldn't be taken out of the inbox: {error}"));
                     let unopened =

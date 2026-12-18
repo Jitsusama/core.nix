@@ -17,7 +17,9 @@
 //! of the account that no fence holds. The mark is laid before the
 //! start is asked, so a session quick to ask finds it, and taken back
 //! where the start began nothing on this machine: a start a link
-//! takes to another machine bears none.
+//! takes to another machine bears none. Until the start has begun
+//! here the mark is in memory alone, so a node that stops meanwhile
+//! keeps none of a start it can't say began.
 
 use super::super::asker::surface::OfASprout;
 use super::super::{FIRST_TEXT, Processes, asker};
@@ -135,18 +137,21 @@ impl Marks {
     }
 
     /// Keeps `laid` where `reply` says its start began on `here`,
-    /// this machine, and takes it back of any other: one refused,
+    /// this machine, written to the node's file before the sprout
+    /// is answered, and takes it back of any other: one refused,
     /// one that failed, and one a link took elsewhere, whose session
     /// asks another node.
-    pub(in crate::node) fn start_asked(
+    pub(in crate::node) async fn start_asked(
         &self,
         laid: Option<Laid>,
         reply: &Result<Response, String>,
         here: &str,
     ) {
         let began = matches!(reply, Ok(Response::Started(started)) if started.machine == here);
-        if let (Some(Laid(nth)), false) = (laid, began) {
-            self.unstarted(nth);
+        match laid {
+            Some(Laid(nth)) if began => self.began(nth).await,
+            Some(Laid(nth)) => self.unstarted(nth),
+            None => {}
         }
     }
 }

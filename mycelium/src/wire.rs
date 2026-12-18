@@ -549,7 +549,8 @@ pub enum Request {
     WasTyped(marked::Said<marked::WasTyped>),
     /// Whether this node saw the person ask a steer a session took, answered once.
     WasSteered(marked::Said<marked::WasSteered>),
-    /// Whether it began a session's start for the person, answered once.
+    /// Whether it began a session's start for the person: answered the
+    /// first session that asks of it and that session again, no other.
     WasStarted(marked::Said<marked::WasStarted>),
     /// A link's end having its node mark a steer it carried ([`marked::SteerCrossed`]).
     SteerCrossed(marked::Said<marked::SteerCrossed>),
