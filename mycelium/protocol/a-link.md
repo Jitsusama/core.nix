@@ -1138,7 +1138,7 @@ The lines are:
    each, and takes 1,024 lines of a word; an end past those is
    refused, and a line past them is judged as one no word named.
 4. `{"Presence": {"session", "body", "leases", "held", "stuck",
-   "started_by", "held_before", "returning"}}`:
+   "started_by", "held_before", "returning", "started_on"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
    id or its starter change, or the `addresses`, `groups`, `stops` or
@@ -1219,21 +1219,28 @@ The lines are:
    (The Socket), which the other end writes
    into the presence as `startedByAs`, only where it is an address and
    the presence names a `held` id. A worker's node is whoever runs on
-   the machine lent, so its word is kept only of an address the hearing
+   the machine lent, so its word is kept of an address the hearing
    machine's rows show on no machine but that worker: none that a
    living session of the hearing machine's own lists, and none that a
    session any other machine sent lists, however long that machine has
-   been out of reach. So a worker names its own sessions, and a cell
-   nothing there has heard of yet, and no other; one not kept is said
-   in the log once a link, with the address. It is judged as the
+   been out of reach. Of an address a session another machine sent
+   lists it is kept only where that machine bears it out, by the
+   `started_on` it says, as below; of one a living session of the
+   hearing machine's own lists, never. So a worker names its own
+   sessions, a cell nothing there has heard of yet, and a cell whose
+   own machine's book counted the start, and no other; one not kept
+   is said in the log once a link, with the address. It is judged as the
    presence is heard, so one kept stays until the worker says that
    presence again, whatever has come to show the address since; and
    said again it is kept still where the row the hearing machine
    keeps of that session through that worker names the same address
    as its starter, in whatever case. So a cell carried to another
    machine stays the starter of each lane it left, and the worker is
-   given no word it lacked. A lane a worker first says after its
-   starter came to show on another machine reads as started by
+   given no word it lacked. A word not kept is judged again as the
+   hearing machine's rows move, 256 such words a link at the most,
+   and is kept once the starter's machine lists the worker and the
+   hold. A lane whose starter shows on another machine that lists
+   no such hold reads as started by
    nobody, and so does one whose row went in between: its end
    carried out, or its worker's node gone longer than the minute a
    session it leaves unnamed is held. Either field a presence
@@ -1359,7 +1366,41 @@ The lines are:
    and all a node says of a session that is no map of words says
    neither. The end tells of the first such once while its link
    stands, on its standard error, by the word's key and its session
-   and never by what the word said. A node
+   and never by what the word said.
+   `started_on` is the holds on other machines that the session's
+   cell started, as that machine's node's book of starts names
+   them: each by its machine and its held id, newest first and 64
+   at most. The other end writes it into the presence as
+   `startedOnAs`. A worker's word of a starter whose address shows
+   on another machine is kept where a row that machine sent of the
+   address lists the worker and the hold in its `startedOnAs`, and
+   is dropped where none does. It goes only when it moved since
+   the link last said it of that session, and as an empty list
+   where no hold stands, so a frame that says none leaves the list
+   last said kept. It goes beside a session told cut as beside
+   one told whole, since the judge at the other end reads it by
+   the session's addresses, which a cut keeps. The other end lays
+   it in place of anything
+   the presence says under that name, which it drops first, and
+   only beside a presence the sending end says as its own
+   machine's, never a stub's: each hold on another machine than
+   the sender, by an id a hold could have, none twice. The list
+   grants nothing. One judge reads it, the one that weighs a
+   worker's word of a starter, and a reader takes no `startedOnAs`
+   as leave for anything. Known wrong: where two machines each say
+   what is not so, one listing a hold and the other naming its
+   starter, that starter is kept. The end asks its node with
+   `{"StartedOn": [address]}` apart from the link's other work, by
+   the addresses of each living session of its machine that it
+   tells the other end of, held or not, at the node's own socket:
+   the worker socket, which a session on a worker machine asks,
+   takes no such ask. An address is asked about
+   again after 30 seconds, with the next presence or the next
+   minute's keep, and one ask names 1024 addresses at the most.
+   What a node that can't answer last said stands until it
+   answers, and a node from before the ask is read as saying none.
+   An end from before `started_on` says none and reads past one
+   said. A node
    started again says what its rows say then, so a `let-go` it has
    forgotten is said no longer. An end older than the words says
    neither and drops both: between a newer end and an older, neither
@@ -1743,14 +1784,17 @@ The lines are:
    link of its own tells another machine of it.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
-   "started_by", "held_before", "returning"}}`: `set` holds each
+   "started_by", "held_before", "returning", "started_on"}}`: `set`
+   holds each
    field at the top of its body that
    is new or changed since the body last sent, as it now reads, and
    `unset` names each field gone. `leases`, `held`, `started_by`,
-   `held_before` and `returning` go as in a `Presence`. The last four
+   `held_before`, `returning` and `started_on` go as in a `Presence`.
+   `held`, `started_by`, `held_before` and `returning`
    go whole each time, so a patch that says none of one leaves none
    kept; one that names no `leases` leaves the holding kept standing,
-   as a `Presence` that names none does. A field that moved goes
+   as a `Presence` that names none does, and one that names no
+   `started_on` leaves the list last said. A field that moved goes
    whole, so a tick goes as
    its `at` alone. The end keeps, of each session, the body last heard
    over the link, until it ends, and makes each patch whole against it
