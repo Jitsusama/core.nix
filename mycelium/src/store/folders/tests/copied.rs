@@ -17,6 +17,12 @@
 //! copies are listed at an ask, and says beside it the fault of its
 //! own that turns it red. They are a Linux's alone: what a Mac's
 //! watch tells of a folder whose mode moves is not known here.
+//!
+//! A watch tells of each copy the store itself moves as well, a
+//! moment after, so under one a case can't tell the store's own
+//! word of a copy from the watch's. The cases named for no watch
+//! telling hold the names as a watch does and make none: there,
+//! only what the store tells of itself moves a name.
 
 use std::cell::Cell;
 use std::fs;
@@ -24,11 +30,12 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use notify::event::{Flag, RemoveKind};
+use notify::event::{AccessKind, Flag, MetadataKind, ModifyKind, RemoveKind};
 use notify::{Event, EventKind};
 use serde_json::json;
 
 use super::super::{Folders, lists};
+use crate::store::folder::copied::Heard;
 use crate::store::{Change, Changes, Store};
 
 /// A week, in milliseconds: how long the mesh keeps a message.
@@ -117,6 +124,15 @@ impl Mesh {
         let store = self.opened();
         let changes = store.changes().expect("the store tells its changes");
         (store, changes)
+    }
+
+    /// A store on this mesh whose copies' names are held as a watch
+    /// holds them, with no watch made: nothing tells of a copy that
+    /// moves but the store that moves it.
+    fn unwatched(&self) -> (Folders, Heard) {
+        let store = self.opened();
+        let heard = store.listing.copies().hear(self.own.clone());
+        (store, heard)
     }
 
     /// The id of the message stamped `seconds` after the first here.
@@ -236,6 +252,37 @@ async fn a_copy_this_store_keeps_is_named_at_the_next_ask() {
     );
 }
 
+// Its own fault: a copy this store writes with its file told to
+// nothing as it is written, or one kept of words that stand told to
+// nothing as it is kept, each left for a watch to tell of.
+#[tokio::test]
+async fn a_copy_this_store_keeps_is_named_with_no_watch_telling() {
+    let mesh = Mesh::new();
+    let (store, _heard) = mesh.unwatched();
+    assert!(mesh.asked(&store).is_empty(), "the first ask lists none");
+    let put = mesh.put(&store, 0);
+    mesh.take_away(&put);
+    {
+        let _shut = mesh.shut();
+        assert_eq!(
+            mesh.asked(&store),
+            std::slice::from_ref(&put),
+            "a copy this store wrote with its file isn't named by the store's own word"
+        );
+    }
+    let stood = mesh.id(1);
+    mesh.lay(&stood);
+    let kept = store.put_message(&stood, &json!({"id": stood}));
+    assert!(!kept.expect("its copy is kept"), "the words are not new");
+    mesh.take_away(&stood);
+    let _shut = mesh.shut();
+    assert_eq!(
+        mesh.asked(&store),
+        [put, stood],
+        "a copy this store kept of words that stood isn't named by the store's own word"
+    );
+}
+
 // Its own fault: a copy another store of the account keeps, as the
 // end of a link another machine dialled does, that the watch names
 // and nothing takes.
@@ -283,6 +330,29 @@ async fn a_copy_let_go_as_no_message_is_named_no_more_at_the_next_ask() {
     );
 }
 
+// Its own fault: a copy let go as it is read told to nothing by
+// the store that lets it go, and left for a watch to tell of.
+#[tokio::test]
+async fn a_copy_let_go_as_no_message_is_named_no_more_with_no_watch_telling() {
+    let mesh = Mesh::new();
+    let (store, _heard) = mesh.unwatched();
+    let (cut, whole) = (mesh.put(&store, 0), mesh.put(&store, 1));
+    for id in [&cut, &whole] {
+        mesh.take_away(id);
+    }
+    let named = [cut.clone(), whole.clone()];
+    assert_eq!(mesh.asked(&store), named, "each by its copy");
+    fs::write(mesh.own.join(format!("{cut}.json")), b"{").expect("cut short");
+    assert_eq!(store.message(&cut), None, "it reads as none");
+    let _shut = mesh.shut();
+    let left = mesh.asked(&store);
+    assert_eq!(
+        left,
+        [whole],
+        "the copy let go is named still: the store's own word didn't take its name"
+    );
+}
+
 // Its own fault: a copy taken away, as another store of the
 // account lets one go, that the watch names and nothing takes, so
 // its message is named for as long as the names are kept.
@@ -327,6 +397,31 @@ async fn a_copy_the_hour_lets_go_is_named_no_more_at_the_next_ask() {
         mesh.asked(&store),
         both[1..],
         "the copy the hour let go is named still, or the copies were listed again"
+    );
+}
+
+// Its own fault: a copy the hour lets go told to nothing by the
+// store whose hour it is, and left for a watch to tell of.
+#[tokio::test]
+async fn a_copy_the_hour_lets_go_is_named_no_more_with_no_watch_telling() {
+    let mesh = Mesh::new();
+    let (store, _heard) = mesh.unwatched();
+    // As the case under a watch: one of eight days ago, one of now.
+    let aged = mesh.put(&store, -(WEEK / 1000) - 24 * 60 * 60);
+    let fresh = mesh.put(&store, 0);
+    for id in [&aged, &fresh] {
+        mesh.take_away(id);
+    }
+    let named = [aged, fresh];
+    assert_eq!(mesh.asked(&store), named, "each by its copy");
+    store.hour_passes();
+    assert_eq!(mesh.asked(&store), named, "the hour is done at this ask");
+    let _shut = mesh.shut();
+    let left = mesh.asked(&store);
+    assert_eq!(
+        left,
+        named[1..],
+        "the copy the hour let go is named still: the store's own word didn't take its name"
     );
 }
 
@@ -441,6 +536,42 @@ async fn a_watch_that_may_have_missed_a_copy_has_the_copies_listed_again() {
         assert!(
             mesh.asked(&store).is_empty(),
             "the copies are named from what was kept though the watch {how}"
+        );
+    }
+}
+
+// Its own fault: a watch's word that alters no name, of a file
+// opened or of a new mode, the copies' folder's own too, read as
+// the folder going or as a copy missed, so the names are let go.
+// The store's watch asks for no such word, so only one made up
+// shows it.
+#[tokio::test]
+async fn a_word_that_alters_no_name_leaves_the_copies_named_from_what_is_kept() {
+    let mesh = Mesh::new();
+    let (store, _heard) = mesh.unwatched();
+    let kept = mesh.put(&store, 0);
+    let copy = mesh.own.join(format!("{kept}.json"));
+    mesh.take_away(&kept);
+    let named = mesh.asked(&store);
+    assert_eq!(named, std::slice::from_ref(&kept), "by its copy");
+    let _shut = mesh.shut();
+    let moded = EventKind::Modify(ModifyKind::Metadata(MetadataKind::Permissions));
+    let opened = EventKind::Access(AccessKind::Any);
+    for (how, kind, path) in [
+        ("the folder's new mode", moded, mesh.own.clone()),
+        ("a copy's new mode", moded, copy.clone()),
+        ("the folder opened", opened, mesh.own.clone()),
+        ("a copy opened", opened, copy),
+    ] {
+        lists(
+            &store.listing,
+            &mesh.messages,
+            &Ok(Event::new(kind).add_path(path)),
+        );
+        assert_eq!(
+            mesh.asked(&store),
+            std::slice::from_ref(&kept),
+            "the copies are listed again once the watch told of {how}"
         );
     }
 }
