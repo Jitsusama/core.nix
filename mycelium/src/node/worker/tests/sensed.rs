@@ -287,11 +287,11 @@ async fn a_machines_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers
 
 // Which session a hold runs is that hold's own word, and so is the
 // wake its presence names where a session writes its own. So a lane
-// reads by it only what any cell of the machine might: of a cell in no
-// fence that names this lane's hold, the records of units open to
-// every cell and none of one open to the unfenced alone. A cell of
-// another hold, or of another machine, it reads nothing of, though an
-// address is no secret.
+// in a hold the node says no fence of reads only what any cell might:
+// of a cell in no fence that names this lane's hold, the records of
+// units open to every cell and none of one open to the unfenced alone.
+// A cell of another hold, or of another machine, it reads nothing of,
+// though an address is no secret.
 #[tokio::test]
 async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -325,7 +325,7 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
         let records = own["Ok"]["Sensed"].as_array().expect("its records");
         assert_eq!(records.len(), 2, "{own}");
         assert_eq!(records[0]["said"], TERN, "{own}");
-        // A lane is proved by name alone, so it is told how many of
+        // The node says no fence of its hold, so it is told how many of
         // its cell's records it is kept from, and nothing of them.
         assert_eq!(records[1]["held_back"], 1, "{own}");
         assert!(records[1].get("seq").is_none(), "{own}");

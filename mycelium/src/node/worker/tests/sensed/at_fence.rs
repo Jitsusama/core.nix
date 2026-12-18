@@ -165,3 +165,97 @@ async fn a_lane_reads_its_cells_records_of_units_open_to_the_fence_its_hold_was_
     })
     .await;
 }
+
+/// Holds that `lane` reads of its cell what every cell may and is
+/// told both its other wants hold a record held back, `why` it reads
+/// so.
+fn reads_what_every_cell_may(lane: &Lane, why: &str) {
+    let (said, _, held_back) = lane.read(0);
+    assert_eq!(said, [TERN], "{why}: shown what every cell may");
+    let held_back = &held_back["held_back"];
+    assert_eq!(held_back, &json!(2), "{why}: told of both wants held back");
+}
+
+// The fence a read is judged at is the node's own sealed word of the
+// hold and nothing else: where it says none, where what says it could
+// be another's writing, and where it says strict, the lane reads as a
+// strictly fenced cell does, which is what every cell may.
+#[tokio::test]
+async fn a_lane_whose_holds_fence_the_node_says_strict_or_not_at_all_reads_what_every_cell_may() {
+    beside_a_fenced_machine(true, |lane| {
+        reads_what_every_cell_may(lane, "the node says no fence of its hold");
+        lane.says(Kind::Fence);
+        sealed(&lane.machine.held, false);
+        reads_what_every_cell_may(lane, "what says its fence could be another's writing");
+        sealed(&lane.machine.held, true);
+        lane.says(Kind::Strict);
+        reads_what_every_cell_may(lane, "the node says strict of its hold");
+    })
+    .await;
+}
+
+// Where a node's sessions run as its own account, one of them may
+// write what says a hold's fence, and the seal passes it as that
+// account's: so the word proves nothing there, and a lane of such a
+// node reads as a strictly fenced cell whatever it says.
+#[tokio::test]
+async fn a_lane_of_a_node_whose_sessions_run_as_its_own_account_reads_what_every_cell_may() {
+    beside_a_fenced_machine(false, |lane| {
+        lane.says(Kind::Fence);
+        reads_what_every_cell_may(lane, "its sessions may write what says its hold's fence");
+    })
+    .await;
+}
+
+// A wait stands for up to an hour, and a session may switch its fence
+// on meanwhile, which the node then says of its hold. The wait is
+// judged as it ends, so it shows nothing a read asked then wouldn't.
+#[tokio::test]
+async fn a_wait_whose_hold_is_said_strict_while_it_stands_is_answered_as_a_strict_one() {
+    beside_a_fenced_machine(true, |lane| {
+        lane.says(Kind::Fence);
+        let (_, seq, _) = lane.read(0);
+        let wait = |within: u32| {
+            json!({"SensedWithin": {"cell": "8HOME1", "after": seq, "within": within}})
+        };
+        let mut waiting: Vec<Client> = (0..4)
+            .map(|_| {
+                let mut one = lane.asks();
+                one.say(&wait(20));
+                one
+            })
+            .collect();
+        // A fifth is refused once the four stand, which is how this
+        // knows they do, each begun in a hold said fenced. It is asked
+        // so many times and no more, however long each ask takes.
+        let mut asked = 0;
+        loop {
+            let fifth = lane.asks().ask(&wait(0));
+            let full = |why: &str| why.contains("wait already");
+            if fifth["Err"].as_str().is_some_and(full) {
+                break;
+            }
+            asked += 1;
+            assert!(asked < 1_000, "the four waits never stood: {fifth}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        lane.says(Kind::Strict);
+        let lines = [line(TERN, "draft", "no"), line(KESTREL, "draft", "no")];
+        let said = json!({"Found": {"source": "changes", "lines": lines}});
+        let found = lane.asks().ask(&said);
+        assert_eq!(found["Ok"]["Found"]["moved"], 2, "both units move: {found}");
+        for one in &mut waiting {
+            let answer = one.next();
+            let (said, _, held_back) = shown(&answer);
+            assert_eq!(
+                said,
+                [TERN],
+                "a wait that ends in a hold said strict shows what every cell may: {answer}"
+            );
+            let held_back = &held_back["held_back"];
+            assert_eq!(held_back, &json!(2), "and says both wants held back: {answer}");
+            assert!(!answer.to_string().contains("kestrel"), "{answer}");
+        }
+    })
+    .await;
+}
