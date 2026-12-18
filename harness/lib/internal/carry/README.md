@@ -193,7 +193,9 @@ starts in and under, as two verbs say them and as an arrival asked
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled,
 `settle-here.ts` for a settle by this machine's own records, of the
-whole carry or of the one tree its session names),
+whole carry or of the one tree its session names, its done file
+found under the name the machine's node goes by where its hostname
+is another),
 an ended hypha's scratch taken away where its node couldn't empty it
 (`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
 owner closed to itself),
