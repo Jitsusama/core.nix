@@ -72,6 +72,10 @@ export interface Given {
 	readonly refuses?: readonly Model[];
 	/** What pi's move throws, where it finds no key for a model it listed. */
 	readonly fails?: string;
+	/** The models pi's move throws for, the others moved onto as ever. */
+	readonly throwsOn?: readonly Model[];
+	/** How many of the log's first writes fail. */
+	readonly writeFails?: number;
 	/**
 	 * What the machine's table, or pi's move, waits on before it answers,
 	 * and what pi's move waits on once the session is on the model, as
@@ -111,7 +115,12 @@ export function session(has: readonly Model[], given: Given = {}) {
 	let level = given.startedAt ?? "xhigh";
 	// The model the session is on, which its context reads as it stands.
 	let on: Model | undefined;
+	let failing = given.writeFails ?? 0;
 	const pi = fakePi({
+		appendEntry: ((customType: string, data?: unknown) => {
+			if (failing-- > 0) throw new Error("no log to write");
+			pi.recorded.entries.push({ customType, data });
+		}) as never,
 		registerVirtualModel: (given.noVirtual
 			? undefined
 			: (model: Virtual) => {
@@ -122,6 +131,9 @@ export function session(has: readonly Model[], given: Given = {}) {
 		setModel: (async (model: Model) => {
 			await given.waits?.move;
 			if (given.fails !== undefined) throw new Error(given.fails);
+			if (given.throwsOn?.includes(model)) {
+				throw new Error(`No API key for ${model.provider}/${model.id}`);
+			}
 			if (given.refuses?.includes(model) || !asks.includes(model)) return false;
 			moved.push(model);
 			on = model;

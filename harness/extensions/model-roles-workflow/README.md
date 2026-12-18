@@ -147,7 +147,9 @@ started on what its machine starts any session on, so a row that
 names nothing it can ask moves nothing and reads no settings, and
 neither does a move pi refuses or one that fails. A session that
 runs on no model yet, as a fresh process may while its credentials
-settle, is moved all the same.
+settle, is moved all the same, and one already on the model its
+kind names is not handed to pi: it takes the table's effort where
+it is.
 
 The start waits fifteen seconds for the move and then goes on. A
 move not begun by then is not made, and one pi is still making,
@@ -155,7 +157,8 @@ settling a provider's credentials, is undone when it lands: the
 first request is out on what the session ran on as its start went
 on, so it is put back there. Where it can't be, since it ran on no
 model then or pi now refuses that one, it stays on the kind's model
-and a second entry says so. A start that goes on between pi putting
+and a second entry says so, once pi has answered: a put-back pi is
+still making is in no entry yet. A start that goes on between pi putting
 the session on the model and pi saying so finds it there, and the
 move counts as made. The first request leaves a moment after the
 start goes on, so a move that lands in that moment is undone as

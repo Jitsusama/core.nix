@@ -347,7 +347,6 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 		/** Finish a move pi has made: its effort, and the log's entry, with `also` beside its warning. */
 		const land = (also?: string) => {
 			if (landed) return;
-			landed = true;
 			// The start's own effort is the caller's, and the table's stands
 			// where it named none. Where the table names none either, as for
 			// the machine's default model, the level the session was started
@@ -364,8 +363,19 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 				...(kind === undefined ? {} : { kind }),
 				...(said === undefined ? {} : { warning: said }),
 			});
+			// Only once it is written: a write that fails as the start goes
+			// on is tried again when pi answers.
+			landed = true;
 			if (handed !== undefined) handed.kept = true;
 		};
+		// Already there, as where the machine starts a session on what the
+		// row names first: pi is not asked, since its move would check
+		// credentials the session has and set its settings' effort again.
+		const on = ctx.model;
+		if (on?.provider === model.provider && on.id === model.id) {
+			land();
+			return true;
+		}
 		if (handed !== undefined) handed.moving = { model, land };
 		if (!(await pi.setModel(model))) return false;
 		// Read once the move is in: a start that found the session on
@@ -480,8 +490,17 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 				"warning",
 			);
 		};
+		let shippedSaid = false;
+		/** Tell a session with a screen, once its table is read, why its machine's own rows are not. */
+		const ship = () => {
+			if (shippedSaid || unread === undefined) return;
+			shippedSaid = true;
+			shipped(role, unread, ctx);
+		};
 		const wentOn = "its start went on before it was moved";
 		lapses.push(() => {
+			// Said here too: a move that hangs for good never comes back to.
+			ship();
 			const { moving } = handed;
 			const on = ctx.model;
 			if (
@@ -512,7 +531,7 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 					handed.went === undefined &&
 					(await move(runs, startedAt, unread, ctx, handed))
 				) {
-					shipped(role, unread, ctx);
+					ship();
 					return;
 				}
 				if (handed.went !== undefined) {
@@ -533,7 +552,7 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 			why = error instanceof Error ? error.message : String(error);
 		}
 		keep(why);
-		shipped(role, unread, ctx);
+		ship();
 		// Not of a move that landed as the start went on and failed after.
 		if (why !== undefined && stays) tell(why);
 	};

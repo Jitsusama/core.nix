@@ -49,6 +49,24 @@ describe("a session whose start handed it a kind of work", () => {
 		});
 	});
 
+	// pi's own move would check credentials the session already has,
+	// which can hang, and set its settings' effort over the table's.
+	it("is not handed to pi where it already runs on what its kind names, and takes the table's effort", async () => {
+		const { pi, moved, levels, hand } = session([ASTRA, FABLE]);
+
+		await hand("find", ASTRA);
+
+		expect(moved, "asked of pi").toEqual([]);
+		expect(levels).toEqual(["high"]);
+		expect(pi.recorded.entries[0]?.data).toEqual({
+			role: "find",
+			model: "openai/astra:high",
+			rank: 0,
+			passed: [],
+			kind: "find",
+		});
+	});
+
 	// It already runs on what its machine starts a session on, so a row
 	// that names nothing it can ask moves nothing, fails nothing and
 	// reads no settings, each read of which waits on pi's lock.
@@ -186,7 +204,7 @@ describe("a session whose start handed it a kind of work", () => {
 		const table = new Promise<void>((done) => {
 			read = done;
 		});
-		const { notices, handAsItsStart } = session([ASTRA, FABLE], {
+		const { pi, notices, handAsItsStart } = session([ASTRA, FABLE], {
 			waits: { table },
 			warning: "config.json: bad JSON",
 		});
@@ -195,6 +213,21 @@ describe("a session whose start handed it a kind of work", () => {
 		read();
 		await start.ended();
 
+		// Written as the start went on, before the table said anything:
+		// the role and the kind are what spend reads, and they are there.
+		expect(pi.recorded.entries).toEqual([
+			{
+				customType: ROLE_ENTRY,
+				data: {
+					role: "build",
+					model: "anthropic/fable:xhigh",
+					rank: -1,
+					passed: [],
+					kind: "study",
+					warning: "its start went on before it was moved",
+				},
+			},
+		]);
 		expect(notices).toEqual([
 			"role/build runs as the package ships it, since this machine's own rows are not read: config.json: bad JSON",
 		]);
@@ -227,6 +260,67 @@ describe("a session whose start handed it a kind of work", () => {
 		]);
 	});
 
+	// A move that hangs for good never comes back to say anything, so
+	// what is known as the start goes on is said then.
+	it("is told as its start goes on why its machine's rows aren't read, where pi is still moving it", async () => {
+		const { pi, notices, handAsItsStart } = session([ASTRA, FABLE], {
+			waits: { move: new Promise(() => {}) },
+			warning: "config.json: bad JSON",
+		});
+
+		await handAsItsStart("find", FABLE, 5);
+
+		expect(notices).toEqual([
+			"role/find runs as the package ships it, since this machine's own rows are not read: config.json: bad JSON",
+			"This session's kind of work, find, moved it onto no model of role/find, so it stays on what it was started on: its start went on before it was moved",
+		]);
+		expect(pi.recorded.entries[0]?.data).toMatchObject({
+			warning: "config.json: bad JSON; its start went on before it was moved",
+		});
+	});
+
+	// A fresh process may be on no model as its kind is handed and on
+	// one by the time its start goes on, which its first request goes
+	// to: that is where a late move is undone onto.
+	it("is put back on what it ran on as its start went on, not as its kind was handed", async () => {
+		let answer = () => {};
+		const move = new Promise<void>((done) => {
+			answer = done;
+		});
+		const { pi, moved, ctx, handAsItsStart } = session([ASTRA, FABLE], {
+			waits: { move },
+		});
+
+		const going = handAsItsStart("find", undefined, 5);
+		ctx(FABLE);
+		const start = await going;
+		answer();
+		await start.ended();
+
+		expect(moved, "onto the role's model and back").toEqual([ASTRA, FABLE]);
+		expect(pi.recorded.entries).toEqual([wentOn]);
+	});
+
+	// The log's write is swallowed as the start goes on, so whatever
+	// ends the move writes what the start could not.
+	it("keeps the role once its move ends where the log could not be written as its start went on", async () => {
+		let read = () => {};
+		const table = new Promise<void>((done) => {
+			read = done;
+		});
+		const { pi, handAsItsStart } = session([ASTRA, FABLE], {
+			waits: { table },
+			writeFails: 1,
+		});
+
+		const start = await handAsItsStart("find", FABLE, 5);
+		expect(pi.recorded.entries, "as the start goes on").toEqual([]);
+		read();
+		await start.ended();
+
+		expect(pi.recorded.entries).toEqual([wentOn]);
+	});
+
 	/** What the log of a move that could not be undone keeps beside the first. */
 	const stranded = {
 		customType: ROLE_ENTRY,
@@ -247,6 +341,7 @@ describe("a session whose start handed it a kind of work", () => {
 	it.each([
 		["it ran on no model as its start went on", undefined, {}],
 		["pi refuses what it ran on then", FABLE, { refuses: [FABLE] }],
+		["pi fails moving it back", FABLE, { throwsOn: [FABLE] }],
 	])(
 		"stays on the kind's model where pi moved it late and %s, and its log says so",
 		async (_which, on, given) => {
@@ -308,6 +403,55 @@ describe("a session whose start handed it a kind of work", () => {
 
 		expect(moved, "never put back").toEqual([ASTRA]);
 		expect(pi.recorded.entries, "once pi answered").toEqual([landed]);
+		expect(notices).toEqual([]);
+	});
+
+	/** The entry of a move onto the find row's first model. */
+	const onAstra = {
+		customType: ROLE_ENTRY,
+		data: {
+			role: "find",
+			model: "openai/astra:high",
+			rank: 0,
+			passed: [],
+			kind: "find",
+		},
+	};
+
+	it("keeps the role of a move made as its start went on once pi answers, where the log could not be written then", async () => {
+		let answer = () => {};
+		const told = new Promise<void>((done) => {
+			answer = done;
+		});
+		const { pi, handAsItsStart } = session([ASTRA, FABLE], {
+			waits: { told },
+			writeFails: 1,
+		});
+
+		const start = await handAsItsStart("find", FABLE, 5);
+		expect(pi.recorded.entries, "as the start goes on").toEqual([]);
+		answer();
+		await start.ended();
+
+		expect(pi.recorded.entries).toEqual([onAstra]);
+	});
+
+	// The session is on the kind's model and its log says so: a failure
+	// in pi after that is no move that was not made.
+	it("is told nothing, and its log stands, where pi fails after a move made as its start went on", async () => {
+		let fail = (_why: Error) => {};
+		const told = new Promise<void>((_done, failed) => {
+			fail = failed;
+		});
+		const { pi, notices, handAsItsStart } = session([ASTRA, FABLE], {
+			waits: { told },
+		});
+
+		const start = await handAsItsStart("find", FABLE, 5);
+		fail(new Error("an extension failed"));
+		await start.ended();
+
+		expect(pi.recorded.entries).toEqual([onAstra]);
 		expect(notices).toEqual([]);
 	});
 
