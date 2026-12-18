@@ -12008,7 +12008,7 @@ impl<S: Store> Shared<S> {
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
         let now = jiff::Timestamp::now().as_millisecond();
         let who = self.who();
-        let mut made = self.ties_named(&who, now).ties.clone();
+        let mut made = BTreeMap::clone(&self.ties_named(&who, now).ties);
         made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
         made
     }
@@ -12116,9 +12116,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
-    /// they were woven a moment ago where every cell goes by the names
-    /// it did then. The time and the names are read once the weaving is
-    /// taken, then the node, then its arrivals, as every reader takes them.
+    /// last woven, a moment ago or of the very ties, where every cell
+    /// goes by the names it did then. The time and the names are read once
+    /// the weaving is taken, then the node, then its arrivals, as every
+    /// reader takes them.
     fn woven(&self) -> Arc<woven::Weave> {
         self.woven_at(|| jiff::Timestamp::now().as_millisecond())
     }
@@ -12131,11 +12132,8 @@ impl<S: Store> Shared<S> {
     /// is told to read the one weaving that now stands. Those watching
     /// cells are told only where a cell's network moved.
     fn woven_at(&self, clock: impl Fn() -> i64) -> Arc<woven::Weave> {
-        let weave = self.weaving.woven(
-            clock,
-            || self.who(),
-            |who, now| self.ties_named(who, now).ties.clone(),
-        );
+        let ties = |who: &woven::Who, now| Arc::clone(&self.ties_named(who, now).ties);
+        let weave = self.weaving.woven(clock, || self.who(), ties);
         match self.weaving.untold() {
             woven::Moved::Nothing => {}
             moved => self.said.woven_moved(moved == woven::Moved::Cells),
@@ -24190,6 +24188,7 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    mod weave_stands;
     // And the day's talk by ten-minute spans, folded when asked.
     mod talked;
     // And a machine shown at its maker's cost and by its maker's name.
