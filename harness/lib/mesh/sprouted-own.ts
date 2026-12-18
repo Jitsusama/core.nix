@@ -30,13 +30,13 @@ import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
 import { shownLines } from "./shown-line.ts";
 
-/** A lane a session sprouted, as its node's book names it. */
+/** A lane a session sprouted, as its node tells it. */
 export interface SproutedLane {
-	/** The machine it landed on. */
+	/** The machine it stands on: where it landed, or where a carry moved it. */
 	readonly machine: string;
-	/** Its hold there. */
+	/** The id its sprout was answered, which its end is asked by, wherever it stands. */
 	readonly held: string;
-	/** Its cell's address, where the node's book keeps one. */
+	/** Its cell's address, where the node lists one session where it stands. */
 	readonly address?: string;
 }
 
