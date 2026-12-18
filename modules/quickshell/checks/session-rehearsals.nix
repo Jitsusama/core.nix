@@ -70,6 +70,9 @@ in
       # How the journal's line of the marked want kept off begins.
       kept = ''kept a want of FAULTY ("FAULTY question-1") off the person's lists'';
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # case, sets what Quickshell runs it with, or counts a line Nix quotes
+    # that the run's journal is held to.
     pkgs.runCommandLocal "a-rehearsals-want-reaches-no-list-bell-or-count" { } ''
       export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
       ${lib.getExe pkgs.bash} ${../tests/stand-ins/sessions-behind-the-lock-state.sh} $XDG_STATE_HOME
