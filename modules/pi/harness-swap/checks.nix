@@ -77,8 +77,11 @@ onLinux {
   # own seconds, with room past them before it is stopped. Where the
   # machine names the mark its hosts wait on it too, before a restart
   # onto other code alone, asked by the link the system keeps, and the
-  # guard is told they do. An account with no hosts has nothing a swap
-  # restarts, so guards none.
+  # guard is told they do. A host left down asks whether its swap
+  # felled it ahead of the saying that it is down, of the harness's own
+  # install and by the account's own pi-packages, whatever it answers,
+  # and no host's unit names it. An account with no hosts has nothing a
+  # swap restarts, so guards none.
   where-pi-is-hosted-the-harness-is-guarded =
     let
       unsat = hosted { };
@@ -86,9 +89,13 @@ onLinux {
       away = waitsFor sat "someone at the machine";
       call = waitsFor sat "a call on";
       plain = account workstation;
+      down = sat.systemd.user.services."pi-host-down@".Service;
+      # What a host left down runs, word by word: the asking, then what
+      # it asks first, then the saying.
+      fell = lib.splitString " " (lib.head (lib.toList down.ExecStart));
     in
     holds "where-pi-is-hosted-the-harness-is-guarded"
-      "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, with the ref the machine says stops a commit and no other, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; its hosts don't wait on the mark the machine names before a restart onto other code, wait on it for their heap too, wait on one where the machine names none, or the guard isn't told which; an account with no hosts guards its harness; or one that waits on the shell's mark is built with no pace between switches."
+      "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, with the ref the machine says stops a commit and no other, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; its hosts don't wait on the mark the machine names before a restart onto other code, wait on it for their heap too, wait on one where the machine names none, or the guard isn't told which; a host left down doesn't ask whether its swap felled it before it is said to be down, asks it of another install or another pi-packages, isn't said to be down where the asking fails, or a host's own unit names the asking; an account with no hosts guards its harness; or one that waits on the shell's mark is built with no pace between switches."
       (
         guard.restarts == [
           (lib.head guard.restarts)
@@ -136,6 +143,23 @@ onLinux {
           ]
         && lib.hasSuffix "/bin/systemctl" (lib.elemAt guard.after.command 1)
         && guard.after.seconds == 330
+        && lib.hasPrefix "/nix/store/" (lib.head fell)
+        && lib.hasSuffix "-harness-swap-asks-first" (lib.head fell)
+        && lib.hasSuffix "-harness-swap-fell" (lib.elemAt fell 1)
+        &&
+          lib.sublist 3 2 fell == [
+            "/home/someone/.local/share/pi-packages/${lib.removePrefix "git:" sat.jitsusama.pi-packages.harness.source}"
+            (lib.removePrefix "git:" sat.jitsusama.pi-packages.harness.source)
+          ]
+        && lib.elemAt fell 5 == lib.head guard.restarts
+        && lib.elemAt fell 7 == "/etc/profiles/per-user/someone/bin/pi-packages"
+        && lib.length fell == 10
+        && lib.length (lib.toList down.ExecStart) == 1
+        && lib.hasSuffix "/bin/pi-host-down" (lib.elemAt fell 8)
+        && lib.last fell == "%i"
+        && !(down ? ExecStartPre)
+        && sat.systemd.user.services.pi-host-one-background.Unit.OnFailure == [ "pi-host-down@%N.service" ]
+        && !(plain.systemd.user.services ? "pi-host-down@")
         && sat.systemd.user.services ? pi-host-one-attended
         && sat.systemd.user.services ? pi-host-one-background
         && !(plain.jitsusama.pi-packages.guards ? ${plain.jitsusama.pi-packages.harness.source})
@@ -147,10 +171,16 @@ onLinux {
   # harness-swap-test.sh, as the account would run it, with its own
   # tools and no others: two versions of a small harness walked by this
   # repository's own host-reach.ts, a mark, a file of holds over a real
-  # git history, and a stand-in for systemd.
+  # git history, and a stand-in for systemd. What a host left down asks
+  # is held there too, over the same versions and a stand-in for
+  # pi-packages.
   the-harness-guards-commands-answer-each-case =
     let
       program = check: lib.head check.command;
+      # What a host left down runs: the asking, then what it asks first.
+      down = lib.splitString " " (
+        lib.head (lib.toList sat.systemd.user.services."pi-host-down@".Service.ExecStart)
+      );
     in
     pkgs.runCommandLocal "the-harness-guards-commands-answer-each-case"
       {
@@ -171,6 +201,8 @@ onLinux {
             (lib.getExe (
               lib.findFirst (package: lib.getName package == "someone-is-at-the-machine") null sat.home.packages
             ))
+            (lib.elemAt down 1)
+            (lib.head down)
           ]
         }
         touch $out

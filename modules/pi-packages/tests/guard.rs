@@ -2,8 +2,11 @@
 //! repository: what its guard holds a swap on and what each command is
 //! told. What its reading after does to a swap already made, and what a
 //! turn back keeps, is in guard/read.rs; what a swap says before it is
-//! made is in guard/first.rs.
+//! made is in guard/first.rs, and a turn back asked later than any
+//! reading in guard/back.rs.
 
+#[path = "guard/back.rs"]
+mod back;
 mod common;
 #[path = "guard/first.rs"]
 mod first;

@@ -19,7 +19,13 @@
 # since which starts systemd counts as its own restarts, and that a
 # start by hand puts that count back to nothing, is systemd's to show:
 # a swap whose hosts were restarted by hand is kept, and one whose host
-# systemd restarted since is turned back. The stand-in,
+# systemd restarted since is turned back. A host that falls starting on
+# a harness swapped in under it, later than that reading, is past it: so
+# alice's harness is guarded as an account's is (modules/pi/harness-swap),
+# and a host systemd leaves down on a version it never came back on turns
+# her install back to the one it did, by her own pi-packages, and is
+# started there, which only systemd's own OnFailure=, its start limit
+# and its states show. The stand-in,
 # pi-hosts-recover-host.sh,
 # says ready and pings as the harness's host does, and records the entry it
 # was given. The tests are pi-hosts-recover-vm-test.py, which pytest runs
@@ -63,14 +69,24 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     environment.etc."harness-swap-reading".source = import ../../../modules/pi/harness-swap/read.nix {
       inherit lib pkgs;
     };
-    home-manager.users.alice = {
+    # The walk that says what a host loads of a version, which each
+    # version of the harness keeps and the tests give theirs.
+    environment.etc."harness-host-reach.ts".source = ../../../harness/scripts/host-reach.ts;
+    # alice's pi-packages is asked where the system links it.
+    home-manager.useUserPackages = true;
+    home-manager.users.alice = account: {
       imports = [
         self.homeModules.pi-packages
+        ../../../modules/pi/harness-swap/home.nix
         ../../../modules/pi/host.nix
         ../../../modules/pi/journal-pain
         ../../../modules/pi/unit-pain
       ];
       home.stateVersion = "26.05";
+      # The harness is a package of hers, so its swaps are guarded. Nothing
+      # is fetched: the machine has no network, so her install holds only
+      # what the tests lay in it.
+      jitsusama.pi-packages.sources = [ account.config.jitsusama.pi-packages.harness.source ];
       jitsusama.pi.hosts.test = {
         pi = "${pkgs.emptyDirectory}/pi";
         node = lib.getExe node;

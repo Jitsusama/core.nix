@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use pi_packages::ask::{Asked, Named, asked};
+use pi_packages::ask::{Asked, Kept, Named, asked};
 use pi_packages::run::Pace;
 use terminal_kit::Exit;
 
@@ -172,6 +172,67 @@ fn a_commit_named_short_or_with_no_package_is_refused() {
     let failure = asked(&["--config", FILE, "status", "--at", at.as_str()])
         .expect_err("--at was taken by status");
     assert_eq!(failure.exit, Exit::Usage, "{}", failure.what);
+}
+
+#[test]
+fn a_turn_back_names_one_packages_version_and_says_why() {
+    let file = Path::new(FILE);
+    let rebuilt = format!("{COMMIT}+1797622370");
+    for version in [COMMIT, rebuilt.as_str()] {
+        let to = format!("{KEY}={version}");
+        assert_eq!(
+            asked(&[
+                "--config",
+                FILE,
+                "back",
+                "--to",
+                to.as_str(),
+                "a",
+                "host",
+                "fell"
+            ]),
+            Ok(Asked::Back {
+                file,
+                to: Kept {
+                    key: Path::new(KEY),
+                    version,
+                },
+                why: "a host fell".to_owned(),
+            }),
+            "back to {version}"
+        );
+    }
+}
+
+#[test]
+fn a_turn_back_with_no_version_or_no_reason_is_refused() {
+    let to = format!("{KEY}={COMMIT}");
+    let short = format!("{KEY}=324419ad");
+    let stamped = format!("{KEY}={COMMIT}+soon");
+    let aside = format!("{KEY}=../mirror.git");
+    for words in [
+        vec!["back"],
+        vec!["back", "a", "host", "fell"],
+        vec!["back", "--to", to.as_str()],
+        vec!["back", "--to", COMMIT, "a", "host", "fell"],
+        vec!["back", "--to", short.as_str(), "a", "host", "fell"],
+        vec!["back", "--to", stamped.as_str(), "a", "host", "fell"],
+        vec!["back", "--to", aside.as_str(), "a", "host", "fell"],
+        vec!["back", "--now", "--to", to.as_str(), "a", "host", "fell"],
+        vec!["update", "--to", to.as_str()],
+    ] {
+        let line: Vec<&str> = ["--config", FILE]
+            .into_iter()
+            .chain(words.clone())
+            .collect();
+        let failure = asked(&line).expect_err(&format!("{words:?} was taken"));
+        assert_eq!(
+            failure.exit,
+            Exit::Usage,
+            "{words:?} said: {}",
+            failure.what
+        );
+    }
 }
 
 #[test]

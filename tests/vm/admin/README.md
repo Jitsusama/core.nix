@@ -40,7 +40,7 @@ a folder.
 | `pi-conversations-come-back-ask.mjs`             | that test's request to a pi host's socket                        |
 | `pi_conversations_read.py`                       | how that test's failures say what they read, each read quoted    |
 | `pi-conversations-read-test.py`                  | that module's cases, run apart from any VM                       |
-| `pi-hosts-recover.nix`, `-vm-test.py`            | a wedged pi host restarted, one always crashing left down        |
+| `pi-hosts-recover.nix`, `-vm-test.py`            | a wedged pi host restarted, one always crashing left down, one felled by a swapped-in harness brought back on the one before |
 | `pi-hosts-recover-host.sh`                       | that test's stand-in node, ready and pinging as a host is        |
 | `switch-lays-a-node-s-kit.nix`, `-vm-test.py`    | a session a running node holds finding a switch's tool           |
 | `switch-outruns-home-manager.nix`, `-vm-test.py` | a switch starting what it stopped while an account's setup hangs |

@@ -80,14 +80,7 @@ let
 
   # Says, as a notice and in the journal, that a host was left down
   # (host-down.sh says how), so it is heard of at once.
-  down = pkgs.writeShellApplication {
-    name = "pi-host-down";
-    runtimeInputs = [
-      pkgs.systemd
-      pkgs.libnotify
-    ];
-    text = builtins.readFile ./host-down.sh;
-  };
+  down = import ./host-down.nix { inherit pkgs; };
 
   # What a host's own restart waits out, as the JSON its unit names, with
   # each % doubled so systemd reads none in a probe's path as a specifier.
@@ -432,7 +425,11 @@ let
         # the failed state a restart would pass through; the journal and
         # cadence's evening read keep those. A restart asked of systemd whose
         # stop exits failing does reach it, starting again at once, so the
-        # notice stays quiet while the unit starts again.
+        # notice stays quiet while the unit starts again. Where the harness is
+        # guarded, the same unit first asks whether a swap of it felled the
+        # host, and turns the swap back (harness-swap/home.nix): it is asked
+        # there and not by a unit named here, since a change to this unit
+        # restarts every host once.
         OnFailure = [ "pi-host-down@%N.service" ];
       };
       Service = {

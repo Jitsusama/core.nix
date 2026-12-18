@@ -14,7 +14,8 @@ use crate::hold;
 use crate::moves::{self, Move, What};
 use crate::owed;
 use crate::run::{Done, swap_in};
-use crate::version::{self, Place};
+use crate::turned;
+use crate::version::Place;
 use crate::warm;
 
 /// What `current` holds again, where a build is of the commit it names.
@@ -256,22 +257,6 @@ impl<'a> Guarded<'a> {
         owed::read(self.place);
     }
 
-    /// Turn `current` back to the link `back`, with `to` kept as
-    /// turned back first: a run stopped between the two takes the
-    /// commit no second time. A link that can't be moved takes the
-    /// mark away again, since the package stays on the commit, and one
-    /// marked there would keep every later commit from it.
-    fn turn_back(&self, back: &Path, to: &str, why: &str, now: SystemTime) -> Result<(), String> {
-        moves::turn_back(self.place, to, why, now)
-            .map_err(|error| format!("it couldn't be kept as turned back: {error}"))?;
-        version::swap(self.place, back, now).map_err(|error| {
-            match moves::take_again(self.place, to) {
-                Ok(_) => error,
-                Err(stays) => format!("{error}; and its mark stays: {stays}"),
-            }
-        })
-    }
-
     /// Read how the swap went, now that `current` has moved, and turn
     /// it back where the reading says to: what it came to, why that
     /// couldn't be kept and what the reading said as it kept the swap.
@@ -307,21 +292,23 @@ impl<'a> Guarded<'a> {
                 let why = format!("it was to be turned back, and what it left is gone: {why}");
                 unread(from, to, why)
             }
-            (Read::TurnBack(why), Some(back)) => match self.turn_back(back, &to, &why, now) {
-                Ok(()) => {
-                    let unkept = kept(What::TurnedBack, Some(&why));
-                    let done = Done::TurnedBack {
-                        commit: to,
-                        to: from,
-                        why,
-                    };
-                    (done, unkept, None)
+            (Read::TurnBack(why), Some(back)) => {
+                match turned::back(self.place, back, &to, &why, now) {
+                    Ok(()) => {
+                        let unkept = kept(What::TurnedBack, Some(&why));
+                        let done = Done::TurnedBack {
+                            commit: to,
+                            to: from,
+                            why,
+                        };
+                        (done, unkept, None)
+                    }
+                    Err(error) => {
+                        let why = format!("it was to be turned back ({why}), and wasn't: {error}");
+                        unread(from, to, why)
+                    }
                 }
-                Err(error) => {
-                    let why = format!("it was to be turned back ({why}), and wasn't: {error}");
-                    unread(from, to, why)
-                }
-            },
+            }
         };
         owed::read(self.place);
         came
