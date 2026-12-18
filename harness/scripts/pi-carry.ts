@@ -78,6 +78,10 @@
  * worktree its done file names that holds only what went
  * (lib/internal/carry/settle.ts), or the one `--tree` names, as its
  * session asks from where it landed, ending with `{"kind": "settled"}`.
+ * Asked of the whole carry, it then writes this machine's record of
+ * how the session left and says it in one line more,
+ * `{"kind": "record", "whole"}` with what it `lacks` where it isn't
+ * whole elsewhere (lib/internal/carry/settle-recorded.ts).
  * It exits 1, letting none go, when any holds work the carry lacks or
  * something live here stands in one, or a pi runs the session here
  * again (KP0L6A [e034b3f1], [893e1f9f]).
@@ -175,7 +179,7 @@ import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
-import { settledHere } from "../lib/internal/carry/settle-here.ts";
+import { settledRecorded } from "../lib/internal/carry/settle-recorded.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
@@ -333,7 +337,7 @@ if (settling) {
 	}
 	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
 	const lane = laneAtSettle();
-	process.exit(await settledHere({ ...asked, lane, self: process.pid }));
+	process.exit(await settledRecorded({ ...asked, lane, self: process.pid }));
 }
 
 if (arriving) {
