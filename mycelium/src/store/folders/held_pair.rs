@@ -58,7 +58,11 @@ fn word<T: Serialize>(named: &str, moved: &T, nothing: bool) -> Word {
     if nothing {
         return Word::Nothing;
     }
-    match serde_json::to_string(moved) {
+    // Its keys in their order, as a whole is written, so the text
+    // reads back as it was said and what moved in it since the
+    // write before is told key by key ([`super::together`]).
+    let said = serde_json::to_value(moved).and_then(|said| serde_json::to_string(&said));
+    match said {
         Ok(is) if is.len() <= SINCE_AT_MOST => {
             let follows = named.to_owned();
             let keeps = None;

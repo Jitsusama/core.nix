@@ -25,11 +25,12 @@
 //! of it passed over.
 //!
 //! The store that writes the file reads its own memory and is never
-//! behind. Any other reads the file where its stamp moved, and so
-//! reads these records late by up to [`UNWRITTEN_FOR`] and the wait
-//! for the node's next call of its store, and a node killed leaves
-//! them as the file last said them: older, and what a link does
-//! again over them it would do after any stop.
+//! behind. Any other reads the file where its stamp moved, from
+//! where it last read to where the file stands the same ([`entries`]),
+//! and so reads these records late by up to [`UNWRITTEN_FOR`] and
+//! the wait for the node's next call of its store, and a node
+//! killed leaves them as the file last said them: older, and what a
+//! link does again over them it would do after any stop.
 //!
 //! What is said of a machine's records is said only while this
 //! store holds the machine's claim ([`Folders::under_claim`]): of any
@@ -47,10 +48,12 @@
 //! that starts holds what the file says as its own word until each
 //! claim is taken, and writes nothing until then.
 //!
-//! Every word the file holds is written again each time it is
-//! written, so the file costs what it holds and not what moved. It
-//! is held to no length of its own. Each record is held to what may
-//! be said of it: a mark and a tally to what each says whole, a
+//! A write lays at the file's end what moved since the write
+//! before, and the file is made anew only where it would end past
+//! twice what it says ([`entries`]): so a write costs what moved, and
+//! the file is held to no length of its own but that. Each record
+//! is held to what may be said of it: a mark and a tally to what
+//! each says whole, a
 //! machine's record to the keys that moved, and a record of what is
 //! held back, and what is older beside it, to 16 KiB each, past
 //! which it is written whole and nothing is said of it
@@ -69,10 +72,7 @@
 //! held back that the node wrote.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::io;
-use std::io::Read as _;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -82,21 +82,22 @@ use serde_json::Value;
 
 use super::held_pair::HELD;
 use super::{
-    Change, Folders, HELD_LONG, SAID, alters, plain_at, read_plain, safe, write_staged, write_whole,
+    Change, Folders, HELD_LONG, SAID, alters, read_plain, safe, write_staged, write_whole,
 };
 use crate::store::held_back::since;
 
+mod entries;
 mod let_go;
 
 /// The file of the claims folder that holds what moved.
-pub(super) const TOGETHER: &str = "moved.together";
+pub(super) const TOGETHER: &str = "moved.since";
 
 /// How long a word may stand unwritten before the store's next call
 /// writes all that is unwritten out. A link keeps its machine's
 /// records each minute, so each minute holds one word of every
-/// machine linked, and the file is paid for whole at each write: a
-/// wait as long as a keep writes each minute's words once, and one
-/// half as long would write the file twice a minute for them.
+/// machine linked, and a drive pays for each write beside its
+/// bytes: a wait as long as a keep lays each minute's words in one
+/// write, and one half as long would lay them in two.
 const UNWRITTEN_FOR: Duration = Duration::from_secs(60);
 
 /// The longest file read, in bytes: many times what a thousand
@@ -194,10 +195,6 @@ impl Since {
     }
 }
 
-/// What tells the file from another without reading it: its device,
-/// inode, length and when it was last written.
-type Stamp = (u64, u64, u64, i64, i64);
-
 /// What is held of the file.
 #[derive(Debug, Default)]
 struct Held {
@@ -211,25 +208,58 @@ struct Held {
     numbered: u64,
     /// Since when the oldest word unwritten has stood so.
     unwritten: Option<Instant>,
-    /// The whole each word follows in the file as this store last
-    /// wrote it, or found it as it began, by the record's name.
-    filed: BTreeMap<String, String>,
-    /// The stamp of the file `said` was read from, where this store
-    /// only reads it.
-    read: Option<Stamp>,
+    /// What the file says of each record as this store last wrote
+    /// it, or found it as it began, by the record's name.
+    filed: BTreeMap<String, Since>,
+    /// The file as this store last left it, where it writes it:
+    /// none until it has written it whole, and after a write that
+    /// failed.
+    lies: Option<entries::Lies>,
+    /// The stamps of the file `said` was read from and of the one
+    /// under the older name, where this store only reads them.
+    read: (Option<entries::Stamp>, Option<entries::Stamp>),
+    /// Where this store's last read of the file closed, which the
+    /// next reads on from.
+    place: Option<entries::Place>,
 }
 
 impl Held {
-    /// Holds `said` as what the file says, each word under a number
-    /// of its own.
+    /// Holds `said` as all the file says, each word under a number
+    /// of its own: the one it bore, where it was held as it is.
     fn take(&mut self, said: BTreeMap<String, Since>) {
-        let mut numbered = self.numbered;
-        let said = said.into_iter().map(|(file, since)| {
-            numbered += 1;
-            (file, (numbered, since))
-        });
-        self.said = said.collect();
-        self.numbered = numbered;
+        let was = std::mem::take(&mut self.said);
+        for (file, since) in said {
+            let number = match was.get(&file) {
+                Some((number, stood)) if *stood == since => *number,
+                _ => {
+                    self.numbered += 1;
+                    self.numbered
+                }
+            };
+            self.said.insert(file, (number, since));
+        }
+    }
+
+    /// Holds what the entries `words`, laid in the file since it
+    /// was last read, make of what was held: each word they move
+    /// under a number of its own.
+    fn lay(&mut self, words: Vec<(String, Option<entries::Word>)>) {
+        for (file, word) in words {
+            let was = self.said.get(&file).map(|(_, since)| since);
+            let now = entries::now(was, word).filter(|_| record(&file));
+            if now.as_ref() == was {
+                continue;
+            }
+            match now {
+                Some(since) => {
+                    self.numbered += 1;
+                    self.said.insert(file, (self.numbered, since));
+                }
+                None => {
+                    self.said.remove(&file);
+                }
+            }
+        }
     }
 }
 
@@ -239,6 +269,8 @@ impl Held {
 pub(super) struct Together {
     /// Where the file lies.
     path: PathBuf,
+    /// Where the file under the older name lies ([`entries::BEFORE`]).
+    before: PathBuf,
     held: Mutex<Held>,
     /// Held by whoever writes records or the file out, so one does
     /// at a time and each writes what the one before it left.
@@ -255,39 +287,13 @@ fn record(file: &str) -> bool {
     stems.any(|stem| safe(stem).is_ok())
 }
 
-/// What the file at `path` says of each record, and nothing where
-/// none lies there. It fails where what lies there can't be read as
-/// a plain file, is longer than [`TOGETHER_AT_MOST`] or doesn't
-/// parse.
-fn read(path: &Path) -> io::Result<BTreeMap<String, Since>> {
-    let file = match plain_at(path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
-        Err(error) => return Err(error),
-    };
-    if file.metadata()?.len() > TOGETHER_AT_MOST {
-        return Err(io::Error::other("it is longer than is read"));
-    }
-    let mut text = Vec::new();
-    file.take(TOGETHER_AT_MOST).read_to_end(&mut text)?;
-    let mut said: BTreeMap<String, Since> = serde_json::from_slice(&text)?;
-    said.retain(|file, _| record(file));
-    Ok(said)
-}
-
-/// The stamp of the file at `path`, none where none lies there.
-fn stamp(path: &Path) -> Option<Stamp> {
-    let found = fs::metadata(path).ok()?;
-    let (seconds, nanos) = (found.mtime(), found.mtime_nsec());
-    Some((found.dev(), found.ino(), found.len(), seconds, nanos))
-}
-
 impl Together {
     /// What moved in `claims`, held by a store that only reads it
     /// until it is told to write it ([`Self::begin`]).
     pub(super) fn of(claims: &Path) -> Self {
         Self {
             path: claims.join(TOGETHER),
+            before: claims.join(entries::BEFORE),
             held: Mutex::default(),
             writing: Mutex::default(),
         }
@@ -301,21 +307,45 @@ impl Together {
     }
 
     /// What is held, read from the file anew where this store only
-    /// reads it and the file's stamp moved.
+    /// reads it and the file's stamp moved, or that of the one
+    /// under the older name.
     fn held(&self) -> MutexGuard<'_, Held> {
         // Each change is whole: a word put, taken or all replaced.
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         if !held.writes {
-            let found = stamp(&self.path);
+            let found = (entries::stamp(&self.path), entries::stamp(&self.before));
             if found != held.read {
-                // One that can't be read says nothing, as one that
-                // isn't there: the records beside it say everything
-                // it could, older and never wrong.
-                held.take(read(&self.path).unwrap_or_default());
+                self.read(&mut held, entries::stands(found.0, found.1));
                 held.read = found;
             }
         }
         held
+    }
+
+    /// Has `held` hold what the file says, where `stands` says it
+    /// is the one read, and else what the one under the older name
+    /// says: the entries laid since the file was last read, where
+    /// it stands the same, and all it says where not. One that
+    /// can't be read says nothing, as one that isn't there: the
+    /// records beside it say everything it could, older and never
+    /// wrong.
+    fn read(&self, held: &mut Held, stands: bool) {
+        let place = held.place.take();
+        if !stands {
+            held.take(entries::before(&self.before).unwrap_or_default());
+            return;
+        }
+        match entries::read(&self.path, place.as_ref()) {
+            Ok(Some(read)) if read.whole => {
+                held.place = read.place;
+                held.take(entries::said(read.words));
+            }
+            Ok(Some(read)) => {
+                held.place = read.place;
+                held.lay(read.words);
+            }
+            _ => held.take(BTreeMap::new()),
+        }
     }
 
     /// Whether this store writes the file.
@@ -324,18 +354,33 @@ impl Together {
     }
 
     /// Has this store write the file from here, holding what the
-    /// file says as its own word. It fails where what lies there
-    /// can't be read, and the store then holds nothing of it.
-    pub(super) fn begin(&self) -> io::Result<()> {
-        let read = read(&self.path);
+    /// file says as its own word, or what the one under the older
+    /// name says where that was written later. It fails where what
+    /// lies there can't be read, naming the file that is so, and the
+    /// store then holds nothing of it. Its first write makes the
+    /// file anew.
+    pub(super) fn begin(&self) -> Result<(), (&Path, io::Error)> {
+        let stands = entries::stands(entries::stamp(&self.path), entries::stamp(&self.before));
+        let (of, read) = if stands {
+            let read = entries::read(&self.path, None);
+            let said = |read: entries::Read| entries::said(read.words);
+            (
+                &self.path,
+                read.map(|read| read.map_or_else(BTreeMap::new, said)),
+            )
+        } else {
+            (&self.before, entries::before(&self.before))
+        };
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.writes = true;
-        held.read = None;
+        held.read = (None, None);
+        held.place = None;
+        held.lies = None;
         let (said, read) = match read {
             Ok(said) => (said, Ok(())),
-            Err(why) => (BTreeMap::new(), Err(why)),
+            Err(why) => (BTreeMap::new(), Err((of.as_path(), why))),
         };
-        held.filed = follows(said.iter());
+        held.filed.clone_from(&said);
         held.take(said);
         read
     }
@@ -354,7 +399,8 @@ impl Together {
     /// The whole that the file, as this store last wrote it, says
     /// the record `file` follows: none where it says no word of it.
     pub(super) fn filed(&self, file: &str) -> Option<String> {
-        self.held().filed.get(file).cloned()
+        let held = self.held();
+        held.filed.get(file).map(|since| since.follows.clone())
     }
 
     /// The number of what is said of each record whose file's name
@@ -381,11 +427,11 @@ impl Together {
     }
 
     /// The machines whose records the file speaks of, where `path`
-    /// is the file and this store only reads it: a change to it may
-    /// be a change to any of them. The store that writes it tells
-    /// each as it moves.
+    /// is the file, under its name or the older, and this store
+    /// only reads it: a change to it may be a change to any of
+    /// them. The store that writes it tells each as it moves.
     fn told(&self, path: &Path) -> Vec<String> {
-        if path != self.path {
+        if path != self.path && path != self.before {
             return Vec::new();
         }
         let held = self.held();
@@ -459,36 +505,44 @@ impl Together {
         self.held().unwritten = Some(Instant::now());
     }
 
-    /// Writes the file out as this store holds it, or takes it away
-    /// where it holds nothing.
+    /// Writes out what this store holds: what moved since it last
+    /// wrote laid at the file's end, or the file made anew where it
+    /// can't be laid there ([`entries::Lies`]), and nothing where
+    /// nothing moved. The file is taken away where nothing is held,
+    /// and the one under the older name with it. A write that fails
+    /// has the next make the file anew.
     pub(super) fn write(&self) -> io::Result<()> {
         let mut held = self.held();
+        let held = &mut *held;
+        let lies = held.lies.take();
         let said: BTreeMap<&str, &Since> = (held.said.iter())
             .map(|(file, (_, since))| (file.as_str(), since))
             .collect();
         if said.is_empty() {
-            match fs::remove_file(&self.path) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-                _ => {}
-            }
-        } else {
-            let text = serde_json::to_vec(&said).map_err(io::Error::other)?;
-            let claims = self.path.parent().unwrap_or(Path::new("."));
-            write_staged(claims, TOGETHER, &text, |_| Ok(()))?;
+            entries::removed(&self.path).and(entries::removed(&self.before))?;
+            held.filed.clear();
+            return Ok(());
         }
-        let filed = follows(said);
-        held.filed = filed;
+        let words = entries::words(&held.filed, &said);
+        if words.is_empty() && lies.is_some() {
+            held.lies = lies;
+            return Ok(());
+        }
+        let laid = match &lies {
+            Some(lies) => lies.laid(&self.path, &words)?,
+            None => None,
+        };
+        let lies = match laid {
+            Some(lies) => lies,
+            None => entries::Lies::whole(self.path.parent().unwrap_or(Path::new(".")), &said)?,
+        };
+        let filed = said
+            .into_iter()
+            .map(|(file, since)| (file.to_owned(), since.clone()));
+        held.filed = filed.collect();
+        held.lies = Some(lies);
         Ok(())
     }
-}
-
-/// The whole each word of `said` follows, by its record's name.
-fn follows<'a, N: AsRef<str>>(
-    said: impl IntoIterator<Item = (N, &'a Since)>,
-) -> BTreeMap<String, String> {
-    (said.into_iter())
-        .map(|(file, since)| (file.as_ref().to_owned(), since.follows.clone()))
-        .collect()
 }
 
 /// The bytes of the record `file`, written whole as `whole`, with
@@ -518,11 +572,11 @@ impl Folders {
     /// file as they lie.
     #[must_use]
     pub fn writing_together(self) -> Self {
-        if let Err(why) = self.together.begin() {
+        if let Err((file, why)) = self.together.begin() {
             said!(
                 "{} can't be read as the node starts, so each record reads as it was \
                  written whole: {why}",
-                self.claims.join(TOGETHER).display()
+                file.display()
             );
         }
         self

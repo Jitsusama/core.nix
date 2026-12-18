@@ -1006,7 +1006,7 @@ the machine's record, `MACHINE.machine`; and what it holds back,
 `MACHINE.held` with `MACHINE.heldlong` beside it. Every store but a
 node's own writes each whole at each keep. A node's own store holds
 what each now says in memory and writes all that moved out together,
-in one file of the claims folder, `moved.together`: at its next call
+in one file of the claims folder, `moved.since`: at its next call
 once the oldest word it holds unwritten is 60 seconds old. Where
 nothing moved it writes nothing,
 and where no record has moved since its whole the file is not there.
@@ -1018,6 +1018,48 @@ reads its own memory and is never behind. Any other process reads
 each record with what the file says of it laid over, where the file
 follows that record, and so reads these five late by up to 60 seconds
 and the wait for the node's next call of its store.
+
+The file is one object, and a write lays its entries at the file's
+end, in one write over the closing brace, on a line of their own.
+An entry is a record's name and one of three: all that is said of
+the record, as above; `{"moved": …}`, each key of that which says
+otherwise than the entries before made it, with what it says, a key
+said by none of it given as `null`; or `null`, where nothing is said
+of the record. What is said of a record reads so key by key: the
+record it follows, how many of its bytes stand, and its text, as an
+object where it is one, under `is`, as an object where it is the
+text that closes a machine's record, under `closes`, and else whole,
+under `text`. A record named more than once says what its entries
+make in the order they lie, and an entry of what moved with none
+before it says nothing of its record. The node lays what moved only
+where reading it back makes the very text it holds, and all that is
+said where it doesn't. So a write costs what moved since the write
+before it.
+
+The node makes the file anew, staged and renamed into place with
+each record named once, at its first write, where a write would end
+the file past twice what it held when it was last made so, and
+where the file at that name is not the one it left. The file is
+thus never longer than twice what it says. A process that read the
+file to its close reads on from there where the same file stands,
+longer: it knows the file by its device and inode, by when it was
+made where the system says that, and by the 32 bytes before its
+closing brace. It reads the file whole where any of those differ. A
+write in place is no rename, so the file may be found torn, cut
+short or ending in bytes that are no words, in the instant of a
+write and after a node that died in one. A reader takes each entry
+whole before the first fault, and reads the file whole when it next
+moves; a node that starts over it makes it anew at its first write.
+
+A build before this one writes the file whole at each write, as
+`moved.together`, and reads that name alone. This build reads
+`moved.together` where it lies and `moved.since` doesn't, or was
+written earlier, and takes it away each time it makes `moved.since`
+anew. Beside a node of this build, a build that reads
+`moved.together` alone reads each record as it was last written
+whole: a mark as old as its link's claim, where the time a link was
+let in, `MACHINE.admitted`, is written whole at once and is read
+beside it.
 
 What is said of a machine's records is said only while the node holds
 that machine's claim: of any other machine it writes each record
@@ -1070,8 +1112,8 @@ it would be written is left as it lies, there and as a claim is
 taken or let go: what is older than the hour stands through most
 links' ends as it was.
 
-The file is written whole each time, so it costs what it holds. The
-node holds it to no length of its own: each record is held to what
+The node holds what the file says to no length of its own: each
+record is held to what
 may be said of it. A mark and a tally are said whole, of a machine's
 record the keys that moved, and of what is held back, and of what is
 older beside it, 16 KiB each at the most, which the file holds, the
