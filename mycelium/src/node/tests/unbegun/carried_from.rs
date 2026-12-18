@@ -114,13 +114,13 @@ fn ended_here(skiff: &Shared<Memory>, at: jiff::Timestamp) {
     skiff.read_sessions();
 }
 
-/// An hour before now, and a second after it.
+/// An hour before now, and an hour after it: a start booked at any
+/// moment a case runs to lies between the two, however slowly it
+/// runs.
 fn earlier_and_since() -> (jiff::Timestamp, jiff::Timestamp) {
     let now = jiff::Timestamp::now();
-    (
-        now - jiff::SignedDuration::from_hours(1),
-        now + jiff::SignedDuration::from_secs(1),
-    )
+    let hour = jiff::SignedDuration::from_hours(1);
+    (now - hour, now + hour)
 }
 
 // A session that stood on a machine, left it by a carry that was
