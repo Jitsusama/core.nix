@@ -10,8 +10,9 @@
  * A spawn may say the kind of work it hands over in a model's place,
  * and the kind's role is then named as the model (lib/roles/kinds.ts)
  * where the spawn names no model itself and starts a fresh pi on this
- * machine, whose pi holds the roles as models (lib/roles/
- * registered.ts). A pi that holds none ends at once on a role, and
+ * machine, whose pi holds the role as a model: the asking session's
+ * own registry lists it, as it does any model a spawn may name. A pi
+ * that holds none ends at once on a role, and
  * nothing here says what a pi on another machine holds, so anywhere
  * else the session runs on what the spawn would have started it on
  * with no kind said, and the answer says why the kind chose nothing.
@@ -22,7 +23,6 @@ import {
 	isWorkKind,
 	ROLE_PROVIDER,
 	roleOfKind,
-	rolesHeld,
 } from "../../../lib/roles/index.ts";
 import {
 	isThinkingLevel,
@@ -174,14 +174,14 @@ interface OnKind {
  * What the session of a spawn that asked `asked` runs on, given
  * `runsOn`, what it would run on with no kind said: the kind's role,
  * at the effort the spawn named and no other, where `lands` says a
- * pi starts on this machine and `held` that this machine's pi holds
- * the roles.
+ * pi starts on this machine and `models`, the asking session's own
+ * registry, holds the role as a model it can start one on.
  */
 export function spawnOnKind(
 	asked: KindAsked,
 	runsOn: Runs,
 	lands: Lands,
-	held: boolean = rolesHeld(),
+	models: Pick<ModelSource, "getAvailable">,
 ): OnKind {
 	const kind = asked.kind?.trim();
 	if (!isWorkKind(kind)) return { runs: runsOn };
@@ -209,6 +209,9 @@ export function spawnOnKind(
 			`nothing here says the pi on ${lands.machine} holds a role as a model, and one that holds none ends at once on ${model}, so it runs on what the spawn would have started it on`,
 		);
 	}
+	const held = models
+		.getAvailable()
+		.some((one) => one.provider === ROLE_PROVIDER && one.id === role);
 	if (!held) {
 		return nothing(
 			`this machine's pi holds no role as a model and would end at once on ${model}, so it runs on what the spawn would have started it on`,

@@ -19,6 +19,14 @@ const changed = (provider: string, modelId: string) => ({
 
 const answer = { type: "message", id: "a1", message: { role: "assistant" } };
 
+/** The entry a session's move writes of the role it was started under. */
+const kept = (data: unknown) => ({
+	type: "custom",
+	id: "kept",
+	customType: "started-on-role",
+	data,
+});
+
 /** A log's lines, an entry a line. */
 const lines = (...entries: unknown[]) =>
 	entries.map((entry) => JSON.stringify(entry));
@@ -40,9 +48,54 @@ describe("the role a log says its session was started under", () => {
 			header(),
 			changed("anthropic", "claude-opus-5-5"),
 			changed("role", "find"),
+			answer,
 		);
 
 		expect(roleStartedUnder(log)).toBeNull();
+	});
+
+	it("is the role the entry of its start names, where a kind of work was handed it and it named no model", () => {
+		// Such a log opens on what its machine starts any session on, is
+		// moved, and says the role in the entry its move writes.
+		const log = lines(
+			header(),
+			changed("anthropic", "claude-opus-5-5"),
+			changed("osprey", "kestrel-large"),
+			kept({ role: "find", kind: "find", rank: 0 }),
+			answer,
+		);
+
+		expect(roleStartedUnder(log)).toBe("find");
+	});
+
+	it("is the role of a kind this machine had no model for, which left the session where it started", () => {
+		const log = lines(
+			header(),
+			changed("anthropic", "claude-opus-5-5"),
+			kept({ role: "watch", kind: "watch", rank: -1 }),
+			answer,
+		);
+
+		expect(roleStartedUnder(log)).toBe("watch");
+	});
+
+	it("is not yet said by a log started on a model that holds no answer yet, which may still say the entry", () => {
+		const log = lines(header(), changed("anthropic", "claude-opus-5-5"));
+
+		expect(roleStartedUnder(log)).toBeUndefined();
+	});
+
+	it("is none where the entry of a start comes after an answer, or names no role", () => {
+		const started = [header(), changed("anthropic", "claude-opus-5-5")];
+
+		expect(
+			roleStartedUnder(lines(...started, answer, kept({ role: "find" }))),
+		).toBeNull();
+		for (const data of [{ role: "Find out" }, { role: 7 }, {}, "find", null]) {
+			expect(
+				roleStartedUnder(lines(...started, kept(data), answer)),
+			).toBeNull();
+		}
 	});
 
 	it("is none where an answer comes before any model change", () => {
@@ -83,6 +136,31 @@ describe("the role a log says its session was started under", () => {
 		const branch = [
 			changed("role", "find"),
 			changed("anthropic", "claude-opus-5-5"),
+			{ type: "message", id: "a1", message: { role: "assistant" } },
+			{ type: "message", id: "a2", message: { role: "assistant" } },
+			{ type: "compaction", id: "c1", firstKeptEntryId: "a2" },
+		].map((entry, at, all) => ({
+			...entry,
+			parentId: all[at - 1]?.id ?? null,
+		}));
+
+		const rolled = keptView(branch, new Set())?.entries ?? [];
+
+		expect(rolled.map((entry) => entry.id)).not.toContain("a1");
+		expect(
+			roleStartedUnder(
+				lines(header({ parentSession: "/logs/first.jsonl" }), ...rolled),
+			),
+		).toBe("find");
+	});
+
+	it("is the role the entry of its start names, in the log a roll writes of it", () => {
+		// A roll keeps every entry a load wrote that no load says to leave
+		// behind, so the entry of the start goes with the model changes.
+		const branch = [
+			changed("anthropic", "claude-opus-5-5"),
+			changed("osprey", "kestrel-large"),
+			kept({ role: "find", kind: "find", rank: 0 }),
 			{ type: "message", id: "a1", message: { role: "assistant" } },
 			{ type: "message", id: "a2", message: { role: "assistant" } },
 			{ type: "compaction", id: "c1", firstKeptEntryId: "a2" },

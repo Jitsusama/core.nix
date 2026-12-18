@@ -9,7 +9,6 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	ROLE_ENTRY,
 	type RolesDeps,
 	registerWorkRoles,
 	resolvedHere,
@@ -17,6 +16,7 @@ import {
 import {
 	handKind,
 	parseRolesTable,
+	ROLE_ENTRY,
 	type SettledRoles,
 	WORK_ROLE_NAMES,
 } from "../../../lib/roles/index.ts";

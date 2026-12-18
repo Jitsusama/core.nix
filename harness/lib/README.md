@@ -110,8 +110,7 @@ Two have no barrel yet, and are imported file by file.
   primary, light or archaic; and the kinds of work a session is
   started for, the table that names each kind's models, how a
   kind resolves on a machine, the kinds a session says when it
-  hands work on, the kind a start's seed hands its session, and
-  whether this pi holds the roles as models.
+  hands work on, and the kind a start's seed hands its session.
 - **[`thinking/`](thinking/)**: the thinking levels pi accepts,
   written down once for the review and subagent sides.
 - **[`verification/`](verification/)**: which check the

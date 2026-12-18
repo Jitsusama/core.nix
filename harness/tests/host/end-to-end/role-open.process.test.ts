@@ -19,8 +19,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { ROLE_ENTRY } from "../../../extensions/model-roles-workflow/started.ts";
-import { ROLE_PROVIDER } from "../../../lib/roles/index.ts";
+import { ROLE_ENTRY, ROLE_PROVIDER } from "../../../lib/roles/index.ts";
 import {
 	type HostProcess,
 	type Opening,

@@ -754,11 +754,16 @@ async function spawnNaming(
 		sessionResumedBy(spawned.command);
 	// A kind of work the spawn names chooses what a fresh pi runs on, now
 	// that where it lands is settled (spawn-model.ts).
-	const kinded = spawnOnKind(params, runsOn, {
-		fresh: restartAsked === undefined,
-		...(landsHere || machine === undefined ? {} : { machine }),
-		swapped: swappedAgents(realmAgents, here),
-	});
+	const kinded = spawnOnKind(
+		params,
+		runsOn,
+		{
+			fresh: restartAsked === undefined,
+			...(landsHere || machine === undefined ? {} : { machine }),
+			swapped: swappedAgents(realmAgents, here),
+		},
+		ctx.modelRegistry,
+	);
 	const runs = kinded.runs;
 	if (kinded.said) {
 		// A role the kind chose stands in place of the model the spawn's own

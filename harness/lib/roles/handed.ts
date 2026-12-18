@@ -44,7 +44,7 @@ export function seedKind(raw: string | undefined): WorkKind | undefined {
 }
 
 /** The channel of a session's bus a start's kind of work is said on. */
-export const KIND_HANDED = "roles:kind-handed:v1";
+export const KIND_HANDED = "session:kind-handed:v1";
 
 /** A start's kind of work, as it is said on its session's bus. */
 export interface KindHanded {

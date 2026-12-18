@@ -135,7 +135,7 @@ describe("the kind of work a sprout says", () => {
 
 		const answer = await sprout(FINDING, "/", run);
 
-		expect(nodeTookNoKind(answer)).toBe(true);
+		expect(nodeTookNoKind(answer), "whether its node took no kind").toBe(true);
 	});
 
 	it("says nothing was left out where mycelium and its node take it", async () => {

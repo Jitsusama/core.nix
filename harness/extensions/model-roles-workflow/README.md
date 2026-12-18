@@ -145,15 +145,18 @@ start's first words go, for this extension to move the session onto
 what the table names for the kind's role (`started.ts`). The session
 started on what its machine starts any session on, so a row that
 names nothing it can ask moves nothing, and its log keeps the role
-and the kind either way. A harness from before kinds passes the
+and the kind either way, in the `started-on-role` entry: that entry
+is what spend by role reads such a session's role from
+(`lib/ledger/role.ts`), since its log opens on no role. A harness from before kinds passes the
 seed's key over, and a mycelium or a node from before a sprout said a
 kind refuses the word, so the start is asked again without it: either
 way the session runs as it would have before a kind was said, and no
 start is lost to its kind. A start that names a model keeps it.
 
 `hypha inoculate` starts its pi itself, on this machine or by another
-machine's command, and hands it no seed. Where it lands here and this
-process's pi holds the roles (`lib/roles/registered.ts`), the kind's
+machine's command, and hands it no seed. Where it lands here and the
+asking session's own registry lists the role as a model, which it
+does once this pi was given the roles, the kind's
 role goes as the model, `--model role/find`; on another machine, or
 from a pi that holds none, it names what it would have with no kind
 said, and its answer says why.

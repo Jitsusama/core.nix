@@ -288,17 +288,22 @@ A session may be started on a role in a model's place: a name for the
 kind of work it is for, which its machine resolves to a model. pi
 writes what a new session was started on as its log's first
 `model_change`, and a role there is a model of the provider `role`, so
-the log already says it. A pass keeps it on the session's row of the
-ledger, as `sessions.role` ([`roles.ts`](roles.ts), over
-`lib/ledger/role.ts`):
+the log already says it. A session may be handed a kind of work in
+its seed instead, naming no model: its log opens on the model its
+machine starts any session on, and the entry its move writes before
+its first request, `started-on-role`, says the kind's role, whether
+or not the machine had a model for it. A pass keeps either on the
+session's row of the ledger, as `sessions.role`
+([`roles.ts`](roles.ts), over `lib/ledger/role.ts`):
 
 - **Read from the log's head, once.** After its logs are read, a pass
   reads the first lines of each log whose session's row holds no word
-  of a role: up to the first `model_change`, or the first answer where
-  one comes before any. What they say is kept and never changed, so a
-  log is read for it once. A log that says neither yet is read again
-  by the next pass, and so is one with a line before them that will
-  not read, which may have been the start itself.
+  of a role: up to a first `model_change` that names a role, the
+  entry of a start on one, or the first answer, whichever comes
+  first. What they say is kept and never changed, so a log is read
+  for it once. A log that holds none of them yet is read again by the
+  next pass, and so is one with a line before them that will not
+  read, which may have been the start itself.
 - **No further than the head.** A head is a log's first 64 KiB, read
   four at a time, and pi writes what a session was started on within
   the first of them. A log that has not said by the end of its head
@@ -316,7 +321,8 @@ ledger, as `sessions.role` ([`roles.ts`](roles.ts), over
   keeps it, while its log is on disk.
 - **A log that continues another's says its history's role.** A rolled
   log and a fork open with the entries of the log they continue, its
-  first `model_change` among them. A turn both logs hold is in the
+  first `model_change` and the entry of its start among them. A turn
+  both logs hold is in the
   ledger once, under whichever log gave it first, and both say one
   role, so spend by role counts it once and under that role.
 - **On the session's row, in either shape.** The column is added where
@@ -328,6 +334,10 @@ Where it stops:
 
 - A copy started on another role than its history's is counted under
   its history's role, its own turns too.
+- A session handed a kind of work says its role in the entry of its
+  start alone. A pi still running a harness that keeps roles and is
+  from before that entry was read keeps no role for such a log where
+  its pass reads the head first, and what is kept is never changed.
 - A log whose history held an answer before any `model_change`, as a
   pi from before the start was written leaves it, and named a role
   later, rolls into a log that opens on that role. Its own turns are

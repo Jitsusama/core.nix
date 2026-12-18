@@ -157,15 +157,16 @@ it("says the kind of work its seed hands over, and waits out the move before the
 	});
 	const pi = fakePi();
 	const handed: unknown[] = [];
-	const sentAtMove: number[] = [];
+	// The move, which this test ends itself once it has seen the start
+	// stand waiting on it.
+	let moved: () => void = () => {};
+	const move = new Promise<void>((done) => {
+		moved = done;
+	});
 	pi.events.on(KIND_HANDED, (said) => {
 		if (!isKindHanded(said)) return;
 		handed.push({ kind: said.kind, role: said.role });
-		said.moves.push(
-			new Promise((moved) => setTimeout(moved, 30)).then(() => {
-				sentAtMove.push(pi.recorded.sentAsUser.length);
-			}),
-		);
+		said.moves.push(move);
 	});
 	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 	const budgets = { keep: async () => undefined, forget: () => undefined };
@@ -173,16 +174,25 @@ it("says the kind of work its seed hands over, and waits out the move before the
 	const [start] = pi.recorded.handlers.get("session_start") ?? [];
 	const [discover] = pi.recorded.handlers.get("resources_discover") ?? [];
 	const ctx = startIn(tmpRoot);
-	await withSession(SESSION, async () => {
+	let started = false;
+	const starting = withSession(SESSION, async () => {
 		await start?.({ type: "session_start", reason: "startup" }, ctx);
+		started = true;
 		await discover?.({ type: "resources_discover" }, ctx);
 	});
 
+	await vi.waitFor(() =>
+		expect(handed, "what was said on the bus").toEqual([
+			{ kind: "find", role: "find" },
+		]),
+	);
+	expect(started, "whether the start went on before the move").toBe(false);
+	expect(pi.recorded.sentAsUser, "the words sent before the move").toEqual([]);
+
+	moved();
+	await starting;
+
 	await vi.waitFor(() => expect(pi.recorded.sentAsUser).toHaveLength(1));
-	expect(handed, "what was said on the bus").toEqual([
-		{ kind: "find", role: "find" },
-	]);
-	expect(sentAtMove, "the words sent by the time it was moved").toEqual([0]);
 });
 
 it("keeps the person's ask its node says, taken by the very words it sends", async () => {

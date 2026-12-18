@@ -9,12 +9,14 @@
  * it: no start is lost to its kind.
  */
 
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import {
 	kindOwed,
 	sproutFrom,
 	sproutTool,
 } from "../../../extensions/mesh-workflow/tools/sprout.ts";
+import { registerTools } from "../../../extensions/mesh-workflow/tools.ts";
 import { KIND_SAYS, WORK_KINDS } from "../../../lib/roles/index.ts";
 import {
 	AT_ITS_NODE,
@@ -260,5 +262,34 @@ describe("mesh_sprout as a session reads it", () => {
 			"a word that is no kind",
 		).toBeDefined();
 		expect(kindOwed({ kind: "watch" }), "a kind").toBeUndefined();
+	});
+
+	it("is refused by the tool a session calls, before anything is read or asked", async () => {
+		interface Tool {
+			name: string;
+			execute: (
+				id: string,
+				params: unknown,
+			) => Promise<{ content: { type: string; text: string }[] }>;
+		}
+		const tools = new Map<string, Tool>();
+		// The fake implements only what registerTools calls.
+		const pi = {
+			registerTool: (tool: Tool) => tools.set(tool.name, tool),
+			on: () => undefined,
+			sendMessage: () => undefined,
+			events: { on: () => () => {}, emit: () => {} },
+		};
+		registerTools(pi as unknown as ExtensionAPI, () => undefined);
+
+		// Called with no session's context: a call that got past the
+		// refusal would fail reading one.
+		const answer = await tools
+			.get("mesh_sprout")
+			?.execute("t1", { words: "why it fell" });
+
+		expect(answer?.content[0]?.text).toContain(
+			"Nothing was sprouted: this call names no kind of work",
+		);
 	});
 });

@@ -48,10 +48,10 @@ import {
 	type KindHanded,
 	levelAsked,
 	modelAsked,
+	ROLE_ENTRY,
 	ROLE_PROVIDER,
 	type RolesTable,
 	resolveRole,
-	rolesRegistered,
 	type SettledRoles,
 	settledRoles,
 	WORK_ROLE_NAMES,
@@ -65,9 +65,6 @@ import {
 	type ThinkingLevel,
 } from "../../lib/thinking/index.ts";
 import { machineDefault, type NamedModel } from "./machine-default.ts";
-
-/** The entry a session's log keeps of the role it was started on. */
-export const ROLE_ENTRY = "started-on-role";
 
 /** What the wiring reads of its surroundings, so a test gives its own. */
 export interface RolesDeps {
@@ -360,10 +357,7 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 	// A pi from before virtual models has nothing to register a role
 	// with: the rest of the extension still loads there, and no session
 	// in it starts another on a role.
-	if (typeof pi.registerVirtualModel !== "function") {
-		rolesRegistered(false);
-		return;
-	}
+	if (typeof pi.registerVirtualModel !== "function") return;
 
 	/**
 	 * Put a session that holds answers back on the model that gave the
@@ -422,10 +416,6 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 			},
 		});
 	}
-	// Said once pi holds every role, for whoever starts a pi beside this
-	// one on a role (lib/roles/registered.ts).
-	rolesRegistered();
-
 	pi.on("session_start", async (_event, ctx) => {
 		const selected = ctx.model;
 		if (selected?.provider !== ROLE_PROVIDER || !isWorkRole(selected.id)) {
