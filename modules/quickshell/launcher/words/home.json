@@ -90,7 +90,6 @@
         "lockout": "owner only",
         "autoLock": "after {n} s",
         "autoLockOff": "off",
-        "unlockSure": "Unlock {name} Now",
         "silent": "not answering",
         "read": "read {time} ago"
       }
@@ -124,6 +123,11 @@
       "id": "home:bolt:unlocked",
       "in": "home:bolt",
       "name": "Unlocked"
+    },
+    {
+      "id": "home:bolt:unlocked:sure",
+      "in": "home:bolt:unlocked",
+      "name": "Unlock {name} Now"
     },
     {
       "id": "home:mode",

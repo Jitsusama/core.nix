@@ -103,13 +103,12 @@ fn lock_row(place: &Place, lock: &Lock, words: &Words) -> Value {
 
 /// The row a step into Unlocked, whose Return alone unlocks the door.
 fn sure_row(place: &Place, words: &Words) -> Value {
-    let thing = thing(place.kind);
     json!({
         "key": key(place, &["bolt", "unlocked", "sure"]),
         "thing": own(SET, place, &["bolt", "unlocked", "sure"]),
         "place": super::PLACE,
         "kind": "act",
-        "name": words.said(thing, "unlockSure", &[("name", place.name)]),
+        "name": words.name("home:bolt:unlocked:sure", &[("name", place.name)]),
         "hue": "alert",
         "sure": true,
         "parent": key(place, &["bolt", "unlocked"]),

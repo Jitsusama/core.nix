@@ -1,6 +1,7 @@
 //! The tests of a door lock's rows: what its own row says, and that
 //! locking is one Return while unlocking asks to be sure first.
 
+use super::super::tests::{row, side as said};
 use super::*;
 
 /// A house of one lock, locked, its battery `battery`, answering or not.
@@ -26,22 +27,6 @@ const LOCK: &str = "row:home:mac:02:00:00:00:00:0a";
 
 fn made(network: &Network) -> Vec<Value> {
     rows(network, &Words::launchers())
-}
-
-fn row(rows: &[Value], key: &str) -> Value {
-    rows.iter()
-        .find(|row| row["key"] == key)
-        .cloned()
-        .unwrap_or_else(|| panic!("no row {key} among {rows:#?}"))
-}
-
-fn said(row: &Value) -> Vec<&str> {
-    row["side"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|item| item["said"].as_str())
-        .collect()
 }
 
 #[test]

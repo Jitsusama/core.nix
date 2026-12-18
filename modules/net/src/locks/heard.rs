@@ -29,7 +29,19 @@ pub fn id(address: &str) -> String {
 /// The lock at `address` as it last read, none before its first read.
 pub fn last(address: &str) -> Option<Lock> {
     let file = folder().ok()?.join(format!("{}.json", plain(address)));
-    serde_json::from_str(&fs::read_to_string(file).ok()?).ok()
+    // A lock never read yet has no file, so nothing is truly heard of it;
+    // any other failure is said before the lock reads as unheard.
+    let text = match fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        Err(error) => {
+            eprintln!("net: {} couldn't be read: {error}", file.display());
+            return None;
+        }
+    };
+    serde_json::from_str(&text)
+        .inspect_err(|error| eprintln!("net: {} couldn't be read: {error}", file.display()))
+        .ok()
 }
 
 /// Keeps `lock` as it read, replacing what was there only once it's whole.

@@ -1,5 +1,5 @@
 //! Ultraloq locks, reached straight over Bluetooth Low Energy with the
-//! owner's code, so a read or a turn asks nothing of U-tec's servers and
+//! owner's code, so a read or a turn asks nothing of the maker's servers and
 //! needs no account of theirs.
 //!
 //! - `wire`: the frames, their checksum and cipher, and what replies say.
