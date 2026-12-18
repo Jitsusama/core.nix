@@ -22,6 +22,14 @@ import {
 	unsayBegun,
 } from "../../../lib/internal/fence/fence-begun.ts";
 import {
+	afterNone,
+	listedAs,
+	listedAsBefore,
+	loweredDetails,
+	loweringRefused,
+	type TookUp,
+} from "../../../lib/internal/fence/fence-begun-again.ts";
+import {
 	type DeclaredFence,
 	declarationSaid,
 	declarationSettled,
@@ -66,7 +74,8 @@ import { strictStartsIn } from "../../../lib/internal/sandbox/unfenced-folder.ts
 import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import { settledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
-import { runsAsAsked } from "../../../lib/mesh/node.ts";
+import { lowerFenceAt } from "../../../lib/mesh/fence-lowering.ts";
+import { nodeSocket, runsAsAsked } from "../../../lib/mesh/node.ts";
 import { realmHandedOn } from "../../../lib/mesh/presence-realm.ts";
 import { startFromARoom, withRoomsRoad } from "../../../lib/mesh/rooms-road.ts";
 import {
@@ -172,6 +181,8 @@ interface SpawnSaid {
 	defaulted?: boolean;
 	/** Its starter's why for no fence, and whether it was kept beside it. */
 	none?: { readonly why: string; readonly kept: boolean };
+	/** The session a none takes up, and what its node said of its fence. */
+	tookUp?: TookUp;
 }
 
 /**
@@ -224,11 +235,17 @@ function withBegun(result: QuestResult, said: SpawnSaid): QuestResult {
 		? "kept beside the session, where `pi-fence census` says it"
 		: "which couldn't be kept beside the session";
 	const more = said.none
-		? `Its starter's word is fence none: "${said.none.why}", ${kept}. A session of it that already runs keeps its fence until it next starts, as when it parks and is woken.`
+		? `Its starter's word is fence none: "${said.none.why}", ${kept}. ${afterNone(said.tookUp)}`
 		: said.defaulted
 			? "The fence is the default for a fresh session an agent starts on the person's own machine: where its work needs what the fence refuses there, which most work that can only live on that machine does, begin it again with fence none and a reason, which keeps its session and log: expected, no fault."
 			: undefined;
-	return more ? { ...result, message: `${result.message} ${more}` } : result;
+	return more
+		? {
+				...result,
+				message: `${result.message} ${more}`,
+				details: { ...result.details, ...loweredDetails(said.tookUp) },
+			}
+		: result;
 }
 
 /**
@@ -654,12 +671,16 @@ async function spawnNaming(
 		resume && "id" in resume && !params.command?.trim() ? resume.id : undefined;
 	// None is listed before anything starts: under the session it takes
 	// up, which lifts its fence as it next starts, else under the hypha a
-	// fresh one loads.
+	// fresh one loads. What a session it takes up was listed as is read
+	// first, for its node's no to leave it so.
+	const listedBefore =
+		none && resuming && !params.dryRun ? listedAs(resuming) : undefined;
 	if (none && !params.dryRun) {
 		const begun = { fence: "none", why: none.why, by: askingCell } as const;
 		if (resuming) unlistedDefault(resuming);
 		const kept = listedBegun(resuming ?? questIdForSpawn, begun);
 		said.none = { why: none.why, kept };
+		if (resuming) said.tookUp = { session: resuming };
 	}
 	// A start that says no none takes off what an earlier one left: a
 	// fresh one its hypha's listing, which the pi it was written for may
@@ -856,6 +877,19 @@ async function spawnNaming(
 		const settled = await settleHere([restartAsked]);
 		const held = settledAnswer(settled, restartAsked, cwd, spawned.command);
 		if (held) return held;
+	}
+	// A session begun again with none that nothing holds has ended, and
+	// this call starts it: its node, which judges it by the strictest
+	// fence it ever saw it in, is asked to lower that fence first. Its no
+	// starts nothing and leaves the session listed as it was, since a none
+	// left listed would lift the fence at its next start all the same.
+	if (none && resuming && listedBefore) {
+		const lowering = await lowerFenceAt(nodeSocket(), resuming, none.why);
+		if (lowering.kind === "refused") {
+			listedAsBefore(resuming, listedBefore, () => stagedById(resuming, stage));
+			return refuse(loweringRefused(lowering.refusal, resuming));
+		}
+		said.tookUp = { session: resuming, lowering };
 	}
 	const byHost = await askHost(
 		heldOn !== undefined && isThisMachine(heldOn) && restartAsked === undefined,
