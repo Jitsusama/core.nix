@@ -81,6 +81,42 @@ fn words_of(records: &[Value]) -> Vec<&str> {
 }
 
 #[tokio::test]
+async fn messages_held_are_got_by_their_keys_each_as_the_kind_lists_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, ids) = skiff_sent_many(dir.path());
+    let listed = daemon::Holds::records(&shared, "message").expect("the messages");
+    let keys = [SENT - 1, SENT - 3].map(|nth| daemon::key("message", &ids[nth]));
+    let said = |key: &String| listed.get(key).map(daemon::Record::value);
+    let as_listed = keys.each_ref().map(said);
+    let got = got(&shared, &keys).await;
+    assert_eq!(
+        got.iter().map(Some).collect::<Vec<_>>(),
+        as_listed.iter().map(Option::as_ref).collect::<Vec<_>>(),
+        "each in the order asked, saying all the kind's own record of it says"
+    );
+    assert_eq!(
+        words_of(&got),
+        [SENT - 1, SENT - 3].map(|nth| format!("the words of {nth}")),
+        "its words among that"
+    );
+}
+
+#[tokio::test]
+async fn a_message_the_node_holds_nothing_of_is_no_record_of_a_get() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, ids) = skiff_sent_many(dir.path());
+    let never = daemon::key("message", "1-KELP01-1-00000000");
+    let newest = daemon::key("message", &ids[SENT - 1]);
+    let got = got(&shared, &[never, newest.clone()]).await;
+    let keys: Vec<&str> = got.iter().filter_map(|one| one["key"].as_str()).collect();
+    assert_eq!(
+        keys,
+        [newest],
+        "the one held is answered and the other left out, which is no refusal: {got:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_message_the_kind_no_longer_lists_is_got_by_its_key() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, ids) = skiff_sent_many(dir.path());
