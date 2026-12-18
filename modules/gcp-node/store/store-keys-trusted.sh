@@ -41,19 +41,14 @@ stops() {
   echo "$1; the keys trusted stay as they were" >&2
   exit 1
 }
-# names FOLDER: the names of what it holds, one a line, or a failure
-# where it can't be listed.
-names() {
-  local entries
-  entries=$(ls -A -- "$1") || return 1
-  [[ -z "${entries}" ]] || printf '%s\n' "${entries}"
-}
 
 if [[ ! -d "${from:?}" ]]; then
   echo "${from} isn't there, so the keys trusted stay as they were"
   exit 0
 fi
-listed=$(names "${from}") || stops "${from} couldn't be listed"
+# The names of what it holds, one a line; a folder of none gives one
+# empty name, taken away below.
+listed=$(ls -A -- "${from}") || stops "${from} couldn't be listed"
 mapfile -t listed <<<"${listed}"
 [[ -n "${listed[0]}" ]] || listed=()
 ((${#listed[@]} <= ${most:?})) || stops "${from} holds ${#listed[@]} files, more than ${most}"
@@ -67,7 +62,7 @@ if [[ -f "${seen}" ]]; then
   done <"${seen}"
 fi
 if [[ -d "${dropped:?}" ]]; then
-  drops=$(names "${dropped}") || stops "${dropped} couldn't be listed"
+  drops=$(ls -A -- "${dropped}") || stops "${dropped} couldn't be listed"
   mapfile -t drops <<<"${drops}"
   [[ -n "${drops[0]}" ]] || drops=()
   ((${#drops[@]} <= most)) || stops "${dropped} holds ${#drops[@]} files, more than ${most}"

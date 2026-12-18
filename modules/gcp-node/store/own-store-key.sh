@@ -47,10 +47,6 @@ stops() {
   echo "$1" >&2
   exit 1
 }
-# rootsOwn FILE MODE: a plain file, no link, root's, of that mode.
-rootsOwn() {
-  [[ -f "$1" && ! -L "$1" && "$(stat -c '%u %a' -- "$1")" == "0 $2" ]]
-}
 # lays FILE LINE: the one line as the file, 0644, on disk before it
 # takes its name.
 lays() {
@@ -69,7 +65,9 @@ if [[ ! -e "${secret}" && ! -L "${secret}" ]]; then
     echo "${mark} doesn't lie, so this machine makes no store key of its own"
     exit 0
   fi
-  [[ -f "${mark}" && ! -L "${mark}" && "$(stat -c %u -- "${mark}")" == 0 ]] ||
+  is=
+  [[ ! -f "${mark}" || -L "${mark}" ]] || is=$(stat -c %u -- "${mark}")
+  [[ "${is}" == 0 ]] ||
     stops "${mark} isn't root's own plain file, so no store key is made by it"
 fi
 
@@ -99,7 +97,10 @@ if [[ ! -e "${secret}" && ! -L "${secret}" ]]; then
   echo "made the store key ${machine}-store-1"
 fi
 
-rootsOwn "${secret}" 600 ||
+# A plain file, no link, root's, of mode 0600.
+is=
+[[ ! -f "${secret}" || -L "${secret}" ]] || is=$(stat -c '%u %a' -- "${secret}")
+[[ "${is}" == "0 600" ]] ||
   stops "${secret} isn't root's own plain file of mode 0600, so it is no key to go on with"
 held=$(<"${secret}")
 held=${held%%:*}

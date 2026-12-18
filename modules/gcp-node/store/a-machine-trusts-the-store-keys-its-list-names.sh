@@ -55,13 +55,15 @@ fresh() {
 }
 both="extra-trusted-public-keys = first-run-store-1:${half} second-run-store-12:${other}"
 second="extra-trusted-public-keys = second-run-store-12:${other}"
-restarts() {
-  grep -c '^systemctl ' calls || true
+# How many times the last run started the daemon again, in `starts`.
+started() {
+  starts=$(grep -c '^systemctl ' calls) || true
 }
 # stands WHAT: the two keys stand trusted as they were, nothing started.
 stands() {
   [[ "$(<state/trusted.conf)" == "${both}" ]] || fail "changed what is trusted ${1}" "$(<state/trusted.conf)"
-  [[ "$(restarts)" == 0 ]] || fail "started the daemon again ${1}" "$(<calls)"
+  started
+  [[ ${starts} == 0 ]] || fail "started the daemon again ${1}" "$(<calls)"
 }
 
 # No list: nothing is written, and that is no failure.
@@ -75,10 +77,13 @@ fresh
 reads
 [[ ${rc} == 0 ]] || fail "ended ${rc} at a list of two keys" "$(<out)"
 [[ "$(<state/trusted.conf)" == "${both}" ]] || fail "wrote another line" "$(<state/trusted.conf)"
-[[ "$(stat -c %a state/trusted.conf)" == 644 ]] || fail "left its line other than 0644"
-[[ "$(grep '^systemctl ' calls)" == "systemctl try-restart nix-daemon.service [${both}]" ]] ||
+is=$(stat -c %a state/trusted.conf)
+[[ ${is} == 644 ]] || fail "left its line other than 0644"
+said=$(grep '^systemctl ' calls) || true
+[[ "${said}" == "systemctl try-restart nix-daemon.service [${both}]" ]] ||
   fail "didn't start the daemon again once, after its line lay" "$(<calls)"
-[[ -z "$(find state -name '*.writing' -o -name '*.unread')" ]] || fail "left a half-done run's files"
+left=$(find state -name '*.writing' -o -name '*.unread')
+[[ -z "${left}" ]] || fail "left a half-done run's files"
 reads
 [[ ${rc} == 0 ]] || fail "ended ${rc} at the same list again" "$(<out)"
 stands "at the same list again"
@@ -144,10 +149,12 @@ mkdir list/run-keys-dropped
 reads
 [[ ${rc} == 0 && "$(<state/trusted.conf)" == "${second}" ]] ||
   fail "still trusts a dropped key" "$(<state/trusted.conf)"
-[[ "$(restarts)" == 1 ]] || fail "didn't start the daemon again as a key was dropped" "$(<calls)"
+started
+[[ ${starts} == 1 ]] || fail "didn't start the daemon again as a key was dropped" "$(<calls)"
 rm -r list/run-keys-dropped
 reads
-[[ ${rc} == 0 && "$(<state/trusted.conf)" == "${second}" && "$(restarts)" == 0 ]] ||
+started
+[[ ${rc} == 0 && "$(<state/trusted.conf)" == "${second}" && ${starts} == 0 ]] ||
   fail "trusts a dropped key again once its drop is out of sight" "$(<state/trusted.conf)"
 rm list/run-keys/second-run-store-12
 reads
@@ -161,5 +168,6 @@ reads
 [[ ${rc} != 0 ]] || fail "ended 0 with the daemon not started again"
 rm restart-fails
 reads
-[[ ${rc} == 0 && "$(restarts)" == 1 ]] || fail "never started the daemon again after a run that couldn't" "$(<calls)"
+started
+[[ ${rc} == 0 && ${starts} == 1 ]] || fail "never started the daemon again after a run that couldn't" "$(<calls)"
 echo "a machine trusts the store keys its list names, and none that is dropped or misshapen"

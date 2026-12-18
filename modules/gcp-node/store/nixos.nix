@@ -41,27 +41,22 @@ let
   # root's, outside every session's reach.
   laidTrusted = "/var/lib/room-laid-key/trusted.conf";
   own = cfg.ownKey;
-  # Kept in Nix because each line but the last sets a path the maker
-  # reads, and the maker itself is own-store-key.sh.
-  ownStoreKey = pkgs.writeShellScript "own-store-key" ''
-    nix=${lib.getExe config.nix.package}
-    systemctl=${config.systemd.package}/bin/systemctl
-    curl=${pkgs.curl}/bin/curl
-    mark=${lib.escapeShellArg own.mark}
-    named=${cfg.said}/name
-    folder=${own.folder}
-    attribute=${cfg.metadata}/instance/guest-attributes/${own.attribute}
-    ${builtins.readFile ./own-store-key.sh}
-  '';
-  # The same of the reader, store-keys-trusted.sh.
-  storeKeysTrusted = pkgs.writeShellScript "store-keys-trusted" ''
-    systemctl=${config.systemd.package}/bin/systemctl
-    from=${lib.escapeShellArg own.trusted}
-    dropped=${lib.escapeShellArg own.dropped}
-    folder=${own.folder}
-    most=${toString own.most}
-    ${builtins.readFile ./store-keys-trusted.sh}
-  '';
+  listed = own.trusted != null;
+  # The machine's own key and the list it trusts, as own-key.nix gives
+  # their units to any machine, given this one's words.
+  ownKey = import ./own-key.nix {
+    inherit pkgs;
+    inherit (cfg) metadata;
+    inherit (own)
+      mark
+      trusted
+      dropped
+      most
+      ;
+    nix = lib.getExe config.nix.package;
+    systemctl = "${config.systemd.package}/bin/systemctl";
+    named = "${cfg.said}/name";
+  };
   # What the store keeps free and collects to, written by root at each
   # boot and read by the store's one collector.
   nixFree = "/run/room-nix-free/free.conf";
@@ -148,7 +143,8 @@ in
     };
     folder = lib.mkOption {
       type = lib.types.str;
-      default = "/var/lib/room-store-key";
+      default = ownKey.folder;
+      defaultText = lib.literalExpression ''"/var/lib/room-store-key"'';
       readOnly = true;
       description = ''
         Where the machine keeps its own key and what it read of the
@@ -159,7 +155,8 @@ in
     };
     attribute = lib.mkOption {
       type = lib.types.str;
-      default = "room/store-key";
+      default = ownKey.attribute;
+      defaultText = lib.literalExpression ''"room/store-key"'';
       readOnly = true;
       description = ''
         The guest attribute of its own instance the machine says its
@@ -187,15 +184,9 @@ in
       ''
         !include ${laidTrusted}
       ''
-      # The machine's own key and the keys of the list, each by a file
-      # root writes, so a switch that lays nix.conf anew keeps both. A
-      # file not there yet is read as nothing.
-      (lib.mkIf (own.mark != null) ''
-        !include ${own.folder}/signs.conf
-      '')
-      (lib.mkIf (own.trusted != null) ''
-        !include ${own.folder}/trusted.conf
-      '')
+      # The machine's own key and the keys of the list, where each is
+      # named (own-key.nix).
+      ownKey.includes
     ];
 
     # A file the store already holds is swapped for a link to it as a
@@ -270,55 +261,14 @@ in
       pathConfig.PathChanged = "/nix/store";
     };
 
-    # The machine's own key: made at the boot or switch after its mark
-    # lies, and at once when the mark is laid later, which the watch
-    # starts it for. It runs at every boot, mark or none, so a key
-    # already kept is said to the maker again; without a key or a mark
-    # it does nothing. Tried again while the maker can't be told, with
-    # no limit, since the key is made by then and only the telling is
-    # left.
-    systemd.services.own-store-key = lib.mkIf (own.mark != null) {
-      description = "Make this machine's own store key once its mark lies, and say its public half";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      unitConfig.StartLimitIntervalSec = 0;
-      path = [ pkgs.coreutils ];
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = ownStoreKey;
-        Restart = "on-failure";
-        RestartSec = 30;
-      };
-    };
-    systemd.paths.own-store-key = lib.mkIf (own.mark != null) {
-      description = "The mark that says this machine makes a store key of its own";
-      wantedBy = [ "multi-user.target" ];
-      pathConfig = {
-        PathChanged = own.mark;
-        TriggerLimitIntervalSec = 0;
-      };
-    };
-
-    # The list is read a minute after boot and each five minutes on: it
-    # lies where no watch of a file's change reaches, and a key added
-    # or dropped is one the machines agree on within that.
-    systemd.services.store-keys-trusted = lib.mkIf (own.trusted != null) {
-      description = "Trust the store keys the list names, less those dropped";
-      path = [ pkgs.coreutils ];
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = storeKeysTrusted;
-        TimeoutStartSec = 120;
-      };
-    };
-    systemd.timers.store-keys-trusted = lib.mkIf (own.trusted != null) {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnBootSec = "1min";
-        OnUnitActiveSec = "5min";
-      };
-    };
+    # The machine's own key is made by root's unit, at each boot and
+    # when its mark is laid, only where a mark is named; the list is
+    # read by root's timer only where one is named (own-key.nix says
+    # how each runs).
+    systemd.services.own-store-key = lib.mkIf (own.mark != null) ownKey.makes.service;
+    systemd.paths.own-store-key = lib.mkIf (own.mark != null) ownKey.makes.path;
+    systemd.services.store-keys-trusted = lib.mkIf listed ownKey.trusts.service;
+    systemd.timers.store-keys-trusted = lib.mkIf listed ownKey.trusts.timer;
 
     # The laid store is signed before either Nix daemon opens, and
     # neither opens if it isn't, so nothing but what the machine booted

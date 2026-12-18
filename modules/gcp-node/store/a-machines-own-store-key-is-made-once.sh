@@ -90,11 +90,19 @@ fresh() {
   : >mark
   printf '%s\n' made-test >name
 }
-count() { # count WORDS: how many calls held them
-  grep -c -- "$1" calls || true
+called() { # called WORDS: the calls that held them in `said`, how many in `count`
+  said=$(grep -- "$1" calls) || true
+  count=0
+  [[ -z "${said}" ]] || count=$(wc -l <<<"${said}")
+}
+mode() { # mode FILE MODE WHAT: FILE's mode is MODE, or the test fails saying WHAT
+  local is
+  is=$("${realStat}" -c %a "$1")
+  [[ "${is}" == "$2" ]] || fail "$3"
 }
 keyless() { # keyless WHAT: no key was made nor signed with
-  [[ "$(count 'generate-secret')" == 0 ]] || fail "made a key ${1}" "$(<calls)"
+  called 'generate-secret'
+  [[ ${count} == 0 ]] || fail "made a key ${1}" "$(<calls)"
   [[ ! -e key/signs.conf ]] || fail "signs ${1}" "$(<key/signs.conf)"
 }
 line="made-test-store-1:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG="
@@ -118,27 +126,33 @@ make
 grep -q -- '^nix .* key generate-secret --key-name made-test-store-1$' calls ||
   fail "named its key other than for the machine" "$(<calls)"
 [[ "$(<key/kept/secret)" == made-test-store-1:secret ]] || fail "kept another secret"
-[[ "$("${realStat}" -c %a key/kept)" == 700 ]] || fail "left the secret's folder other than 0700"
-[[ "$("${realStat}" -c %a key/kept/secret)" == 600 ]] || fail "left the secret other than 0600"
-[[ "$("${realStat}" -c %a key)" == 755 ]] || fail "left its folder closed to who reads the public half"
+mode key/kept 700 "left the secret's folder other than 0700"
+mode key/kept/secret 600 "left the secret other than 0600"
+mode key 755 "left its folder closed to who reads the public half"
 [[ "$(<key/public)" == "${line}" ]] || fail "wrote another public line" "$(<key/public)"
-[[ "$("${realStat}" -c %a key/public)" == 644 ]] || fail "left the public line other than 0644"
+mode key/public 644 "left the public line other than 0644"
 [[ "$(<key/signs.conf)" == "secret-key-files = ${here}/key/kept/secret" ]] ||
   fail "wrote another signing line" "$(<key/signs.conf)"
-[[ "$("${realStat}" -c %a key/signs.conf)" == 644 ]] || fail "left the signing line other than 0644"
-[[ "$(grep '^systemctl ' calls)" == "${restart}" ]] ||
+mode key/signs.conf 644 "left the signing line other than 0644"
+called '^systemctl '
+[[ "${said}" == "${restart}" ]] ||
   fail "didn't start the daemon again once, after its signing line lay" "$(<calls)"
-[[ "$(grep '^curl ' calls)" == "${told}" ]] || fail "told its maker other than the public line" "$(<calls)"
-[[ -z "$(find key -name '*.writing')" && ! -e key/kept/unread ]] || fail "left a half-done run's files"
+called '^curl '
+[[ "${said}" == "${told}" ]] || fail "told its maker other than the public line" "$(<calls)"
+left=$(find key -name '*.writing')
+[[ -z "${left}" && ! -e key/kept/unread ]] || fail "left a half-done run's files"
 
 # A later run keeps the key, starts nothing again and tells its maker
 # once more, since a maker's record of it may have gone.
 : >calls
 make
 [[ ${rc} == 0 ]] || fail "refused its own key at a later run" "$(<out)"
-[[ "$(count 'generate-secret')" == 0 ]] || fail "made a second key" "$(<calls)"
-[[ "$(count '^systemctl ')" == 0 ]] || fail "started the daemon again with nothing changed" "$(<calls)"
-[[ "$(grep '^curl ' calls)" == "${told}" ]] || fail "didn't tell its maker again" "$(<calls)"
+called 'generate-secret'
+[[ ${count} == 0 ]] || fail "made a second key" "$(<calls)"
+called '^systemctl '
+[[ ${count} == 0 ]] || fail "started the daemon again with nothing changed" "$(<calls)"
+called '^curl '
+[[ "${said}" == "${told}" ]] || fail "didn't tell its maker again" "$(<calls)"
 
 # The mark gone, the key stays and signs: only the list other machines
 # read takes a key away.
@@ -154,7 +168,8 @@ rm key/public key/signs.conf
 : >calls
 make
 [[ ${rc} == 0 && "$(<key/public)" == "${line}" ]] || fail "left the public line lost" "$(<out)"
-[[ "$(grep '^systemctl ' calls)" == "${restart}" ]] ||
+called '^systemctl '
+[[ "${said}" == "${restart}" ]] ||
   fail "laid its signing line again and didn't start the daemon again" "$(<calls)"
 
 # What stops it before a key is made.
@@ -185,8 +200,10 @@ fresh
 : >generate-fails
 make
 [[ ${rc} != 0 ]] || fail "ended 0 when no key could be made"
-[[ -z "$(find key -type f)" ]] || fail "kept a file of a key that wasn't made" "$(find key -type f)"
-[[ "$(count '^systemctl ')" == 0 ]] || fail "started the daemon again with no key made" "$(<calls)"
+left=$(find key -type f)
+[[ -z "${left}" ]] || fail "kept a file of a key that wasn't made" "${left}"
+called '^systemctl '
+[[ ${count} == 0 ]] || fail "started the daemon again with no key made" "$(<calls)"
 
 # A key that isn't root's own plain file of 0600 is no key to sign with.
 fresh
@@ -196,7 +213,8 @@ chmod 0640 key/kept/secret
 make
 [[ ${rc} == 1 ]] || fail "took a key of mode 0640" "$(<out)"
 grep -q "isn't root's own plain file" out || fail "said another reason for a key of mode 0640" "$(<out)"
-[[ "$(count '^curl ')" == 0 ]] || fail "told its maker of a key it didn't take" "$(<calls)"
+called '^curl '
+[[ ${count} == 0 ]] || fail "told its maker of a key it didn't take" "$(<calls)"
 fresh
 make
 printf '%s\n' 1001 >owner
@@ -221,11 +239,14 @@ printf '%s' other-test-store-1:secret >key/kept/secret
 make
 [[ ${rc} == 1 ]] || fail "ended ${rc} for another machine's key, not 1" "$(<out)"
 [[ ! -e key/signs.conf && ! -e key/public ]] || fail "still signs with another machine's key"
-[[ "$(grep '^systemctl ' calls)" == 'systemctl try-restart nix-daemon.service (signs.conf: no)' ]] ||
+called '^systemctl '
+[[ "${said}" == 'systemctl try-restart nix-daemon.service (signs.conf: no)' ]] ||
   fail "left the daemon signing with another machine's key" "$(<calls)"
-[[ "$(count 'generate-secret')" == 0 && "$(<key/kept/secret)" == other-test-store-1:secret ]] ||
+called 'generate-secret'
+[[ ${count} == 0 && "$(<key/kept/secret)" == other-test-store-1:secret ]] ||
   fail "made a key over another machine's"
-[[ "$(count '^curl ')" == 0 ]] || fail "told its maker of another machine's key" "$(<calls)"
+called '^curl '
+[[ ${count} == 0 ]] || fail "told its maker of another machine's key" "$(<calls)"
 
 # A daemon it couldn't start again is started again at the next run,
 # and a maker it couldn't tell is told then, the key kept through both.
@@ -237,8 +258,10 @@ rm restart-fails
 : >calls
 make
 [[ ${rc} == 0 ]] || fail "ended ${rc} at the run after a failed one" "$(<out)"
-[[ "$(count 'generate-secret')" == 0 ]] || fail "made a second key after a failed run" "$(<calls)"
-[[ "$(grep '^systemctl ' calls)" == "${restart}" ]] ||
+called 'generate-secret'
+[[ ${count} == 0 ]] || fail "made a second key after a failed run" "$(<calls)"
+called '^systemctl '
+[[ "${said}" == "${restart}" ]] ||
   fail "never started the daemon again after a run that couldn't" "$(<calls)"
 fresh
 : >tell-fails
@@ -248,6 +271,9 @@ make
 rm tell-fails
 : >calls
 make
-[[ ${rc} == 0 && "$(count '^systemctl ')" == 0 && "$(grep '^curl ' calls)" == "${told}" ]] ||
+called '^systemctl '
+restarts=${count}
+called '^curl '
+[[ ${rc} == 0 && ${restarts} == 0 && "${said}" == "${told}" ]] ||
   fail "didn't tell its maker, and that alone, at the run after" "$(<calls)"
 echo "a machine's own store key is made once, kept as root's and said to its maker"
