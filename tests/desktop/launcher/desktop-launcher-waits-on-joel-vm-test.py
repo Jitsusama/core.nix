@@ -746,6 +746,13 @@ def later_inside(desktop: Desktop) -> list[str]:
     return rows
 
 
+def on_its_save_typed_the_other_way(desktop: Desktop) -> None:
+    """Go down to Save It for Later, where :snooze! says what works and saves nothing."""
+    desktop.down_to("Save It for Later")
+    desktop.machine.send_chars(":snooze!\n")
+    desktop.launcher_until(lambda shown: shown["commandSaid"].endswith("\u00b7 :snooze saves it"))
+
+
 def picked(desktop: Desktop, name: str) -> None:
     """Wait until the row named is the one Return takes."""
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == name)
@@ -880,7 +887,7 @@ def test_waiting_on_you_holds_only_what_is_true(desktop: Desktop) -> None:
     into_menu(desktop, NEEDS)
     picked(desktop, "Restart Once")
     desktop.follow()
-    desktop.down_to("Save It for Later")
+    on_its_save_typed_the_other_way(desktop)
     desktop.line_run("snooze")
     desktop.close_launcher()
     retry(

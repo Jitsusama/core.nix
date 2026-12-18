@@ -255,6 +255,49 @@ async fn a_start_whose_new_pi_loads_a_hypha_a_live_session_extends_is_refused_th
     }
 }
 
+// An inoculate that says why its session stays, and one whose
+// spawner's realm was chosen or whose fence stages its spawns, each
+// set one more variable before the same new pi. The node read such a
+// start as no new pi, so it was told no hypha of it, and a second
+// session began on a hypha a sprouted session extended. Each is a
+// harness's held spawn still, refused in the same words.
+#[tokio::test]
+async fn a_start_whose_new_pi_is_told_why_it_stays_is_refused_a_hypha_a_session_extends() {
+    let stays = r#"PI_SESSION_STAYS={"why":"only this machine holds the screen","by":"4UHC5Q"}"#;
+    let chosen = "PI_REALM_CHOSEN_BY=inoculate";
+    let staged = "PI_FENCE_STAGE=01937a2e-5b7c-7d3e-9f4a-0123456789ab";
+    for (what, sets) in [
+        ("one that says why its session stays", vec![stays]),
+        ("one whose spawner's realm was chosen", vec![chosen]),
+        ("one the fence's stage lists", vec![staged]),
+        (
+            "all three, as an inoculate that says `stays` writes them",
+            vec![staged, "PI_SANDBOX=fence", chosen, stays],
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = forking_skiff(dir.path(), &[], By::Agent(Kind::None));
+        works(&skiff, ("s-lead", "4UHC5Q", "skiff"), &json!({}));
+        let loads = format!("QUEST_WORKFLOW_AUTOLOAD_ID={HYPHA}");
+        let mut command = vec!["env", &loads];
+        command.extend(sets);
+        command.extend(["sh", "-c", "pi"]);
+        let asked = start_of(dir.path(), &command);
+
+        let asking = answered(&skiff, Ok(Request::Start(asked)));
+        let answered = Box::pin(answered_unstarted(dir.path(), asking)).await;
+
+        let Answer::Err(why) = answered else {
+            panic!("{what}: a second session of its hypha is refused in words: {answered:?}");
+        };
+        assert_eq!(
+            why,
+            refusal(HYPHA, "4UHC5Q"),
+            "{what}: in the words a sprout onto it is refused in"
+        );
+    }
+}
+
 // A gift is a worker machine's to make, for a lane it begins on a
 // worker machine beside it. The node's own socket makes none, and a
 // session begun as if it had would stand where its hypha isn't

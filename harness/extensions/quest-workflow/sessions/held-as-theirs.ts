@@ -64,6 +64,9 @@ export function unansweredIn(session: string): HeldAsTheirs {
 	};
 }
 
+/** Machines said as a choice of one. */
+const SAID_EITHER = new Intl.ListFormat("en", { type: "disjunction" });
+
 /**
  * How nobody's hypha is named to the session that would close it:
  * `named` stays open, with no row. With `onIt` false no node was asked.
@@ -86,13 +89,25 @@ export function namesNobody(
  * rung them for 1 of 85 open hyphae cells asked for on one worker
  * machine, over a log nobody there could read, and a maybe is no
  * reason to ask them (VV0WMB's ruling that day). The log's reader is
- * the machine that keeps it, so the close is asked there.
+ * the machine that keeps it, so the close is asked there: on one of
+ * `machines`, those that list such a session, where any is known. A
+ * close there that lacks a log itself is refused too, but says
+ * beside the record what its own logs hold
+ * (lib/internal/quest/sessions/lines-said.ts), so the hypha of two
+ * sessions on two machines closes at the second ask.
  */
 export function maybeTheirs(
 	named: string,
 	action: "conclude" | "retire",
+	machines: readonly string[] = [],
 ): string {
-	return `${HELD_AS_THEIRS.unread.opens(named)}. So it stays open: no row is raised and nobody is rung, since a maybe is no reason to ask them. Ask a cell on the machine that keeps that session's log to ${saidSeal(action)} it there, where the log can be read; where no such machine can be asked, say what is open to the cell that asked for this work, and rest.`;
+	const stays = `${HELD_AS_THEIRS.unread.opens(named)}. So it stays open: no row is raised and nobody is rung, since a maybe is no reason to ask them.`;
+	const seal = saidSeal(action);
+	if (machines.length === 0) {
+		return `${stays} Ask a cell on the machine that keeps that session's log to ${seal} it there, where the log can be read; where no such machine can be asked, say what is open to the cell that asked for this work, and rest.`;
+	}
+	const on = SAID_EITHER.format(machines);
+	return `${stays} Ask a cell on ${on}, which ${machines.length === 1 ? "lists" : "list"} that session, to ${seal} it there by its id; any cell there can, and mesh_groups says where each runs. Where every log is read there it closes. Where one is not, it is refused there too but says beside the record what its own logs hold, and the same call here then goes. Where no cell runs on such a machine, say what is open to the cell that asked for this work, and rest.`;
 }
 
 /**

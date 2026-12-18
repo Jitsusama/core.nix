@@ -41,6 +41,7 @@ import { type Dirent, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
+	LINES_SAID_ATTACHMENT,
 	questRecordPath,
 	SEAT_SESSIONS_ATTACHMENT,
 } from "../../../lib/core/internal/quest/record.ts";
@@ -173,7 +174,9 @@ function writtenUnder(
 /**
  * Whether `file`, in a hypha's folder, is one a start and a session's
  * own record write: its README, its harness log, its Journey, whose
- * entries are weighed apart, and a machine's sessions of it.
+ * entries are weighed apart, a machine's sessions of it, and a
+ * machine's words of the lines the person typed to them, which a
+ * session's harness says where none was.
  */
 function isStartsOwn(root: string, file: string): boolean {
 	const at = questRecordPath(root, file);
@@ -182,7 +185,8 @@ function isStartsOwn(root: string, file: string): boolean {
 		at.place === "readme" ||
 		at.place === "log" ||
 		at.place === "journey" ||
-		SEAT_SESSIONS_ATTACHMENT.test(at.rel)
+		SEAT_SESSIONS_ATTACHMENT.test(at.rel) ||
+		LINES_SAID_ATTACHMENT.test(at.rel)
 	);
 }
 

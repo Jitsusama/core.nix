@@ -16,13 +16,13 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import {
 	PASS_LOG_MOST_BYTES,
 	startPass,
-} from "../../../extensions/shell-workflow/temp-code.ts";
+} from "../../../extensions/shell-workflow/compiled-code.ts";
 import { until } from "../../support/until.ts";
 
 let folder = "";
 
 beforeEach(() => {
-	folder = mkdtempSync(join(tmpdir(), "temp-code-pass-"));
+	folder = mkdtempSync(join(tmpdir(), "compiled-code-pass-"));
 });
 
 afterEach(() => {

@@ -318,8 +318,8 @@ function edged(lies, top, tiles) {
 // reach the same edge of the screen, each over its own end, along
 // level tops or in its one bound (edged()), it waits RUNS short of
 // that end, runs out over the edge at its level and in at hers, never
-// out by one edge and in by the other. Down to another column's lower
-// row it hops yet, forward off its top's end. It gives what
+// out by one edge and in by the other; down to another column's lower
+// row too, where it fell a window's height down the gap. It gives what
 // Hops.heads does: the `side` the pile lies on next, that edge's; the
 // `puppy` as it's counted from her seat; and its `legs`, the end it
 // `leaves` by, its way `out` and its run in to the bag's place. Of two
@@ -330,7 +330,7 @@ function rounds(lies, at, puppy, around) {
         && Math.abs(perch.top - at.column.top) >= 1;
     const stacked = apart && Math.abs(perch.left - at.column.left) < 1
         && Math.abs(perch.width - at.column.width) < 1;
-    const goes = stacked || (apart && at.column.top < perch.top);
+    const goes = stacked || apart;
     const round = side => {
         const { next, out: off, x, lifted } = Hops.counted(lies, at, puppy, side);
         if (!next || next.ends < Letters.REACH || next.closed.ends) {

@@ -71,33 +71,40 @@ made=$("${asks[@]}" "${words[@]}" <<<"${files}" |
 [[ "${made}" = 200001 ]] || fail "of a startup script of 200,001 characters its body held ${made:-none}"
 
 # What it makes no body of, each the first machine's words with one
-# thing wrong, said before a bar.
+# thing wrong, said before a bar, then the rule that refuses it, as
+# the program says it, before a second: so each rule is held by a
+# row that reaches it, and no other rule stands in for one gone.
 right=$(jq -r '.[0].words[]' "${held}")
 files=$(jq -c '.[0].files[]' "${held}")
 wrong=(
-  "a word it holds no translation of|${right}"$'\n'"--can-ip-forward"
-  "a word said twice|${right}"$'\n'"--no-address"
-  "a word that is no flag|${right}"$'\n'"stray"
-  "words that leave --no-address out|${right/--no-address$'\n'/}"
-  "words that leave the image out|${right/--image=made-gcp-machine-node-standin$'\n'/}"
-  "a run's length that isn't seconds|${right/--max-run-duration=600s/--max-run-duration=10m}"
-  "a label with no value|${right/--labels=owner=somebody,/--labels=owner,}"
-  "a data disk kept past its VM|${right/,auto-delete=yes,/,auto-delete=no,}"
-  "an account said beside none|${right}"$'\n'"--service-account=a@b.c"$'\n'"--scopes=d"
+  "a word it holds no translation of|no translation of can-ip-forward|${right}"$'\n'"--can-ip-forward"
+  "a word said twice|a word said twice|${right}"$'\n'"--max-run-duration=900s"
+  "a word that is no flag|a word that is no flag|${right}"$'\n'"stray=x"
+  "a plain word without its dashes|a word that is no flag|${right}"$'\n'"restart-on-failure"
+  "words that leave --no-address out|no no-address|${right/--no-address$'\n'/}"
+  "words that leave the image out|no one image|${right/--image=made-gcp-machine-node-standin$'\n'/}"
+  "a run's length that isn't seconds|no seconds|${right/--max-run-duration=600s/--max-run-duration=10m}"
+  "a label with no value|no pair|${right/--labels=owner=somebody,/--labels=owner,}"
+  "a data disk kept past its VM|a disk kept past its VM|${right/,auto-delete=yes,/,auto-delete=no,}"
+  "an account said beside none|an account said twice|${right}"$'\n'"--service-account=a@b.c"$'\n'"--scopes=d"
 )
 for each in "${wrong[@]}"; do
-  [[ "${each#*|}" != "${right}" ]] || fail "the case of ${each%%|*} changes nothing in the words"
+  what=${each%%|*}
+  each=${each#*|}
+  [[ "${each#*|}" != "${right}" ]] || fail "the case of ${what} changes nothing in the words"
   mapfile -t words <<<"${each#*|}"
-  if made=$("${asks[@]}" "${words[@]}" 2>/dev/null <<<"${files}"); then
-    fail "it made a body of ${each%%|*}: ${made}"
+  if made=$("${asks[@]}" "${words[@]}" 2>&1 <<<"${files}"); then
+    fail "it made a body of ${what}: ${made}"
   fi
+  [[ "${made}" = *": ${each%%|*}" ]] || fail "of ${what} it said ${made}, not: ${each%%|*}"
 done
 # Nor of files other than the ones its words name: one more, and one
 # fewer.
 mapfile -t words <<<"${right}"
-if made=$("${asks[@]}" "${words[@]}" 2>/dev/null <<<"${files}"$'\n''{"key":"stray","value":"x"}'); then
+if made=$("${asks[@]}" "${words[@]}" 2>&1 <<<"${files}"$'\n''{"key":"stray","value":"x"}'); then
   fail "it made a body of a file no word names: ${made}"
 fi
+[[ "${made}" = *": files other than --metadata-from-file names" ]] || fail "of a file no word names it said ${made}"
 fewer=$(sed 1d <<<"${files}")
 if made=$("${asks[@]}" "${words[@]}" 2>/dev/null <<<"${fewer}"); then
   fail "it made a body without a file its words name: ${made}"
