@@ -46,6 +46,32 @@ async fn linked_with_the_ask_out(
     (skiff, naming, ends)
 }
 
+/// A node on `node` that reads no ask as one it answers, as a node
+/// from before the ask of who started what: it refuses each, and
+/// tells `refused` of each such ask once its refusal is written.
+fn refusing_node(node: &std::path::Path, refused: mpsc::UnboundedSender<()>) {
+    let asks = tokio::net::UnixListener::bind(node).expect("the refusing node listens");
+    tokio::spawn(async move {
+        while let Ok((ask, _)) = asks.accept().await {
+            let refused = refused.clone();
+            tokio::spawn(async move {
+                let (read, mut written) = ask.into_split();
+                let Ok(Some(asked)) = BufReader::new(read).lines().next_line().await else {
+                    return;
+                };
+                let no: Reply = Err(format!("not a request: no ask this node reads is {asked}"));
+                let mut no = serde_json::to_vec(&no).expect("a refusal");
+                no.push(b'\n');
+                let wrote = written.write_all(&no).await;
+                if wrote.is_ok() && asked.contains("StartedBy") {
+                    // A case that went by now has nobody to tell.
+                    let _ = refused.send(());
+                }
+            });
+        }
+    });
+}
+
 // The first word skiff keeps of the session names its starter, so its
 // record is written once and never names nobody.
 #[tokio::test(start_paused = true)]
@@ -85,5 +111,28 @@ async fn a_held_session_is_said_with_no_starter_once_its_node_is_given_up_on() {
         starter_kept(&skiff, "0e50"),
         Value::Null,
         "it goes with no starter once the ask is given up on"
+    );
+}
+
+// A node that refuses the ask, as one from before it does, holds a
+// session back for no answer that could come: it is said once that
+// one ask is refused, with no starter, and waits on no second ask.
+#[tokio::test(start_paused = true)]
+async fn a_node_that_refuses_the_ask_holds_a_held_session_back_for_no_second_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let node = dir.path().join("node.sock");
+    let (refusing, mut refused) = mpsc::unbounded_channel();
+    refusing_node(&node, refusing);
+    let (skiff, _ends) = holding_kestrel(dir.path(), node);
+    refused.recv().await.expect("the node refuses the ask");
+    until(&skiff, said).await;
+    assert!(
+        refused.try_recv().is_err(),
+        "the session is said before its node is asked a second time"
+    );
+    assert_eq!(
+        starter_kept(&skiff, "0e50"),
+        Value::Null,
+        "it goes with no starter once the one ask is refused"
     );
 }
