@@ -651,7 +651,7 @@ impl<S: Store> Present<'_, S> {
             .holdings
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
-        message::kept(self.shared, &holding, self.pid, message)
+        message::kept(self.shared, &holding, (self.pid, true), message)
     }
 
     /// Keeps `message`, said from the hold this connection's process
@@ -728,6 +728,7 @@ use hyphae::chemosense;
 pub(super) use hyphae::chemosense::{beside_own, own_asker};
 pub(super) use hyphae::own_socket::asked_beside;
 pub(super) use own::first::laid_before;
+pub(super) use own::lay::said::holds_said;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
 pub(crate) use sprout::{end_asked, end_with_its_sprouts};

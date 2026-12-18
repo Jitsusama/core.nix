@@ -119,28 +119,42 @@ export async function machine(made: string[]) {
 export type Machine = Awaited<ReturnType<typeof machine>>;
 
 /** Commits `files`, and the check, on a branch of its own. */
-export async function change(on: Machine, ...files: string[]): Promise<string> {
+export function change(on: Machine, ...files: string[]): Promise<string> {
+	return commit(on, files, CHECK);
+}
+
+/**
+ * Commits `files`, and `check` as the check a commit carries, on a
+ * branch of its own. Each file holds its own name, but one `texts`
+ * gives a text.
+ */
+export async function commit(
+	on: Machine,
+	files: string[],
+	check: string,
+	texts: Record<string, string> = {},
+): Promise<string> {
 	await git(on.checkout, "checkout", "-q", "-B", "work", "origin/main");
-	const all = [...files, "scripts/lent-check-run.sh"];
+	const carried = "scripts/lent-check-run.sh";
+	const held: Record<string, string> = { ...texts, [carried]: check };
+	const all = [...files, carried];
 	for (const file of all) {
 		const path = join(on.checkout, file);
 		mkdirSync(dirname(path), { recursive: true });
-		writeFileSync(path, file.endsWith("lent-check-run.sh") ? CHECK : file);
+		writeFileSync(path, held[file] ?? file);
 	}
 	await git(on.checkout, "add", ...all);
 	await git(on.checkout, "commit", "-q", "-m", `change ${files.join(" ")}`);
 	return git(on.checkout, "rev-parse", "HEAD");
 }
 
-/** What `gate` answers for `sha` on a machine named `host`. */
-export async function answer(
+/** What a gate on `on` is run with, on a machine named `host`. */
+export function gateEnv(
 	on: Machine,
-	gate: string,
-	sha: string,
 	host = ROOM,
 	given: NodeJS.ProcessEnv = {},
-): Promise<{ code: number; said: string }> {
-	const env: NodeJS.ProcessEnv = {
+): NodeJS.ProcessEnv {
+	return {
 		PATH: `${on.bin}:${process.env.PATH ?? ""}`,
 		HOME: on.state,
 		XDG_STATE_HOME: on.state,
@@ -153,6 +167,17 @@ export async function answer(
 		HOST_GATE_PUBLISHED: join(on.state, "published-none"),
 		...given,
 	};
+}
+
+/** What `gate` answers for `sha` on a machine named `host`. */
+export async function answer(
+	on: Machine,
+	gate: string,
+	sha: string,
+	host = ROOM,
+	given: NodeJS.ProcessEnv = {},
+): Promise<{ code: number; said: string }> {
+	const env = gateEnv(on, host, given);
 	try {
 		const { stdout, stderr } = await run("bash", [gate, sha], {
 			cwd: on.checkout,

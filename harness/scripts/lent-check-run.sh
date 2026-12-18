@@ -53,9 +53,27 @@
 # nothing is a pass against any base that judges the same, and one in
 # which BASE was run is a pass against that BASE alone. They are
 # reworded only with that gate's reader.
+#
+# A room's gate may run this as two lanes at once, each in a checkout
+# of its own, beside test:host (scripts/gate-lanes.sh), and names the
+# lane in LENT_CHECK_LANE: `unit` runs the unit tests the change
+# reaches and nothing else, and `rest` everything else, the type
+# check, knip, the process tests the change reaches, the rules and
+# the load check. Told no lane it runs all of it in turn, as a lender
+# does. Each lane judges what fails in it as the whole run would, and
+# ends on the two lines above for what it ran. A gate takes a head for
+# one that knows its lanes by this file naming that variable.
 set -euo pipefail
 
 base=${1:?lent-check-run.sh BASE}
+lane=${LENT_CHECK_LANE:-}
+case $lane in
+  "" | unit | rest) ;;
+  *)
+    echo "lent-check-run: LENT_CHECK_LANE is '$lane', which is neither unit nor rest nor nothing, so nothing was checked" >&2
+    exit 2
+    ;;
+esac
 
 if [[ -z ${LENT_CHECK_INSIDE:-} ]]; then
   LENT_CHECK_INSIDE=1 exec nix shell --option tarball-ttl 86400 \
@@ -69,8 +87,10 @@ if ! git cat-file -e "$base^{commit}" 2> /dev/null; then
 fi
 echo "lent-check-run: checking $(git rev-parse HEAD) against $base" >&2
 pnpm install --frozen-lockfile > /dev/null 2>&1 || pnpm install --frozen-lockfile
-pnpm typecheck
-pnpm knip
+if [[ $lane != unit ]]; then
+  pnpm typecheck
+  pnpm knip
+fi
 reports=$(mktemp -d)
 trap 'rm -rf "$reports"' EXIT
 
@@ -88,15 +108,38 @@ if [[ ${PI_HOST_WORKERS:-} =~ ^[1-9][0-9]*$ ]]; then
   workers=$PI_HOST_WORKERS
   chosen="as its shell names"
 fi
-echo "lent-check-run: a first run's process files run $workers at once, $chosen, which vitest.config.ts caps" >&2
-# `many` alone sets the count a run carries, so one of that name in the
-# shell reaches no run.
-unset at_once
+if [[ $lane != unit ]]; then
+  echo "lent-check-run: a first run's process files run $workers at once, $chosen, which vitest.config.ts caps" >&2
+fi
+# How many unit files the unit lane's first run runs at once, where
+# the gate that started it names a count (PI_UNIT_WORKERS, which
+# vitest.config.ts reads and holds to the machine's cores): a room's
+# gate hands the lane the cores its other lanes leave, and no other
+# run is named one, so each keeps the config's own four.
+wider=""
+if [[ $lane == unit && ${PI_UNIT_WORKERS:-} =~ ^[1-9][0-9]*$ ]]; then
+  wider=$PI_UNIT_WORKERS
+  echo "lent-check-run: a first run's unit files run $wider at once, as its gate names, which vitest.config.ts holds to the cores" >&2
+fi
+# `many` alone sets the counts a run carries, so one of either name in
+# the shell reaches no run.
+unset at_once unit_at_once
 
-# Runs vitest's unit and process lanes on WORDS, its report to REPORT.
-# Only a run `many` starts carries PI_HOST_WORKERS, and with it the
+# The lanes of vitest's a run takes: both, but for the run of what the
+# change reaches where this is one lane of a gate's two, which takes
+# its own. A file is in one lane alone, so a run of files named takes
+# each in its own whichever are asked.
+both=(--project unit --project process)
+reached=("${both[@]}")
+if [[ $lane == unit ]]; then reached=(--project unit); fi
+if [[ $lane == rest ]]; then reached=(--project process); fi
+projects=("${both[@]}")
+
+# Runs vitest's lanes, as `projects` names them, on WORDS, its report
+# to REPORT. Only a run `many` starts carries PI_HOST_WORKERS, and with it the
 # process lane runs its files side by side in a group of its own,
-# apart from the unit lane's (vitest.config.ts). Every other run goes
+# apart from the unit lane's (vitest.config.ts), or PI_UNIT_WORKERS,
+# the unit files it runs at once. Every other run goes
 # without, whatever the shell set, and runs the process lane a file at
 # a time: what failed is judged as it always ran, and at BASE a config
 # from before that group has vitest refuse the two lanes together with
@@ -105,8 +148,10 @@ unset at_once
 tests() {
   local report=$1
   shift
-  env -u PI_HOST_WORKERS ${at_once:+"PI_HOST_WORKERS=$at_once"} \
-    pnpm exec vitest run --project unit --project process --passWithNoTests \
+  env -u PI_HOST_WORKERS -u PI_UNIT_WORKERS \
+    ${at_once:+"PI_HOST_WORKERS=$at_once"} \
+    ${unit_at_once:+"PI_UNIT_WORKERS=$unit_at_once"} \
+    pnpm exec vitest run "${projects[@]}" --passWithNoTests \
     --reporter=default --reporter=json --outputFile.json="$report" "$@"
 }
 
@@ -116,9 +161,11 @@ tests() {
 # without: the two would differ in more than the commit. One worker
 # took a change that reached every test 51 min 45 s on 192 cores on
 # 9 December, where the same head's two lanes run apart took 676 s on
-# 88.
+# 88. A run of the unit tests alone has no process file to count, and
+# carries the count of unit files its gate named, where it named one.
 many() {
-  local at_once=$workers
+  local at_once="" unit_at_once=$wider
+  if [[ $lane != unit ]]; then at_once=$workers; fi
   "$@"
 }
 
@@ -298,10 +345,14 @@ judge_files() {
   fi
 }
 
+projects=("${reached[@]}")
 judge head --changed "$base"
-echo "lent-check-run: running every test under tests/package and tests/core/package" >&2
-judge package tests/package tests/core/package
-pnpm load-check
+if [[ $lane != unit ]]; then
+  projects=("${both[@]}")
+  echo "lent-check-run: running every test under tests/package and tests/core/package" >&2
+  judge package tests/package tests/core/package
+  pnpm load-check
+fi
 if [[ -d $at_base ]]; then
   echo "lent-check-run: what failed here was held against $base, whose own checkout was run" >&2
 else

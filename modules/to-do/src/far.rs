@@ -529,7 +529,7 @@ fn text_at<'a>(session: &'a Value, at: &str) -> &'a str {
 
 /// Whether `address` has an address's shape: ASCII letters and digits,
 /// [`ADDRESS_MOST`] at most.
-fn shaped(address: &str) -> bool {
+pub(crate) fn shaped(address: &str) -> bool {
     (1..=ADDRESS_MOST).contains(&address.len())
         && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }

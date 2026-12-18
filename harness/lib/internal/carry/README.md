@@ -34,6 +34,10 @@ its own, named and bundled beside the branch it is on,
 several at a time, and held back together once one of a hypha's own
 is refused, `tree-hand.ts` for the process each of them is packed
 by, so the carry's own thread starts none of their gits,
+`tree-away.ts` for one tree's packing, apart from the carry so
+that process loads no more than it, `fence-kind.ts` for the fence
+kinds a done file may name, apart from `fence.ts` for the same
+reason,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays, `leaving-here.ts` for a session's carry off
 this machine as what it leaves unsaid is read for it,

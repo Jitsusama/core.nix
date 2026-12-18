@@ -1,6 +1,8 @@
 //! Hands Joel's done on a to-do a session on another machine said to
 //! that session, through the realm's node, and sends again what the
-//! node couldn't hand over (owed.rs keeps what is owed and when).
+//! node couldn't hand over (owed.rs keeps what is owed and when). His
+//! done on a to-do of this machine's folder goes to its session the
+//! same way (acts/home.rs).
 //!
 //! The node is asked to steer the session by the address it goes by:
 //! an answer of `done` to the to-do, under the to-do's own key and the
@@ -277,10 +279,10 @@ fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
 fn missed(done: &Done, why: &str) -> String {
     let why = blanked(why);
     format!(
-        "<4>a done given on {:?} hasn't reached the session {}, which says that to-do on \
-         another machine: {why}. It is sent again by itself, at once when the node says \
-         that session again and else after {} s, then twice as long each time up to {} s; \
-         its record says it is owed after {} s while it stays unsent, its row away",
+        "<4>a done given on {:?} hasn't reached the session {}, which says that to-do: \
+         {why}. It is sent again by itself, at once when the node says that session \
+         again and else after {} s, then twice as long each time up to {} s; its record \
+         says it is owed after {} s while it stays unsent, its row away",
         done.key,
         done.address,
         FIRST.as_secs(),

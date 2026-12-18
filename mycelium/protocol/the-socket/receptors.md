@@ -2172,6 +2172,9 @@ told of a machine that arrives after it was said.
 | `machines` | `sessions` | how many sessions on it are busy or idle, a count |
 | `machines` | `system` | the commit of core its system was built from, in lowercase hex, where it says one |
 | `machines` | `harness` | the commit of the harness its sessions start under, in lowercase hex, where its profile names one |
+| `machines` | `lay` | `laid`, `waiting`, `followed` or `stopped`, as its holds follow the harness laid for its sessions, where its node says so |
+| `machines` | `layhold` | the hold that went first on that harness, as a name, `_` where none has |
+| `machines` | `laywhy` | why its lay stopped, `ended`, `absent` or `unstarted`, as a name, `_` where it isn't stopped or its node has no word for why |
 | `machines` | `updated` | when its last update to its configuration's main ended, as a time, where an updater keeps one |
 | `machines` | `revision` | the time of the commit its node's build was made from, where its node says one |
 | `machines` | `started` | when its node started, as a time |
@@ -2187,7 +2190,18 @@ its own from its minute's measure, so a cell that waits on a
 machine's update, on a harness laid there, on its node's start or on
 its disk senses the machine and asks nothing again. A field its
 record lacks is left unsaid, and so is a word of the record in no
-shape its field holds. `disk` and `workdisk` are said in steps of 5,
+shape its field holds. `lay`, `layhold` and `laywhy` are said
+together or not at all, from the record's `lay` (The Socket), so a
+harness laid anew is said with no hold and no cause standing over
+from the lay before: a sense of `machines/tern on=lay` is told
+when the lay of a machine tern lists stops, with the hold that went
+first and why, and again when it lifts: to `laid` once another
+harness is laid, and to `followed` once the session that didn't
+come back is present on the one laid. Only a worker machine whose
+sessions run as another account than its node's says them; a node
+whose sessions run as its own account says no `lay`, and a node
+from before the key says none. `disk` and `workdisk` are said in
+steps of 5,
 at or under what is in use, and a step moves only once the disk
 stands a whole step from the one last said, so a disk resting at a
 step's edge is said once: `disk=70` is a disk more than 65 and less

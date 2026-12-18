@@ -240,7 +240,8 @@ async fn an_ask_no_line_could_answer_is_refused_naming_its_sense() {
         (
             &["machines/skiff on=price"][..],
             "machines/skiff on=price: machines has no field price: its fields are reach, \
-             system, harness, updated, revision, started, sessions, disk, workdisk",
+             lay, layhold, laywhy, system, harness, updated, revision, started, sessions, \
+             disk, workdisk",
         ),
         (
             &["cells/skiff on=colour"][..],

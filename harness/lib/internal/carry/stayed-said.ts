@@ -12,7 +12,7 @@
  */
 
 import { codesShown, oneLine } from "../../mesh/one-line.ts";
-import type { TreeCarried } from "./carry-away.ts";
+import type { TreeCarried } from "./tree-away.ts";
 
 /** A tree a carry left here, and why. */
 export interface Stayed {

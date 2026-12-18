@@ -186,7 +186,49 @@ only for what it wrote itself. `invite` is the mesh target as written
 file says, as a hold's `starts` and `ends`, a watch says as the file
 does, beside these, so a field a sender adds reaches those reading
 through a node built before it. None of them crosses into another
-realm, and a link carries a message's file whole, as it always has.
+realm, and a link carries a message's file whole, as it always has,
+but for the keys only a node writes.
+
+A message that carries `from_proved`, which is `true` or left out,
+is one whose node proved the asking process to be the session `from`
+names. The node writes the key as the line is sent and at no other
+time. At this socket it proves who asks a `Send` as it proves the
+asker of an act: the one session whose own process the asker is or
+runs below, or whose pi host said the spawner it runs below, which
+must stand on this machine and answer to the line's `from`. Where
+several sessions share one pi host, the session is the one that
+host names for the asker's forebear, which holds against habit and
+mistake and not against a session set on naming another of its
+host. At a worker socket the line is its session's by the
+connection that holds the session's presence, or by the hold the
+kernel puts the asker in where one session alone presents there
+(The Worker Socket). A `Send`
+nobody is proved to ask goes as any `Send` does and only lacks the
+key: a program saying a line under a session's name, a line said
+from a process several sessions share, and every `Send` at this
+socket where sessions run as an account of their own, since none of
+them reaches it. A node from before the key leaves it out, so its
+lines read as lines nobody proved.
+
+The key is a node's word and never a file's. A session's harness may
+write a message into the mesh's folder itself, key and all. So a
+node keeps in its memory alone, for the newest 4,096 lines, which
+it marked at a send and which a link of its own took marked from
+the node at its other end, where this machine held no line of that
+id. Each is kept by the id its file is read by, whatever id the
+file says, and in the words the node kept it in: every key of
+it but those a machine writes on its way, which are this key,
+where a link heard the line and that one filed it. The
+node says the key in an answer, on a watch and over a link only
+for those, in those words. Any other line that carries the key is
+handed on without it, and so is every line marked before the node
+last started. A link takes the key only from an end that says
+`proves_from` as it connects (A Link) and strikes it from every
+other end's lines, since a node from before the key sends a file
+whole. So a key read through a node, here or on any machine a
+link reaches, was written by the node of the machine the line was
+sent on. A reader of the folder's own files reads what the file
+says, which proves nothing where sessions write that folder.
 
 A `Send` on a machine that declares itself a worker is judged by the
 name it is said under, since another machine takes a worker's line
@@ -2655,6 +2697,33 @@ Where its node was told a link, it is the word of whoever may write
 that link, any link on the way from it to the build's file, the
 build, or a folder above one of them.
 
+Its `lay` is how its holds follow the harness that link names, as
+its node keeps it beside its holds (The Worker Socket): `state`,
+one of `laid`, where no hold has gone first on that harness,
+`waiting`, where one went and what became of it isn't known,
+`followed`, where it came back, so every hold that asks is named
+its start, and `stopped`, where it didn't, so every other session
+there runs on the harness it had; `hold`, the hold that went first,
+and `at`, when it went, as an RFC 3339 time, both absent while the
+state is `laid`; and `why`, beside `stopped` alone, one word for
+why it didn't come back: `ended`, where its hold ended before its
+session was present again, `absent`, where its holder began a
+program after the hold went and its session wasn't present from
+it, or `unstarted`, where its holder couldn't start the program
+named for it. `why` is
+absent where the node has no word for the cause, and it is never
+the node's sentence, which stays in that machine's log. The node
+reads it at each measure and keeps and judges nothing by it: a
+link that names another harness than the one kept as laid says
+`laid`, before any hold has asked, so a lay that stopped is said
+lifted as soon as a harness is laid anew, and it is said
+`followed` only where the node kept that the first came back.
+`lay` is absent from a node whose sessions run as its own account,
+which keeps nothing of a lay; where the link names no harness; from
+a machine only measured; from a node from before the key; and where
+a node hears a word in no shape it knows, a state or a cause it has
+no word for among them. It is the machine's own word of itself.
+
 Its `unlike` is what its node of the realm refused sessions because
 they run on a worker machine, that a session on a machine made for
 the person is given, counted as each was refused: `day`, the UTC day
@@ -4262,7 +4331,7 @@ every system. The keys are
 `disk_band`,
 `disk_uses`,
 `emptied_by`, `health`,
-`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
+`held_for`, `here_mark`, `keeps_unattended`, `lay`, `made_by`, `node`,
 `reached`, `runs_listed`,
 `starts_under`, `state`, `stops_and_starts`, `taken`,
 `takes_hyph`, `talked`,

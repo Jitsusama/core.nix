@@ -50,13 +50,13 @@ fn a_starts_read_of_ten_thousand_messages_holds_little_more_than_what_it_makes()
 
     let before = HELD.load(Ordering::Relaxed);
     PEAK.store(before, Ordering::Relaxed);
-    let made = abreast::made(&store, &ids, |said| mesh::message(&said));
+    let made = abreast::made(&store, &ids, |_, said| mesh::message(&said));
     let most = PEAK.load(Ordering::Relaxed).saturating_sub(before);
     let held = HELD.load(Ordering::Relaxed).saturating_sub(before);
 
     let few = ids.get(..FEW).expect("more than a few were laid");
     let begun = thread_time();
-    let again = abreast::made(&store, few, |said| mesh::message(&said));
+    let again = abreast::made(&store, few, |_, said| mesh::message(&said));
     let took = thread_time().saturating_sub(begun);
     assert_eq!(again.len(), FEW, "each file read again makes a message");
     eprintln!(

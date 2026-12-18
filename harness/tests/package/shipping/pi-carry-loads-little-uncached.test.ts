@@ -10,44 +10,12 @@
  * the rules that run on every check.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vitest";
+import { loadedFirst, ROOT, reachedFirst } from "./loaded-first.ts";
 
-const ROOT = join(import.meta.dirname, "..", "..", "..");
 const SHIM = join(ROOT, "scripts", "pi-carry.ts");
-
-/** Each import a file makes as it loads, a type's own left out. */
-const STATIC =
-	/(?:^|\n)\s*(?:import|export)(\s+type)?\b[^;]*?\bfrom\s*["']([^"']+)["']/g;
-const BARE = /(?:^|\n)\s*import\s*["']([^"']+)["']/g;
-
-/** The specifiers `source` loads before its first line runs. */
-function loadedFirst(source: string): string[] {
-	return [
-		...[...source.matchAll(STATIC)]
-			.filter(([, typeOnly]) => typeOnly === undefined)
-			.map(([, , specifier]) => specifier ?? ""),
-		...[...source.matchAll(BARE)].map(([, specifier]) => specifier ?? ""),
-	];
-}
-
-/** Every file of the package `file` loads before its first line runs. */
-function reachedFirst(file: string): string[] {
-	const reached = new Set<string>();
-	const todo = [file];
-	for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
-		for (const specifier of loadedFirst(readFileSync(at, "utf8"))) {
-			if (!specifier.startsWith(".")) continue;
-			const next = resolve(dirname(at), specifier);
-			expect(existsSync(next), `${specifier} from ${at}`).toBe(true);
-			if (reached.has(next)) continue;
-			reached.add(next);
-			todo.push(next);
-		}
-	}
-	return [...reached].map((path) => relative(ROOT, path)).sort();
-}
 
 it("pi-carry loads its program only after the cache is on", () => {
 	const shim = readFileSync(SHIM, "utf8");
