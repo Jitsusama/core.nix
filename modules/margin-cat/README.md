@@ -240,9 +240,11 @@ does"). Once it's in, no laying takes over seven seconds.
 
 Then it goes to its seat in one arc: turned about, out past its seat
 a pixel a frame, each stride's drawing kept over four of them
-(`Trots.PACES`), and turned to her as it sits, square on to him for one
-drawing of each turn and never held so (Joel, 2026-12-15: "he just
-starees at me"). At two pixels a drawing held four frames, a quarter of
+(`Trots.PACES`), and turned to her as it sits, stood square on to him
+for one drawing of each turn (`puppyFacing`, `Mail.turns`) and never
+held so (Joel, 2026-12-15: "he just starees at me"). That drawing was
+its front-on sit until 18 December, so it bobbed down and up through
+each turn. At two pixels a drawing held four frames, a quarter of
 her walk's pace, it was over two seconds from the row laid to its seat,
 a third of her whole walk between two windows (E6N55C, 2026-12-18:
 "slower than she is for no reason a dog has"). It
