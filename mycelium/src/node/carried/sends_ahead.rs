@@ -263,7 +263,10 @@ impl<S: Store> Shared<S> {
                 continue;
             };
             let session = of.session.escape_debug();
-            said!("{session} goes to {to} with no pass ahead, its scratch packed whole: {why}");
+            said!(
+                "{session} is carried to {to} with no pass ahead, so its scratch is packed \
+                 whole: {why}"
+            );
         }
         true
     }

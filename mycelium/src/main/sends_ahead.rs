@@ -41,8 +41,8 @@ fn taken(socket: &Path, of: &Asked) -> Outcome {
 /// went before it answered, for `error`.
 fn unanswered(of: &Asked, error: &io::Error) -> String {
     format!(
-        "this machine's node gave no answer to a pass ahead of {}: {}; ask for it again, or \
-         carry the session with no pass",
+        "this machine's node didn't answer an ask for a pass ahead of {}: {}; ask for it \
+         again, or carry the session with no pass",
         mycelium::bulk::refusals::short(&of.session, 40),
         mycelium::bulk::refusals::short(&error.to_string(), 80)
     )

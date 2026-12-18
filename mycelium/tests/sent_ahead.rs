@@ -143,7 +143,7 @@ fn a_machine_with_no_node_at_its_socket_prints_a_pass_that_failed_and_ends_with_
     assert_eq!(line["kind"], json!("failed"), "no node is read as a pass");
     let why = line["why"].as_str().unwrap_or_default();
     assert!(
-        why.starts_with("this machine's node gave no answer to a pass ahead of 0193-ab: ")
+        why.starts_with("this machine's node didn't answer an ask for a pass ahead of 0193-ab: ")
             && why.ends_with("; ask for it again, or carry the session with no pass"),
         "a pass no node took names no machine first or ends on no way: {line}"
     );
