@@ -57,7 +57,8 @@ id=$(<"${dir}/id")
 
 asked=$(grep $'\t--unit=gcp-provider-after-' "${STAND_IN_SCOPES}") ||
   fail "the make started no unit after it"
-[[ "$(units_after)" = 1 ]] || fail "the make started $(units_after) units after it, not one"
+units=$(units_after)
+[[ "${units}" = 1 ]] || fail "the make started ${units} units after it, not one"
 for word in --user --no-block --collect "--unit=gcp-provider-after-${place}" \
   --slice=background.slice --property=RuntimeMaxSec=3600 \
   --setenv=GCP_PROVIDER_PROJECT=made-up-project \
@@ -93,12 +94,14 @@ grep -qE "^[^ ]+ ${place} Other-Agent make started nothing after it" "${state}/s
 if MYCELIUM_ASKER='' "${provider}" make c3-standard-8-spot --lasting 600 2>/dev/null; then
   fail "it made a machine for an asker not said"
 fi
-[[ "$(units_after)" = 0 ]] || fail "a refused make started a unit after it"
+units=$(units_after)
+[[ "${units}" = 0 ]] || fail "a refused make started a unit after it"
 
 # A provider naming no program starts no unit after its make.
 "${bare}" release "${place}" >/dev/null 2>&1 || true
 made=$(MYCELIUM_ASKER=Bare-Agent "${bare}" make c3-standard-8-spot --lasting 600) ||
   fail "a provider naming no program made nothing"
-[[ "$(units_after)" = 0 ]] || fail "a provider naming no program started a unit after its make"
+units=$(units_after)
+[[ "${units}" = 0 ]] || fail "a provider naming no program started a unit after its make"
 
 echo "a-make-starts-what-follows-it: a make that stands starts its program in a unit of its own, unwaited, and stands without one"

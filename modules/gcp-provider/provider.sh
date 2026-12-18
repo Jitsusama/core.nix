@@ -305,6 +305,9 @@ room_bar=${GCP_PROVIDER_ROOM_BAR?package.nix names the startup script, or says t
 # said what to wrap to (after_make). Said on every build, blank where
 # none is named, as the startup script is.
 after_make=${GCP_PROVIDER_AFTER_MAKE?package.nix names the program run after each make, or says there is none}
+# The program that says a token for the cloud's API, handed on to the
+# program run after a make so it asks the cloud as the provider does.
+api_token_program=${GCP_PROVIDER_API_TOKEN?package.nix names the token program, or says there is none}
 # Files each machine made here is given as keys of its metadata, as
 # KEY=FILE words with commas between, passed beside the startup script,
 # where package.nix names any: what its image reads at its first boot,
@@ -1788,7 +1791,7 @@ after_make() {
       --property=RuntimeMaxSec=3600 \
       --setenv=PATH="${PATH}" --setenv=HOME="${HOME}" \
       --setenv=GCP_PROVIDER_PROJECT="${project}" --setenv=GCP_PROVIDER_ACTS_AS="${acts_as}" \
-      --setenv=GCP_PROVIDER_API_TOKEN="${GCP_PROVIDER_API_TOKEN}" --setenv=GCP_PROVIDER_TOKEN_FILE="${token_file}" \
+      --setenv=GCP_PROVIDER_API_TOKEN="${api_token_program}" --setenv=GCP_PROVIDER_TOKEN_FILE="${token_file}" \
       -- "${after_make}" "${name}" "${zone}" "${id}" </dev/null >/dev/null 2>&1; then
     make_says "${name}" "${by}" "${as}" "make started gcp-provider-after-${name}"
   else
