@@ -20,62 +20,26 @@
   # every check's meta.description reads the folder (descriptions.nix), and
   # so is the table come back beside the folder, which descriptions-beside/
   # plants: nothing reads it, so a sentence a rebase kept there is lost.
+  # Those folders and each other fault the reader tells, for core and for
+  # a repository built on it, are planted by
+  # descriptions-planted/plantings.nix, which says every one judged wrongly.
+  # The check core gives is asked here of the folder with its table back,
+  # since nothing else shows it failing on what the reader tells.
   check-descriptions-hold-one-check-a-file =
     let
-      planted =
-        names:
-        builtins.path {
-          name = "descriptions";
-          path = ./descriptions-planted;
-          filter = path: _: lib.elem (baseNameOf path) ([ "README.md" ] ++ names);
-        };
-      read = names: import ./descriptions.nix { inherit lib; } (planted names);
-      wrapped = {
-        wrapped = "a planted sentence, wrapped over two lines";
+      failing = self.lib.everyCheckIsDescribed pkgs {
+        folder = ./descriptions-beside/told;
+        named = [ "wrapped" ];
       };
-      tells = names: file: lib.any (lib.hasInfix file) (read names).wrong;
-      wrongly = {
-        "a wrapped sentence came back as another" =
-          read [ "wrapped.nix" ] != {
-            descriptions = wrapped;
-            wrong = [ ];
-          };
-        "a number was read as a sentence" =
-          (read [
-            "wrapped.nix"
-            "counted.nix"
-          ]).descriptions != wrapped
-          || !tells [ "counted.nix" ] "counted.nix";
-        "a file that isn't a description was read" =
-          (read [
-            "wrapped.nix"
-            "stray.txt"
-          ]).descriptions != wrapped
-          || !tells [ "stray.txt" ] "stray.txt";
-        "the table back beside the folder went unsaid" =
-          let
-            reads = import ./descriptions.nix { inherit lib; };
-            beside = reads ./descriptions-beside/told;
-            # The same folder copied alone, with nothing beside it.
-            alone = reads (
-              builtins.path {
-                name = "told";
-                path = ./descriptions-beside/told;
-              }
-            );
-          in
-          beside.descriptions != wrapped
-          || !lib.any (lib.hasInfix "told.nix is back") beside.wrong
-          ||
-            alone != {
-              descriptions = wrapped;
-              wrong = [ ];
-            };
-      };
-      wrong = lib.attrNames (lib.filterAttrs (_: differs: differs) wrongly);
+      said = failing.buildCommand or "";
+      wrong =
+        import ./descriptions-planted/plantings.nix { inherit lib; }
+        ++ lib.optional (
+          !(lib.hasInfix "told.nix is back" said && lib.hasInfix "exit 1" said)
+        ) "the table back beside a folder, which the check passed";
     in
     holds "check-descriptions-hold-one-check-a-file"
-      "Reading check-descriptions/, ${lib.concatStringsSep "; " wrong}."
+      "Reading check-descriptions/, the reader judged these wrongly: ${lib.concatStringsSep "; " wrong}."
       (wrong == [ ]);
 
   # Every surface takes its look from the theme, so no module but the theme's
@@ -176,6 +140,7 @@
   docs-name-what-exists =
     (pkgs.callPackage ./docs-name-what-exists.nix { } {
       src = ../..;
+      descriptions = "check-descriptions";
       exempt = [
         # A module a reader would add, as an example.
         "docs/modules.md modules/jq/checks.nix"
