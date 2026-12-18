@@ -168,14 +168,14 @@ fn arrival_started(skiff: &mut Shared<Memory>, dir: &Path, vouched: Kind) {
     fs::write(file, record.to_string()).expect("the hold's record is written");
     // A file, not a socket: the cases end no hold.
     fs::write(skiff.held.join(format!("{HOLD}.sock")), "").expect("its socket stands");
-    crate::hold::say_fenced(&skiff.held, HOLD, Kind::Fence).expect("its launcher is said");
+    hold::say_fenced(&skiff.held, HOLD, Kind::Fence).expect("its launcher is said");
     let at = jiff::Timestamp::now().as_millisecond();
     let line = json!({
         "at": at, "by": {"Agent": vouched}, "arrives": true,
         "relayed_from": "kestrel", "relay_proven": true,
     });
-    let asked: crate::node::starts::Kept = serde_json::from_value(line).expect("a start's line");
-    let admitted = skiff.starts.admit(asked).expect("the book lets it go ahead");
+    let asked: starts::Kept = serde_json::from_value(line).expect("a start's line");
+    let admitted = skiff.starts.admit(asked).expect("it may start");
     let landed = ("skiff".to_owned(), HOLD.to_owned());
     skiff.starts.keep(admitted, Ok(landed), 0);
 }
@@ -193,8 +193,7 @@ fn session_listed(skiff: &Shared<Memory>, fence: Option<&str>) {
     skiff.store.start_here(SESSION, says, true);
     skiff.read_sessions();
     let sessions = skiff.lock().state.sessions();
-    let here = (sessions.iter())
-        .find(|one| one.machine == "skiff" && crate::carry::easing::id(one) == SESSION);
+    let here = (sessions.iter()).find(|one| one.machine == "skiff" && easing::id(one) == SESSION);
     let claims = here.map(|one| one.presence.get("fence").and_then(Value::as_str));
     assert_eq!(
         claims,
