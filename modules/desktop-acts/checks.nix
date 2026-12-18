@@ -69,7 +69,10 @@ onLinux {
   # seconds or the machine's, whichever are fewer, a few seconds after
   # its last run or as many as the machine says of the act. It declares the three acts that show what a session
   # sent, as text, a diff or markdown, once it names the most bytes one
-  # may be fed. No act is declared for what another names. A desktop
+  # may be fed, and open-file once it names the folders a file may be
+  # opened under: that one takes a path under them, which its node is
+  # told and its program is handed, held apart as raise-window is. No
+  # act is declared for what another names. A desktop
   # with no node takes what is named and declares nothing.
   a-desktop-declares-the-acts-it-sets-bounds-for =
     let
@@ -77,6 +80,10 @@ onLinux {
       shapes = [
         "/notes/[0-9]+"
         "/(pull|issues)/[^/]+"
+      ];
+      folders = [
+        "/home/someone/notes"
+        "/srv/shown"
       ];
       every = {
         open-page = {
@@ -86,6 +93,7 @@ onLinux {
         copy-text.bytes = 65536;
         raise-window.typedWithin = 120;
         open-sent.bytes = 262144;
+        open-file.roots = folders;
       };
       desk =
         limits:
@@ -127,12 +135,13 @@ onLinux {
               jitsusama.mycelium.account = "someone";
               jitsusama.desktop-acts = every;
               jitsusama.mycelium.acts.raise-window.apart = 60;
+              jitsusama.mycelium.acts.open-file.apart = 90;
             }
           ];
-        }).config.jitsusama.mycelium.acts.raise-window.apart;
+        }).config.jitsusama.mycelium.acts;
     in
     holds "a-desktop-declares-the-acts-it-sets-bounds-for"
-      "A desktop naming hosts, paths, bytes and seconds didn't declare open-page as its account's act on those pages alone, copy-text and the three that show what was sent as ones fed that many bytes and raise-window as one told its asker, held apart as the machine says, or declared one for what another names."
+      "A desktop naming hosts, paths, bytes, seconds and folders didn't declare open-page as its account's act on those pages alone, copy-text and the three that show what was sent as ones fed that many bytes, raise-window as one told its asker and open-file as one that takes a path under those folders, each of the two held apart as the machine says, or declared one for what another names."
       (
         unfenced acts.open-page
         && acts.open-page.typedWithin == 1800
@@ -172,7 +181,7 @@ onLinux {
         && acts.raise-window.takes.input == null
         && acts.raise-window.typedWithin == 120
         && acts.raise-window.apart == 5
-        && rarer == 60
+        && rarer.raise-window.apart == 60
         && acts.raise-window.command == raises
         && actsDeclared.raise-window.asker
         && actsDeclared.raise-window.typed_within_s == 120
@@ -197,6 +206,30 @@ onLinux {
               "diff"
               "markdown"
             ]
+        && unfenced acts.open-file
+        && acts.open-file.typedWithin == 1800
+        && !acts.open-file.asker
+        && acts.open-file.takes.path == folders
+        && acts.open-file.takes.https == [ ]
+        && acts.open-file.takes.input == null
+        # The program is handed each folder the node is told, since only
+        # it follows a link out from under one.
+        &&
+          acts.open-file.command == runs ./open-file.nix
+          ++ [
+            "--under"
+            "/home/someone/notes"
+            "--under"
+            "/srv/shown"
+          ]
+        && acts.open-file.apart == 5
+        && rarer.open-file.apart == 90
+        && actsDeclared.open-file.takes == { path = folders; }
+        && actsDeclared.open-file.apart_s == 5
+        && actsDeclared.open-file.typed_within_s == 1800
+        && !(pages ? open-file)
+        && !(declared { } ? open-file)
+        && !(declared { open-file.roots = folders; } ? open-sent-text)
         && !(declared { raise-window.typedWithin = 120; } ? open-page)
         && !(alone.options.jitsusama ? mycelium)
         && alone.config.jitsusama.desktop-acts.open-page.https == hosts

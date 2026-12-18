@@ -5,7 +5,9 @@
 # mycelium for the program that asks the machine's nodes where a session's
 # window is. What a session sent is shown as one of three kinds, each an
 # act of its own, since an act's words are its machine's and whoever asks
-# names none.
+# names none. A file is opened only under the folders the machine names,
+# which its node holds the asker's path to and the act's words hand the
+# program.
 { mycelium }:
 {
   config,
@@ -17,6 +19,7 @@
 let
   cfg = config.jitsusama.desktop-acts;
   niri = config.programs.niri.package;
+  open = pkgs.callPackage ./open-file.nix { inherit niri; };
   sent = pkgs.callPackage ./open-sent.nix { inherit niri; };
   # Each kind open-sent shows, by how its act says it.
   kinds = {
@@ -44,6 +47,27 @@ in
       show them as that kind. The window runs nothing of what it shows
       and keeps no file of it, and takes the keys as it opens. Left
       null, the machine declares no such act.
+    '';
+  };
+
+  options.jitsusama.desktop-acts.open-file.roots = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    example = [ "/home/someone/notes" ];
+    description = ''
+      The folders a session of the realm may ask this machine's node to
+      open a file under, in a window of the desktop its account is signed
+      in at, to be read: the `open-file` act takes one word, a path from
+      the root under one of them. Its node holds the word to these
+      folders by its letters, and the program then follows every link
+      and opens only a plain file that still ends under one, each
+      followed the same way. The window runs nothing of the file and
+      changes nothing, and takes the keys as it opens. Whoever asks is
+      shown nothing of the file, and learns whether one the account can
+      read stands at a path under these folders, so name only folders
+      where that may be known. Each is a path from the root with no
+      space, quote or backslash in it. Left empty, the machine declares
+      no such act.
     '';
   };
 
@@ -82,6 +106,30 @@ in
           }
         ) kinds
       ))
+      (lib.mkIf (cfg.open-file.roots != [ ]) {
+        open-file = {
+          as = "account";
+          command = [
+            (lib.getExe open)
+          ]
+          ++ lib.concatMap (root: [
+            "--under"
+            root
+          ]) cfg.open-file.roots;
+          # The node holds the asker's word to these folders by its
+          # letters alone. The program is told them too, since only it
+          # follows a link, and it opens nothing a link leads out to.
+          takes.path = cfg.open-file.roots;
+          inherit (cfg) typedWithin;
+          # Each run opens one more window, which takes the keys, and
+          # nothing else counts the windows a session opens: the seconds
+          # stand between any two here, whoever asks. A machine whose
+          # person wants them rarer says more of the act itself.
+          apart = lib.mkDefault 5;
+          says = "opens a file under folders this machine names, to be read, on the desktop here";
+          lasts = 30;
+        };
+      })
       (lib.mkIf (cfg.raise-window.typedWithin != null) {
         raise-window = {
           as = "account";

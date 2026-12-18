@@ -60,7 +60,11 @@ those or the shared seconds, whichever are fewer. `open-sent` is three
 acts, `open-sent-text`, `open-sent-diff` and `open-sent-markdown`, each
 fed the asking session's input to the bytes the machine names
 (`jitsusama.desktop-acts.open-sent.bytes`) and showing it as that kind.
-No machine declares `open-file` yet.
+`open-file` takes the folders a file may be opened under
+(`jitsusama.desktop-acts.open-file.roots`), and its one word is a path
+from the root under one of them: whoever asks learns whether a file to
+read stands at a path there, so a machine names only folders where that
+may be known.
 
 A NixOS desktop and a Mac declare from the one file, so each names the
 same things and its node is told the same. A Mac has no niri, and needs
@@ -125,16 +129,23 @@ nothing else. It wears the account's colour scheme. The window takes the
 keys as it opens, so keys meant for another window may land in it: its
 shell is a program that runs nothing, so none of them runs a command.
 
-A path is followed through every link and opened only where it ends at a
-file under a folder the act's own words name (`--under`), each followed
-the same way. Whoever asks adds one word, so names no folder. They hear
+A path is held twice to the folders the machine names. Its node holds
+the asker's word to them by its letters, before anything runs, and
+follows no link. The program is handed the same folders as the act's own
+words (`--under`): there the path is followed through every link and
+opened only where it ends at a file under one of them, each followed the
+same way. Whoever asks adds one word, so names no folder. They hear
 that the desktop was asked, or one refusal: a path that isn't there, one
 that is no plain file and one that leads out from under those folders are
 refused alike, and the place a link leads is never said. So an asker
 learns whether a file to read stands at a path under those folders, and
 nothing more of the machine. The root folder names no file. Anything of
 the account that may write under those folders can still turn a path
-between its being followed and its being read; whoever asks can't. The
+between its being followed and its being read; whoever asks can't. Each
+run opens one more window, and nothing else counts those a session
+opens, so the node leaves a few seconds after one run before the next,
+as it does for `raise-window`; a machine says more seconds of the act
+itself (`jitsusama.mycelium.acts.open-file.apart`). The
 colour scheme is the account's own Lua, read from its Neovim's folder in
 each window as its own Neovim reads it at each start, so whatever of the
 account writes there runs here too.
