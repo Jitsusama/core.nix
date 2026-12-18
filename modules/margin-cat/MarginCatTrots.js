@@ -317,6 +317,12 @@ function between(from, to, hurries, how) {
     return steps;
 }
 
+// As she crouches back before her first stride and stands a moment after her last
+// (MarginCat.CROUCHES, SETTLES; Joel, 2026-12-17: "way less care and attention than
+// the kitty in so many ways, timing"), so does it on a way longer than a trot beside
+// the pile: so many frames in its crouch, that far back, and so many stood.
+const SETS = { crouches: 7, back: 1, settles: 11 };
+
 // His way along the ledge from `from` to `to` as the ledge reads it: each step's time
 // in `ms`, his `pose` by the theme's name, where his drawing begins (`x`), how far up
 // off the ground line (`y`, none as he trots) and the way he `faces` (1 out from her,
@@ -326,21 +332,25 @@ function between(from, to, hurries, how) {
 // its trot's turn by the clock there), the ground its gait is for where this way is
 // part of a longer one (`over`, far()), how it hurries after her with a stand at one
 // end only (`trails`, as far() takes it), the `glass` it runs on and whether it has just
-// `turned` into this way or `rounds` out of it (far()), and the theme's `slowdown`. A way that
+// `turned` into this way or `rounds` out of it (far()), and the theme's `slowdown`. Told the
+// crouch it `sets` off in, it's in that before its first stride from a stand, a turn
+// being its own way in, and stood after its last. A way that
 // follows her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
     const steps = at.starts && at.stops ? between(from, to, at.hurries, at)
         : far(from, to, { stops: at.stops, over: at.over, hurries: at.trails, glass: at.glass,
             turned: at.turned, rounds: at.rounds });
-    return steps.map(step => ({
-        ms: step.frames * TICK * (at.slowdown ?? 1),
-        pose: at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
-            : at.gait[step.stride],
-        x: step.x,
-        y: 0,
-        facing
-    }));
+    const held = (frames, pose, x) => ({ ms: frames * TICK * (at.slowdown ?? 1), pose, x, y: 0,
+        facing });
+    const strides = steps.map(step => held(step.frames,
+        at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
+            : at.gait[step.stride], step.x));
+    const long = Boolean(at.sets) && Math.abs(to - from) > 2 * NEAR;
+    const sets = long && (at.starts || !at.stops) && !at.turned && !at.trails;
+    const halts = long && Boolean(at.stops) && !at.rounds;
+    return (sets ? [held(SETS.crouches, at.sets, from - facing * SETS.back)] : []).concat(
+        strides, halts ? [held(SETS.settles, at.gait[STOOD], to)] : []);
 }
 
 // How high off the ground it lands on it is through each of a long
