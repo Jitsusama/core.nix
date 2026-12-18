@@ -5237,7 +5237,11 @@ no folder, or names home itself, as `` tern would begin this start
 at home, which its strict fence won't let it write, so the start
 must name the folder of the work it's for: `mycelium start --folder
 DIR -- COMMAND` ``; one where pi fences itself begins in its home as
-ever. The node that asked reads that refusal by how it opens, up to
+ever. Where the start is a sprout's, the node the sprout was asked
+of, at either socket, says that refusal to its asker ending on the
+sprout that names a folder, `` `mycelium sprout --in DIR -- WORDS`
+``, since its asker made no start; how it opens is the same word for
+word. The node that asked reads that refusal by how it opens, up to
 the colon, as nothing begun there, so it reads one that ends before
 the colon the same, as a node of an older kit says it. Known wrong:
 a node of an older kit reads only those shorter words so, and takes

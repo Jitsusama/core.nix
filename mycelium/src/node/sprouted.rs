@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use super::feeding::DeskStart;
 use super::proved::Unproved;
-use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, document, sprouted};
+use super::{
+    Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, at_home, cut, document, sprouted,
+};
 use crate::declared::{Declared, NotKnown, controls_escaped};
 use crate::flow;
 use crate::guarded::Guarded;
@@ -439,7 +441,9 @@ impl<S: Store> Shared<S> {
         let named = once.is_some();
         let start = Start { once, ..start };
         let start = fenced_as_asked(strictly, fenced_for_the_cloud(by, start));
-        let reply = asking.start(start).await;
+        // Its asker asked a sprout, so a machine that won't begin its
+        // start at home is said to name the sprout's call.
+        let reply = asking.start(start).await.map_err(at_home::a_sprouts);
         self.marks.start_asked(laid, &reply, &self.machine);
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply.map_err(|why| left_out.unbegun(why)) {
