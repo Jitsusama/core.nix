@@ -27,6 +27,7 @@ use crate::store::folders::Folders;
 use crate::store::folders::together::{older_here, unwritten_for_here};
 
 mod let_go;
+mod older_build;
 
 /// A store that writes what moves in its claims together, over
 /// folders of its own, and its claims folder.
