@@ -56286,7 +56286,7 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
-    // Followup 544(4): the room gate reads the worker mark, not the
+    // Followup 544(4): the worker gate reads the worker mark, not the
     // record, so a session taking a worker's record away leaves the
     // person's run there fenced as an agent's.
     #[tokio::test]
