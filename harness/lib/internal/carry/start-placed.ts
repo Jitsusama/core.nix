@@ -36,9 +36,9 @@
  * before any of this.
  *
  * A tree of its hypha's that goes along from where no arrival takes
- * one is named the same way (along-placed.ts), marked `along`: it is
- * no tree of the session's own, and an arrival makes it as it makes
- * any tree in the work tool's trees.
+ * one is named the same way (along-placed.ts) and marked `own` too:
+ * the tree it left stands on its branch, so an arrival beside a
+ * checkout that has that branch checked out makes it apart.
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
@@ -61,8 +61,6 @@ export interface StartPlaced {
 	readonly folder: string;
 	/** Where its tree is named: directly within the work tool's trees. */
 	readonly place: string;
-	/** That it is a tree of its hypha's named so (along-placed.ts), not the checkout the session was started in. */
-	readonly along?: true;
 	/**
 	 * What lies inside it that its patch leaves out, each named from
 	 * its top: the worktrees linked to it, never added, the files
@@ -168,10 +166,10 @@ function beneath(path: string, folder: string): string | undefined {
 
 /**
  * `tree`, carried from `path` on this machine, as its done file names
- * it: at its place where `start` names `path` at one, as the
- * session's own where that is the checkout the session was started
- * in and not where it is a tree of its hypha's, and as it was read
- * otherwise.
+ * it: at its place and marked `own` where `start` names `path` at
+ * one, the checkout the session was started in or a tree of its
+ * hypha's, so an arrival makes it apart from a checkout that has
+ * its branch checked out; and as it was read otherwise.
  */
 export function handedAs(
 	tree: HandedTree,
@@ -181,8 +179,7 @@ export function handedAs(
 ): HandedTree {
 	const placed = startAt(path, start);
 	if (placed === undefined) return tree;
-	const named = { ...tree, path: withinHome(placed.place, home) };
-	return placed.along === true ? named : { ...named, own: true };
+	return { ...tree, path: withinHome(placed.place, home), own: true };
 }
 
 /**

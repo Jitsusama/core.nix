@@ -147,7 +147,7 @@ export interface Carrying extends StandingCarried, PartsGo {
 	 * One that stays is no tree of this carry's.
 	 */
 	readonly start?: StartPlaced | StartStays | undefined;
-	/** Those of its hypha's trees among `trees` named at a place of their own too, and not as the session's own (along-placed.ts). */
+	/** Those of its hypha's trees among `trees` named at a place of their own too (along-placed.ts). */
 	readonly placed?: readonly StartPlaced[] | undefined;
 	/**
 	 * The cloud room this machine is, where a fenced command writes a

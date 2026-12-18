@@ -27,18 +27,21 @@
  *   folder: named there it would be refused after its session had
  *   ended here, so it goes named at a place of its own in the work
  *   tool's trees (along-placed.ts), and stays where its carry is
- *   told of no such folder. A tree no record names is read as one
- *   its hypha added, held by no session, where it stands in a
- *   checkout's hidden folder under its hypha's own id: `tree-add`
- *   names one so, and wrote no record before core#14418. Either
- *   stays where a sandboxed command can write the tree's git
- *   settings on a machine that is no cloud room, since the carry's
- *   git would start what they name.
+ *   told of no such folder under home. A tree no record names is
+ *   read as one its hypha added, held by no session, where it is
+ *   the worktree its checkout names in that checkout's hidden
+ *   folder under its hypha's own id: `tree-add` names one so, and
+ *   wrote no record before core#14418. Either stays on a machine
+ *   that is no cloud room, since only a cloud room's carry runs its
+ *   git with a tree's own settings put aside.
  * - No other done file in the quest's handover here names it, where
  *   it stands or at that place: that one went with its own session,
  *   or with the quest's rest, and a second copy would meet the first
- *   where it arrives. While one of
- *   them can't be read, what went can't be told, and none goes.
+ *   where it arrives. One named at that place, by such a done file
+ *   or by a record of the leaving session's own, as it is once it
+ *   comes back, stays and is said: it may hold work since. While
+ *   one of them can't be read, what went can't be told, and none
+ *   goes.
  * - Every other session of the quest, and every session the records
  *   say holds the tree, closed on purpose by its own record: it quit
  *   or was swapped out. No process is asked. A record still open, one
@@ -98,20 +101,21 @@ import { treeRecordDir, treesHeldByNow } from "../work-records.ts";
 import {
 	type AlongPlaced,
 	alongPlace,
-	carryReads,
 	cutFor,
 	liesNowhere,
+	placeIn,
+	placesTrees,
 	saidOfPlaced,
 } from "./along-placed.ts";
 import { ROOM_TREES_LINK } from "./arrival-place.ts";
 import { type ReadsCredentials, readsHere } from "./credential-files.ts";
-import { doneFileOf, doneNames, readHandover } from "./handover.ts";
+import { doneFileOf, doneNames, readHandover, withinHome } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
 import { messageOf } from "./message.ts";
 import { sessionBegan } from "./older-files.ts";
 import { treesListedHere } from "./quest-here.ts";
 import type { StartStays } from "./start-placed.ts";
-import { type StartTaken, startTakenBy } from "./start-taken.ts";
+import { type StartTaken, startTakenBy, tellOfStart } from "./start-taken.ts";
 
 /** How long the reading of the tree records may take by default. */
 const READ_WITHIN_MS = 60_000;
@@ -157,6 +161,8 @@ export interface StartedBy {
 export interface StartedIn {
 	readonly by: StartedBy;
 	readonly trees: string;
+	/** Whether the machine it leaves is a cloud room (along-placed.ts's `placesTrees`); its own answer where unsaid. */
+	readonly room?: boolean | undefined;
 	/** The read its carry makes of each file never added that would go, nothing where it makes none; this machine's (credential-files.ts) where left out. */
 	readonly reads?: (() => ReadsCredentials | undefined) | undefined;
 }
@@ -221,6 +227,7 @@ export async function treesTakenBy(
 					records: treeRecordDir(),
 					added: addedTreeDir(),
 					trees: started?.trees,
+					room: started?.room,
 					home,
 					...(handover === undefined ? {} : { handover }),
 				});
@@ -295,27 +302,46 @@ export function saidOfLeft(left: readonly TreeLeft[]): string | undefined {
 
 /**
  * Tells the session through `note` which trees of its quest its carry
- * left, and which it names at another place than each stands at
- * under `home`, before its log is carried, so it reads them where it
- * arrives; nothing of either where there is none, or it has no way
- * to say it. A carry never stops for what it says.
+ * left, before its log is carried, so it reads them where it arrives;
+ * nothing where none was left or it has no way to say it. A carry
+ * never stops for what it says.
  */
 export async function tellOfLeft(
-	{ left, placed = [] }: Pick<Along, "left" | "placed">,
+	left: readonly TreeLeft[],
 	note: ((text: string) => void | Promise<void>) | undefined,
-	home: string,
 ): Promise<void> {
-	const says: [about: string, said: string | undefined][] = [
-		["a carry left its hypha's trees", saidOfLeft(left)],
-		["a carry moved its hypha's trees", saidOfPlaced(placed, home)],
-	];
-	for (const [about, said] of says) {
-		if (said === undefined || note === undefined) continue;
-		try {
-			await note(automatedText(about, said));
-		} catch {
-			// Said or not, the carry goes on: what stays is no reason to stay.
-		}
+	const said = saidOfLeft(left);
+	if (said === undefined || note === undefined) return;
+	try {
+		await note(automatedText("a carry left its hypha's trees", said));
+	} catch {
+		// Said or not, the carry goes on: what stays is no reason to stay.
+	}
+}
+
+/**
+ * Tells the session through `note` what its carry names at another
+ * place than it stands at under `home`: the checkout it was started
+ * in (start-taken.ts's `tellOfStart`), and those of its hypha's
+ * trees `placed` there; before its log is carried, so it reads them
+ * where it arrives. Whether either was told, so a carry that then
+ * doesn't go can say that neither moved. A carry never stops for
+ * what it says.
+ */
+export async function tellOfMoved(
+	{ start, placed = [] }: Pick<Taken, "start"> & Pick<Along, "placed">,
+	home: string,
+	note: ((text: string) => void | Promise<void>) | undefined,
+): Promise<boolean> {
+	const started = await tellOfStart(start, home, note);
+	const said = saidOfPlaced(placed, home);
+	if (said === undefined || note === undefined) return started;
+	try {
+		await note(automatedText("a carry moved its hypha's trees", said));
+		return true;
+	} catch {
+		// Said or not, the carry goes on.
+		return started;
 	}
 }
 
@@ -337,26 +363,41 @@ export async function questTreesAlong(
 	const before = typeof went === "string" ? new Set<string>() : went;
 	// Where a tree at `folder` is named if it goes from where no arrival
 	// takes one: an earlier done file names it there, not where it stands.
+	const into = placeIn(places);
 	const placeOf = (folder: string) =>
-		places.trees === undefined
-			? undefined
-			: alongPlace(folder, quest, places.trees);
-	const wentPlaced = (folder: string) => {
-		const place = placeOf(folder);
-		return place !== undefined && before.has(at(place));
-	};
+		into === undefined ? undefined : alongPlace(folder, quest, into);
 	// By the folder each leads to, as it is listed first.
 	const listed = new Map<string, string>();
+	// Those a carry named at that place before, each said whatever else is.
+	const wentPlaced = new Map<string, TreeLeft>();
 	for (const tree of treesListedHere(places.quests, quest)) {
 		const folder = at(tree);
 		if (mine.has(folder) || before.has(folder) || listed.has(folder)) continue;
-		if (wentPlaced(folder)) continue;
-		listed.set(folder, tree);
+		if (wentPlaced.has(folder)) continue;
+		const place = placeOf(folder);
+		if (
+			place === undefined ||
+			!(before.has(at(place)) || mine.has(at(place)))
+		) {
+			listed.set(folder, tree);
+			continue;
+		}
+		const lies =
+			liesNowhere(folder, places.home) ?? withinHome(folder, places.home);
+		const why = whyWentBefore(lies, withinHome(place, places.home));
+		wentPlaced.set(folder, { path: tree, why });
 	}
-	if (listed.size === 0) return NONE;
+	if (listed.size === 0) {
+		return wentPlaced.size === 0
+			? NONE
+			: { go: [], left: [...wentPlaced.values()] };
+	}
 	const leftAll = (why: string): Along => ({
 		go: [],
-		left: [...listed.values()].map((path) => ({ path, why })),
+		left: [
+			...wentPlaced.values(),
+			...[...listed.values()].map((path) => ({ path, why })),
+		],
 	});
 	if (typeof went === "string") return leftAll(went);
 	const sessions = await sessionsRead(places.registry);
@@ -400,7 +441,7 @@ export async function questTreesAlong(
 	for (const record of held) names(record, false);
 	for (const record of addedHere(places)) names(record, true);
 	const go: string[] = [];
-	const left: TreeLeft[] = [];
+	const left: TreeLeft[] = [...wentPlaced.values()];
 	const placed: AlongPlaced[] = [];
 	for (const [folder, path] of listed) {
 		const asked = { session, quest, sessions, gone };
@@ -412,14 +453,13 @@ export async function questTreesAlong(
 		const whyUnplaced = () => {
 			if (nowhere === undefined) return undefined;
 			if (place === undefined) return whyNowhere(nowhere);
-			return carryReads(folder, places) ? undefined : whyUnkept(nowhere);
+			return placesTrees(places) ? undefined : whyOffRoom(nowhere);
 		};
 		const why = whyStays(by, asked) ?? whyUnplaced() ?? kept.doubt;
 		if (why !== undefined) left.push({ path, why });
 		else {
 			go.push(path);
-			if (place !== undefined)
-				placed.push({ folder: path, place, along: true });
+			if (place !== undefined) placed.push({ folder: path, place });
 		}
 	}
 	return { go, left, ...(placed.length === 0 ? {} : { placed }) };
@@ -461,8 +501,8 @@ function addedHere(places: AlongPlaces): readonly Named[] {
 /**
  * Why a tree only its hypha's record of adding names stays for where
  * it lies, `named` as it lies under home (along-placed.ts's
- * `liesNowhere`), where its carry is told of no folder to name it
- * in. The work tool and an arrival put the trees their records name
+ * `liesNowhere`), where its carry is told of no folder under home
+ * to name it in. The work tool and an arrival put the trees their records name
  * where every machine takes one; `tree-add` cuts where its provider
  * does, and only one in the trees a room's sessions share, as home
  * reaches them, is taken by its name.
@@ -472,12 +512,22 @@ function whyNowhere(named: string): string {
 }
 
 /**
- * Why a tree that would go named at a place of its own stays where
- * the carry's own git may not be started in it (along-placed.ts's
- * `carryReads`), `named` as it lies under home.
+ * Why a tree that would go named at a place of its own stays on a
+ * machine whose carry names none so (along-placed.ts's
+ * `placesTrees`), `named` as it lies under home.
  */
-function whyUnkept(named: string): string {
-	return `it lies at ${named}, and a carry's git reads only a worktree of a checkout whose git settings no sandboxed command can write, as one under ~/src: push its branch, then add it again where this session arrives`;
+function whyOffRoom(named: string): string {
+	return `it lies at ${named}, where no machine puts a tree that arrives, and only a cloud machine's carry names such a tree at another place: push its branch, then add it again where this session arrives`;
+}
+
+/**
+ * Why a tree stays that a carry before this one named at `place`,
+ * `named` as it lies under home: the tree that arrived there is the
+ * newer of the two wherever work went on, and the files of this one
+ * would be laid over it.
+ */
+function whyWentBefore(named: string, place: string): string {
+	return `it lies at ${named}, and a carry before this one named it at ${place}, so it isn't taken again: push its branch from where it lies if it holds work since`;
 }
 
 /**

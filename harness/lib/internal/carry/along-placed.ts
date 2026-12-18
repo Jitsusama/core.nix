@@ -19,12 +19,17 @@
  * tool's trees, which every arrival takes, as the checkout a session
  * was started in is (start-placed.ts). Only the names change: what
  * is bundled and patched is the tree where it stands, and nothing is
- * made at that place on the machine it leaves. It is no tree of the
- * session's own: an arrival makes it as it makes any tree in the
- * work tool's trees. The place is named for the hypha and the folder
- * the tree stands in, so each session of the hypha names it alike,
- * and one that leaves after another reads from that one's done file
- * that the tree went (quest-trees-along.ts).
+ * made at that place on the machine it leaves. Its done file marks
+ * it `own`, as it marks that checkout: the tree it left stands on
+ * its branch, so where it arrives beside a checkout that has that
+ * branch checked out, as on a carry back, it is made apart from
+ * that checkout and not refused for the branch. The place is named
+ * for the hypha and the folder the tree stands in, so each session
+ * of the hypha names it alike. A tree goes there once: one a done
+ * file before this carry names at that place, or the leaving
+ * session itself holds there, is left where it stands and its
+ * session told (quest-trees-along.ts), since a second carry would
+ * lay the older tree's files over the one that arrived.
  *
  * Only a tree its hypha's own record of adding names, and no record
  * of the work tool's, is named so: the work tool and an arrival put
@@ -36,26 +41,28 @@
  * checkout's hidden folder of trees, under its hypha's own id, which
  * is the name `tree-add` gives a tree it is asked no name for. That
  * is the word of a folder's name, which whoever writes in that
- * checkout can give one. What it lets leave is that one folder, and
- * only with the last session of the hypha that both lists it and
- * names it: a README can send no folder under another hypha's name,
- * none outside a checkout's hidden folder, and none a link under
- * the name leads to, since the name is read of the folder the disk
- * has.
+ * checkout can give one. What it lets leave is that one folder,
+ * only where it is the worktree its checkout names
+ * (harness/lib/internal/sandbox/tree-git.ts's `ownWorktreeFolder`),
+ * and only with the last session of the hypha that both lists it
+ * and names it: a README can send no folder under another hypha's
+ * name, none outside a checkout's hidden folder, none that is a
+ * repository of its own or poses as another worktree, and none a
+ * link under the name leads to, since the name is read of the
+ * folder the disk has.
  *
- * Neither goes from a folder where the carry's git would start a
- * program a sandboxed command named ({@link carryReads}). That git
- * runs outside every fence, as the person, and starts what a tree's
- * settings name. On a cloud room it is given each tree's own
- * settings put aside (room-git.ts), so any tree is read there. On
- * any other machine the fence keeps those settings from a command
- * only for a repository in the folders it guards (start-folder.ts),
- * so a tree goes placed only as a worktree linked to such a
- * checkout, whose git folder, which no fenced command writes, names
- * this very folder as that worktree's: one cut from a clone in a
- * hypha's scratch, a folder with a git folder of its own, and one
- * whose `.git` file names a worktree standing elsewhere each stay,
- * and are told why.
+ * Neither goes from a machine that is no cloud room
+ * ({@link placesTrees}). A carry's git runs outside every fence, as
+ * the person, and starts what a tree's settings name. Only on a
+ * cloud room is it given each tree's own settings put aside and
+ * kept out of a repository inside the tree (room-git.ts). On any
+ * other machine nothing yet runs it through the guard pi's own git
+ * has for a tree a command writes (tree-git.ts), so such a tree
+ * stays there and its session is told why.
+ *
+ * Nor where the work tool cuts its trees outside the home folder
+ * ({@link placeIn}): a done file names a place by where it lies
+ * under home, and no other machine takes one named as it stands.
  *
  * What it costs: the tree arrives away from the checkout it was cut
  * from, where the other machine has one; the hypha's README still
@@ -67,17 +74,15 @@
  * is still refused where it arrives.
  */
 
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { codesShown } from "../../mesh/one-line.ts";
-import { guardsGitFolder } from "../fence/fence.ts";
 import { addedTreesRead } from "../quest/workspace/added-tree.ts";
 import { roomShared } from "../room/place.ts";
+import { ownWorktreeFolder } from "../sandbox/tree-git.ts";
 import { roomSharesPlace } from "./arrival-place.ts";
 import { nameFor } from "./handed-name.ts";
 import { withinHome } from "./handover.ts";
 import { folderAt, heldOnce } from "./held-once.ts";
-import { ledTo } from "./start-folder.ts";
 
 /** A hypha's tree that goes along, and the place its done file names it at. */
 export interface AlongPlaced {
@@ -85,22 +90,22 @@ export interface AlongPlaced {
 	readonly folder: string;
 	/** Where it is named: directly within the work tool's trees. */
 	readonly place: string;
-	/** That it is its hypha's, and no tree of the session's own. */
-	readonly along: true;
 }
 
 /** The hidden folder of a checkout the built-in provider cuts trees in (harness/lib/core/internal/tree/providers/git-worktree.ts). */
 const CUT_IN = ".worktrees";
 
 /**
- * Whether `folder`, as the disk has it, is where `tree-add` cuts the
- * tree it names for `hypha` when asked for no name: in a checkout's
- * hidden folder of trees, under the hypha's id in small letters.
+ * Whether `folder`, as the disk has it, is the tree `tree-add` cuts
+ * for `hypha` when asked for no name: in a checkout's hidden folder
+ * of trees, under the hypha's id in small letters, and the worktree
+ * its checkout's git folder names as standing there.
  */
 export function cutFor(folder: string, hypha: string): boolean {
 	return (
 		basename(folder) === hypha.toLowerCase() &&
-		basename(dirname(folder)) === CUT_IN
+		basename(dirname(folder)) === CUT_IN &&
+		ownWorktreeFolder(folder) !== undefined
 	);
 }
 
@@ -127,49 +132,11 @@ export function liesNowhere(folder: string, home: string): string | undefined {
 	return roomSharesPlace(named) ? undefined : named;
 }
 
-/** The most a file naming one path is read to: more is no file git wrote. */
-const PATH_FILE_MOST = 8192;
-
-/**
- * Whether the fence keeps the git settings of the tree at `folder`
- * from every command, on the machine whose home is `home`: it is a
- * worktree linked to a checkout whose git folder the fence keeps
- * read-only, and that git folder names `folder` as where the
- * worktree stands. Not where either can't be read.
- */
-function settingsKept(folder: string, home: string): boolean {
-	const own = ledTo(join(folder, ".git"));
-	if (own === undefined || basename(dirname(own)) !== "worktrees") return false;
-	try {
-		const back = join(own, "gitdir");
-		const file = lstatSync(back);
-		if (!file.isFile() || file.size > PATH_FILE_MOST) return false;
-		const named = resolve(own, readFileSync(back, "utf8").trim());
-		if (realpathSync(dirname(named)) !== realpathSync(folder)) return false;
-		return guardsGitFolder(dirname(dirname(own)), realpathSync(home));
-	} catch {
-		// Gone or out of reach: nothing says the fence keeps its settings.
-		return false;
-	}
-}
-
-/**
- * Whether a carry's own git may be started in the tree at `folder`
- * on the machine `from`, as the note above says: on a cloud room,
- * where it runs with the tree's own settings put aside, in any; on
- * any other machine, in one whose settings the fence keeps.
- */
-export function carryReads(
-	folder: string,
-	from: Pick<PlacedFrom, "home" | "room">,
-): boolean {
-	const room = from.room ?? roomShared() !== undefined;
-	return room || settingsKept(folder, from.home);
-}
-
 /** The machine a session would leave, as its hyphae's trees are read on it. */
 export interface PlacedFrom {
 	readonly home: string;
+	/** The folder the work tool cuts trees in there, where such a tree is named; unsaid, none is. */
+	readonly trees?: string | undefined;
 	/** Whether it is a cloud room, where a carry's git runs with each tree's own settings put aside (room-git.ts); this machine's answer where unsaid. */
 	readonly room?: boolean | undefined;
 	/** The records of the trees hyphae added there; this machine's where unsaid. */
@@ -177,14 +144,39 @@ export interface PlacedFrom {
 }
 
 /**
+ * Whether a carry off the machine `from` names a tree at a place of
+ * its own, as the note above says: only off a cloud room, where its
+ * git runs with each tree's own settings put aside.
+ */
+export function placesTrees(from: Pick<PlacedFrom, "room">): boolean {
+	return from.room ?? roomShared() !== undefined;
+}
+
+/**
+ * The folder a carry off the machine `from` names such trees in: the
+ * work tool's there, where it lies under home, as a done file names
+ * a place; nothing where the carry is told of none or it lies
+ * outside home.
+ */
+export function placeIn(
+	from: Pick<PlacedFrom, "home" | "trees">,
+): string | undefined {
+	const { trees, home } = from;
+	if (trees === undefined) return undefined;
+	return withinHome(trees, home).startsWith("~") ? trees : undefined;
+}
+
+/**
  * Those of `trees`, `hypha`'s on the machine `from`, that a carry of
  * its last session names at a place of its own: one only its hypha's
  * record of adding names, or none and where it stands
  * ({@link cutFor}), `recorded` being the folders the work tool's
- * records name, lying where no arrival takes it by its name, in a
- * folder a carry's git may be started in ({@link carryReads}).
- * Where the records of adding can't be read, only one told by where
- * it stands, as a carry reads them.
+ * records name, lying where no arrival takes it by its name; none
+ * off a machine whose carry names no tree so ({@link placesTrees},
+ * {@link placeIn}). Where the records of adding can't be read, only
+ * one told by where it stands, as a carry reads them. The records
+ * are read only where a tree is left to ask them of: this is asked
+ * at each judging of a session's presence.
  */
 export function carryPlaces(
 	trees: readonly string[],
@@ -192,22 +184,24 @@ export function carryPlaces(
 	recorded: readonly string[],
 	hypha: string,
 ): string[] {
+	if (!placesTrees(from) || placeIn(from) === undefined) return [];
+	const held = new Set(recorded.map(folderAt));
+	const asked = trees.flatMap((tree) => {
+		const folder = folderAt(tree);
+		const lost =
+			held.has(folder) || liesNowhere(folder, from.home) === undefined;
+		return lost ? [] : [{ tree, folder }];
+	});
+	if (asked.length === 0) return [];
 	let added = new Set<string>();
 	try {
 		added = new Set(addedTreesRead(from.added).map((one) => one.path));
 	} catch {
 		// Unread, they name none: a tree is then told only by where it stands.
 	}
-	const held = new Set(recorded.map(folderAt));
-	return trees.filter((tree) => {
-		const folder = folderAt(tree);
-		return (
-			(added.has(folder) || cutFor(folder, hypha)) &&
-			!held.has(folder) &&
-			liesNowhere(folder, from.home) !== undefined &&
-			carryReads(folder, from)
-		);
-	});
+	return asked
+		.filter(({ folder }) => added.has(folder) || cutFor(folder, hypha))
+		.map(({ tree }) => tree);
 }
 
 /** What a session is told of the trees of its hypha its carry names at another place. */
@@ -218,8 +212,8 @@ export function saidOfPlaced(
 	if (placed.length === 0) return undefined;
 	const shown = (path: string) => codesShown(withinHome(path, home));
 	return [
-		"These trees of this session's hypha are carried to another place than each stood at on the machine it left, since no machine puts a tree that arrives where they stood:",
+		"Its carry names these trees of this session's hypha at another place than each stood at on the machine it left, since no machine puts a tree that arrives where they stood:",
 		...placed.map((one) => `- ${shown(one.folder)} to ${shown(one.place)}`),
-		"Work on each at its new place; what stood on the machine it left stays there as it was.",
+		"Work on each at its new place. One that isn't there stayed where it stood, its carry having had no way to take it, and what each left on that machine stays there as it was.",
 	].join("\n");
 }

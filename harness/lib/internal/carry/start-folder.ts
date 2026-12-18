@@ -393,7 +393,7 @@ async function gitlinksOf(asks: Asks): Promise<string[]> {
  * (`gitdir: …`), as the disk has it; nothing where it is no such
  * file, or names none that stands.
  */
-export function ledTo(gitFile: string): string | undefined {
+function ledTo(gitFile: string): string | undefined {
 	try {
 		const file = lstatSync(gitFile);
 		// One line and a path: more is no file git wrote.

@@ -101,6 +101,7 @@ import {
 	startGoesFor,
 	type Taken,
 	tellOfLeft,
+	tellOfMoved,
 	treesTakenBy,
 } from "../../lib/internal/carry/quest-trees-along.ts";
 import { rollsFor } from "../../lib/internal/carry/rolls-here.ts";
@@ -118,7 +119,7 @@ import {
 	letInHere,
 	type Stood,
 } from "../../lib/internal/carry/set-aside.ts";
-import { goesWith, tellOfStart } from "../../lib/internal/carry/start-taken.ts";
+import { goesWith } from "../../lib/internal/carry/start-taken.ts";
 import {
 	saidOnScreen,
 	saidUnseen,
@@ -171,7 +172,9 @@ export type CarriedContext = Pick<
 >;
 
 /** Where carrying looks, given in tests. */
-export interface CarryingPlaces extends StandsFrom, Pick<StartedIn, "reads"> {
+export interface CarryingPlaces
+	extends StandsFrom,
+		Pick<StartedIn, "reads" | "room"> {
 	readonly home?: string;
 	/** Where the broker cuts this machine's trees; its own folder by default. */
 	readonly trees?: string;
@@ -264,12 +267,9 @@ export function lookUnderHold(
 	return looking.finally(() => hold.release());
 }
 
-/** Where this machine's home and trees lie, as `places` gives them. */
-function leavingFrom(places: CarryingPlaces): LeavingFrom {
-	return {
-		home: places.home ?? homedir(),
-		trees: places.trees ?? cutTreeDir(),
-	};
+/** Where this machine's home and trees lie and whether it is a cloud room, as `places` gives them. */
+function leavingFrom({ home, trees, room }: CarryingPlaces): LeavingFrom {
+	return { home: home ?? homedir(), trees: trees ?? cutTreeDir(), room };
 }
 
 /**
@@ -623,7 +623,7 @@ async function carriedOut(
 			file: await carriedOnceTold(ctx, going, places, gathered, handover),
 			didntGo,
 		}),
-		await tellOfStart(gathered.start, leavingFrom(places).home, places.note),
+		await tellOfMoved(gathered, leavingFrom(places).home, places.note),
 	);
 }
 
@@ -641,7 +641,7 @@ async function carriedOnceTold(
 ): Promise<string> {
 	const { to } = going;
 	const { id, quest } = gathered;
-	await tellOfLeft(gathered, places.note, leavingFrom(places).home);
+	await tellOfLeft(gathered.left, places.note);
 	const staying = waitingStays(id, quest, places.waitingFrom);
 	if (staying !== undefined) await places.note?.(staying);
 	await tellAboveLeft(gathered.aboveLeft, to, places.note);

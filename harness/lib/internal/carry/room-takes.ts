@@ -66,7 +66,7 @@ export interface LeavingFrom {
 	/** The records of the trees hyphae added there (along-placed.ts); this machine's where unsaid. */
 	readonly added?: string;
 	/** Whether it is a cloud room, as a carry's git is held on one (along-placed.ts); this machine's answer where unsaid. */
-	readonly room?: boolean;
+	readonly room?: boolean | undefined;
 }
 
 /** This machine, as a session on it would leave it. */
