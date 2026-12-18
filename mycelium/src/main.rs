@@ -1251,7 +1251,7 @@ enum Action {
         /// The session's address.
         address: String,
     },
-    /// Says which hyphae a session orchestrates, to a node that keeps none.
+    /// Says which hyphae a session orchestrates, kept by no node.
     ///
     /// Kept for a harness from before this, which runs it as a session
     /// loads the orchestrating hypha HEADS and whenever the hyphae below
