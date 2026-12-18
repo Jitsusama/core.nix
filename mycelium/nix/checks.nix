@@ -57,6 +57,7 @@ let
   gateReads = [
     "scripts"
     "nix/counts.sh"
+    "nix/pages.sh"
   ];
   gateSource = pkgs.lib.fileset.toSource {
     root = tree;
@@ -584,7 +585,7 @@ let
     # What the gate's scripts are asked of the whole tree, apart from
     # `merge-gate-holds` so that check is built from the cut source alone
     # and this one, which any change builds again, takes seconds. Two
-    # things. Every file under scripts, and nix/counts.sh, is in the cut,
+    # things. Every file under scripts, nix/counts.sh and nix/pages.sh is in the cut,
     # whatever `gateReads` has come to say, or a script the suites never
     # saw would pass as read. And the tree's own Rust is asked of
     # the red-first check's reader, under the host's awk and the
@@ -597,7 +598,7 @@ let
     # reader never saw would pass as read.
     merge-gate-fits-the-tree = inTree "merge-gate-fits-the-tree" [ pkgs.git ] ''
       ${inUtf8}
-      unread=$(find scripts nix/counts.sh \( -type f -o -type l \) |
+      unread=$(find scripts nix/counts.sh nix/pages.sh \( -type f -o -type l \) |
         while IFS= read -r file; do
           [[ -e ${gateSource}/$file ]] || echo "$file"
         done)
@@ -657,14 +658,14 @@ let
 
     # Long files, crowded folders and lints turned off only fall: each one
     # there before the rule waits in a list beside nix/counts.sh, which only
-    # shrinks, and merge-gate.sh runs main's copy of it over each head.
-    # The cases run under gawk and again under the one true awk, a Mac's
-    # own, since the gate runs the counts with whatever awk its host has;
-    # that awk is checked to answer first, so a broken link can't leave
-    # gawk to run them again.
+    # shrinks, and merge-gate.sh runs main's copy of it over each head, with main's nix/pages.sh,
+    # by which it holds the pages' time words and long lines to main's sums. The cases, the
+    # pages' reader's among them, run under gawk and again under the one true awk, a Mac's own,
+    # since the gate runs the counts with whatever awk its host has; that awk is checked to
+    # answer first, so a broken link can't leave gawk to run them again.
     counts-only-fall = inTree "counts-only-fall" [ pkgs.shellcheck pkgs.git ] ''
       ${inUtf8}
-      shellcheck --enable=all nix/counts.sh nix/counts-test.sh
+      shellcheck --enable=all --external-sources nix/counts*.sh nix/pages*.sh
       bash nix/counts.sh
       bash nix/counts-test.sh nix/counts.sh
       mkdir "$TMPDIR/bwk"

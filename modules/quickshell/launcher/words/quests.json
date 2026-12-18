@@ -41,6 +41,11 @@
       "name": "Landed"
     },
     {
+      "id": "quests:changes",
+      "in": "quests",
+      "name": "Changes"
+    },
+    {
       "id": "quests:updated",
       "in": "quests",
       "name": "Last Touched"
@@ -59,6 +64,11 @@
       "id": "quests:more",
       "in": "quests",
       "name": "More Parts"
+    },
+    {
+      "id": "quests:ended",
+      "in": "quests",
+      "name": "Parts Ended"
     },
     {
       "id": "quests:folder",

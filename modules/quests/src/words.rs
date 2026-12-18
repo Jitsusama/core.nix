@@ -182,7 +182,15 @@ mod tests {
             "reads-now",
             "reads-landed",
             "reads-parts",
-            "reads-parts-held",
+            "parts-open",
+            "parts-held",
+            "parts-ended",
+            "reads-changes",
+            "changes-merged",
+            "changes-behind",
+            "changes-reached-some",
+            "changes-reached",
+            "changes-reached-all",
         ];
         let all = summary.into_iter().chain(unworked).chain(moved);
         for key in all.chain(stands) {

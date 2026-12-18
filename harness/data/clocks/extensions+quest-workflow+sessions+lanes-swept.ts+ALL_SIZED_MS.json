@@ -1,0 +1,7 @@
+{
+	"name": "ALL_SIZED_MS",
+	"where": "extensions/quest-workflow/sessions/lanes-swept.ts",
+	"number": 4,
+	"unit": "min",
+	"why": "How long the sweep's pass counts bytes for all the session folders of its list together. Past it each folder left is listed with what little was counted and marked as over that, so the list is written and the takes begin within a sweep's own run."
+}

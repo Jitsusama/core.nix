@@ -258,7 +258,7 @@ export async function sayOn(
 				went(landed);
 			},
 		);
-		// A `/merge` comment sends the change to World's queue, which
+		// A `/merge` comment sends the change to a heavy checkout's queue, which
 		// merges it later, so it is watched until it lands (queued.ts).
 		if (!isRefusal(answer.details) && items.some(asksToMerge)) {
 			noteQueued(change);

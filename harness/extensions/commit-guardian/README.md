@@ -11,8 +11,23 @@ message and its marks appear in the transcript. Switched to
 block (`/guards commit block`), every commit opens a gate where
 you can approve, edit, steer or reject it.
 
-Before that, two guards read the commit:
+Before that, three guards read the commit:
 
+- `public-commit` reads a commit bound for a remote its machine
+  says is public against the list the machine tells for such
+  commits, in the `publicCommits` key of its config's `workplace`
+  section: patterns for the lines of its message and the lines it
+  adds, and for the paths it adds or changes. A match refuses the
+  commit, naming the rule and the line or path, since after a push
+  it is mended only by rewording commits already signed. A commit
+  that stages as it is made has every change in the tree read, and
+  every commit a call makes is read. A read git refuses, or a
+  folder that isn't there, refuses the commit too, naming the read:
+  a commit half read is not made. Its reads start no file monitor,
+  and what a commit takes is read only where no fenced command
+  could have written what git runs. No mode lifts it; a machine that tells no list never has it fire,
+  and `work record` asks the same reading.
+  `lib/internal/workplace/public-commits.ts` has the list's shape.
 - `commit-verification` asks the verification workflow, at the
   moment of the commit, whether the tree the commit lands in has
   errors; it checks again rather than remembering. The commit is

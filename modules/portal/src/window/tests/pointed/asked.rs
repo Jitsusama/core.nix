@@ -128,6 +128,50 @@ fn answer_floats_the_answers_to_what_the_cell_shown_asks_and_a_pick_tells_its_se
 }
 
 #[test]
+fn an_approval_s_answers_float_as_a_question_s_do_and_a_pick_is_named_an_approval_s() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    // A guard's gate, as a session whose harness draws nothing
+    // says one: an approval that carries its panel whole.
+    let mut gate = asks(4);
+    gate["kind"] = json!("approval");
+    gate["panel"] = json!({"title": "Allow bash?", "body": ["git push --force"]});
+    answers(&mut opened, gate_wants(&gate));
+    let titled = opened.starting("Allow bash?");
+    assert!(
+        titled.ends_with("  3 of 3"),
+        "titled by its panel: {titled}"
+    );
+    let said = opened
+        .rows()
+        .iter()
+        .any(|row| row.contains("git push --force"));
+    assert!(said, "its panel's body unsaid: {:#?}", opened.rows());
+    opened.type_in("j");
+    assert_eq!(opened.rested_on(), "Yes");
+    opened.returns(Instant::now() + Duration::from_secs(2));
+    // Named apart from a question's, which is what has it asked
+    // of the agents daemon and vouched as keyed in this window.
+    let approval = "approval@2026-12-08T11:00:00.250Z".to_owned();
+    let pick = Tell {
+        answer: answer::Answer {
+            address: "GATE01".to_owned(),
+            names: answer::Names::Approval(approval),
+            raised: Some(4),
+            picked: Some(Box::new(answer::Pick::Choice {
+                value: "yes".to_owned(),
+                label: "Yes".to_owned(),
+            })),
+        },
+        by: "Gate on a Room".to_owned(),
+    };
+    let told = opened.lowered.try_iter().collect::<Vec<Tell>>();
+    assert_eq!(told, [pick]);
+    notes(&opened, &["telling Gate on a Room you picked \"Yes\""]);
+}
+
+#[test]
 fn answer_and_his_words_over_a_question_he_reads_tell_its_session_those_words() {
     let mut opened = opened_in("echo ready; sleep 30", (80, 31));
     opened.until("ready");

@@ -6,6 +6,7 @@
 
 import { renderWidget } from "../render.ts";
 import type { QuestState } from "../state.ts";
+import { purposeShown } from "./purpose-shown.ts";
 
 /** The minimal render component pi's setWidget callback form returns. */
 interface WidgetComponent {
@@ -47,6 +48,7 @@ export function updateScoreboard(state: QuestState, ctx: { ui: UiSink }): void {
 		questKind: state.questKind,
 		questStatus: state.questStatus,
 		questTitle: state.questTitle,
+		purpose: purposeShown(state.questDir),
 		documentKind: state.documentKind,
 		documentStage: state.documentStage,
 		documentTitle: state.documentTitle,

@@ -59,7 +59,7 @@ fn handed_once(handed: &[crate::wire::Request]) -> bool {
     let as_agents = |one: &crate::wire::Request| {
         matches!(
             one,
-            crate::wire::Request::Relayed { from, start, proven: true, made: false }
+            crate::wire::Request::Relayed(crate::wire::RelayedStart { from, start, proven: true, made: false })
                 if from == "tern" && !start.carries
         )
     };

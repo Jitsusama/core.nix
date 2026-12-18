@@ -49,6 +49,7 @@ import { messageOf } from "./message.ts";
 import { treesAheadIn } from "./trees-ahead.ts";
 import {
 	type AheadLine,
+	type CuttingAhead,
 	treesCutAhead,
 	unwritable,
 } from "./trees-ahead-cut.ts";
@@ -86,6 +87,8 @@ export interface TreesAheadAt {
 	readonly machine: string;
 	/** This machine's clock, in milliseconds. */
 	readonly now: number;
+	/** The disk a folder lies on; as the system reads it, unless a test says. */
+	readonly disk?: CuttingAhead["disk"];
 }
 
 /** Whose trees: the hypha, the session and the machine it runs on. */
@@ -178,6 +181,7 @@ export async function treesCutFor(
 		record,
 		now: at.now,
 		more: AHEAD_STAND_MOST - aheadStanding(at.records, at.home),
+		...(at.disk === undefined ? {} : { disk: at.disk }),
 	});
 	const counted = treesAheadCounted(lines);
 	// Only where a tree was left or kept: the look for a checkout reads

@@ -186,7 +186,10 @@ Provider {
         const running = agents ? (named("orchestrators")?.listed ?? [])
             .map(one => ({ one, session: Sessions.running.find(session => session.address
                 === one.address) ?? null }))
-            .filter(each => each.session !== null) : [];
+            .filter(each => each.session !== null)
+            // Never one this machine only hears of, which takes no words from here
+            // (HeardOf.js): his question, carried there, was sent nowhere.
+            .filter(each => Sessions.livesOn(each.session.address) === "") : [];
         const first = TalkOn.firstToTalk(running, session => agents.rankOf(session));
         if (first === null)
             return [];

@@ -63,6 +63,7 @@ import "Confirm.js" as Confirm
 import "Contained.js" as Contained
 import "Arming.js" as Arming
 import "Changes.js" as Changes
+import "HeardOf.js" as HeardOf
 import "Hearing.js" as Hearing
 import "QueryKeys.js" as QueryKeys
 import "KeyActs.js" as KeyActs
@@ -1894,6 +1895,10 @@ Scope {
             + ActsSaid.whomShown(whom, Options.reports));
         if (whom.to === "none" && (agents === null || whom.said === ""))
             return { error: `the launcher has nothing called ${whom.said}` };
+        // A session this machine only hears of has no Talk, since no words reach it
+        // from here (HeardOf.js): what asked is told where it is talked to.
+        if (talk?.stays)
+            return { error: talk.stays };
         if (inUse())
             return inUseSaid;
         if (whom.to === "void") {
@@ -7300,12 +7305,19 @@ Scope {
         offerHeld = null;
         prompt.endWaits = false;
         talkLetGo();
-        asking.given(words);
+        // Words that went nowhere, as those for a session this machine only hears of
+        // do (HeardOf.js), stay whole where he typed them, their caret where it was,
+        // and are kept as typed again: no talk will ever say they were delivered. Their
+        // row says they are kept (its `state`), and tells the foot so as this Return
+        // lands, a field that asks drawing no row to say it on (Agents' footKept).
+        const stay = asking.given(words) === HeardOf.STAYS;
+        if (stay && asking.draft)
+            drafts.gaveBack(asking.draft, words, prompt.keptCaret());
         // Words that start work stay where he wrote them, muted while it starts
         // (Prompt's taken), so the screen shows his Return took and what it took,
         // and a second Return of them is told it started rather than lost (Joel,
         // 2026-11-25 14:33: "no confirmation that it took my enter").
-        if (!composing)
+        if (!composing && !stay)
             prompt.text = "";
         searchNow();
         wordsGiven = { from: pressed, framing: false };

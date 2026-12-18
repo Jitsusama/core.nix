@@ -59,8 +59,9 @@ describe("a session's usage", () => {
 			call({ responseModel: "claude-opus-5-5-20261101" }),
 			{ at: evening },
 		);
-		// With no span said before it, a count begins as its first call does.
-		const asked = new Date(evening.getTime() - 4_000).toISOString();
+		// With no span said before it, a week and a month begin as the day
+		// this call opens does, and the hour, asked before it began, at its top.
+		const day = midnight.toISOString();
 
 		expect(usage).toEqual({
 			day: "2026-11-06",
@@ -94,8 +95,8 @@ describe("a session's usage", () => {
 				last: 0.25,
 				today: 0.25,
 				hour: { since: evening.toISOString(), until: ends.hour, cost: 0.25 },
-				week: { since: asked, until: ends.week, cost: 0.25 },
-				month: { since: asked, until: ends.month, cost: 0.25 },
+				week: { since: day, until: ends.week, cost: 0.25 },
+				month: { since: day, until: ends.month, cost: 0.25 },
 			},
 		});
 		expect(again).toMatchObject({
@@ -344,10 +345,13 @@ describe("a session's usage", () => {
 			at: new Date("2026-12-01T00:00:00"),
 		});
 
+		// The week and the month begin with the day's count, which they
+		// hold; the hour began before nothing the day says, so with its call.
+		const day = midnight.toISOString();
 		expect(second["pi.cost.usd"]).toMatchObject({
 			hour: { since: evening.toISOString(), until: ends.hour, cost: 0.5 },
-			week: { since: evening.toISOString(), until: ends.week, cost: 0.5 },
-			month: { since: evening.toISOString(), until: ends.month, cost: 0.5 },
+			week: { since: day, until: ends.week, cost: 0.5 },
+			month: { since: day, until: ends.month, cost: 0.5 },
 		});
 		expect(nextHour["pi.cost.usd"]).toMatchObject({
 			hour: {
@@ -355,7 +359,7 @@ describe("a session's usage", () => {
 				until: new Date("2026-11-07T00:00:00").toISOString(),
 				cost: 0.25,
 			},
-			week: { since: evening.toISOString(), until: ends.week, cost: 0.75 },
+			week: { since: day, until: ends.week, cost: 0.75 },
 		});
 		expect(nextWeek["pi.cost.usd"]).toMatchObject({
 			week: {
@@ -363,7 +367,7 @@ describe("a session's usage", () => {
 				until: new Date("2026-11-16T00:00:00").toISOString(),
 				cost: 0.25,
 			},
-			month: { since: evening.toISOString(), until: ends.month, cost: 1 },
+			month: { since: day, until: ends.month, cost: 1 },
 		});
 		expect(nextMonth["pi.cost.usd"].month).toEqual({
 			since: ends.month,
@@ -452,6 +456,174 @@ describe("a session's usage", () => {
 			hour: { since: evening.toISOString(), cost: 0 },
 			week: { since: rolled, until: ends.week, cost: 0.25 },
 			month: { since: rolled, until: ends.month, cost: 0.25 },
+		});
+	});
+
+	it("says no week or month below the day, for a log that rolled after the day's count began", () => {
+		// 18 December 2026: a session's log rolled at 02:17, and its first
+		// start on a version with spans counted a week and a month of $96
+		// from that roll, under a day of $109 its presence carried from
+		// midnight. Its page read a week and a month below its day.
+		const before = {
+			...noUsage(localDay(evening)),
+			since: midnight.toISOString(),
+			"pi.cost.usd": { last: 0.25, today: 13.25 },
+		};
+		const entries = [
+			logged("2026-11-03T09:00:00", call()),
+			{
+				type: "custom",
+				customType: "session-rollover",
+				timestamp: new Date("2026-11-06T02:17:39.870").toISOString(),
+			},
+			logged("2026-11-06T21:00:00", call()),
+		];
+
+		const cost = withLogSpans(before, entries, evening)["pi.cost.usd"];
+
+		expect(cost.today).toBe(13.25);
+		expect(cost.week).toEqual({
+			since: midnight.toISOString(),
+			until: ends.week,
+			cost: 13.25,
+		});
+		expect(cost.month).toEqual({
+			since: midnight.toISOString(),
+			until: ends.month,
+			cost: 13.25,
+		});
+		expect(cost.hour, "an hour the day began before is the log's").toEqual({
+			since: evening.toISOString(),
+			until: ends.hour,
+			cost: 0,
+		});
+	});
+
+	it("counts the day into its week and month as the day says it, and the log only before it", () => {
+		// The day's count holds a call the branch left behind, which the
+		// log read here doesn't: counted apart, the week would be below it.
+		const before = {
+			...noUsage(localDay(evening)),
+			since: midnight.toISOString(),
+			"pi.cost.usd": { last: 0.25, today: 0.75 },
+		};
+		const entries = [
+			logged("2026-10-31T23:00:00", call()),
+			logged("2026-11-04T09:00:00", call()),
+			logged("2026-11-06T21:00:00", call()),
+		];
+
+		const cost = withLogSpans(before, entries, evening)["pi.cost.usd"];
+
+		expect(cost.week).toMatchObject({
+			since: new Date("2026-11-02T00:00:00").toISOString(),
+			cost: 1,
+		});
+		expect(cost.month).toMatchObject({
+			since: new Date("2026-11-01T00:00:00").toISOString(),
+			cost: 1,
+		});
+	});
+
+	it("counts the log up to a day begun afresh at a carry, and the day from there", () => {
+		const carriedAt = new Date("2026-11-06T15:00:00");
+		const before = {
+			...noUsage(localDay(evening)),
+			since: carriedAt.toISOString(),
+			"pi.cost.usd": { last: 0.25, today: 0.5 },
+		};
+		const entries = [
+			logged("2026-11-06T09:00:00", call()),
+			logged("2026-11-06T16:00:00", call()),
+			logged("2026-11-06T17:00:00", call()),
+		];
+
+		const cost = withLogSpans(before, entries, evening)["pi.cost.usd"];
+
+		expect(cost.week).toEqual({
+			since: new Date("2026-11-02T00:00:00").toISOString(),
+			until: ends.week,
+			cost: 0.75,
+		});
+	});
+
+	it("counts a rolled log's day and the spans that hold it alike, the calls a roll kept among them", () => {
+		// A roll keeps the calls the model still sees before its record.
+		// With no presence carried the day is counted from all the log
+		// holds since midnight, and so are the week and month that hold it.
+		const entries = [
+			logged("2026-11-06T01:00:00", call()),
+			{
+				type: "custom",
+				customType: "session-rollover",
+				timestamp: new Date("2026-11-06T02:17:39.870").toISOString(),
+			},
+			logged("2026-11-06T21:00:00", call()),
+		];
+
+		expect(usageFromLog(entries, evening)["pi.cost.usd"]).toMatchObject({
+			today: 0.5,
+			week: { since: midnight.toISOString(), cost: 0.5 },
+			month: { since: midnight.toISOString(), cost: 0.5 },
+		});
+	});
+
+	it("leaves a span the log counts apart from a day that says no beginning or has ended", () => {
+		const rolled = new Date("2026-11-06T02:17:39.870").toISOString();
+		const entries = [
+			{ type: "custom", customType: "session-rollover", timestamp: rolled },
+			logged("2026-11-06T21:00:00", call()),
+		];
+		const unsaid = {
+			...noUsage(localDay(evening)),
+			"pi.cost.usd": { today: 13 },
+		};
+		const ended = {
+			...noUsage("2026-11-05"),
+			since: new Date("2026-11-05T00:00:00").toISOString(),
+			"pi.cost.usd": { today: 13 },
+		};
+
+		for (const usage of [unsaid, ended]) {
+			expect(withLogSpans(usage, entries, evening)["pi.cost.usd"].week).toEqual(
+				{ since: rolled, until: ends.week, cost: 0.25 },
+			);
+		}
+	});
+
+	it("begins a span no count says with the day's count, where the day began inside it", () => {
+		const counted = {
+			...noUsage(localDay(evening)),
+			since: midnight.toISOString(),
+			"pi.cost.usd": { last: 0.25, today: 13 },
+		};
+
+		const cost = withCall(counted, call(), { at: evening })["pi.cost.usd"];
+
+		expect(cost).toMatchObject({
+			today: 13.25,
+			hour: { since: evening.toISOString(), cost: 0.25 },
+			week: { since: midnight.toISOString(), until: ends.week, cost: 13.25 },
+			month: { since: midnight.toISOString(), until: ends.month, cost: 13.25 },
+		});
+	});
+
+	it("begins a week with its call on a Monday whose day another clock began before it", () => {
+		// A day counted since a clock ahead's midnight began before this
+		// clock's week: its calls are not all this week's.
+		const monday = new Date("2026-11-09T08:00:00");
+		const counted = {
+			...noUsage(localDay(monday)),
+			since: new Date("2026-11-08T19:00:00").toISOString(),
+			"pi.cost.usd": { today: 13 },
+		};
+
+		expect(
+			withCall(counted, call(), { at: monday })["pi.cost.usd"].week,
+		).toEqual({
+			since: monday.toISOString(),
+			until: new Date("2026-11-16T00:00:00").toISOString(),
+			cost: 0.25,
 		});
 	});
 

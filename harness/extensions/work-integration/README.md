@@ -2305,7 +2305,10 @@ while the session working on it stood in another folder.
 
 The hourly run ends with the stores it doesn't sweep as trees
 (`sweep-stores.ts`), at every run but one stood down for a quiet
-disk. First the host engine's folders: it marks each one no roster
+disk; `sweep-passes.ts` makes those passes in their order, each
+under a look for a call of its own, and the runner then makes the
+pass over the folders a start made sessions under a cloud machine's
+trees (`extensions/quest-workflow/sessions/lanes-swept.ts`). First the host engine's folders: it marks each one no roster
 holds with the moment it was first seen so, and removes the ones
 long let go, a bounded pass at a time
 (`lib/core/session/engine-pass.ts`). A pass frees two gibibytes at

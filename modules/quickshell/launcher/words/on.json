@@ -469,6 +469,7 @@
         "backUnreadDone": "what it asked when you said done can't be read",
         "backUnreadPutOff": "what it asked when you saved it for later can't be read",
         "backTurned": "its session turned your done back",
+        "backTurnedChanged": "its session turned your done back, and {changed} changed since you said done",
         "askTitle": "its title",
         "askSteps": "its steps",
         "askAt": "its time",
@@ -1155,6 +1156,7 @@
     {
       "id": "verb:on:waiting:back",
       "command": "snooze",
+      "bang": true,
       "in": "on",
       "name": "Bring It Back",
       "verb": "back",

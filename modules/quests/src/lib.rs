@@ -11,7 +11,9 @@
 //! - [`stands`]: where a quest stands, as its session's presence and its
 //!   own record say: what it is for, what it waits on, does now and landed.
 //! - [`parts`]: the open quests under a quest and those its cell asked
-//!   for, which its row lists, those held up first.
+//!   for, which its row lists, those held up first, and how many ended.
+//! - [`changes`]: how many of the changes a quest proposed are merged,
+//!   and how far those came against the machines Joel works at.
 //! - [`served`]: each quest's row in the launcher's form, and the summary,
 //!   the open quests' served and the ended ones' made beside them.
 //! - [`search`]: what's typed found among every quest, open and ended.
@@ -23,6 +25,7 @@
 //!   made again only by what moved in what they read.
 //! - [`words`]: Quests' words, as the launcher's vocabulary says them.
 
+pub mod changes;
 pub mod folders;
 pub mod holder;
 pub mod making;

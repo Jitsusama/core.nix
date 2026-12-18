@@ -1,0 +1,7 @@
+{
+	"name": "USED_LATELY_MS",
+	"where": "lib/internal/fence/temp-code-aging.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How lately a compiled file was read or written for no pass to take it, however far past its most the cache stands. An hour, so a file a live pi is writing, or one it loaded this hour and may load again as a module of a later start, stays; a cache whose every file was used within the hour stands over its most until the next pass."
+}

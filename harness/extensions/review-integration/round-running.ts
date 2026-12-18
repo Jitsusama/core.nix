@@ -19,7 +19,7 @@
  * of as the round started.
  *
  * A round takes its start, then builds its tree again and writes its
- * ledger, which for a World change can take a minute or more, and its
+ * ledger, which for a heavy checkout's change can take a minute or more, and its
  * folder comes only with its first reviewer. So a start claims its
  * round under {@link STARTS_CLAIMED} as it takes it, and the claim
  * counts as a young round until its own round's folder comes: the round

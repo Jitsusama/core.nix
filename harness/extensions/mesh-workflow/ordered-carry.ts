@@ -61,19 +61,13 @@
  * screen, and the run taken up again, never stop a refusal being written.
  */
 
-import { readFile } from "node:fs/promises";
 import { automatedText } from "../../lib/internal/automated.ts";
 import {
 	behindItsInstall,
 	unreadBehind,
 } from "../../lib/internal/carry/current-code.ts";
-import { handoverOf } from "../../lib/internal/carry/handover.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
-import { writeRefused } from "../../lib/internal/carry/ordered.ts";
 import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
-import { thisMachineOff } from "../../lib/internal/machine/machine.ts";
-import { questLoadedIn } from "../../lib/internal/quest/sessions/loaded.ts";
-import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import {
 	type StartAgainAnswer,
 	startAgainFirst,
@@ -83,11 +77,7 @@ import { allOf } from "../../lib/internal/session/free.ts";
 import type { LeftEnd } from "../../lib/jobs/leaving.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { type CarrySaid, carrySaying } from "../../lib/mesh/presence-carry.ts";
-import {
-	machineRecordUnread,
-	nodeMachine,
-	type OrderedCarry,
-} from "../../lib/mesh/steer-who.ts";
+import { nodeMachine, type OrderedCarry } from "../../lib/mesh/steer-who.ts";
 import {
 	type CarriedClose,
 	closeCarried,
@@ -122,7 +112,10 @@ export const ORDERED_WAIT_MS = 8 * 60_000;
 const NOTHING_FOLLOWS =
 	"nothing follows its install any more to reload it first";
 
-/** How often a waiting ordered carry looks at whether the run has ended. */
+/**
+ * How often a waiting ordered carry looks at whether the run has ended,
+ * where nothing said it settled: a run's settle wakes the wait at once.
+ */
 const ORDERED_LOOK_MS = 500;
 
 /** How long a refusal may take to write before it is given up. */
@@ -318,6 +311,8 @@ export interface OrderedCarrying {
 	started(): void;
 	/** A turn ended, its tools done: the run waited on is ended. */
 	turnEnded(): void;
+	/** A run settled: a carry waiting on it looks now, not at its next look. */
+	settled(): void;
 	/** Its carry said it never left: it takes runs and orders again. */
 	neverLeft(): void;
 }
@@ -331,13 +326,15 @@ export interface DoorsHeld {
 }
 
 /**
- * One order taken: the doors it holds, whether it ended a run, and
- * whether it has said how it went, by a refusal or by carrying, which
- * no later throw then says again.
+ * One order taken: the doors it holds, whether it ended a run, whether
+ * a run was ended since it was taken, and whether it has said how it
+ * went, by a refusal or by carrying, which no later throw then says
+ * again.
  */
 interface Taken {
 	held: DoorsHeld;
 	ended: boolean;
+	ran: boolean;
 	settled: boolean;
 }
 
@@ -411,9 +408,14 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 	};
 
 	const end = () => {
-		if (underWay) underWay.ended = true;
+		if (underWay) {
+			underWay.ended = true;
+			underWay.ran = true;
+		}
 		host.abort();
 	};
+	// What ends the wait for a run before its next look is due.
+	let wake: (() => void) | undefined;
 
 	// Keeps a refusal in the session's log and, idle, its conversation.
 	// Not while a carry takes the conversation, which would carry words
@@ -515,9 +517,19 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 	/** Waits for the run under way to end, answering whether it did. */
 	const runEnds = async () => {
 		const until = now() + waitMs;
+		let look: Promise<void> | undefined;
 		while (!host.idle()) {
 			if (now() >= until) return false;
-			await sleep(lookMs);
+			// Woken by the run's settle; the look is for one nothing said,
+			// and keeps its time where a settle finds the run still going.
+			look ??= sleep(lookMs).then(() => {
+				look = undefined;
+			});
+			const woken = new Promise<void>((done) => {
+				wake = done;
+			});
+			await Promise.race([look, woken]);
+			wake = undefined;
 		}
 		return true;
 	};
@@ -554,11 +566,16 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		const follows = host.followed?.() === true;
 		const lagged = behind();
 		const doubt = lagged === undefined ? unread() : undefined;
+		// A session at rest is looked at once, as one whose run has ended:
+		// each look reads every tree it holds, and a second finds only what
+		// a run did since the first.
+		const resting = host.idle();
 		const before = allOf([
-			await host.holds(false, ordered),
+			await host.holds(resting, ordered),
 			follows ? undefined : lagged,
 		]);
 		if (before !== undefined) return refuse(taken, ordered, before);
+		const rested = resting && host.idle() && !taken.ran;
 		if (!host.idle()) {
 			say(
 				`${carryOf(ordered).opens}, for ${ordered.why}: letting the turn under way end first.`,
@@ -574,7 +591,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 					: `${lagged}; ${unended} for it to reload first`,
 			);
 		}
-		const after = await host.holds(true, ordered);
+		const after = rested ? undefined : await host.holds(true, ordered);
 		if (after !== undefined) return refuse(taken, ordered, after);
 		// A seat its node laid another harness for past the bar starts again
 		// on that one first, where it can, and its start takes the order up.
@@ -711,7 +728,12 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			}
 			// Put back by a seat that ended a run to go, it is that run's too.
 			const ended = ordered.endedRun === true;
-			const taken: Taken = { held: NO_DOORS, ended, settled: false };
+			const taken: Taken = {
+				held: NO_DOORS,
+				ended,
+				ran: false,
+				settled: false,
+			};
 			underWay = taken;
 			standing.stands(ordered, putEnd(ordered), "waiting");
 			try {
@@ -747,6 +769,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		turnEnded() {
 			if ((underWay || carried) && !host.idle()) stopRun();
 		},
+		settled() {
+			wake?.();
+		},
 		neverLeft() {
 			// Its own carrying alone: never a refusal, nor an order in hand.
 			if (carried) standing.none();
@@ -756,45 +781,4 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			closing = undefined;
 		},
 	};
-}
-
-/**
- * Writes `session`'s refusal into its quest's handover for this
- * machine, beside the done file, where mycelium looks whoever chose the
- * carry: the folder is named as the done file's is, by this machine's
- * name, never by a `node@` name, so no carry's refusal lands in another
- * machine's folder. Throws when no quest is loaded, since then there is no
- * handover to write it in. It is stamped `at`, as its carry's steer was
- * put, so one written late, after its carry was given up on, reads as
- * older than any carry that began since; it is asked for, never
- * defaulted, so no caller can leave it out. The machine's name is read
- * off the thread, and while its record is there but can't be read it
- * throws, writing nothing: its node reads its folder by that record's
- * name, which the hostname may not be, and a stalled read must not
- * hold the session.
- */
-export async function refuseInHandover(
-	session: string,
-	why: string,
-	at: Date,
-): Promise<void> {
-	const quest = await questLoadedIn(session);
-	if (quest === undefined) {
-		throw new Error(
-			"this session extends no hypha, so its refusal has no handover to go in",
-		);
-	}
-	let here: string;
-	try {
-		here = await thisMachineOff((path) => readFile(path, "utf8"));
-	} catch (error) {
-		// Said as the record and its file, never a bare code the person
-		// can't place.
-		throw new Error(machineRecordUnread(error));
-	}
-	writeRefused(handoverOf(questWorkspacesRoot(), quest, here), {
-		session,
-		why,
-		at,
-	});
 }
