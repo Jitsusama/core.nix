@@ -1359,6 +1359,9 @@ ShellRoot {
                     [ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], falling(),
                         ledge.fall, ledge.beat],
                     [{ x: 286, y: 236 }, lay, false, null, ""]);
+                // Borne no longer a word before her last place, as niri said it.
+                doing = does({ place: { x: 97.1, y: 335.4 }, sitting: false,
+                    tiles: [loft, west] });
                 doing = does({ place: { x: 98, y: 336 }, sitting: false, tiles: [loft, west] });
                 after(40, () => {
                     doing = does({ tiles: [loft, west] });
@@ -1410,6 +1413,8 @@ ShellRoot {
                                 ledge.perch],
                             [{ x: 438, y: 236 }, true, "follows", null, null]);
                         // Set down where her window rests, past the ride's last frame.
+                        doing = does({ place: { x: 625.1, y: 335.4 }, sitting: false,
+                            tiles: [west, east] });
                         doing = does({ place: { x: 626, y: 336 }, sitting: false,
                             tiles: [west, east] });
                         after(40, () => {
