@@ -8,7 +8,8 @@
 # finished, one that failed, one resting behind a failure, one barred
 # at every try, one the starter refused for a bar that is no program
 # and one it refused as called wrongly, one it passed by after a sleep
-# and one started before it was due. A night is then that
+# and one started before it was due, and one the starter took up
+# again after the job left behind a bar. A night is then that
 # kind's lines under an opening so many minutes old. Three kinds the
 # programs don't say on demand are theirs with one clause set in: a
 # run barred part way, one stopped, and one cut short with no last
@@ -113,6 +114,23 @@ grep -vF '; repacked: ' "${here}/finished.night" >"${here}/cut-short.night"
 for kind in barred-part-way stopped; do
 	! grep -qF ' roots; repacked: ' "${here}/${kind}.night" || fail "the ${kind} night still holds a finished last line"
 done
+# A night the real starter took up again: a job that says a barred
+# run's last line and leaves with 75, as the job does behind a bar met
+# part way, and is the real job at its next run. Its tries are a
+# second apart and many, so that a slow run leaves one to take it up
+# at, and a minute is allowed each, so that none is read as a sleep.
+cat >"${here}/barred-then-the-job" <<EOF
+#!${BASH}
+if [[ ! -e ${here}/left-once ]]; then
+	: >"${here}/left-once"
+	grep -F 'barred by' "${here}/barred-part-way.night"
+	exit 75
+fi
+exec "\$@"
+EOF
+chmod +x "${here}/barred-then-the-job"
+UPKEEP_ASKS_APART=60 says_a_night taken-up now 'takes the job up again' 30 1 --then "${here}/barred-then-the-job" "${the_job[@]}" "${here}/state" --keep "${here}/roots" 1
+grep -qF ' roots; repacked: ' "${here}/taken-up.night" || fail "the night taken up again doesn't end on a finished last line"
 
 # A night of a kind, opened so many minutes ago by the clock this runs
 # under.
@@ -195,6 +213,12 @@ nights failed barred cut-short
 unkept_and_told "a finished night four nights back"
 night finished $((5 * 60))
 quiet "a finished night after three that weren't" "1 of the last 3 nights it ran finished"
+
+# A night barred part way that the starter took up again, and that
+# then finished, is a night kept.
+fresh
+nights failed barred taken-up
+quiet "a night taken up again that finished" "1 of the last 3 nights it ran finished"
 
 # A night passed by after a sleep, or started before it was due,
 # counts for nothing: three nights it ran among them are still three,
