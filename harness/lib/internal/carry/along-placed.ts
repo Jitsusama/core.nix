@@ -174,9 +174,13 @@ export function placeIn(
  * records name, lying where no arrival takes it by its name; none
  * off a machine whose carry names no tree so ({@link placesTrees},
  * {@link placeIn}). Where the records of adding can't be read, only
- * one told by where it stands, as a carry reads them. The records
- * are read only where a tree is left to ask them of: this is asked
- * at each judging of a session's presence.
+ * one told by where it stands, as a carry reads them. This is
+ * asked at each judging of a session's presence, so the records of
+ * adding are read only where a tree is left to ask them of, and a
+ * record of the work tool's is followed to its folder only where
+ * its last name is such a tree's, as a carry follows them
+ * (quest-trees-along.ts): a machine keeps thousands, and each look
+ * walks the disk.
  */
 export function carryPlaces(
 	trees: readonly string[],
@@ -185,14 +189,16 @@ export function carryPlaces(
 	hypha: string,
 ): string[] {
 	if (!placesTrees(from) || placeIn(from) === undefined) return [];
-	const held = new Set(recorded.map(folderAt));
 	const asked = trees.flatMap((tree) => {
 		const folder = folderAt(tree);
-		const lost =
-			held.has(folder) || liesNowhere(folder, from.home) === undefined;
-		return lost ? [] : [{ tree, folder }];
+		const taken = liesNowhere(folder, from.home) === undefined;
+		return taken ? [] : [{ tree, folder }];
 	});
 	if (asked.length === 0) return [];
+	const lastNames = new Set(asked.map(({ folder }) => basename(folder)));
+	const held = new Set(
+		recorded.filter((path) => lastNames.has(basename(path))).map(folderAt),
+	);
 	let added = new Set<string>();
 	try {
 		added = new Set(addedTreesRead(from.added).map((one) => one.path));
@@ -200,7 +206,10 @@ export function carryPlaces(
 		// Unread, they name none: a tree is then told only by where it stands.
 	}
 	return asked
-		.filter(({ folder }) => added.has(folder) || cutFor(folder, hypha))
+		.filter(
+			({ folder }) =>
+				!held.has(folder) && (added.has(folder) || cutFor(folder, hypha)),
+		)
 		.map(({ tree }) => tree);
 }
 
