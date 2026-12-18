@@ -69,6 +69,7 @@ import "StartSaid.js" as StartSaid
 import "StartsStopped.js" as StartsStopped
 import "TalkAnswers.js" as TalkAnswers
 import "TalkReceipts.js" as TalkReceipts
+import "TalkSentOn.js" as TalkSentOn
 import "TalkTo.js" as TalkTo
 import "Wheres.js" as Wheres
 import "Wanted.js" as Wanted
@@ -900,8 +901,10 @@ Provider {
             triesMoves += 1;
         if (moved.some(key => String(key).startsWith("talks:"))) {
             talksMoves += 1;
-            for (const key of moved.filter(each => String(each).startsWith("talks:agents:")))
+            for (const key of moved.filter(each => String(each).startsWith("talks:agents:"))) {
                 receiptsHeard(String(key).slice("talks:agents:".length));
+                sentOnArrived(String(key).slice("talks:agents:".length));
+            }
         }
         if (changed.some(key => String(key).startsWith("start:")))
             sproutsKept(held);
@@ -1495,8 +1498,10 @@ Provider {
                 const one = served()[at] ?? null;
                 return one === null ? null : row(one);
             },
-            said: text => {
-                saidTo = Object.assign({}, saidTo, { [to]: [Said.toSession(text, Date.now())]
+            // Said at `at` where that's given, as words handed on a moment before the node
+            // said it put them (sendOn), else now.
+            said: (text, at) => {
+                saidTo = Object.assign({}, saidTo, { [to]: [Said.toSession(text, at ?? Date.now())]
                     .concat((saidTo[to] ?? []).slice(0, 2)) });
             },
             heard: () => {
@@ -1533,6 +1538,13 @@ Provider {
     // newest first (Joel at 13:15 on 2026-11-24, of a cell asking him from the realm's map: "no
     // feedback at all"), each in TalkLine.js's exchange shape.
     function answerTalks(session) {
+        return answersLaid(session).talks;
+    }
+
+    // Those exchanges (`talks`) with, at each one's place, the answer of his it shows
+    // (`kept`), null for what it asks: a pick under the field is a place among them, and
+    // the answer there may offer a Return of its own (answerRead).
+    function answersLaid(session) {
         // A want that comes while the Talk is open draws it again (wantOf reads the held rows).
         void rowsKind?.revision;
         const to = String(session.address).toUpperCase();
@@ -1571,10 +1583,113 @@ Provider {
         // exchange, what else it asks, each answered on its own row.
         const rowed = ForYouHolds.besideOf(session).map(one => String(one.known ?? ""));
         const also = TalkAnswers.alsoAsked(now, session.title, words, rowed);
-        return (asked === null ? [] : [asked]).concat(
-            TalkAnswers.standing(answeredTo[to] ?? [], want, Date.now(), answers?.says)
-                .map(one => TalkAnswers.shown(one, working, words, dayOf)),
-            also === null ? [] : [also]);
+        const stood = TalkAnswers.standing(answeredTo[to] ?? [], want, Date.now(),
+            answers?.says);
+        // One refused for naming a want replaced says, where it stands not delivered, that
+        // Return there sends it on, or what came of that Return (TalkSentOn.js's standsOf);
+        // any other reads as ever.
+        const gone = sessionAt(session.address) === null;
+        const shown = one => {
+            const told = TalkAnswers.shown(one, working, words, dayOf);
+            const stands = TalkSentOn.standsOf(one, gone, words,
+                at => TalkAnswers.sideOf(at, dayOf));
+            return stands === null ? told : Object.assign(told, { stands, waiting: "" });
+        };
+        return { talks: (asked === null ? [] : [asked]).concat(stood.map(shown),
+            also === null ? [] : [also]),
+            kept: (asked === null ? [] : [null]).concat(stood, also === null ? [] : [null]) };
+    }
+
+    // The row selected while the exchange at `at` of a Talk to `session` is picked under its
+    // field, where that is an answer of his that offers its Return (TalkSentOn.js's offers)
+    // and its session still stands: Send It On As a Line, whose drawer is his words whole,
+    // letter for letter what goes (VV0WMB's term of 2026-12-18). Null for any other, which
+    // selects nothing, as ever. He picks it himself: no pick is made for him, so a Return
+    // meant for something else never reaches it.
+    function answerRead(session, at) {
+        const one = answersLaid(session).kept[at] ?? null;
+        if (one === null || !TalkSentOn.offers(one) || sessionAt(session.address) === null)
+            return null;
+        const to = String(session.address).toUpperCase();
+        const id = "verb:agent:talk:sendOn";
+        return thing({
+            thing: true,
+            key: `talk:${to}:sendOn:${one.at}`,
+            name: Words.name(id),
+            verb: Words.verb(id),
+            glyph: Words.glyph(id),
+            hue: "action",
+            stays: true,
+            drawer: () => ({ eyebrow: session.title, title: Words.name(id),
+                body: one.ownWords }),
+            run: () => sendOn(session.address, one, Pressed.his(provider.launcher))
+        });
+    }
+
+    // His Return on such an entry (answerRead): his words of the answer `one` to the session
+    // at `address`, as the shell holds them from that send, go whole as a plain line of his
+    // by the road a line typed in its Talk takes (talked's), saying the words alone, so they
+    // name no want and no raising and are never the answer to what it asks now. The entry
+    // turns first, its key gone, so no second Return sends them again, whatever comes of
+    // this one; then it says what the node said: sent, with the words standing below as a
+    // talk of his; not known, where nothing said, which its served talks settle later
+    // (sentOnArrived); or not sent, and why, as the foot says a refused talk's. A session
+    // ended by now is told on the entry, and nothing goes. His field is given none of the
+    // words back (Drafts.qml): there they could answer what it asks now. The journal says
+    // each end once, never the words. `his` is whether a key of his made it (Pressed.his),
+    // and only his own Return does: a walk from outside sends nothing.
+    function sendOn(address, one, his) {
+        const to = String(address).toUpperCase();
+        const lay = list => {
+            if (list !== answeredTo[to])
+                answeredTo = Object.assign({}, answeredTo, { [to]: list });
+        };
+        if (his !== true)
+            return;
+        const session = sessionAt(address);
+        if (session === null) {
+            lay(TalkSentOn.ended(answeredTo[to], one));
+            return;
+        }
+        const at = Date.now();
+        const going = TalkSentOn.handing(answeredTo[to], one, at);
+        if (going === null)
+            return;
+        lay(going.list);
+        launcher?.drafts?.settle({ [to]: [{ words: String(one.typed ?? one.words),
+            stage: "answered" }] });
+        const wired = rowsKind ? rowsKind.wire !== null : false;
+        const ends = reply => {
+            const end = TalkSentOn.endOf(wired, reply);
+            lay(TalkSentOn.handed(answeredTo[to], one, Object.assign({}, end, { why:
+                SessionRow.reasonOf(end.error?.message, to, session.title) })));
+            if (end.stage !== "unsent")
+                talking(address, session.title).said(going.words, at);
+            console.info(TalkSentOn.journalled(to, end.stage, end.error === null
+                || end.error === undefined ? ActsSaid.errorShown("no daemon", true)
+                : ActsSaid.errorShown(end.error, Options.reports)));
+            // Never its own: the steer is said as any talk's is, a refusal on the foot.
+            return false;
+        };
+        actOn(session, "talk", TalkSentOn.lineOf(going.words), ends, true);
+        // With no daemon to ask, actOn says so as a steer's and hears no reply.
+        if (!rowsKind)
+            ends(null);
+    }
+
+    // The served talks of the session at `address` moved: an entry handed on with nothing
+    // said of whether it went reads sent once its words stand among them, or not sent with
+    // that talk's why (TalkSentOn.js's arrived), and the journal says which, so the one
+    // not known is no end (VV0WMB's term of 2026-12-18).
+    function sentOnArrived(address) {
+        const to = String(address).toUpperCase();
+        const now = TalkSentOn.arrived(answeredTo[to], servedTalks(to));
+        if (now.turned.length === 0)
+            return;
+        answeredTo = Object.assign({}, answeredTo, { [to]: now.list });
+        for (const end of now.turned)
+            console.info(TalkSentOn.journalled(to, end.stage,
+                ActsSaid.errorShown(String(end.why ?? ""), Options.reports)));
     }
 
     // Joel's `text` to `session`, which asks `answers`, answering it: shown sent at once, then
@@ -2152,7 +2267,10 @@ Provider {
                 talks: () => provider.answerTalks(current()).concat(talk.talks()),
                 // What it asks and his answers to it stand first and whole already; the
                 // talks after them are read as any session's.
-                talkRead: at => talk.read(at - provider.answerTalks(current()).length),
+                // An answer of his that a Return sends on as a line is the one among
+                // those first that selects a row (answerRead).
+                talkRead: at => provider.answerRead(current(), at)
+                    ?? talk.read(at - provider.answerTalks(current()).length),
                 heard: talk.heard,
                 given: words => {
                     const text = words.trim();
@@ -3884,10 +4002,14 @@ Provider {
         const refusals = Words.of("verb:agent:talk").said ?? {};
         const refused = TalkAnswers.answerRefused(fromJoel, asked, refusals,
             sessionAt(address)?.title ?? to);
-        const one = TalkAnswers.saidTo(chose, held, Date.now());
+        // His own words are kept as they went, so a Return can send them on as a line
+        // where they were refused for naming a want replaced (TalkSentOn.js): by the
+        // daemon, which says so in its answer (TalkReceipts.js's toldOf), or here, the
+        // one refusal that keeps an answer being that its ask was replaced.
+        const one = TalkSentOn.saidAs(TalkAnswers.saidTo(chose, held, Date.now()), fields);
         if (refused !== null) {
-            const unsent = TalkAnswers.refusedKept(one, fromJoel, asked,
-                refusals.answerMovedWhy ?? refused);
+            const unsent = TalkSentOn.offeredHere(TalkAnswers.refusedKept(one, fromJoel, asked,
+                refusals.answerMovedWhy ?? refused));
             if (unsent !== null) {
                 answeredTo = Object.assign({}, answeredTo, { [to]: unsent });
                 console.info(`launcher: an answer to ${to} wasn't sent, as it asks something`
