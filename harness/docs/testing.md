@@ -409,7 +409,11 @@ and never past 32, which is 16 on a room of 32 cores. Only a gate's
 unit lane is named one, and only its first run; every other run of
 the unit tests, a session's own among them, keeps four.
 `GATE_UNIT_WORKERS` in that script is the one word that puts the
-lane back to four. `lent-check-gate.sh` tells the head's own
+lane back to four. A gate that came through a room's door is held
+to the cores the door was asked for (`GATE_CORES` in
+`gate-there-run.sh`, sixteen), whatever the room has, since the
+door lets other runs in by that count; its unit lane keeps four.
+`lent-check-gate.sh` tells the head's own
 `scripts/lent-check-run.sh` which lane to run (`LENT_CHECK_LANE`,
 `unit` or `rest`), starts `host-gate.sh` as the third, and says each
 lane's own seconds, its files at once and the load as it ended; what

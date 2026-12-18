@@ -110,6 +110,23 @@ gate_lane_says=${HARNESS_GATE_LANE:-}
 gate_hosted=${HARNESS_GATE_HOSTED:-}
 unset HARNESS_GATE_LANE HARNESS_GATE_HOSTED
 
+# The cores a gate that came through a room's door asked it for
+# (gate-there-run.sh): the door lets other runs in by what it was
+# asked, so that is all of the room such a gate's lanes may take,
+# whatever the room has. No other gate is told a count.
+gate_cores_asked=${HARNESS_GATE_CORES:-}
+unset HARNESS_GATE_CORES
+
+# Sets gate_lanes_cores, the cores the lanes' workers together are
+# held to on a room of CORES: the room's, or what its door was asked
+# for where that is fewer.
+gate_lanes_hold() {
+  gate_lanes_cores=$1
+  if [[ $gate_cores_asked =~ ^[1-9][0-9]*$ ]] && ((gate_cores_asked < gate_lanes_cores)); then
+    gate_lanes_cores=$gate_cores_asked
+  fi
+}
+
 # What a lane's run goes through, in its checkout, once gate_here has
 # given it a temporary folder: a home and a runtime folder of its own
 # under that folder, and no XDG folder of the gate's, so each falls
@@ -191,10 +208,14 @@ gate_lane_widens() {
 # Sets gate_lanes_why to why the lanes of head_id run in turn on this
 # room of CORES, or to nothing where they run beside each other.
 gate_lanes_fit() {
-  local cores=$1 check
+  local room=$1 cores check
+  gate_lanes_hold "$room"
+  cores=$gate_lanes_cores
   gate_lanes_why=""
   if [[ $GATE_LANES != beside ]]; then
     gate_lanes_why="the gate's word for its lanes is $GATE_LANES (GATE_LANES in gate-lanes.sh)"
+  elif ((cores < room && cores < GATE_LANES_FEWEST_CORES)); then
+    gate_lanes_why="this room's door was asked for $cores cores, and the lanes' workers together take $GATE_LANES_FEWEST_CORES"
   elif ((cores < GATE_LANES_FEWEST_CORES)); then
     gate_lanes_why="this room has $cores cores, and the lanes' workers together take $GATE_LANES_FEWEST_CORES"
   elif [[ ! -r /proc/$$/task/$$/children ]]; then
@@ -318,7 +339,7 @@ gate_lane_host_gate() {
 # lent-check-gate.sh's alone to call, whose read_held, sha and
 # asked_id it reads.
 gate_lanes() {
-  local said=$1 base=$2 cores=$3 rest_said=${1%.log}-rest.log
+  local said=$1 base=$2 room=$3 cores rest_said=${1%.log}-rest.log
   local hosted=$gate_said/$asked_id.test-host.log
   local name pid code took load failed="" began=$SECONDS
   local live=(unit rest host) still word=() first second ran_on how
@@ -326,6 +347,11 @@ gate_lanes() {
   if ! gate_lanes_folder=$(mktemp -d "$gate_home/lanes.XXXXXX"); then
     echo "lent-check-gate: no folder could be made under $gate_home for the lanes to say how they ended in, so nothing was checked." >&2
     exit 1
+  fi
+  gate_lanes_hold "$room"
+  cores=$gate_lanes_cores
+  if ((cores < room)); then
+    echo "lent-check-gate: this room has $room cores, and its door was asked for $cores, which the lanes' workers together are held to"
   fi
   gate_lanes_allot "$cores"
   at_once=([unit]=$gate_lane_unit [rest]=$gate_lane_rest [host]=$gate_lane_host)
