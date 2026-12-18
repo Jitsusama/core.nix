@@ -1386,7 +1386,8 @@
       "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
-        "costs_money": true
+        "costs_money": true,
+        "called": "petrel"
       },
       "links": ["harbour", "heron"]
     },

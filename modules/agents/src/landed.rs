@@ -921,26 +921,29 @@ impl HeldOff {
 /// `drawer`.
 pub fn drawn<S: BuildHasher>(
     records: &mut Vec<Value>,
-    words: &Words,
+    worded: (&Words, &dyn Fn(&str) -> String),
     titles: &HashMap<&str, &str, S>,
     carried: &Carried,
 ) {
     let mut apart = Vec::new();
     for record in records.iter_mut().filter(|one| one["kind"] == "landed") {
         let key = format!("{DRAWER}:{PLACE}:{}", text(&record["landed"], "key"));
-        let drawer = drawer(&record["landed"], words, titles, carried);
+        let drawer = drawer(&record["landed"], worded, titles, carried);
         record["landed"]["drawer"] = json!(key);
         apart.push(json!({"key": key, "kind": DRAWER, "drawer": drawer}));
     }
     records.extend(apart);
 }
 
+/// A landing's drawer, in `words`, the machine it landed from said as
+/// `called` says one (called.rs).
 fn drawer<S: BuildHasher>(
     one: &Value,
-    words: &Words,
+    (words, called): (&Words, &dyn Fn(&str) -> String),
     titles: &HashMap<&str, &str, S>,
     carried: &Carried,
 ) -> Value {
+    let machine = || called(&text(one, "machine"));
     let named = |id: &str| words.names.word(id).to_owned();
     let quest = text(one, "quest");
     // A running session with no title is named by its address, which
@@ -983,7 +986,7 @@ fn drawer<S: BuildHasher>(
         facts.extend(posted::facts(&one["posted"], words));
         facts.extend(said(vec![
             ("repo", text(one, "repo")),
-            ("machine", text(one, "machine")),
+            ("machine", machine()),
         ]));
         return json!({
             "title": text(one, "what"),
@@ -1012,7 +1015,7 @@ fn drawer<S: BuildHasher>(
             (kind, reference),
             ("task", quest),
             ("repo", text(one, "repo")),
-            ("machine", text(one, "machine")),
+            ("machine", machine()),
         ]),
     })
 }
@@ -2013,6 +2016,12 @@ mod tests {
         Words::from_vocabulary(crate::said::LAUNCHERS).expect("the launcher's words read")
     }
 
+    /// What the tests' machines are said as: one a provider named goes
+    /// by the name after its provider's, as a node calls its machine.
+    fn short(name: &str) -> String {
+        name.strip_prefix("provider-").unwrap_or(name).to_owned()
+    }
+
     #[test]
     fn a_running_session_with_no_title_is_named_by_its_quest_never_its_address() {
         let here = json!({"standing": "running",
@@ -2026,7 +2035,12 @@ mod tests {
         )];
         let (mut records, _) = landed(landings.iter(), &sessions, &Reading::default(), now());
         let titles = HashMap::from([("QEST-1", "The Lighthouse Quest")]);
-        drawn(&mut records, &words(), &titles, &Carried::default());
+        drawn(
+            &mut records,
+            (&words(), &short),
+            &titles,
+            &Carried::default(),
+        );
         assert_eq!(
             drawer_of(&records, 0)["eyebrow"][0]["said"],
             "The Lighthouse Quest",
@@ -2046,19 +2060,26 @@ mod tests {
         );
         bare["quest"] = json!("QEST-UNKNOWN");
         bare["repo"] = json!("");
+        let mut afar = kept(
+            "s-here",
+            "core.nix#2140",
+            "2026-11-11T10:00:00Z",
+            "Nothing changes on screen.",
+        );
+        afar["machine"] = json!("provider-skiff");
         let landings = [
-            kept(
-                "s-here",
-                "core.nix#2140",
-                "2026-11-11T10:00:00Z",
-                "Nothing changes on screen.",
-            ),
+            afar,
             kept("s-gone", "core.nix#2138", "2026-11-11T09:00:00Z", "Try it."),
             bare,
         ];
         let (mut records, _) = landed(landings.iter(), &sessions, &Reading::default(), now());
         let titles = HashMap::from([("QEST-1", "The Lighthouse Quest")]);
-        drawn(&mut records, &words(), &titles, &Carried::default());
+        drawn(
+            &mut records,
+            (&words(), &short),
+            &titles,
+            &Carried::default(),
+        );
         let at = clock::ms_of(&json!("2026-11-11T10:00:00Z")).expect("a time");
         assert_eq!(
             drawer_of(&records, 0),
@@ -2075,7 +2096,8 @@ mod tests {
                 "nerd": [{"label": "Change", "value": "core.nix#2140"},
                     {"label": "Hypha", "value": "QEST-1"}],
             }),
-            "who landed it by its session's title, when as a time the shell words, its ids folded"
+            "who landed it by its session's title, when as a time the shell words, its ids \
+             folded, and its machine by the name its node calls it"
         );
         assert_eq!(
             drawer_of(&records, 1)["eyebrow"][0]["said"],
@@ -2121,7 +2143,7 @@ mod tests {
         let (mut records, _) = landed(landings.iter(), &sessions, &Reading::default(), now());
         drawn(
             &mut records,
-            &words(),
+            (&words(), &short),
             &HashMap::<&str, &str>::new(),
             &Carried::default(),
         );
@@ -2167,7 +2189,7 @@ mod tests {
         let mut told = records.clone();
         drawn(
             &mut told,
-            &words(),
+            (&words(), &short),
             &titles,
             &Carried::arrived(2140, switched),
         );
@@ -2179,7 +2201,7 @@ mod tests {
         );
         drawn(
             &mut records,
-            &words(),
+            (&words(), &short),
             &titles,
             &Carried::arrived(2141, switched),
         );

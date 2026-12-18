@@ -60,6 +60,7 @@ pub(super) fn said(asked: &Request) -> Reply {
         Request::Unbegun(_)
         | Request::SettleAsked(_)
         | Request::LayAheadAsked(_)
+        | Request::SettleLanded(_)
         | Request::Secret(_)
         | Request::Stops(_)
         | Request::StartsOf(_)

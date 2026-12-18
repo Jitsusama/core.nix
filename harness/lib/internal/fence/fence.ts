@@ -17,7 +17,8 @@
  * - **No desktop:** the runtime folder is an empty one of its own, with
  *   only the Nix daemon's door for sandboxes, the SSH agent's proxy,
  *   the jobs broker, the clipboard door and the sandboxed display bound
- *   back in, read-only (`LET_THROUGH`). The person's own display,
+ *   back in, read-only (`LET_THROUGH`), beside what the machine's
+ *   owner names there (`fence-doors.ts`). The person's own display,
  *   niri, the shell's ipc, the session bus, sound, the keyring, the
  *   password and clipboard daemons and kitty's socket are named in
  *   `NEVER_THROUGH`, and Landlock refuses any socket it wasn't told of,
@@ -93,7 +94,7 @@ import { boundConfigHome, within } from "./fence-config-home.ts";
 import { DEV_SETTINGS, type DevCopies } from "./fence-dev.ts";
 import { DISK, type Disk } from "./fence-disk.ts";
 import { DOCKER_CONFIG, dockerArgs } from "./fence-docker.ts";
-import { doorArgs, type MachineDoor, socketsElsewhere } from "./fence-doors.ts";
+import { type DoorPlace, doorArgs, socketsBesides } from "./fence-doors.ts";
 import {
 	GCLOUD_KEY,
 	GCLOUD_KNOWN_HOSTS,
@@ -352,15 +353,12 @@ export const NEVER_THROUGH = [
  */
 export const CONNECTING_ASKS: readonly string[] = ["/run/summarizer-room.sock"];
 
-/** Where a fenced command runs, and the worktrees it writes (`fence-worktrees.ts`). */
-export interface FencePlace extends Worktrees {
+/**
+ * Where a fenced command runs, the worktrees it writes
+ * (`fence-worktrees.ts`) and the doors it takes (`fence-doors.ts`).
+ */
+export interface FencePlace extends Worktrees, DoorPlace {
 	readonly home: string;
-	/** `XDG_RUNTIME_DIR`, which the fence empties. */
-	readonly runtimeDir: string | undefined;
-	/** Drawn for a language server: of `LET_THROUGH`, only Nix's door. */
-	readonly served?: boolean;
-	/** The doors the machine lays, each at its name (`fence-doors.ts`). */
-	readonly doors?: readonly MachineDoor[];
 	/** Where quests' scratch folders live, and this session's quest's own. */
 	readonly scratch?: OwnFolders;
 	/**
@@ -1401,7 +1399,7 @@ export function fenceRules(place: FencePlace): string[] {
 		(name) => !(place.nixAgents && name === LET_THROUGH[0]),
 	);
 	const sockets = [
-		...socketsElsewhere(place),
+		...socketsBesides(place),
 		...(place.runtimeDir
 			? laid.map((name) => join(place.runtimeDir as string, name))
 			: []),

@@ -55,7 +55,9 @@
  * it under its own name beside this one, and refusing anything else.
  * The record is the carry's (`CARRIED`, work-records.ts),
  * which no broker loads, so no sweep and no release of the work
- * tool's takes it: a
+ * tool's takes it (its hypha's sealing gives it back, and the
+ * sweeper's pass over carried trees once its sessions have ended,
+ * `../../core/work/carried-swept.ts`): a
  * clone's or a room tree's branches lie nowhere else, and a tree
  * outside the broker's trees may be the person's own, so such a
  * record never says an agent cut the folder, and pi's trust in it is

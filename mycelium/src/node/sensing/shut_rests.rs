@@ -4,11 +4,12 @@
 //! A node that started again knew nothing its maker had shut, so its
 //! first gathering took every sense of such a unit until the maker
 //! said shut once more, and a cell whose harness keeps a refused sense
-//! said read that as its unit open. So each unit a cell is refused is
-//! kept in a file ([`shut`]), written as a gathering ends where it
-//! moved, and a node that starts over it holds each as shut and as
-//! refused at the last gathering, due to be asked of now: its first
-//! gathering refuses as the one before it did
+//! said read that as its unit open. So each unit named as refused to
+//! a cell ([`Named`]) is kept in a file ([`shut`]), written as a
+//! gathering ends where it moved, and a node that starts over it
+//! holds each as shut and as named from its start, due to be asked of
+//! now: the cell that comes to it, at its first gathering or a later
+//! one, is refused as the node before it refused it
 //! ([`super::let_go::let_go`]), and its maker is asked at once.
 //!
 //! A unit rests under the machine that shut it, and only that
@@ -22,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use super::super::sensed::shut;
+use super::let_go::{self, Named};
 use super::{Kind, SHUT_BY_MAKER_MOST, Sensing, Shut};
 
 /// Where what the maker shut rests, and what last rested there.
@@ -37,9 +39,10 @@ pub(super) struct Rests {
 impl Sensing {
     /// Takes up what the node before this one kept as shut beside
     /// `receptors`, the receptors' folder: each unit held as shut by
-    /// the machine that said so, due to be asked of now, and as
-    /// refused at the last gathering. A file that isn't what a node
-    /// keeps there is said and nothing taken from it.
+    /// the machine that said so, due to be asked of now, and named as
+    /// refused from this moment, so the time a name is carried runs
+    /// from the start. A file that isn't what a node keeps there is
+    /// said and nothing taken from it.
     pub(super) fn shut_taken_up(&mut self, receptors: Option<&Path>) {
         let Some(file) = receptors.map(shut::file) else {
             return;
@@ -56,9 +59,10 @@ impl Sensing {
         *(self.shut_by_maker)
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner) = kept.collect();
-        let refused = rested
-            .iter()
-            .map(|(unit, held)| (unit.clone(), held.refused));
+        let refused = rested.iter().map(|(unit, held)| {
+            let (fence, last) = (held.refused, due);
+            (unit.clone(), Named { fence, last })
+        });
         *(self.refused_last)
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner) = refused.collect();
@@ -69,18 +73,24 @@ impl Sensing {
         };
     }
 
-    /// Keeps `refused` as what cells were refused at the last
-    /// gathering as the machine that made this one shut it, and puts
-    /// to rest what is kept of each where that moved
-    /// ([`Self::rest_shut`]).
+    /// Names `refused` as what cells were refused at the last
+    /// gathering as the machine that made this one shut it, beside
+    /// each unit named before whose cell may only be away
+    /// ([`let_go::named_on`]), and puts to rest what is kept of each
+    /// where that moved ([`Self::rest_shut`]).
     pub(super) fn refused_last_are(&self, refused: BTreeMap<String, Kind>) {
-        *(self.refused_last)
+        let kept = (self.shut_by_maker)
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = refused;
+            .unwrap_or_else(PoisonError::into_inner);
+        let mut named = (self.refused_last)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let_go::named_on(&mut named, refused, &kept);
+        drop((named, kept));
         self.rest_shut();
     }
 
-    /// Puts to rest each unit a cell was refused at the last gathering
+    /// Puts to rest each unit named as refused to a cell here
     /// with the machine that shut it and at which fences, where that
     /// isn't what last rested: a gathering that moved none writes
     /// nothing. A writing that fails is said once, and tried at the

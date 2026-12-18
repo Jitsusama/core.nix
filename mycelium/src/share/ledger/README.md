@@ -15,6 +15,12 @@ What `../ledger.rs` keeps in files of their own:
 - `held_back.rs`: the ledgers a process changed and has yet to
   write: how a change is held back, and how long a ledger may
   stand so.
+- `lacked.rs`: a file of the record named for another machine
+  that stands on this machine's disk other than the ledger holds
+  it: no change of this machine's, so a look enters nothing of
+  it, and bytes this machine lacks, so a copy held under the very
+  hash is taken and an ask for the file is answered with no body.
+  What stands so the exchange keeps before a copy is laid over it.
 - `lies.rs`: where a quest's files lie in the folder of this
   machine's ledgers, and how a ledger is set by and laid again
   under the id its hypha is renamed to.

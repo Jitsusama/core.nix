@@ -7,7 +7,7 @@
 use crate::discover::{dir, file};
 use crate::parked::{going, left_lately};
 use crate::survey::{DAY, config, offers, real, written_ago};
-use disk_guard::carried::{Held, Here, holds, marks};
+use disk_guard::carried::{Held, Here, holds, leaves_trees_from, marks};
 use disk_guard::config::Config;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,13 +15,13 @@ use std::path::{Path, PathBuf};
 /// A home holding quests and their workspaces, a folder of sessions'
 /// records that holds none, so no quest is worked by a session here, and
 /// its node's record of the machine's name, which says `home`.
-struct Home {
+pub(crate) struct Home {
     _root: tempfile::TempDir,
-    home: PathBuf,
+    pub(crate) home: PathBuf,
 }
 
 impl Home {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let home = real(root.path());
         for folder in ["quests", "workspaces", "sessions"] {
@@ -40,7 +40,18 @@ impl Home {
         (workspace, left)
     }
 
-    fn source(&self) -> Config {
+    /// The workspace of the quest `id`, concluded, with what one at
+    /// work left lately.
+    pub(crate) fn over(&self, id: &str) -> (PathBuf, [PathBuf; 2]) {
+        let readme = self.home.join("quests").join(id).join("README.md");
+        let says = format!("---\nid: {id}\nstatus: concluded\nupdated: 2020-01-01\n---\n# Over\n");
+        file(&readme, &says);
+        let workspace = dir(&self.home.join("workspaces").join(id));
+        let left = left_lately(&workspace);
+        (workspace, left)
+    }
+
+    pub(crate) fn source(&self) -> Config {
         let home = self.home.display();
         config(&format!(
             r#""workspaces": {{ "kind": "workspaces", "path": "{home}/workspaces",
@@ -173,7 +184,7 @@ fn a_quest_a_carry_marked_keeps_what_it_left_and_one_with_no_mark_gives_it_up() 
 /// Where its hostname names no machine every folder reads as its own,
 /// which a case can't hand a survey another hostname to avoid: both
 /// are then one folder, held as any is.
-fn folders() -> (String, String) {
+pub(crate) fn folders() -> (String, String) {
     let system = rustix::system::uname();
     let name = system.nodename().to_string_lossy().to_ascii_lowercase();
     let own = name.split('.').next().unwrap_or_default();
@@ -354,9 +365,16 @@ fn a_handover_that_cannot_be_read_holds_its_quest_and_one_with_no_mark_holds_non
     let names = ["closed", "machine", "unseen", "beside", "shut", "anothers"];
     let held =
         [&Here::default(), &told].map(|here| names.map(|name| holds(&home.join(name), here)));
+    let left = [&Here::default(), &told]
+        .map(|here| names.map(|name| leaves_trees_from(&home.join(name), here, (None, 0.0))));
     for (folder, _) in &folders {
         shut(folder, 0o755);
     }
+    assert_eq!(
+        left, held,
+        "what can't be read of a handover held a quest at work and not the \
+         workspace of one that's over, or the other way about"
+    );
     assert_eq!(
         held,
         [

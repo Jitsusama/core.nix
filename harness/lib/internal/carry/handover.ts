@@ -85,6 +85,14 @@ export interface HandedTree {
 	 * from a checkout there that has its branch checked out.
 	 */
 	readonly own?: true;
+	/**
+	 * Where it stood on the machine that carried it, within home or
+	 * whole, for a tree of its hypha's named at a place of its own:
+	 * that machine's settle judges it there. It is not judged with
+	 * the rest, so one that is no place never turns the done file
+	 * away: read it through stood-at.ts's `stoodOf`.
+	 */
+	readonly pathLeft?: unknown;
 }
 
 /** A done file: a session's work, carried. */

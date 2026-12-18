@@ -107,7 +107,13 @@
  * session of its own once (extensions/quest-workflow/sessions/lanes-swept.ts).
  * Then it lists each tree of a hypha that is sealed or seven days without
  * a live cell, and asks that hypha's own release of those listed a day
- * before (pi-sweep-hypha-trees.ts).
+ * before (pi-sweep-hypha-trees.ts), and each tree a carry brought, giving
+ * back those listed a day before whose sessions have ended and that
+ * hold nothing their remote lacks (pi-sweep-carried-trees.ts).
+ *
+ * Long because it is the one program the unit runs: every pass of the
+ * machine's sweep is wired here in the order it runs, and this opening
+ * says what each does and how it is asked for alone.
  *
  * Node runs it as it stands, stripping the types:
  *
@@ -131,7 +137,8 @@
  * folder of that name, set aside by a pass, back to where it stood,
  * for the living session its PI_SESSION_ID names. `--hypha-trees` and
  * `--hypha-trees=list` ask of the pass over hyphae's trees what the
- * first two ask of that one.
+ * first two ask of that one, and `--carried-trees` and
+ * `--carried-trees=list` of the pass over the trees a carry brought.
  */
 
 import { readFileSync } from "node:fs";
@@ -202,6 +209,10 @@ import {
 	within,
 } from "../lib/core/work/watched-provider.ts";
 import { unattendedExec } from "../lib/internal/sandbox/unattended-exec.ts";
+import {
+	carriedTreesAsked,
+	carriedTreesRun,
+} from "./pi-sweep-carried-trees.ts";
 import { hyphaTreesAsked, hyphaTreesRun } from "./pi-sweep-hypha-trees.ts";
 import { questStatusesNow, tempsAsked, tempsRun } from "./pi-sweep-temps.ts";
 
@@ -772,6 +783,16 @@ if (import.meta.main) {
 		});
 	const trees = hyphaTreesAsked(process.argv.slice(2));
 	if (trees !== undefined) process.exit(await hyphaTrees(trees.listOnly));
+	/** The pass over the trees a carry brought whose sessions have ended. */
+	const carried = (listOnly = false) =>
+		carriedTreesRun({
+			env: process.env,
+			listOnly,
+			tell,
+			between: () => pauseBetweenIdleTakes(ioPressureNow),
+		});
+	const brought = carriedTreesAsked(process.argv.slice(2));
+	if (brought !== undefined) process.exit(await carried(brought.listOnly));
 	// Exits outright, so a handle a provider module left open can't keep
 	// the run going until its unit's clock stops it.
 	const began = Date.now();
@@ -784,6 +805,7 @@ if (import.meta.main) {
 		await tempsRun(false, tell);
 		await lanesTold(asking(), tell);
 		await hyphaTrees();
+		await carried();
 	}
 	process.exit(exitCodeOf(swept));
 }

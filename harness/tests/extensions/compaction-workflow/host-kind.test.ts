@@ -256,7 +256,12 @@ describe("a compaction that has landed", () => {
 	});
 
 	it.each([
-		["pi's own summariser wrote", { summariser: "pi" }],
+		// The `pi` provider says the kind of a summary it wrote itself: said
+		// here too, a session would be moved twice over.
+		[
+			"pi's own summariser wrote",
+			{ summariser: "pi", provider: { kind: "build" } },
+		],
 		[
 			"another provider wrote",
 			{ summariser: "excerpts", provider: { kind: "build" } },

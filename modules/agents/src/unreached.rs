@@ -143,7 +143,7 @@ pub fn line(asked: &Value, answered: &Value) -> Option<String> {
 #[must_use]
 pub fn said(asked: &Value, answered: Value) -> Value {
     if let Some(line) = line(asked, &answered) {
-        eprintln!("{line}");
+        crate::rehearsal::say(&line);
     }
     answered
 }
@@ -184,7 +184,7 @@ pub fn kept(
     let held = for_reach.and_then(|why| Some((why.to_owned(), wants.answer_told(asked, now)?)));
     let met = |answered: &Value| {
         if let (Some(on), Ok(to)) = (&afar, asked_by("answer", &asked["address"])) {
-            eprintln!("{}", relayed::met(&to, on, answered));
+            crate::rehearsal::say(&relayed::met(&to, on, answered));
         }
     };
     let Some((why, (address, mut answer))) = held else {
@@ -199,14 +199,14 @@ pub fn kept(
             let talk = crate::receipts::id_of(&asked["talk"]).ok().flatten();
             let talk = talk.map(str::to_owned);
             let taken = Heard::WantTaken(address, want.to_owned(), talk, answer.clone());
-            let _ = told.send(taken);
+            let _ = told.send(taken.as_weighed());
         }
         return said(asked, answered);
     };
     answer["unreached"] = json!(why);
     let at = i64::try_from(now).unwrap_or(0);
     let answer = by_page::kept_as(answer, surface);
-    let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
+    let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at).as_weighed());
     let kept = json!({"kept": address});
     met(&kept);
     kept

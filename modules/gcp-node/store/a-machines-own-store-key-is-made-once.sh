@@ -7,7 +7,9 @@
 # daemon again once that line is in place and says the public line to
 # the machine's maker; a later run makes nothing and starts nothing
 # again. Without the mark, with a mark that is a link, another's or in
-# a folder others write, it makes no key, and none while the metadata
+# a folder others write, it makes no key, nor keeps one whose mark
+# went or turned into a link while it was made or whose run was
+# stopped as it was, and none while the metadata
 # server gives no name or the dropped keys aren't there to read; its
 # number is the lowest the list hasn't dropped. A key that isn't
 # root's own file, is named for another machine, as a copied disk's
@@ -49,15 +51,21 @@ cat >bin/sync <<EOF
 printf 'sync %s\n' "\$*" >>"${here}/calls"
 EOF
 # nix key generate-secret and convert-secret-to-public, each call
-# written down; a generate fails when ./generate-fails is there, and a
-# convert gives a half too short when ./half-short is.
+# written down; a generate fails when ./generate-fails is there,
+# takes the mark away as it makes the key when ./mark-goes is and
+# leaves a link in its place when ./mark-turns is, stops the maker
+# that called it when ./run-stops is, and a convert gives a half too
+# short when ./half-short is.
 cat >bin/nix <<EOF
 #!${BASH}
 printf 'nix %s\n' "\$*" >>"${here}/calls"
 case " \$* " in
   *" key generate-secret --key-name "*)
     [[ ! -e "${here}/generate-fails" ]] || exit 1
-    printf '%s:secret' "\${!#}" ;;
+    [[ ! -e "${here}/mark-goes" && ! -e "${here}/mark-turns" ]] || rm -f "${here}/marks/mark"
+    [[ ! -e "${here}/mark-turns" ]] || ln -s "${here}/name" "${here}/marks/mark"
+    printf '%s:secret' "\${!#}"
+    [[ ! -e "${here}/run-stops" ]] || kill -TERM "\${PPID}" ;;
   *" key convert-secret-to-public "*)
     IFS=: read -r name _ || true
     half=0123456789abcdefghijklmnopqrstuvwxyzABCDEFG
@@ -113,7 +121,7 @@ make() {
 }
 fresh() {
   rm -rf key calls owner folder-owner marks name generate-fails restart-fails tell-fails tell-refused \
-    half-short elsewhere list
+    half-short elsewhere list mark-goes mark-turns run-stops
   : >calls
   mkdir marks
   chmod 0755 marks
@@ -266,6 +274,42 @@ for open in 0775 0757 1777; do
     fail "said another reason for a mark in a folder of mode ${open}" "$(<out)"
   keyless "by a mark in a folder of mode ${open}"
 done
+
+# A mark that goes in the seconds the key is made leaves no key, kept
+# or half written, and is no failure; one that is a link by then is
+# refused and leaves none either.
+unkept() { # unkept WHAT: a key was made and none is kept, signed with or said
+  called 'generate-secret'
+  [[ ${count} == 1 ]] || fail "made no key to weigh ${1}" "$(<calls)"
+  left=$(find key -name 'secret*')
+  [[ -z "${left}" ]] || fail "kept a key ${1}" "${left}"
+  [[ ! -e key/signs.conf && ! -e key/public ]] || fail "signs ${1}"
+  called '^systemctl '
+  [[ ${count} == 0 ]] || fail "started the daemon again ${1}" "$(<calls)"
+  called '^curl '
+  [[ ${count} == 0 ]] || fail "told its maker of a key ${1}" "$(<calls)"
+}
+fresh
+: >mark-goes
+make
+[[ ${rc} == 0 ]] || fail "ended ${rc} for a mark that went while its key was made, not 0" "$(<out)"
+grep -q "went while this machine's store key was made" out ||
+  fail "didn't say its mark went while its key was made" "$(<out)"
+unkept "whose mark went while it was made"
+fresh
+: >mark-turns
+make
+[[ ${rc} == 78 ]] || fail "ended ${rc} for a mark that was a link once its key was made, not 78" "$(<out)"
+unkept "whose mark was a link once it was made"
+# A run stopped as the key is made, as its unit's bound stops one,
+# leaves none either.
+fresh
+: >run-stops
+# This shell's own word that the maker was stopped is no part of what
+# the test says.
+make 2>/dev/null
+[[ ${rc} == 143 ]] || fail "ended ${rc} when stopped as its key was made, not as one stopped" "$(<out)"
+unkept "when it was stopped as the key was made"
 
 # What it waits out: no name from the metadata server, or one no
 # instance has; no key made; the dropped keys not there to read.

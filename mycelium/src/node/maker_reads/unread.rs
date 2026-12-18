@@ -22,8 +22,17 @@
 //! beneath it, whatever else beneath it the reader refuses: a
 //! repository's changes are one sign-in's to read or to refuse, and a
 //! sense wider than that is no reader's to read.
+//!
+//! A unit read here is asked of the maker all the same where a lane
+//! alone said its last move and a cell parked here senses it
+//! ([`Tray::lanes_alone_for`]). A lane's move wakes no parked cell until
+//! the node's own word or the maker's says the same, and on a worker
+//! machine whose lanes read the source no word of the node's own comes:
+//! asked of none of it, the maker said nothing either, so a cell parked
+//! by its pi host's clock slept through the close of the change it
+//! sensed. Once the maker's word comes, the unit is read here again.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::sensed::Tray;
 use super::ToMaker;
@@ -51,11 +60,12 @@ fn reads(read: &[Unit], unit: &str) -> bool {
 /// only the units no receptor here reads: every unit of a source
 /// none of `standing` reads, and of one that some does, each that
 /// `tray` holds no line said here of, or beneath, since
-/// [`read_since`].
+/// [`read_since`], and each that holds a unit whose last move a lane
+/// alone said and that a cell of one of `parked` senses.
 pub(super) fn left_to_maker(
     asked: &mut BTreeMap<String, ToMaker>,
     standing: &[Record],
-    tray: &Tray,
+    (tray, parked): (&Tray, &BTreeSet<String>),
 ) {
     for record in standing {
         let source = record.source.name();
@@ -63,8 +73,10 @@ pub(super) fn left_to_maker(
             continue;
         };
         let read = tray.said_here(source, since);
-        to.units.retain(|unit| !reads(&read, unit));
-        to.fences.retain(|unit, _| !reads(&read, unit));
+        let waiting = tray.lanes_alone_for(source, parked);
+        let left = |unit: &str| !reads(&read, unit) || reads(&waiting, unit);
+        to.units.retain(|unit| left(unit));
+        to.fences.retain(|unit, _| left(unit));
     }
     asked.retain(|_, to| !to.units.is_empty());
 }

@@ -37,6 +37,13 @@
  * that stands in a sparse checkout, which git writes into the
  * checkout's own settings; and one something already stands at.
  *
+ * A tree that stood cut ahead of its carry (trees-ahead-mark.ts) is
+ * cut by nobody here, so one of that shape is taken up beside the
+ * others as well: what that reads of the checkout is which tree
+ * holds its branch and where that branch stands, and no other tree
+ * of the arrival names its branch. One not taken up after all, as
+ * where it was taken away meanwhile, is readied alone like any.
+ *
  * A tree refused once it is cut is taken out again while the others
  * are given their files. That is held apart from nothing: taking an
  * entry out unlinks its files whole, and a git listing heads passes
@@ -121,18 +128,26 @@ interface Gated {
 	readonly gate: AloneOrBeside;
 	/** How many trees share git's hands, for one cut beside others. */
 	readonly sharing?: number;
+	/** Whether it stood cut ahead of its carry, so it is taken up beside the others. */
+	readonly ahead?: boolean;
 }
 
 /**
  * What making each of an arrival's trees is handed, `cut` being those
  * of them cut beside one another ({@link cutTogether}): one gate for
- * them all, and for one of `cut` how many they are.
+ * them all, and for one of `cut` how many they are. `beside` is
+ * every tree made beside the others, which holds those that stood
+ * cut ahead too (trees-ahead-mark.ts): each of them is told it did.
  */
 export function madeBeside(
 	cut: ReadonlySet<HandedTree>,
+	beside: ReadonlySet<HandedTree> = cut,
 ): (tree: HandedTree) => Gated {
 	const gate = aloneOrBeside();
-	return (tree) => (cut.has(tree) ? { gate, sharing: cut.size } : { gate });
+	return (tree) =>
+		cut.has(tree)
+			? { gate, sharing: cut.size }
+			: { gate, ahead: beside.has(tree) };
 }
 
 /** Where an arrival's trees are made, as far as which are cut is read from it. */

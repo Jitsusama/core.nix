@@ -3,23 +3,19 @@
 //! keep it.
 
 use super::Held;
-use crate::store::{LetGo, Presence};
+use crate::store::{LetGo, Presence, Written};
 
 impl Held {
     /// Keeps `presence`, that of `session` which `machine` ran, among
-    /// those let go, living no more and let go now, in place of any
+    /// those let go, as what it says and let go now, in place of any
     /// kept of that session and machine.
-    pub(super) fn let_go(&mut self, session: &str, machine: &str, presence: Presence) {
-        self.gone.retain(|one| {
-            one.presence.session != session || one.presence.elsewhere.as_deref() != Some(machine)
-        });
+    pub(super) fn let_go(&mut self, session: &str, machine: &str, presence: &Presence) {
+        (self.gone).retain(|one| one.session != session || one.machine != machine);
         self.gone.push(LetGo {
-            presence: Presence {
-                lives: false,
-                unreachable_since: None,
-                ..presence
-            },
+            session: presence.session.clone(),
+            machine: machine.to_owned(),
             at: jiff::Timestamp::now().as_millisecond(),
+            written: Written::of(&presence.body),
         });
     }
 }

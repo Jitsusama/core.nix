@@ -77,8 +77,13 @@ pub enum Action {
     /// An item of a desktop trash and its info file.
     Trash { trash: PathBuf },
     /// A quest workspace, whose repositories prune its worktrees after,
-    /// kept if its quest's `ledgers` name anything by then.
-    Workspace { root: PathBuf, ledgers: Ledgers },
+    /// kept if its quest's `ledgers` name anything by then, or a carry
+    /// left trees that stand, by its done file in a folder `here` names.
+    Workspace {
+        root: PathBuf,
+        ledgers: Ledgers,
+        here: Here,
+    },
     /// A log, trimmed in place to its last part.
     Trim { root: PathBuf },
     /// A source's command, run where it frees space.
@@ -144,21 +149,6 @@ impl Action {
             Action::LiveEntry { written, .. } => Some(*written),
             Action::Scratch { written, .. } => *written,
             _ => None,
-        }
-    }
-
-    /// Whether `path`, which it offered, is shared through mycelium now,
-    /// as its quest's ledgers say just before it goes: a folder they name,
-    /// a workspace they name anything of, or either once a ledger can't be
-    /// read. Nothing else asks them.
-    #[must_use]
-    pub fn shared_now(&self, path: &Path) -> bool {
-        match self {
-            Action::Scratch { ledgers, .. } => path
-                .file_name()
-                .is_none_or(|name| ledgers.read().holds(name)),
-            Action::Workspace { ledgers, .. } => ledgers.read().any(),
-            _ => false,
         }
     }
 }

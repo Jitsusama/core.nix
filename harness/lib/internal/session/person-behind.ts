@@ -16,7 +16,9 @@
  *   (driven.ts, lib/mesh/own-window.ts): typed in its window or said
  *   to it from their launcher. Every turn the harness starts opens
  *   with its header, a spawn's and a sprout's first words too, so
- *   none of those is a line of theirs. What pi's command line handed
+ *   none of those is a line of theirs. Nor is the opening a cell's
+ *   sprout left bare as a log's first line, before those words took
+ *   the header ({@link ownLines}). What pi's command line handed
  *   it is whoever started pi's: a start writes what it was handed to
  *   the log ({@link START_HANDED}), so a pi started again by that log
  *   alone leaves the same words out. A roll says whether the person
@@ -103,6 +105,7 @@ import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
 import { openedTheirs, openedWith } from "./first-prompt-slot.ts";
 import { noPersonHere } from "./no-person.ts";
+import { cellSproutOpens } from "./own-lines.ts";
 import { rolledFrom } from "./rollover.ts";
 import { personLastWroteAt } from "./said-line.ts";
 
@@ -434,6 +437,16 @@ export interface OwnLine {
  * (said-line.ts): it stands under no header, and any process of the
  * account can lay a pause and a resume in a session's inbox, so a
  * session they never typed in would read as theirs by it.
+ *
+ * Nor is the opening a cell's sprout left bare as the log's first
+ * line under no header (own-lines.ts), whatever start the log keeps:
+ * it is the node's prose of a cell's ask, which nobody typed. On 18
+ * December a cell sprouted three days before, carried since into a pi
+ * host where no node is asked, was twice refused its own end as a
+ * session the person wrote in, by that line alone. Only the first
+ * such line is the sprout's: the same words after it are somebody's.
+ * One that says the person sprouted the session is read as before,
+ * and one its node vouched is theirs, as any start's is.
  */
 export function ownLines(
 	branch: readonly unknown[],
@@ -447,18 +460,23 @@ export function ownLines(
 		...kept.filter((start) => !(unsure && start.open)),
 	];
 	const vouched = new Set(vouchedIn(branch).map((start) => start.sha));
-	const handed = (text: string): boolean =>
-		starts.some((start) =>
-			takeStartWords({ ...start, later: [...start.later] }, text),
-		) && !vouched.has(lineSha(text));
-	let unread = doubted && kept.length === 0;
+	const handed = (text: string, opens: boolean): boolean =>
+		((opens && cellSproutOpens(text)) ||
+			starts.some((start) =>
+				takeStartWords({ ...start, later: [...start.later] }, text),
+			)) &&
+		!vouched.has(lineSha(text));
+	const unread = doubted && kept.length === 0;
+	let opens = true;
 	return branch.flatMap((entry) => {
 		const text = userTextOf(entry);
 		if (text === undefined || !isPersonsOwnText(text)) return [];
 		if (text === RESUMED_TEXT) return [];
-		const first = unread;
-		unread = false;
-		return first || (!unsure && isPageLine(text)) || handed(text)
+		const first = opens;
+		opens = false;
+		return (first && unread) ||
+			(!unsure && isPageLine(text)) ||
+			handed(text, first)
 			? []
 			: [{ entry, text }];
 	});
@@ -516,7 +534,9 @@ export function personLastSpoke(
  * it opens, and none `args`, pi's command line, handed this start,
  * nor, in a pi host, the first words its open handed `session`, until
  * its node vouches those. A line typed later in a start's very words
- * is left out too, as it is when the log is read.
+ * is left out too, as it is when the log is read. A cell's sprout's
+ * opening is left out there by its place as well, which a line read
+ * now has none of: here it is a start's only by what handed it.
  */
 export function personSpeaksNow(
 	text: string,

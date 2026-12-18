@@ -5,9 +5,10 @@
  *
  * A session is started on the model its kind of work runs on
  * (work.ts), and work turns: one started to lead a piece of work
- * ends up building it. As the harness's own summariser writes such a
- * session's summary it names the kind the work since the last summary
- * has mostly been (lib/compaction/summary.ts), and where that kind
+ * ends up building it. As such a session's summary is written, by
+ * the harness's own summariser or by pi's for a model that one can't
+ * ask, it names the kind the work since the last summary has mostly
+ * been (lib/compaction/summary.ts, pi-kind.ts), and where that kind
  * folds to building the session is moved onto what the build role
  * runs on, once the summary is applied and before its next request
  * (extensions/model-roles-workflow/drift.ts). A compaction is the one

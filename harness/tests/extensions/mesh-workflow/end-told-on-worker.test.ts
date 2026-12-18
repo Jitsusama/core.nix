@@ -3,16 +3,21 @@
  * machine whose node says who asked the session's start: the one
  * judge of whose its work is (lib/mesh/whose-work.ts) as the tool
  * wires it, and a session told the say is the person's that then
- * writes an `asker` line into its own record.
+ * writes an `asker` line into its own record, or puts its hypha down.
  *
  * On 18 December 2026 a session so told wrote that line 52 seconds
- * on, and its next call closed it with no row laid.
+ * on, and its next call closed it with no row laid. The same day two
+ * told so each put their hypha down seconds on and laid no row, and
+ * the one that called again was closed as a session on no hypha.
  */
 
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { switchQuest } from "../../../lib/internal/quest/sessions/session-registry.ts";
+import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { flowFolder } from "../../../lib/mesh/own-flow.ts";
+import { createPresences } from "../../../lib/mesh/presence.ts";
 import { toldTheirs } from "../../../lib/mesh/remains.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import {
@@ -171,6 +176,166 @@ describe("a session told the person has their say first, on a worker machine", (
 		expect(again).toContain("frees nothing alone");
 		await fire("agent_end");
 		expect(quits, "nothing ends").toEqual([]);
+	});
+});
+
+/** Where the session's own record is kept, which says the hypha it extends. */
+const ownRecord = () => join(fixture.paths.sessions, `${session}.json`);
+
+/** The session's record moved off its hypha, as the hypha tool's retract moves it. */
+function putDown(): void {
+	const kept = JSON.parse(readFileSync(ownRecord(), "utf8"));
+	writeFileSync(
+		ownRecord(),
+		JSON.stringify(switchQuest(kept, undefined, new Date())),
+	);
+}
+
+/** The session's record on its hypha again, as an extend leaves it. */
+function takenUp(): void {
+	const kept = JSON.parse(readFileSync(ownRecord(), "utf8"));
+	writeFileSync(
+		ownRecord(),
+		JSON.stringify(switchQuest(kept, QUEST, new Date())),
+	);
+}
+
+/** The address the session signs with once it extends no hypha. */
+const OFF = { peer: sessionAddress(session) };
+
+const HELD_DOWN =
+	/^Nothing ended: the record of 7M6JKG, the hypha this session put down, says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row\. /u;
+
+describe("a session told the person has their say first that then puts its hypha down", () => {
+	it("is held by its next call as if it still extended the hypha", async () => {
+		onQuest();
+		record("asker: person\n");
+		const { end, fire, quits } = await ending(NOBODYS);
+		const words = {
+			learnt: ["The tide tables are read."],
+			undone: ["A page."],
+		};
+		expect(await end(words)).toMatch(TOLD);
+
+		putDown();
+		const again = await end({ ...OFF, ...words });
+
+		expect(again).toMatch(HELD_DOWN);
+		expect(again).toContain("Putting a hypha down frees no end");
+		expect(again, "the road that is its own to take").toContain(
+			"Extend it again with the hypha tool (action `extend`, id 7M6JKG), then call mesh_end again with `undelivered`",
+		);
+		expect(again).not.toContain("It is on no hypha");
+		await fire("agent_end");
+		expect(quits, "nothing ends").toEqual([]);
+	});
+
+	it("is held through a reload", async () => {
+		onQuest();
+		record("asker: person\n");
+		const { end, reload } = await ending(NOBODYS);
+		expect(await end()).toMatch(TOLD);
+		putDown();
+
+		await reload();
+
+		expect(await end(OFF)).toMatch(HELD_DOWN);
+	});
+
+	it("lays the row once it has taken the hypha up again and says what is undelivered", async () => {
+		onQuest();
+		record("asker: person\n");
+		const { end } = await ending(NOBODYS);
+		expect(await end()).toMatch(TOLD);
+		putDown();
+		expect(await end(OFF)).toMatch(HELD_DOWN);
+
+		takenUp();
+		const said = await end({ undelivered: "The ferry page is not live." });
+
+		expect(said).toMatch(/^Nothing ended: the person has their say first\. /u);
+	});
+
+	it("is held with what it would say undelivered, since no row is laid off the hypha", async () => {
+		onQuest();
+		record("asker: person\n");
+		const { end, fire, quits } = await ending(NOBODYS);
+		expect(await end()).toMatch(TOLD);
+		putDown();
+
+		const said = await end({
+			...OFF,
+			undelivered: "The ferry page is not live.",
+		});
+
+		expect(said).toMatch(HELD_DOWN);
+		await fire("agent_end");
+		expect(quits, "nothing ends").toEqual([]);
+	});
+
+	it("says it carries on as before", async () => {
+		onQuest();
+		record("asker: person\n");
+		const { end } = await ending(NOBODYS);
+		expect(await end()).toMatch(TOLD);
+		putDown();
+
+		expect(await end({ ...OFF, carryOn: true })).toMatch(
+			/^Nothing ended: this session carries on/u,
+		);
+		expect(await end(OFF), "and is held still").toMatch(HELD_DOWN);
+	});
+
+	it("ends as a session on no hypha once another session extends the hypha", async () => {
+		onQuest();
+		record("asker: person\n");
+		const { end } = await ending(NOBODYS);
+		expect(await end()).toMatch(TOLD);
+		putDown();
+		createPresences(join(fixture.paths.mesh, "presence")).publish({
+			session: "tern-session",
+			addresses: ["TERN22"],
+			groups: [],
+			quest: QUEST,
+			worksOn: "",
+			owns: [],
+			busy: false,
+			at: new Date().toISOString(),
+		});
+
+		const said = await end(OFF);
+
+		expect(said).toMatch(/^This session closes once this turn ends/u);
+		expect(said).toContain("It is on no hypha, so it left no remains.");
+		expect(toldTheirs(flowFolder(), session, QUEST)).toBeUndefined();
+	});
+
+	it("ends as a session on no hypha once the hypha is concluded", async () => {
+		onQuest();
+		record("asker: person\n");
+		const { end } = await ending(NOBODYS);
+		expect(await end()).toMatch(TOLD);
+		putDown();
+		const kept = join(fixture.paths.quests, QUEST, "README.md");
+		writeFileSync(
+			kept,
+			readFileSync(kept, "utf8").replace("status: active", "status: concluded"),
+		);
+
+		expect(await end(OFF)).toContain(
+			"It is on no hypha, so it left no remains.",
+		);
+	});
+
+	it("puts down freely a hypha it was never told the person's say on", async () => {
+		onQuest();
+		record("asker: HARBOR\n");
+		const { end } = await ending(HARBORS);
+		putDown();
+
+		expect(await end(OFF)).toContain(
+			"It is on no hypha, so it left no remains.",
+		);
 	});
 });
 
