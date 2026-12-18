@@ -223,18 +223,20 @@ function turnOf(remembered, id, turned) {
 }
 
 // The journal's count of dones turned back, none yet.
-const NO_TURNS = { all: 0, owed: 0, again: 0 };
+const NO_TURNS = { all: 0, owed: 0, again: 0, both: 0 };
 
-// The counts with one more, the `turn` it is, a bell `owed` it or not.
-function turnCounted(turns, turn, owed) {
+// The counts with one more, the `turn` it is, a bell `owed` it or not,
+// and whether that bell stands for a changed ask as well (`both`).
+function turnCounted(turns, turn, owed, both) {
     return { all: turns.all + 1, owed: turns.owed + (owed ? 1 : 0),
-        again: turns.again + (turn === "again" ? 1 : 0) };
+        again: turns.again + (turn === "again" ? 1 : 0), both: turns.both + (both ? 1 : 0) };
 }
 
-// The journal's line of the three, which is counted from it.
+// The journal's line of the four, which is counted from it.
 function turnsLine(turns) {
     return `dones turned back by their sessions: ${turns.all}; owed a bell: ${turns.owed};`
-        + ` turned back again: ${turns.again}`;
+        + ` turned back again: ${turns.again}; a turning and a changed ask rung as one:`
+        + ` ${turns.both}`;
 }
 
 // What an item said, whole, without whether he can do it now, which the
@@ -420,7 +422,11 @@ function tended(memory, heard, now) {
         lines.push(backLine(row.name, row.item, { which, first, still, turn }));
         if (turn !== null) {
             turned = mark.at === null ? turned : turnKept(turned, row.id, mark.at);
-            turns = turnCounted(turns, turn, which === "e" && owed);
+            // One bell stands for both where the ask, changed and its
+            // time come, wasn't remembered so already.
+            const rang = which === "e" && owed;
+            turns = turnCounted(turns, turn, rang,
+                rang && plain === "d" && !(still && before.letter === "d"));
             lines.push(turnsLine(turns));
         }
     }
