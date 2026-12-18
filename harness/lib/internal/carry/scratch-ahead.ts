@@ -183,15 +183,37 @@ export function signatureOf(stat: BigIntStats): string {
 	return `${stat.size}.${stat.mtimeNs}.${stat.ctimeNs}.${stat.ino}`;
 }
 
-/** A file as a walk found it: its bytes, and what tells it written again. */
+/** What a folder bears where a file bears what tells it written again. */
+export const A_FOLDER = "folder";
+
+/**
+ * A file or a folder as a walk found it: a file's bytes, what tells
+ * it written again, and when it was last written, in seconds, as
+ * its part says it.
+ */
 export interface Standing {
 	readonly size: number;
 	readonly signature: string;
+	readonly modified: number;
 }
 
-/** A file as a pass sent it, and the pass that did. */
+/**
+ * A file or a folder as a pass sent it, and the pass that did; its
+ * time is the latest any pass since the last whole one sent it with.
+ */
 export interface SentFile extends Standing {
 	readonly pass: number;
+}
+
+/**
+ * Whether what a pass sent as `was` stands in the way of `found` at
+ * the landing, which lays over no folder, nothing that is no plain
+ * file, and no file written later than the one that comes: one of
+ * them is a folder and the other none, or its time went back.
+ */
+function inItsWay(was: SentFile, found: Standing): boolean {
+	const folder = (one: Standing) => one.signature === A_FOLDER;
+	return folder(was) !== folder(found) || found.modified < was.modified;
 }
 
 /** What the machine a session runs on keeps of the passes it sent. */
@@ -224,11 +246,12 @@ export interface Changed {
 }
 
 /**
- * What a pass sends of `now`, the files that go as a walk found
- * them, after the passes `sent` remembers: each file no pass sent,
- * each written again since, and each a pass sent that isn't known
- * to have landed; and as gone, each path a pass sent or named that
- * the walk no longer found, but for those a landed pass already
+ * What a pass sends of `now`, the files and folders that go as a
+ * walk found them, after the passes `sent` remembers: each no pass
+ * sent, each written again since, and each a pass sent that isn't
+ * known to have landed; and as gone, each path a pass sent that
+ * the walk no longer found, each that goes where what was sent
+ * would stand in its way, and each a pass not known to have landed
  * named. The scratch whole, following nothing, where no pass is
  * remembered, none has landed since the last that went whole, or
  * more paths are gone than a pass names.
@@ -241,6 +264,7 @@ export function changedSince(
 	const stands = sent?.landed ?? 0;
 	if (sent === undefined || stands < Math.max(sent.base, 1)) return whole;
 	const goes = new Set<string>();
+	const gone = new Set<string>();
 	for (const [path, found] of now) {
 		const was = sent.files.get(path);
 		if (
@@ -249,16 +273,13 @@ export function changedSince(
 			was.signature !== found.signature
 		) {
 			goes.add(path);
+			if (was !== undefined && inItsWay(was, found)) gone.add(path);
 		}
 	}
-	const gone = [
-		...[...sent.files.keys()].filter((path) => !now.has(path)),
-		...[...sent.gone]
-			.filter(([path, pass]) => pass > stands && !now.has(path))
-			.map(([path]) => path),
-	].sort();
-	if (gone.length > GONE_MOST) return whole;
-	return { after: stands, goes, gone };
+	for (const path of sent.files.keys()) if (!now.has(path)) gone.add(path);
+	for (const [path, pass] of sent.gone) if (pass > stands) gone.add(path);
+	if (gone.size > GONE_MOST) return whole;
+	return { after: stands, goes, gone: [...gone].sort() };
 }
 
 /** The number of the pass that follows those `sent` remembers. */
@@ -298,7 +319,8 @@ export function sentAfter(
 		if (!changed.goes.has(path)) {
 			if (was !== undefined) files.set(path, was);
 		} else if (!unsent.has(path)) {
-			files.set(path, { ...found, pass });
+			const modified = Math.max(found.modified, was?.modified ?? 0);
+			files.set(path, { ...found, modified, pass });
 		} else if (was !== undefined) {
 			// The landing may hold it as an earlier pass sent it.
 			files.set(path, { ...was, signature: "" });
@@ -316,6 +338,7 @@ export function sentWritten(sent: Sent): string {
 		one.size,
 		one.signature,
 		one.pass,
+		one.modified,
 	]);
 	const { to, pass, base, landed } = sent;
 	const gone = [...sent.gone];
@@ -349,12 +372,13 @@ export function sentRead(
 	const files = new Map<string, SentFile>();
 	for (const one of read.files) {
 		if (!Array.isArray(one)) return undefined;
-		const [path, size, signature, pass] = one;
+		const [path, size, signature, pass, modified] = one;
 		if (typeof path !== "string" || typeof signature !== "string") {
 			return undefined;
 		}
 		if (!isCount(size, 0) || !isCount(pass, 1)) return undefined;
-		files.set(path, { size, signature, pass });
+		if (!isCount(modified, 0)) return undefined;
+		files.set(path, { size, signature, pass, modified });
 	}
 	const gone = new Map<string, number>();
 	for (const one of read.gone) {

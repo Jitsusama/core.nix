@@ -90,6 +90,13 @@ export interface PartsLaying {
 	readonly from: string;
 	/** The quest's scratch folder here. */
 	readonly scratch: string;
+	/**
+	 * The folder they are laid into, where that is not the scratch
+	 * itself: a pass ahead's own (scratch-ahead-laid.ts), whose files
+	 * whoever lays it flushes to the disk once, after them all, since
+	 * a pass cut short is sent again.
+	 */
+	readonly into?: string;
 	/** This machine's clock, in milliseconds. */
 	readonly now: number;
 	/** A part's entries; {@link PART_BOUNDS}' unless a test names its own. */
@@ -198,11 +205,13 @@ export function partsBeside(
  */
 export function layParts(laying: PartsLaying): ScratchLaid {
 	const stood = stoodIn(laying.record, laying.parts);
+	const flushed: { durable?: true } =
+		laying.into === undefined ? { durable: true } : {};
 	const into = layingInto(
 		{
-			scratch: laying.scratch,
+			scratch: laying.into ?? laying.scratch,
 			now: laying.now,
-			durable: true,
+			...flushed,
 			bounds: {
 				...BOUNDS,
 				archiveBytes: Number.POSITIVE_INFINITY,
