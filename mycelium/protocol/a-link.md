@@ -7515,7 +7515,23 @@ Three seams shape a link:
   The log says which word let a run, and of one let on the second
   names no quest. A sibling given a quest this machine doesn't
   share, which the second word doesn't let, is handed on as given,
-  as before there was a second. One that misses any of these is
+  as before there was a second. A run that says its act, names no
+  command and runs at no commit is an act (frame 15), and is weighed
+  by neither word: it is held to all of this but the quest and taken
+  under none, whatever it names. A quest ties the words a run brings
+  to a place the two machines share, and an act brings of its
+  asker's only the one word its row says it takes, judged by this
+  machine as for any asker, since this machine's node runs what
+  this machine declares for the name and refuses a name this
+  machine declares nothing for. It is
+  handed on as one let as given is, naming no quest and marked
+  `proven`, and the log says `run: let <machine>, a machine beside
+  this one, ask under no hypha an act that <here>'s node holds to
+  what <here> declares: "<the act's name>"`. An act fed its asker's
+  input is refused before any of that, as every fed run a machine
+  beside asks is (frame 15), so no machine beside asks an act that
+  reads its asker's input.
+  One that misses any of these is
   refused saying which, a record that can't be read said only as
   that with the fault in the log, and none is run narrower; a
   sibling given no part in the quest is told that alone, and why
@@ -7552,7 +7568,22 @@ Three seams shape a link:
   run to more. One that names a folder or no quest, is said
   asked by the person, needs other of a machine than that it is
   this one, prefers anything of one, or declares a fence runs
-  nothing, and none is mended to fit. The `cores` it says are told
+  nothing, and none is mended to fit. An act marked `proven` is
+  held to the same but for the quest, since it names none. Where no
+  person works it is taken by that mark as a run is: it runs the
+  words this machine declares for the name and, of its asker's,
+  only the one word its row says it takes, judged by this machine
+  as for any asker, and enters no scratch. A name this machine declares
+  nothing for is refused in the words any asker of that name reads.
+  It is counted among the asking machine's four and the eight until
+  it ends, and is stopped by the two bounds below; the log says
+  once as it begins `the act <name> runs for <machine>, a machine
+  beside this one, counted among its runs and held to their
+  bounds`. One marked `made_alike`, which an end says of no act,
+  runs nothing where no person works. Where a person works, an act
+  a link's end hands on runs as any act does, marked or not, and is
+  counted among no machine's runs.
+  The `cores` it says are told
   its launcher where this machine declares the word for them
   ([The Socket](the-socket.md#the-socket), `runs_beside_cores`).
   Its quest

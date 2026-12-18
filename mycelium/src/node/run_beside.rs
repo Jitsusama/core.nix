@@ -9,7 +9,9 @@
 //! and the bounds are of the run whole: what it started and left going in
 //! its process group as it ended goes with it
 //! ([`crate::run::here_without`]), and only what left that group is its
-//! fence's to end.
+//! fence's to end. An act such a machine asks ([`super::acted`]) is
+//! believed, weighed, counted and bounded so too, under no hypha: it
+//! runs what this machine declares and enters no scratch.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -141,13 +143,18 @@ pub(super) fn life(asked: u64) -> u64 {
 /// one that says more than the mark covers runs nothing, and none is
 /// mended to fit. Who it says asks isn't among them: a node that
 /// keeps its maker takes any other machine's run as a strictly fenced
-/// agent's whatever it says.
+/// agent's whatever it says. An act ([`Run::act`]) that names no command
+/// and runs at no commit names no hypha and misses none: its end
+/// hands it on under none, since it brings of its asker's only the
+/// one word its row says it takes, which this machine judges as for
+/// any asker.
 pub(super) fn misses(run: &Run, here: &str) -> Option<String> {
     let here_alone = |need: &Need| matches!(need, Need::Machine(name) if name == here);
     let needs = &run.work.needs;
+    let act = run.act.is_some() && run.command.is_empty() && run.commit.is_none();
     let missed = if run.folder.is_some() {
         "names a folder to run in, which this machine alone chooses"
-    } else if run.quest.is_none() {
+    } else if run.quest.is_none() && !act {
         "names no hypha"
     } else if run.asked_by.is_some() {
         "is said asked by the person"

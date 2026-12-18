@@ -33,6 +33,18 @@
 //! can name the machine no other way, and no more: an act from any
 //! other machine runs here or nowhere.
 //!
+//! Where no person works a node takes every asker for an agent, a
+//! link's end too, so an act from another machine than its maker's
+//! runs only where this machine's end of the link let it and marked
+//! it so ([`Run::proven`]), as a run a machine beside asks is marked.
+//! The mark is believed, and the act weighed, as that run is
+//! ([`super::run_beside`]), but for the hypha, which an act names
+//! none of: a hypha ties what a run brings to a place the two
+//! machines share, and an act brings of its asker's only the one
+//! word its row says it takes, judged by this machine as for any
+//! asker. It is counted among that machine's runs and held to their bounds, and the log says so
+//! as it begins. Where a person works nothing of this is read.
+//!
 //! An act whose row says it hands a file has that file sent to the
 //! machine that asked, by the bulk road ([`handed`]). An act whose
 //! row holds it to the person's line runs only for a session this
@@ -45,7 +57,7 @@ mod typed_within;
 
 use tokio::sync::mpsc;
 
-use super::{GoingBeside, Shared, refused, run_asked};
+use super::{GoingBeside, Shared, refused, run_asked, run_beside};
 use crate::declared::Kind;
 use crate::placement::Need;
 use crate::record::Session;
@@ -110,6 +122,9 @@ struct Asking {
     /// Its count among the runs of a worker this node dialled,
     /// where one asked it, held until the act ends.
     lent: Option<GoingBeside>,
+    /// Its count among the runs of a machine beside this one, where
+    /// its link's end let that machine ask it, held until it ends.
+    beside: Option<GoingBeside>,
 }
 
 /// What `said`, an act asked of `machine` over a link, says, as its
@@ -155,6 +170,29 @@ pub(super) fn heard_from<H: Send + 'static>(
     heard
 }
 
+/// What the act `name` says, from `said`, as it begins: where it is
+/// counted `beside`, among the runs of a machine beside this one, it
+/// is one taken, the log names it and that machine once, and what it
+/// says is handed on only within what such a machine's run may say
+/// and how long it may go ([`run_beside::bounded`]). Any other says
+/// what it says.
+fn as_a_machine_besides(
+    name: &str,
+    beside: Option<&GoingBeside>,
+    said: mpsc::Receiver<Ran>,
+) -> mpsc::Receiver<Ran> {
+    let Some(beside) = beside else {
+        return said;
+    };
+    beside.began();
+    said!(
+        "the act {name} runs for {}, a machine beside this one, counted among its runs and \
+         held to their bounds",
+        beside.from
+    );
+    run_beside::bounded(said)
+}
+
 /// `request` as the node takes it: an act as the run it is between
 /// nodes ([`crate::wire::Act::run`]), so one road serves both, and
 /// every other ask as it was.
@@ -179,7 +217,9 @@ impl<S: Store> Shared<S> {
     /// ([`super::run_dialled::where_asked`]). One that says it is
     /// fed ([`Run::fed`]) is fed `input` on the machine that runs
     /// it, and kept with its count as a fed run is
-    /// ([`run_asked::noted`]).
+    /// ([`run_asked::noted`]). One a machine beside asked, where no
+    /// person works, runs on its link's end's mark
+    /// ([`Self::act_taken_from`]).
     pub(super) async fn act(
         &self,
         mut asked: Run,
@@ -208,13 +248,7 @@ impl<S: Store> Shared<S> {
         }
         let (judged, mut sessions) = self.judged().await?;
         let (judged, kept) = self.run_taken(&mut asked, judged, &sessions);
-        // As for a run: only this node's link to another machine says
-        // an ask came from there, and it asks as no agent.
-        if asked.from.is_some() && matches!(judged, By::Agent(_)) {
-            let why = self.runs_nothing_from_elsewhere(judged, kept);
-            refused(&why);
-            return Err(why);
-        }
+        let beside = self.act_taken_from(&asked, (judged, kept), &sessions)?;
         self.keeps_its_word(&asked, judged, (with.as_deref(), fed))?;
         // A worker's this node dialled is counted as its run is, and
         // a strictly fenced agent's whatever it said.
@@ -257,6 +291,7 @@ impl<S: Store> Shared<S> {
             session,
             fed: (fed, pieces),
             lent,
+            beside,
         };
         let said = if on == self.machine {
             self.act_here((&name, with), asked.from.as_deref(), asking, &mut started)?
@@ -345,15 +380,56 @@ impl<S: Store> Shared<S> {
         let held = self.begins_one(line.as_ref(), name, &who(cell.as_deref(), by), apart)?;
         started["command"] = serde_json::json!(run::kept_command(&words));
         let (ran, said) = mpsc::channel(run::BACKLOG);
-        let lent = asking.lent;
+        let counted = (asking.lent, asking.beside);
+        let said = as_a_machine_besides(name, counted.1.as_ref(), said);
         tokio::spawn(async move {
             match handing {
                 Some(handing) => handing.ran(words, pieces, ran).await,
                 None => run::fed::declared(words, None, pieces, ran).await,
             }
-            drop((held, lent));
+            drop((held, counted));
         });
         Ok(said)
+    }
+
+    /// Takes the act `asked` is as one a machine beside this one
+    /// asked, where no person works and this machine's end of the
+    /// link marked it as let ([`Run::proven`]) and not as let on a
+    /// machine's word of which one made it ([`Run::made_alike`]),
+    /// which an end says of no act: the mark believed, the act
+    /// weighed and counted among that machine's runs for as long as
+    /// what this answers is held, all as a run so marked is
+    /// ([`Shared::goes_beside`]). Nothing of any other act, and
+    /// nothing where a person works: a link's end is judged the
+    /// person's there, and what it hands on runs as it did.
+    ///
+    /// # Errors
+    ///
+    /// As a run so marked is refused, in its words: where the mark
+    /// isn't believed of this asker, the act says what an end hands
+    /// on of none, or as many already go as are run at once. And of
+    /// any other, where it came from another machine and its asker
+    /// was `judged` an agent's, as for a run: only this node's link
+    /// to another machine says an ask came from there, and it asks
+    /// as no agent.
+    fn act_taken_from(
+        &self,
+        asked: &Run,
+        (judged, kept): (By, bool),
+        claims: &[String],
+    ) -> Result<Option<GoingBeside>, String> {
+        let marked = self.processes.is_unattended() && asked.proven && !asked.made_alike;
+        let beside = if marked {
+            self.goes_beside(asked, (judged, kept), claims)
+        } else {
+            Ok(None)
+        };
+        let elsewhere = asked.from.is_some() && matches!(judged, By::Agent(_));
+        let taken = beside.and_then(|beside| match beside {
+            None if elsewhere => Err(self.runs_nothing_from_elsewhere(judged, kept)),
+            taken => Ok(taken),
+        });
+        taken.inspect_err(|why| refused(why))
     }
 
     /// Asks the machine `act` names to run it, through the link

@@ -43,7 +43,7 @@ pub(super) fn act_from(machine: &str, on: &str) -> Run {
 
 /// The lines of skiff's record of runs that say an act began: none
 /// where it keeps no record yet.
-fn acts_begun(link: &Shared<Memory>) -> Vec<Value> {
+pub(super) fn acts_begun(link: &Shared<Memory>) -> Vec<Value> {
     let kept = fs::read_to_string(&link.runs.journal).unwrap_or_default();
     let lines = kept
         .lines()
@@ -52,7 +52,7 @@ fn acts_begun(link: &Shared<Memory>) -> Vec<Value> {
 }
 
 /// Has skiff declare [`ACT`] as words that say skiff ran.
-fn declares_the_act(link: &Shared<Memory>) {
+pub(super) fn declares_the_act(link: &Shared<Memory>) {
     let said = fs::read(&link.declared).expect("skiff declares");
     let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
     said["acts"] = json!({ACT: {"runs": [stored("printf"), "skiff ran"]}});

@@ -1,25 +1,22 @@
 //! The running of what another machine asks: the runs and lends an
 //! end carries, a run handed to this machine's node, what lets a
-//! machine beside this one run here, what a run says sent back, and what a
-//! node's asks are told of a machine that knows no run.
+//! machine beside this one run here, and what a node's asks are told of a
+//! machine that knows no run. What a run says is sent back in
+//! `run_said.rs`.
 
 use crate::lend::{BACKLOG, Lent};
 use crate::link::asks::roads::Unrun;
-use crate::link::frames::turns::jumps_shares;
 use crate::link::membership::Hello;
 use crate::link::runs::{RunSaid, RunningHere};
 use crate::link::starts::{Asking, Starting};
-use crate::link::tally::Counted;
-use crate::link::{End, Frame, Refused, entries, runs, send, starts};
+use crate::link::{End, Frame, Refused, entries, runs, starts};
 use crate::placement::Need;
 use crate::share::exchange::{Exchange, Places};
 use crate::store::Store;
 use crate::wire::{Entered, Ran, Run};
 use std::collections::HashMap;
-use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::io::AsyncWrite;
 use tokio::sync::{mpsc, oneshot};
 
 /// The node's asks and the hello `other` said, as this build reads
@@ -224,6 +221,11 @@ enum LetBy {
     /// The same machine made both machines, and this one's maker gave the
     /// sibling no part in the quest it names ([`End::made_alike`]).
     MadeAlike,
+    /// It is an act ([`Run::act`]), which names no hypha: what runs is
+    /// this machine's own declared words, read by its node, and of
+    /// the sibling's only the one word its row says it takes, judged
+    /// by this machine as for any asker.
+    Declared,
 }
 
 /// `run`, asked over the link from `from`, as this end hands it to its
@@ -417,6 +419,9 @@ impl<S: Store> End<S> {
     /// says either way, naming the machine that asked and, where it is let,
     /// the quest and how its command begins. One that is fed is refused
     /// before any of that: no machine beside this one feeds a run here yet.
+    /// An act let under no hypha ([`LetBy::Declared`]) is handed on naming
+    /// none, whatever its ask said of one, marked `proven` as one let as
+    /// given is, and the log names the act.
     pub(in crate::link) fn run_for_a_sibling(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let (machine, here) = (self.other.clone(), self.here.clone());
@@ -438,7 +443,10 @@ impl<S: Store> End<S> {
         });
         match node {
             Ok((by, node)) => {
-                let began = begins(&run.command);
+                let began = match run.act.as_deref() {
+                    Some(act) => begins(std::slice::from_ref(&act.name)),
+                    None => begins(&run.command),
+                };
                 match &by {
                     LetBy::Given(quest) => said!(
                         "run: let {machine}, a sibling room, run for {quest}, which the machine \
@@ -448,14 +456,21 @@ impl<S: Store> End<S> {
                         "run: let {machine}, a sibling room, run for no hypha of {here}'s, on its \
                          word that the machine that made {here} made it too: {began}"
                     ),
+                    LetBy::Declared => said!(
+                        "run: let {machine}, a machine beside this one, ask under no hypha an \
+                         act that {here}'s node holds to what {here} declares: {began}"
+                    ),
                 }
                 // Never both: a node from before the second word reads
                 // one marked so as no end's, where one it read as
                 // proven would begin in the scratch of the quest named.
                 let made_alike = matches!(by, LetBy::MadeAlike);
                 let strict = crate::wire::By::Agent(crate::declared::Kind::Strict);
+                // An act's hypha was weighed by nothing, so none goes on.
+                let quest = run.quest.filter(|_| !matches!(by, LetBy::Declared));
                 let run = Run {
                     by: Some(strict),
+                    quest,
                     proven: !made_alike,
                     made_alike,
                     work: crate::placement::Work {
@@ -496,7 +511,13 @@ impl<S: Store> End<S> {
     /// isn't goes to the log alone, and the machine is told only that it
     /// was given no part. It is let so too where the machine was given the
     /// quest and this machine doesn't share it itself
-    /// ([`Self::given_or_made_alike`]).
+    /// ([`Self::given_or_made_alike`]). An act ([`Run::act`]) that names no
+    /// command and runs at no commit is held to all of that but the
+    /// hypha, and is let under none: a hypha ties the words a run brings
+    /// to a place the two machines share, and an act brings of its
+    /// asker's only the one word its row says it takes, judged by this
+    /// machine as for any asker, since its node runs what this machine
+    /// declares for the name and refuses a name it doesn't declare.
     fn lets_a_run(&self, run: &Run) -> Result<LetBy, Unrun> {
         let (machine, here) = (&self.other, &self.here);
         // A run that says who asked it is the person's own, which
@@ -544,6 +565,9 @@ impl<S: Store> End<S> {
                 "it names a folder to run in",
                 "naming none, and it runs where this machine's node puts it",
             ));
+        }
+        if run.act.is_some() && run.command.is_empty() && run.commit.is_none() {
+            return Ok(LetBy::Declared);
         }
         let Some(quest) = run.quest.as_deref() else {
             let unnamed = format!("that {machine} asked {here} a run under no hypha");
@@ -712,75 +736,5 @@ impl<S: Store> End<S> {
             (window, feeds),
             stopped,
         ));
-    }
-
-    /// Sends the other end what a run said.
-    pub(in crate::link) async fn run_said(
-        &mut self,
-        said: RunSaid,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let mut wrote = None;
-        let frame = match said {
-            RunSaid::Ran(ask, ran) => {
-                if ran.ends() {
-                    self.runs.here.remove(&ask);
-                }
-                Frame::Ran { ask, ran }
-            }
-            RunSaid::Taken(ask) => Frame::Taken { ask },
-            RunSaid::Feed(ask, feed) => Frame::Feed { ask, feed },
-            RunSaid::Unfed(ask, sent) => {
-                // One that ended or was let go meanwhile is told nothing.
-                if !self.unfed(ask, sent) {
-                    return Ok(());
-                }
-                Frame::Unrun { ask }
-            }
-            RunSaid::FeedTaken(ask) => {
-                self.runs.takes_a_feed(ask);
-                Frame::FeedTaken { ask }
-            }
-            RunSaid::Entered(ask, entered) => {
-                if entered.ends() {
-                    self.runs.entering.let_go(ask);
-                }
-                Frame::Entered { ask, entered }
-            }
-            RunSaid::Unrun(ask) => {
-                self.runs.asked.remove(&ask);
-                self.runs.feeding.remove(&ask);
-                Frame::Unrun { ask }
-            }
-            RunSaid::Unentries(ask) => {
-                self.runs.entered.remove(&ask);
-                Frame::Unentries { ask }
-            }
-            RunSaid::Lent(ask, lent, told) => {
-                let (frame, held) = self.runs.lending_said(ask, lent, told);
-                wrote = Some(held);
-                frame
-            }
-            RunSaid::Unlend(ask) => {
-                self.runs.borrowed.remove(&ask);
-                Frame::Unlend { ask }
-            }
-            RunSaid::Hands(handed) => Frame::Hands(handed),
-        };
-        // What stops a run or a lend follows the ask that began it,
-        // which may still wait behind a start or a carry.
-        let sent = if jumps_shares(&frame) {
-            send(writing, &frame).await
-        } else {
-            self.say(frame, writing).await
-        };
-        // Told only once it went through: one that didn't, or that a stop
-        // dropped still queued, lets its sender go untold.
-        if sent.is_ok()
-            && let Some(wrote) = wrote
-        {
-            wrote.wrote();
-        }
-        sent
     }
 }

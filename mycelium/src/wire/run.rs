@@ -62,7 +62,10 @@ pub struct Run {
     /// is dropped as the run is heard. A node that keeps which machine made
     /// it believes it only of a link's end, and runs what is so marked
     /// strictly fenced in the scratch of its quest, counted apart and
-    /// bounded.
+    /// bounded. An act ([`Self::act`]) such a machine asks is let
+    /// under no hypha, handed on naming none and marked so too: its
+    /// node runs what this machine declares for it, counted and
+    /// bounded as that machine's run.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
     /// Whether a link's end, handing this run to its own node, says
