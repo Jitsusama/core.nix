@@ -17,6 +17,12 @@
 //! machine is weighed and says it lacks nothing ([`settled`]), and
 //! for [`SETTLES_WITHIN`] at the most where it never says so.
 //!
+//! Where a reading asks at once for what the placers' lists lack
+//! ([`Lists`]), a started machine is out until a list names it, a
+//! look's start that ended well counts as one machine out and
+//! holds back no other, and the starts are braked by how many the
+//! node started that no list names ([`Lists::spare`]).
+//!
 //! Nothing here stops a machine: every guard of a stop stands as it
 //! was. What it costs is a start on two readings five seconds apart
 //! that a third would have taken back, which the twenty quiet
@@ -34,6 +40,7 @@ use super::super::{Shared, rests};
 use super::acts::{ASKED_AGAIN_AFTER, Acting};
 use super::armed::May;
 use super::left;
+use super::listing::Lists;
 use super::starts::{By, SETTLES_WITHIN, Starting, to_start};
 use crate::balance::{self, Pack, Reading, Verdict};
 use crate::facts;
@@ -90,12 +97,16 @@ impl Need {
 pub(super) struct Asks(Arc<Mutex<Asked>>);
 
 /// Those under way, when each that its provider didn't start ended,
-/// and when each that ended well did.
+/// and when each that ended well did; and of those asked for what
+/// the placers' lists lack, those under way and when each that
+/// ended well did.
 #[derive(Debug, Default)]
 struct Asked {
     asking: BTreeSet<String>,
     refused: BTreeMap<String, Instant>,
     started: BTreeMap<String, Instant>,
+    for_lists: BTreeSet<String>,
+    unlisted: BTreeMap<String, Instant>,
 }
 
 impl Asks {
@@ -118,6 +129,9 @@ impl Asks {
     pub(super) fn end(&self, machine: &str, now: Instant, well: bool) {
         let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         asked.asking.remove(machine);
+        if asked.for_lists.remove(machine) && well {
+            asked.unlisted.insert(machine.to_owned(), now);
+        }
         let ended = if well {
             &mut asked.started
         } else {
@@ -141,12 +155,22 @@ impl Asks {
 impl Asks {
     /// Keeps that the asking of `machine` under way is for what the
     /// placers' lists lack.
-    pub(super) fn for_lists(&self, _machine: &str) {}
+    pub(super) fn for_lists(&self, machine: &str) {
+        let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.for_lists.insert(machine.to_owned());
+    }
 
     /// How many machines asked started for the placers' lists are
-    /// held against them at `now`.
-    pub(super) fn unlisted(&self, _now: Instant, _done: impl Fn(&str) -> bool) -> usize {
-        0
+    /// held against them at `now`: those under way, and those that
+    /// ended well inside [`FORGOTTEN_AFTER`] that aren't `done`
+    /// with, by a list that names one or its reading stopped again.
+    /// One done with, or older, is let go.
+    pub(super) fn unlisted(&self, now: Instant, done: impl Fn(&str) -> bool) -> usize {
+        let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.unlisted.retain(|machine, ended| {
+            now.saturating_duration_since(*ended) < FORGOTTEN_AFTER && !done(machine)
+        });
+        asked.for_lists.len().saturating_add(asked.unlisted.len())
     }
 }
 
@@ -184,7 +208,13 @@ impl Asks {
 /// Whether `machine`, started, counts in what a reading says: its
 /// `pack` weighs it among those that say their figures, and its own
 /// record among `others` says a session there would lack nothing.
+/// Where the reading asks at once for what the placers' lists lack
+/// it counts only once a list among `others` names it ([`Lists`]),
+/// weighed or not: its placer's word is as short until then.
 pub(super) fn settled(machine: &str, pack: Option<&Pack>, others: &[facts::Machine]) -> bool {
+    if let Some(lists) = Lists::of(pack, others) {
+        return lists.name(machine);
+    }
     let weighed = pack.is_some_and(|pack| pack.saying().iter().any(|one| one == machine));
     let fed = |one: &facts::Machine| one.name == machine && rests::lacks_nothing(one);
     weighed && others.iter().any(fed)
@@ -237,8 +267,12 @@ impl<S: Store> Shared<S> {
     /// [`SETTLES_WITHIN`], as many stopped machines as the reading
     /// is short, less those out ([`Asks::out`]), are asked started,
     /// the last the node stopped first, none whose stop is under
-    /// way (`stopping`). Each asking is begun here and ends by
-    /// itself, its line kept in `folder`.
+    /// way (`stopping`). Where the reading asks at once for what
+    /// the placers' lists lack, a look's start so ended is one
+    /// machine out and holds back no other, and no more are asked
+    /// than may stand named by no list ([`Lists::spare`]). Each
+    /// asking is begun here and ends by itself, its line kept in
+    /// `folder`.
     pub(super) async fn starts_at_need(
         &self,
         reading: &Reading,
@@ -248,13 +282,22 @@ impl<S: Store> Shared<S> {
     ) {
         let pack = reading.pack.as_deref();
         let wanted = starting.need.read(pack);
-        let now = Instant::now();
-        if wanted == 0 || !starting.started.settled(now) {
+        if wanted == 0 {
             return;
         }
+        let now = Instant::now();
         let others = self.others();
+        let lists = Lists::of(pack, &others);
+        let settling = !starting.started.settled(now);
+        if settling && lists.is_none() {
+            return;
+        }
         let out = (starting.asks).out(now, |one| settled(one, pack, &others));
-        let wanted = wanted.saturating_sub(out);
+        let wanted = wanted.saturating_sub(out.saturating_add(usize::from(settling)));
+        let spare = |lists: &Lists| lists.spare(&starting.asks, now, settling);
+        let wanted = lists
+            .as_ref()
+            .map_or(wanted, |lists| wanted.min(spare(lists)));
         if wanted == 0 {
             return;
         }
@@ -277,6 +320,9 @@ impl<S: Store> Shared<S> {
             );
             let asked = (machine.clone(), may.get(&machine).cloned().flatten(), by);
             let asks = starting.asks.clone();
+            if lists.is_some() {
+                asks.for_lists(&machine);
+            }
             tokio::spawn((self.clone()).asks_start_at_need(asked, asks, folder.to_owned()));
         }
     }

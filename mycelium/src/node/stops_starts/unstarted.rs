@@ -23,6 +23,7 @@ use tokio::time::Instant;
 use super::super::Shared;
 use super::armed::May;
 use super::empties::Hands;
+use super::listing::Lists;
 use super::starts::{self, to_start};
 use super::whys::Entry;
 use super::{Line, acts, needs};
@@ -53,7 +54,9 @@ pub(super) enum Start {
     /// two looks haven't said one more together.
     NoNeed,
     /// One more is wanted, and the starts that are out cover it, or
-    /// a look's start ended well inside [`starts::SETTLES_WITHIN`].
+    /// a look's start ended well inside [`starts::SETTLES_WITHIN`],
+    /// which is one start out where more is wanted at once by what
+    /// the placers' lists lack.
     Settling,
     /// More is wanted at once by what the placers' lists lack, and
     /// the machines the node started for them that no list names
@@ -86,6 +89,10 @@ pub(super) struct Held {
     /// How many machines the look's own reading says are short,
     /// none where it doesn't say one more.
     pub(super) more: usize,
+    /// How many more may be started and stand named by no list,
+    /// where the reading asks at once for what the placers' lists
+    /// lack ([`Lists::spare`]): none where it doesn't.
+    pub(super) spare: Option<usize>,
 }
 
 impl Held {
@@ -102,14 +109,17 @@ impl Held {
         let out = hands.starting.asks.held(now);
         let unsettled = |one: &String| !needs::settled(one, pack, others);
         let short = pack.filter(|pack| pack.verdict == Some(Verdict::OneMore));
+        let settling = !hands.starting.started.settled(now);
+        let spare = |lists: Lists| lists.spare(&hands.starting.asks, now, settling);
         Self {
             look,
             need: out.asking,
             started: out.started.into_iter().filter(unsettled).collect(),
             just_asked: ended.into_iter().chain(out.refused).collect(),
-            settling: !hands.starting.started.settled(now),
+            settling,
             together: hands.starting.need.together(),
             more: short.map_or(0, |pack| pack.more.unwrap_or(1).max(1)),
+            spare: Lists::of(pack, others).map(spare),
         }
     }
 
@@ -154,11 +164,16 @@ impl Held {
         if wanted == 0 {
             return (Start::NoNeed, None);
         }
+        let by_a_look = usize::from(self.settling && self.spare.is_some());
         let out = self.need.len().saturating_add(self.started.len());
-        let free = wanted.saturating_sub(out);
-        if self.settling || free == 0 {
+        let free = wanted.saturating_sub(out.saturating_add(by_a_look));
+        if (self.settling && self.spare.is_none()) || free == 0 {
             return (Start::Settling, None);
         }
+        if self.spare == Some(0) {
+            return (Start::Unlisted, None);
+        }
+        let free = self.spare.map_or(free, |spare| free.min(spare));
         let free_to_ask = |one: &&String| {
             !asked(one) && !among(&self.started, one) && !among(&self.just_asked, one)
         };
