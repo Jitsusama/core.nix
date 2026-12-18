@@ -33,7 +33,6 @@ import {
 } from "../../../lib/internal/session/person-behind.ts";
 import { mintedAt } from "../../../lib/internal/void-line/minted.ts";
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
-import { STAYS_SAID } from "../../../lib/mesh/presence-stays.ts";
 import {
 	callsName,
 	type DeclaredFence,
@@ -89,6 +88,7 @@ import {
 	UNDER_OWN_NAME,
 	wentAsOwnCell,
 } from "./sprout-ramus.ts";
+import { STAYS } from "./sprout-stays.ts";
 
 /** What mesh_sprout is called with. */
 export interface SproutParams {
@@ -289,11 +289,7 @@ const SPROUT_SAYS = {
 				description: `Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says. ${FENCED_AT_HOME} A sprout takes no none: start work needing one of them with hypha inoculate, fence none and a reason`,
 			}),
 		),
-		stays: Type.Optional(
-			Type.String({
-				description: `Say ${STAYS_SAID}. Nothing starts where this machine's mycelium or its node takes no such word, or where the start lands on a cloud machine`,
-			}),
-		),
+		stays: STAYS,
 	}),
 };
 
@@ -339,15 +335,9 @@ export async function sproutFrom(
 	if (piece.kind === "refused") {
 		return answer(`⊘ Nothing was sprouted: ${piece.why}`, {});
 	}
+	const running = { run: stays.run, signal, before: stays.unknown };
 	const asks = (asked: SproutParams, from: Seat, ramus?: PieceRamus) =>
-		sproutAsked(
-			asked,
-			cwd,
-			address,
-			{ run: stays.run, signal, before: stays.unknown },
-			from,
-			ramus,
-		);
+		sproutAsked(asked, cwd, address, running, from, ramus);
 	if (piece.kind !== "ramus") {
 		const { said } = await asks(params, seat);
 		if (piece.kind === "own") return saying(said, piece.why);
