@@ -176,6 +176,22 @@ wide top the trot ran to 9.2, and there it drops in now.
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.
 
+The bag goes on and comes off through its sit, its own size and in
+sight all the way (Joel, 2026-12-17: "Even his bag changes sizes when
+it is on or off him"; it popped onto its back in one drawing). Setting
+it down it squats with the bag on, sits, and the bag slides down behind
+its rump to the ground where it stays; it rises out of it through its
+half-sit and its squat, bare, the bag lying behind it. Taking it up is
+that backwards: it sits down against the bag and gets up wearing it.
+Seven drawings each way (`Rounds.SLINGS`), each four frames but the sat
+one, held ten, about a quarter of a second more than the two drawings
+it had. Worn, its head and tail are before the bag and its body behind
+it, so no bag is carried over it as a drawing of its own: the worn
+bag's pixels land on the laid bag's, and the ledge's own bag goes as
+the first of the seven takes it up and comes back as the last has set
+it down. A letter in its jaws stays there, following its head down and
+up (`Rounds.SLINGS.jaws`).
+
 The bag is one canvas pack, 20 pixels by 12, the same pixels laid and
 worn, wider and taller than a letter (Joel, 2026-12-16: "the mailbag is
 smaller than the letters"; 2026-12-17: "Even his bag changes sizes when
@@ -270,8 +286,8 @@ doesn't go after her; sat with its bag on it blinks as it waits
 
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
-and sits up holding the letter out inside two and a half seconds of
-getting there; a forepaw sweeps the others out of the bag, drawn back
+and sits up holding the letter out inside 2.7 seconds of getting
+there; a forepaw sweeps the others out of the bag, drawn back
 as they start under its lip and reached as they go, on them until the
 last lies still, and only then does it turn to go and sit
 (`MarginCatFollows.js`'s `sweeps`, the rake it packs with played the
@@ -304,7 +320,7 @@ following and not as leaving and coming back (Joel, 2026-12-15: "follow
 after the kitty when I move windows"; `MarginCatFollows.js`). It packs
 the moment she sets off: up off its seat and to the bag at its trot, a
 pixel a frame, where beside the pile it steps at half that; one rake of
-its forepaw takes the pile in; and the bag goes on, in about 1.7
+its forepaw takes the pile in; and the bag goes on, in about 1.9
 seconds.
 
 Where her way there is all along level tops and over the gaps between,
