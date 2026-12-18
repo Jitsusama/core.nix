@@ -42,10 +42,10 @@ fn each_bulk_ask_is_read_as_a_carry_asks_it_and_written_back_the_same() {
     }
 }
 
-// The ask names a session and where it goes and nothing more: which
-// parts are sent is read of the done file the node's machine holds,
-// so a key that would say one is no ask at all, never a word left
-// unread.
+// The ask names a session and where it goes and, of a pass ahead,
+// which pass, and nothing more: which parts are sent is read of the
+// done file the node's machine holds, or the ahead file, so a key
+// that would say one is no ask at all, never a word left unread.
 #[test]
 fn a_bulk_ask_that_says_more_than_its_session_and_machine_is_no_ask() {
     for ask in ["BulkSend", "BulkFared"] {
@@ -55,7 +55,7 @@ fn a_bulk_ask_that_says_more_than_its_session_and_machine_is_no_ask() {
             asked.insert(more.to_owned(), json!("0193-ab.scratch.1.tar"));
             assert_eq!(
                 unread(said),
-                format!("unknown field `{more}`, expected one of `quest`, `session`, `to`"),
+                format!("unknown field `{more}`, expected one of `quest`, `session`, `to`, `pass`"),
                 "`{ask}` that says its `{more}` is refused for another reason"
             );
         }
