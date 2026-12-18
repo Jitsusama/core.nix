@@ -17,7 +17,7 @@ mod taken;
 pub use kept::KEPT_MESSAGES;
 #[cfg(test)]
 pub(crate) use sessions::COPIED;
-pub use sessions::Handed;
+pub use sessions::{Handed, copied};
 pub use taken::Taken;
 
 /// The sessions and messages one node holds.
