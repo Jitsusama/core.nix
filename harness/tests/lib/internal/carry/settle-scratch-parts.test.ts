@@ -15,6 +15,7 @@ import {
 	type LeftLine,
 	shedLeft,
 } from "../../../../lib/internal/carry/settle-scratch.ts";
+import { standsAsRead } from "../../../../lib/internal/carry/settle-scratch-parts.ts";
 import {
 	A,
 	doneAnew,
@@ -187,7 +188,7 @@ describe("a scratch that left in parts, on the machine its session left", () => 
 				kind: "scratch",
 				path: join(scratch, "runs"),
 				did: "stays",
-				why: '"runs/one/new.txt" is neither in the archive that went nor made again by this machine\'s rules, so this machine holds the only copy of it.',
+				why: '"runs/one/new.txt" is neither in the parts that went nor made again by this machine\'s rules, so this machine holds the only copy of it.',
 			},
 		]);
 		expect(standing(scratch)).toEqual([
@@ -285,6 +286,36 @@ describe("a scratch that left in parts, on the machine its session left", () => 
 			`Part 2 of 2 parts, "bulk/kestrel/${partOf(2)}", isn't the part this carry's done file names, by its SHA-256, so the scratch stays whole here.`,
 		);
 		expect(standing(scratch)).toContain("runs");
+	});
+
+	it("reads no part where no entry of the scratch is left to judge", async () => {
+		const at = await machineThatListed();
+		const { scratch, from, into } = await leftInParts(at);
+		for (const name of standing(scratch)) {
+			if (!["bulk", "handover", "tmp"].includes(name)) {
+				disk.rmSync(join(scratch, name), { recursive: true });
+			}
+		}
+		// A part that would keep the scratch whole, were it read.
+		disk.appendFileSync(join(into, partOf(1)), Buffer.alloc(512));
+
+		const { ran, lines } = await asked(at, from);
+
+		expect(ran).toBe(true);
+		expect(lines, "no line: nothing is left to say of").toEqual([]);
+	});
+
+	it("takes a part for the one it read only where nothing of it changed since, the time it was last changed too", () => {
+		const stood = disk.statSync(import.meta.filename);
+		const since = Object.assign(Object.create(stood), {
+			ctimeMs: stood.ctimeMs + 1,
+		});
+
+		expect(standsAsRead(stood, stood)).toBe(true);
+		expect(
+			standsAsRead(stood, since),
+			"written in place, its time set back",
+		).toBe(false);
 	});
 
 	it("stays whole where one of this machine's own parts holds other bytes than its done file says", async () => {

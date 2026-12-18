@@ -33,11 +33,20 @@
  * as well, so it is a claim wherever it was said. What it is held
  * against is on the machine left: that machine's own parts, hashed
  * there, and its own done file.
+ *
+ * An arrival of the same carry asked again finds every part laid
+ * and gone, and writes its record anew. {@link partsTakenBefore} is
+ * what it reads first: the earlier record's word of them taken,
+ * which it carries on, as an archive's is (scratch-taken.ts).
  */
 
 import { createHash } from "node:crypto";
+import { basename, dirname } from "node:path";
 import { isRecord } from "../record.ts";
+import { CLOCKS_DIFFER_MS } from "./arrival-home.ts";
+import { recordRead } from "./arrival-record.ts";
 import { WRITTEN_AT } from "./beside-record.ts";
+import type { Handover } from "./handover.ts";
 import type { Part } from "./scratch-parts.ts";
 import { laidWhole } from "./scratch-taken.ts";
 
@@ -111,4 +120,43 @@ export function partsTakenBy(
 	if (!laidWhole(laid) || taken.length !== parts.length) return undefined;
 	if (!parts.every((part, n) => part === taken[n])) return undefined;
 	return { ...partsSummed(parts), at };
+}
+
+/**
+ * What the record of an earlier arrival of the carry `handover`,
+ * whose handover folder here is `from`, says of its `parts` taken:
+ * that word, where the record is of an arrival from that machine
+ * that came no earlier than the done file and laid the scratch
+ * whole, and the word is the sum of those very parts. Nothing where
+ * there is no such record or it says none: an arrival asked again
+ * then says none either.
+ */
+export function partsTakenBefore(
+	handover: Handover,
+	from: string,
+	parts: readonly Part[],
+): PartsTaken | undefined {
+	let record: unknown;
+	try {
+		record = recordRead(dirname(dirname(from)), handover.session);
+	} catch {
+		// No record of an arrival before this one, or none that reads.
+		return undefined;
+	}
+	if (!isRecord(record) || record.whole !== true) return undefined;
+	if (record.from !== basename(from) || !laidWhole(record.scratch)) {
+		return undefined;
+	}
+	const came = Date.parse(String(record.at));
+	if (!(Date.parse(String(handover.at)) <= came + CLOCKS_DIFFER_MS)) {
+		return undefined;
+	}
+	const taken = partsTakenIn(record.scratchPartsTaken);
+	const own = partsSummed(parts);
+	return taken !== undefined &&
+		taken.parts === own.parts &&
+		taken.bytes === own.bytes &&
+		taken.sha256 === own.sha256
+		? taken
+		: undefined;
 }
