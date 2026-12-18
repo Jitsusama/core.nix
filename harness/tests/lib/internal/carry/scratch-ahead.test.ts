@@ -166,6 +166,48 @@ describe("a pass's file", () => {
 	it("is no pass for a machine by no machine's name", () => {
 		expect(read(pass({ to: "../osprey" }))).toMatch(/no machine/);
 	});
+
+	it("is read as a pass that holds nothing of the scratch where it says so", () => {
+		const said = pass({ pass: 1, after: 0, parts: [], bare: true });
+
+		expect(JSON.parse(aheadWritten(SESSION, QUEST, said)).ahead).toEqual({
+			pass: 1,
+			after: 0,
+			to: TO,
+			gone: [],
+			bare: true,
+		});
+		expect(read(said)).toEqual(said);
+	});
+
+	it.each([
+		["a part", {}],
+		["a pass before it", { parts: [] }],
+		["a path gone", { pass: 1, after: 0, parts: [], gone: ["a.md"] }],
+	])("is no pass that says it holds nothing beside %s", (_, more) => {
+		expect(read(pass({ ...more, bare: true }))).toMatch(
+			/holds nothing of the scratch/,
+		);
+	});
+
+	it("is no pass where what it says of holding nothing is no yes", () => {
+		const said = JSON.parse(aheadWritten(SESSION, QUEST, pass()));
+		said.ahead.bare = "yes";
+
+		expect(aheadNamedIn(said, SESSION)).toMatch(
+			/holds nothing of the scratch/,
+		);
+	});
+
+	it("says what its session's trees were named as, after all else", () => {
+		const trees = [{ path: "trees/a", branch: "a" }];
+
+		const text = aheadWritten(SESSION, QUEST, pass(), trees);
+
+		expect(JSON.parse(text).trees).toEqual(trees);
+		expect(Object.keys(JSON.parse(text)).at(-1)).toBe("trees");
+		expect(aheadNamedIn(JSON.parse(text), SESSION)).toEqual(pass());
+	});
 });
 
 describe("what a pass sends", () => {
