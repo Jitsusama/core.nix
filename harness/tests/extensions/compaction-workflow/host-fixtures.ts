@@ -52,8 +52,14 @@ export function activate() {
 	const entries: [string, unknown][] = [];
 	const listeners = new Map<string, Array<(data: unknown) => void>>();
 	const events = {
-		on: (channel: string, h: (data: unknown) => void) =>
-			listeners.set(channel, [...(listeners.get(channel) ?? []), h]),
+		// As pi's bus, it answers how to stop hearing.
+		on: (channel: string, h: (data: unknown) => void) => {
+			listeners.set(channel, [...(listeners.get(channel) ?? []), h]);
+			return () => {
+				const left = (listeners.get(channel) ?? []).filter((one) => one !== h);
+				listeners.set(channel, left);
+			};
+		},
 		emit: (channel: string, data: unknown) => {
 			for (const h of listeners.get(channel) ?? []) h(data);
 		},
