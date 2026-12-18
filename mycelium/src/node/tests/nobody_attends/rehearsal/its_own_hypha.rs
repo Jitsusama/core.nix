@@ -72,8 +72,10 @@ async fn a_relayed_sprout_that_makes_its_own_hypha_is_booked_as_a_rehearsal() {
 // is and what starts as a rehearsal, and begins nothing: a sprout
 // that names the hypha its session works, as one onto a standing
 // hypha or a ramus given beside it does; one that names an id for
-// its hypha, which no node can tell from one that stands; one that
-// hands over no seed; and any command that is no sprout's own.
+// its hypha, which no node can tell from one that stands; one
+// seeded with a link, which may be a link to work a hypha that
+// stands holds; one that hands over no seed; and any command that
+// is no sprout's own.
 #[tokio::test]
 async fn a_relayed_start_that_makes_no_hypha_of_its_own_is_refused_as_a_rehearsal() {
     let seedless = crate::sprout::command("make tea", None);
@@ -85,6 +87,10 @@ async fn a_relayed_start_that_makes_no_hypha_of_its_own_is_refused_as_a_rehearsa
         (
             a_sprouts(&json!({"quest_as": QUEST})),
             "names an id for its hypha",
+        ),
+        (
+            a_sprouts(&json!({"link": "https://example.com/pull/7"})),
+            "is seeded with a link, which a hypha that stands may hold",
         ),
         (
             seedless,
