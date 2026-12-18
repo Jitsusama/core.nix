@@ -393,8 +393,11 @@ export function sessionReader(
 			// Asked of nobody while he is away: the session decided.
 			if (text.startsWith("The user is away")) return;
 			const standing = raise(at, "panel", promptsOf(args));
+			// One the person cleared was put down, not answered.
 			standing.ask.outcome =
-				text.startsWith("Nothing was decided") || text === "User cancelled"
+				text.startsWith("Nothing was decided") ||
+				text.startsWith("Cleared by the person") ||
+				text === "User cancelled"
 					? "unanswered"
 					: "answered";
 			return;

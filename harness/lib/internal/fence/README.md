@@ -309,7 +309,17 @@ would miss what another binds over it.
   this machine's sessions alone: a presence that names an owner on
   another machine is left out and counted, whatever fence it names,
   unless that owner is shown to run on this boot, which is then
-  judged as a session here.
+  judged as a session here. A pi of its own is read by its
+  environment; a host's conversation never is (`fence-census-hosted.ts`).
+- **`fence-census-hosted.ts`**: a host's conversation that runs no
+  command, judged by its own fence: claimed where its host's record
+  (`lib/core/session/registry.ts`) names the fence its shell and file
+  guard told, unfenced where the record says its commands run as they
+  are, names no fence for it or can't be read. A host lays the fence
+  round each command inside a process that asks none for itself, so
+  its environment says nothing of any one conversation. The stage is
+  read by the conversation's own id and the host its presence names,
+  so one begun with no fence is left out with its why.
 - **`fence-census-text.ts`**: the census as a person reads it, its
   counts first and then a line for each session not proven and each
   kind of presence left out.

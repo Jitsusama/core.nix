@@ -176,6 +176,7 @@ fn row(
         told: told(item),
         names: Some((Names::Want(key.clone()), saying.filter(|count| *count > 0))),
         left: 0,
+        back: None,
     };
     let at = cells::instant(item["raisedAt"].as_str().unwrap_or(""));
     let waited = at.as_deref().and_then(|at| cells::waited(at, now));

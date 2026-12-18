@@ -15099,7 +15099,7 @@ impl<S: Store> Shared<S> {
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
-                self.steer_told(&steer, &machine, unopened, (person, asked.is_some()));
+                self.steer_told(&steer, &machine, unopened, (person, asked.as_deref()));
             }
             return steered.map_err(Unsteered::from);
         }
@@ -15115,7 +15115,7 @@ impl<S: Store> Shared<S> {
         self.told_carry_may_go(&steer, said, &sessions).await?;
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
         let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
-        self.steer_told(&steer, &machine, None, (person, surface.is_some()));
+        self.steer_told(&steer, &machine, None, (person, surface.as_deref()));
         let carries_on = beside.is_some();
         if let Some(beside) = beside {
             self.carry_beside_on(beside, began);
@@ -18225,11 +18225,7 @@ impl<S: Store> Shared<S> {
         let Some(session) = starts::reopens(&asked.command).map(str::to_owned) else {
             return asked;
         };
-        let unseen = self
-            .fences
-            .strictest(&session)
-            .is_ok_and(|kind| kind == Kind::None);
-        if unseen {
+        if self.fences.unseen(&session) {
             asked.work.fence = declaring_at_least(asked.work.fence, Some(Kind::Strict));
         }
         let sessions = self.lock().state.sessions();
@@ -22763,9 +22759,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::EndStart(of)) => shared.end_start(&of.held, &of.from, &of.cell).await.into(),
         Ok(Request::EndOrphan(of)) => shared.end_orphan(&of.held, &of.from, &of.orphaned).into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
-        Ok(of @ (Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_))) => {
-            shared.of_a_surface(of).await.into()
-        }
+        Ok(of) if bidding::is_a_surfaces(&of) => shared.of_a_surface(of).await.into(),
         Ok(of @ (Request::Bidden(_) | Request::Arranged(_))) => shared.of_a_link(of).await.into(),
         Ok(Request::Rooms(of)) => shared.machines_asked(of.act, of.machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
@@ -22775,9 +22769,9 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             .await
             .into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
-        Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
+        Ok(Request::Stood(of)) => shared.stood(&of.machine).await.into(),
         Ok(of) if ended::asked_there::is_one(&of) => shared.sessions_there(of).await.into(),
-        Ok(Request::UsesOn(on)) => shared.uses_on(&on).await.into(),
+        Ok(of) if joins::back::is_one(&of) => shared.joined_or_used(of).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
         Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
@@ -24458,6 +24452,10 @@ mod tests {
     mod sprout_said;
     // And an agent's held start that a Mac whose pi fences itself lifts.
     mod fence_lifted;
+    // And a session's fence lowered where it was seen fenced by mistake.
+    mod fence_lowered;
+    // And an ask of the socket said as the JSON a client writes.
+    mod asked_as_json;
     // And a bid a surface asks, kept only where the surface is proved.
     mod bid_asked;
     // And an arrangement a surface asks, kept by the same proving.

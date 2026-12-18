@@ -139,7 +139,8 @@ impl fmt::Debug for Part {
 }
 
 /// A part drawn afresh, evenly from nothing up to one.
-fn afresh() -> f64 {
+#[must_use]
+pub fn afresh() -> f64 {
     // Each `RandomState` is seeded afresh, so its hash of nothing is a
     // number nobody chose.
     let draw = RandomState::new().hash_one(()) >> 32;

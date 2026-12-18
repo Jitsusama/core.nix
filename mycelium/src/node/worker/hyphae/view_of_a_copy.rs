@@ -18,11 +18,18 @@
 //! Who works on the quest is then only who the answering machine's
 //! node knows of, and this machine's copy is read ahead of a newer
 //! one a machine beside may hold.
+//!
+//! Each view read so is counted by the machine whose copy it was,
+//! and each refused for want of one by why, from when the node
+//! began, and its list says the counts: what a node did while the
+//! machine it hangs from was out of reach is read from it after,
+//! with no trial. A view read from the copy of a machine laid to
+//! keep them is counted in none.
 
 use std::time::Duration;
 
 use super::super::super::Shared;
-use super::super::super::hyphae::Holding;
+use super::super::super::hyphae::{Holding, NoCopy};
 use super::machines::{Unanswered, rounded, unnamed, views};
 use super::{beside, looked};
 use crate::link::starts::QUEST_ANSWERED_WITHIN;
@@ -70,7 +77,7 @@ pub(super) async fn view_or_a_copy<S: Store>(
         () = tokio::time::sleep(COPY_AFTER) => None,
     };
     if let Some(copy) = own(shared, by, quest).await {
-        return Ok(copy);
+        return Ok(counted(shared, copy));
     }
     // A record that can't be looked at names none, and nothing then
     // says none was meant; nor is any asked for a quest a round of
@@ -92,7 +99,7 @@ pub(super) async fn view_or_a_copy<S: Store>(
                 Err(why) => unanswered = Some(why),
             },
             read = &mut round => match read {
-                Ok(read) => return Ok(read),
+                Ok(read) => return Ok(counted(shared, read)),
                 Err(none) => break none,
             },
         }
@@ -106,12 +113,29 @@ pub(super) async fn view_or_a_copy<S: Store>(
         },
     };
     none.told(&shared.hyphae, by);
+    let no_copy = match (lately, none.asked, none.again) {
+        (true, ..) => NoCopy::AskedLately,
+        (false, 0, _) => NoCopy::NoneAsked,
+        (false, _, 0) => NoCopy::NoneHeld,
+        (false, ..) => NoCopy::AskAgain,
+    };
+    shared.hyphae.copies.refused(no_copy);
     let why = format!("{why}{}", none.said());
     Err(if lately {
         rounded(&shared.hyphae, quest, true, why)
     } else {
         why
     })
+}
+
+/// The answer `copy`, counted as a view read from a copy of the
+/// machine it names where it is a view: what answers a view's ask
+/// with none is refused by its caller, and is no copy read.
+fn counted<S: Store>(shared: &Shared<S>, copy: (String, Hypha)) -> (String, Hypha) {
+    if matches!(copy.1.document, Some(Document::Open(_))) {
+        shared.hyphae.copies.read(&copy.0);
+    }
+    copy
 }
 
 /// This machine's own copy of `quest`'s open view, for the reader

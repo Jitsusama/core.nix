@@ -127,8 +127,8 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 		"calendar/WORD-near on=near",
 		"mail/WORD/inbox",
 		"mail/WORD/inbox on=waiting,latest",
-		"mail/WORD/inbox/SORT",
-		"mail/WORD/inbox/summary on=latest",
+		"mail/WORD/sorted/SORT",
+		"mail/WORD/sorted/summary on=latest",
 		"mail/WORD/threads/ID",
 		"calls/WORD/calls",
 		"calls/WORD/calls on=latest",
@@ -163,10 +163,18 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 		/its fields: waiting \(.*\), latest \(.*\), thread \(.*\)\. One sort of the mail alone/,
 	);
 	// One sort of it, for a cell that works on that sort: the four
-	// words core's reader takes after the inbox (its senses-mail.json),
-	// and that a part reaches past what Gmail marked important.
+	// words core's reader takes beside the inbox (its senses-mail.json),
+	// that a part reaches past what Gmail marked important, and that a
+	// sense of the inbox is told of none: beneath the inbox the node
+	// would tell each sort to a cell that keeps the whole of it.
 	expect(words).toMatch(
-		/SORT one of direct \(.*\), list \(.*\), notice \(.*\) or summary \(.*\), such as .* its fields are the inbox's, counted over the unread pieces of that sort in the inbox: the twenty newest marked important and the fifty newest of the rest\. One conversation/,
+		/SORT one of direct \(.*\), list \(.*\), notice \(.*\) or summary \(.*\), such as .* its fields are the inbox's, counted over the unread pieces of that sort in the inbox: the twenty newest marked important and the fifty newest of the rest\. A sense of the inbox is told of no sort, and a sense of a sort of no other\. One conversation/,
+	);
+	expect(words).toMatch(
+		/One sort of the mail alone is `mail\/WORD\/sorted\/SORT`/,
+	);
+	expect(words, "a sort is named beneath the inbox").not.toMatch(
+		/mail\/WORD\/inbox\/[A-Za-z]/,
 	);
 	expect(words).toMatch(
 		/its fields: messages, latest, from \(him\|other: .*\), state \(waiting\|quiet\|none\)\./,
