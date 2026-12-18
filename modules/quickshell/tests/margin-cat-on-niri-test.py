@@ -2546,20 +2546,41 @@ def falls_off_a_row_put_out(shell: Shell, upper: Json, lower: Json) -> list[str]
     fell = [at for at in seen if at is not None and at["ledge"]["beat"] == "falls"]
     gone = [f"{at['ledge']}" for at in seen if at is not None and at["ledge"]["puppy"] is None]
     flown = by_the_top([at for at in seen if at is None or at["ledge"]["beat"] != "falls"])
-    told = [
-        f"{at['ledge']['beat']} {(at['ledge']['puppy'] or {}).get('pose')} "
-        f"{round((at['ledge']['puppy'] or {}).get('x', -1))} lie {len(at['ledge']['at'])}"
-        f" seat {at.get('seat')} her {round(at['x'])},{round(at['y'])}"
-        for at in seen
-        if at is not None
-    ]
-    brief = [
-        line
-        for nth, line in enumerate(told)
-        if nth == 0 or line.split(" seat ")[0] != told[nth - 1].split(" seat ")[0]
-    ]
+    with shell.log.open("rb") as log:
+        log.seek(out)
+        written = log.read().decode(errors="replace").splitlines()
+    runs: list[list] = []
+    for line in written:
+        if "LEDGE" in line:
+            runs.append([line[line.index("LEDGE") :][:700], 1])
+            continue
+        start = line.find("report[")
+        if start < 0 or not line.endswith("]"):
+            continue
+        report = line[start + len("report[") : -1]
+        at = placed(report[len(SITS) :]) if report.startswith(SITS) else None
+        if at is None:
+            continue
+        ledge = at["ledge"]
+        puppy = ledge["puppy"]
+        seat = at.get("seat")
+        walk = at.get("walk") or {}
+        line = (
+            f"w{at.get('window')} seat {seat and (seat['left'], seat['top'], seat['width'])}"
+            f" xy {round(at['x'])},{round(at['y'])} drawn {at.get('drawn')}"
+            f" aside {at.get('aside')} dep {int(bool(at.get('departing')))}"
+            f" walk {walk.get('beat')} kind {walk.get('kind')} mv {at.get('move')}"
+            f" scr {at.get('scrolled')} colMoved {at.get('columnMoved')} slides {at.get('slides')}"
+            f" | drw {ledge['drawn']} side {ledge['side']} at {ledge['at']} beat {ledge['beat']!r}"
+            f" pup {puppy and (puppy['pose'][5:], round(puppy['x']), puppy['up'])}"
+        )
+        if runs and runs[-1][0] == line:
+            runs[-1][1] += 1
+        else:
+            runs.append([line, 1])
     raise AssertionError(
-        f"SCRATCH gone+flown {gone + flown} fell {len(fell)}\n" + "\n".join("TRACE " + b for b in brief)
+        f"SCRATCH gone+flown {gone + flown} fell {len(fell)}\n"
+        + "\n".join(f"TRACE {line} *{count}" for line, count in runs[:400])
     )
 
 
