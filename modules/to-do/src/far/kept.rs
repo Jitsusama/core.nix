@@ -86,6 +86,7 @@ use crate::acts::{Answered, sayer};
 use crate::todo::ToDo;
 
 mod stands;
+pub(super) use stands::Sessions;
 use stands::{Quiet, Stands};
 
 /// The most to-dos kept that no session says.
@@ -146,8 +147,9 @@ enum Left {
 
 /// What the sessions' watch holds as the to-dos are weighed.
 pub(super) struct Heard<'a> {
-    /// Each session's record, by its key.
-    pub sessions: &'a [(&'a str, &'a Value)],
+    /// Each record of a session on another machine, by the name and
+    /// address it goes by.
+    pub sessions: &'a Sessions<'a>,
     /// The keys of the sessions the answer weighed for says changed.
     pub spoke: &'a BTreeSet<String>,
     /// Whether the node has said its sessions whole yet.
@@ -363,7 +365,7 @@ impl Book {
 
     /// Keeps each to-do `said` now as it is said, and gives what the
     /// journal is told of each first listed and each said again.
-    fn taken(&mut self, said: &[ToDo], sessions: &[(&str, &Value)]) -> Vec<String> {
+    fn taken(&mut self, said: &[ToDo], sessions: &Sessions<'_>) -> Vec<String> {
         let mut news = Vec::new();
         for todo in said {
             let mut item = todo.item.clone();

@@ -113,8 +113,9 @@ const HOLDS: &str = "which keeps its ask open";
 /// nothing (#8262's round, F22).
 const TURNED_AWAY: [i64; 2] = [75, 64];
 
-/// The net's keeper keeps the sends, whose record nix-offload writes.
-const KEEPER: &str = crate::hour::NET_RULES;
+/// Cadence's keeper, whose the net's rules are, keeps the sends, whose
+/// record nix-offload writes.
+const KEEPER: &str = crate::KEEPER;
 
 /// The harness's owner keeps its priority workflow, whose record gives
 /// each World git run and each build its turn, as it said on 1 December,

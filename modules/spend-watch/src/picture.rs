@@ -5,7 +5,7 @@
 //! reports all read this, so they never disagree.
 
 use crate::caps::{self, Cap, Clock};
-use crate::config::Config;
+use crate::config::{Config, ELSEWHERE};
 use crate::estimate::{Ratios, Shift};
 use crate::forecast::{self, Days, Paths, Shape};
 use crate::history::{History, sql as fail};
@@ -139,6 +139,10 @@ pub struct Picture {
     /// What each session spent rebuilding its context today, at list, by
     /// its whole id; read each pass, since today's turns are few.
     pub rebuilt_today: HashMap<String, f64>,
+    /// What the history's turns say of each session that spent today
+    /// that no hour's sum does: its last answer, and whether its turns
+    /// are out of the hours. Empty in a picture read for its spend alone.
+    pub turns: crate::session_turns::Turns,
     /// The share of each period's spend that went on rebuilding context a
     /// session already had, by the period's id, for those that spent.
     pub rebuilt: BTreeMap<&'static str, f64>,
@@ -262,6 +266,16 @@ impl Picture {
             .query_row("SELECT MAX(at) FROM turns", [], |row| row.get(0))
             .map_err(fail)?;
         let wasted = kept.wasted.said(history, &zone, now)?;
+        // A period cut one way says no session's day, so a picture read
+        // for its spend alone asks the turns nothing.
+        let turns = if kept.wasted.alone() {
+            crate::session_turns::Turns::default()
+        } else {
+            let spent = span(&pieces, &zone, today, today).iter();
+            let sessions = spent.map(|piece| piece.session.as_str());
+            let named = |session: &&str| !session.is_empty() && *session != ELSEWHERE;
+            crate::session_turns::Turns::read(history, sessions.filter(named))?
+        };
         let quests = read_quests(history)?;
         let crossings = crate::over::open(history)?;
         Ok(Picture {
@@ -287,6 +301,7 @@ impl Picture {
             waste_before: wasted.before,
             work: wasted.work,
             rebuilt_today: wasted.rebuilt_today,
+            turns,
             rebuilt: wasted.rebuilt,
             roots: roots(&quests),
             titles: quests

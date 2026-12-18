@@ -2091,9 +2091,9 @@ in
     pixels = animals.puppyBearingAbout;
   };
   # His gallop with a letter held and his pack on, for a far way in with somebody
-  # waiting: puppyBolting's legs under puppyBearingA's head, trunk and pack, so the
-  # letter's place is the carry's (column 10, row 18), and a row lower in B (row 19),
-  # where the whole of him is stretched out a row lower as puppyBoltingB is.
+  # waiting: puppyBolting's legs, pack, ear and tail under puppyBearingA's head, which
+  # goes as puppyBolting's does, so the letter's place is the carry's (column 10, row
+  # 18) in D and in B, a row higher in A (row 17) and a row lower in C (row 19).
   puppyRushingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2280,9 +2280,13 @@ in
     pixels = animals.puppyScratchingB;
   };
   # His gallop with his pack on, for a long way after her (Joel, 2026-12-15 19:39Z:
-  # "follow after the kitty when I move windows"): his head, trunk and pack are
-  # puppyPostingA's own and only his legs change. A pushes off his hind legs, B is
-  # stretched out a row lower, C lands on his forelegs, D gathers all four under him.
+  # "follow after the kitty when I move windows"), all of him moving in each drawing as
+  # all of her does (2026-12-17 23:10Z: "way less care and attention than the kitty"):
+  # it was puppyPostingA over four pairs of legs. A pushes off his hind legs, his head a
+  # row up and his ear swung back; B is stretched out, his trunk and pack a row lower,
+  # his head level and his ear streaming flat; C lands on his forelegs, his head a row
+  # down and his ear thrown up; D gathers all four under him, his back arched and his
+  # pack a row up on it. His pack is the one bag, moved and never redrawn.
   puppyBoltingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2836,6 +2840,13 @@ in
     glyph = nerd "f042a";
     console = "p";
     means = "a printer, with its ink and the pages it has printed";
+  };
+  # A door with its padlock, since the padlock alone is locked's and the
+  # session's.
+  doorLock = {
+    glyph = nerd "f10af";
+    console = "d";
+    means = "a door lock, with its bolt and battery";
   };
   phone = {
     glyph = nerd "f011c";

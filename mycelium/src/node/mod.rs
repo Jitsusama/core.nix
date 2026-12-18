@@ -121,6 +121,7 @@ mod eases_a_day;
 use eases_a_day::eases_said;
 mod eases_onto;
 use eases_onto::EasesOnto;
+mod elsewhere;
 mod end_how;
 mod end_refused;
 mod ended;
@@ -9696,7 +9697,7 @@ impl<S: Store> Shared<S> {
             saturation: Arc::default(),
             health: keep_own_health(health),
             stops_starts: stops_starts::Slot::default(),
-            built: Arc::default(),
+            built: Arc::new(daemon::Built::unrested(&[kinds::LEAVES])),
             receptors: held,
             stimuli,
             sensing,
@@ -13818,11 +13819,6 @@ impl<S: Store> Shared<S> {
         Response::Messages(self.lock().state.recent(groups, limit))
     }
 
-    /// What [`Self::answer`] says of a lend, which is answered elsewhere.
-    const LEND_BY: &str = "a lend is answered by `lend`";
-    /// What it says of a session's entries asked over a link, as that is.
-    const ASKED_BY: &str = "a session's entries asked over a link are answered by `entries::Asked`";
-
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
@@ -13840,43 +13836,17 @@ impl<S: Store> Shared<S> {
                 self.with_makes_marked(self.as_carried(self.as_heard(self.machines_and_left()))),
             )),
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
-            Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => Ok(self.started_by(held)),
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
-            Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
             Request::Send(said) => self.sent(&said),
             Request::Flows => Ok(self.flows_told()),
-            Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
-            Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
-            Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
-            Request::Present => Err("being present is answered by `be_present`".to_owned()),
-            Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
-            Request::Start(_) => Err("a start is answered by `start`".to_owned()),
-            Request::Takes(_) => Err("answered by `would_take`".into()),
-            Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
-            Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
-            Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
-            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(Self::ASKED_BY.into()),
-            Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
-            Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
-            Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
-            Request::Places {} => Err("places are answered by `places`".to_owned()),
-            Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
-            Request::Chemosense(_) => Err("answered by `chemosense`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::TakenUp {} => Ok(Response::TakenUp(self.taken_up())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
-            Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
-            Request::Lend(_) | Request::LendBeside { .. } => Err(Self::LEND_BY.into()),
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
-            Request::Offers => Err("offers are answered by `offers`".to_owned()),
-            Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
-            Request::End { .. } => Err("an end is answered by `end`".to_owned()),
-            Request::EndStart { .. } => Err("a starter's end is answered by `end_start`".into()),
-            Request::EndOrphan { .. } => Err(end_refused::ORPHANS_BY.into()),
             // No node keeps who orchestrates what. The three asks of it
             // are answered as a harness from before this reads them, to
             // whoever asks, with nothing proved, read or written.
@@ -13885,40 +13855,7 @@ impl<S: Store> Shared<S> {
                 heads: None,
                 quests: Vec::new(),
             }),
-            Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
-            Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
-            Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
-            Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
-            // A spawner by `spawned`, a tender by `tends::be_tending`.
-            Request::Spawned { .. } | Request::Tends(_) => Err("answered before this".to_owned()),
-            Request::Typed(_)
-            | Request::WasTyped(_)
-            | Request::WasSteered(_)
-            | Request::WasStarted(_)
-            | Request::SteerCrossed(_)
-            | Request::SteerPassed(_) => Err(marks::ANSWERED_BY.into()),
-            Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
-            Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
-            Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
-            Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
-            Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
-            Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
-            Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
-            Request::Unbegun(_)
-            | Request::SettleAsked(_)
-            | Request::Secret(_)
-            | Request::Stops(_)
-            | Request::StartsOf(_)
-            | Request::RelayedEnded(_)
-            | Request::EndedFrom(_)
-            | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
-            Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
-            Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
-            Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
-            Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
-            Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
-            Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
             Request::MachineSenses {
                 machine: name,
                 source,
@@ -13927,7 +13864,7 @@ impl<S: Store> Shared<S> {
                 fences,
                 ..
             } => self.machine_senses((&name, &source), &units, after, &fences),
-            Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
+            other => elsewhere::said(&other),
         }
     }
 
@@ -16492,8 +16429,8 @@ impl<S: Store> Shared<S> {
     /// began and the session is not brought back. One it failed at its
     /// start otherwise, or after, is brought back by nobody. It carries on
     /// from this node's memory, for as long as any carry carried on waits
-    /// ([`CARRIED_ON_WITHIN`]): a node stopped before its session left
-    /// starts it nowhere.
+    /// ([`CARRIED_ON_WITHIN`]): a node stopped by then keeps it as
+    /// failed once it runs again ([`Self::end_unended`]).
     fn carry_eased_on(&self, eased: Eased, shares: Arc<Places>) {
         let Eased {
             target,

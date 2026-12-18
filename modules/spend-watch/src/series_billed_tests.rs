@@ -109,3 +109,47 @@ fn a_run_s_agent_billed_in_a_turnless_hour_is_its_run_s_on_the_bill_s_budget() {
         "a run's agent's bill isn't its run's, under its session, on the bill's budget"
     );
 }
+
+// A piece says whether it is a run's, shown under the session that
+// started it, or that session's own: a session's own is its today less
+// its runs, which a kind can't tell, since an agent's own turns read
+// `subagent:` as a run's do. A run's are its agents' logged turns, the
+// rest of its total and its agents' bills; a session's own are its
+// turns, its bill in a turnless hour and, for a swarm's agent, its own
+// turns under its kind.
+#[test]
+fn a_piece_says_whether_it_is_a_run_s_or_its_session_s_own() {
+    let history = history();
+    turn(&history, "me", H, "opus", 10.0, Some("Q1"));
+    turn(&history, "r1", H, "opus", 3.0, None);
+    run(&history, "council", "me", H, 5.0, &["r1"]);
+    turn(&history, "acp", H, "sonnet", 30.0, None);
+    history
+        .db
+        .execute("UPDATE sessions SET kind = 'swarm' WHERE id = 'acp'", [])
+        .expect("the session is made a swarm's agent");
+    billed(&history, "warehouse", H + 1, "pi", "opus", Some("r1"), 2.0);
+    billed(&history, "warehouse", H + 1, "pi", "opus", Some("me"), 4.0);
+    settle(&history, H + 2);
+    let pieces = read(&history, H, H + 2).unwrap().pieces(&Ratios::default());
+    let mut said: Vec<(i64, &str, &str, bool)> = pieces
+        .iter()
+        .map(|piece| {
+            let (session, kind) = (piece.session.as_str(), piece.kind.as_str());
+            (piece.hour, session, kind, piece.run)
+        })
+        .collect();
+    said.sort_unstable();
+    said.dedup();
+    assert_eq!(
+        said,
+        [
+            (H, "acp", "subagent:swarm", false),
+            (H, "me", "agent", false),
+            (H, "me", "subagent:council", true),
+            (H + 1, "me", "agent", false),
+            (H + 1, "me", "subagent:council", true),
+        ],
+        "a piece didn't say whether it is a run's or its session's own"
+    );
+}
