@@ -22,6 +22,7 @@ use crate::holds;
 use crate::running;
 use crate::state::{State, now, short};
 use crate::subtests;
+use crate::watch::vouched::{self, Made};
 use crate::watch::{
     Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, built, unasked,
     untaken,
@@ -601,21 +602,30 @@ impl Real {
                 ),
             );
         }
-        let (_, sha) = self.onto_newest(branch, &cut_from, sha, message, change)?;
+        let (main, sha) = self.onto_newest(branch, &cut_from, sha, message, change)?;
         drop(moving);
-        self.pull(branch, title, body, &sha)
+        // The one commit the net's own yes is written on: this land cut
+        // it, checked it and pushed it, and none comes from elsewhere.
+        let made = Made {
+            branch: branch.to_owned(),
+            sha,
+            main,
+        };
+        self.pull(title, body, &made)
     }
 }
 
 impl Real {
-    /// Open a PR for `branch`, or take up the one already open for it, and
-    /// merge it at `sha`. On 10 November GitHub refused the net's merge of
-    /// a quarantine a moment after its push, saying the head had moved, and
-    /// the PR it left open made every later land of that test fail at
-    /// opening one.
-    fn pull(&self, branch: &str, title: &str, body: &str, sha: &str) -> Result<Merged, String> {
+    /// Open a PR for the branch of `made`, or take up the one already
+    /// open for it, and merge it at its commit, the net's own yes written
+    /// there first (`watch/vouched.rs`). On 10 November GitHub refused the
+    /// net's merge of a quarantine a moment after its push, saying the
+    /// head had moved, and the PR it left open made every later land of
+    /// that test fail at opening one.
+    fn pull(&self, title: &str, body: &str, made: &Made) -> Result<Merged, String> {
         let slug = self.slug();
-        let made = run(Command::new("gh").args([
+        let branch = made.branch.as_str();
+        let opened = run(Command::new("gh").args([
             "pr",
             "create",
             "--repo",
@@ -629,9 +639,9 @@ impl Real {
             "--body",
             body,
         ]));
-        let pr = match made {
-            Ok(made) => {
-                pr_named(&made).ok_or_else(|| format!("gh made a PR it didn't name: {made}"))?
+        let pr = match opened {
+            Ok(link) => {
+                pr_named(&link).ok_or_else(|| format!("gh made a PR it didn't name: {link}"))?
             }
             Err(why) => {
                 let pr = open_already(&why).ok_or(why)?;
@@ -652,32 +662,17 @@ impl Real {
                 pr
             }
         };
-        let merge = || {
-            run(Command::new("gh").args([
-                "pr",
-                "merge",
-                &pr.to_string(),
-                "--repo",
-                &slug,
-                "--merge",
-                "--match-head-commit",
-                sha,
-            ]))
+        // The yes's write is given the twenty seconds `ready`'s is; the
+        // merge is waited on, as it was.
+        let gh = |asked: &[&str]| match asked.first() {
+            Some(&"api") => crate::pulls::gh_within(20, asked),
+            _ => run(Command::new("gh").args(asked)),
         };
-        let mut merging = merge();
-        for _ in 0..3 {
-            match &merging {
-                Err(why) if head_not_seen(why) => {
-                    // GitHub takes a few seconds to see a push as the PR's
-                    // head, and the merge names that head, so it's asked
-                    // again after a pause rather than at once.
-                    std::thread::sleep(Duration::from_secs(10));
-                    merging = merge();
-                }
-                _ => break,
-            }
-        }
-        merging.map_err(|why| refused(pr, &why))?;
+        // GitHub takes a few seconds to see a push as the PR's head, and
+        // the merge names that head, so it's asked again after a pause
+        // rather than at once.
+        let pause = || std::thread::sleep(Duration::from_secs(10));
+        vouched::merged(&slug, pr, made, &gh, &pause).map_err(|why| refused(pr, &why))?;
         Ok(Merged { pr })
     }
 }
@@ -767,12 +762,6 @@ fn refused(pr: u64, why: &str) -> String {
         return format!("{MOVED}: #{pr} was refused: {why}");
     }
     format!("#{pr} is open but didn't merge: {why}")
-}
-
-/// Whether GitHub refused a merge only because it hadn't yet seen the
-/// pushed commit as the PR's head.
-fn head_not_seen(why: &str) -> bool {
-    why.contains("Head branch was modified")
 }
 
 /// Whether a build's log says its builder couldn't fetch the commit's own
@@ -2239,21 +2228,6 @@ mod tests {
             pr_named("https://github.com/someone/core.nix/pull/2952\n"),
             Some(2952),
             "the PR gh opened wasn't read from its link"
-        );
-    }
-
-    #[test]
-    fn a_merge_github_refused_before_seeing_the_push_is_asked_again() {
-        assert!(
-            head_not_seen(
-                "gh failed: GraphQL: Head branch was modified. Review and try the merge again. \
-                 (mergePullRequest)"
-            ),
-            "GitHub's lag after a push wasn't seen as one"
-        );
-        assert!(
-            !head_not_seen("gh failed: GraphQL: Base branch was modified. (mergePullRequest)"),
-            "a moved main, which the net lands onto afresh, was asked again"
         );
     }
 

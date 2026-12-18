@@ -212,6 +212,7 @@ impl<S: Store> Shared<S> {
             command: command(&asked.session, workspaces, worker),
             life: Some(life),
             word: Some(format!("lays-{}", &whole.named[..32])),
+            stranger: run::stranger::Whose::Own,
         }));
         laid_run::named(&mut run)?;
         let mut node = self.clone();

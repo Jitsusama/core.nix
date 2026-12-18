@@ -19,6 +19,7 @@ import type { Board } from "../../../lib/mesh/lease.ts";
 import { nodeMachine, type OrderedCarry } from "../../../lib/mesh/steer-who.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
 import { leasesHolding, treesHolding } from "../leases/holding.ts";
+import { ownAskAside } from "../leases/own-ask.ts";
 import { holdsOf } from "../moving.ts";
 import { hostViews } from "../screen.ts";
 
@@ -55,6 +56,12 @@ export interface HoldsAt {
 	 * can't be read; what its kept file holds by default.
 	 */
 	readonly kept?: (session: string) => readonly KeptWant[] | undefined;
+	/**
+	 * The claims of the background jobs out that only wait and ask the
+	 * session's own carry: a carry it asked of itself counts none of
+	 * them (leases/own-ask.ts). None where left out.
+	 */
+	readonly asking?: () => Iterable<string>;
 }
 
 /**
@@ -154,7 +161,8 @@ function asksHolding(at: HoldsAt): string | undefined {
  * what would keep it from moving (moving.ts's holdsOf, its run aside),
  * a window open on it where a node chose the carry, an ask of the
  * person's the machine it would go to wouldn't say again, the leases it
- * holds, a rebase halted in a tree it holds, a tree the
+ * holds but that of the command that asked this carry of the session
+ * itself, a rebase halted in a tree it holds, a tree the
  * room it would go to doesn't take or doesn't say it makes. A harness
  * its install left long ago isn't read here: the carry reads that
  * itself, once, at its first look, with whether anything follows the
@@ -175,7 +183,13 @@ export async function orderedHolds(
 		}),
 		windowHolding(at),
 		asksHolding(at),
-		leasesHolding(at.board, at.session, runEnded),
+		leasesHolding(
+			at.board,
+			at.session,
+			runEnded,
+			undefined,
+			ownAskAside(at.going, at.session, at.asking?.()),
+		),
 		...(await treesHolding(at.session, at.going)),
 	]);
 }

@@ -130,7 +130,7 @@ keyed, and costs its ask that word alone.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree`, `handed_back`, `pushed`, `clean` or `drop`, is read, and nothing is judged or kept by it (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since, or a hold a carry's arrival began whose line says its session left started by `cell`, heard standing on `from` (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | an `Err`: a node ends nothing for the orchestrator of a starter that has ended, whom `orphaned` names, and reads the ask as an ask of its own, so that a client from before this is refused in words (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?, "cores"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "laid_stranger"?, "ran"?, "cores"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on", "with"?, "fed"?}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone, or `with` the one word its row says it takes, and `fed` the bytes of input that follow as a fed run's do where its row says it is fed; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a worker machine beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
@@ -13625,9 +13625,12 @@ code, or 255 when it couldn't run.
 A run so asked is tied to its asker: the asker hangs up and it is
 stopped. `mycelium run --lay` lays one that isn't, held on its
 machine as a session is and asked of later by its name with
-`mycelium ran`; its `Run` says `"laid"`, and an ask of one says
-`"ran"`, each beside a `"command"` that is empty ([A Laid
-Run](the-socket/a-laid-run.md#a-laid-run)).
+`mycelium ran`; its `Run` says `"laid"`, or `"laid_stranger"`
+where it is a stranger's, and an ask of one says `"ran"`, each
+beside a `"command"` that is empty ([A Laid
+Run](the-socket/a-laid-run.md#a-laid-run)). A node or a link's end
+from before `"laid_stranger"` reads past it, is left a run that
+names no command and refuses it: it lays nothing.
 
 `mycelium run --input` feeds the command its asker's standard input,
 on the machine whose node it asks or on one a link joins that node
@@ -13761,7 +13764,36 @@ folder and begins in whatever folder it named: never the scratch
 of the hypha it names, nor the one kept for the machine that asked,
 where a later run of the person's own code begins. That scratch is removed whole as the run ends, before
 its asker reads how, and one a node that stopped mid-run left goes
-as the next stranger's run begins there. A machine that keeps no
+as a node starts there and as the next stranger's run begins
+there. One a laid run that runs began in stands for as long as
+that run's holder lives ([A Laid Run](the-socket/a-laid-run.md#a-laid-run)).
+The run's account can hold none so.
+Where `runs_stranger` runs the command as another account than
+the node's, what the run wrote is that account's, and the node's
+own removal is refused for want of permission. The node clears
+such a scratch through the same words, as a stranger's run goes
+through them: it runs `sh -c 'chmod -R u+rwX . 2>/dev/null; find .
+-mindepth 1 -delete'`, begun in the scratch, which it opens as the
+folder it is and through no link, strictly fenced, for 900 seconds
+at the most, and removes the scratch itself after. Ahead of those
+two commands the script is told the scratch's whole path, every
+link in it read, and where `pwd -P` says any other folder, as
+where a launcher that can't enter the folder it was given starts
+in another, it ends 64 saying where it began and deletes nothing.
+How it ended is said in the node's log: with the scratch that
+stands, as below, or of one that is gone, `a stranger's scratch
+at PATH is gone, but what clears it as the account that wrote
+there` and how. It names no
+word the stranger's run wrote, it goes through the shell a
+stranger's run goes through, in that run's fence, and it runs
+behind the run's end, which no asker waits on. A scratch that
+stands after that is said once
+in the node's log, `a stranger's run has ended, but its scratch at
+PATH couldn't be taken away:` and why, and that node doesn't try
+it again; a node that starts there tries it once. Known wrong: two
+nodes that keep one scratch folder each read the other's
+strangers' scratches as left by a node that stopped. A machine
+that keeps no
 scratch refuses it: ``<machine> keeps no scratch to begin a
 stranger's run in, so nothing ran; ask it on a machine that keeps
 one, and say the lack here as a finding``. One at a commit begins

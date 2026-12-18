@@ -109,6 +109,23 @@ export interface RunningJob {
 export interface JobOutcome {
 	readonly summary: string;
 	readonly failed?: boolean;
+	/**
+	 * What its work said, for a read of the job once it has ended, from
+	 * a producer that held it: a host keeps it past the result's
+	 * delivery, and takes it too from a job whose end it said before the
+	 * work was down, as one stopped.
+	 */
+	readonly said?: JobSaid;
+}
+
+/** What a job's work said in all, as it may be said after its end. */
+export interface JobSaid {
+	/** How it ended, as its summary says it: `exited 0 after 2 minutes`. */
+	readonly how: string;
+	/** The end of its output, already scrubbed; empty when it said none. */
+	readonly output: string;
+	/** The file all of its output is kept in, where its summary left some out. */
+	readonly kept?: string;
 }
 
 /** One job the host is holding. */

@@ -134,10 +134,9 @@ function banded(runs, within) {
     return [NEAR + EASE, runs, runs + SLOWS, runs + SLOWS + run,
         runs + SLOWS + run + QUICKENS];
 }
-function band(off, runs) {
-    const reach = banded(runs);
-    const found = reach.findIndex(to => off < to);
-    return found < 0 ? reach.length : found;
+function band(off, reach) {
+    return (off >= reach[0]) + (off >= reach[1]) + (off >= reach[2]) + (off >= reach[3])
+        + (off >= reach[4]);
 }
 
 // A drawing's place in its gallop's four (Joel, 2026-12-15: "follow after the kitty";
@@ -283,10 +282,11 @@ function between(from, to, hurries, how) {
     const eased = NEAR + EASE;
     const runs = { out: Math.max(HURRIES, hurries?.out ?? 0),
         back: Math.max(HURRIES, hurries?.back ?? 0) };
+    const reach = { out: banded(runs.out), back: banded(runs.back) };
     let meets = Math.floor(span / 2);
     if (hurries && span > 2 * eased) {
         meets = eased;
-        while (meets < span - eased && band(meets, runs.out) < band(span - meets, runs.back)) {
+        while (meets < span - eased && band(meets, reach.out) < band(span - meets, reach.back)) {
             meets += 1;
         }
     }
@@ -294,10 +294,10 @@ function between(from, to, hurries, how) {
     // After her, its trot is her walk's pace however short the way.
     const over = Math.max(0, (hurries ? 2 * FAR : Math.min(span, 2 * FAR)) - 2 * eased);
     const back = far(middle, to, { stops: true, over, glass, rounds: how.rounds,
-        hurries: hurries ? { from: runs.back, most: Math.max(1, band(meets, runs.out)),
+        hurries: hurries ? { from: runs.back, most: Math.max(1, band(meets, reach.out)),
             pace: hurries.pace } : undefined });
     const out = far(from, middle, { stops: false, over, glass, turned: how.turned,
-        hurries: hurries ? { from: runs.out, most: Math.max(1, band(span - meets, runs.back)),
+        hurries: hurries ? { from: runs.out, most: Math.max(1, band(span - meets, reach.back)),
             pace: hurries.pace } : undefined });
     const one = shown(out, true) + shown(back, false) <= MEETS;
     const last = out[out.length - 1];
@@ -306,17 +306,17 @@ function between(from, to, hurries, how) {
     const late = leaps ? galloped(last.gallop + (one ? 0 : 1) - back[0].gallop) : 0;
     // Each step of the way out with how many of its gallop's drawings came before its.
     let before = -1;
+    // A step with another stride and gallop, its fields named: Object.assign cost ten times it.
+    const kept = (step, stride, gallop) =>
+        ({ x: step.x, stride, frames: step.frames, canter: step.canter, gallop });
     const counted = out.map((step, at) => {
         const leapt = (step.gallop ?? null) !== null;
         before += leapt && step.stride !== out[at - 1]?.stride ? 1 : 0;
-        return Object.assign({}, step, {
-            stride: wrapped(step.stride + turned),
-            gallop: leapt && before >= late ? galloped(before - late) : null
-        });
+        return kept(step, wrapped(step.stride + turned),
+            leapt && before >= late ? galloped(before - late) : null);
     });
     const whole = leaps && before + 1 - late >= GALLOPS;
-    const trotted = step => Object.assign({}, step, { gallop: null });
-    const steps = counted.concat(back).map(step => whole ? step : trotted(step));
+    const steps = counted.concat(back).map(step => whole ? step : kept(step, step.stride, null));
     // Each half ends on what was left of a frame's ground where they meet: hurrying,
     // the two are one frame where that's no drawing lost, so it never checks a frame
     // mid-gallop, and else they share that ground evenly, so neither is a frame's jerk.

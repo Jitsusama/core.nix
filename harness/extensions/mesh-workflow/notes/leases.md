@@ -147,7 +147,14 @@ doing only when it is the easy thing:
   since only its session knows whether waiting is all it does: on
   18 December a wake written as `python3 -c "... time.sleep(...)"`
   and a poll whose pattern held `\|` each kept an idle session on a
-  machine being emptied. One known only by a label cut
+  machine being emptied. A command that only waits and asks its
+  session's own carry, each asking step `mycelium carry` with
+  `--itself` among plain or quoted words
+  ([`asks-carry.ts`](../../../lib/internal/priority/asks-carry.ts)),
+  claims as any command does, and the carry it asked for counts
+  that claim out ([`leases/own-ask.ts`](../leases/own-ask.ts)); it
+  is told so as it starts, and one that asks in words not read so
+  is told the words that are. One known only by a label cut
   short claims too, unless its jobs' keeper took it up as work
   any machine runs again (`waits` on `jobs:taken-up:v1`), as a
   timer a carry left is: that only waits, whatever its label
