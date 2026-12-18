@@ -234,11 +234,13 @@ async fn a_run_a_worker_asks_again_alike_is_refused_each_time_and_counted_once()
 }
 
 // Two asks are alike where they name one command, one folder, one
-// command to be fed for and one act: one that differs in any of
-// those is another ask, counted for itself, and none of them again.
+// command to be fed for and one act asked with one word: one that
+// differs in any of those is another ask, counted for itself, and
+// none of them again.
 #[tokio::test]
 async fn runs_a_worker_asks_that_differ_in_what_they_ask_are_each_counted() {
     let act = |name: &str| json!({"name": name, "asker": "tern/lane01"});
+    let worded = json!({"name": "reads-file-events", "asker": "tern/lane01", "with": "rows"});
     let fed = json!({"command": ["cat"], "bytes": 3});
     let differing = [
         json!({"folder": "/srv/rows"}),
@@ -246,15 +248,16 @@ async fn runs_a_worker_asks_that_differ_in_what_they_ask_are_each_counted() {
         json!({"folder": "/srv/rows", "command": ["ls"]}),
         json!({"folder": "/srv/rows", "command": [], "act": act("restarts-file-events")}),
         json!({"folder": "/srv/rows", "command": [], "act": act("reads-file-events")}),
+        json!({"folder": "/srv/rows", "command": [], "act": worded}),
         json!({"folder": "/srv/rows", "command": [], "fed": fed}),
     ];
     let twice = differing.iter().chain(&differing).cloned();
     let asked: Vec<Run> = twice.map(asked_saying).collect();
     let (failed, _) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, asked).await;
-    assert_eq!(failed.len(), 12, "each is refused, both times it is asked");
+    assert_eq!(failed.len(), 14, "each is refused, both times it is asked");
     assert_eq!(
         runs_counted(),
-        6,
+        7,
         "each that differs is counted once, and none again"
     );
 }
