@@ -57,9 +57,10 @@ in order and says each step:
    a Mac whose node doesn't say `fences_held`, and a machine whose
    fence `runs` nothing, as that look refuses them. One declaring
    the agent fence is refused a Mac whose `declared` says
-   `pi_fences_itself` too, where pi would lift that fence. One
-   declaring none is an unfenced session's. Where that machine's
-   strict fence `holds_no_agent`, it is read by who works there as its node says
+   `pi_fences_itself` as well, since pi lifts that fence there.
+   One declaring none is an unfenced session's. Where that
+   machine's strict fence `holds_no_agent`, it is read by who
+   works there as its node says
    `attended`: it goes where a person does, and is refused where
    none does or the node doesn't say, since the person's carry
    declares the fence its session ran in and no node raises it.
@@ -3247,7 +3248,7 @@ goes to a machine a session came from within the hour, nor to a Mac
 whose node doesn't say `fences_held` (see The Socket), since the node
 starts what it carries in the agent fence at the least, nor, but
 for a strict session, to a Mac whose `declared` says
-`pi_fences_itself`, where pi would lift that fence. A strict
+`pi_fences_itself`, since pi lifts that fence there. A strict
 session goes only to a machine that says its `system`, from one that
 says its own: one that names none is a node from before this, and
 what can't be told can't be judged. It goes to a machine of another
