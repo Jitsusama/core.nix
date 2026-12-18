@@ -254,4 +254,41 @@ mod tests {
             );
         }
     }
+
+    // The word grants nothing, so one of another shape refuses no
+    // steer: a refusal would lose the person the answer it dates. It
+    // is passed over whole and never written in part, since a reader
+    // takes what is written as the whole of what was said.
+    #[test]
+    fn a_word_of_an_answer_kept_of_another_shape_is_passed_over_and_refuses_nothing() {
+        let pick = json!({"act": "answer", "want": "question@t", "value": "yes"});
+        let given = "2026-12-18T06:57:56.661Z";
+        let passed_over = [
+            json!(given),
+            json!(true),
+            json!([given]),
+            Value::Null,
+            json!({}),
+            json!({"since": "2026-12-18T06:50:00.000Z"}),
+            json!({"given": 1_797_577_076_661_i64}),
+            json!({"given": "a minute ago"}),
+            json!({"given": ""}),
+            json!({"given": given, "since": ""}),
+            json!({"given": given, "since": 7}),
+            json!({"given": given, "since": "s".repeat(NAME_MOST + 1)}),
+            json!({"given": given, "since": "one line\nand another"}),
+            json!({"given": given, "hash": "aa"}),
+            json!({"given": given, "hash": "00000000000000ag"}),
+            json!({"given": given, "hash": "00000000000000aaa"}),
+            json!({"given": given, "hash": 170}),
+            json!({"given": given, "kept": "for an hour"}),
+        ];
+        for kept in &passed_over {
+            assert_eq!(
+                kept_written(&pick, kept),
+                pick,
+                "what is written of an answer saying it was kept as {kept}"
+            );
+        }
+    }
 }
