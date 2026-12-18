@@ -36,7 +36,10 @@
 # signed would be taken, and its next key is a new disk's.
 #
 # The mark says only that a key may be made, and is believed only as
-# root's own file in a folder only root writes. A key once made stays
+# root's own file in a folder only root writes. It is read again once
+# the key is made and before it is kept, since making one takes
+# seconds: a mark taken away in them is a machine that may give an
+# account root again, and it keeps no key. A key once made stays
 # and signs whether the mark still lies or not, since taking a key from
 # under a daemon fails its builds: a key is dropped where it is
 # trusted. A key that is no longer root's own file of mode 0600, that
@@ -105,14 +108,12 @@ asks=("${curl:?}" -q --noproxy '*' -fsS --max-time 30
   --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 120
   -H 'Metadata-Flavor: Google')
 
-keyed=yes
-[[ -e "${secret}" || -L "${secret}" ]] || keyed=no
-if [[ ${keyed} == no ]]; then
-  if [[ ! -e "${mark:?}" && ! -L "${mark}" ]]; then
-    echo "${mark} doesn't lie, so this machine makes no store key of its own"
-    exit 0
-  fi
-  is=
+# marks: `lies` is yes where the mark lies as root's own and no where
+# none lies; it ends the run where one lies as anything else.
+marks() {
+  local is=
+  lies=no
+  [[ -e "${mark:?}" || -L "${mark}" ]] || return 0
   [[ ! -f "${mark}" || -L "${mark}" ]] || is=$(stat -c %u -- "${mark}")
   [[ "${is}" == 0 ]] ||
     refuses "${mark} isn't root's own plain file, so no store key is made by it"
@@ -121,6 +122,17 @@ if [[ ${keyed} == no ]]; then
   is=$(stat -c '%u %a' -- "${mark%/*}")
   [[ "${is}" == "0 "* && "${is: -2:1}" != [2367] && "${is: -1}" != [2367] ]] ||
     refuses "${mark%/*} isn't a folder only root writes, so no store key is made by a mark in it"
+  lies=yes
+}
+
+keyed=yes
+[[ -e "${secret}" || -L "${secret}" ]] || keyed=no
+if [[ ${keyed} == no ]]; then
+  marks
+  if [[ ${lies} == no ]]; then
+    echo "${mark} doesn't lie, so this machine makes no store key of its own"
+    exit 0
+  fi
 fi
 
 machine=$("${asks[@]}" "${metadata:?}/instance/name") ||
@@ -161,8 +173,17 @@ if [[ ${keyed} == no ]]; then
     rm -f -- "${secret}.writing"
     waits "no store key could be made, so nothing is signed"
   }
+  # The mark again. Until the key takes its name the secret just
+  # made goes with the run, so a mark refused here keeps none either.
+  trap 'rm -f -- "${secret}.writing"' EXIT
+  marks
+  if [[ ${lies} == no ]]; then
+    echo "${mark} went while this machine's store key was made, so none is kept"
+    exit 0
+  fi
   sync -- "${secret}.writing"
   mv -f -- "${secret}.writing" "${secret}"
+  trap - EXIT
   sync -- "${kept}"
   echo "made the store key ${machine}-store-${number}"
 fi
