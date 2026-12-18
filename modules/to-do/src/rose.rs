@@ -21,12 +21,9 @@
 //! The book is each to-do as it was last told, kept in a file (ROSE)
 //! and read as the daemon starts, so a row that stood under now as
 //! the daemon stopped rises for no start and no notice is spent by
-//! one. A start itself tells such a row otherwise for a while: one
-//! made ready by a check is held until that check first ends, and a
-//! done owed its session is late only a minute after. So a row the
-//! book has under now, told after a start as not there yet with
-//! nothing of its ask or his word moved, stays in the book as it was
-//! until it is told under now or told otherwise ([`Entry::rests`]). A
+//! one. A start itself tells some rows otherwise for a while, and
+//! what a start alone makes of a to-do is never a rising
+//! (rose/start.rs). A
 //! to-do that stood as the daemon first kept a book, or as it starts
 //! with none it can read, bears no `rose`: it rose before anything
 //! said why. One told no longer is kept, [`LEFT_MOST`] of them at the
@@ -222,19 +219,6 @@ impl Entry {
         !self.raised.is_empty() && self.raised == other.raised && self.asks_as(other)
     }
 
-    /// Whether `now`, told after a start, says only what a start makes
-    /// of this one, which stood under now as the daemon stopped: it is
-    /// not there yet, with nothing of its ask moved and his word as it
-    /// was, or his done on it standing again where the row was back
-    /// for that done unsent, which a start owes anew.
-    fn rests(&self, now: &Told) -> bool {
-        let entry = &now.entry;
-        let owed = self.rose.as_ref().is_some_and(|rose| rose.why == "owed");
-        let word = self.word == entry.word || (owed && entry.word.as_deref() == Some("done"));
-        let same = self.far == entry.far && self.raised == entry.raised && self.asks_as(entry);
-        entry.state != "now" && same && word && !now.anew && now.changed.is_empty()
-    }
-
     /// What of this one's ask `now` reads otherwise in, by name.
     fn apart(&self, now: &Entry) -> Option<Vec<String>> {
         let was = (self.said.as_str(), self.known.as_deref());
@@ -246,12 +230,14 @@ impl Entry {
 /// A to-do as its record tells it now: what the book keeps of it, and
 /// what its record says that no book keeps: that his word stands no
 /// longer for its being raised `anew`, or for what of its ask
-/// `changed`, and that a done of his is `owed` its session.
+/// `changed`, that a done of his is `owed` its session, and that it
+/// is held by a check of which nothing is found yet (`unjudged`).
 struct Told {
     entry: Entry,
     anew: bool,
     changed: Vec<String>,
     owed: bool,
+    unjudged: bool,
 }
 
 /// The to-do `record` tells, by its key without its kind; none for a
@@ -272,6 +258,11 @@ fn told_of(record: &Value) -> Option<(String, Told)> {
     // The mark outlives the turning (acts/turned.rs), so what is kept
     // is how often, and a rising is the count moving.
     let times = |mark: &Value| mark.get("times").and_then(Value::as_u64).unwrap_or(1);
+    // Nothing is said of a check until its first run of the daemon's
+    // ends (main.rs's `judged`), and its to-do is held until then.
+    let checked = item
+        .pointer("/readyWhen/check")
+        .is_some_and(Value::is_string);
     let entry = Entry {
         far: record.get("far") == Some(&json!(true)),
         state: state.to_owned(),
@@ -291,6 +282,7 @@ fn told_of(record: &Value) -> Option<(String, Told)> {
         anew,
         changed: changed.map(str::to_owned).collect(),
         owed: record.get("owed").is_some(),
+        unjudged: state != "now" && checked && record.get("verdict").is_none(),
     };
     Some((key.to_owned(), told))
 }
@@ -398,9 +390,8 @@ struct Held {
     book: BTreeMap<String, Entry>,
     /// Whether no book was read, so what is told first stood before it.
     fresh: bool,
-    /// Each to-do the book read had under now that this run has not
-    /// told there yet, nor told otherwise than a start does.
-    carried: BTreeSet<String>,
+    /// What this run may still tell as a start alone makes it.
+    start: Start,
     written: Option<String>,
     unwritten: bool,
     lines: Vec<String>,
@@ -454,10 +445,7 @@ impl Held {
             ));
             return held;
         };
-        let stood = |(key, entry): (&String, &Entry)| {
-            (entry.state == "now" && entry.left.is_none()).then(|| key.clone())
-        };
-        held.carried = book.iter().filter_map(stood).collect();
+        held.start = Start::of(&book);
         held.book = book;
         held.fresh = false;
         held.written = Some(text);
@@ -688,12 +676,19 @@ impl Rose {
         let mut news = Vec::new();
         for (key, (place, now)) in told {
             let mut was = held.book.remove(&key);
-            if held.carried.remove(&key)
-                && let Some(stood) = was.take_if(|was| was.rests(&now))
+            if held.start.keeps(&key, was.as_ref(), &now)
+                && let Some(stood) = was.take()
             {
-                held.carried.insert(key.clone());
                 held.book.insert(key, stood);
                 continue;
+            }
+            if held.start.stood(&key, &now, fresh)
+                && let Some(was) = was.as_mut()
+            {
+                // Held by a check as the book began, it stood under
+                // now before the book and rises for nothing.
+                was.state.clone_from(&now.entry.state);
+                was.stood = true;
             }
             let (before, came) = held.before(was, &now.entry, &keys, &mut news);
             let entry = risen(before, now, at, fresh);
@@ -707,7 +702,7 @@ impl Rose {
         }
         held.fresh = false;
         for key in gone {
-            held.carried.remove(&key);
+            held.start.gone(&key);
             if let Some(entry) = held.book.get_mut(&key) {
                 entry.left = Some(at);
                 if !entry.far {
@@ -764,6 +759,9 @@ impl Rose {
         json!({"noticed": true})
     }
 }
+
+mod start;
+use start::Start;
 
 #[cfg(test)]
 mod tests;
