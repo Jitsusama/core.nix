@@ -95,14 +95,14 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import type { Parked } from "../session/park-marker.ts";
 import { cutTreeDir } from "../work-records.ts";
 import { doneFileOf, readHandover } from "./handover.ts";
+import { folderAt } from "./held-once.ts";
 import { messageOf } from "./message.ts";
 import { sessionBegan } from "./older-files.ts";
 import { type ParkedFrom, parkedAlong } from "./parked-along.ts";
 import type { QuestHere } from "./quest-here.ts";
 import { type CarryingRest, carryRest, type RestLine } from "./rest.ts";
 import { stagesBeside, stagingInScratch, stagingWithin } from "./stage.ts";
-import { startReads } from "./start-folder.ts";
-import { startTakenBy } from "./start-taken.ts";
+import { startFolderRead, startReads } from "./start-folder.ts";
 import { scratchIn } from "./stays-scratch.ts";
 
 /** What packing a parked session needs: a rest's carry, and the park. */
@@ -170,21 +170,28 @@ async function startKeeps(
 	places: { readonly home: string; readonly trees: string },
 ): Promise<string | undefined> {
 	const { session, cwd, sessionFile } = marker;
-	try {
-		const start = await startTakenBy(
-			session,
-			cwd,
-			held,
-			{ ...places, began: sessionBegan(session, sessionFile) },
-			startReads(),
-			// This run lies in a fence already and lays none inside it.
-			() => Promise.reject(new Error("a pack reads none")),
-		);
-		if (start === undefined || "stays" in start) return undefined;
-		return `was started in ${start.folder}, which holds work of its own that no record of the work tool names; its own carry takes that by its folder, and this pack doesn't`;
-	} catch (error) {
-		return `was started in a checkout that couldn't be told to hold nothing of its own: ${messageOf(error)}`;
+	const real = folderAt(cwd);
+	const covers = (tree: string) => {
+		const folder = folderAt(tree);
+		return real === folder || real.startsWith(`${folder}/`);
+	};
+	if (held.some(covers)) return undefined;
+	// Read as its own carry reads it first (start-taken.ts), which
+	// this can't ask: that module starts a shell of pi's, and
+	// pi-carry loads none of pi.
+	const read = await startFolderRead(startReads(), cwd, {
+		...places,
+		began: sessionBegan(session, sessionFile),
+	});
+	if (read.kind === "clean" || read.kind === "apart") return undefined;
+	if (read.kind === "brought") {
+		return `was started in ${read.folder}, which holds work of its own that no record of the work tool names; its own carry takes that by its folder, and this pack doesn't`;
 	}
+	if (read.kind === "fenced") {
+		// Its own carry reads such a one by git run in a fence it lays; this run lays none.
+		return `was started in ${read.folder}, a checkout whose git settings a fenced command can write, so what it holds of its own can't be told without git started in it`;
+	}
+	return `was started in a checkout that couldn't be told to hold nothing of its own: ${read.why}`;
 }
 
 /** `here` as the one session's alone: it, and the trees it holds. */

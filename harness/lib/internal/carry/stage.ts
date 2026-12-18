@@ -104,8 +104,8 @@ const live = processGlobal("pi.carry.staging.live", () => new Set<string>());
 
 /**
  * How long a carry whose process this one can't ask after counts as
- * running, by when its staging folder, its record or a file staged
- * in it was last written: a carry writes its record only as it
+ * running, by when its record or a file staged beside it was last
+ * written: a carry writes its record only as it
  * begins and as it places, with all its packing between, so the
  * record alone would call a long carry left. Longer than a carry
  * goes without writing to the file it is staging.
@@ -604,16 +604,14 @@ function ownProcess(): Pick<StageRecord, "machine" | "pid" | "pidSpace"> {
 }
 
 /**
- * Whether `folder`, or anything lying in it, its record among them,
- * was written less than {@link STAGED_APART_RUNS_MS} ago.
+ * Whether anything lying in `folder`, its record among them, was
+ * written less than {@link STAGED_APART_RUNS_MS} ago; one that holds
+ * nothing says nothing of when, so nothing says it is old.
  */
 function writtenLately(folder: string): boolean {
 	try {
-		const written = [
-			folder,
-			...namesIn(folder).map((name) => join(folder, name)),
-		]
-			.map((path) => lstatSync(path).mtimeMs)
+		const written = namesIn(folder)
+			.map((name) => lstatSync(join(folder, name)).mtimeMs)
 			.reduce((newest, at) => Math.max(newest, at));
 		return Date.now() - written < STAGED_APART_RUNS_MS;
 	} catch {
