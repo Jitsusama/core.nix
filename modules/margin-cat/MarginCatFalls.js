@@ -165,6 +165,22 @@ function parted(cols, at) {
         { rows: one.rows.map((row, i) => cut(row, one.rows[i + 1])) }));
 }
 
+// `cols` with those of one left and right as the one column they were, its rows in order
+// down it. Put out of a stack, niri tells a window's new column a word before its new
+// place, so the windows kept from that word have it a column of its own where it lay, under
+// the one it was stacked with: the first column there held no row at its top, nothing held
+// it, and it fell to the floor (a real niri, 2026-12-18, each word of its tiles printed).
+function stacked(cols) {
+    return cols.reduce((found, one) => {
+        const at = found.findIndex(had => had.left === one.left && had.right === one.right);
+        const rows = (at < 0 ? [] : found[at].rows).concat(one.rows)
+            .sort((upper, lower) => upper.top - lower.top);
+        const whole = Object.assign({}, one, { rows, top: rows[0].top,
+            bottom: Math.max(...rows.map(row => row.bottom)) });
+        return at < 0 ? found.concat([whole]) : found.map((had, i) => i === at ? whole : had);
+    }, []);
+}
+
 // `at` with its `cols` so parted.
 function unlapped(at) {
     return Object.assign({}, at, { cols: parted(at.cols ?? [], at) });
@@ -191,7 +207,7 @@ function seated(place, seat, at) {
 // and put out of the stack on a walk it fell to the floor (a real niri, 2026-12-18).
 function rides(way, cols, at) {
     const before = at.before?.length && at.spring && way.legs.length === 0
-        ? parted(at.before, at) : [];
+        ? parted(stacked(at.before), at) : [];
     const held = before.length > 0 ? holding(way, before, at) : null;
     if (held === null || held.c < 0) {
         return;

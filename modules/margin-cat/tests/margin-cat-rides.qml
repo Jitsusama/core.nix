@@ -202,7 +202,12 @@ QtObject {
     // after it (a real niri, 2026-12-18, a pixel short of its seat on a walk). The
     // windows as they were are as its seat last moved: taken into the stack, its own
     // window's word came before the one over it was told shrunk, so that one is kept
-    // across its own still, and it fell the same (a real niri, the same day).
+    // across its own still, and it fell the same (a real niri, the same day). And niri
+    // tells the put-out in four words: its window's new column number first, the window
+    // still where it lay, so kept from that word it's a column of its own under the one
+    // it was stacked with, and the window beside the stack hasn't moved over yet. The
+    // first column there held no row at its top, and it fell again (the same niri, each
+    // word printed).
     function putOut(expect) {
         const { among } = world();
         const over = { id: 1, left: 16, top: 16, width: 400, height: 376, column: 0 };
@@ -228,6 +233,12 @@ QtObject {
             [right, "both told at once"]])
             expect(`the window over it kept from before it shrank, ${name}, it rides the same`,
                 told(out(213, now, 628, kept)), [["rides", "lands"], { x: 628, y: 7 }]);
+        const beside = Object.assign({}, right[1], { id: 3, column: 2 });
+        expect("its new column told a word before its new place, it rides the same",
+            told(out(212, [over, beside, right[1]].map(one => one.id === 2
+                ? Object.assign({}, one, { height: 376 }) : one), 628,
+            [over, beside, Object.assign({}, hers, { column: 1 })])),
+            [["rides", "lands"], { x: 628, y: 7 }]);
         expect("put out to the left, its window where the stack was, it rides straight up",
             told(out(212, left, 212)), [["rides", "lands"], { x: 212, y: 7 }]);
     }

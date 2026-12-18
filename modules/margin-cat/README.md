@@ -688,8 +688,14 @@ kept as her seat last moved, and taken into the stack her own window's
 word came before the window over it was told shrunk: kept across hers
 still, nothing of them held her where she stood, and she fell the
 same with that lookup mended (a real niri, the same day). `rides`
-parts such rows first, as a walk's own are (`unlapped`). Known wrong:
-no real niri has played this mend.
+parts such rows first, as a walk's own are (`unlapped`). And niri
+tells the put-out in four words, her window's new column number a
+word before its new place: kept from that word her window is a column
+of its own where it lay, under the one it was stacked with, the first
+column there holds no row at her top, and she fell again (the same
+niri, each word of its tiles printed). `rides` makes columns of one
+left and right the one stack they were first (`stacked`). Known
+wrong: no real niri has played this mend.
 
 Her window made another size where it stands, she sat at her seat,
 she rides its middle and the row rides with her, nothing packed (a
