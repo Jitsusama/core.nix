@@ -118,6 +118,7 @@ export const CLOSE_OFFERS: readonly string[] = [
 	"waits-on-one",
 	"asks-reached",
 	"asks-of-cells",
+	"strains-sensed",
 ];
 
 /** The sign beside the sums at `path` of the sections their count offered. */
