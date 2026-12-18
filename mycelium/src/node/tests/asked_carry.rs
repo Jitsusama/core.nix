@@ -31,6 +31,45 @@ const UNIT: &str = "mover.service";
 /// Why that program asks.
 const WHY: &str = "tern has more room";
 
+/// The hypha HARBOR's session works on.
+const HARBOUR: &str = "QEST-20261115-HARBOR";
+
+/// Puts `script` in `dir` as the `pi-carry` a machine there runs.
+fn stands_in_as(dir: &Path, script: &str) {
+    let text = dir.join("pi-carry.sh");
+    fs::write(&text, script).expect("the stand-in is written");
+    // Put in place by a child process: a fork of another test's that
+    // held the file open for writing would keep it from running.
+    let put = std::process::Command::new("install")
+        .args(["-m", "755"])
+        .arg(&text)
+        .arg(dir.join("pi-carry"))
+        .status()
+        .expect("install runs");
+    assert!(put.success(), "the stand-in is put in place");
+}
+
+/// What the stand-in in `dir` wrote down in `dir`'s `given`, a line
+/// each time it ran.
+fn given(dir: &Path) -> Vec<String> {
+    // One that never ran wrote nothing, which reads as no line.
+    let given = fs::read_to_string(dir.join("given")).unwrap_or_default();
+    given.lines().map(str::to_owned).collect()
+}
+
+/// Has `machine` see `session` running on `on`, idle.
+fn seen_on(machine: &Shared<Memory>, session: &str, on: &str) {
+    let at = jiff::Timestamp::now().to_string();
+    let presence = json!({"session": session, "addresses": ["HARBOR"], "groups": [],
+                          "busy": false, "state": "idle", "quest": HARBOUR, "at": at});
+    if on == machine.machine {
+        machine.store.start_here(session, presence, true);
+    } else {
+        machine.store.start_elsewhere(session, on, presence);
+    }
+    machine.read_sessions();
+}
+
 /// The carry of `quest`'s session to `to` that `unit` on `from` asks for
 /// `why`, as an agents' machine's end of a link hands it to its node: read
 /// from its words, as the node reads what its socket is asked.
