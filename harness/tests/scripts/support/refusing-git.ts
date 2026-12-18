@@ -8,6 +8,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+// Imported only to be named: the stand-in every case here is run under.
+import "./refusing-git.sh";
 import { program } from "./gate-there.ts";
 
 /** The stand-in, as a machine's path holds it. */
