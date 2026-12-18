@@ -4757,7 +4757,7 @@ ShellRoot {
                     String(one[2]).startsWith(saidPlaceTold)]),
                 sent: Sessions.steered.slice(from).map(one => [one.address,
                     one.fields?.look, one.fields?.value]),
-                read: now.bandsAt(Date.now()).read.filter(item => item.look
+                read: now.bandsAt(Date.now()).interest.filter(item => item.look
                     === "stood:STOODP:place-1").length };
         };
         const saidPlace = saidPlaced({});

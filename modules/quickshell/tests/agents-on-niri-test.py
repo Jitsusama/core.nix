@@ -8576,7 +8576,12 @@ def foot_tells(act: str) -> Callable[[Json], bool]:
 
 
 def on_an_ask(shell: Shell, asked: str) -> None:
-    """Rest on the ask that says this in Needs You, where it stands named by what it asks."""
+    """Rest on the ask that says this in Needs You, where it stands named by what it asks.
+
+    An ask whose session has gone stands on in Needs You until its session is heard again,
+    one entry among the rest, so each case here asks in words no other case's ask says: a
+    row found by its name is then the one its case laid.
+    """
     in_needs(shell)
     shell.launcher_until(lambda shown: asked in shown["rows"])
     shell.normal()
@@ -8604,10 +8609,11 @@ def test_dd_clears_a_question_a_session_asks_and_its_session_is_told(shell: Shel
     """
     inbox = STEER / "LEAVES"
     steered = set(inbox.glob("*.json"))
-    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    since = datetime.now(UTC).isoformat()
+    wants = {"kind": "question", "since": since, "said": "Which way out?"}
     lay("LEAVES", "Leaving Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        on_an_ask(shell, "Which way?")
+        on_an_ask(shell, "Which way out?")
         shell.launcher_until(foot_tells("dd clear"))
         shell.launcher_until(foot_tells("ss later"))
         ask_left_by(shell, "dd", "agent:LEAVES")
@@ -8625,20 +8631,20 @@ def test_dd_clears_a_question_a_session_asks_and_its_session_is_told(shell: Shel
         # Later: Agents finds the new name, so the shell has heard it.
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": wants})
         slipped = found(shell, "leaving still", "Leaving Still Quest")
-        assert (slipped["note"], slipped["verb"]) == ("Which way?", "go to"), slipped
+        assert (slipped["note"], slipped["verb"]) == ("Which way out?", "go to"), slipped
         shell.close_launcher()
         in_needs(shell)
-        assert "Which way?" not in shell.showing()["rows"], shell.showing()["rows"]
+        assert "Which way out?" not in shell.showing()["rows"], shell.showing()["rows"]
         shell.close_launcher()
         in_for_you(shell)
         in_menu(shell, "Later")
-        assert "Which way?" not in shell.showing()["rows"], shell.showing()["rows"]
+        assert "Which way out?" not in shell.showing()["rows"], shell.showing()["rows"]
         # Asking something new, it needs him again, while For You is still open.
-        anew = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship?"}
+        anew = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I leave?"}
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": anew})
         shell.close_launcher()
         in_needs(shell)
-        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I leave?" in shown["rows"])
     finally:
         (PRESENCE / "leaves.json").unlink(missing_ok=True)
         shell.close_launcher()
@@ -8654,10 +8660,11 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
     foot saying why and that ss saves it. ss does, and it stands in For You's Later, where its
     foot says ss brings it back; ss does, and it needs him again.
     """
-    wants = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship?"}
+    since = datetime.now(UTC).isoformat()
+    wants = {"kind": "approval", "since": since, "said": "May I ship the panel?"}
     lay("PANELS", "Panel Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        on_an_ask(shell, "May I ship?")
+        on_an_ask(shell, "May I ship the panel?")
         shell.send_chars("dd")
         # The foot opens on its mark, so the sentence is looked for within it.
         shell.launcher_until(
@@ -8673,9 +8680,9 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
         # It stands in Later, listed by itself, and ss there brings it back to Needs You.
         in_for_you(shell)
         in_menu(shell, "Later")
-        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I ship the panel?" in shown["rows"])
         shell.normal()
-        shell.down_to("May I ship?")
+        shell.down_to("May I ship the panel?")
         shell.launcher_until(foot_tells("ss bring back"))
         shell.send_chars("ss")
         # Its row dims where it stood, or with Later's last row gone the launcher steps out.
@@ -8687,7 +8694,7 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
         )
         shell.close_launcher()
         in_needs(shell)
-        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I ship the panel?" in shown["rows"])
     finally:
         (PRESENCE / "panels.json").unlink(missing_ok=True)
         shell.close_launcher()
@@ -8743,14 +8750,14 @@ def test_needs_you_opens_by_its_name_through_for_you_and_minus_climbs_out(shell:
     the walk rather than as For You is stepped into; and - climbs back onto For You's menus.
     What the pile asks of the launcher is tests/now-moment.qml's; this is the path through it.
     """
-    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which name?"}
     lay("NAMED", "Named Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
         shell.as_account(shell.ipc("collection", "needsYou"))
         shell.launcher_ready()
         shell.launcher_until(
             lambda shown: (
-                shown["held"] == ["now", "For You", NEEDS] and "Which way?" in shown["rows"]
+                shown["held"] == ["now", "For You", NEEDS] and "Which name?" in shown["rows"]
             )
         )
         shell.normal()
@@ -9284,20 +9291,20 @@ def sent_on_at_return(shell: Shell, to: Json) -> None:
 def goes_on_once(shell: Shell, to: Json, next_question: str, refused: str, why: str) -> None:
     """Hold that his words to a session, refused for a want replaced, go on at one Return.
 
-    Its ask is laid, then replaced as `next_question` while his line stands open; the foot
+    Its ask, `to["asked"]`, is laid, then replaced as `next_question` while his line stands
+    open; the foot
     says `refused`; its Talk's entry says `why` and that Return there sends it on, and his
     Return on it, picked, sends his words once as a line and never again.
     """
     address, title = str(to["address"]), str(to["title"])
     inbox = cast("Path", to["inbox"])
     first = datetime.now(UTC) - timedelta(seconds=5)
-    lay(address, title, asking_at("Which berth first?", first))
+    lay(address, title, asking_at(str(to["asked"]), first))
     inbox.mkdir(parents=True, exist_ok=True)
     steered = set(inbox.glob("*.json"))
-    asking = {**to, "asked": "Which berth first?"}
     try:
         next_ask = asking_at(next_question, datetime.now(UTC))
-        refused_for_a_want_replaced(shell, asking, next_ask, refused)
+        refused_for_a_want_replaced(shell, to, next_ask, refused)
         at = picked_in_its_talk(shell, to, f"not delivered \u00b7 {why} \u00b7 {SENDS_ON}")
         sent_on_at_return(shell, to)
         # The key left at the handing: a Return doubling the first sends nothing, and the
@@ -9338,6 +9345,7 @@ def test_his_words_the_daemon_refused_for_a_want_replaced_go_on_as_a_line_at_one
         "address": "SENDON",
         "title": "Sending Quest",
         "inbox": STEER / "SENDON",
+        "asked": "Which berth first?",
         "words": "hold the berth",
     }
     goes_on_once(
@@ -9363,6 +9371,7 @@ def test_his_words_the_shell_refused_for_an_ask_replaced_go_on_as_a_line_at_one_
         "address": "SENTBY",
         "title": "Mooring Quest",
         "inbox": STEER / "SENTBY",
+        "asked": "Which mooring first?",
         "words": "take the far one",
     }
     goes_on_once(
