@@ -249,6 +249,52 @@ mod tests {
         Rlimit { current, maximum }
     }
 
+    // Each call of a Mac's kernel here is handed bytes its caller
+    // holds and their count, and must write no further: a place too
+    // short for the answer is handed each, of this process, with
+    // marked bytes after it. No machine but a Mac has the calls, so
+    // nothing is asked anywhere else, which the case says past what a
+    // run holds back of one that passes.
+    #[test]
+    fn a_macs_calls_write_no_further_than_the_bytes_handed_them() {
+        #[cfg(not(target_os = "macos"))]
+        {
+            use std::io::Write as _;
+            let case = "a_macs_calls_write_no_further_than_the_bytes_handed_them";
+            let why = "it asks a Mac's own kernel, and this is no Mac";
+            let said = format!("{case} judged nothing: {why}\n");
+            std::io::stderr()
+                .write_all(said.as_bytes())
+                .expect("said aloud");
+        }
+        #[cfg(target_os = "macos")]
+        {
+            const HANDED: usize = 8;
+            const MARK: u8 = 0xAA;
+            let own = i32::try_from(std::process::id()).expect("a pid is an int");
+            let procargs = [libc::CTL_KERN, libc::KERN_PROCARGS2, own];
+            let calls: [(&str, &dyn Fn(&mut [u8]) -> Option<usize>); 3] = [
+                ("proc_pidinfo", &|into| super::macs::told(own, 17, into)),
+                ("proc_pidpath", &|into| super::macs::program(own, into)),
+                ("sysctl", &|into| super::macs::named(&procargs, into)),
+            ];
+            for (call, asked) in calls {
+                let mut place = [MARK; 64];
+                let (handed, after) = place.split_at_mut(HANDED);
+                let wrote = asked(handed);
+                assert!(
+                    wrote.unwrap_or(0) <= HANDED,
+                    "wanted {call} to say it wrote no more than the {HANDED} bytes handed \
+                     it, and it said {wrote:?}"
+                );
+                assert!(
+                    after.iter().all(|byte| *byte == MARK),
+                    "wanted {call} to leave the bytes after those handed it as they were"
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_soft_limit_goes_up_to_the_hard_one() {
         assert_eq!(
