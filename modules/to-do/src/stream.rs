@@ -449,7 +449,8 @@ fn raised_since(word: &Value, item: &Value) -> Option<bool> {
 /// before its raising was kept holds through any raising. Told so only
 /// of the folder's: one said elsewhere says when it was raised by
 /// another machine's clock, and is brought back by the saying his word
-/// was given on (acts.rs). The later of his two words is his word.
+/// was given on (acts.rs). The later of his two words is his word: a
+/// put-off he gives on a done that came back is read, not that done.
 fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, Word) {
     let folders = !settled.elsewhere.contains(&todo.key);
     let done = settled.done.get(&todo.key);
@@ -471,8 +472,12 @@ fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, Word) {
         let Some(changed) = changed.filter(|changed| !changed.is_empty()) else {
             return (Some(json!({"said": "done", "at": at})), Word::Done);
         };
-        let word = json!({"said": "done", "at": at, "current": false, "changed": changed});
-        return (Some(word), Word::Open);
+        let put = settled.not_now.get(&todo.key);
+        let later = put.and_then(|put| given(&put)).zip(since);
+        if later.is_none_or(|(put, done)| put <= done) {
+            let word = json!({"said": "done", "at": at, "current": false, "changed": changed});
+            return (Some(word), Word::Open);
+        }
     }
     let put = settled
         .not_now

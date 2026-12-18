@@ -105,7 +105,8 @@ function raisedSince(word, item) {
 // what its item asked was kept beside it holds whatever the item says
 // after, until it is raised after that done, and a put-off kept before
 // its raising was kept holds through any raising. The later of the two
-// is his word. The to-do daemon weighs the same (modules/to-do's
+// is his word: a put-off he gives on a done that came back is read, not
+// that done. The to-do daemon weighs the same (modules/to-do's
 // stream.rs, `joel`).
 function wordOn(item, done, put, on) {
     const asked = done !== undefined && on?.at === done ? on : undefined;
@@ -113,9 +114,13 @@ function wordOn(item, done, put, on) {
         && (raisedSince(asked, item) ?? Date.parse(item.raisedAt ?? "") > done);
     if (done !== undefined && !anew) {
         const changed = asked === undefined ? null : asksOtherwise(asked, item);
-        return changed === null || changed.length === 0
-            ? { gone: true, putOff: false, back: null }
-            : { gone: false, putOff: false, back: { how: "done", at: done, anew: false, changed } };
+        if (changed === null || changed.length === 0) {
+            return { gone: true, putOff: false, back: null };
+        }
+        if (!(put?.at > done)) {
+            return { gone: false, putOff: false,
+                back: { how: "done", at: done, anew: false, changed } };
+        }
     }
     if (put !== undefined && !(anew && done > put.at)) {
         if (raisedSince(put, item) === true) {
