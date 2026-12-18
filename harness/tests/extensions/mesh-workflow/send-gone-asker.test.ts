@@ -51,6 +51,19 @@ function answersTo(id: string) {
 		.map((one) => one?.to);
 }
 
+/**
+ * A session here answering that question: the question's id, and what
+ * the session is told of its answer.
+ */
+async function answered(now: number) {
+	const { tools } = await startSession();
+	const id = asked(now);
+	const answer = await tools
+		.get("mesh_send")
+		?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+	return { id, text: answer?.content[0]?.text };
+}
+
 const WAY_BY_NEED =
 	"mesh_send to need, with about saying what the send is about, finds the live cell that works on it.";
 
@@ -60,14 +73,10 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const ended = new Date(now - 6 * 60 * 1000).toISOString();
 		hypha("QEST-20261217-ZQ7K2M", { status: "concluded", asker: "XP2B6K" });
 		letGo(now, { ended });
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(text).toContain(
 			`Not sent: osprey, the machine ZQ7K2M was last on, said at ${clock({ at: ended })} that its session ended: its cell ended. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is autolysed with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and ${WAY_BY_NEED} Its hypha's record names XP2B6K as the cell that asked for it: send it there where it is that cell's to have.`,
 		);
 		expect(answersTo(id)).toEqual([]);
@@ -77,13 +86,10 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const now = Date.now();
 		hypha("QEST-20261217-ZQ7K2M");
 		letGo(now, { ended: new Date(now - 6 * 60 * 1000).toISOString() });
-		const { tools } = await startSession();
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: asked(now) });
+		const { text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(text).toContain(
 			"that its session ended: its cell ended. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no other live cell on it:",
 		);
 	});
@@ -94,13 +100,10 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 			ended: new Date(now - 6 * 60 * 1000).toISOString(),
 			startedByAs: "XP2B6K",
 		});
-		const { tools } = await startSession();
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: asked(now) });
+		const { text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(text).toContain(
 			`its cell ended. No hypha's record here is its own: ${WAY_BY_NEED} Its machine's node names XP2B6K as the cell that started it: send it there where it is that cell's to have.`,
 		);
 	});
@@ -109,14 +112,9 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const now = Date.now();
 		letGo(now);
 		peer("s-gone", ["0A1B2C3D"], []);
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		const text = answer?.content[0]?.text;
 		expect(text).toMatch(/^Sent as /);
 		expect(text).toContain("It goes to 0A1B2C3D;");
 		expect(text).toContain(
@@ -129,14 +127,9 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const now = Date.now();
 		const dropped = now - 6 * 60 * 1000;
 		letGo(now, { unreachableSince: dropped });
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		const text = answer?.content[0]?.text;
 		expect(text).toMatch(/^Sent as /);
 		expect(text).toContain(
 			"It is written to ZQ7K2M, which sent what this answers but shows no presence here now",
@@ -151,14 +144,10 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 		const now = Date.now();
 		hypha("QEST-20261217-ZQ7K2M", { status: "concluded" });
 		letGo(now, { unreachableSince: now - 6 * 60 * 1000 });
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(text).toContain(
 			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address: its cell ended.",
 		);
 		expect(answersTo(id)).toEqual([]);
@@ -167,14 +156,9 @@ describe("an answer to an asker a node let go from a linked machine", () => {
 	it("is written and kept where no record tells what became of it", async () => {
 		const now = Date.now();
 		letGo(now);
-		const { tools } = await startSession();
-		const id = asked(now);
 
-		const answer = await tools
-			.get("mesh_send")
-			?.execute("call-1", { intent: "fyi", text: "yes", re: id });
+		const { id, text } = await answered(now);
 
-		const text = answer?.content[0]?.text;
 		expect(text).toMatch(/^Sent as /);
 		expect(text).toContain(
 			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here. No record says its cell ended, so this is written and kept rather than refused:",
