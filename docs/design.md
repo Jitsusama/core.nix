@@ -4179,6 +4179,8 @@ What each studio round settled, newest first, with the reason.
   clear, then ss later, whatever the scale: a look reads "open, seen",
   a notice "open, read" or "go to it, read" as its Return does, a cell
   he started and left "go to it, read", and in Later ss reads "back".
+  A notice with nothing to open or go to says "open" alone: Return
+  steps in among its acts, as on a to-do, and reads nothing.
   Where Return only goes somewhere and ends nothing, it says only
   where: an ask "open", an answer that reached nobody "go to it". Two
   markings made with no key of his are gone. A step into Desktop's or
