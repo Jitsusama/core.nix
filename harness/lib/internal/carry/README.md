@@ -32,8 +32,8 @@ parks the session it laid with no pi started, or where a step of
 that is refused says what `--say` asked for a launcher to start its
 pi, or asked none becomes that pi in the folder it arrived in, told
 its hypha, under the tighter of the fence it left under and its
-hold's own, and keeps which in the scratch as
-`arrivals/<session>.landed.json`, `parked-lands.ts` for the steps of
+hold's own, and keeps which, with the machine it left, in the
+scratch as `arrivals/<session>.landed.json`, `parked-lands.ts` for the steps of
 that landing in their order, each refused with its name and what it
 had written taken back, but for the naming of its wake where its node
 never said whether the hold is parked, `parked-wake.ts` for whether a wake of it on
@@ -45,6 +45,10 @@ written, its model flags held to the words a node takes for one,
 while it was parked, laid from the handover only as plain files of
 the bytes the done file names, and a carry only as its own writer
 could have left it, with no header that could carry a credential,
+and only where a live session here that draws on its budget would
+warm it: a budget it names, or its machine's default where this
+machine's node says the machine it left is a worker beside this one,
+the landing's line saying why not otherwise,
 `parked-presence.ts` for the presence
 its log keeps from the machine it left, said again as this machine's,
 and `parked-node.ts` for the landing's asks of this machine's node,

@@ -29,8 +29,11 @@
  * shell does. Where the process can't be replaced the pi runs as its
  * child, and its end is this one's.
  *
- * Either way it says one line, `{"kind": "landed", "parked"}`, with
- * the step refused and why where it isn't parked, and keeps the same
+ * Either way it says one line, `{"kind": "landed", "from", "parked"}`,
+ * naming the machine it left, with the step refused and why where it
+ * isn't parked, and why its cache carry wasn't laid where nothing here
+ * would warm it (parked-warm.ts), so which pairs of machines wake a
+ * session cold is counted from these lines; and keeps the same
  * in the scratch beside the arrival's record, as
  * `arrivals/<session>.landed.json`: what a hold's program says goes
  * with its screen, and a session found awake or resting unheard after
@@ -300,7 +303,8 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		copyHere: arrived.copyHere,
 		cwd,
 		log: logPlaced(home, cwd, session),
-		warm: (parked) => layWarm({ handover, session, parked }),
+		warm: (parked, leftBeside) =>
+			layWarm({ handover, session, parked, leftBeside }),
 		wakeStrays: (log) => wakeStrays({ session, log, cwd, home, env }),
 		presence: (log) => {
 			const kept = keptPresenceIn(log, session, from);
@@ -323,6 +327,7 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 	const line = {
 		kind: "landed",
 		session,
+		from,
 		...landed,
 		ms: Math.round(performance.now() - began),
 	};
@@ -330,7 +335,7 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		keepBeside(
 			scratch,
 			landedName(session),
-			`${JSON.stringify({ at: new Date().toISOString(), from, ...line })}\n`,
+			`${JSON.stringify({ at: new Date().toISOString(), ...line })}\n`,
 		);
 	} catch (error) {
 		process.stderr.write(

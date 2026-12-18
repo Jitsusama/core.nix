@@ -30,6 +30,24 @@
  * time; and with a whole count of warms. No more warms sent while
  * parked are laid than {@link MOST_WARMS}.
  *
+ * A parked session's entry is kept warm by a live session that draws
+ * on the same budget (../cache/neighbours.ts), and by nobody where
+ * none does: a warm sent on another key reads nothing, writes the
+ * whole prompt anew and stands the machine's lookers down. So a carry
+ * is laid only where one would warm it, and the landing says why not
+ * otherwise ({@link Unwarmed}): a carry that names a budget, where a
+ * live session here draws on that budget and looks; one that names
+ * the default of the machine it left, where this machine's node says
+ * that machine is a worker beside this one, of one maker, and a live
+ * session here draws on this machine's default and looks; one that
+ * names none, as a host's own does, never. The node vouches for the
+ * two machines, never for a cache: that two such machines' defaults
+ * are one budget is the cache carry's own rule, from moves clocked
+ * between two of them. No word of the pack's says either, since a
+ * fenced command can write the handover. The warms sent while it was
+ * parked are laid whichever it is: they are spend its log has yet to
+ * record.
+ *
  * Both files are looked for before either is read, so a landing that
  * looks again for one still to come reads and unzips nothing until
  * both have landed. Nothing is laid until both read as these say, so
@@ -96,7 +114,30 @@ export interface WarmLanding {
 	readonly pending?: string;
 	/** The moment it is laid; this machine's clock unless given. */
 	readonly now?: number;
+	/**
+	 * Whether a live session here draws on the budget named, this
+	 * machine's default where it is null, and looks for parked
+	 * neighbours to warm; none does unless given.
+	 */
+	readonly looks?: (drawsOn: string | null) => boolean;
+	/**
+	 * Whether this machine's node says the machine the session left is
+	 * a worker beside this one, of one maker; it doesn't unless given.
+	 */
+	readonly leftBeside?: boolean;
 }
+
+/**
+ * Why a carry its park kept isn't laid here, so nothing warms the
+ * session where it landed: it names no budget; it names the default
+ * of the machine it left, which is this machine's only between two
+ * worker machines of one maker; or no live session here draws on the
+ * budget it names.
+ */
+export type Unwarmed =
+	| "names none"
+	| "not one maker's rooms"
+	| "none here draws on it";
 
 /** What laying a parked session's cache carry came to. */
 export type WarmLaid =
@@ -104,6 +145,8 @@ export type WarmLaid =
 			readonly kind: "laid";
 			/** Whether a carry was laid: none where its park kept none. */
 			readonly carry: boolean;
+			/** Why the carry its park kept wasn't laid, where it wasn't. */
+			readonly unwarmed?: Unwarmed;
 			/** How many warms sent while it was parked were laid. */
 			readonly warms: number;
 	  }
@@ -187,6 +230,22 @@ function couldBeWritten(carry: WarmingCarry, now: number): boolean {
 	);
 }
 
+/**
+ * Why nothing here would warm `carry`, so it isn't laid; nothing where
+ * a live session here draws on the budget it names and looks.
+ */
+function unwarmedHere(
+	carry: WarmingCarry,
+	landing: Pick<WarmLanding, "looks" | "leftBeside">,
+): Unwarmed | undefined {
+	const { drawsOn } = carry;
+	if (drawsOn === undefined) return "names none";
+	if (drawsOn === null && landing.leftBeside !== true) {
+		return "not one maker's rooms";
+	}
+	return landing.looks?.(drawsOn) ? undefined : "none here draws on it";
+}
+
 /** The records `held` says, a line each; a line that is none is passed over. */
 function warmsIn(held: Buffer): Record<string, unknown>[] {
 	return held
@@ -225,6 +284,7 @@ export function layWarm(landing: WarmLanding): WarmLaid {
 		if (stands !== undefined) return stands;
 	}
 	let carry: WarmingCarry | undefined;
+	let unwarmed: Unwarmed | undefined;
 	if (parked.warm !== undefined) {
 		const read = readBeside(handover, parked.warm);
 		if (read.kind !== "read") return read;
@@ -241,7 +301,10 @@ export function layWarm(landing: WarmLanding): WarmLaid {
 				why: `${parked.warm.file} beside its done file says times, or a count of warms, that no carry written by now holds`,
 			};
 		}
-		carry = { ...held, headers: withoutCredentials(held.headers) };
+		unwarmed = unwarmedHere(held, landing);
+		if (unwarmed === undefined) {
+			carry = { ...held, headers: withoutCredentials(held.headers) };
+		}
 	}
 	let warms: Record<string, unknown>[] | undefined;
 	if (parked.pendingWarms !== undefined) {
@@ -277,6 +340,7 @@ export function layWarm(landing: WarmLanding): WarmLaid {
 	return {
 		kind: "laid",
 		carry: carry !== undefined,
+		...(unwarmed === undefined ? {} : { unwarmed }),
 		warms: warms?.length ?? 0,
 	};
 }

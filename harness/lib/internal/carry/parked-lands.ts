@@ -18,7 +18,11 @@
  * 3. `copy`: no copy of the session here may answer its address.
  * 4. `warm`: its cache carry and the warms sent while it was parked
  *    are laid (parked-warm.ts), waited for a little where they haven't
- *    landed whole.
+ *    landed whole. A carry drawn on its machine's default is laid
+ *    only where the node says the machine it left is a worker beside
+ *    this one, so the node is asked of the hold here, once, ahead of
+ *    the carry; what it answers of the hold is judged at step 8. It
+ *    writes nothing for that ask.
  * 5. `time`: a timed wake that travelled has not come yet. One whose
  *    instant has passed wakes at once: the session lands awake.
  * 6. `log`: its log is where `pi --session` finds it.
@@ -71,7 +75,7 @@ import type { Parked } from "../session/park-marker.ts";
 import { messageOf } from "./message.ts";
 import type { SaidPresence } from "./parked-presence.ts";
 import { addressesIn, type ParkedCame, parkedSaidIn } from "./parked-said.ts";
-import type { WarmLaid } from "./parked-warm.ts";
+import type { Unwarmed, WarmLaid } from "./parked-warm.ts";
 
 /** The step a parked landing was refused at. */
 export type LandingStep =
@@ -109,6 +113,11 @@ export interface NodeAsks {
 				readonly ok: true;
 				readonly command: readonly string[];
 				readonly ownSession?: string;
+				/**
+				 * The machine its arrival left is a worker beside this
+				 * one, of one maker: said only where its node says so.
+				 */
+				readonly leftBeside?: true;
 		  }
 		| { readonly ok: false; readonly why: string }
 	>;
@@ -146,8 +155,11 @@ export interface ParkedLanding {
 	readonly cwd: string;
 	/** Its log as placed here, where one is found. */
 	readonly log: string | undefined;
-	/** Lays its cache carry (parked-warm.ts's `layWarm`). */
-	readonly warm: (parked: ParkedCame) => WarmLaid;
+	/**
+	 * Lays its cache carry (parked-warm.ts's `layWarm`), told whether
+	 * its node says the machine it left is a worker beside this one.
+	 */
+	readonly warm: (parked: ParkedCame, leftBeside: boolean) => WarmLaid;
 	/** Why a wake of it here would not come back as itself (parked-wake.ts). */
 	readonly wakeStrays: (log: string) => string | undefined;
 	/** Its last presence as `log` keeps it, made this machine's. */
@@ -178,6 +190,11 @@ export type Landed =
 			readonly until?: string;
 			/** Whether a cache carry was laid, and how many warms beside it. */
 			readonly carry: boolean;
+			/**
+			 * Why the carry its park kept wasn't laid, where nothing here
+			 * would warm it: its next wake past its cache's life is cold.
+			 */
+			readonly warm?: Unwarmed;
 			readonly warms: number;
 	  }
 	| {
@@ -226,10 +243,11 @@ function arrivesThis(
 async function warmLaid(
 	landing: ParkedLanding,
 	parked: ParkedCame,
+	leftBeside: boolean,
 ): Promise<Exclude<WarmLaid, { kind: "lacking" }>> {
 	const began = landing.clock.now();
 	for (;;) {
-		const laid = landing.warm(parked);
+		const laid = landing.warm(parked, leftBeside);
 		if (laid.kind !== "lacking") return laid;
 		if (landing.clock.now() - began >= WARM_AWAITED_MS) {
 			return {
@@ -331,7 +349,10 @@ async function stepped(
 		);
 	}
 	laid.step = "warm";
-	const warm = await warmLaid(landing, parked);
+	const { node } = landing;
+	const held = await node?.held();
+	const leftBeside = held?.ok === true && held.leftBeside === true;
+	const warm = await warmLaid(landing, parked, leftBeside);
 	if (warm.kind !== "laid") {
 		return refused("warm", `Its cache carry wasn't laid: ${warm.why}.`);
 	}
@@ -355,14 +376,12 @@ async function stepped(
 		);
 	}
 	laid.step = "hold";
-	const { node } = landing;
-	if (node === undefined) {
+	if (node === undefined || held === undefined) {
 		return refused(
 			"hold",
 			"This machine names no worker socket, so no node here keeps its hold.",
 		);
 	}
-	const held = await node.held();
 	if (!held.ok) {
 		return refused(
 			"hold",
@@ -449,6 +468,7 @@ async function stepped(
 		parked: true,
 		...(wakesAt === undefined ? {} : { until: wakesAt }),
 		carry: warm.carry,
+		...(warm.unwarmed === undefined ? {} : { warm: warm.unwarmed }),
 		warms: warm.warms,
 	};
 }

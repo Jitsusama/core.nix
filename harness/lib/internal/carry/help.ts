@@ -107,7 +107,9 @@ Forms:
            a step of that is refused it starts no pi and says what
            --say asked last, for a launcher to start it, or asked
            no --say becomes the session's pi itself; a line of
-           kind landed says which, with the step refused and why.
+           kind landed says which and the machine it left, with
+           the step refused and why, or why its cache carry wasn't
+           laid where no live session here would warm it.
            It exits 1, nothing started, where the session didn't
            arrive whole
   where    print the folder the arrived session starts in

@@ -566,21 +566,35 @@ export function askHereMark(
  * runs in: the command it starts with and, where the node says one,
  * the session it holds as that hold's own (`own_session`). A node
  * from before that word says none, as does one that holds none so.
+ * And, only where its node says so ({@link LEFT_BESIDE}), that the
+ * machine the hold's arrival left is a worker beside this one.
  */
 export type HeldAnswer =
 	| {
 			readonly ok: true;
 			readonly command: readonly string[];
 			readonly ownSession?: string;
+			readonly leftBeside?: true;
 	  }
 	| { readonly ok: false; readonly why: string };
+
+/**
+ * The key by which a node says, of a hold it started as an arrival,
+ * that the machine the session left is a worker machine beside this
+ * one, made by this node's maker: by its own record of the arrival,
+ * never by the words the hold was started with. It says the key only
+ * where that is so, and true; anything else, and a node from before
+ * the key, reads as not said.
+ */
+const LEFT_BESIDE = "left_beside";
 
 /**
  * Ask the node at `socket` for the record its holder keeps of the hold
  * this process runs in (`HeldOwn`), which it answers to any process in
  * that hold and writes nothing for. Answers the command that hold
  * starts with, as the record says it, with the hold's own session
- * where the node says it, or why none was read.
+ * where the node says it and whether it says the machine the hold's
+ * arrival left is a worker beside this one, or why none was read.
  */
 export function askHeld(
 	socket: string,
@@ -604,9 +618,12 @@ export function askHeld(
 			command.every((word) => typeof word === "string")
 		) {
 			const own = field(record, "own_session");
-			return typeof own === "string"
-				? { ok: true, command, ownSession: own }
-				: { ok: true, command };
+			return {
+				ok: true,
+				command,
+				...(typeof own === "string" ? { ownSession: own } : {}),
+				...(field(record, LEFT_BESIDE) === true ? { leftBeside: true } : {}),
+			};
 		}
 		const why = field(heard, "Err");
 		return typeof why === "string" ? { ok: false, why: oneLine(why) } : unread;
