@@ -12,7 +12,7 @@ import {
 	answered,
 	heldHere,
 	ledgersOf,
-	pageAsked,
+	programAsked,
 	wordFor,
 } from "../../../../lib/core/review/ask/rounds-there.ts";
 import {
@@ -47,30 +47,30 @@ describe("the word that asks a machine of a change", () => {
 	});
 });
 
-describe("the page the act's program is asked of", () => {
+describe("what the act's program is asked", () => {
 	it("is its one word, an https address", () => {
-		expect(pageAsked([PAGE])).toBe(PAGE);
-		expect(pageAsked([]), "no word").toBeUndefined();
+		expect(programAsked([PAGE])).toEqual({ page: PAGE, of: [] });
+		expect(programAsked([]), "no word").toBeUndefined();
 		expect(
-			pageAsked(["http://github.com/example/tools/pull/7"]),
+			programAsked(["http://github.com/example/tools/pull/7"]),
 		).toBeUndefined();
-		expect(pageAsked(["example/tools#7"])).toBeUndefined();
-		expect(pageAsked([PAGE, PAGE]), "two words").toBeUndefined();
+		expect(programAsked(["example/tools#7"])).toBeUndefined();
+		expect(programAsked([PAGE, PAGE]), "two words").toBeUndefined();
 	});
 
-	it("is held under what the act's own words name", () => {
-		const under = ["--under", "https://github.com/example/"];
+	it("takes before its word the repositories it answers for", () => {
+		const of = ["github:example/", "delta:shop/world"];
 
-		expect(pageAsked([...under, PAGE])).toBe(PAGE);
+		expect(programAsked(["--of", of[0], "--of", of[1], PAGE])).toEqual({
+			page: PAGE,
+			of,
+		});
 		expect(
-			pageAsked(["--under", "https://elsewhere.example/", ...under, PAGE]),
-			"any one of them will do",
-		).toBe(PAGE);
-		expect(
-			pageAsked([...under, "https://github.com/other/tools/pull/7"]),
-			"a page under none is refused",
+			programAsked(["--over", "x", PAGE]),
+			"an unknown word",
 		).toBeUndefined();
-		expect(pageAsked(["--over", "x", PAGE]), "an unknown word").toBeUndefined();
+		expect(programAsked(["--of", "", PAGE]), "an empty one").toBeUndefined();
+		expect(programAsked(["--of", PAGE]), "one with no word").toBeUndefined();
 	});
 });
 
@@ -110,6 +110,40 @@ describe("the ledgers a machine holds that answer a word", () => {
 		await councilOn(runs, hosted("example/other", "7"), OTHER);
 
 		expect(await labels(wordFor(PAGE, HEAD))).toEqual([]);
+	});
+
+	it("answers only for the repositories it is held to, whatever the word names", async () => {
+		const keys = async (...of: string[]) =>
+			(await heldHere(runs, wordFor(PAGE, HEAD), of)).map(
+				(one) => one.change.repo.key,
+			);
+		await councilOn(runs, hosted("example/tools", "7"));
+		await councilOn(runs, {
+			...hosted("example/tools", "7"),
+			provider: "forge",
+			repo: { key: "forge:example/tools" },
+		});
+		await councilOn(
+			runs,
+			rangeOf("github:example/tools-kept", `main..${HEAD}`),
+		);
+
+		expect(await keys(), "held to none, it answers for any").toEqual([
+			"forge:example/tools",
+			"github:example/tools",
+			"github:example/tools-kept",
+		]);
+		expect(await keys("github:example/tools"), "a key is whole").toEqual([
+			"github:example/tools",
+		]);
+		expect(await keys("github:example/"), "a start ends in / or :").toEqual([
+			"github:example/tools",
+			"github:example/tools-kept",
+		]);
+		expect(await keys("forge:", "github:Example/")).toEqual([
+			"forge:example/tools",
+		]);
+		expect(await keys("elsewhere:")).toEqual([]);
 	});
 
 	it("passes over a change whose number only ends the same", async () => {
