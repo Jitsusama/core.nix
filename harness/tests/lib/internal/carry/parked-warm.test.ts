@@ -246,6 +246,22 @@ describe("a parked session's cache carry, laid where it lands", () => {
 		).toBeNull();
 	});
 
+	// A landing looks four times a second for a file still to come, and
+	// a carry unzips to the size of a request: each look is a stat of
+	// the two, and neither is read until both have landed.
+	it("reads neither file while one of them hasn't landed", () => {
+		const at = landing();
+		writeFileSync(join(at.handover, WARM), "what would be refused, once read");
+
+		const laid = layWarm({
+			...at,
+			session: SESSION,
+			parked: { warm, pendingWarms },
+		});
+
+		expect(laid).toEqual({ kind: "lacking", file: PENDING });
+	});
+
 	it.each([
 		[
 			"another session's carry",
