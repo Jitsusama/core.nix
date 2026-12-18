@@ -27,10 +27,13 @@
 //! Its command names the session it settles by no word a hold reads a
 //! session by ([`crate::node::ended::sessions_held`]), so a holder
 //! that can't start it falls back to no command of that session, and
-//! the node reads its end as no session lost. Where the carry hands
-//! when the session was parked, the command says it after
-//! `--parked-at`, so the program reads which park it settles from no
-//! file a session's account writes. The node reads how the
+//! the node reads its end as no session lost. Where the claim's mark
+//! says when the claim was made, the command says it after
+//! `--claimed-at`, so the program takes away only a park made at or
+//! before it and reads which park that is from no file a session's
+//! account writes. A mark that says nothing of it, or what reads as
+//! no time, has the command say none, which the log says: no time is
+//! guessed from the file or the clock. The node reads how the
 //! hold went from what its holder keeps, as the folder of holds
 //! changes, and by no clock: where the holder kept that it couldn't
 //! start it, where the record says a program ran in it under the
@@ -72,30 +75,48 @@ struct Left {
     to: String,
     /// The hold it lay parked in here.
     held: String,
-    /// When it was parked, as the carry handed it and only where
-    /// that reads as a time ([`is_a_time`]).
-    parked_at: Option<String>,
+    /// When this node made the claim on that hold, as the claim's
+    /// mark says it and only where that reads as a time; else what
+    /// the log says of the mark ([`claimed_at`]).
+    claimed_at: Result<String, &'static str>,
 }
 
-/// Whether `said` reads as when a session was parked, which the
-/// program that settles a carry is given as a word of its own: an
-/// RFC 3339 time in printed ASCII, opening with no `-`, which that
-/// program would read a flag by.
+/// Whether `said` reads as when a claim was made, which the program
+/// that settles a carry is given as a word of its own: an RFC 3339
+/// time in printed ASCII, opening with no `-`, which that program
+/// would read a flag by.
 fn is_a_time(said: &str) -> bool {
     let printed = said.bytes().all(|byte| byte.is_ascii_graphic());
     printed && !said.starts_with('-') && said.parse::<jiff::Timestamp>().is_ok()
 }
 
+/// When a claim was made, as its mark says `at`; else what the log
+/// says of a mark that names the program no time.
+fn claimed_at(at: Option<String>) -> Result<String, &'static str> {
+    match at {
+        Some(at) if is_a_time(&at) => Ok(at),
+        Some(_) => Err(
+            "says, for when it was laid, what reads as no time, so the program \
+                        that settles its carry is given none",
+        ),
+        None => Err(
+            "says nothing of when it was laid, so the program that settles its \
+                     carry is given no time",
+        ),
+    }
+}
+
 impl Left {
     /// What `carry` says it left in `holds`, the folder of holds,
-    /// parked at `parked_at` where that reads as a time.
+    /// with what the mark of its claim there says of when it was
+    /// made.
     ///
     /// # Errors
     ///
     /// Why it ends no claim: its line names no session, address,
     /// hypha, machine or hold a claim's end can act on, or the mark
     /// of its own claim doesn't stand on that hold.
-    fn read(carry: &Kept, parked_at: Option<&str>, holds: &Path) -> Result<Self, String> {
+    fn read(carry: &Kept, holds: &Path) -> Result<Self, String> {
         let said = |name: &str| {
             let said = carry.said(name);
             // A value that opens as a flag would be read as one by
@@ -104,13 +125,13 @@ impl Left {
                 .then(|| said.to_owned())
                 .ok_or_else(|| format!("its kept line names no {name} a claim's end goes by"))
         };
-        let left = Self {
+        let mut left = Self {
             session: said("session")?,
             address: said("address")?.to_ascii_uppercase(),
             quest: said("quest")?,
             to: said("to")?,
             held: said("held")?,
-            parked_at: (parked_at.filter(|at| is_a_time(at))).map(str::to_owned),
+            claimed_at: claimed_at(None),
         };
         if !left
             .address
@@ -126,7 +147,10 @@ impl Left {
             return Err(format!("no claim stands on its hold {}", left.held));
         }
         match claimed::laid(holds, &left.held) {
-            Some(claim) if claim.carry == carry.id => Ok(left),
+            Some(claim) if claim.carry == carry.id => {
+                left.claimed_at = claimed_at(claim.at);
+                Ok(left)
+            }
             Some(_) => Err(format!(
                 "the claim on its hold {} is another carry's",
                 left.held
@@ -137,12 +161,12 @@ impl Left {
 
     /// The command its hold starts next: the program that settles
     /// the carry in the hold the session left, naming the session
-    /// whose park's marker it takes away and, where the carry handed
-    /// it, when that session was parked, so the program reads which
-    /// park it is from no file a session's account writes.
+    /// whose park's marker it takes away and, where the claim's mark
+    /// says it, when the claim was made, so the program takes away
+    /// only a park made at or before that.
     fn settled_by(&self) -> Vec<String> {
-        let parked = self.parked_at.as_deref();
-        let at = parked.into_iter().flat_map(|at| ["--parked-at", at]);
+        let claimed = self.claimed_at.as_deref().ok();
+        let at = claimed.into_iter().flat_map(|at| ["--claimed-at", at]);
         let settles = [
             crate::carry::PI_CARRY,
             "settle",
@@ -241,17 +265,12 @@ impl<S: Store> Shared<S> {
     /// hold's end and the sweep after it are waited on by a task of
     /// the node's own, so no carry waits on a program a hold runs.
     ///
-    /// `parked_at` is when the session was parked, where the carry
-    /// holds it: the program that settles the carry is given it as
-    /// handed, and what reads as no time is given as none, which the
-    /// log says without its words.
-    ///
     /// It lets a presence go under the lock a look holds
     /// ([`crate::node::worker::Holdings::let_go_claimed`]), so it is
     /// asked on a thread that may wait, as a carry's own, and on no
     /// thread the node serves its sockets by.
-    pub(in crate::node) async fn claim_ended(&self, carry: &Kept, parked_at: Option<&str>) {
-        let left = match Left::read(carry, parked_at, &self.held) {
+    pub(in crate::node) async fn claim_ended(&self, carry: &Kept) {
+        let left = match Left::read(carry, &self.held) {
             Ok(left) => left,
             Err(why) => {
                 said!(
@@ -262,10 +281,9 @@ impl<S: Store> Shared<S> {
                 return;
             }
         };
-        if parked_at.is_some() && left.parked_at.is_none() {
+        if let Err(says) = left.claimed_at {
             said!(
-                "the parked hold {} that {} left was handed, for when it was parked, what \
-                 reads as no time, so the program that settles its carry is given none",
+                "the claim on the parked hold {} that {} left {says}",
                 left.held,
                 left.address
             );

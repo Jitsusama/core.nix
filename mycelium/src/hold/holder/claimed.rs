@@ -9,7 +9,9 @@
 //! node lays a mark beside the hold's record, `<id>.claimed`, naming
 //! the carry, its run and the process that claims with when that
 //! started ([`lay`]), and packs only once the record answers the run
-//! ([`answered`]).
+//! ([`answered`]). The mark says too when the claim was made: a time
+//! saved for the program that settles the carry, which is given it,
+//! and nothing a holder goes by.
 //!
 //! A holder says in its record, from its first writing, that it goes
 //! by such a mark (`honours`), and a node claims no hold whose
@@ -53,7 +55,7 @@ const MARK_MOST: u64 = 4096;
 const KEPT_LINE: &[u8] = b"\r\nBeing moved to another machine, so nothing starts it here. \
     What woke it is kept, and starts it here if the move is given up.\r\n";
 
-/// What a mark says: who claims the hold, and for what.
+/// What a mark says: who claims the hold, for what, and when.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Claim {
     /// The id of the carry the hold is claimed for.
@@ -65,10 +67,26 @@ pub struct Claim {
     /// When that process started, as the kernel counts it
     /// ([`crate::receptor::started_at`]).
     pub pid_started: u64,
+    /// When the claim was made, an RFC 3339 time off the clock of the
+    /// process that made it. None where the mark says none or what
+    /// is no string; a string is kept as it stands, a time or not.
+    #[serde(default, deserialize_with = "said_at")]
+    pub at: Option<String>,
+}
+
+/// What a mark says of when its claim was made: the string it holds
+/// and none for anything else, so no mark is unread for its time.
+/// It is read as any word another program said is
+/// ([`crate::heard::word`]), which costs a mark nothing for a word
+/// that can't be read at all.
+fn said_at<'de, D: serde::Deserializer<'de>>(mark: D) -> Result<Option<String>, D::Error> {
+    let said = crate::heard::word(mark)?;
+    Ok(said.as_str().map(str::to_owned))
 }
 
 impl Claim {
-    /// The claim of `run` for `carry` by the process that asks.
+    /// The claim of `run` for `carry` by the process that asks,
+    /// made as it asks by that process's clock.
     ///
     /// # Errors
     ///
@@ -84,6 +102,7 @@ impl Claim {
             run: run.to_owned(),
             pid,
             pid_started,
+            at: Some(jiff::Timestamp::now().to_string()),
         })
     }
 

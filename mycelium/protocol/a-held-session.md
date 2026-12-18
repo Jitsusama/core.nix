@@ -1558,11 +1558,17 @@ its holder's own, at a key or a focus in a joined window, at its
 wake file, at a steer or, its pi host gone, at a pause of its own, so
 a node that only writes no wake stops none of them. The claim is a
 mark, `<id>.claimed`, beside the hold's record:
-`{"carry", "run", "pid", "pid_started"}`, the id of the carry the
-hold is claimed for, the name of the run that claims it, and the
+`{"carry", "run", "pid", "pid_started", "at"}`, the id of the carry
+the hold is claimed for, the name of the run that claims it, and the
 process that claims, with when that process started as the system
 counts it (on Linux in clock ticks since boot, on macOS in seconds
-since the epoch). The node writes it whole as `.<id>.claimed.tmp` and
+since the epoch). The mark says too when its node made the claim,
+`at`, an RFC 3339 time. The program that settles the carry is given
+that time, and a holder never goes by it. It is read off the
+claiming machine's own clock and compared only with times that
+machine made, never with another machine's. A mark that says no
+`at`, or one that is no string, reads as the claim it names all the
+same. The node writes the mark whole as `.<id>.claimed.tmp` and
 renames it in, so a holder reads all of it or none, and it alone
 takes the mark away while the hold stands: no clock does.
 
@@ -1642,14 +1648,18 @@ named for it. In order:
    both. So the holder's one start as the mark goes is that
    program, whatever came to wake the hold under the claim. It
    takes away the marker of the session's park and exits, which
-   ends the hold. Where the carry hands when the session was
-   parked, `"--parked-at"` and that time follow, as handed, so the
-   program reads which park it settles from no file a session's
-   account writes; what reads as no RFC 3339 time is left out,
-   which the log says. Its command names its session by neither
-   `--session` nor `--session-id`, so a holder that can't start it
-   falls back to no command of that session and starts no pi, and
-   the node reads the hold's end as no session lost.
+   ends the hold. Where the mark says when its claim was made,
+   `"--claimed-at"` and that time follow, as the mark says it, so
+   the program takes away only a park made at or before it, and
+   reads which park that is from no file a session's account
+   writes. Where the mark says nothing of it, or what reads as no
+   RFC 3339 time, the node guesses none from the file or from its
+   clock: both words are left out, the program reads the park as it
+   does given none, and the log says so. Its command names its
+   session by neither `--session` nor `--session-id`, so a holder
+   that can't start it falls back to no command of that session and
+   starts no pi, and the node reads the hold's end as no session
+   lost.
 4. It reads how the hold went as the folder of holds changes, by no
    clock, and once the hold has ended it sweeps the inbox again, as
    in 2, for what reached it while that program ran.
@@ -1682,7 +1692,14 @@ says. Known wrong: one that parks its hold is waited on with no
 end; a node started again between lifting the mark and the
 hold's end reads neither that end nor the inbox again; a steer that
 reaches the inbox after the second sweep lies there unread; and a
-line the person typed lands as theirs and not as typed.
+line the person typed lands as theirs and not as typed. A clock
+stepped back between the park and the claim leaves that park's
+marker where it lies, and the move stands; one stepped back between
+the claim and a later park could have that park's marker taken
+away, which is bounded by the program running as the claimed
+hold's last. And no node built does any of this: the end of a
+claim is built for its cases alone, and the carry of a parked
+session, which asks it, is what builds it into a node.
 
 A start of a command that resumes a session, which nobody is sure
 to watch, is told `PI_STARTS_UNATTENDED=1`; every other start is

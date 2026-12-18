@@ -298,7 +298,7 @@ async fn a_steer_laid_under_a_claim_is_told_to_the_landing_and_stands_in_no_inbo
     let said = json!({"text": "the build is green", "from": "OAR001", "id": "talk-9"});
     lies_unread(&shared, &said);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(
         steers_in(&landing),
@@ -332,7 +332,7 @@ async fn a_steer_unread_from_before_the_claim_is_swept_with_the_rest() {
     let under = json!({"text": "and this", "from": "OAR002"});
     lies_unread(&shared, &under);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(
         steers_in(&landing),
@@ -356,7 +356,7 @@ async fn a_steer_the_landing_does_not_answer_told_stays_in_the_inbox_here() {
     let said = json!({"text": "the build is green", "from": "OAR001"});
     lies_unread(&shared, &said);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(asked.load(Ordering::SeqCst), 1, "tern is asked of it, once");
     assert_eq!(
@@ -386,7 +386,7 @@ async fn nothing_is_swept_where_no_claim_stands_on_the_hold() {
     let said = json!({"text": "the build is green", "from": "OAR001"});
     lies_unread(&shared, &said);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(
         says("ends no claim here: no claim stands on its hold 5e551011"),
@@ -423,7 +423,7 @@ async fn a_session_present_here_in_another_way_keeps_its_presence_and_its_inbox(
     let said = json!({"text": "the build is green", "from": "OAR001"});
     lies_unread(&shared, &said);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(
         says("is present here in another way than kept for its parked hold 5e551011"),
@@ -451,7 +451,7 @@ async fn a_marked_steer_of_the_persons_crosses_checked_and_its_mark_is_gone_afte
     let landing = lands_on_tern(&shared, dir.path()).await;
     let named = lies_marked(&shared, "carry on");
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(
         steers_in(&landing),
@@ -483,7 +483,7 @@ async fn a_marked_steer_with_one_byte_changed_stays_and_says_so() {
         .replace("carry on", "carry 0n");
     fs::write(&file, &changed).expect("one byte of it is changed");
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert!(steers_in(&landing).is_empty(), "nothing of it reaches tern");
     assert_eq!(
@@ -518,7 +518,7 @@ async fn a_send_that_fails_leaves_the_file_and_its_mark() {
     let asked = refused_by_tern(&shared);
     let named = lies_marked(&shared, "carry on");
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(asked.load(Ordering::SeqCst), 1, "tern is asked of it, once");
     assert_eq!(
@@ -541,7 +541,7 @@ async fn a_claimed_hold_whose_settling_cant_start_starts_no_pi_and_says_what_it_
     let (record, wake, _) = hold_of(&shared);
     let at = laid_at(&shared);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     let named = given(&shared);
     assert_eq!(
@@ -601,7 +601,7 @@ async fn the_settling_is_given_when_the_claim_was_made_as_its_mark_says() {
     let shared = parked_and_claimed(dir.path()).await;
     let at = laid_at(&shared).expect("the node's own claim says when it was made");
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(
         given(&shared),
@@ -621,7 +621,7 @@ async fn a_mark_that_says_nothing_of_when_it_was_laid_gives_the_settling_no_time
     let shared = parked(dir.path()).await;
     claims_saying(&shared, None);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(given(&shared), settles(), "no time is named");
     assert_eq!(
@@ -650,7 +650,7 @@ async fn a_mark_whose_time_reads_as_none_gives_the_settling_none_and_says_so() {
         let shared = parked(dir.path()).await;
         claims_saying(&shared, Some(said));
 
-        shared.claim_ended(&carried(), None).await;
+        shared.claim_ended(&carried()).await;
 
         assert_eq!(given(&shared), settles(), "no time is named of {said:?}");
         assert_eq!(
@@ -677,7 +677,7 @@ async fn a_claimed_hold_that_isnt_parked_is_ended_and_given_no_program() {
     let (record, wake, _) = hold_of(&shared);
     rests(&record, false);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
 
     assert_eq!(
         says("is ended, having started nothing more: a program ran in it under its claim"),
@@ -694,8 +694,7 @@ async fn a_claimed_hold_that_isnt_parked_is_ended_and_given_no_program() {
 // A holder killed while that program runs keeps nothing of how it
 // went, and what it left would be waited on with no end: the node
 // reads that the holder doesn't run, ends the hold, and sweeps the
-// inbox
-// as after any end.
+// inbox as after any end.
 #[tokio::test]
 async fn a_hold_whose_holder_went_as_the_settling_ran_is_ended_and_the_inbox_swept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -703,7 +702,7 @@ async fn a_hold_whose_holder_went_as_the_settling_ran_is_ended_and_the_inbox_swe
     let landing = lands_on_tern(&shared, dir.path()).await;
     let record = hold_of(&shared).0;
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
     takes_the_command(&shared);
     rests(&record, false);
     let said = json!({"text": "one more thing", "from": "OAR001"});
@@ -736,7 +735,7 @@ async fn the_settling_programs_end_begins_nothing_again_here() {
     let shared = parked_and_claimed(dir.path()).await;
     let record = hold_of(&shared).0;
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
     takes_the_command(&shared);
     rests(&record, false);
     ends(&shared, 0);
@@ -773,7 +772,7 @@ async fn a_steer_arriving_while_the_settling_runs_wakes_nothing_here_and_goes_af
     let landing = lands_on_tern(&shared, dir.path()).await;
     let (record, wake, _) = hold_of(&shared);
 
-    shared.claim_ended(&carried(), None).await;
+    shared.claim_ended(&carried()).await;
     takes_the_command(&shared);
     rests(&record, false);
     let said = json!({"text": "one more thing", "from": "OAR001"});
