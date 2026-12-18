@@ -462,3 +462,98 @@ fn a_sense_of_a_machine_may_name_each_field_and_a_value_it_could_hold() {
         );
     }
 }
+
+/// The hold that went first on the harness laid for tern's sessions.
+const HOLD: &str = "5e551011";
+
+// A lay that stopped on a machine was said in its node's log alone,
+// so the machine sat on an old harness unseen: its line says how its
+// lay stands, which hold went first and why, and a harness laid anew
+// is said with no hold and no cause standing over from the last.
+#[tokio::test]
+async fn a_machine_is_said_with_how_its_lay_stands_and_which_hold_went_first_and_why() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let (shared, mark) = sensing(dir.path());
+    let stopped = json!({"state": "stopped", "hold": HOLD, "at": UPDATED, "why": "ended"});
+    kept_as(&shared, &machine("tern", &json!({"lay": stopped})));
+    kept_as(&shared, &machine("wren", &json!({})));
+    shared.say_kept_asking_by(|| mark).await;
+    assert_eq!(
+        fields_told(&shared, "machines/skiff/tern"),
+        json!({
+            "reach": "unreachable", "sessions": "0",
+            "lay": "stopped", "layhold": HOLD, "laywhy": "ended",
+        }),
+        "wanted the lay said stopped, with the hold that went first and why"
+    );
+    assert_eq!(
+        fields_told(&shared, "machines/skiff/wren"),
+        json!({"reach": "unreachable", "sessions": "0"}),
+        "wanted nothing said of a lay wren's record says none of"
+    );
+    let stood = [
+        (json!({"state": "laid"}), ["laid", "_", "_"]),
+        (
+            json!({"state": "waiting", "hold": HOLD, "at": UPDATED}),
+            ["waiting", HOLD, "_"],
+        ),
+        (
+            json!({"state": "followed", "hold": HOLD, "at": UPDATED}),
+            ["followed", HOLD, "_"],
+        ),
+    ];
+    for (look, (lay, said)) in (1_i64..).zip(stood) {
+        kept_as(&shared, &machine("tern", &json!({"lay": lay})));
+        shared.say_kept_asking_by(|| mark + look * 1_000).await;
+        let told = fields_told(&shared, "machines/skiff/tern");
+        assert_eq!(
+            json!([told["lay"], told["layhold"], told["laywhy"]]),
+            json!(said),
+            "wanted {lay} said whole, nothing standing over from the lay before"
+        );
+    }
+}
+
+// A lay's state is one of four words and its hold and its cause are
+// names, so a term compares with each: a state that is none of the
+// four is refused, as any line out of shape is.
+#[test]
+fn a_machines_line_holds_its_lay_as_a_word_and_its_hold_and_cause_as_names() {
+    let line = json!({"unit": "machines/tern/skiff", "fields": {
+        "lay": "stopped", "layhold": HOLD, "laywhy": "",
+    }});
+    let said = kept::said(&line).expect("each field is one of the source's");
+    let held = |field: &str| said.fields.get(field).map(|held| held.join(","));
+    assert_eq!(held("lay").as_deref(), Some("stopped"), "a state as said");
+    assert_eq!(held("layhold").as_deref(), Some(HOLD), "a hold as a name");
+    assert_eq!(held("laywhy").as_deref(), Some("_"), "no cause as no name");
+    let line = json!({"unit": "machines/tern/skiff", "fields": {"lay": "gone"}});
+    let refused = kept::said(&line).expect_err("refused");
+    assert!(
+        refused.contains("the field lay holds one of laid, waiting, followed, stopped"),
+        "wanted a state that is none of the four refused: {refused}"
+    );
+}
+
+// Whoever follows a harness laid on machines senses them for a lay
+// that stopped, and is refused as it asks where it names a state no
+// lay stands in.
+#[test]
+fn a_sense_of_a_machine_may_name_its_lay_and_a_state_it_could_stand_in() {
+    for said in [
+        "machines/tern on=lay",
+        "machines/tern/skiff on=lay lay=stopped",
+        "machines/tern/skiff on=lay,layhold,laywhy lay=laid,followed",
+        "machines/tern/skiff laywhy=ended",
+    ] {
+        let sense = Sense::parse(said).expect("a sense");
+        assert_eq!(kept::answers(&sense), Ok(()), "{said}");
+    }
+    let sense = Sense::parse("machines/tern/skiff lay=gone").expect("a sense");
+    let refused = kept::answers(&sense).expect_err("refused");
+    assert!(
+        refused.contains("one of laid, waiting, followed, stopped")
+            && refused.contains("names none it could"),
+        "{refused}"
+    );
+}

@@ -19,10 +19,11 @@ use crate::facts::{self, Readiness, RunsListed};
 use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting};
 use crate::node::stops_starts::armed::May;
 use crate::node::stops_starts::needs::{
-    Asks, FORGOTTEN_AFTER, NEED_SAID, Need, due_at_need, settled,
+    Asks, FORGOTTEN_AFTER, NEED_SAID, Need, due_at_need, settled, words,
 };
 use crate::node::stops_starts::starts::{SETTLES_WITHIN, Starting, keep_stopped, stopped};
 use crate::node::tests::rests::lacking;
+use crate::store::Store as _;
 
 /// `names`, each its own.
 fn names(names: &[&str]) -> Vec<String> {
@@ -546,4 +547,174 @@ async fn what_the_lists_lack_is_started_though_a_looks_start_just_ended_well() {
         out, 0,
         "three short by no list: a look's start holds the rest ten minutes, as it did"
     );
+}
+
+/// Heron's placer's word, said at `minute` minutes after three: it
+/// holds `runs` runs and its list is `short` of as many machines.
+fn word(minute: u64, runs: u32, short: Option<u32>) -> facts::Unplaced {
+    facts::Unplaced {
+        said_at: format!("2026-12-18T03:{minute:02}:00Z"),
+        runs,
+        cores: runs.saturating_mul(8),
+        longest_seconds: 1_000,
+        machines_short: short,
+    }
+}
+
+/// `machine` renamed `name`, its placer saying `word`.
+fn saying(mut machine: facts::Machine, name: &str, word: facts::Unplaced) -> facts::Machine {
+    name.clone_into(&mut machine.name);
+    machine.unplaced = Some(Box::new(word));
+    machine
+}
+
+/// A pack that says one more, one machine's worth, by what the
+/// machines `said_by` hold unplaced: no list is short enough to ask
+/// at once.
+fn held_by(said_by: &[&str]) -> Pack {
+    let held = json!({"runs": 1, "cores": 8, "machines_short": 1, "said_by": said_by});
+    Pack {
+        unplaced: Some(serde_json::from_value(held).expect("what is held unplaced")),
+        ..pack(Verdict::OneMore, Some(1))
+    }
+}
+
+/// Each of `words`, a machine and when its placer's word was said.
+fn said(words: &[(&str, &str)]) -> Vec<(String, String)> {
+    let own = |&(machine, at): &(&str, &str)| (machine.to_owned(), at.to_owned());
+    words.iter().map(own).collect()
+}
+
+// A placer's word counts once toward the two readings: a reading
+// that sums a word the last one counted held, said at the same
+// time, adds nothing, however often it is read, and the next that
+// sums none of them is the second. With two placers each word must
+// be said anew since the reading counted. A reading that sums no word counts as it ever did,
+// the need stands once two said it, and another verdict begins the
+// count again and forgets the words counted.
+#[test]
+fn a_placers_word_counts_once_toward_the_two_readings() {
+    let more = pack(Verdict::OneMore, Some(3));
+    let first = said(&[("heron", "03:00")]);
+    let second = said(&[("heron", "03:02")]);
+    let mut need = Need::default();
+    assert_eq!(need.read_said(Some(&more), &first), 0, "one reading alone");
+    for _ in 0..3 {
+        assert_eq!(
+            need.read_said(Some(&more), &first),
+            0,
+            "the same word read again is no second reading"
+        );
+    }
+    assert!(!need.together(), "one word is one reading");
+    assert_eq!(
+        need.read_said(Some(&more), &second),
+        3,
+        "the word said anew is the second"
+    );
+    assert_eq!(
+        need.read_said(Some(&more), &second),
+        3,
+        "and the need stands while it is read again"
+    );
+    assert_eq!(need.read_said(Some(&pack(Verdict::AsIs, None)), &second), 0);
+    assert_eq!(
+        need.read_said(Some(&more), &second),
+        0,
+        "the count began again, and that word is its first"
+    );
+    assert_eq!(need.read_said(Some(&more), &second), 0, "read again");
+    assert_eq!(need.read_said(Some(&more), &[]), 3, "a reading of no word");
+    let mut need = Need::default();
+    assert_eq!(need.read_said(Some(&more), &[]), 0, "no word, one reading");
+    assert_eq!(need.read_said(Some(&more), &[]), 3, "no word, two together");
+    let mut need = Need::default();
+    let both = |heron, egret| said(&[("heron", heron), ("egret", egret)]);
+    assert_eq!(need.read_said(Some(&more), &both("03:00", "03:00")), 0);
+    assert_eq!(
+        need.read_said(Some(&more), &both("03:00", "03:01")),
+        0,
+        "heron's word is the one counted, though egret's is new"
+    );
+    assert_eq!(
+        need.read_said(Some(&more), &both("03:00", "03:02")),
+        0,
+        "and is still, however often egret says its own anew"
+    );
+    assert_eq!(
+        need.read_said(Some(&more), &both("03:03", "03:02")),
+        3,
+        "each is said anew since the reading counted"
+    );
+}
+
+// The words a reading sums are those of the machines its pack
+// says made the sum, as the machines read hold them, each with
+// when it was said: one that holds no run and whose list is short
+// of none asks nothing and is left out, and so is a machine the
+// pack doesn't name and one that says no word.
+#[test]
+fn the_words_a_reading_sums_are_those_that_ask() {
+    let osprey = || osprey(Some(0), 0, 0);
+    let machines = [
+        saying(osprey(), "heron", word(0, 0, Some(3))),
+        saying(osprey(), "egret", word(1, 2, None)),
+        saying(osprey(), "ibis", word(2, 0, Some(0))),
+        saying(osprey(), "stork", word(3, 0, None)),
+        saying(osprey(), "crane", word(4, 5, Some(5))),
+        osprey(),
+    ];
+    let held = held_by(&["heron", "egret", "ibis", "stork", "osprey"]);
+    assert_eq!(
+        words(Some(&held), &machines),
+        said(&[
+            ("heron", "2026-12-18T03:00:00Z"),
+            ("egret", "2026-12-18T03:01:00Z")
+        ]),
+        "a list short of machines and a run held each ask"
+    );
+    assert_eq!(words(None, &machines), said(&[]), "no pack");
+    let wordless = pack(Verdict::OneMore, Some(1));
+    assert_eq!(
+        words(Some(&wordless), &machines),
+        said(&[]),
+        "no word summed"
+    );
+}
+
+// A node starts no machine at need on two readings of one word of
+// a placer: with heron's word said once, reading after reading
+// asks osprey's provider nothing, and the reading after heron says
+// it anew asks its start.
+#[tokio::test]
+async fn no_machine_is_started_at_need_on_two_readings_of_one_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_beside_osprey(dir.path(), &osprey(Some(0), 0, 600), "exit 0");
+    let heron = |minute| saying(osprey(Some(0), 0, 0), "heron", word(minute, 1, Some(1)));
+    skiff.store.put_machine(&heron(0)).expect("heron is kept");
+    let folder = looks(dir.path());
+    keep_stopped(&folder, "osprey").expect("osprey is kept as stopped");
+    let armed = armed_for_osprey();
+    let (stopping, mut starting) = (Acting::default(), Starting::default());
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack = Some(Box::new(held_by(&["heron"])));
+    for _ in 0..3 {
+        let held = (&stopping, &mut starting);
+        skiff.starts_at_need(&short, &armed, held, &folder).await;
+    }
+    assert_eq!(
+        starting.asks.out(Instant::now(), |_| false),
+        0,
+        "three readings of one word begin no start"
+    );
+    assert_eq!(asked(dir.path()), None, "and its provider is asked nothing");
+    skiff.store.put_machine(&heron(2)).expect("heron is kept");
+    let held = (&stopping, &mut starting);
+    skiff.starts_at_need(&short, &armed, held, &folder).await;
+    assert_eq!(
+        asked_soon(dir.path()).await.as_deref(),
+        Some("start osprey-vm TERN02\n"),
+        "the word said anew is the second reading, and osprey is asked started"
+    );
+    kept_soon(&folder).await;
 }

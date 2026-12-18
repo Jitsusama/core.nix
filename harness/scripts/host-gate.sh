@@ -30,7 +30,10 @@
 # Whoever names it answers for its being that one. With eight files at
 # once the suite took about 20 minutes of a room on 4 December, and
 # with sixteen about nine of a room of 88 cores on 9 December, so a
-# room's `review.merge.gates` entry names its time.
+# room's `review.merge.gates` entry names its time. Where the room has
+# the cores, lent-check-gate.sh starts this gate as a lane beside the
+# check, to make that run and say how it ended, and hands the gate
+# that follows the check the word that it passed (gate-lanes.sh).
 #
 # Before any of that it holds the host generation (host/generation). A
 # running host keeps its own code while its conversations follow the
@@ -126,6 +129,11 @@ prose='(^|/)README\.md$'
 source "$(dirname "${BASH_SOURCE[0]}")/gate-objects.sh"
 # shellcheck source=gate-here.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-here.sh"
+# The words a run of test:host goes through where this gate is a lane,
+# which gate-lanes.sh fills, and none where it isn't.
+gate_lane_mine=()
+# shellcheck source=gate-lanes.sh
+source "$(dirname "${BASH_SOURCE[0]}")/gate-lanes.sh"
 gate_objects host-gate "$sha"
 # The commit as it was named, for a command a refusal prints, and as a
 # line says it: with the folder's own commit after it where the gate
@@ -270,6 +278,7 @@ if [[ -n $unwalked ]]; then
 fi
 if [[ ${#touched[@]} == 0 ]]; then
   echo "host-gate: $sha touches nothing pi hosts run, so test:host isn't needed"
+  gate_lane_done 0 unowed
   gate_passed host-gate
   exit 0
 fi
@@ -327,14 +336,25 @@ if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
   cores=$(nproc 2> /dev/null || echo 2)
   gate_tools_here
   said=$gate_said/$asked_id.test-host.log
-  echo "host-gate: this room runs no keeper, so test:host runs here at $sha on $runtime"
-  set +e
-  gate_here "$said" ${gate_tools[@]+"${gate_tools[@]}"} \
-    env PI_HOST_RUNTIME="$runtime" MYCELIUM_BIN="$attach" PI_HOST_ASKS_TWICE=1 \
-    PI_HOST_WORKERS="${PI_HOST_WORKERS:-$((cores / 2 > 0 ? cores / 2 : 1))}" \
-    bash -c '{ pnpm install --frozen-lockfile > /dev/null 2>&1 || pnpm install --frozen-lockfile; } && exec pnpm test:host'
-  ended=$?
-  set -e
+  # Handed the word that the run was made beside the check, at this
+  # commit on this runtime, and passed, the gate makes none: what it
+  # said lies where a run here keeps it. A gate started as that lane
+  # runs with a home of its own, and ends once it has said how.
+  if [[ -n $gate_hosted && $gate_hosted == "$asked_id $runtime" ]]; then
+    echo "host-gate: this room runs no keeper, so test:host ran here at $sha on $runtime, beside the check"
+    ended=0
+  else
+    echo "host-gate: this room runs no keeper, so test:host runs here at $sha on $runtime"
+    set +e
+    gate_here "$said" ${gate_tools[@]+"${gate_tools[@]}"} \
+      env PI_HOST_RUNTIME="$runtime" MYCELIUM_BIN="$attach" PI_HOST_ASKS_TWICE=1 \
+      PI_HOST_WORKERS="${PI_HOST_WORKERS:-$((cores / 2 > 0 ? cores / 2 : 1))}" \
+      ${gate_lane_mine[@]+"${gate_lane_mine[@]}"} \
+      bash -c '{ pnpm install --frozen-lockfile > /dev/null 2>&1 || pnpm install --frozen-lockfile; } && exec pnpm test:host'
+    ended=$?
+    set -e
+    gate_lane_done "$ended" ran "$ended" "$runtime"
+  fi
   if [[ $ended == 0 ]]; then
     echo "host-gate: test:host passed here at $sha on $runtime"
     gate_here_twice "$said" "$sha" || true

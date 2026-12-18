@@ -81,6 +81,50 @@ QtObject {
             StartsLeft.shown(leftTwo, address => address === "EF34GH"), ["EF34GH"]);
         Expect.same("and none is while it shows none", StartsLeft.shown(leftTwo, () => false), []);
 
+        // Keys that stayed in its window mark nothing read: the cell is held still,
+        // and says he was there. A line he typed there is what reads it.
+        const stayed = StartsLeft.wentTo(leftTwo, ["ef34gh"], began + 5 * minute);
+        Expect.same("a cell whose window had the keys for a stay is held still, and keeps "
+            + "when he was there", stayed,
+            [leftBar, Object.assign({}, leftFar, { there: began + 5 * minute })]);
+        Expect.same("For You holds it still, by the same key",
+            StartsLeft.held(stayed).map(each => each.key),
+            ["on:waiting:started:Ab12Cd", "on:waiting:started:EF34GH"]);
+        Expect.same("there again, it keeps the later time",
+            StartsLeft.wentTo(stayed, ["EF34GH"], began + 9 * minute)[1].there,
+            began + 9 * minute);
+        Expect.same("at a cell that isn't held, or at none, the list is the same one",
+            [StartsLeft.wentTo(stayed, ["ZZ99ZZ"], began) === stayed,
+                StartsLeft.wentTo(stayed, [], began) === stayed], [true, true]);
+        Expect.same("what a file read back holds of it is kept, and his u puts it back with it",
+            [StartsLeft.read(JSON.stringify(stayed), null),
+                StartsLeft.putBack([leftBar], stayed[1])], [stayed, stayed]);
+        Expect.same("left again at its address it is unread anew, with no word of a stay",
+            StartsLeft.left(stayed, leftFar)[1].there, undefined);
+        const spoke = at => new Date(at).toISOString();
+        Expect.same("a session says when he last wrote in it as a time in text, and no "
+            + "other shape is one",
+            [StartsLeft.spokeAt({ spoken_at: spoke(began + 2 * minute) }),
+                StartsLeft.spokeAt({ spoken_at: began }), StartsLeft.spokeAt({ spoken_at: "soon" }),
+                StartsLeft.spokeAt({}), StartsLeft.spokeAt(undefined)],
+            [began + 2 * minute, null, null, null, null]);
+        const wrote = { AB12CD: began + 2 * minute, EF34GH: began + minute };
+        Expect.same("a line he typed in its window after it was left reads it, in either "
+            + "case of its address; one typed as it was left, or before, doesn't",
+            StartsLeft.typedIn(stayed, address => wrote[address.toUpperCase()] ?? null),
+            ["Ab12Cd"]);
+        Expect.same("and a session that says no time he wrote reads none",
+            StartsLeft.typedIn(stayed, () => null), []);
+        const starts = written().find(one => one.id === "agents:start-new-work")?.said ?? {};
+        Expect.same("a cell he went to and typed nothing in says so at its side, when he "
+            + "was there first, since the side gives way from its end",
+            StartsLeft.thereSaid(stayed[1], starts, "13:10"),
+            "you were there 13:10 \u00b7 still unread");
+        Expect.same("one he hasn't been at says none",
+            StartsLeft.thereSaid(leftBar, starts, "13:10"), "");
+        Expect.same("and its Return says what going there ends",
+            starts.leftGoes, "go to it, and it's read");
+
         // Go To that finds nobody at a cell left says which of three ends it came to.
         const machine = written().find(one => one.id === "agents:machine")?.said ?? {};
         Expect.same("while the sessions aren't heard none is known gone; heard, one that "

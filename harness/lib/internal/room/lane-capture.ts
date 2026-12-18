@@ -316,7 +316,7 @@ function copiesUnlike(
 }
 
 /** What git said of a run that failed, on one line. */
-function gitSaid(ran: ExecResult): string {
+export function gitSaid(ran: ExecResult): string {
 	return (
 		oneLine(whyNotRun(ran) ?? ran.stderr).replace(/\.+$/, "") ||
 		`git exited ${ran.code}`
@@ -412,7 +412,7 @@ async function keepClone(
 }
 
 /** The repositories among `clones` that lie within the one at `rel`, each from its top. */
-function innerOf(rel: string, clones: readonly string[]): string[] {
+export function innerOf(rel: string, clones: readonly string[]): string[] {
 	if (rel === ".") return clones.filter((one) => one !== ".");
 	return clones
 		.filter((one) => one.startsWith(`${rel}/`))

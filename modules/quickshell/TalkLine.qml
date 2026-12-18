@@ -468,6 +468,17 @@ Scope {
         launcher.drafts.typed(key, text, text.length);
     }
 
+    // Words said here to the session at `to` that its node refused after they went, the
+    // session come to live where none reach it (Sessions' refusedAfar): each line said
+    // here that sent them says `why` under his words, where they are kept and read
+    // (Agents' refusedAfar keeps them as that session's), rather than standing as sent.
+    function refusedAfar(to, sent, why) {
+        const mine = one => String(one.to).toUpperCase() === to && one.sent === sent
+            && one.asking !== true;
+        if (saidHere.some(mine))
+            saidHere = saidHere.map(one => mine(one) ? Void.failed(one, why) : one);
+    }
+
     // What became of a line said here (`kept`, as send kept it): held by the cell the
     // program sent it to, which the line then names; claimed by none, so a cell is
     // started for it, his words its seed (beginVoid); or, the program not there or

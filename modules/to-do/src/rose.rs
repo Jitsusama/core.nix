@@ -10,7 +10,9 @@
 //! equality alone; `why`, one word of [`why`]'s; `changed`, with
 //! `changed` alone, what of its ask reads otherwise; `from`, the
 //! record key it was told under before, with `renamed` and with an
-//! `again` that a renaming under his word is; and `spent`, true once
+//! `again` that a renaming under his word is; `untold`, true on an
+//! `again` of the folder's where nobody could tell its session his
+//! done (rose/untold.rs); and `spent`, true once
 //! a surface said the rising noticed, and on every `renamed`. A to-do
 //! renamed keeps a rising nobody noticed yet. A rising is a
 //! to-do coming to `now`: `rose` does not move while it stays there,
@@ -106,6 +108,7 @@ struct Rising {
     changed: Vec<String>,
     from: Option<String>,
     spent: bool,
+    untold: bool,
 }
 
 impl Rising {
@@ -117,8 +120,10 @@ impl Rising {
         if let Some(from) = &self.from {
             rose["from"] = json!(from);
         }
-        if self.spent {
-            rose["spent"] = json!(true);
+        for (name, said) in [("spent", self.spent), ("untold", self.untold)] {
+            if said {
+                rose[name] = json!(true);
+            }
         }
         rose
     }
@@ -140,6 +145,7 @@ impl Rising {
             changed: changed.map(str::to_owned).collect(),
             from,
             spent: rose.get("spent") == Some(&json!(true)),
+            untold: rose.get("untold") == Some(&json!(true)),
         })
     }
 }
@@ -229,12 +235,13 @@ impl Entry {
 
 /// A to-do as its record tells it now: what the book keeps of it, and
 /// what its record says that no book keeps: that his word stands no
-/// longer for its being raised `anew`, or for what of its ask
+/// longer for its being raised `anew`, which then says whether
+/// nobody could tell its session his done, or for what of its ask
 /// `changed`, that a done of his is `owed` its session, and that it
 /// is held by a check of which nothing is found yet (`unjudged`).
 struct Told {
     entry: Entry,
-    anew: bool,
+    anew: Option<bool>,
     changed: Vec<String>,
     owed: bool,
     unjudged: bool,
@@ -279,7 +286,7 @@ fn told_of(record: &Value) -> Option<(String, Told)> {
     };
     let told = Told {
         entry,
-        anew,
+        anew: anew.then(|| his.is_some_and(|his| his.get("untold") == Some(&json!(true)))),
         changed: changed.map(str::to_owned).collect(),
         owed: record.get("owed").is_some(),
         unjudged: state != "now" && checked && record.get("verdict").is_none(),
@@ -321,7 +328,7 @@ fn why(was: &Entry, now: &Told) -> Option<(&'static str, Vec<String>)> {
     if now.owed {
         return plain("owed");
     }
-    if now.anew {
+    if now.anew.is_some() {
         return plain("again");
     }
     if !now.changed.is_empty() {
@@ -609,6 +616,7 @@ fn risen(before: Before, now: Told, at: u64, fresh: bool) -> Entry {
             changed,
             from: from.filter(|_| shed),
             spent: false,
+            untold: now.anew == Some(true) && why == "again",
         }),
         // A rising nobody noticed yet goes with its to-do to the new
         // key, so no notice is lost to a rename; one noticed, or none,
@@ -620,6 +628,7 @@ fn risen(before: Before, now: Told, at: u64, fresh: bool) -> Entry {
                 changed: Vec::new(),
                 from: Some(from),
                 spent: true,
+                untold: false,
             })
         }),
         (None, None) => bore.cloned(),
@@ -691,10 +700,12 @@ impl Rose {
                 was.stood = true;
             }
             let (before, came) = held.before(was, &now.entry, &keys, &mut news);
+            let bore = untold::borne(&before);
             let entry = risen(before, now, at, fresh);
             if came && !entry.far {
                 news.push(listed(&entry));
             }
+            news.extend(untold::returned(&entry, bore.as_deref()));
             if let Some(rose) = &entry.rose {
                 records[place]["rose"] = rose.written();
             }
@@ -761,6 +772,7 @@ impl Rose {
 }
 
 mod start;
+mod untold;
 use start::Start;
 
 #[cfg(test)]

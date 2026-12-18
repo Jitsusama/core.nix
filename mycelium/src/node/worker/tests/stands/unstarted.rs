@@ -206,6 +206,59 @@ async fn a_second_asker_is_told_when_the_same_parked_hold_fails_to_start_again()
     }
 }
 
+// A question that lands while the wake this node wrote for an earlier
+// one stands is settled against that wake, and none is written again.
+// Its asker waits on the same start, so the notice that the holder
+// couldn't start goes to it too. A line that is no question adds
+// nobody, and a wake this node didn't write names no asker.
+#[tokio::test(start_paused = true)]
+async fn a_question_settled_against_a_standing_wake_has_its_asker_told_too() {
+    use super::rouse::{hold_of, lands, line, parked_worker_machine, woken_for};
+
+    for (ours, intent, tells) in [
+        (true, "question", true),
+        (true, "hold", false),
+        (false, "question", false),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, holdings) = parked_worker_machine(dir.path()).await;
+        let (_, wake, _) = hold_of(&shared);
+        booked(&shared);
+        let mut wanted = vec!["peer.oar001", "peer.own001"];
+        if ours {
+            let first = lands(&shared, &line(1, "@3WRKR5", "question")).await;
+            assert_eq!(woken_for(&wake), Some(first));
+            wanted.push("peer.7wrkr1");
+        } else {
+            fs::write(&wake, "{}").expect("a wake this node didn't write");
+        }
+        let stood = fs::read(&wake).expect("the wake stands");
+        let mut next = line(2, "@3WRKR5", intent);
+        next["from"] = serde_json::json!("OTHER2");
+        next["id"] = serde_json::json!(format!("{}-OTHER2-4242-ab12cd", super::super::NOW + 2));
+        lands(&shared, &next).await;
+        assert_eq!(fs::read(&wake).ok(), Some(stood), "no second wake");
+        fs::remove_file(&wake).expect("the wake is spent");
+        let failed = Unstarted {
+            at: jiff::Timestamp::now().to_string(),
+            ..tried()
+        };
+        keeps(&shared, &failed);
+        holdings.let_go_ended(&shared);
+        holdings.let_go_ended(&shared);
+        let said = heard(&shared);
+        let to: Vec<_> = said.iter().map(|(to, _)| to.as_str()).collect();
+        if tells {
+            wanted.push("peer.other2");
+        }
+        wanted.sort_unstable();
+        assert_eq!(
+            to, wanted,
+            "wanted: the second asker beside the first: {said:?}"
+        );
+    }
+}
+
 // A session let go as its hold parked was told as one whose holder
 // parked it for a cause the node couldn't tell from another, though
 // the holder had kept the cause beside the hold: a start that

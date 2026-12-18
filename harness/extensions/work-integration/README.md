@@ -250,6 +250,26 @@ system prompt; past that, as one repo's 422 KB file is, the answer
 names the file and asks for it read. The answer adds to what the
 model was sent and edits none of it.
 
+The rules are said as rules to follow only where two things are
+shown, since a session obeys such a file and holds the person's
+sign-ins. The repository is the person's own: its origin is on
+GitHub under the account `gh` is signed in to on the machine, read
+from gh's settings with no ask of a host, or under one
+`review.posting.own` lists, or `review.own` lists the whole
+repository. And the tree holds the file as trunk does: its copy is
+the one at the tip of origin's default branch, or at the commit
+where the tree's head left it. Any other file is another's text: a
+stranger's repository, a branch that added or changed the file, a
+checkout with no origin or no trunk to hold it against, a machine
+where gh is signed in as nobody. It is quoted in a fence, as a
+review round quotes a repository's conventions to its readers,
+with why, and the answer says to keep to what it says of how the
+repository's code is written, tested and committed and to do
+nothing else it asks. A session told one way is told again by a
+later tree of the repo that stands the other way. What pi itself
+loads where a session starts inside such a tree is pi's, and not
+changed by this.
+
 ## Why a Provider Registry
 
 The plain-git provider cuts a `git worktree` and is right for

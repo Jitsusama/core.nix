@@ -53,11 +53,11 @@ const LAST: &str = "s-last";
 /// word of it: each file closed that was not opened to be written.
 /// The system says an open and a close before the call that made
 /// each returns, so what is counted is all there was.
-struct Opens(OwnedFd);
+pub(super) struct Opens(OwnedFd);
 
 impl Opens {
     /// Begins the count in each of `folders`.
-    fn of(folders: &[&Path]) -> Self {
+    pub(super) fn of(folders: &[&Path]) -> Self {
         let flags = CreateFlags::NONBLOCK | CreateFlags::CLOEXEC;
         let heard = inotify::init(flags).expect("a watch of the count's own");
         // An open is asked for as well, so that two closes of one
@@ -71,7 +71,7 @@ impl Opens {
 
     /// How often a far session's file was opened to be read since
     /// the count began or was last asked.
-    fn counted(&self) -> usize {
+    pub(super) fn counted(&self) -> usize {
         let mut buffer = [MaybeUninit::<u8>::uninit(); 4096];
         let mut told = inotify::Reader::new(&self.0, &mut buffer);
         let mut opened = 0;

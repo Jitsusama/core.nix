@@ -8,7 +8,15 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { dayStartOf, heightOf, momentAt, momentWords, PITCH, stepped } from "../day.ts";
+import {
+  dayStartOf,
+  heightOf,
+  momentAt,
+  momentWords,
+  PITCH,
+  pitchAcross,
+  stepped,
+} from "../day.ts";
 
 /** The time `hours` and `minutes` into the day the cases are told of, by the runner's clock. */
 const at = (hours: number, minutes = 0, seconds = 0): number =>
@@ -62,4 +70,20 @@ it("says a moment by the clock to the minute, and now as now", () => {
   assert.equal(momentWords(at(14, 10)), "14:10");
   assert.equal(momentWords(at(0)), "00:00");
   assert.equal(momentWords(at(9, 50)), "09:50");
+});
+
+// A phone's scale lies across its foot, where a thumb reaches it: a day as wide as the
+// window lets it be, so ten minutes are as far apart as a finger can tell, and each hour a
+// whole number of px, so every hair is sharp.
+it("lays a phone's day across its window, a whole px an hour, and reads a place by that", () => {
+  assert.equal(pitchAcross(390), 15, "between the edges a phone's ground keeps, 12 px a side");
+  assert.equal(pitchAcross(320), 12);
+  assert.equal(pitchAcross(639), 25);
+  assert.equal(heightOf(at(6), NOW, 15), 90);
+  assert.equal(heightOf(null, at(23, 59, 59), 15) <= 390 - 24, true, "a whole day fits");
+  assert.equal(momentAt(90, NOW, 15), at(6));
+  assert.equal(momentAt(90 + 15 / 6, NOW, 15), at(6, 10), "ten minutes are 2.5 px apart");
+  assert.equal(momentAt(-20, NOW, 15), at(0));
+  assert.equal(momentAt(heightOf(null, NOW, 15), NOW, 15), null, "its head is now");
+  assert.equal(momentAt(15 * 24, NOW, 15), null, "and so is the rest of the day's room");
 });

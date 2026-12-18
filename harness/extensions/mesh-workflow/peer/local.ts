@@ -21,6 +21,7 @@ import { crossAt } from "../../../lib/mesh/flow.ts";
 import { goneAsLastSaid } from "../../../lib/mesh/gone-elsewhere.ts";
 import { machineStandsAt } from "../../../lib/mesh/known-cell.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
+import { withMarkedPeers } from "../../../lib/mesh/marked-peers.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
 import {
 	type OneWordPassed,
@@ -167,7 +168,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					refused: (id) => m.owing.refused(id),
 					asWrittenOff: m.asWrittenOff,
 					logged: () => loggedIn(m.ctx?.sessionManager.getBranch?.() ?? []),
-					sent: (message) => {
+					sent: (message, marked) => {
 						m.seen.add(message.id);
 						// A proposal pays nothing; a reply to one pays what it proposed for.
 						for (const re of answeredBy(
@@ -192,7 +193,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 						// A parked peer it gives a turn is started again to take it.
 						wakeParked(
 							message,
-							m.presences.all(),
+							withMarkedPeers(m.presences.all(), marked),
 							(id) => m.transport.read(id),
 							(session) => isParked(session),
 							(session, id) => {

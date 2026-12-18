@@ -16,6 +16,7 @@ QtObject {
         try {
             offered();
             laidBack();
+            refused();
             rings();
             next();
             Qt.exit(0);
@@ -101,6 +102,72 @@ QtObject {
         Expect.expect("an address out of a plain word's shape is quoted",
             HeardOf.keptBack("SK\nIFF", "kestrel", "Talk", 60).includes("\"SK\\nIFF\""),
             "said bare");
+    }
+
+    // A talk the node refused in the moment it knew the session far and the row here
+    // did not: judged as its answer comes and as that session's row changes (DM2UB0's
+    // ruling, 2026-12-18).
+    function refused() {
+        const no = { error: { code: "refused", message: "SKIFF lives on kestrel" } };
+        Expect.same("only the node's refusal in words is one: no answer, a steer put and "
+            + "another failure refuse nothing so",
+            [no, null, { steered: { machine: "kestrel" } },
+                { error: { code: "unsteered", message: "no node" } }].map(HeardOf.refuses),
+            [true, false, false, false]);
+        const far = { address: "SKIFF", words: "mind the reef", machine: "kestrel" };
+        Expect.same("a talk refused for a session that reads far by then is far at once, "
+            + "and nothing waits",
+            HeardOf.refusedTalk({}, "SKIFF", "mind the reef", "kestrel"),
+            { pending: {}, far: [far] });
+        const waits = HeardOf.refusedTalk({}, "SKIFF", "mind the reef", "").pending;
+        const both = HeardOf.refusedTalk(waits, "SKIFF", "and the tide", "");
+        Expect.same("one whose session doesn't read far yet waits by its address, each "
+            + "talk of it in the order it was refused",
+            [both.far, both.pending], [[], { SKIFF: ["mind the reef", "and the tide"] }]);
+        const still = HeardOf.judged(both.pending, () => "");
+        Expect.expect("a row that changes and still doesn't read far judges nothing",
+            still.pending === both.pending && still.far.length === 0, "it was judged");
+        Expect.same("once its row reads far each talk waiting is far, said once, and "
+            + "waits no more",
+            HeardOf.judged(both.pending, address => (address === "SKIFF" ? "kestrel" : "")),
+            { pending: {}, far: [far, Object.assign({}, far, { words: "and the tide" })] });
+        const two = HeardOf.refusedTalk(both.pending, "DORY", "hold fast", "").pending;
+        Expect.same("a refusal of a session that never reads far and whose row is gone is "
+            + "let go unsaid, as the node said it; another's waits on",
+            HeardOf.judged(two, address => (address === "SKIFF" ? null : "")),
+            { pending: { DORY: ["hold fast"] }, far: [] });
+        Expect.same("the journal says each once: laid back where typed, or kept and shown "
+            + "in no field, for whom and where it lives, and no word typed",
+            [true, false].map(laid => HeardOf.refusedBack("SKIFF", "kestrel", laid, 60)),
+            ["launcher: words of the person's for a session on another machine, SKIFF on "
+                + "\"kestrel\", were refused by its node and laid back where typed (a talk)",
+            "launcher: words of the person's for a session on another machine, SKIFF on "
+                + "\"kestrel\", were refused by its node and are kept, shown in no field "
+                + "(a talk)"]);
+        const said = worded("agents:machine").said;
+        Expect.same("words no field can show are said kept, then where their session "
+            + "lives, then where they are read",
+            HeardOf.held(said, "SKIFF", "kestrel"),
+            "your words are kept \u00b7 SKIFF lives on kestrel \u00b7 its page holds them");
+        const side = [{ said: "84% full", keep: 5 }, { said: "listening", keep: 4 }];
+        const led = HeardOf.marked(side, said, true);
+        Expect.same("the row of a session words are kept for leads its side with the mark; "
+            + "any other row's side is as it was",
+            [led.map(item => item.said), HeardOf.marked(side, said, false),
+                HeardOf.marked(side, {}, true), HeardOf.marked(undefined, said, false)],
+            [["words kept", "84% full", "listening"], side, side, []]);
+        Expect.expect("the mark gives way last as the row narrows",
+            side.every(item => led[0].keep > item.keep), JSON.stringify(led));
+        Expect.same("his own key letting them go is said with how many pieces, and no word",
+            HeardOf.forgot("SKIFF", "kestrel", 2, 60),
+            "launcher: words of the person's kept for a session on another machine, SKIFF "
+            + "on \"kestrel\", were deleted at the person's own key (2 pieces)");
+        const forget = worded("verb:agent:forget");
+        // The key language's ending is d's (Operators.js's endingOf), and no way back
+        // hangs on that key: it ends by its own command, asked first (Y2YBTS, 2026-12-18).
+        Expect.same("letting them go ends by its own command and is never d's ending",
+            [forget.act ?? "", forget.command, forget.ends, forget.name],
+            ["", "forget", "forget", "Forget Your Words"]);
     }
 
     function rings() {

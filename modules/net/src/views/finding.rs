@@ -215,6 +215,27 @@ fn drawn(c: char) -> bool {
     )
 }
 
+/// The refusal of a `word` no device answered to, among `on` of them.
+fn missed(on: usize, word: &str) -> Failure {
+    Failure::new(Exit::NotFound, format!("no device is called {word}"))
+        .because(looked_among(on, word))
+}
+
+/// Why no device answered to `word`: how many were looked among, so a
+/// miss says what there is between what was asked and what to try
+/// (docs/commands.md, Errors). One device has only its name to miss by,
+/// and none on now is said as that.
+fn looked_among(on: usize, word: &str) -> String {
+    match on {
+        0 => "no device is on now".to_owned(),
+        1 => format!("1 device is on now, and it isn't called {word}"),
+        many => format!(
+            "{} devices are on now, and none is called {word} or has that address",
+            count(many as u64)
+        ),
+    }
+}
+
 /// `find_at` as of the record's own read: a line's word as a reader
 /// would run it now, and the tests'.
 pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure> {
@@ -318,7 +339,7 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
         }
     }
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let failure = Failure::new(Exit::NotFound, format!("no device is called {word}"));
+    let failure = missed(devices.len(), word);
     let near = flags::nearest(&word.to_lowercase(), &names).and_then(|near| {
         devices
             .iter()

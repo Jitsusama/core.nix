@@ -271,7 +271,7 @@ impl<S: Store> End<S> {
                 self.ahead.put_back(from, &id);
                 continue;
             }
-            let body = unmarked(body);
+            let body = self.store.marks().as_proved(&id, unmarked(body));
             let path = self.path_of(true, &body, &mut linked);
             let said = id.clone();
             send(writing, &Frame::Message { id, body, path }).await?;

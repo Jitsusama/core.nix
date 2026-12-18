@@ -53,7 +53,6 @@
 //! build a unit's own settings and signs, and split apart would repeat them.
 
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -199,19 +198,13 @@ pub fn is_unit(name: &str, prefix: &str) -> bool {
 /// of it, so a look after several kinds of them lists the slice once: the
 /// look for what stirs listed each slice four times a second, a kind each.
 pub fn named(slice: &Path, keeps: impl Fn(&str) -> bool) -> Vec<PathBuf> {
-    // A slice that can't be listed holds nothing to look at.
-    let Ok(entries) = fs::read_dir(slice) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(&keeps)
-        })
-        .collect()
+    crate::listed::under(slice, |names| {
+        names
+            .iter()
+            .filter(|name| keeps(name))
+            .map(|name| slice.join(name))
+            .collect()
+    })
 }
 
 /// The pids among `procs`, each `(pid, parent)`, whose parent is outside
