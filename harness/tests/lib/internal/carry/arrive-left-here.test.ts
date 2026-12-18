@@ -27,14 +27,9 @@ import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { fakeClock, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
-import {
-	bareOrigin,
-	cloneAt,
-	commit,
-	exec,
-	folder,
-	removeAll,
-} from "./support/machines.ts";
+import * as machines from "./support/machines.ts";
+
+const { bareOrigin, cloneAt, commit, exec, folder, removeAll } = machines;
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
