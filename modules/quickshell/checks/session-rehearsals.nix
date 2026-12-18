@@ -1,5 +1,6 @@
-# The checks of a rehearsal's want: what the shell does with what a session
-# started as a rehearsal asks, which is never the person's. Read by
+# The checks of a rehearsal's want and of its session's row: what the shell
+# does with what a session started as a rehearsal asks, which is never the
+# person's, and what its own row in Agents says of it. Read by
 # sessions.nix alone, which gives it the stand-ins its own cases run beside,
 # and kept apart from it because a rehearsal's want changes for other reasons
 # than a reopen or a screen does, and so that file stays under its length.
@@ -56,6 +57,18 @@ let
   # answer.
   judges = holding "Waiting.asksJoel(";
   judging = lib.filter (one: one.name != "Sessions.qml" && judges one.text) texts;
+  # The files that tell for themselves whether a session rehearses, which
+  # Sessions.qml alone does, by its `rehearses`: a row in Agents that says
+  # it rehearses and his lists then read one answer and can't disagree.
+  tells = text: holding "Rehearsals.leftOut(" text || holding "Rehearsals.marked(" text;
+  telling = lib.filter (one: one.name != "Sessions.qml" && tells one.text) texts;
+  # What must be found in no file for the rule to hold.
+  alone = [
+    naming
+    unguarded
+    judging
+    telling
+  ];
   says = files: lib.concatMapStringsSep ", " (one: one.name) files;
 in
 {
@@ -161,15 +174,17 @@ in
 
   # No watch of the shell's asks for a rehearsal's wants, each that asks for
   # wants turns away one bearing a rehearsal's mark, and only Sessions.qml
-  # judges whether a presence's want is the person's, read from the shell's
-  # own files: the kind a rehearsal's want is served under is named in none,
-  # so no watch can ask for it.
+  # judges whether a presence's want is the person's or tells whether a
+  # session rehearses, read from the shell's own files: the kind a
+  # rehearsal's want is served under is named in none, so no watch can ask
+  # for it.
   no-watch-asks-for-a-rehearsals-wants = holds "no-watch-asks-for-a-rehearsals-wants" (
     "A rehearsal's want could reach the person: "
     + "naming its kind, so a watch may ask for it: [${says naming}]; "
     + "watching the agents daemon's wants and turning no rehearsal's away on "
     + "each watch, its kinds on one line: [${says unguarded}]; "
     + "judging a presence's want outside Sessions.qml: [${says judging}]; "
+    + "telling whether a session rehearses outside Sessions.qml: [${says telling}]; "
     + "and ${toString (lib.length watching)} files name its socket and a want, where two do."
-  ) (naming == [ ] && unguarded == [ ] && judging == [ ] && lib.length watching == 2);
+  ) (lib.all (found: found == [ ]) alone && lib.length watching == 2);
 }

@@ -257,10 +257,11 @@ QtObject {
         // so none serves the real view an act its words lack: that its
         // served rows are made of what worded leaves at all is held as its
         // source says it, the one line that isn't worded's own to show,
-        // for every place's rows, and marked after it where words of his are kept
+        // for every place's rows, and marked last where words of his are kept
         // for the cell (keptMarked), which changes no act of the row.
-        const wired = ["worded: (row, ready) => provider.keptMarked(",
-            "SessionRow.worded(row, provider.topSaid, ready.actsOf))"]
+        const wired = ["worded: (row, ready, key) => provider.placeWorded(row, ready, key)",
+            "const said = SessionRow.worded(row, provider.topSaid, ready.actsOf);",
+            "return provider.keptMarked(rehearsed);"]
             .filter(said => !view.includes(said)).join(" | ");
         if (wired !== "")
             failures.push(`the view makes its served rows of what the shell can say: ${wired}`);
@@ -312,9 +313,9 @@ QtObject {
                 + "        let gone = 0;\n"
                 + "        for (const [place, keys] of turned)\n"
                 + "            gone += places.remadeAt(place, keys);\n"
-                + "        if (gone === 0)\n"
-                + "            return;",
-            "came: ${gone}`);\n"
+                + "        provider.rowsLetGo(\"what their answer is made of came\", gone);",
+            "if (gone === 0)\n            return;\n"
+                + "        Report.say(`rows let go as ${why}: ${gone}`);\n"
                 + "        provider.changedWhy = \"its own rows\";\n"
                 + "        provider.changed();",
             "if (moved.some(key => String(key).startsWith(\"want:\")))\n"

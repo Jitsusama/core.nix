@@ -14,8 +14,8 @@
   "Ostioles.js"
   "PiSource.qml"
   "PiSource.js"
-  # What the shell does with a rehearsal's want, read by Sessions.qml and the
-  # launcher's Agents.
+  # What the shell does with a rehearsal's want and with its session's row,
+  # read by Sessions.qml and the launcher's Agents.
   "Rehearsals.js"
   "Reopening.js"
   "Rides.js"

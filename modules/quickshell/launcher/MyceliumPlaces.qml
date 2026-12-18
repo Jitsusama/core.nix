@@ -62,9 +62,11 @@ Scope {
     // to them, none for most: what only the shell holds of a thing, as his words kept
     // for a cell no words reach are, read and let go on its page.
     property var also: null
-    // A served row as only the acts the shell can say, `(row, ready)` to that row, or null
-    // for an act's own row whose act it can't; its `unreturned` says the act left out was
-    // Return's (SessionRow.js's worded).
+    // A served row as the shell says it, `(row, ready, key)` to that row, `key` the one its
+    // place makes it by: only the acts the shell can say, or null for an act's own row
+    // whose act it can't, its `unreturned` saying the act left out was Return's
+    // (SessionRow.js's worded); and a rehearsal session's as one that rehearses
+    // (Rehearsals.js's rowed).
     property var worded: null
     // What the shell's report is told of a press as it's stamped, `(line)`, as Agents says
     // it (Pressed.reported); by default nothing is said.
@@ -872,7 +874,7 @@ Scope {
         const led = typeof leads === "function" ? leads(served) ?? null : null;
         const whole = led === null ? served
             : Object.assign({}, served, { acts: [led].concat(served.acts ?? []) });
-        const said = typeof worded === "function" ? worded(whole, ready) : whole;
+        const said = typeof worded === "function" ? worded(whole, ready, key) : whole;
         // How it stood on the launcher's own is forgotten as it's made, and kept anew only
         // if it stands on it still (lentRow): one served again with another step, or as
         // no row, was asked after at every collection's change (a council, 2026-12-15).

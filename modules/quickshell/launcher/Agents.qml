@@ -107,8 +107,7 @@ Provider {
         returns: (row, acts) => provider.placeReturns(row, acts)
         under: row => provider.placeUnder(row)
         also: place => provider.placeAlso(place)
-        worded: (row, ready) => provider.keptMarked(
-            SessionRow.worded(row, provider.topSaid, ready.actsOf))
+        worded: (row, ready, key) => provider.placeWorded(row, ready, key)
         pressSaid: line => Report.say(line)
         stepSaid: line => Report.say(line)
     }
@@ -363,16 +362,66 @@ Provider {
         let gone = 0;
         for (const [place, keys] of turned)
             gone += places.remadeAt(place, keys);
+        provider.rowsLetGo("what their answer is made of came", gone);
+    }
+    // Rows let go to be made again, `gone` of them and `why`, are said, and the launcher
+    // told. A row made again for its Return or its words alone says the line it said
+    // before, which tells the launcher nothing (Provider.qml's changedTo), and one found by
+    // typing is in no list of the top's. Said here, or the launcher listed the row it had,
+    // its foot saying what it did before, until his next key. Nothing where none went.
+    function rowsLetGo(why, gone) {
         if (gone === 0)
             return;
-        // A row made again for its Return alone says the line it said before, which tells
-        // the launcher nothing (Provider.qml's changedTo), and one found by typing is in
-        // no list of the top's. Said here, or the launcher listed the row it had, its foot
-        // saying go to, until his next key.
-        Report.say(`rows let go as what their answer is made of came: ${gone}`);
+        Report.say(`rows let go as ${why}: ${gone}`);
         provider.changedWhy = "its own rows";
         provider.changed();
         provider.changedWhy = "";
+    }
+
+    // A served row as the shell says it: only the acts it can say (SessionRow.js's worded),
+    // a rehearsal session's as one that rehearses (Rehearsals.js's rowed), and last a cell's
+    // marked where words of his are kept for it (keptMarked), so that mark leads. A rehearsal
+    // is a session its node started to prove the road an ask takes, and what it asks is
+    // never his, yet the daemon serves its row as needing him, Answer first. The row stays,
+    // as any session's (DM2UB0's ruling, 2026-12-18), and is made here to say the
+    // rehearsal's words, wear no alert and go to its session on Return. Which rows are told
+    // by Sessions.rehearses alone (rehearsalsHeard), and each made so is kept by its place
+    // and key (rehearsalsKept), to be made again once its session rehearses no more.
+    function placeWorded(row, ready, key) {
+        const said = SessionRow.worded(row, provider.topSaid, ready.actsOf);
+        const lays = Rehearsals.laid(said, rehearsalsHeard);
+        if (lays !== null)
+            Mycelium.noted(rehearsalsKept, ready.place, key, { line: lays.kind });
+        const rehearsed = Rehearsals.rowed(said, lays, Words.of("agents:rehearses").said);
+        return provider.keptMarked(rehearsed);
+    }
+    // What Sessions says of a row's session, as Rehearsals.laid asks it: whether anyone
+    // rehearses at all, asked first since a session is found by going through them all
+    // and rows are made by the hundred; the session at an address; whether it rehearses,
+    // by the one function Sessions.asks judges by, so a row and his list can't disagree;
+    // and whether it is parked. Made once: one made for each row would keep that row's
+    // scope alive with it.
+    readonly property var rehearsalsHeard: ({
+        any: () => Sessions.rehearsed !== "",
+        sessionAt: address => provider.sessionAt(address),
+        rehearses: session => Sessions.rehearses(session),
+        parked: session => Sessions.parked.includes(session)
+    })
+    // The rows made as a rehearsal's, by the place and the key each was made at.
+    readonly property var rehearsalsKept: ({})
+    // Those rehearsing changed, so what each row is made of did: a session's ask is left
+    // off as a rehearsal's, or is back as his own once the daemon serves a want of it.
+    // Every row made is let go, since nothing says which of them a session newly
+    // rehearsing stands on, and each made as a rehearsal's is let go by its key too, which
+    // reaches one a search found apart: left as it was, a real ask found by typing still
+    // read as a rehearsal's and offered no Answer. A row a search found before its session
+    // began to rehearse says it needs him until that search next answers.
+    function rehearsalsCome() {
+        const kept = Mycelium.forgot(rehearsalsKept, () => null);
+        let gone = places.remade();
+        for (const [place, keys] of kept)
+            gone += places.remadeAt(place, keys);
+        provider.rowsLetGo("a rehearsal's ask came or went", gone);
     }
     function placeWake(one) {
         if (one.key !== "verb:agent:wake")
@@ -456,6 +505,10 @@ Provider {
         function onParkedChanged() {
             provider.answersCome();
             provider.keptMoved(true);
+        }
+        // A session's ask is left off as a rehearsal's, or is his own again.
+        function onRehearsedChanged() {
+            provider.rehearsalsCome();
         }
 
         function onHeardChanged() {
@@ -1685,8 +1738,11 @@ Provider {
 
     // What the session `session` asks Joel that its Talk answers (TalkAnswers.js's asked): its
     // want's answers while it asks and isn't parked, as Now's rows read it (Now.qml's asking).
+    // Never a rehearsal's: what it asks isn't his to answer, so its Talk shows no question and
+    // no choices first, and his words there reach it as a talk, as they do typed in its window.
     function answersOf(session) {
-        const asking = SessionRow.asks(session.presence) && !Sessions.parkedAs(session.address);
+        const asking = SessionRow.asks(session.presence) && !Sessions.parkedAs(session.address)
+            && !Sessions.rehearses(session);
         return { want: wantOf(session.address), asking };
     }
 

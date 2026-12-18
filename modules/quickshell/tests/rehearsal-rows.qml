@@ -203,8 +203,9 @@ QtObject {
             "function placeWorded(row, ready, key) { const said = SessionRow.worded(row, "
                 + "provider.topSaid, ready.actsOf); const lays = Rehearsals.laid(said, "
                 + "rehearsalsHeard); if (lays !== null) Mycelium.noted(rehearsalsKept, "
-                + "ready.place, key, { line: lays.kind }); return Rehearsals.rowed(said, "
-                + 'lays, Words.of("agents:rehearses").said); }',
+                + "ready.place, key, { line: lays.kind }); const rehearsed = "
+                + 'Rehearsals.rowed(said, lays, Words.of("agents:rehearses").said); '
+                + "return provider.keptMarked(rehearsed); }",
             'readonly property var rehearsalsHeard: ({ any: () => Sessions.rehearsed !== "", '
                 + "sessionAt: address => provider.sessionAt(address), rehearses: session => "
                 + "Sessions.rehearses(session), parked: session => "
