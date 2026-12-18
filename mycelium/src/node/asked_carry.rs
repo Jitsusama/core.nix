@@ -344,7 +344,7 @@ impl<S: Store> Shared<S> {
         self.carry_on(
             (sessions, whole, began),
             (quest.to_owned(), to.to_owned(), shares),
-            (ordered, None),
+            ordered,
             vouched,
             None,
         );

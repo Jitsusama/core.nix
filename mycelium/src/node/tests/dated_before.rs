@@ -117,7 +117,7 @@ async fn told(
 /// `began`, fails at its push, saying [`DATED`].
 async fn told_of_both(skiff: &Shared<Memory>, both: &[Session], began: jiff::Timestamp) -> String {
     let failed = ("push".to_owned(), DATED.to_owned());
-    let orderer = ("WCJQSG", None);
+    let orderer = "WCJQSG";
     let ended = Err(Some(&failed));
     let failing = skiff.carried_on_ended(skiff, both, (QUEST, "tern"), orderer, began, ended);
     tokio::time::timeout(PATIENCE, failing)
@@ -141,7 +141,7 @@ async fn fails_unjudged(
     let node = skiff.clone();
     let failing = tokio::spawn(async move {
         let failed = ("push".to_owned(), why.to_owned());
-        let (orderer, ended) = (("WCJQSG", None), Err(Some(&failed)));
+        let (orderer, ended) = ("WCJQSG", Err(Some(&failed)));
         node.carried_on_ended(&node, &sessions, (QUEST, "tern"), orderer, began, ended)
             .await;
     });

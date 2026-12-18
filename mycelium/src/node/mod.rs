@@ -5195,10 +5195,6 @@ fn address_told(said: &str) -> Option<String> {
     reads.then_some(address)
 }
 
-/// The most characters of another session's id said where an address is
-/// withheld for it ([`Shared::asked_as`]): a presence's own word.
-const SESSION_SAID: usize = 64;
-
 /// The longest a mesh address is read as, which a quest's six letters and
 /// a session's eight hex digits fit.
 const ADDRESS_MOST: usize = 16;
@@ -15608,7 +15604,7 @@ impl<S: Store> Shared<S> {
         self.carry_on(
             (vec![target], whole, began),
             (quest, to, shares),
-            (ordered, None),
+            ordered,
             vouched,
             None,
         );
@@ -16695,7 +16691,7 @@ impl<S: Store> Shared<S> {
         self.carry_on(
             (vec![target], whole, began),
             (quest, to, shares),
-            (ordered, None),
+            ordered,
             vouched,
             None,
         );
@@ -17325,80 +17321,6 @@ impl<S: Store> Shared<S> {
                         == Some(session)
             })
             .map(|known| known.address.as_str())
-    }
-
-    /// The address the session `asker` goes by here as this is asked,
-    /// where that is another than `by`, the address its orchestration
-    /// was claimed by, and one the node may speak at: the claim's
-    /// address is its quest's, which the quests' record and the mesh's
-    /// groups agree on, while this one is only what the session's own
-    /// presence lists first, its own word of itself. So it is read from
-    /// the presence kept under that session's id, never from one that
-    /// only says the id, and taken only where that presence lists `by`
-    /// nowhere, so the session left the address it claimed by, and no
-    /// other session the node knows, here or elsewhere, goes by it or
-    /// lists it while it may read what is sent there: one that runs,
-    /// waits parked, was woken here and hasn't named itself yet
-    /// ([`Self::standing_and_woken`]) or is out of reach, never one
-    /// that ended. A
-    /// session names nobody else's address for the node to speak at,
-    /// and one withheld so is said in the node's log with whose it is
-    /// too, or nothing would say why a session never heard: each
-    /// session's id and the claim's address quoted there, as a
-    /// session's or a linked node's word, so the quotes say where
-    /// each ends. Until the change after
-    /// 7 December 2026's it was read as a carry was ordered, from
-    /// whichever presence said the id, and held to nothing; until
-    /// the one after that, a session elsewhere was
-    /// held to the first address it lists alone, an ended session's
-    /// record withheld its address for as long as it was kept, and an
-    /// orderer listing `by` second was told twice; that change left
-    /// out a session woken here, which the next counts again, though
-    /// for as long as its boot lasted: a wake no host finished kept
-    /// its addresses from every orderer until the machine started
-    /// again, where now it does for [`WOKEN_STANDS`].
-    fn asked_as(&self, asker: &str, by: &str) -> Option<String> {
-        let (standing, woken) = self.standing_and_woken();
-        let own = standing.iter().find(|presence| presence.session == asker)?;
-        let mut own = own.body.get("addresses")?.as_array()?.iter();
-        let address = address_told(own.next()?.as_str()?)?;
-        if address.eq_ignore_ascii_case(by)
-            || own
-                .filter_map(serde_json::Value::as_str)
-                .any(|more| more.eq_ignore_ascii_case(by))
-        {
-            return None;
-        }
-        let listed = standing
-            .iter()
-            .chain(&woken)
-            .filter(|presence| presence.session != asker)
-            .find(|presence| {
-                (presence.body.get("addresses"))
-                    .and_then(serde_json::Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(serde_json::Value::as_str)
-                    .any(|other| other.eq_ignore_ascii_case(&address))
-            })
-            .map(|presence| presence.session.clone());
-        let whose = listed.or_else(|| {
-            let held = self.lock();
-            (held.state.sessions().iter())
-                .filter(|other| !(other.machine == self.machine && other.id == asker))
-                .filter(|other| stands(other) || other.state == SessionState::Unreachable)
-                .find(|other| other.goes_by(&address))
-                .map(|other| other.id.clone())
-        });
-        let Some(whose) = whose else {
-            return Some(address);
-        };
-        let whose: String = whose.chars().take(SESSION_SAID).collect();
-        said!(
-            "mycelium: whoever ordered a carry as {by:?} is told how it ended there alone: \
-             {address}, which its session {asker:?} lists first, is session {whose:?}'s too"
-        );
-        None
     }
 
     /// This machine's sessions that run, wait parked or were woken
@@ -24942,7 +24864,7 @@ mod tests {
     mod resumed_where;
     // And a run that names one.
     mod runs_where;
-    // And whom a node tells how a carry it carried on ended.
+    // And what the cases of a carry HARBOR's session refuses share.
     mod told_ordered;
     // And a host's word for its spawner, refused, as the log says it.
     mod spawner_said;

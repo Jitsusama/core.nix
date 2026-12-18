@@ -91,7 +91,7 @@ pub(super) async fn carry_fails(
             skiff,
             sessions,
             (QUEST, "tern"),
-            (by, None),
+            by,
             began,
             Err(Some(&failed)),
         )
@@ -3322,7 +3322,7 @@ async fn carried_on_by_its_node(
     skiff.carry_on(
         (vec![session], false, began),
         (QUEST.to_owned(), "tern".to_owned(), Arc::new(places)),
-        (ordered, None),
+        ordered,
         vouched,
         going,
     );

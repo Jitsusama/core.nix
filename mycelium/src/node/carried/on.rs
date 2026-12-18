@@ -166,7 +166,7 @@ impl<S: Store> Shared<S> {
         self.carry_on(
             (vec![target.clone()], whole, began),
             (quest, to, shares),
-            (ordered, None),
+            ordered,
             vouched,
             going,
         );
@@ -178,21 +178,14 @@ impl<S: Store> Shared<S> {
     /// through this node answering as `vouched`, who asked as it judged
     /// them while they ran: a session's of itself, or an orchestrator's of
     /// a quest's only sessions here. Each line goes to the node's log, since
-    /// no command waits for it. How it ended is told to `ordered.by` and,
-    /// where `asker`, the session that asked, goes by another address as
-    /// it is told that the node may speak at ([`Self::asked_as`]), to
-    /// that one too: an order is proved by the address its orchestration
-    /// was claimed by, which the session asking may have left since, and
-    /// a finding sent there alone is read by whoever stands there now,
-    /// or nobody. It is read as the carry ends, hours after the order it
-    /// may be, so a session renamed while it was carried on is told
-    /// where it listens then. What `going` holds is let go once the
-    /// carry has ended and its orderer was told how.
+    /// no command waits for it. How it ended is told to `ordered.by`.
+    /// What `going` holds is let go once the carry has ended and its
+    /// orderer was told how.
     pub(in crate::node) fn carry_on(
         &self,
         (sessions, whole, began): (Vec<Session>, bool, jiff::Timestamp),
         (quest, to, places): (String, String, Arc<Places>),
-        (ordered, asker): (crate::carry::Ordered, Option<String>),
+        ordered: crate::carry::Ordered,
         vouched: Vouched,
         going: Option<Box<dyn Send>>,
     ) {
@@ -290,7 +283,7 @@ impl<S: Store> Shared<S> {
                 &telling,
                 &sessions,
                 (&quest, &to),
-                (&by, asker.as_deref()),
+                &by,
                 began,
                 ended,
             ));
@@ -309,9 +302,7 @@ impl<S: Store> Shared<S> {
 
     /// Tells how the carry of `sessions` to `to`, of `quest`, which this
     /// node carried on from `began`, `ended`, to `by`, who ordered it,
-    /// and to the address `asker`, the session that asked, goes by now
-    /// where the node may speak there ([`Self::asked_as`]), as `telling`
-    /// tells; where it failed, after doing here what
+    /// as `telling` tells; where it failed, after doing here what
     /// [`Self::carry_failed`] does, and saying what that came to. Its
     /// orderer hears how it ended from this node, since the command
     /// that told it is long done and no session reads this log; one
@@ -330,7 +321,7 @@ impl<S: Store> Shared<S> {
         telling: &Self,
         sessions: &[Session],
         (quest, to): (&str, &str),
-        (by, asker): (&str, Option<&str>),
+        by: &str,
         began: jiff::Timestamp,
         ended: Result<&crate::carry::Carried, Option<&(String, String)>>,
     ) {
@@ -343,7 +334,6 @@ impl<S: Store> Shared<S> {
             .map(|one| one.address.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        let asked_as = asker.and_then(|asker| telling.asked_as(asker, by));
         // A carry this node made to ease itself was ordered by no
         // session, and its own name is no address to tell: both are
         // the one word a node's carry is kept by, compared as written.
@@ -355,7 +345,7 @@ impl<S: Store> Shared<S> {
         let itself = ease::by(&self.machine);
         let ordered_by =
             std::iter::once(by).filter(|by| *by != itself && *by != crate::carry::BY_THE_PERSON);
-        for address in ordered_by.chain(asked_as.as_deref()) {
+        for address in ordered_by {
             let among = sessions
                 .iter()
                 .any(|one| one.address.eq_ignore_ascii_case(address));
@@ -373,8 +363,7 @@ impl<S: Store> Shared<S> {
             }
         }
         if let Err(failed) = ended {
-            let told = [Some(by), asked_as.as_deref()];
-            telling.tell_starters((quest, to), told, (failed, &here_again));
+            telling.tell_starters((quest, to), by, (failed, &here_again));
             // Whoever answers for it has been told, or nobody does: a
             // node started again says nothing more of it, but of one
             // the person's stop held closed here.
