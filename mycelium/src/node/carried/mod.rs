@@ -56,6 +56,9 @@
 //! - `order_stands.rs`: an order that stands through its session's
 //!   refusal: what the session is told, what the node holds of it
 //!   while it carries the carry on, and how it is taken back.
+//! - `stands_ahead.rs`: the pass ahead that stands whole where a
+//!   session will land, as this run of the node took it there, which
+//!   the node lays on that session's order.
 //! - `settle_asked.rs`: a carry settled now, as the node of the
 //!   machine its session runs on asks over its link, honoured by what
 //!   this node itself keeps of the carry and sees of the session.
@@ -82,6 +85,7 @@ mod own_failed;
 pub(super) mod paced;
 mod settle_asked;
 mod shared_from;
+pub(super) mod stands_ahead;
 mod stopped;
 mod sworn_beside;
 pub(super) mod together;

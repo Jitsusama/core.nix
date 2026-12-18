@@ -1947,6 +1947,22 @@ such way, and goes with one archive. Only an ordered carry carries
 `bulk`: on a steer of another act, and in any shape but `true`, it
 is passed over and refuses nothing.
 
+The steer says too, as `ahead`, which pass ahead of the session's
+scratch stands whole on the machine it goes to (The Bulk Road, A
+Pass Ahead): its number, a whole number from one, only where this
+run of this node took that pass of that session to that machine and
+to its end, and nothing otherwise: an `ahead` the client gave is
+dropped. The node keeps the number in its memory alone, forgets it
+as a later pass of the session begins and once a carry of the
+session it carried on has ended, and holds none once it is started
+again. It is for the session's harness, which packs only what
+changed since that pass where it reads it. An ordered carry with no
+`ahead` has the scratch packed whole: no pass stands whole there,
+the one that does was bare, or the node is from before the field.
+Only an ordered carry carries `ahead`: on a steer of another act,
+and in any shape but a whole number from one, it is passed over and
+refuses nothing.
+
 `mycelium carry QEST-... --to <machine> --why <reason>`, typed where
 every session of the quest that runs or is parked is on one other
 machine, or on this one where no session runs the command (no pi

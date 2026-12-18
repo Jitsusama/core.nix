@@ -324,6 +324,12 @@ impl<S: Store> Shared<S> {
         began: jiff::Timestamp,
         ended: Result<&crate::carry::Carried, Option<&(String, String)>>,
     ) {
+        // The pass ahead of each stood for this carry, which ended:
+        // the next order of it numbers one only where a pass taken
+        // since stands.
+        for one in sessions {
+            self.run.ahead.forget(easing::id(one));
+        }
         let here_again = match ended {
             Ok(_) => FailedHere::default(),
             Err(failed) => Box::pin(self.carry_failed(sessions, (quest, to), began, failed)).await,
