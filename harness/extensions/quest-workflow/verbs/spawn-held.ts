@@ -29,7 +29,7 @@
  * fresh session whose fence was declared starts with `PI_SANDBOX` set
  * to it. A pi that starts strict on a cloud room starts only where the
  * room says it starts one so, and stands only where its node says it
- * began so (spawn-room-fence.ts).
+ * began so (lib/internal/room/strict-fence.ts).
  *
  * Long because a held start's whole road is one decision read in one
  * place: which machine, what the node is asked, which names a re-ask
@@ -64,6 +64,18 @@ import {
 	roomLayout,
 	roomTrees,
 } from "../../../lib/internal/room/layout.ts";
+import {
+	beganStrict,
+	ownMachine,
+	type StrictRoom,
+	strictByNode,
+	strictPlanned,
+	strictRefused,
+	strictUnread,
+	strictUnstarted,
+	toldStrict,
+	wordsRefused,
+} from "../../../lib/internal/room/strict-fence.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import type { SettledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
 import { questAddress, sessionAddress } from "../../../lib/mesh/address.ts";
@@ -95,18 +107,6 @@ import {
 	type TerminalLayout,
 } from "../../../lib/terminal/index.ts";
 import { type CutThere, cutTold, shareLine } from "./spawn-cut-there.ts";
-import {
-	beganStrict,
-	ownMachine,
-	type StrictRoom,
-	strictByNode,
-	strictPlanned,
-	strictRefused,
-	strictUnread,
-	strictUnstarted,
-	toldStrict,
-	wordsRefused,
-} from "./spawn-room-fence.ts";
 
 /** What a held spawn is asked: where, what, and how its window opens. */
 export interface HeldSpawn {
@@ -1119,7 +1119,7 @@ export function roomPiWords(command: string): string[] | undefined {
  * launcher can't take word for word would be held and never start
  * (roomPiWords). One that would start strict, declared so or handed
  * strict by a strict spawner, is refused unless the room declares that
- * it starts a session so, which `strict` reads (spawn-room-fence.ts).
+ * it starts a session so, which `strict` reads (room/strict-fence.ts).
  * None for a spawn handed the fence; none for one handed nothing, as a
  * reopen is, which keeps its own (council 000002 on #2809, F1).
  */

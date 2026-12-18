@@ -16,11 +16,11 @@ import {
 	spawnHeld,
 	startNames,
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
-import type { StrictRoom } from "../../../../extensions/quest-workflow/verbs/spawn-room-fence.ts";
 import {
 	type DeclaredFence,
 	FENCE_TESTS,
 } from "../../../../lib/internal/fence/fence-declaration.ts";
+import type { StrictRoom } from "../../../../lib/internal/room/strict-fence.ts";
 import {
 	type SettledWorkplace,
 	whyUntold,

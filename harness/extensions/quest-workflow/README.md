@@ -809,7 +809,7 @@ shipped and tested.
   strict on one (a `cloud` need, or a machine a provider
   named), declared so or undeclared under a strict spawner,
   is asked of the room's node as strict
-  (`verbs/spawn-room-fence.ts`). It never stays looser than
+  (`lib/internal/room/strict-fence.ts`). It never stays looser than
   that. Before anything is shared or started the room's own
   declaration is read from the node
   (`lib/mesh/strict-start.ts`): a room that declares no

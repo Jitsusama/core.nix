@@ -40,22 +40,19 @@
  * person's own machine, which starts what a room can't.
  */
 
-import { shellQuote } from "../../../lib/core/internal/terminal/drivers/shared.ts";
-import {
-	FENCE_TESTS,
-	type FenceDeclaration,
-} from "../../../lib/internal/fence/fence-declaration.ts";
-import {
-	type SettledWorkplace,
-	whyUntold,
-} from "../../../lib/internal/workplace/workplace.ts";
-import { type NodeStarted, nodeSocket } from "../../../lib/mesh/node.ts";
+import { shellQuote } from "../../core/internal/terminal/drivers/shared.ts";
+import { type NodeStarted, nodeSocket } from "../../mesh/node.ts";
 import {
 	endHeldAt,
 	type HoldEnded,
 	type StrictDeclared,
 	strictDeclaredAt,
-} from "../../../lib/mesh/strict-start.ts";
+} from "../../mesh/strict-start.ts";
+import {
+	FENCE_TESTS,
+	type FenceDeclaration,
+} from "../fence/fence-declaration.ts";
+import { type SettledWorkplace, whyUntold } from "../workplace/workplace.ts";
 
 /** What of a spawn its start on a room is judged by. */
 export interface RoomStart {
@@ -98,7 +95,7 @@ export function ownMachine(asked: Pick<RoomStart, "workplace">): {
 
 /**
  * Why a pi whose words a room's launcher can't take word for word is
- * refused: it would be held and never start (spawn-held.ts,
+ * refused: it would be held and never start (the spawn's spawn-held.ts,
  * `roomPiWords`).
  */
 export function wordsRefused(asked: RoomStart): string {
@@ -151,7 +148,7 @@ export async function strictRefused(
 /**
  * The fence a room's node is told for a pi handed strict: strict, as
  * it was declared, or as nobody's word where the spawn claimed less
- * for it, which a strict spawner's child does (spawn-stage.ts). The
+ * for it, which a strict spawner's child does (the spawn's spawn-stage.ts). The
  * room starts the session at the fence its node is told, so told less
  * it would start looser than it was handed.
  */

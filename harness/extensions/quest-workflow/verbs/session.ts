@@ -70,6 +70,7 @@ import {
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import { deriveLiveness } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { REACHED } from "../../../lib/internal/quest/sessions/spawn-started.ts";
+import { toldStrict } from "../../../lib/internal/room/strict-fence.ts";
 import { strictStartsIn } from "../../../lib/internal/sandbox/unfenced-folder.ts";
 import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
@@ -146,7 +147,6 @@ import {
 	spawnModelOf,
 	spawnOnKind,
 } from "./spawn-model.ts";
-import { toldStrict } from "./spawn-room-fence.ts";
 import {
 	claimRunning,
 	insideSandbox,
@@ -341,7 +341,7 @@ export function withFence(
 	const unstaged = result.details?.unstaged === true;
 	const unmarked = result.details?.unmarked === true;
 	// A room's node is told strict for a pi handed strict, whatever was
-	// claimed for it, and says its hold began so (spawn-room-fence.ts):
+	// claimed for it, and says its hold began so (room/strict-fence.ts):
 	// that is then the fence it runs in, and nothing is unsure of it.
 	const began = result.details?.began === "strict" && carried === "strict";
 	const fence = began
