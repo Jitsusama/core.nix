@@ -159,16 +159,17 @@ QtObject {
             [{ asks: true, on: half, holds: true, falls: false, waits: false }, true, true, true]);
         // The puppy packs as she sets off for a seat, not as one is said.
         const [laid, there] = [{ x: 1054, y: 0 }, { x: 300, y: 428 }];
-        expect("her seat said elsewhere and she sat by the row yet: it lingers as it lay; "
-            + "not once she's off, sat there, at play away from it, or her seat is the row's",
+        const play = { sitting: false, walking: false, place: { x: 900, y: 0 } };
+        expect("her seat said elsewhere and she sat by the row yet, or at play: it lingers "
+            + "as it lay; not once she's on her walk, off, sat there, or her seat is the row's",
             [Grounds.lingers(there, laid, sat),
-                Grounds.lingers(there, laid, Object.assign({}, sat, { sitting: false })),
+                Grounds.lingers(there, laid, Object.assign({}, sat, play)),
+                Grounds.lingers(there, laid, Object.assign({}, sat, play, { walking: true })),
                 Grounds.lingers(there, laid, Object.assign({}, sat, { departing: true })),
                 Grounds.lingers(there, laid, Object.assign({}, sat, { place: there })),
-                Grounds.lingers(there, laid, Object.assign({}, sat, { place: { x: 900, y: 0 } })),
                 Grounds.lingers(laid, laid, sat), Grounds.lingers(null, laid, sat),
                 Grounds.lingers(there, null, sat)],
-            [true, false, false, false, false, false, false, false]);
+            [true, true, false, false, false, false, false, false]);
         // A real niri under load, 2026-12-17: her window was taken into a column as
         // the puppy ran the last of its way to her, and it ran on, hailed and stood
         // where no window was until she moved.

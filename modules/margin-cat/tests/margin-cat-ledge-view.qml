@@ -51,9 +51,10 @@ ShellRoot {
     property var waits: null
 
     function does(more: var): var {
+        // Not sat she's on a walk to a seat, as her screen says it, unless said at play.
         return Object.assign({ place: root.home, sitting: true, departing: false, moving: false,
             held: false, landed: false, riding: false, borne: false, sliding: false,
-            back: false, heard: true }, more);
+            back: false, heard: true, walking: more.sitting === false }, more);
     }
 
     function expect(name: string, got: var, want: var): void {
@@ -318,24 +319,32 @@ ShellRoot {
                 way.every(on => on.past === 1 && on.from === 0 && on.to === 740),
                 rest.every(on => on.past === 0 && on.from === 20 && on.to === 740), ledge.within],
             [-1, true, true, true, { from: 20, to: 740 }]);
-        // The keys go to a window above and back, longer than any blink: her seat is
-        // said there, she sits them out by the row, and it packed at the first of them.
+        // Her seat is said on a top above, as niri lays her window out anew, for longer
+        // than any blink: she sits by the row yet, and it packed at that word.
         const [sat, lay] = [home, [ledge.lie, ledge.bagAt]];
         seen = [];
         home = { x: sat.x, y: sat.y - 200 };
         doing = does({ place: sat });
         after(600, () => {
-            expect("her seat said on another window and she not yet off for it: nothing is "
+            expect("her seat said on another top and she not yet off for it: nothing is "
                 + "packed, the row as it lay beside her",
                 [[ledge.lie, ledge.bagAt], ledge.up, seen.some(on =>
                     /^(packs|sweeps|loads|follows|goes)$/.test(on.beat))], [lay, true, false]);
-            home = sat;
-            doing = does({});
-            // She sets off for another window.
-            after(40, () => {
-                doing = does({ sitting: false, departing: true });
-                until("his packing planned", () => ledge.showing !== null
-                    && beats(ledge.showing).indexOf("packs") >= 0, packs);
+            // And at play a little way along her top as it's said: he waits her play out.
+            doing = does({ place: { x: sat.x + 60, y: sat.y }, sitting: false, walking: false });
+            after(600, () => {
+                expect("nor while she's at play, her seat said there yet: he packs as she "
+                    + "sets off for it and no sooner",
+                    [[ledge.lie, ledge.bagAt], ledge.up, seen.some(on =>
+                        /^(packs|sweeps|loads|follows|goes)$/.test(on.beat))], [lay, true, false]);
+                home = sat;
+                doing = does({});
+                // She sets off for another window.
+                after(40, () => {
+                    doing = does({ sitting: false, departing: true });
+                    until("his packing planned", () => ledge.showing !== null
+                        && beats(ledge.showing).indexOf("packs") >= 0, packs);
+                });
             });
         });
     }
