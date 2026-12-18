@@ -27,10 +27,12 @@
  * its own build reads, and no hand vouches for it. Where the node
  * keeps its shares it finds itself when it runs as the node's account:
  * the `shared` folder of each realm's mycelium state folder there. On
- * a machine whose node runs as another account it is told them
- * (`--shared DIR`, once a realm), or that the machine runs no node
- * (`--no-node`), which asks none. Keep the printout: it is the record
- * of what moved.
+ * a machine whose node runs as another account, as a cloud machine's
+ * does, that folder is closed to it, so it asks the node of each
+ * record (`mycelium hyphae show`, whose answer says `shared`). Where
+ * the node says no such word it is told the folders (`--shared DIR`,
+ * once a realm), or that the machine runs no node (`--no-node`), which
+ * asks none. Keep the printout: it is the record of what moved.
  *
  *   node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]
  */
@@ -50,8 +52,11 @@ import {
 const USAGE =
 	"Usage: node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]";
 
-/** How long the node is given to list its machines. */
+/** How long the node is given to list its machines or its hyphae. */
 const LIST_MS = 20_000;
+
+/** How long the node is given to say one record. */
+const SHOW_MS = 10_000;
 
 const NODE_UNSAID =
 	"Nothing is renamed: this machine's node doesn't say it reads a hypha's id under HYPH (no takes_hyph of this machine in `mycelium machines`), and a node that doesn't passes a renamed record over.";
@@ -62,6 +67,11 @@ export interface Asked {
 	readonly shared: readonly string[];
 	/** Whether the machine was said to run no node, so none is asked. */
 	readonly noNode: boolean;
+	/**
+	 * Whether the node is asked of each record whether it shares it,
+	 * as where no folder of its shares is at hand and the node says.
+	 */
+	readonly askNode: boolean;
 	readonly refused?: string;
 }
 
@@ -108,12 +118,16 @@ function stateHome(): string {
 
 /**
  * Read the command line's words. Where they name no folder of the
- * node's shares, the ones `found` under this account are taken.
+ * node's shares, the ones `found` under this account are taken, and
+ * where none is found the node is asked, if it says (`nodeSays`)
+ * which records it shares.
  */
 export function asked(
 	args: readonly string[],
 	found: readonly string[] = [],
+	nodeSays = false,
 ): Asked {
+	const none = { noNode: false, askNode: false };
 	const named: string[] = [];
 	const flags = new Set<string>();
 	for (let at = 0; at < args.length; at += 1) {
@@ -123,22 +137,61 @@ export function asked(
 			named.push(folder);
 			at += 1;
 		} else if (["--write", "--no-node"].includes(word)) flags.add(word);
-		else return { write: false, shared: named, noNode: false, refused: USAGE };
+		else return { write: false, shared: named, ...none, refused: USAGE };
 	}
 	const write = flags.has("--write");
 	const noNode = flags.has("--no-node");
 	if (noNode && named.length > 0)
-		return { write, shared: named, noNode, refused: USAGE };
+		return { write, shared: named, noNode, askNode: false, refused: USAGE };
 	const shared = named.length > 0 || noNode ? named : [...found];
-	if (write && shared.length === 0 && !noNode)
+	const askNode = shared.length === 0 && !noNode && nodeSays;
+	if (write && shared.length === 0 && !noNode && !nodeSays)
 		return {
 			write,
 			shared,
 			noNode,
+			askNode,
 			refused:
-				"Nothing is renamed: this account's state folder holds no folder of a node's shares, so name the one the node keeps with --shared, once a realm, or say --no-node on a machine that runs none.",
+				"Nothing is renamed: this account's state folder holds no folder of a node's shares and this machine's node doesn't say which records it shares, so name the folder the node keeps with --shared, once a realm, or say --no-node on a machine that runs none.",
 		};
-	return { write, shared, noNode };
+	return { write, shared, noNode, askNode };
+}
+
+/**
+ * Whether the node's list of its hyphae says, of any, whether it
+ * shares it. A node from before the word says it of none, and what
+ * such a node shares can't be asked of it.
+ */
+export function nodeSaysShares(listed: string | undefined): boolean {
+	if (listed === undefined) return false;
+	try {
+		const records: unknown = JSON.parse(listed)?.records;
+		return (
+			Array.isArray(records) &&
+			records.some((record) => typeof record?.shared === "boolean")
+		);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Whether the node's answer of one record says the node shares it
+ * still. Only a plain `false`, of a record this machine's node keeps
+ * itself, says it shares it no longer. No answer, no word, any other
+ * word, and an answer another machine's node gave (it carries `from`)
+ * are all read as shared, since a record renamed under a share reads
+ * on every machine sharing it as deleted.
+ */
+export function nodeSharesStill(shown: string | undefined): boolean {
+	if (shown === undefined) return true;
+	try {
+		const said = JSON.parse(shown);
+		const here = (said?.from ?? null) === null;
+		return !(here && said?.record?.shared === false);
+	} catch {
+		return true;
+	}
 }
 
 /**
@@ -165,22 +218,36 @@ export function nodeTakesHyph(listed: string | undefined, host: string) {
 	);
 }
 
-/** What this machine's node lists of its machines, or undefined where it lists none. */
-function machinesListed(): string | undefined {
+/** What this machine's node answers `words` as JSON, or undefined where it answers nothing. */
+function nodeSaid(words: readonly string[], ms: number): string | undefined {
 	try {
-		return execFileSync("mycelium", ["machines", "-o", "json"], {
+		return execFileSync("mycelium", [...words, "-o", "json"], {
 			encoding: "utf8",
 			maxBuffer: 64 * 1024 * 1024,
 			stdio: ["ignore", "pipe", "ignore"],
-			timeout: LIST_MS,
+			timeout: ms,
 		});
 	} catch {
 		return undefined;
 	}
 }
 
+/** What this machine's node lists of its machines. */
+function machinesListed(): string | undefined {
+	return nodeSaid(["machines"], LIST_MS);
+}
+
+/** Whether this machine's node says it still shares the record `id`. */
+function nodeShares(id: string): boolean {
+	return nodeSharesStill(nodeSaid(["hyphae", "show", id], SHOW_MS));
+}
+
 async function main(): Promise<void> {
-	const said = asked(process.argv.slice(2), nodesShares(stateHome()));
+	const said = asked(
+		process.argv.slice(2),
+		nodesShares(stateHome()),
+		nodeSaysShares(nodeSaid(["hyphae", "list"], LIST_MS)),
+	);
 	if (said.refused !== undefined) {
 		console.error(said.refused);
 		process.exit(2);
@@ -196,6 +263,8 @@ async function main(): Promise<void> {
 	// The printout is the record, so it says which shares it held to.
 	for (const dir of said.shared)
 		console.log(`A record the node shares is read from ${dir}.`);
+	if (said.askNode)
+		console.log("A record the node shares is asked of this machine's node.");
 	const registries = everyRealmsDir("state", "quest-workflow").map((dir) =>
 		join(dir, "sessions"),
 	);
@@ -212,6 +281,7 @@ async function main(): Promise<void> {
 			sessionsOn,
 			beside,
 			shared: said.shared,
+			...(said.askNode ? { nodeShares } : {}),
 			write: said.write,
 		});
 		process.stdout.write(formatPass(root, pass));
