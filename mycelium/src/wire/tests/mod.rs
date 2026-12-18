@@ -4,6 +4,7 @@
 mod arrange;
 mod as_said;
 mod asker;
+mod bare;
 mod behind;
 mod bid;
 mod bulk;
