@@ -3649,7 +3649,7 @@ mod tests {
 
     /// A session of `quest` on `machine`, standing as `state` says, its
     /// presence with what `presence` adds.
-    fn session(
+    pub(super) fn session(
         address: &str,
         machine: &str,
         quest: &str,
