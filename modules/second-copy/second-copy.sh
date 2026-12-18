@@ -771,9 +771,10 @@ held_as_sent() {
 # The full is unpacked when it comes, and the differential held over
 # it. One that wasn't brought as it was sent is not held, nor is one
 # opened that changed as it lay, and the full is then read alone, which
-# the restore says: what the full holds is worth more than nothing. A full that isn't read whole, or a
-# differential that is as it was sent and doesn't open over it, ends
-# the restore with nothing read, since no other copy holds the rest.
+# the restore says: what the full holds is worth more than nothing. A
+# full that isn't read whole, or a differential that is as it was sent
+# and doesn't open over it, ends the restore with nothing read, since
+# no other copy holds the rest.
 for_everything() {
   local name=$1 into=$2 full stamp over='' sha got=''
   full=$(jq -rs 'map(select(.kind == "full")) | last | .name // empty' "${kept}")
