@@ -31,6 +31,7 @@
 //! reads it.
 
 mod apart;
+pub mod asker;
 mod going;
 pub mod handed;
 #[cfg(test)]
@@ -143,6 +144,10 @@ pub struct Act {
     /// input it is fed ([`input`]): left out, it takes neither.
     #[serde(default, deserialize_with = "takes::declared")]
     pub takes: Option<takes::Takes>,
+    /// Told who asks it ([`asker`]) where written as `true`; left
+    /// out, told nothing of its asker.
+    #[serde(default)]
+    pub asker: bool,
     /// Whether it hands its asker a file ([`handed`]): written as
     /// `true`; left out, it answers in what it writes alone.
     #[serde(default)]
@@ -162,14 +167,15 @@ pub struct Act {
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
 /// each `{"runs": [words], "does": "a line", "apart_s": seconds,
-/// "hyphae": [ids], "takes": {"https": [hosts]}, "hands": true,
-/// "typed_within_s": seconds, "most_a_line": runs}`, the last seven
-/// left out where it names none. They are taken only from a file no
-/// account but `declarers` can change, as a fence's launcher is
-/// ([`crate::declared::launcher`]), and no program they name is looked
-/// at. A row whose name is none ([`named`]), that isn't in this shape,
-/// as one whose `apart_s` is no whole number above none or that holds
-/// any other key, or that runs no words is left out, never the others; a file that says no `acts`, or isn't
+/// "hyphae": [ids], "takes": {"https": [hosts]}, "asker": true,
+/// "hands": true, "typed_within_s": seconds, "most_a_line": runs}`,
+/// the last eight left out where it names none. They are taken only
+/// from a file no account but `declarers` can change, as a fence's
+/// launcher is ([`crate::declared::launcher`]), and no program they
+/// name is looked at. A row whose name is none ([`named`]), that
+/// isn't in this shape, as one whose `apart_s` is no whole number
+/// above none or that holds any other key, or that runs no words is
+/// left out, never the others; a file that says no `acts`, or isn't
 /// JSON, declares none. A row left out for its `apart_s` or for a
 /// key no row holds is said on the node's log with what it held,
 /// once for what it holds and not at each read, so whoever declared
@@ -195,13 +201,12 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// When the name is none an act goes by, the file isn't sealed, it
 /// declares no act of that name, saying those it does and the rows
 /// its node leaves out, it declares one in a row the node leaves out
-/// for a cause it says, saying that cause, the act's
-/// first word is no whole path, which would be found by where the
-/// node happens to stand, or its row names the hyphae it runs for
-/// or the hosts its word may be on and names none. Each that no ask mends says what would,
-/// that it is for whoever keeps `machine` to bring about, never "this
-/// machine", since its asker may stand on another, and who is told
-/// ([`TELLS`]).
+/// for a cause it says, saying that cause, the act's first word is no whole path, which would
+/// be found by where the node happens to stand, or its row names the hyphae it runs for or the
+/// hosts its word may be on and names none, or it says it is told its asker and takes a word
+/// too ([`asker`]). Each that no ask mends says what would, that it is for whoever keeps
+/// `machine` to bring about, never "this machine", since its asker may stand on another, and
+/// who is told ([`TELLS`]).
 pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Result<Act, String> {
     if !named(name) {
         return Err(UNNAMED.to_owned());
@@ -224,7 +229,8 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
     if act.hyphae.as_deref().is_some_and(hyphae::unnamed) {
         return Err(hyphae::refuses_all(machine, name));
     }
-    if let Some(why) = (act.takes.as_ref()).and_then(|takes| takes.unread(machine, name)) {
+    let unread = (act.takes.as_ref()).and_then(|takes| takes.unread(machine, name));
+    if let Some(why) = unread.or_else(|| asker::unread(act, machine, name)) {
         return Err(why);
     }
     Ok(act.clone())

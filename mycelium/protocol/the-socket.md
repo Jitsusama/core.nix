@@ -13560,11 +13560,11 @@ done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
 seconds, "hyphae": [ids], "takes": {"https": [hosts], "input":
-bytes}, "hands": true, "typed_within_s": seconds, "most_a_line":
-runs}}`, a name being one to 64 small
+bytes}, "asker": true, "hands": true, "typed_within_s": seconds,
+"most_a_line": runs}}`, a name being one to 64 small
 letters, digits and dashes, `does`, `apart_s`, `hyphae`, `takes`,
-`hands`, `typed_within_s` and `most_a_line` each left out where the
-machine names
+`asker`, `hands`, `typed_within_s` and `most_a_line` each left out
+where the machine names
 none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
@@ -13587,8 +13587,8 @@ whose `most_a_line` is anything but such a number, or that says
 `most_a_line` and no `typed_within_s`, which is never read as an
 act run as often as it is asked, and so is
 one that holds any
-key but `runs`, `does`, `apart_s`, `hyphae`, `takes`, `hands`,
-`typed_within_s` and `most_a_line`: a key read
+key but `runs`, `does`, `apart_s`, `hyphae`, `takes`, `asker`,
+`hands`, `typed_within_s` and `most_a_line`: a key read
 past is
 one of them misspelt as soon as it is anything, and an act run unheld is worse
 than an act not run. The node's log says each of those five, once for
@@ -13609,7 +13609,7 @@ a line of the person's only where the row says the seconds since
 that line`, and as `the
 act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-"runs", "does", "apart_s", "hyphae", "takes", "hands",
+"runs", "does", "apart_s", "hyphae", "takes", "asker", "hands",
 "typed_within_s" and "most_a_line" and no other`, the
 first such key as
 they sort, said before its `apart_s` where both are so, its
@@ -13801,6 +13801,42 @@ here feeds an act until then:` and the telling, none of the input
 sent. `mycelium act NAME --on MACHINE --input` reads its standard
 input whole before it asks anything, to 16777216 bytes at most, as
 `mycelium run --input` does, and asks once.
+
+An act whose row says `"asker": true` is told who asks it: what an
+act on one machine needs to do a thing of the asking session's own,
+as bring that session's window to the front where the person sits.
+The node that runs it hands its program the address of the session
+that asks as its one last word, through no shell, and keeps it so
+in the record's `command`. The address is a node's word and never
+the asker's. Asked at the node's own socket, it is the address this
+node holds of the session it proved of the asking process, and
+never that session's id where it holds none. Where a link carried
+the ask, it is the `asker` the asking machine's node said with the
+act, which is that node's word as the record's is, handed on only
+where it is letters and digits alone, 32 at most. It says whose
+thing the program acts on and never whether the act is let: who may
+ask the row is judged as for any act. No word of the asker's stands
+in its place: such an act takes none, so an ask that hands it one
+is refused as for any act that takes no word, and a row that says
+`"https"` in its `takes` too runs for no ask, as ``<machine>'s act
+<name> says it is told its asker and takes a word of that asker
+too, and an act is handed one word, so it is run for no ask. What
+mends it is its declaration leaving out "asker" or the "https" of
+its "takes", in <machine>'s configuration, which is for whoever
+keeps <machine> to bring about. No ask runs <name> there until
+then:`` and the telling. It may be fed beside it. The program is
+never run with one word fewer: the person, who is no session, an
+agent no session was proved for, a session the node holds no
+address of and a carried `asker` that is none or in no address's
+shape are each refused before anything runs, as ``<machine>'s act
+<name> is told the address of the session that asks it, and its
+node proved no session's address for this ask, so nothing is run:
+ask it from a session that goes by an address, as `mycelium act
+<name> --on <machine>` ``. A row that says `"asker": false` is told
+nothing, as one that leaves the key out, and one that says it in
+any other shape is left out as a row in no shape is. A node from
+before the word leaves a row that says `asker` out, as any row with
+a key it doesn't read, so it runs no act told its asker.
 
 An act whose row says `apart_s` has its runs held that many seconds
 apart on its machine, for a command that costs something each time

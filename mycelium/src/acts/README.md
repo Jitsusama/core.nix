@@ -8,6 +8,12 @@ What `../acts.rs` keeps apart from itself:
   the node started and when each act last ended, and the refusal of
   an ask made sooner, which says what it counts from, when that was
   and the second to ask it again at. Its cases are in the file.
+- `asker.rs`: who asks an act, told to its program where its machine
+  says so (`asker`). The address a node proved of the asking session,
+  handed as the program's one last word where it is in an address's
+  shape, and what refuses an ask no session's address was proved for
+  and every asker of a row that takes a word too. Its cases are in
+  `told_asker.rs` and with the node's.
 - `going.rs`: the acts running on a machine now, each by its name
   with who asked it, and when each last ended: what takes one as
   running or refuses it, since one of its name runs or ended too
@@ -65,6 +71,10 @@ What `../acts.rs` keeps apart from itself:
   word: read as an act where it names hosts, and run for no ask, its
   asker told what mends it, where it names none or what is no host's
   name.
+- `told_asker.rs`: the cases of a row that says its act is told its
+  asker: read as an act, alone or beside the input it is fed, and run
+  for no ask, its asker told what mends it, where it takes a word
+  too.
 
 - `typed_within.rs`: how lately the person must have written to an
   act's asker where its machine declares that (`typed_within_s`).
