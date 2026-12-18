@@ -413,7 +413,10 @@ input pipeline or screen. No unit or running host is installed yet.
   a private tmpfs no fenced command sees, so a flush waits on no disk;
   without one, as on a Mac, in the harness's state (`host-compile`),
   which the fence keeps read-only. A
-  host removes its own earlier installs' folders as it starts. It is
+  host removes its own earlier installs' folders as it starts, and
+  walks no other cache: node's for every pi, beside the hosts' in the
+  runtime folder, is swept by a pass of its own that a session starts
+  (`lib/internal/fence/compile-cache-sweep.ts`). It is
   flushed once the host serves, since a killed host never reaches the
   exit where node would write it. A cache that can't be had is said
   in the journal, and the host starts without it.
