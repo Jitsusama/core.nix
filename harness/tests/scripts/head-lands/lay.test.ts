@@ -7,10 +7,18 @@
  * holds a stand-in for the run.
  */
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { git } from "../../support/git-fixture.ts";
+import { until } from "../../support/until.ts";
 // Imported only to be named, so `--changed` runs this file when the
 // script it runs changes alone.
 import "../../../scripts/head-lands/lay.sh";
@@ -284,5 +292,84 @@ describe("a run's end, as the lay says it", SLOW, () => {
 		endedWith(on, tagOf(head), 0, "RED: said by a run that ended 0\n");
 		const ended = await lay(on, head, WAITING);
 		expect(ended.code).toBe(1);
+	});
+});
+
+/** The words the program `pid` was started with, or nothing where none runs. */
+function wordsOf(pid: string): string {
+	try {
+		return execFileSync("ps", ["-o", "args=", "-p", pid]).toString().trim();
+	} catch {
+		return "";
+	}
+}
+
+/** Starts a lay of `head` on `on` that waits, and hands back the program. */
+function waiting(on: Road, head: string) {
+	const child = spawn("bash", ["-s", "--", WRITER, head, "work"], {
+		cwd: on.checkout,
+		env: {
+			PATH: process.env.PATH ?? "",
+			HOME: on.state,
+			XDG_STATE_HOME: on.state,
+			GIT_CONFIG_GLOBAL: "/dev/null",
+			HEAD_LANDS_ROAD: on.road,
+			HEAD_LANDS_CARRIED: on.carried,
+			HEAD_LANDS_WAIT: "60",
+		},
+		stdio: ["pipe", "ignore", "ignore"],
+	});
+	const ended = new Promise<number>((resolve) => {
+		child.on("exit", (code) => resolve(code ?? -1));
+	});
+	child.stdin.end(LAY);
+	return { child, ended };
+}
+
+/** Longer than a lay's reads of origin, and than the waiter's two-second look. */
+const LONG = 20_000;
+
+describe("a lay's wait, as the road reads it", SLOW, () => {
+	const waitsOf = (on: Road, head: string) =>
+		join(on.road, "waits", tagOf(head));
+
+	it("says its waiter under waits/, a live program named for the run, until the run's end", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const { ended } = waiting(on, head);
+		const waits = waitsOf(on, head);
+		await until("the lay to say its waiter", () => existsSync(waits), LONG);
+		const said = readFileSync(waits, "utf8");
+		expect(said).toMatch(/^[0-9]+\n$/);
+		expect(wordsOf(said.trim())).toContain(tagOf(head));
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		expect(await ended).toBe(0);
+		expect(readdirSync(join(on.road, "waits"))).toEqual([]);
+		expect(wordsOf(said.trim())).toBe("");
+	});
+
+	it("leaves no waiter living once the lay is killed", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const { child, ended } = waiting(on, head);
+		const waits = waitsOf(on, head);
+		await until("the lay to say its waiter", () => existsSync(waits), LONG);
+		const pid = readFileSync(waits, "utf8").trim();
+		expect(wordsOf(pid)).toContain(tagOf(head));
+		child.kill("SIGKILL");
+		await ended;
+		await until("the waiter to go", () => wordsOf(pid) === "", LONG);
+		expect(wordsOf(pid)).toBe("");
+	});
+
+	it("waits and ends as the run did where waits/ can't be written", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		writeFileSync(join(on.road, "waits"), "no folder\n");
+		await lay(on, head);
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		const ended = await lay(on, head, WAITING);
+		expect(ended.code).toBe(0);
+		expect(ended.out).toContain("GREEN: ready's yes is written");
 	});
 });

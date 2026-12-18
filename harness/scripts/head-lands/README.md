@@ -14,6 +14,10 @@ them and what to do with each answer.
   wrote its yes on the head, and then the writer merges its own change.
   Run again for a head already laid, it lays nothing and waits for the
   same run, so a wait that ran out is taken up by running it again.
+  While it waits it says so in the road's folder, `waits/` and the
+  run's name, holding the pid of a live program named for the run: a
+  road that reads that file says nothing on the mesh of an end a
+  writer's own program is about to read.
 - `laid-run.sh`: the run it lays, as that run's `run.sh`, which runs
   on the run machine in its own folder. It runs the harness's whole gate (`../hgate-run.sh`, as
   origin's main holds it) at what git makes of main and the head,

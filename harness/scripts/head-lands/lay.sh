@@ -167,11 +167,39 @@ lay() {
   echo "head-lands: laid $tag for $h on origin's main $main; to stop it, make the empty file $road/inbox/$tag.stop"
 }
 
+# The waiter, run as a program of its own whose words hold the run's
+# name: it ends when the file `$1` holds the run's end, when the
+# second `$2` has come, or within two seconds of the lay's going, so
+# none outlives the lay that would read the end. Read here as text,
+# since the lay comes down a pipe and has no file beside it to run.
+read -r -d '' WAITER << 'WAITS' || true
+until [[ -s $1 ]]; do
+  parent=$(ps -o ppid= -p $$ 2> /dev/null) || parent=
+  [[ ${parent// /} == "$PPID" ]] || exit 4
+  [[ $EPOCHSECONDS -lt $2 ]] || exit 3
+  sleep 2
+done
+WAITS
+
 # Waits for the end of the run `$tag`, prints what it left and ends
 # as it ended.
+#
+# The road tells an asker of each run's end by a line on the mesh,
+# and asks an answer of one it finds at rest. A lay reads the end
+# itself, so while it waits it says so where the road looks: the
+# file waits/TAG in the road's folder, holding the pid of a live
+# program whose words hold the run's name, which is how the road
+# knows a pid for a waiter and not a number used again. The road
+# then says nothing of that end. A lay that can't write the file
+# waits all the same, and is told the end as any asker is.
 await() {
-  local ended=$road/ended/$tag out came
+  local ended=$road/ended/$tag out came waits=$road/waits/$tag
   local until=$((EPOCHSECONDS + secs)) first='' word=''
+  bash -c "$WAITER" "head-lands-waits-$tag" "$ended" "$until" &
+  { mkdir -p "$road/waits" && echo "$!" > "$waits"; } 2> /dev/null || true
+  # However the waiter ended, the file below is what says the end.
+  wait "$!" || true
+  rm -f "$waits"
   until [[ -s $ended ]]; do
     if [[ $EPOCHSECONDS -ge $until ]]; then
       echo "head-lands: $tag has no end laid after $secs s; it runs still, and this run again waits on"
