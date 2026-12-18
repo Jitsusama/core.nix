@@ -62,9 +62,9 @@ mod tests {
 
     #[test]
     fn it_stays_wanted_three_rounds_and_no_longer() {
-        assert!(wanted(1_000, 1_000));
-        assert!(wanted(1_000, 1_000 + LASTS));
-        assert!(!wanted(1_000, 1_001 + LASTS));
+        assert!(wanted(1_000, 1_000), "as it is said");
+        assert!(wanted(1_000, 1_000 + LASTS), "three rounds on");
+        assert!(!wanted(1_000, 1_001 + LASTS), "a moment past them");
     }
 
     #[test]

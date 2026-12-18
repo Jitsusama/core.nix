@@ -223,9 +223,9 @@ fn a_part_is_left_unsaid_while_the_rest_isnt_held() {
         .iter()
         .map(|&unit| unit.to_owned())
         .collect();
-    assert!(wants_rest(&units, "work"));
-    assert!(!wants_rest(&units[1..], "work"));
-    assert!(!wants_rest(&units, "home"));
+    assert!(wants_rest(&units, "work"), "a part wants the rest");
+    assert!(!wants_rest(&units[1..], "work"), "the whole inbox wants it");
+    assert!(!wants_rest(&units, "home"), "another word's part wants it");
     let said = lines(&letters, &units, "work", false);
     assert_eq!(said.len(), 1, "{said:?}");
     assert_eq!(said[0]["unit"], "mail/work/inbox");
