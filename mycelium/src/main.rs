@@ -9887,7 +9887,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         first_wait,
         through,
         through_here,
-        joined_back: _,
+        joined_back,
         piped,
         back,
     } = asked;
@@ -9941,7 +9941,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
                 }),
                 ..rejoin::Waits::default()
             };
-            attach_on(realm, socket, &on, target, words, waits)
+            attach_on(realm, socket, &on, target, words, (waits, joined_back))
         }
         (None, rejoin::Target::Hosted { host, conversation }) => {
             attach_hosted(realm, socket, (&host, &conversation), None)
@@ -9950,16 +9950,16 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
     }
 }
 
-/// Joins `target` on the machine `on` from this terminal by `words`, or
-/// else SSH to it by its name, again each time its way drops, asking the
-/// node at `socket` whether it has ended, until it ends otherwise.
+/// Joins `target` on the machine `on` from this terminal, joined back where `waits` says its row
+/// asked, else by `words` or SSH to it by its name, again each time its way drops, asking the node
+/// at `socket` whether it has ended, until it ends otherwise.
 fn attach_on(
     realm: &str,
     socket: &Path,
     on: &str,
     target: rejoin::Target,
     words: Vec<String>,
-    waits: rejoin::Waits,
+    waits: (rejoin::Waits, bool),
 ) -> io::Result<ExitCode> {
     let joined = Far {
         on,
@@ -9988,8 +9988,7 @@ struct Far<'a> {
     takes: rejoin::Takes,
 }
 
-/// What [`attach_on`] does, answering the code its last try ended
-/// with.
+/// What [`attach_on`] does, answering the code its last try ended with.
 fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) -> io::Result<u8> {
     let Far {
         on,

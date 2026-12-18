@@ -83,10 +83,8 @@ pub(super) struct Attaching {
 /// node nothing more than it did, a session within a pi host among
 /// them.
 pub(super) fn asked_back(asked: bool, target: &rejoin::Target) -> Option<String> {
-    // The word isn't weighed yet.
-    let _ = asked;
     match target {
-        rejoin::Target::Held(id) if hold::is_an_id(id) => Some(id.clone()),
+        rejoin::Target::Held(id) if asked && hold::is_an_id(id) => Some(id.clone()),
         _ => None,
     }
 }

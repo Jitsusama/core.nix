@@ -39,21 +39,20 @@ const BRIEF: Duration = Duration::from_secs(3);
 const BRIEF_MOST: u32 = 5;
 
 /// Joins the session `far` names from this terminal by a stream the
-/// machine that dialled this one's link dials back, where this
-/// machine's node (`node`, its realm and socket) has it asked; and as `otherwise` joins
-/// it where the node asks none, as where it dials the session's
-/// machine itself, which is said only where the reason is another.
-/// A session within a pi host is joined by `otherwise` alone.
+/// machine that dialled this one's link dials back, where its row
+/// asked that (`waits`, with the join's waits) and this machine's
+/// node (`node`, its realm and socket) has it asked; and as
+/// `otherwise` joins it where the row asked none or the node asks
+/// none, which is said unless it dials the session's machine
+/// itself. A session within a pi host is joined by `otherwise`
+/// alone.
 pub(super) fn back_or(
     node: (&str, &Path),
     far: Far<'_>,
-    waits: rejoin::Waits,
+    (waits, asked): (rejoin::Waits, bool),
     otherwise: impl FnOnce(&str, &Path, Far<'_>, rejoin::Waits) -> io::Result<u8>,
 ) -> io::Result<ExitCode> {
-    let held = match &far.target {
-        rejoin::Target::Held(id) if hold::is_an_id(id) => Some(id.clone()),
-        _ => None,
-    };
+    let held = super::attaching::asked_back(asked, &far.target);
     let unjoined = match held.map(|id| joined_back(node, far.on, &id, waits)) {
         Some(Ok(())) => return Ok(ExitCode::SUCCESS),
         Some(Err(why)) => why,
