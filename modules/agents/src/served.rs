@@ -422,9 +422,7 @@ impl Served {
     /// against itself about once a second, as sessions moved, was a
     /// quarter of the daemon's work while it kept 49% of a core busy
     /// (perf, 2026-11-16). Of Landed's records made anew, one shared
-    /// with the last served is the same record and is not read either:
-    /// the records of five thousand landings read against themselves
-    /// took 20 ms here (`cargo test --release`, 2026-12-18).
+    /// with the last served is the same record and is not read either.
     pub fn take(&mut self, made: Made) -> Moved {
         if made.tier != Tier::Whole {
             return self.take_part(made);

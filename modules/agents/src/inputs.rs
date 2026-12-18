@@ -355,9 +355,11 @@ pub struct Inputs {
 /// Landed's records as last made, which only `landed` reads or keeps.
 /// Behind a lock and shared by count, never a cell's own, so the inputs
 /// are read from the thread of a search while the loop makes the rows
-/// (`watching.rs`'s `holding`).
+/// (`watching.rs`'s `holding`). Kept on the heap, since the inputs are
+/// handed about whole and what was made is only ever read through
+/// the lock.
 #[derive(Default)]
-pub struct LandedCache(Mutex<Option<LandedMade>>);
+pub struct LandedCache(Mutex<Option<Box<LandedMade>>>);
 
 /// Landed's records as made, and the keys held, kept while what they
 /// were made from reads the same.
@@ -1040,7 +1042,7 @@ impl Inputs {
         });
         let (records, held) = (Arc::new(records), Arc::new(held));
         let due = turn.map(|turn| turn.saturating_add(59_999).div_euclid(60_000) * 60_000);
-        *made = Some(LandedMade {
+        *made = Some(Box::new(LandedMade {
             apart,
             from: LandedFrom::of(self, &live),
             talks: self.talks.taken(),
@@ -1053,7 +1055,7 @@ impl Inputs {
             records: Arc::clone(&records),
             held: Arc::clone(&held),
             due,
-        });
+        }));
         (records, held)
     }
 
