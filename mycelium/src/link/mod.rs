@@ -7774,6 +7774,7 @@ mod tests {
     mod chemosense;
     mod entries;
     mod fed_runs;
+    mod first_named;
     mod got_said;
     mod guards_again;
     mod have_living;
@@ -20225,37 +20226,6 @@ mod tests {
             .presences()
             .iter()
             .any(|presence| presence.body[mesh::STARTED_BY_AS] == "OAR001")
-    }
-
-    // A node slow to say who started a held session holds back nothing on
-    // the link: its presence goes while the ask is out, and again with the
-    // starter once the node names one. On a paused clock, time moves only
-    // while nothing can run, so a link holding the presence back for the
-    // ask would wait out the whole of its answering time, and one that
-    // doesn't waits none.
-    #[tokio::test(start_paused = true)]
-    async fn a_held_sessions_presence_goes_before_its_node_names_its_starter_and_again_after() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let node = dir.path().join("node.sock");
-        let (naming, named_as) = watch::channel(Naming::Waiting);
-        let (holding, mut held) = mpsc::unbounded_channel();
-        naming_node(&node, named_as, holding);
-        let (skiff, _ends) = holding_kestrel(dir.path(), node);
-
-        held.recv().await.expect("the node hears the ask");
-        let asked_at = tokio::time::Instant::now();
-        until(&skiff, |store| !store.presences().is_empty()).await;
-        assert!(
-            asked_at.elapsed() < started::ANSWERED_WITHIN,
-            "the presence goes while the ask is out, not once it is given up on"
-        );
-        assert_eq!(
-            starter_kept(&skiff, "0e50"),
-            Value::Null,
-            "and before the node has said"
-        );
-        naming.send(Naming::Named).expect("the node is let answer");
-        until(&skiff, named).await;
     }
 
     // A starter booked after the node's first answer is said by the next
