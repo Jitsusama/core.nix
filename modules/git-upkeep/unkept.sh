@@ -35,7 +35,7 @@
 
 if (($# >= 1)) && [[ $1 == --help || $1 == -h ]]; then
 	cat <<'HELP'
-git-upkeep-unkept says when git-upkeep's nights go unfinished.
+git-upkeep-unkept says when git-upkeep goes unfinished.
 
 Usage: git-upkeep-unkept LOG [SAYS]
 
