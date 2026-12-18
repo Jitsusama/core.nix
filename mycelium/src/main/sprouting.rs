@@ -32,6 +32,7 @@ pub(super) struct TypedHere {
 }
 
 #[derive(clap::Args)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a flag, said apart")]
 pub(super) struct Sprouting {
     /// The machine it starts on; if none, placement chooses.
     ///
@@ -178,10 +179,20 @@ pub(super) struct Sprouting {
     /// refused, and its asker is told to sprout naming no hypha.
     /// This shares no hypha: one made on another machine than the
     /// session starts on is shared with that machine first, by
-    /// `mycelium share QUEST --to MACHINE`. A node older than the
-    /// option starts nothing for it, and this command says so.
+    /// `mycelium share QUEST --to MACHINE`, or as `--give` asks. A
+    /// node older than the option starts nothing for it, and this
+    /// command says so.
     #[arg(long, value_name = "ID")]
     pub(super) quest: Option<String>,
+    /// Gives the machine its session starts on the hypha --quest names.
+    ///
+    /// Gives the machine its session starts on the hypha --quest
+    /// names, to write, before anything starts there: a ramus of the
+    /// hypha its asker works, and no other. Where it can't be given,
+    /// nothing is started. A node older than the option starts
+    /// nothing for it, and this command says so.
+    #[arg(long, requires = "quest")]
+    pub(super) give: bool,
     /// The id its session makes its hypha under.
     ///
     /// The id its session makes its hypha under, where none is made
@@ -266,6 +277,7 @@ impl Sprouting {
             typed: typed_as_fits(self.typed.as_deref()),
             behind: self.behind,
             quest: self.quest.clone(),
+            give: self.give,
             unattended: self.unattended.into(),
             once: None,
             surface: self.asker.is_none().then(|| Sprout::COMMAND.to_owned()),
@@ -310,6 +322,33 @@ fn refused_before_fence(answer: &Answer) -> bool {
     let unread = "not a request: unknown field `fence`";
     let no_sprouts = |why: &str| why.starts_with("not a request") && why.contains("Sprout");
     matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
+}
+
+/// What `mycelium sprout --give` says where the node it asked, at
+/// either socket, is from before a sprout asked that its quest be
+/// given: nothing began, and the same ask without the word would
+/// start a session where its quest isn't held.
+const BEFORE_GIVE: &str = "the node here is older than --give, so nothing was started: \
+                           `mycelium sprout -- WORDS`, with no --quest and no --give, starts \
+                           a lane that makes a hypha of its own";
+
+/// What refuses a sprout a worker socket was asked as `ask`, where
+/// `answer` says its node is from before a word it said, each as
+/// an ask it can't read, naming that key: that its quest be given
+/// ([`BEFORE_GIVE`]), that nobody attends it, or what it tolerates.
+pub(super) fn below_before(
+    ask: &serde_json::Value,
+    answer: &serde_json::Value,
+) -> Option<io::Error> {
+    let unread = format!("{NO_SUCH_ASK}: unknown field `give`");
+    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
+    if ask["Sprout"].get("give").is_some() && refused.is_some_and(|why| why.starts_with(&unread)) {
+        return Some(io::Error::other(BEFORE_GIVE));
+    }
+    if below_before_unattended(ask, answer) {
+        return Some(before_unattended());
+    }
+    below_before_tolerate(ask, answer).then(before_tolerate)
 }
 
 /// What refuses `--quest` beside `--quest-as`, before either socket
@@ -379,7 +418,7 @@ const BEFORE_UNATTENDED: &str = "the node here is older than --unattended, so no
 /// What refuses a sprout that said nobody attends its session, once a
 /// node from before the word has refused it ([`BEFORE_UNATTENDED`],
 /// then who is told).
-pub(super) fn before_unattended() -> io::Error {
+fn before_unattended() -> io::Error {
     io::Error::other(format!("{BEFORE_UNATTENDED}{}", mycelium::acts::TELLS))
 }
 
@@ -400,7 +439,7 @@ fn refused_before_unattended(answer: &Answer) -> bool {
 /// nobody attends its lane refuses the `ask` that says so: as an ask
 /// it can't read, naming that key, so nothing of it began. No other
 /// refusal is this, nor this one of an ask that said no such word.
-pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
+fn below_before_unattended(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
     let refused = answer.get("Err").and_then(serde_json::Value::as_str);
     ask["Sprout"].get("unattended").is_some()
         && refused
@@ -455,7 +494,7 @@ const BEFORE_TOLERATE: &str = "the node here is older than a sprout's --tolerate
 /// What refuses a sprout that said what it tolerates, once a node
 /// from before the word has refused it ([`BEFORE_TOLERATE`], then who
 /// is told).
-pub(super) fn before_tolerate() -> io::Error {
+fn before_tolerate() -> io::Error {
     io::Error::other(format!("{BEFORE_TOLERATE}{}", mycelium::acts::TELLS))
 }
 
@@ -475,7 +514,7 @@ fn refused_before_tolerate(answer: &Answer) -> bool {
 /// what it tolerates refuses the `ask` that says so: as an ask it
 /// can't read, naming that key, so nothing of it began. No other
 /// refusal is this, nor this one of an ask that said no such word.
-pub(super) fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
+fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
     let refused = answer.get("Err").and_then(serde_json::Value::as_str);
     ask["Sprout"].get("tolerates").is_some()
         && refused
@@ -496,6 +535,10 @@ pub(super) fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json
 /// nothing. Each is asked only of a sprout that said the word, but
 /// the quest, whose refusal only such a sprout meets.
 pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Error> {
+    let no_give = "not a request: unknown field `give`";
+    if matches!(answer, Answer::Err(why) if asked.give && why.starts_with(no_give)) {
+        return Some(io::Error::other(BEFORE_GIVE));
+    }
     if super::refused_before_quest(answer) {
         return Some(io::Error::other(super::BEFORE_QUEST));
     }
@@ -585,6 +628,9 @@ pub(super) fn named_too(
     }
     if let Some(under) = &asked.quest_as {
         more.insert("quest_as".to_owned(), under.as_str().into());
+    }
+    if asked.give {
+        more.insert("give".to_owned(), true.into());
     }
     if asked.unattended {
         more.insert("unattended".to_owned(), true.into());

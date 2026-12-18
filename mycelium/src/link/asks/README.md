@@ -56,8 +56,7 @@ folder for each thing asked.
   its run. The node's end of a link the other machine dialled says
   a run's pieces by the same saying (`../carried/feeds.rs`).
 - `given.rs`: a lane a worker machine beside this one sprouts here,
-  of a quest its node says it gives this machine on its own word,
-  as a node from before this said and none does now.
+  of a quest its node says it gives this machine on its own word.
   When such a lane starts as any start of a machine beside does,
   when this end first keeps that it holds the quest on that
   machine's word, with no handover marked as taken, and the one
