@@ -423,4 +423,22 @@ mod tests {
             "a machine that is no name: {machine}"
         );
     }
+
+    // A node reads the line by its words and by no order, so the
+    // order a link writes them in is the one that keeps two changes
+    // apart: alphabetical. A word added out of its place fails here.
+    #[test]
+    fn a_link_of_this_build_writes_its_words_in_alphabetical_order() {
+        let written =
+            serde_json::to_string(&carries("osprey", true)).expect("the ask is written as JSON");
+        let words: Vec<&str> = (written.split('"').skip(1).step_by(2))
+            .filter(|word| !["Carry", "machine", "osprey"].contains(word))
+            .collect();
+        let mut ordered = words.clone();
+        ordered.sort_unstable();
+        assert_eq!(
+            words, ordered,
+            "wanted each word after the machine written at its alphabetical place"
+        );
+    }
 }
