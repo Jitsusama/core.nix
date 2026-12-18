@@ -8704,6 +8704,15 @@ def no_words_come_back(shell: Shell, drawn: Callable[[Json], bool], why: str) ->
         time.sleep(0.1)
 
 
+def foot_says(shell: Shell, words: str) -> None:
+    """Wait for the foot to say `words` in the keys' place, where he reads them as Return lands.
+
+    A field that asks draws no row, so what its row says of his words (the report's
+    `footer`) reaches no eye until he steps back out; the foot is where it is read.
+    """
+    shell.launcher_until(lambda shown: words in " ".join(shown["saying"]).replace("\xa0", " "))
+
+
 def answered_once(shell: Shell, inbox: Path, steered: set[Path]) -> list[Path]:
     """Wait for Joel's answer to reach the asking cell's inbox, the Talk reading it answered.
 
@@ -8728,6 +8737,7 @@ def answered_once(shell: Shell, inbox: Path, steered: set[Path]) -> list[Path]:
     shell.launcher_until(
         lambda shown: "you answered this already" in shown["footer"].replace("\xa0", " ")
     )
+    foot_says(shell, "you answered this already")
     # Refused, nothing is kept, so the Talk still held shows his first answer and no other.
     shown = shell.showing()
     talks = [(one.get("line"), one.get("stands")) for one in shown["talks"] or []]
@@ -8875,6 +8885,7 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         shell.launcher_until(
             lambda shown: "it takes only Left \u00b7 Right" in shown["footer"].replace("\xa0", " ")
         )
+        foot_says(shell, "it takes only Left \u00b7 Right")
         assert set(inbox.glob("*.json")) == steered, sorted(inbox.glob("*.json"))
         shell.launcher_until(lambda shown: shown["typed"] == "")
         # Let go, they don't come back when the Talk opens again, as words kept would.
