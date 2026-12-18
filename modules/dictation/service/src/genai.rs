@@ -78,7 +78,11 @@ unsafe extern "C" {
 }
 
 /// What failed, by the call and the status `GenAI` gave.
-pub(crate) fn check(status: i32, call: &str) -> Result<(), String> {
+///
+/// # Errors
+///
+/// When the status isn't `GenAI`'s for a call that worked.
+pub fn check(status: i32, call: &str) -> Result<(), String> {
     if status == 0 {
         Ok(())
     } else {
@@ -86,7 +90,12 @@ pub(crate) fn check(status: i32, call: &str) -> Result<(), String> {
     }
 }
 
-pub(crate) fn text_of(value: &str, what: &str) -> Result<CString, String> {
+/// `value` as the C API takes text, `what` saying which it is.
+///
+/// # Errors
+///
+/// When it holds a NUL, which ends a C string early.
+pub fn text_of(value: &str, what: &str) -> Result<CString, String> {
     CString::new(value).map_err(|_| format!("{what} holds a NUL"))
 }
 

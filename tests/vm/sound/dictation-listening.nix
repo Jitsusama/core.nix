@@ -13,7 +13,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     imports = [ "${self}/modules/pipewire/nixos.nix" ];
     users.users.alice.isNormalUser = true;
     environment.systemPackages = [
-      (pkgs.callPackage "${self}/modules/dictation/package.nix" { })
+      (pkgs.callPackage "${self}/modules/dictation/service/package.nix" { })
       pkgs.socat
     ];
   };

@@ -58,10 +58,10 @@ use std::time::{Duration, Instant};
 use crate::kept;
 use crate::mode::{self, Mode};
 use crate::tidying::{self, Tidying};
-use dictation::mel::{RATE, SAMPLES};
-use dictation::microphone;
-use dictation::openvino::Priority;
-use dictation::speech::Speech;
+use dictation_service::mel::{RATE, SAMPLES};
+use dictation_service::microphone;
+use dictation_service::openvino::Priority;
+use dictation_service::speech::Speech;
 use terminal_kit::{Exit, Failure};
 
 const UNUSED: Duration = Duration::from_mins(10);
@@ -174,7 +174,7 @@ pub fn serve(
 ) -> Result<(), String> {
     let listener = listener()?;
     let (events, heard) = mpsc::channel();
-    let prime = device != "CPU" && dictation::npu();
+    let prime = device != "CPU" && dictation_service::npu();
     let jobs = worker(model.to_owned(), device, cache, words, events.clone());
     if prime {
         let _ = jobs.send(Job::Prime);
