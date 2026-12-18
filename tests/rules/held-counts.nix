@@ -630,6 +630,17 @@
 # the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
 # disk-account-vm-test.py, where a read-only disk's count is read from
 # the file it kept, and no more, so the room main had stays what it was.
+# For You's Later is a menu of its own, and ss saves an entry into it.
+# That a to-do saved for later stands in Later alone, that ss on it
+# there has the to-do daemon let its put-off go, that Space ? lists ss
+# by what it does and that a look's foot at 1.5 keeps the keys it has
+# room for show only where the real shell draws beside its daemons on
+# niri at that scale. VM tests' lines are held 34 higher, at 52217: the
+# 29 of those cases in
+# tests/desktop/launcher/desktop-launcher-waits-on-joel-vm-test.py and
+# 5 where a foot's key, now written as it is pressed, wraps a line in
+# three desktop tests beside it, and no more, so the room main had stays
+# what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -646,7 +657,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 52183;
+    vm-test-lines = 52217;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
