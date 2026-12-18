@@ -25,7 +25,8 @@ its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
 `trees-packed.ts` for the trees of a carry leaving a room packed
 several at a time, and held back together once one of a hypha's own
-is refused,
+is refused, `tree-hand.ts` for the process each of them is packed
+by, so the carry's own thread starts none of their gits,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays,
 `log-rolled.ts` for a session's log staged rolled, down to what the
@@ -77,6 +78,33 @@ last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else,
+`scratch-ahead.ts` for a scratch sent ahead of any carry to the
+machine its session would land on, in passes that each hold what
+changed since the last one that landed, named by a file of their
+own in the handover (`<session>.ahead.json`: a done file's
+`scratch.parts`, and under `ahead` the pass, the pass it follows,
+the machine it is for and the paths gone since),
+`scratch-ahead-packed.ts` for the packing of a pass and of a
+carry's last one, its one archive, which holds only what changed
+since the pass its node's order numbers (`ahead`) and goes only to
+a machine whose word says its arrival places one (`scratchAhead` in
+`arrival-takes.ts`), `scratch-ahead-laid.ts` for the laying of a
+pass in a folder of the harness's own beside the scratch
+(`bulk/<the machine left>/<session>.ahead/`),
+`scratch-ahead-placed.ts` for the arrival that counts that folder
+against its done file and places it as the scratch,
+`scratch-counted.ts` for the sum it is counted by, kept in the
+arrival's record as `scratch.counted` (files, bytes and the
+SHA-256 of each path with its size), where whoever turns the
+machine left down reads that every file its carry named stands
+where it landed, `scratch-ahead-held.ts` for the hold that lets one
+process at a time pack or lay a session's passes, and
+`scratch-ahead-asked.ts` for `pi-carry ahead`, as a node asks a
+pass packed, kept as landed, or laid, and what a landing named
+ahead and not taken holds taken away (`--dropped`); a session's
+trees hang on the same asks, named in the ahead file under `trees`
+and cut once the pass is laid, and a session whose scratch is worth
+no pass is sent one that holds nothing of it (`ahead.bare`),
 `above-left.ts`, `above-realm.ts` for whether the README of a hypha
 above the carried one names the node's realm, asked before it leaves
 a machine nothing made,
@@ -104,6 +132,13 @@ a session may have left with its node not seeing it go, by one look
 at every hypha's handover and at what is staged, and
 `left.ts` for whether each session this machine holds left it by a
 carry, which whoever would stop the machine asks,
+`left-record.ts` for the one record a machine keeps of a session
+that left it, beside its done file (`<session>.left.json`): where it
+went, what its landing says it holds, what stayed here that is
+needed, and each thing that keeps it from being whole elsewhere, by
+name, which `pi-carry left` says of a session gone,
+`left-own-handover.ts` for what lies under a scratch's own
+`handover` that no carry takes, which that record names,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -137,6 +172,21 @@ tree's git run inside the arriving session's fence,
 checkout that are given their commits and files beside one another,
 `catching-up.ts` for how long a tree has to reach origin and the
 commits its bundle left out,
+`trees-ahead.ts` for a session's trees as its ahead file names them
+before any carry is ordered, `trees-ahead-cut.ts` for those trees cut
+where the session will land, on no branch at the commit its carry
+stands on, held under the disk's line, `trees-ahead-record.ts` for
+what a machine writes down of them, `trees-ahead-held.ts` for the one
+ask at a time that cuts a session's and the few at once a machine
+lets cut, `trees-ahead-mark.ts`
+for the mark such a tree bears in git's own folder for it, by which
+its arrival takes it up and a later pass takes it away,
+`trees-ahead-asked.ts` for `pi-carry trees-ahead`, which a machine's
+launcher runs beside the pass that lays a scratch ahead,
+`trees-ahead-kept.ts` for how many trees a machine keeps cut ahead
+over every session, and those no pass has named for a day,
+`trees-ahead-git.ts` for the git they are cut by, which starts no
+program a repository names,
 `twin.ts`, `twin-objects.ts` for the tree
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted
@@ -178,6 +228,8 @@ file, and each that stands flushed to the disk,
 `scratch-parts-laid.ts` for its parts laid from where the node
 brings them, each counted against its done file's sum before any
 is laid and taken away once it is,
+`disk-synced.ts` for the one sync of the scratch's disk that makes
+sure of a part laid, before it goes,
 `scratch-parts-record.ts` for what this machine writes down of
 that laying before a part goes, so an arrival asked again takes it
 up where it stood (`scratch-laid-stands.ts` is where a laying
@@ -205,13 +257,17 @@ for the hypha's temporary folder, shed once its trees are settled,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname
-is another),
+is another, `settle-recorded.ts` for that settle with the record of
+how its session left written as it ends, and the one line said of
+it),
 an ended hypha's scratch taken away where its node couldn't empty it
 (`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
 owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
-`above.ts`)
-and what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
-`timings.ts`). Split into folders, the leaving and arriving sides
+`above.ts`),
+what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
+`timings.ts`)
+and where pi-carry keeps its own compiled code between its starts
+(`compiled-kept.ts`). Split into folders, the leaving and arriving sides
 would each need the other's folder to read what the done file holds.

@@ -44,12 +44,14 @@ fn a_cell_on_its_own_quest_is_read_by_that_quest_whatever_ids_spent() {
                 json!(["$20"]),
                 json!(["$140"]),
                 json!(["$500"]),
+                json!(["\u{2026}"]),
                 json!(["\u{2026}"])
             ],
             Value::Null
         ),
         "its quest's figures, whole, though its id began today after an earlier one; its \
-         runs, which the watch says by its id alone, stay a floor"
+         own and its runs, which the watch says by its id alone, are unread, its book of \
+         today naming no such session"
     );
     let now = u128::try_from(contract::now_ms()).unwrap_or(0);
     let id = contract::id_begun(contract::now_ms() - HALF_HOUR);

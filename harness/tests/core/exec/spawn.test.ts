@@ -49,7 +49,7 @@ function alive(pid: number): boolean {
 const GONE_WITHIN_MS = 3_000;
 
 /**
- * A gate's words for a wait, made up for these cases; World's own are
+ * A gate's words for a wait, made up for these cases; Wharf's own are
  * pinned beside the queue (`queued-exec.test.ts`).
  */
 const TURN = {

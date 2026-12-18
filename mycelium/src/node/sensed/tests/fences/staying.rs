@@ -21,7 +21,7 @@ const HELD_OPEN: &str = "typed/skiff/EF34GH";
 fn typed(lists: &Value) -> Value {
     let mut table = json!({"sources": {"typed": {
         "units": [[["kestrel", "skiff"], "id"]],
-        "fields": {"at": "time", "chars": "count"},
+        "fields": {"at": "time", "chars": "count", "sha": "hex"},
         "stays": ["kestrel"],
     }}});
     let (Some(table), Some(lists)) = (table.as_object_mut(), lists.as_object()) else {
@@ -45,7 +45,7 @@ fn asks_of_typed(
     fence: Option<Kind>,
 ) -> (Vec<Value>, Vec<String>) {
     let units: Vec<String> = units.iter().map(|unit| (*unit).to_owned()).collect();
-    let asked = Request::MachineSenses {
+    let asked = Request::MachineSenses(crate::wire::MachineSenses {
         machine: "wren".to_owned(),
         source: "typed".to_owned(),
         fences: (units.iter())
@@ -55,7 +55,7 @@ fn asks_of_typed(
         after: 0,
         ask: 0,
         opened: 0,
-    };
+    });
     match shared.answer(asked) {
         Ok(Response::MachineSensed { lines, shut, .. }) => (lines, shut),
         other => panic!("a worker machine's ask is answered what it senses: {other:?}"),
@@ -173,5 +173,30 @@ async fn a_cell_of_this_machine_is_told_a_unit_that_stays_with_the_judge_asked_n
     assert!(
         !shared.carries.with_file_name("leaves").exists(),
         "with the judge of what leaves asked nothing"
+    );
+}
+
+// A sum of a line is kept from a worker machine, where a guess
+// could be tried against it. A cell of the machine the line was
+// typed on has the words there to read, so it is told the sum,
+// which names that one line to it.
+#[tokio::test]
+async fn a_cell_of_this_machine_is_told_the_sum_of_a_line_of_a_unit_that_stays() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_under(dir.path(), &typed(&json!({"open": ["typed/kestrel"]})));
+    let tray = &shared.sensing.tray;
+    tray.stand(&one(&[STAYS]), 1_000);
+    let mut summed = typed_line(STAYS);
+    summed["fields"]["sha"] = json!("0123456789abcdef");
+    let taken = tray.found("typed", &[summed], 2_000);
+    assert_eq!(
+        taken.map(|found| found.moved),
+        Ok(1),
+        "a line typed here is held with its sum"
+    );
+    assert_eq!(
+        read(tray, 0)[0]["told"][0]["fields"]["sha"],
+        json!("0123456789abcdef"),
+        "and the cell here that senses its session is told the sum"
     );
 }

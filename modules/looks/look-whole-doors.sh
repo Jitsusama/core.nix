@@ -55,13 +55,13 @@ ends_by() {
     case $way in
     help) want="try  look-whole --help" ;;
     later)
-        want="no call here brings it: the machine that made the quest shares it, and"
+        want="no call here brings it: the machine that made the hypha shares it, and"
         want="$want this same call works once it has; if it never comes, $tell"
         ;;
     never) want="that is refused on purpose, and no call copies through it: $tell" ;;
     big) want="no call copies one that big: its session lays a look of a smaller file; $tell" ;;
     bytes)
-        want="this same call works once its quest's share brings those bytes;"
+        want="this same call works once its hypha's share brings those bytes;"
         want="$want if it never does, $tell"
         ;;
     unread) want="no call here copies it: $tell" ;;

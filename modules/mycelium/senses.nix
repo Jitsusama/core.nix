@@ -8,7 +8,8 @@
   config,
   lib,
   # The mycelium this machine's nodes are built from, read for whether
-  # it takes a table whose source says `stays`.
+  # it takes a table whose source says `stays`, and one whose source
+  # says what it is in sentences.
   mycelium,
   pkgs,
 }:
@@ -45,10 +46,12 @@ let
         this node then tells it a unit that any of the three lists
         names, unless its machine says the cell runs strictly fenced,
         or says nothing of its fence: then it is told only what the
-        table opens to a strictly fenced cell. It is told no unit
-        that `jitsusama.mycelium.stays` keeps here. From the lock at
-        5e529f18 the node takes that word of a fence from two kinds
-        of machine it did not make, each reached by a provider's
+        table opens to a strictly fenced cell. Of a unit that
+        `jitsusama.mycelium.stays` keeps here it is told a line only
+        where the node shows the session it names to be the realm's
+        work. From the lock at 5e529f18 the node takes that word of
+        a fence from two kinds of machine it did not make, each
+        reached by a provider's
         program this node runs: one reached at a place that is the
         machine's own name letter for letter, as the PLACE of an
         entry of `vias` can be, and one whose name any machine said
@@ -124,7 +127,49 @@ let
         && lib.all (field: isName field && field != "on") (lib.attrNames source.fields)
         && lib.all isKind (lib.attrValues source.fields)
       )
-    ) "${name} says a field mycelium takes none of";
+    ) "${name} says a field mycelium takes none of"
+    ++ lib.optional (
+      !(
+        (source.about == null || isSentence 480 source.about)
+        && lib.all (field: source.fields ? ${field}) (lib.attrNames source.means)
+        && lib.all (isSentence 240) (lib.attrValues source.means)
+      )
+    ) "${name} says of itself or of a field a sentence mycelium takes none of";
+  # A sentence as mycelium holds one (its src/sense/sources/described.rs):
+  # 1 to `most` bytes of plain text on one line, so none of the control
+  # characters, those of one byte and those written in two.
+  isSentence =
+    most: said:
+    let
+      long = builtins.stringLength said;
+    in
+    long >= 1
+    && long <= most
+    && builtins.match "[^[:cntrl:]]+" said != null
+    && !lib.any (control: lib.hasInfix control said) laterControls;
+  # U+0080 to U+009F, which no class of one byte names.
+  laterControls = lib.genList (
+    at: builtins.fromJSON "\"\\u00${lib.toLower (lib.toHexString (128 + at))}\""
+  ) 32;
+  # Whether the source the node is built from reads a source's sentences
+  # in a table, `about` and `means`: the file that holds them is there.
+  # One built before it takes no table that says either, and a sentence
+  # opens and shuts nothing, so for such a node they are left out and
+  # the table is the one it reads.
+  readsSentences =
+    mycelium ? outPath && builtins.pathExists "${mycelium}/src/sense/sources/described.rs";
+  # A source as a table says it: its shapes and fields, and its
+  # sentences only where it says one and the node reads them, so a
+  # source that says none is written as it always was.
+  written =
+    source:
+    removeAttrs source [
+      "about"
+      "means"
+    ]
+    // lib.optionalAttrs (readsSentences && source.about != null) { inherit (source) about; }
+    // lib.optionalAttrs (readsSentences && source.means != { }) { inherit (source) means; };
+  sources = lib.mapAttrs (_: written) cfg.senses.sources;
   # Why the node would take no table that says the words `words` stay
   # of the source `name`, or nothing where it would: each is a word a
   # first part of some shape of that source may be, so one misspelt is
@@ -197,7 +242,7 @@ let
     // {
       fenced = lib.unique (rest.fenced ++ kept);
     }
-    // lib.optionalAttrs (cfg.senses.sources != { }) { inherit (cfg.senses) sources; };
+    // lib.optionalAttrs (cfg.senses.sources != { }) { inherit sources; };
   # A table says `sources` only where the machine says one, so a machine
   # that says none names its nodes the table every build of them reads;
   # and a source says `stays` only where a word of it does, so a table
@@ -207,7 +252,7 @@ let
     // lib.optionalAttrs (cfg.senses.sources != { }) {
       sources = lib.mapAttrs (
         name: source: source // lib.optionalAttrs (staying ? ${name}) { stays = staying.${name}; }
-      ) cfg.senses.sources;
+      ) sources;
     };
 in
 {
@@ -223,14 +268,23 @@ in
       For a source `senses.sources` says, the words whose units stay
       on this machine: a unit of that source whose first part is one
       of them is told to this machine's own cells, as `senses` opens
-      it, and to no machine this one made, whatever fence that machine
-      says its cell runs in. Without it a made machine is told any
-      unit one of the three lists names, its own table being the only
-      judge of what it asks, and that table is the made machine's to
-      change. So a module that reads something of the person where
-      they sit, as that they typed a line or were on a call, says its
-      word here. Each word is one a first part of a shape of its
-      source may be, and a word two modules say is written once.
+      it, and its second part is the address of a session here. A
+      machine this one made may ask of it by its fence as of any
+      unit, and is told a line of it only where the node's judge of
+      what leaves this machine shows every session that goes by that
+      address to be the realm's work, as it is asked before a
+      session's words are sent: a line of any other session is left
+      out, the unit staying taken, and each answer is a line of the
+      node's day record of what leaves, under the road `sense`. A
+      node from before it asked that judge of a sense answers every
+      such unit shut. Without the word a made machine is told any
+      unit one of the three lists names, its own table being the
+      only judge of what it asks, and that table is the made
+      machine's to change. So a module that reads something of the
+      person where they sit, as that they typed a line or were on a
+      call, says its word here. Each word is one a first part of a
+      shape of its source may be, and a word two modules say is
+      written once.
 
       The table says `stays` only for a source named here, and a
       mycelium built before it read the word takes no table that says
@@ -310,6 +364,33 @@ in
                 a list of words it is one of.
               '';
             };
+            about = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "A channel's threads: threads/WORD/channels/ID is one thread.";
+              description = ''
+                What the source is and how its units are read, in one
+                sentence of plain text on one line, 480 bytes at most.
+                A cell that asks its machine what it may sense is told
+                it beside the source's shapes and fields, so a source
+                new to a machine explains itself and nothing else has
+                to know it. The node holds it to that bound and never
+                reads it.
+              '';
+            };
+            means = lib.mkOption {
+              type = lib.types.attrsOf lib.types.str;
+              default = { };
+              example = {
+                replies = "How many replies the thread has.";
+              };
+              description = ''
+                What a field holds, by the field's name: one sentence
+                of plain text on one line each, 240 bytes at most, of
+                a field `fields` names. Told with `about`, and held and
+                never read the same way.
+              '';
+            };
           };
         }
       );
@@ -340,7 +421,8 @@ in
         A mycelium built before it read `sources` takes no table that
         says one and shuts every unit, those of changes too. So say a
         source only on a machine whose mycelium reads them; with none
-        said, the table is written without the word.
+        said, the table is written without the word. One built before
+        it read a source's sentences is given the table without them.
       '';
     };
   };
@@ -368,7 +450,7 @@ in
       assertion = faulty == [ ] && builtins.length (lib.attrNames cfg.senses.sources) <= 16;
       message = "jitsusama.mycelium.senses.sources says what mycelium takes no table with, which would shut every unit: ${
         if faulty == [ ] then "more than 16 sources" else lib.concatStringsSep "; " faulty
-      }. A source and a field are named in 1 to 16 lowercase letters; a source has 1 to 8 shapes of unit, each of 1 to 8 levels, a level 'id', 'stamp', 'name' or 1 to 16 words; and 1 to 16 fields, each 'count', 'time', 'stamp', 'hex', 'id' or 1 to 16 words.";
+      }. A source and a field are named in 1 to 16 lowercase letters; a source has 1 to 8 shapes of unit, each of 1 to 8 levels, a level 'id', 'stamp', 'name' or 1 to 16 words; and 1 to 16 fields, each 'count', 'time', 'stamp', 'hex', 'id' or 1 to 16 words. Its 'about' is one line of plain text of 1 to 480 bytes, and 'means' says one of 1 to 240 of a field it names.";
     }
     # What stays is the same table's, so a word that would refuse it
     # shuts every unit as well, and one the node would take that names

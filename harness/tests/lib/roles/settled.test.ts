@@ -112,16 +112,16 @@ describe("a machine's roles table", () => {
 describe("the table the package ships", () => {
 	const table = shippedRoles();
 
-	// Watching names none: the one setting measured for it rested without
-	// a message its watch owed, so it runs on the machine's default model
-	// until a measure names a setting that misses no more than that does.
-	it("names every role, each candidate with its effort, and no candidate for watching", () => {
-		expect(table.watch, "watching's row").toEqual([]);
+	// Watching names one and no second: Opus 5.5 at high is the cheapest
+	// setting measured to rest without a message its watch owed no more
+	// often than its bar allowed, so nothing cheaper follows it.
+	it("names every role, each candidate with its effort, and one candidate for watching", () => {
+		expect(row(table, "watch"), "watching's row").toEqual([
+			"anthropic/claude-opus-5-5:high",
+		]);
 		for (const role of WORK_ROLE_NAMES) {
 			const candidates = table[role] ?? [];
-			if (role !== "watch") {
-				expect(candidates.length, `${role} has a candidate`).toBeGreaterThan(0);
-			}
+			expect(candidates.length, `${role} has a candidate`).toBeGreaterThan(0);
 			for (const candidate of candidates) {
 				expect(
 					candidate.level,
@@ -146,13 +146,12 @@ describe("the table the package ships", () => {
 			config: "anthropic/claude-opus-5-5:medium",
 			report: "anthropic/claude-opus-5-5:high",
 			list: "anthropic/claude-fable-5-2:medium",
-			watch: undefined,
+			watch: "anthropic/claude-opus-5-5:high",
 		});
 	});
 
-	it("resolves every role that names a candidate on a machine with Anthropic's models alone", () => {
+	it("resolves every role on a machine with Anthropic's models alone", () => {
 		for (const role of WORK_ROLE_NAMES) {
-			if (role === "watch") continue;
 			const resolved = resolveRole(table, role, only("anthropic"));
 			expect(resolved.candidate?.provider, role).toBe("anthropic");
 		}
@@ -162,15 +161,6 @@ describe("the table the package ships", () => {
 		).toMatchObject({
 			candidate: { id: "claude-opus-5-5", level: "high" },
 			passed: ["openai/gpt-6.3-astra:high"],
-		});
-	});
-
-	it("leaves watching to the machine's default model, whatever the machine can ask", () => {
-		const reach = only("anthropic", "openai", "claude-code");
-		expect(resolveRole(table, "watch", reach)).toEqual({
-			role: "watch",
-			rank: -1,
-			passed: [],
 		});
 	});
 

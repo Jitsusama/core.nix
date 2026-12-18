@@ -210,10 +210,17 @@ Item {
     readonly property real lip: lies && shut >= 0
         ? lies.middle + side * shut * lies.pixel : side > 0 ? within.to : within.from
     // The stretch the puppy is drawn within, and the letter in its jaws:
-    // her top, and on to the screen's edge past the end it bounds over.
+    // her top, and on to the screen's edge past the end it bounds over;
+    // the whole screen while it's off her ground, on a top of its own,
+    // in the air or whole past her top's end, so nothing hides it (a
+    // real niri, 2026-12-18: waiting on the next column's top to go
+    // round, it was cut away at her top's end, gone five seconds).
+    readonly property real stoodAt: lies ? Letters.put(lies, puppyAt) : 0
+    readonly property bool afield: perch !== null || lifted !== 0
+        || (lies !== null && (stoodAt >= within.to || stoodAt + wide <= within.from))
     readonly property var reach: ({
-        from: past * side < 0 ? 0 : within.from,
-        to: past * side > 0 ? across : within.to
+        from: past * side < 0 || afield ? 0 : within.from,
+        to: past * side > 0 || afield ? across : within.to
     })
 
     // Said as a letter comes to lie or goes, or the puppy changes its
@@ -498,7 +505,8 @@ Item {
             up ? drawnAt : null, column, heard.bound), up && perch === null ? drawnAt : null)];
         // The row's fall waits on no blink: she falls at once as a row
         // closes under her, and the row is one piece with her.
-        const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing)));
+        const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing))
+            || (up && Grounds.lingers(home, laidAt, doing)));
         if ((!read && grounds(now, held)) || held)
             return;
         // Caught as she walked off, she rides the scroll that caught her,

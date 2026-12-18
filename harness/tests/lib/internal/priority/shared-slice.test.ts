@@ -117,7 +117,7 @@ describe("a command run in the shared slice", () => {
 		expect(said("argv").join(" ")).not.toContain(secret);
 	});
 
-	// ISXEG8 [e38b55c4], 15 November: a fenced fetch of World's main lost
+	// ISXEG8 [e38b55c4], 15 November: a fenced fetch of Wharf's main lost
 	// the fence's "${__pi_env[@]}" to systemd-run, and never ran.
 	it("keeps each braced variable for the command's own shell to expand", () => {
 		const command = `a=(one two); echo "\${a[@]} \${HOME_TOO}" >> "$OUT"`;

@@ -6,7 +6,8 @@
  * `message`, that a session header names the working directory, that
  * a quest-workflow entry names the quest, and that a log's first
  * `model_change`, or the entry of its start, names the role its
- * session was started under. None of that is portable
+ * session was started under, and that the entry of a move up names
+ * the role it was moved to. None of that is portable
  * to another harness, which is why it lives here and not in the core
  * package, where it sat until the layering was noticed.
  *
@@ -16,7 +17,7 @@
 
 export { toldLedgerTools } from "../internal/workplace/ledger-tools.ts";
 export { CARRY_VERSION, readCarry, writeCarry } from "./carry.ts";
-export { roleStartedUnder } from "./role.ts";
+export { moveSaid, roleStartedUnder } from "./role.ts";
 export {
 	readTurns,
 	SCAN_VERSION,

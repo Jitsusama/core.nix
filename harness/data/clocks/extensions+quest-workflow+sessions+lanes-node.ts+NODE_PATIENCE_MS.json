@@ -1,0 +1,7 @@
+{
+	"name": "NODE_PATIENCE_MS",
+	"where": "extensions/quest-workflow/sessions/lanes-node.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long the node's reader has to say how a batch of sessions stands, or to take a line for a living session, in the sweep's pass over session folders. A reader that hasn't answered by then leaves every folder listed as not known and nothing taken, and a line not taken is said at the next pass."
+}

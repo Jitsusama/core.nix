@@ -16,6 +16,8 @@ use crate::stand_in::Process;
 mod by_name;
 // The bytes the session's own log holds, said beside it.
 mod log_said;
+// And what its work trees hold on the machine's disk.
+mod trees_said;
 
 /// The group the stand-in kernel runs each hold's scope in.
 const AGENTS: &str = "user.slice/user-1000.slice/user@1000.service/agents.slice";
@@ -107,7 +109,7 @@ fn all_counted(at: &Value, since: &str) -> Value {
     json!({"at": at, "since": since, "cpu_usec": 50_553_974_u64,
            "memory_bytes": 770_293_760_u64, "memory_peak_bytes": 861_659_136_u64,
            "read_bytes": 148_456, "written_bytes": 303_257_552_u64, "processes": 3,
-           "log_bytes": null})
+           "log_bytes": null, "trees": null})
 }
 
 /// Skiff's node over `dir` and what `store` holds, reading the

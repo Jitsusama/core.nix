@@ -11,11 +11,15 @@ import {
 import {
 	handKind,
 	KIND_HANDED,
+	KIND_NAMED,
 	type KindHanded,
+	type KindNamed,
 	parseRolesTable,
 	roleOfKind,
 	type SettledRoles,
+	sayKindNamed,
 	seedKind,
+	type WorkKind,
 } from "../../../lib/roles/index.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 
@@ -45,13 +49,19 @@ export const NEON = { provider: "google", id: "neon" };
 /** The role of finding, as the model a session is started on. */
 export const FIND = { provider: "role", id: "find" };
 
-/** A machine's table: finding on Astra then Opus, reports on Fable, nothing else. */
-function settled(): Promise<SettledRoles> {
+/**
+ * A machine's table: finding on Astra then Opus, reports on Fable,
+ * and the `rows` a test adds, nothing else.
+ */
+function settled(
+	rows: Readonly<Record<string, readonly string[]>> = {},
+): Promise<SettledRoles> {
 	const parsed = parseRolesTable(
 		{
 			table: {
 				find: ["openai/astra:high", "anthropic/opus:medium"],
 				report: ["anthropic/fable"],
+				...rows,
 			},
 		},
 		"roles",
@@ -74,6 +84,13 @@ export interface Given {
 	readonly fails?: string;
 	/** The models pi's move throws for, the others moved onto as ever. */
 	readonly throwsOn?: readonly Model[];
+	/**
+	 * The models pi's move throws for once the session is on them, as
+	 * pi's own does where it can't write the change to the log.
+	 */
+	readonly throwsOnceOn?: readonly Model[];
+	/** What the machine's table throws as it is read. */
+	readonly tableFails?: string;
 	/** How many of the log's first writes fail. */
 	readonly writeFails?: number;
 	/**
@@ -98,6 +115,8 @@ export interface Given {
 	readonly headless?: boolean;
 	/** Whether its pi is from before virtual models. */
 	readonly noVirtual?: boolean;
+	/** The rows the machine's table holds beside finding and reports. */
+	readonly rows?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** The level pi's own move leaves a session at: its settings' default. */
@@ -116,10 +135,21 @@ export function session(has: readonly Model[], given: Given = {}) {
 	// The model the session is on, which its context reads as it stands.
 	let on: Model | undefined;
 	let failing = given.writeFails ?? 0;
+	// The session's log, which gains what pi writes of each move and
+	// each entry an extension keeps, as pi's own does.
+	const branch: object[] = [...(given.branch ?? [])];
+	const changed = (model: Model) => {
+		branch.push({
+			type: "model_change",
+			provider: model.provider,
+			modelId: model.id,
+		});
+	};
 	const pi = fakePi({
 		appendEntry: ((customType: string, data?: unknown) => {
 			if (failing-- > 0) throw new Error("no log to write");
 			pi.recorded.entries.push({ customType, data });
+			branch.push({ type: "custom", customType, data });
 		}) as never,
 		registerVirtualModel: (given.noVirtual
 			? undefined
@@ -137,6 +167,10 @@ export function session(has: readonly Model[], given: Given = {}) {
 			if (given.refuses?.includes(model) || !asks.includes(model)) return false;
 			moved.push(model);
 			on = model;
+			if (given.throwsOnceOn?.includes(model)) {
+				throw new Error("no log to write");
+			}
+			changed(model);
 			level = SETTINGS_LEVEL;
 			await given.waits?.told;
 			return true;
@@ -151,8 +185,9 @@ export function session(has: readonly Model[], given: Given = {}) {
 	const deps: RolesDeps = {
 		settled: async () => {
 			await given.waits?.table;
+			if (given.tableFails !== undefined) throw new Error(given.tableFails);
 			return {
-				...(await settled()),
+				...(await settled(given.rows)),
 				...(given.warning === undefined ? {} : { warning: given.warning }),
 			};
 		},
@@ -191,7 +226,7 @@ export function session(has: readonly Model[], given: Given = {}) {
 				return { aborted: false, errors: new Map() };
 			},
 		},
-		sessionManager: { getBranch: () => given.branch ?? [] },
+		sessionManager: { getBranch: () => branch },
 	};
 	/** The session's context, with the session on `model`. */
 	const ctx = (model: Model | undefined) => {
@@ -249,6 +284,51 @@ export function session(has: readonly Model[], given: Given = {}) {
 			if (moves.length === 0) throw new Error("no listener heard the kind");
 			return { ended: () => Promise.all(moves) };
 		},
+		/**
+		 * Say the `kind` the summary of the session's compaction named,
+		 * the session on `on`. What a listener does of it is awaited
+		 * bare, so one that throws fails its case where the compaction's
+		 * end itself would go on.
+		 */
+		name: async (kind: WorkKind, on: Model | undefined, compaction = "c1") => {
+			const named: KindNamed = {
+				kind,
+				role: roleOfKind(kind),
+				compaction,
+				ctx: ctx(on) as never,
+				moves: [],
+				lapsed: () => false,
+			};
+			pi.events.emit(KIND_NAMED, named);
+			await Promise.all(named.moves);
+		},
+		/**
+		 * Say it as the compaction's end itself does, which waits `waitMs`
+		 * for the move and goes on. It answers once the compaction has
+		 * gone on, with a wait for what its listeners were still doing.
+		 */
+		nameAsItsCompaction: async (
+			kind: WorkKind,
+			model: Model | undefined,
+			waitMs: number,
+		) => {
+			await sayKindNamed(pi.events, ctx(model) as never, kind, "c1", waitMs);
+			const [, said] = pi.recorded.emitted.at(-1) ?? [];
+			const { moves } = said as KindNamed;
+			if (moves.length === 0) throw new Error("no listener heard the kind");
+			return { ended: () => Promise.all(moves) };
+		},
+		/** Put the session on `model`, as the person's `/model` does. */
+		choose: (model: Model) => {
+			on = model;
+			changed(model);
+			level = SETTINGS_LEVEL;
+		},
+		/** End the session's runtime, as a reload or a roll of its log does. */
+		shutDown: async () => {
+			const handlers = pi.recorded.handlers.get("session_shutdown") ?? [];
+			for (const handler of handlers) await handler({}, context);
+		},
 		/** What the role `id` routes a request to, made as `request` says. */
 		route: (id: string, request: object = {}) => {
 			const model = virtual.find((one) => one.id === id);
@@ -259,6 +339,15 @@ export function session(has: readonly Model[], given: Given = {}) {
 			);
 		},
 	};
+}
+
+/** A wait a test ends when it likes, as one of {@link Given.waits}. */
+export function held(): { wait: Promise<void>; end: () => void } {
+	let end = () => {};
+	const wait = new Promise<void>((resolve) => {
+		end = resolve;
+	});
+	return { wait, end };
 }
 
 /** An answer `model` gave, as a branch keeps it. */

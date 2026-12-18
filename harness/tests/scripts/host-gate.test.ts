@@ -193,6 +193,22 @@ async function change(on: Harness, ...files: string[]): Promise<string> {
 	return git(on.checkout, "rev-parse", "HEAD");
 }
 
+/** A head cut from origin's main that writes `files`, each with its text. */
+async function changeTo(
+	on: Harness,
+	files: Record<string, string>,
+): Promise<string> {
+	await git(on.checkout, "checkout", "-q", "-B", "work", "origin/main");
+	for (const [file, text] of Object.entries(files)) {
+		const path = join(on.checkout, file);
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, text);
+	}
+	await git(on.checkout, "add", ...Object.keys(files));
+	await git(on.checkout, "commit", "-q", "-m", "change the seam");
+	return git(on.checkout, "rev-parse", "HEAD");
+}
+
 /**
  * Lands on origin's main a host program that loads lib/loaded.ts through
  * host/run.ts, names lib/typed.ts only as a type, and never names
@@ -1138,6 +1154,102 @@ describe("host-gate.sh", () => {
 			"objects.lock",
 			"walked.running",
 		]);
+	});
+
+	// A host keeps its own code for hours while its conversations follow
+	// the install, and only host/generation tells a swap that the version
+	// built needs its host at once.
+	it.each([
+		"lib/core/session/host.ts",
+		"host/service/protocol.ts",
+		"host/service/child-requests.ts",
+		"host/service/child-watch.ts",
+	])(
+		"refuses a change to %s, which a host and its conversations both read, until host/generation rises",
+		async (file) => {
+			const on = await harness();
+			await land(on, "a generation", { "host/generation": "3\n" });
+			const sha = await change(on, file);
+			kept(on, sha, testHost(on));
+
+			const answered = await gate(on, sha);
+
+			expect(answered.code, answered.said).toBe(1);
+			expect(answered.said).toContain(`changes ${file}, part of the seam`);
+			expect(answered.said).toContain(
+				"host/generation names 3 where main names 3",
+			);
+			expect(answered.said).toContain("Raise host/generation to 4");
+		},
+	);
+
+	it("takes a change to the seam that raises host/generation past main's", async () => {
+		const on = await harness();
+		await land(on, "a generation", { "host/generation": "3\n" });
+		const sha = await changeTo(on, {
+			"lib/core/session/host.ts": "export const asked = 2;\n",
+			"host/generation": "4\n",
+		});
+		kept(on, sha, testHost(on));
+
+		const answered = await gate(on, sha);
+
+		expect(answered).toMatchObject({
+			code: 0,
+			said: expect.stringContaining(`test:host passed at ${sha}`),
+		});
+	});
+
+	// Two heads that each raise it by one from the same base would land
+	// as one generation holding two changes to the seam.
+	it("refuses a change to the seam whose host/generation main has reached since", async () => {
+		const on = await harness();
+		await land(on, "a generation", { "host/generation": "3\n" });
+		const sha = await changeTo(on, {
+			"host/service/protocol.ts": "export const said = 2;\n",
+			"host/generation": "4\n",
+		});
+		kept(on, sha, testHost(on));
+		await land(on, "another generation", { "host/generation": "4\n" });
+
+		const answered = await gate(on, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(
+			"host/generation names 4 where main names 4",
+		);
+		expect(answered.said).toContain("Raise host/generation to 5");
+	});
+
+	it("refuses a change to the seam that names no number, where main names none either", async () => {
+		const on = await harness();
+		const sha = await changeTo(on, {
+			"lib/core/session/host.ts": "export const asked = 2;\n",
+			"host/generation": "four\n",
+		});
+		kept(on, sha, testHost(on));
+
+		const answered = await gate(on, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(
+			"host/generation names no number where main names none",
+		);
+		expect(answered.said).toContain("Raise host/generation to 1");
+	});
+
+	it("asks nothing of host/generation for a change to the host that leaves its seam alone", async () => {
+		const on = await harness();
+		await land(on, "a generation", { "host/generation": "3\n" });
+		const sha = await change(on, "host/engine/engine.ts");
+		kept(on, sha, testHost(on));
+
+		const answered = await gate(on, sha);
+
+		expect(answered).toMatchObject({
+			code: 0,
+			said: expect.stringContaining(`test:host passed at ${sha}`),
+		});
 	});
 
 	it("lets a change hosts don't run through on a machine with no runtime link", async () => {

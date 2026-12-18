@@ -51,6 +51,7 @@
     "pieces/Holding.js"
   ];
   "CallHeard.qml" = [ "NoticeLine.js" ];
+  "HeardOf.js" = [ "Viewers.js" ];
   "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
@@ -105,6 +106,7 @@
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
   "Sessions.qml" = [
     "GivingBack.js"
+    "HeardOf.js"
     "Hearing.js"
     "HeldListing.js"
     "Kept.js"
@@ -117,6 +119,7 @@
     "SessionReturns.js"
     "SessionStarts.js"
     "SessionWindows.js"
+    "StartHolder.js"
     "StartRealm.js"
     "Viewers.js"
     "Waiting.js"
@@ -354,6 +357,7 @@
   ];
   "launcher/Machine.js" = [ "launcher/Numbers.js" ];
   "launcher/Machine.qml" = [
+    "HeardOf.js"
     "launcher/Holders.js"
     "launcher/HomeNetwork.js"
     "launcher/Interfaces.js"

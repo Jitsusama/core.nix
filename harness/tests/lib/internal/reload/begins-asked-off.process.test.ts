@@ -89,6 +89,12 @@ describe("the launcher's question, put to a real program off the thread", () => 
 
 	it("takes the answer of one that ended in time though the thread was held past it", async () => {
 		programThat("echo /trees/a-tree");
+		// Begun from an immediate, so the thread is held after node has
+		// read what ended this turn and its timers come next: the ask's
+		// own, due by then, fires before the program's end is read. Begun
+		// from a timer the end is read first, and the case would pass with
+		// no timer fired.
+		await new Promise((go) => setImmediate(go));
 
 		const asked = byNameOff("pi-carry", [], 300);
 		// The thread is held, as a long turn of pi's holds it, until well

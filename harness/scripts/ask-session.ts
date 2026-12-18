@@ -17,6 +17,7 @@ import {
 	needsNothing,
 	needsYouLine,
 } from "../extensions/away-workflow/asking.ts";
+import { SAID_AGAIN_ENTRY } from "../extensions/away-workflow/said-again.ts";
 import { SETTLE_FIRST_ENTRY } from "../extensions/away-workflow/settle-first.ts";
 import { isAutomatedText } from "../lib/internal/automated.ts";
 import { isRecord } from "../lib/internal/record.ts";
@@ -115,6 +116,8 @@ export interface HeldFirst {
 /** What a log's entry says that the sensor reads, each kind by its own shape. */
 export type LogEvent =
 	| { readonly is: "typed"; readonly chars: number }
+	/** An ask said again by the run a landing began (lands-resting.ts). */
+	| { readonly is: "said-again"; readonly at: number }
 	| { readonly is: "said"; readonly at: number; readonly text: string }
 	| {
 			readonly is: "reply";
@@ -192,6 +195,7 @@ export function eventOf(entry: unknown): LogEvent | undefined {
 		}
 		if (entry.customType === "away-ask-taken-back")
 			return { is: "taken-back", at };
+		if (entry.customType === SAID_AGAIN_ENTRY) return { is: "said-again", at };
 		if (entry.customType === SETTLE_FIRST_ENTRY) {
 			const asked = isRecord(entry.data) ? entry.data.asked : undefined;
 			return typeof asked === "string" && asked !== ""
@@ -272,6 +276,12 @@ export interface SessionRead {
 	 * reached him: none of these is among `asks`.
 	 */
 	readonly heldFirst: HeldFirst[];
+	/**
+	 * When each ask that stood as its session landed, carried or begun
+	 * again, was said again by the run the landing began: none of these
+	 * is a new ask, and the aim is none.
+	 */
+	readonly saidAgain: number[];
 	/** Lines he said to it, of any kind. */
 	readonly lines: number;
 }
@@ -300,6 +310,7 @@ export function sessionReader(
 	const asks: Ask[] = [];
 	const sentBack: SentBack[] = [];
 	const heldFirst: HeldFirst[] = [];
+	const saidAgain: number[] = [];
 	// The ask held first whose answering run has yet to end.
 	let answering: HeldFirst | undefined;
 	let lines = 0;
@@ -494,6 +505,8 @@ export function sessionReader(
 					event.failed ||
 					/^(?:\u2298|Nothing was added|Nothing to take back)/.test(event.text);
 				if (call && !refused) resulted(event.at, call, event.text);
+			} else if (event.is === "said-again") {
+				saidAgain.push(event.at);
 			} else if (event.is === "taken-back") {
 				if (closing) closing.ask.outcome = "taken-back";
 				closing = undefined;
@@ -524,7 +537,7 @@ export function sessionReader(
 			]) {
 				ask.outcome = now - ask.at >= DAY_MS ? "unanswered" : "open";
 			}
-			return { asks, sentBack, heldFirst, lines };
+			return { asks, sentBack, heldFirst, saidAgain, lines };
 		},
 	};
 }

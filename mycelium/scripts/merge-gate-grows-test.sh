@@ -8,7 +8,10 @@
 # head the gate let merge. And the comments of the crate's Rust that
 # name a day, which no head adds to: one more than main's tree holds
 # is refused, each named by its file and line, and one moved or
-# reworded is not.
+# reworded is not. And the pages a person reads, to which no head adds
+# a time word or a line of prose past 72 characters: one more than
+# main's pages hold is refused the same way, by main's own reader of
+# the pages, nix/pages.sh beside the rule, and ends on what to write.
 #
 #   merge-gate-grows-test.sh GATE COUNTS
 set -euo pipefail
@@ -34,10 +37,13 @@ git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
 into "${work}/tree"
 # Main holds the counts' rule, the gate, a long file that
 # waits in its list, one that says why, one at the line, a short one,
-# a long page and a comment that names a day.
-mkdir nix src scripts
+# a long page, a comment that names a day, and the reader of the pages
+# with a page that holds a time word.
+mkdir nix src scripts protocol
 echo "// On 1 December 2026 it held." > src/dated.rs
+echo "It holds, and then it asks." > protocol/a.md
 cp "${counts}" nix/counts.sh
+cp "$(dirname "${counts}")/pages.sh" nix/pages.sh
 cp "${gate}" scripts/merge-gate.sh
 lines src/long.rs 900
 lines src/said.rs 900 "${why}"
@@ -45,7 +51,7 @@ lines src/brim.rs 800
 lines src/short.rs 700
 lines PAGE.md 900
 printf '%s\n' "# Waiting." "src/long.rs" > nix/long-files-waiting.txt
-git add nix src scripts PAGE.md
+git add nix src scripts protocol PAGE.md
 first=$(commit first)
 git push -q origin HEAD:main
 
@@ -154,6 +160,35 @@ echo "// Until 3 December 2026 it held fast." > src/dated.rs
 git add src
 sha=$(commit "a head that rewords a comment naming a day")
 expect merges "${sha}" "holds main" "and so does one that rewords it, the sum as main's"
+# The pages: main's hold one time word and no long line, and a head
+# may hold as many, on whichever page, and no more.
+git checkout -q --detach "${first}"
+echo "It is held still." >> protocol/a.md
+git add protocol
+sha=$(commit "a head that adds a time word to a page")
+added="protocol/a.md:2: «still» in «It is held still.»"
+expect refuses "${sha}" "time words on the pages: 2 in all, main has 1"$'\n'"${added}" \
+  "a head that adds a time word to a page is refused, the word named by its file and line"
+expect refuses "${sha}" \
+  "merge-gate: ${sha:0:12} adds a time word to a page of mycelium's, named above by file" \
+  "and its refusal ends on what to write in the word's place"
+git checkout -q --detach "${first}"
+wide="This line of a page's prose runs out past its seventy-two characters, and on."
+printf '%s\n' "" "${wide}" >> protocol/a.md
+git add protocol
+sha=$(commit "a head that adds a long line to a page")
+expect refuses "${sha}" "page lines past 72: 1 in all, main has 0"$'\n'"protocol/a.md:3: ${wide}" \
+  "a head that adds a line of prose past 72 characters is refused, the line named"
+expect refuses "${sha}" "wrap it at the last space at or before column 73" \
+  "and its refusal ends on where to wrap"
+git checkout -q --detach "${first}"
+git rm -q protocol/a.md
+echo "Once it holds, it then asks." > README.md
+printf '%s\n' "#!/usr/bin/env bash" "echo 'README.md:1: a reader that says more'" > nix/pages.sh
+git add README.md nix
+sha=$(commit "a head that moves a time word to another page, with a reader of its own")
+expect merges "${sha}" "holds main" \
+  "a head that moves a time word to another page merges, main's reader judging it and not its own"
 # Main as it landed is asked nothing of this: what it holds, it holds.
 pass_as_main "${first}"
 gate_flag=--after expect merges "${first}" "may take it" \

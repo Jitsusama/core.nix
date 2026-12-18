@@ -5,8 +5,8 @@
 # comment that names a day and shortened a long file, in files the head
 # never touched, adds nothing, where the rule held to main as it is now
 # refuses that very checkout; a head that adds such a comment, though
-# uncommitted, is refused in the rule's words, and so is one that
-# lengthens a long file, each refusal closing on the commit it was
+# uncommitted, is refused in the rule's words, and so is one that adds
+# a time word to a page and one that lengthens a long file, each refusal closing on the commit it was
 # held to; the yes says it is none of the gate's; a word given ends 2;
 # a checkout that shares no commit with main, or holds no main by its
 # name, ends 4 on a line of the script's own; and the folder the base
@@ -68,6 +68,8 @@ cases() {
   git init -q -b main "${repo}"
   cp "${run}" "${crate}/scripts/head-keeps-counts.sh"
   cp "${counts}" "${crate}/nix/counts.sh"
+  cp "$(dirname "${counts}")/pages.sh" "${crate}/nix/pages.sh"
+  echo "A node keeps it, and then says so." > "${crate}/README.md"
   printf '%s\n' "// Until 7 December 2026 this slept." "pub fn kept() {}" > "${crate}/src/kept.rs"
   long_of 900 > "${crate}/src/long.rs"
   git -C "${repo}" add -A
@@ -122,6 +124,17 @@ cases() {
   [[ ${said##*$'\n'} == "${held_to} commit this checkout shares with main, and not of"* ]] ||
     fail "which closes on the commit it was held to, where the rule says main"
   [[ -z ${left} ]] || fail "and the folder is gone after a refusal too"
+  git -C "${repo}" checkout -q -- .
+
+  # A time word on a page, added and not yet committed: the base's
+  # own reader of the pages counts it, and the one the page had stands.
+  echo "It is kept still." >> "${crate}/README.md"
+  asked
+  [[ ${code} == 1 ]] || fail "a head that adds a time word to a page is refused"
+  [[ ${said} == *"README.md:2: «still» in «It is kept still.»"* ]] ||
+    fail "the word it adds named by its file and line"
+  [[ ${said} == *"adds a time word to a page of mycelium's"* ]] || fail "in the rule's own words"
+  [[ ${said} != *"README.md:1:"* ]] || fail "and the word the base holds is not laid to it"
   git -C "${repo}" checkout -q -- .
 
   # A long file a line longer than the base's, committed.

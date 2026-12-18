@@ -561,6 +561,7 @@ ShellRoot {
                 if (node.watch === null || at.greeted === 0)
                     return;
                 Sessions.asksNode = root.asksNode;
+                GoToCases.undecided(Sessions);
                 GoToCases.desk(Sessions, Niri, [[50, 500, 5], [51, 600, 9]]);
                 at.windows = [GoToCases.ostiole(9001, 500, ""), GoToCases.ostiole(9002, 600, "")];
                 next();

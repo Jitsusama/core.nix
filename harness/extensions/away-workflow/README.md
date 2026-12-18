@@ -208,6 +208,22 @@ finds it free. Whichever pi opens the log next, while you are still
 away, sends it on as its first turn. If the move is called off, the
 session sends it back itself within two seconds.
 
+A session on a room that asked, with the `reload` tool, to be
+started again on a tree is held for the same way. Its seat is started
+again by its node as the run that asked ends, and stays where a run
+is under way or a job is out by then, which each send-back made so: a
+session asked for one while its person was away and it was never
+made (3Y8S66, counted 18 December 2026). While such a start waits,
+for its run's end, on its node or on its quit, the send-back is
+written into the log and no job is started. The pi the start makes
+sends it on as it opens, beside its own word of which code runs. A
+start called off or refused leaves the session here, which sends it
+back itself within two seconds, beside the word of why it stayed.
+Known wrong: a run that ended `Waiting:` on the start is still told,
+by the send-back sent on, that nothing was set to wake it. A reload
+in place is not held for: the job workflow keeps the send-back's
+turn a moment for it, and its landing starts a turn.
+
 What needs you reaches your desktop. The first call held in an
 absence puts a notification on your screen, naming the session's
 plan, and the rest are listed when you are back. A run that ends
@@ -1110,6 +1126,59 @@ from the harness's top.
 - A reload while a send-back is held for a move loses the look for
   the move being called off; the send-back then waits until the log
   next opens, or until you type.
+
+## When a Session Lands on an Ask
+
+A session carried to another machine, or opened again by the
+launcher, is started with a line that tells it to carry on, and the
+carry's own program tells it of its arrival. Pi reads each as it
+reads a typed line, so each began a run. A session that rested on a
+question to you or on a `Blocked:` had nothing to carry on with: on
+18 December 2026 one carried with a question standing answered three
+times in eleven seconds, the question again and `Blocked:` twice as
+your absence sent it back, and a `Blocked:` rose beside the question.
+
+So while a question of the session's own or a `Blocked:` stands,
+such a line begins no run (`lands-resting.ts`). It is laid to be
+read with the session's next turn, with the ask that stands beside
+it. The ask is the one it was: the same kind, from when it first
+stood, and under the count it was last said under, which its file
+keeps and its carry brings (`kept-raised.ts`), so nothing that knows
+an ask by its count takes it for a new one. A session resting on no
+ask, or on an answer kept for you to read, lands as it always did,
+and so does any other line: yours, a peer's, a job's result.
+
+One more line is held so: the job workflow's notice of what ended
+with the session, where it names a job that died with it or an
+approval a call stood waiting on. It was said as a job's result, so
+a session laid its arrival line began a run on that notice all the
+same, and the message laid for it named none of what ended. Now the
+message an arrival line is laid in names each job that ended by its
+label and each approval by its title, says that such an approval
+asks you nothing now, and says what a later run does about each. A
+notice that comes ahead of the arrival line, or with none, is laid
+beside the ask by itself, and the line after it reads as it always
+did. Either way the job workflow says nothing of them, so no job is
+named twice (`lib/internal/session/ended-at-landing.ts`). A notice
+of a run cut off that names neither still begins its run.
+
+Where a run begins all the same, the landing's run is the one under
+way as the line came, or the first begun within a minute of it, as a
+peer's question that waited on the session begins one. Where it ends on the ask that stands, on its line or
+in near words for a question and word for word for a `Blocked:`, the
+ask stands as it stood and nothing is sent back over it while you
+are away. The session's log says it was said again
+(`away-ask-said-again-at-landing`), and the ask sensor counts those
+as "Asks said again at a carry's landing", which the aim is none of.
+Any other ending is judged as it always was.
+
+What is left: a start the session asked for itself, as a reload onto
+a tree or a hypha's inoculation, is no landing here and begins its
+run; a count kept on a machine whose clock ran ahead of the one
+it lands on is counted anew there; a run cut off while an ask stood,
+its notice laid, is carried on only once something begins the
+session's next turn; and a job a kill ended, which left no record,
+is still said as its own result, which begins a run.
 
 ## Where It Lives
 

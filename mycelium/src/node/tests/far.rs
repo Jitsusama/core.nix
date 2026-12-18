@@ -122,7 +122,7 @@ pub(super) fn tern_keeping_what_it_is_asked(dir: &Path) -> Arc<Mutex<Vec<Value>>
             };
             let reply = match serde_json::from_str::<Request>(&line) {
                 Ok(Request::Machine) => measured.clone(),
-                Ok(Request::Relayed { .. }) => {
+                Ok(Request::Relayed(_)) => {
                     let said: Value = serde_json::from_str(&line).expect("its line is JSON");
                     let mut kept = keeps.lock().expect("no test panicked holding it");
                     kept.push(said["Relayed"]["start"].clone());

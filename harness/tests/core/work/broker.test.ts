@@ -391,7 +391,7 @@ describe("createTreeBroker", () => {
 
 	it("asks the provider again about a tree it already remembers", async () => {
 		// The provider is where the knowledge of what a correct tree
-		// looks like lives. A World snapshot left standing on main by an
+		// looks like lives. A Wharf snapshot left standing on main by an
 		// older version of its provider could never be pinned, because
 		// the pinning code sat behind a branch nothing reached once a
 		// record existed.
@@ -413,7 +413,7 @@ describe("createTreeBroker", () => {
 	});
 
 	it("follows the provider to where a remembered tree is now, and writes that down", async () => {
-		// World's provider once handed back a tree's container and now
+		// Wharf's provider once handed back a tree's container and now
 		// hands back the checkout inside it. A record from before kept
 		// every status and release running git in the container.
 		const request = worktree("main");
@@ -568,7 +568,7 @@ describe("createTreeBroker", () => {
 	});
 
 	it("keeps a tree named when its release is cut off or refused, so a second one takes it", async () => {
-		// A codemode script's time limit once stopped two World releases
+		// A codemode script's time limit once stopped two Wharf releases
 		// while git was still at work, after the record was gone: both
 		// trees stayed on disk with nothing able to name them (2AF2DH).
 		const forgotten: string[] = [];

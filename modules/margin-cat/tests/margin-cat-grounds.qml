@@ -43,10 +43,12 @@ QtObject {
         expect("her window taken into a column: the column's upper row lies under the row "
             + "at its level, and is its ground",
             Grounds.under([west, upper, lower], half, spans, 1438), upper);
-        expect("a top eight pixels short of the row's end holds it yet, one further doesn't",
-            [Grounds.under([{ left: 968, top: 32, width: 110 }], half, spans, 1438) !== null,
-                Grounds.under([{ left: 968, top: 32, width: 109 }], half, spans, 1438)],
-            [true, null]);
+        expect("a top half the puppy's square short of the row's end holds it yet, one "
+            + "further doesn't; nine short, it fell alone from beside her on a real niri",
+            [Grounds.under([{ left: 968, top: 32, width: 102 }], half, spans, 1438) !== null,
+                Grounds.under([{ left: 968, top: 32, width: 101 }], half, spans, 1438),
+                Grounds.under([{ left: 968, top: 32, width: 109 }], half, spans, 1438) !== null],
+            [true, null, true]);
         expect("a top at another level, or under a part of the row only, is no ground",
             [Grounds.under([lower], half, spans, 1438), Grounds.under([west], half, spans, 1438)],
             [null, null]);
@@ -157,6 +159,19 @@ QtObject {
                 read(Object.assign({ sitting: false }, moved), lower).falls,
                 read(Object.assign({ departing: true }, moved), lower).falls],
             [{ asks: true, on: half, holds: true, falls: false, waits: false }, true, true, true]);
+        // The puppy packs as she sets off for a seat, not as one is said.
+        const [laid, there] = [{ x: 1054, y: 0 }, { x: 300, y: 428 }];
+        const play = { sitting: false, walking: false, place: { x: 900, y: 0 } };
+        expect("her seat said elsewhere and she sat by the row yet, or at play: it lingers "
+            + "as it lay; not once she's on her walk, off, sat there, or her seat is the row's",
+            [Grounds.lingers(there, laid, sat),
+                Grounds.lingers(there, laid, Object.assign({}, sat, play)),
+                Grounds.lingers(there, laid, Object.assign({}, sat, play, { walking: true })),
+                Grounds.lingers(there, laid, Object.assign({}, sat, { departing: true })),
+                Grounds.lingers(there, laid, Object.assign({}, sat, { place: there })),
+                Grounds.lingers(laid, laid, sat), Grounds.lingers(null, laid, sat),
+                Grounds.lingers(there, null, sat)],
+            [true, true, false, false, false, false, false, false]);
         // A real niri under load, 2026-12-17: her window was taken into a column as
         // the puppy ran the last of its way to her, and it ran on, hailed and stood
         // where no window was until she moved.

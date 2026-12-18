@@ -283,24 +283,8 @@ async fn a_node_asked_at_its_socket_takes_a_send_and_says_how_its_parts_fared() 
 
     // Skiff keeps no way to tern, so the send is given up as its
     // first stream is dialled, which the next ask says once it is.
-    let given_up = json!({"Ok": {"BulkFared": {"parts": [{
-        "file": format!("{SESSION}.scratch.1.tar"),
-        "bytes": 300,
-        "sent": 0,
-        "refused": unsent::no_way("tern"),
-    }]}}});
-    let said = async {
-        while answers(&socket, ask("BulkFared", "tern")).await != given_up {
-            tokio::task::yield_now().await;
-        }
-    };
-    if tokio::time::timeout(PATIENCE, said).await.is_err() {
-        assert_eq!(
-            answers(&socket, ask("BulkFared", "tern")).await,
-            given_up,
-            "a minute on, a send to a machine no way reaches isn't said given up in words"
-        );
-    }
+    let carrys = format!("{SESSION}.scratch.1.tar");
+    given_up(&socket, &ask("BulkFared", "tern"), &carrys).await;
 }
 
 #[tokio::test]
@@ -353,4 +337,252 @@ async fn a_send_in_hand_is_counted_among_the_holds_its_nodes_record_says() {
         (json!(0), json!(1), json!(0)),
         "a node's record says other than one hold while a send is in hand, and none apart"
     );
+}
+
+/// A bulk ask named `ask` of the cases' session's pass ahead `pass`,
+/// sent to `to`.
+fn ask_of_pass(name: &str, to: &str, pass: u64) -> Value {
+    json!({name: {"quest": QUEST, "session": SESSION, "to": to, "pass": pass}})
+}
+
+/// The one part of the cases' session's pass ahead `pass`, by its
+/// file.
+fn part_ahead(pass: u64) -> String {
+    format!("{SESSION}.ahead.{pass}.1.tar")
+}
+
+/// Has skiff hold, under `dir`, the one part of 300 bytes of the
+/// cases' session's pass ahead `pass`, the ahead file that stands at
+/// that pass and names it, and the mark that binds the ahead file as
+/// it stands to tern.
+fn sent_ahead_to_tern(dir: &Path, pass: u64) {
+    let part = vec![9_u8; 300];
+    let scratch = dir.join("scratch").join(QUEST);
+    let handover = scratch.join("handover").join("skiff");
+    let bulk = scratch.join("bulk").join("skiff");
+    fs::create_dir_all(&handover).expect("the handover is made");
+    fs::create_dir_all(&bulk).expect("the parts' folder is made");
+    fs::write(bulk.join(part_ahead(pass)), &part).expect("the part");
+    let ahead = json!({
+        "session": SESSION,
+        "quest": QUEST,
+        "scratch": {"parts": [{
+            "file": part_ahead(pass),
+            "bytes": part.len(),
+            "sha256": crate::bulk::lines::sum_of(&part),
+        }]},
+        "ahead": {"pass": pass, "after": 0, "to": "tern", "gone": []},
+    })
+    .to_string();
+    fs::write(handover.join(format!("{SESSION}.ahead.json")), &ahead).expect("the ahead file");
+    let mark = format!("{SESSION}\ntern\n{}\n", content(ahead.as_bytes()).hash);
+    fs::write(handover.join(format!("{SESSION}.ahead.bound")), mark).expect("the mark");
+}
+
+/// Waits until skiff's node at `socket` answers `ask` with the one
+/// part `file` given up for want of a way to tern, which a send to a
+/// machine skiff keeps no way to comes to as its first stream is
+/// dialled.
+async fn given_up(socket: &Path, ask: &Value, file: &str) {
+    let given_up = json!({"Ok": {"BulkFared": {"parts": [{
+        "file": file,
+        "bytes": 300,
+        "sent": 0,
+        "refused": unsent::no_way("tern"),
+    }]}}});
+    let said = async {
+        while answers(socket, ask.clone()).await != given_up {
+            tokio::task::yield_now().await;
+        }
+    };
+    if tokio::time::timeout(PATIENCE, said).await.is_err() {
+        assert_eq!(
+            answers(socket, ask.clone()).await,
+            given_up,
+            "a minute on, the send of {file} isn't said given up in words"
+        );
+    }
+}
+
+// A pass ahead is sent before any carry is ordered, so no carry's
+// mark stands for it: the node sends it on the mark that binds the
+// session's ahead file to the machine, and as a send of its own.
+#[tokio::test]
+async fn a_node_asked_for_a_pass_ahead_sends_the_parts_its_ahead_file_names_where_bound() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff(dir.path(), true);
+    sent_ahead_to_tern(dir.path(), 1);
+
+    let before = answers(&socket, ask_of_pass("BulkFared", "tern", 1)).await;
+    let taken = answers(&socket, ask_of_pass("BulkSend", "tern", 1)).await;
+
+    assert_eq!(
+        before,
+        json!({"Err": unsent::none_asked("skiff", SESSION, "tern")}),
+        "a node asked how a pass it never took fared says otherwise than that it holds none"
+    );
+    let part = json!({"file": part_ahead(1), "bytes": 300, "sent": 0});
+    assert_eq!(
+        taken,
+        json!({"Ok": {"BulkFared": {"parts": [part]}}}),
+        "a pass taken is answered otherwise than by its one part, nothing of it sent"
+    );
+    assert_eq!(
+        answers(&socket, ask("BulkSend", "tern")).await,
+        json!({"Err": unsent::not_going("skiff", SESSION, "tern")}),
+        "the mark of a pass ahead is read as a carry's, and the session's parts sent on it"
+    );
+    assert_eq!(
+        answers(&socket, ask("BulkFared", "tern")).await,
+        json!({"Err": unsent::none_asked("skiff", SESSION, "tern")}),
+        "a pass in hand is answered for as the send of the session's carry"
+    );
+    given_up(
+        &socket,
+        &ask_of_pass("BulkFared", "tern", 1),
+        &part_ahead(1),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_node_refuses_in_one_sentence_a_pass_its_ahead_file_isnt_bound_for_as_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff(dir.path(), true);
+    let handover = (dir.path().join("scratch").join(QUEST)).join("handover/skiff");
+    let unbound = |to: &str| {
+        json!({"Err": format!(
+            "skiff sends no pass ahead of {SESSION} to {to}: no ahead file of it here stands at \
+             that pass, bound there; send it ahead again and ask again"
+        )})
+    };
+
+    // A carry's done file and mark say nothing of a pass.
+    carried_to_tern(dir.path());
+    assert_eq!(
+        answers(&socket, ask_of_pass("BulkSend", "tern", 1)).await,
+        unbound("tern"),
+        "a pass is sent on a carry's mark, with no ahead file held"
+    );
+
+    sent_ahead_to_tern(dir.path(), 1);
+    for name in ["BulkSend", "BulkFared"] {
+        for pass in [0, 10_000] {
+            assert_eq!(
+                answers(&socket, ask_of_pass(name, "tern", pass)).await,
+                json!({"Err": unsent::no_send_said("skiff")}),
+                "a {name} of the pass {pass}, which numbers none, is read as an ask"
+            );
+        }
+    }
+    assert_eq!(
+        answers(&socket, ask_of_pass("BulkSend", "tern", 2)).await,
+        unbound("tern"),
+        "a pass is sent where the ahead file stands at another"
+    );
+    assert_eq!(
+        answers(&socket, ask_of_pass("BulkSend", "osprey", 1)).await,
+        unbound("osprey"),
+        "a pass is sent to a machine its mark doesn't bind it to"
+    );
+
+    // The ahead file names a part of another pass than it stands at.
+    let file = handover.join(format!("{SESSION}.ahead.json"));
+    let bound = |ahead: &str| {
+        fs::write(&file, ahead).expect("the ahead file");
+        let mark = format!("{SESSION}\ntern\n{}\n", content(ahead.as_bytes()).hash);
+        fs::write(handover.join(format!("{SESSION}.ahead.bound")), mark).expect("the mark");
+    };
+    let stands = fs::read_to_string(&file).expect("the ahead file as it stands");
+    bound(&stands.replace(&part_ahead(1), &part_ahead(2)));
+    assert_eq!(
+        answers(&socket, ask_of_pass("BulkSend", "tern", 1)).await,
+        unbound("tern"),
+        "a pass is sent whose ahead file names a part of another pass"
+    );
+
+    // The mark is of the ahead file as it stood, written over since.
+    bound(&stands);
+    fs::write(&file, stands.replace("\"after\":0", "\"after\":7")).expect("written over");
+    assert_eq!(
+        answers(&socket, ask_of_pass("BulkSend", "tern", 1)).await,
+        unbound("tern"),
+        "a pass is sent on a mark of its ahead file as it stood before"
+    );
+
+    bound(&stands);
+    fs::remove_file(handover.join(format!("{SESSION}.ahead.bound"))).expect("the mark is gone");
+    assert_eq!(
+        answers(&socket, ask_of_pass("BulkSend", "tern", 1)).await,
+        unbound("tern"),
+        "a pass is sent with no mark that binds it"
+    );
+}
+
+// A session is sent ahead pass after pass, each a send of its own,
+// so a pass that is over takes the place of the one before it among
+// the sends a node answers for: they crowd out no other session's.
+#[tokio::test]
+async fn a_pass_that_is_over_takes_the_place_of_its_sessions_pass_before_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff(dir.path(), true);
+    carried_to_tern(dir.path());
+    let carrys = format!("{SESSION}.scratch.1.tar");
+    let _ = answers(&socket, ask("BulkSend", "tern")).await;
+    given_up(&socket, &ask("BulkFared", "tern"), &carrys).await;
+    sent_ahead_to_tern(dir.path(), 1);
+    let _ = answers(&socket, ask_of_pass("BulkSend", "tern", 1)).await;
+    given_up(
+        &socket,
+        &ask_of_pass("BulkFared", "tern", 1),
+        &part_ahead(1),
+    )
+    .await;
+
+    sent_ahead_to_tern(dir.path(), 2);
+    let taken = answers(&socket, ask_of_pass("BulkSend", "tern", 2)).await;
+    given_up(
+        &socket,
+        &ask_of_pass("BulkFared", "tern", 2),
+        &part_ahead(2),
+    )
+    .await;
+
+    let part = json!({"file": part_ahead(2), "bytes": 300, "sent": 0});
+    assert_eq!(
+        taken,
+        json!({"Ok": {"BulkFared": {"parts": [part]}}}),
+        "the pass after one that is over is taken otherwise than as a send of its own"
+    );
+    assert_eq!(
+        answers(&socket, ask_of_pass("BulkFared", "tern", 1)).await,
+        json!({"Err": unsent::none_asked("skiff", SESSION, "tern")}),
+        "the pass before is answered for still, once the one after it is over"
+    );
+    given_up(&socket, &ask("BulkFared", "tern"), &carrys).await;
+}
+
+// The longest names an ask holds: a session's and a machine's of 64
+// bytes each.
+#[tokio::test]
+async fn a_pass_is_refused_under_the_bound_with_the_longest_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff(dir.path(), true);
+    let session = format!("0193-{}", "b".repeat(59));
+    let to = format!("tern-{}", "n".repeat(59));
+    let asked = json!({"BulkSend": {"quest": QUEST, "session": session, "to": to, "pass": 9999}});
+
+    let answered = answers(&socket, asked).await;
+
+    let why = answered["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("skiff sends no pass ahead of 0193-"),
+        "it is refused otherwise than as a pass no ahead file is bound for: {answered}"
+    );
+    let many = why.chars().count();
+    assert!(
+        many < crate::bulk::refusals::MOST,
+        "{many} characters: {why}"
+    );
+    assert!(!why.contains('\n'), "one line: {why}");
 }

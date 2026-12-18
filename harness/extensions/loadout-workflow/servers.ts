@@ -11,6 +11,16 @@
  * In the week to 28 October, 215 of the 268 times a summary went
  * missing, it went within a minute of a reload or a start. pi keeps a reloaded session's tools pending until its next run
  * starts, so a server that is back by then keeps everything as it was.
+ *
+ * A session carried to another machine brings a record that lists the
+ * servers of the machine it left. One this pi knows nothing of can
+ * never come back, and waiting for it held the first run of every such
+ * arrival the whole ten seconds: on one cloud machine, the five
+ * arrivals from 17 to 18 December whose records listed a server only
+ * the laptop runs began 10.09 to 10.13 s after their start's words,
+ * and the 53 whose records listed none began at once. So the wait is
+ * only for a server that can come: one an extension registered here,
+ * or one a file of servers names ({@link serversThatCanReturn}).
  */
 
 /** The longest the first run after a reload waits, as pi waits for its own. */
@@ -85,6 +95,52 @@ export function serversTheSessionHad(entries: readonly unknown[]): string[] {
 		if (server) servers.add(server);
 	}
 	return [...servers].sort();
+}
+
+/**
+ * The name pi gives the tools of the MCP server `name`: every mark
+ * other than a letter, a digit or `_` becomes `_`, as pi's
+ * `createMcpToolName` writes a tool's. pi's `mcpNamespace`, which its
+ * section lists a server by, turns only `-`, and the two agree on
+ * every name pi takes for a server, which holds no other mark.
+ */
+export function serverTools(name: string): string {
+	return `${MCP_PREFIX}${name.replace(/[^A-Za-z0-9_]/g, "_")}`;
+}
+
+/**
+ * The servers `text`, a file of MCP servers as pi reads one, names
+ * and doesn't turn off, each by its tools' name; none where the text
+ * is no such file, since pi connects none from it either. The mark
+ * an editor may leave at a file's head is read past, as pi does.
+ */
+export function serversNamedIn(text: string): string[] {
+	let said: unknown;
+	try {
+		said = JSON.parse(text.startsWith("\uFEFF") ? text.slice(1) : text);
+	} catch {
+		return [];
+	}
+	const servers = recordOf(recordOf(said)?.mcpServers);
+	if (!servers || Array.isArray(servers)) return [];
+	return Object.entries(servers).flatMap(([name, entry]) =>
+		recordOf(entry)?.enabled === false ? [] : [serverTools(name)],
+	);
+}
+
+/**
+ * The servers of `wanted` that can come back here: those among
+ * `known`, the ones this pi has been given, by their tools' names.
+ * Every one wanted where what it has been given can't be told, so a
+ * pi that can't say waits as it always did.
+ */
+export function serversThatCanReturn(
+	wanted: readonly string[],
+	known: ReadonlySet<string> | undefined,
+): string[] {
+	return known === undefined
+		? [...wanted]
+		: wanted.filter((server) => known.has(server));
 }
 
 /** The MCP servers with a tool registered now. */

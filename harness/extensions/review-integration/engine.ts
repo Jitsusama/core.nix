@@ -28,6 +28,7 @@ import { sessionSlot } from "../../lib/core/session/index.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { reviewExec, trunkFetchExec } from "./commands.ts";
 import { loadReviewConfig } from "./config.ts";
+import { hostWritesFor } from "./host-writes.ts";
 
 /** Where drafts live. */
 export function draftDir(): string {
@@ -330,6 +331,12 @@ export function personaDir(
 	return join(home, ".config", "pi", "personas");
 }
 
+/**
+ * How this machine's writes to a code host go, for whichever session
+ * asks: each in a checkout of the repository it writes to.
+ */
+export const HOST_WRITES = hostWritesFor(sessionKey);
+
 /** What the session holds. */
 interface Session {
 	engine: ReviewEngine;
@@ -342,11 +349,12 @@ interface Session {
  *
  * Their git and gh run unattended rather than through the host's exec,
  * which shares pi's terminal: a credential prompt there is drawn over
- * pi's interface and waits for keys that never reach it.
+ * pi's interface and waits for keys that never reach it. GitHub's
+ * writes run in a checkout of the repository each is for.
  */
 export function registerBuiltinReviewProviders(_pi: ExtensionAPI): void {
 	const exec = reviewExec;
-	registerReviewProvider(createGitHubProvider({ exec }));
+	registerReviewProvider(createGitHubProvider({ exec, writes: HOST_WRITES }));
 	registerReviewProvider(createGitProvider({ exec }));
 }
 

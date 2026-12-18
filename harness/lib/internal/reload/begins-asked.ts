@@ -86,16 +86,17 @@ function ended(
 /**
  * As {@link byName} runs one, by the same path and within the same
  * time, `withinMs`, which is counted here rather than left to the
- * program's end: at that time it is killed and no answer is taken,
- * whether or not it has died, or one it started still holds what it
- * printed to. So a program that heeds no signal holds its asker no
- * longer than one that ends.
+ * program's end: one still running at that time is killed and no
+ * answer is taken, whether or not it has died. So a program that
+ * heeds no signal holds its asker no longer than one that ends.
  *
  * A thread held past that time finds the timer due though the program
  * ended within it, and node reads a program's end only after its
  * timers. So the end is looked for one turn on, and one that has ended
  * is given {@link CLOSES_WITHIN_MS} more for what it printed to close,
- * which is when its answer is whole.
+ * which is when its answer is whole; past that it is given up as one
+ * still running is, since another it started still holds what it
+ * printed to.
  */
 export const byNameOff = (
 	program: string,
@@ -103,6 +104,7 @@ export const byNameOff = (
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<Ran> =>
 	new Promise((resolve) => {
+		let answered = false;
 		const giveUp = (): void => {
 			child.kill("SIGKILL");
 			child.stdout?.destroy();
@@ -114,12 +116,16 @@ export const byNameOff = (
 			[...words],
 			{ encoding: "utf8" },
 			(error, stdout, stderr) => {
+				answered = true;
 				clearTimeout(stops);
 				resolve({ ...ended(error), stdout, stderr });
 			},
 		);
 		let stops = setTimeout(() => {
 			setImmediate(() => {
+				// Its answer came between the time and this look: nothing is left
+				// to wait on, so no clock is set that nothing would clear.
+				if (answered) return;
 				if (child.exitCode === null) giveUp();
 				else stops = setTimeout(giveUp, CLOSES_WITHIN_MS);
 			});

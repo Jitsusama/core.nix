@@ -16,9 +16,9 @@ use crate::records::{
 };
 use crate::repository::Repository;
 use crate::run::Tools;
-use crate::scanned::{Dump, Found, Laid, Scanned};
+use crate::scanned::{Dump, Found, Laid, Scanned, Versions};
 use crate::scratch::Scratch;
-use crate::secrets::{Finding, find_secrets, read_cleared, scanner};
+use crate::secrets::{Scan, find_secrets, read_cleared, scanner};
 
 /// Losing more than half of a backup this size in one hour isn't editing:
 /// it is a quest tree that is missing, unmounted or being wiped, and
@@ -29,7 +29,10 @@ const MASS_LOSS_FLOOR: usize = 20;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Outcome {
     pub commit: Option<String>,
+    /// The documents the secret scan flagged, and those it isn't proven
+    /// to have read: committed like any other, and named.
     pub flagged: Vec<String>,
+    pub unscanned: Vec<String>,
     pub held: Vec<(String, Problem)>,
     pub refused: Option<String>,
     /// How much of the stores the run read and scanned; None where it
@@ -193,10 +196,15 @@ pub fn back_up(
 ///
 /// A run costs what moved since the last, not what the stores hold: a
 /// hypha whose files are as the last run read them is taken as that run
-/// took it (records/unmoved.rs), a record a scan flagged is not scanned
-/// again while it is the same, and the memory dump has only the facts no
-/// scan has read scanned (scanned.rs). What is committed, and what is held
-/// back, is what a run that read and scanned everything would.
+/// took it (records/unmoved.rs), a record a scan flagged or couldn't read
+/// is not scanned again while it is the same, and the memory dump has
+/// only the facts no scan has read scanned (scanned.rs). What is
+/// committed, and what is held back, is what a run that read and scanned
+/// everything would.
+///
+/// A record counts as scanned only where the scan proves it read it
+/// (secrets.rs): one it didn't is held back as a flagged one is, or named
+/// where it is a document.
 fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
     let missing = sources.missing();
     if !missing.is_empty() {
@@ -219,9 +227,11 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
 
     // A record taken as an earlier run stored it needs its blob in the
     // repository, which the last commit vouches for, unless it is held
-    // back whatever it holds: found flagged, and cleared by nobody since.
+    // back whatever it holds: found flagged or left unread, and cleared by
+    // nobody since.
     let stands = |path: &str, blob: &str| {
-        passed.committed(path, blob) || (scanned.flagged(blob, path) && !passed.cleared(path, blob))
+        let kept_back = scanned.flagged(blob, path) || scanned.unread(blob, path);
+        passed.committed(path, blob) || (kept_back && !passed.cleared(path, blob))
     };
     let selection = select_records_since(sources, &before, &stands)?;
     let records: BTreeMap<&str, &Record> = selection
@@ -248,7 +258,7 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
         whole: &dump,
     });
     let mut work = Work::reading(&selection);
-    let (flagged, dump_held) = scan(
+    let judged = scan(
         repository,
         &passed,
         &Taken {
@@ -261,23 +271,13 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
     )?;
 
     let mut held_back = selection.held;
-    for path in &flagged {
-        if selection.audited.contains_key(path) {
-            held_back.insert(path.clone(), Problem::Secret);
-        }
-    }
-    scanned.flag(
-        flagged
-            .iter()
-            .filter(|path| selection.audited.contains_key(*path))
-            .map(|path| (blobs[path].clone(), path.clone()))
-            .collect(),
-    );
+    let (flagged, unread) = judged.hold_back(&selection.audited, &blobs, &mut held_back);
+    scanned.hold(flagged, unread);
     if scanned != kept {
         scanned.keep(repository, scanned_by.as_deref())?;
     }
-    if dump_held {
-        held_back.insert(FACTS.to_owned(), Problem::Secret);
+    if let Some(problem) = judged.dump {
+        held_back.insert(FACTS.to_owned(), problem);
     } else if passed.committed(FACTS, &dump_blob) {
         blobs.insert(FACTS.to_owned(), dump_blob);
     } else {
@@ -297,11 +297,15 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
         )));
     }
 
-    let outcome = Outcome {
-        flagged: flagged
+    let documents = |paths: BTreeSet<String>| {
+        let documents = paths
             .into_iter()
-            .filter(|path| selection.documents.contains_key(path))
-            .collect(),
+            .filter(|path| selection.documents.contains_key(path));
+        documents.collect()
+    };
+    let outcome = Outcome {
+        flagged: documents(judged.flagged),
+        unscanned: documents(judged.unread),
         held: held_back.into_iter().collect(),
         work: Some(work),
         ..Outcome::default()
@@ -347,25 +351,58 @@ struct Taken<'a> {
     facts: Option<&'a Unvouched<'a>>,
 }
 
-/// Scan what nothing vouches for, returning the records holding a secret
-/// and whether the memory dump does.
+/// What a scan said of what nothing vouches for: the records holding a
+/// secret, those it isn't proven to have read, and why the memory dump is
+/// held back, where it is.
+struct Judged {
+    flagged: BTreeSet<String>,
+    unread: BTreeSet<String>,
+    dump: Option<Problem>,
+}
+
+impl Judged {
+    /// Hold back each audited record the scan flagged or isn't proven to
+    /// have read, returning the flagged and the unread, each with its
+    /// blob. A document is committed whatever the scan says of it.
+    fn hold_back(
+        &self,
+        audited: &BTreeMap<String, Record>,
+        blobs: &BTreeMap<String, String>,
+        held_back: &mut BTreeMap<String, Problem>,
+    ) -> (Versions, Versions) {
+        let mut hold = |paths: &BTreeSet<String>, problem: Problem| -> Versions {
+            let audited = paths.iter().filter(|path| audited.contains_key(*path));
+            audited
+                .map(|path| {
+                    held_back.insert(path.clone(), problem);
+                    (blobs[path].clone(), path.clone())
+                })
+                .collect()
+        };
+        let flagged = hold(&self.flagged, Problem::Secret);
+        (flagged, hold(&self.unread, Problem::Unscanned))
+    }
+}
+
+/// Scan what nothing vouches for.
 ///
-/// A record an earlier scan flagged is said again without a scan, and the
-/// dump gives the scan only the facts none has read: the scanner costs by
-/// the byte, and both are bytes it has judged.
+/// A record an earlier scan flagged or couldn't read is said again
+/// without a scan, and the dump gives the scan only the facts none has
+/// read: the scanner costs by the byte, and both are bytes it has judged.
 fn scan(
     repository: &Repository,
     passed: &Passed,
     taken: &Taken,
     scanned: &mut Scanned,
     work: &mut Work,
-) -> Result<(BTreeSet<String>, bool)> {
+) -> Result<Judged> {
     let nothing_flagged = BTreeSet::new();
     let laid = taken
         .facts
         .and_then(|facts| facts.dump.laid(&nothing_flagged));
     let laid_facts = laid.as_ref().map(|laid| Record::Bytes(laid.text.clone()));
     let mut flagged = BTreeSet::new();
+    let mut unread = BTreeSet::new();
     let mut fresh: BTreeMap<&str, &Record> = BTreeMap::new();
     for (path, record) in taken.records {
         let blob = &taken.blobs[*path];
@@ -374,6 +411,8 @@ fn scan(
         }
         if scanned.flagged(blob, path) {
             flagged.insert((*path).to_owned());
+        } else if scanned.unread(blob, path) {
+            unread.insert((*path).to_owned());
         } else {
             fresh.insert(*path, *record);
         }
@@ -384,42 +423,63 @@ fn scan(
         fresh.insert(FACTS, facts);
     }
     let tools = repository.tools();
-    let found = find_secrets(tools, &fresh)?;
-    let dump_held = match (taken.facts, &laid) {
-        (None, _) => false,
+    let said = find_secrets(tools, &fresh)?;
+    let secret = |held: bool| held.then_some(Problem::Secret);
+    let dump = match (taken.facts, &laid) {
+        (None, _) => None,
         // Every statement of it has been scanned: it holds what they did.
-        (Some(facts), None) => scanned.judge(&facts.dump, &nothing_flagged),
+        (Some(facts), None) => secret(scanned.judge(&facts.dump, &nothing_flagged)),
         (Some(facts), Some(laid)) => {
-            if let Some(flagged) = proven(tools, &facts.dump, laid, &found)? {
-                scanned.judge(&facts.dump, &flagged)
+            if let Some(flagged) = proven(tools, &facts.dump, laid, &said)? {
+                secret(scanned.judge(&facts.dump, &flagged))
             } else {
                 // The scan proved nothing of the statements it was given,
                 // so none is kept as scanned, and the dump is scanned
                 // whole, as every run once scanned it: it opens as a dump
                 // does, with no fact's text, and is held for anything
-                // found anywhere in it.
+                // found anywhere in it, or for not being read even so.
                 work.dump_scanned_whole = true;
                 let whole = Record::Bytes(facts.whole.to_vec());
-                !find_secrets(tools, &BTreeMap::from([(FACTS, &whole)]))?.is_empty()
+                let whole = find_secrets(tools, &BTreeMap::from([(FACTS, &whole)]))?;
+                if whole.unread.is_empty() {
+                    secret(!whole.found.is_empty())
+                } else {
+                    Some(Problem::Unscanned)
+                }
             }
         }
     };
+    let of_a_record = |path: &String| path != FACTS;
     flagged.extend(
-        found
+        said.found
             .into_iter()
             .map(|finding| finding.path)
-            .filter(|path| path != FACTS),
+            .filter(of_a_record),
     );
-    Ok((flagged, dump_held))
+    unread.extend(said.unread.into_iter().filter(of_a_record));
+    // A record a scan found something in and didn't read to its end holds
+    // a secret, whatever the rest of it holds.
+    unread.retain(|path| !flagged.contains(path));
+    Ok(Judged {
+        flagged,
+        unread,
+        dump,
+    })
 }
 
-/// What a scan found in the memory dump's text, as scanned.rs reads it.
-fn in_the_dump(found: &[Finding]) -> Vec<Found<'_>> {
-    found
+/// What a scan said of the memory dump's text, as scanned.rs reads it:
+/// what it found there, or None where it isn't proven to have read it.
+fn of_the_dump(scan: &Scan) -> Option<Vec<Found<'_>>> {
+    if scan.unread.contains(FACTS) {
+        return None;
+    }
+    let found = scan
+        .found
         .iter()
         .filter(|finding| finding.path == FACTS)
         .map(|finding| (finding.rule.as_str(), finding.first_line, finding.last_line))
-        .collect()
+        .collect();
+    Some(found)
 }
 
 /// The statements of a dump a scan flagged, by hash, where the scan is
@@ -434,9 +494,9 @@ fn proven(
     tools: &Tools,
     dump: &Dump,
     laid: &Laid,
-    found: &[Finding],
+    scan: &Scan,
 ) -> Result<Option<BTreeSet<String>>> {
-    let Some(flagged) = laid.said(&in_the_dump(found)) else {
+    let Some(flagged) = of_the_dump(scan).and_then(|found| laid.said(&found)) else {
         return Ok(None);
     };
     if flagged.is_empty() {
@@ -446,10 +506,8 @@ fn proven(
         return Ok(Some(flagged));
     };
     let again = Record::Bytes(rest.text.clone());
-    let found = find_secrets(tools, &BTreeMap::from([(FACTS, &again)]))?;
-    let clean = rest
-        .said(&in_the_dump(&found))
-        .is_some_and(|flagged| flagged.is_empty());
+    let second = find_secrets(tools, &BTreeMap::from([(FACTS, &again)]))?;
+    let clean = of_the_dump(&second).is_some_and(|found| found.is_empty());
     Ok(clean.then_some(flagged))
 }
 
@@ -531,7 +589,7 @@ fn summarize(previous: &BTreeMap<String, String>, current: &BTreeMap<String, Str
         .iter()
         .filter(|(path, blob)| previous.get(*path).is_some_and(|before| before != *blob))
         .count();
-    format!("back up quest records: {added} added, {changed} changed, {removed} removed")
+    format!("back up hypha records: {added} added, {changed} changed, {removed} removed")
 }
 
 /// The bundles that wait for Joel to be away, the sign of him that holds
@@ -659,10 +717,24 @@ pub fn describe(outcome: &Outcome) -> String {
             outcome.pieces_landed_ahead, outcome.pieces_ahead
         ));
     }
+    parts.extend(named(outcome));
+    parts.join("; ")
+}
+
+/// The records a run names: the documents the scan flagged, those it
+/// isn't proven to have read, and every record held back, with why.
+fn named(outcome: &Outcome) -> Vec<String> {
+    let mut parts = Vec::new();
     if !outcome.flagged.is_empty() {
         parts.push(format!(
             "flagged in documents: {}",
             outcome.flagged.join(", ")
+        ));
+    }
+    if !outcome.unscanned.is_empty() {
+        parts.push(format!(
+            "unscanned in documents: {}",
+            outcome.unscanned.join(", ")
         ));
     }
     if !outcome.held.is_empty() {
@@ -673,7 +745,7 @@ pub fn describe(outcome: &Outcome) -> String {
             .collect();
         parts.push(format!("held: {}", held.join(", ")));
     }
-    parts.join("; ")
+    parts
 }
 
 /// A weight in bytes as a person reads it, in powers of 1000 as transfer
@@ -709,3 +781,5 @@ mod moved_tests;
 mod proven_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unread_tests;

@@ -105,7 +105,7 @@ fn a_row_left_out_for_a_key_no_row_holds_is_told_takes_among_those_one_may() {
     assert!(
         why.contains(
             "its row holds the key \"took\", and a row holds \"runs\", \"does\", \
-             \"apart_s\", \"hyphae\", \"takes\" and \"hands\" and no other"
+             \"apart_s\", \"hyphae\", \"takes\", \"hands\" and \"typed_within_s\" and no other"
         ),
         "{why}"
     );

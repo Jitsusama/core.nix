@@ -201,7 +201,7 @@ export const STOPPED_REMOVALS_PER_SWEEP = 10;
  * levels for {@link STOPPED_REMOVAL_MS}, as a release stopped in `git
  * worktree remove` leaves. A tree a take left aside because git said it
  * holds work keeps its `.git`, and so stays, as does one with a checkout
- * in a folder below its top, as World's trees keep theirs in `src`. So
+ * in a folder below its top, as a heavy checkout's trees keep theirs in `src`. So
  * does a folder a sweep made again for a session parked there
  * (`leftForParks`), which is that pass's to take away.
  *

@@ -169,6 +169,18 @@ and direct children were killed, writing into a log a later job had
 reused and holding a VM the machine queue counted free. The tool lists
 and stops only its own session's jobs.
 
+A job whose call stands at an approval panel is not hung, and its
+state says so in place of `running`: `waits on the person's approval
+of` and each guard that asks, or the panel's title where no guard
+does. The tool's `list` and `read`, `/jobs` and the line that says a
+call moved all read it (`waitsOn` on its job's spec, from the note
+its work runs under, `lib/core/exec/call-asks.ts`). A script's call
+met such a panel, the script moved saying only that it ran, and its
+session stopped it and made the call again, which asked the person
+twice for one thing. The same act asked again while the first asking
+stands is refused, naming this job (`lib/guardian/asked-already.ts`),
+and a stopped job's panel comes down with it.
+
 `read` with an id says what a running background command has shown
 so far: its last forty lines unless `lines` asks for another count, at
 most 400 and 8,000 characters, with how long ago it last showed
@@ -455,6 +467,45 @@ notice, so the session reads what went with its old hold before it is
 told to rerun anything; where it holds none, or nothing says the read
 within 15 seconds, the notice is said alone. Elsewhere it is said at
 once.
+
+A call that stood at an approval panel as the session was cut did not
+fail: its panel went down with the session, unanswered. Told only
+that it was cut mid-run, a session made the same call again 31
+seconds later, which asked the person anew while they were away. So
+the record names each approval that stood, by its guard, its title,
+the sum of its act and when it first stood ([`waited.ts`](waited.ts)),
+and the turn says them: that the call did not fail, and to make it
+again once where the act is still wanted. While the person is away
+it says what the call does made again: one a guard asks is held for
+their return and asks nobody, so it is made once and listed for
+them; a panel no guard asks would ask them anew, so that call is not
+made until they are back. Neither is offered another road, since a
+way round a gate does the act on no yes of the person's. The session
+that returns also keeps when each act first stood, whether or not it
+is given a turn, so the gate that asks an act again says its first
+start beside the new one and the person's list ages the ask from
+there (`lib/internal/session/stood-before.ts`). A cut whose calls
+waited on nothing reads as it did.
+
+A session that rests on a question to you, or on a `Blocked:`, has
+nothing to carry on with, so a turn given it there says its ask again
+and, while you are away, is sent back over it. So a notice that names
+a job that died or an approval that stood is offered first to the
+session's landing ([`laid-at-landing.ts`](laid-at-landing.ts)). Where
+the session rests on such an ask the landing lays the words to be
+read with its next turn, in the one message its arrival line is laid
+in where that line comes first, and the notice is never said: no turn
+begins, and no job is named twice. Laid, the words say that an
+approval asked before the session ended asks you nothing now, and
+what its call does made again in a later run, said for you here or
+away since the turn that reads them comes later. A session that rests
+on no ask, and a cut that names neither a job nor an approval, are
+told as before.
+
+- A run cut off while such an ask stood, its call at a panel, is
+  carried on only once something begins the session's next turn.
+- A notice already handed to the outbox, as one kept back for a
+  reload, is said from there whatever lands after it.
 
 - A run stopped with Escape has settled before the session ends, so
   it is never read as cut off.

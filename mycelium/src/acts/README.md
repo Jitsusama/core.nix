@@ -36,10 +36,25 @@ What `../acts.rs` keeps apart from itself:
   word: read as an act where it names hosts, and run for no ask, its
   asker told what mends it, where it names none or what is no host's
   name.
+
+- `typed_within.rs`: how lately the person must have written to an
+  act's asker where its machine declares that (`typed_within_s`).
+  The seconds a row may name and what one in no shape held, for the
+  node's log, and what refuses a strictly fenced asker, an ask that
+  names no session, and a session the node saw no line to or none
+  new enough, or none since its machine's mark said the person went
+  away. What the node saw is the node's to keep
+  (`../node/marks/written.rs`). Its cases are in
+  `typed_within_row.rs` and with the node's.
+- `typed_within_row.rs`: the cases of a row that names the seconds
+  since the person's line: read as an act where they are a whole
+  number above none, and left out, its cause said, in any other
+  shape.
 - `unread.rs`: the rows of a declaration as the node reads them, the
-  acts and each row left out for its seconds apart or for a key no
-  row holds: the cause, the line the log keeps of it once for what
-  the row holds, and what refuses its asker.
+  acts and each row left out for its seconds apart, for its seconds
+  since the person's line or for a key no row holds: the cause, the
+  line the log keeps of it once for what the row holds, and what
+  refuses its asker.
 - `refused.rs`: what refuses an act for what its machine's declaration
   is, one that isn't taken and one that names no act of the name
   asked, with the rows of it the node leaves out. Its cases are among

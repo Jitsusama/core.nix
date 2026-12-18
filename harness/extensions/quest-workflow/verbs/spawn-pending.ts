@@ -5,7 +5,8 @@
  * id it already holds with that start's answer (host/service/repeats.ts),
  * so a retry after a timeout gets the first conversation, not a twin.
  * Only a hash of what was asked is kept, never the request, since it
- * carries the conversation's environment.
+ * carries the conversation's environment. What the session that asked
+ * is told of an answer that never came is said here too.
  */
 import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
@@ -81,6 +82,26 @@ export function noteUnanswered(
 		// spawn says to check the host's list rather than promise a repeat.
 		return false;
 	}
+}
+
+/**
+ * What an inoculate with no answer to trust says, once `request` is kept
+ * as unanswered: `key` names the host and `why` what came in an answer's
+ * place. Kept, it names the id the same ask sends again, which a host
+ * answers with what this one opened; the client can't tell a host that
+ * restarted since, or runs code from before repeats, which opens
+ * another, so the list comes first either way.
+ */
+export function leftUnanswered(
+	where: { questId: string; kind: HostKind },
+	request: Repeatable,
+	options: { dir?: string; now?: number },
+	{ key, why }: { key: string; why: string },
+): string {
+	const unknown = `The ${key} host gave no answer to trust (${why}), so whether it opened the session is unknown. Nothing else was opened and nothing was retried; check the host's list before inoculating again.`;
+	return noteUnanswered(where, request, options)
+		? `${unknown} An inoculate asked again within ${REPEAT_WINDOW_MS / 60_000} minutes sends this same request (id ${request.id}), which a host that remembers it answers with what it opened; one that restarted since, or runs code from before it remembered requests, may open another.`
+		: unknown;
 }
 
 /** Forget `request` as unanswered, once the host has answered it. */

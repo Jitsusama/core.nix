@@ -149,6 +149,31 @@ function under(place, cols, at, scrambles) {
     return found;
 }
 
+// `at` with no row of its `cols` told across the top of the row under it: such a one ends where
+// it stands on that row instead. No row of a column lies over the next, so one told there is
+// told from before it shrank, the shell hearing the two a word apart while it wants every tile
+// (a real niri at a sixteenth, 2026-12-18: its ride to its window's row in a stack was refused
+// as through the face of the window over it, and it stood in the air where its window had
+// been and climbed down after it).
+function unlapped(at) {
+    const cut = (row, next) => {
+        const ends = next ? Routes.stands(next.top, at) : row.bottom;
+        return next && row.bottom > next.top && ends > row.top
+            ? Object.assign({}, row, { bottom: ends }) : row;
+    };
+    return Object.assign({}, at, { cols: (at.cols ?? []).map(one => Object.assign({}, one,
+        { rows: one.rows.map((row, i) => cut(row, one.rows[i + 1])) })) });
+}
+
+// Where a ride ends that would set it down at `place`: on the `seat` its walk goes to, where
+// that's on the same top and within its own width of there (its seat isn't always the dead
+// middle: a column part off the screen, the corner's things), so no walk follows.
+function seated(place, seat, at) {
+    const near = seat && Math.abs(seat.y - place.y) < 1e-6
+        && Math.abs(seat.x - place.x) <= at.wide;
+    return near ? { x: seat.x, y: seat.y } : place;
+}
+
 // Carried as niri moves the top or side it held before the windows
 // changed (`at.before`, columns() of the tiles as they were, each row
 // its window's `id`), a window grown or shrunk against it: on niri's own
@@ -178,7 +203,8 @@ function rides(way, cols, at) {
         to = { x: Routes.sideX(column, held.side, at), y: Math.min(Math.max(way.y,
             column.top - at.tall), column.bottom - at.tall) };
     } else {
-        const id = was.rows[held.row].id;
+        const stood = was.rows[held.row];
+        const id = stood.id;
         // The row it sat on closed, it rides no other: niri may have
         // moved the row below up into its place before the shell heard of
         // the close, and drops() has it fall ahead of the window over it.
@@ -186,9 +212,20 @@ function rides(way, cols, at) {
             return;
         }
         const row = column.rows.find(one => id !== undefined && one.id === id);
-        const middle = way.x + column.left - was.left + at.wide / 2;
+        // Its window taken into a column or put out of one (niri's place for its row
+        // changed), it keeps its share across its window, not how far it is from the left
+        // edge: sat at the window's middle it's at its middle all the way, as niri slides
+        // and sizes a window on one spring, and so at its seat on a top narrower or wider
+        // (Joel, 2026-12-16 06:19Z: "instead of staying fixed on the window it is perched
+        // on"; E6N55C, 2026-12-18: it walked to its seat after, and the puppy packed and
+        // followed). A window only made narrower, in its own place, leaves from under it.
+        const moved = row && (row.row !== stood.row || row.column !== stood.column);
+        const share = (way.x + at.wide / 2 - was.left) / (was.right - was.left);
+        const middle = moved ? column.left + share * (column.right - column.left)
+            : way.x + column.left - was.left + at.wide / 2;
         if (row && middle >= column.left && middle <= column.right) {
-            to = { x: middle - at.wide / 2, y: Routes.stands(row.top, at) };
+            to = seated({ x: middle - at.wide / 2, y: Routes.stands(row.top, at) },
+                moved ? at.seat : null, at);
             room = column.rows.indexOf(row) > 0 || (row.row ?? 1) > 1 ? 0 : room;
         }
     }

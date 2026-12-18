@@ -1,5 +1,5 @@
 ''
-  each realm's node serves the harness's files of that realm, its open and ended quests, the
+  each realm's node serves the harness's files of that realm, its open and ended hyphae, the
   sessions to restore, its runs of subagents and reviews, what its sessions landed, and the talks
   in its steer inboxes,
   from the realm's own folders, and the home realm's alone the machine's waiting, verdicts and

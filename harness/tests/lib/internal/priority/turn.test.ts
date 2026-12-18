@@ -346,7 +346,7 @@ describe("heavy work waiting for its turn", () => {
 		}
 	});
 
-	it("asks a walk of Wharf's objects with the class it gives World's push gate", () => {
+	it("asks a walk of Wharf's objects with the class it gives Wharf's push gate", () => {
 		queueing(ROOMY);
 		const wharf = join(homedir(), "wharf", "trees", "w-main", "src");
 		// The runner's own class would hide whether pi's is read, so it's

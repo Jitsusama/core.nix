@@ -97,7 +97,12 @@ samples the thread's CPU through one start now and then, when the host
 gives the screens `profile`. A second line follows the start's, naming
 whose code the samples fell in, busiest first: an extension or pack by
 its folder, the harness's library or host, pi, Node, a package, native
-code, garbage collection or idle. The samples count every conversation
+code, garbage collection or idle. Under a harness built whole, whose
+extensions are built into few files, each built file lies where its
+source does and is whose that place says: an extension's under its
+folder, the library's under `lib`. Only a file built of several owners'
+modules, under `built/chunks`, is the harness's built code as one. The
+samples count every conversation
 on the thread, which is the question when a start is slow for a busy
 thread. It profiles one start at a time, at most one in each
 ten-minute window across the realm's hosts of a kind, children

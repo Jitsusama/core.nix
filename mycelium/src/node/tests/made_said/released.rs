@@ -25,7 +25,7 @@ async fn tern_released(dir: &Path) -> Shared<Memory> {
 
 /// What `shared` refuses a word of `place` with where its book
 /// holds no make standing there.
-fn no_make_at(place: &str) -> Result<(bool, String), String> {
+pub(super) fn no_make_at(place: &str) -> Result<(bool, String), String> {
     Err(format!(
         "skiff's book holds no make standing at \"{place}\", so nothing is kept of it: \
          `mycelium machines` lists the machines this node knows"

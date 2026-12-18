@@ -36,7 +36,7 @@
  * its objects by SHA-256) the dates alone decide, so a file written or
  * changed in such a tree's first minutes goes with it; a checkout that
  * took longer than its minutes has its later files moved out though
- * they are its own, so a tree of World's size is mostly moved, not
+ * they are its own, so a tree of a heavy checkout's size is mostly moved, not
  * removed; and a file git itself wrote later, as a rebase does, is
  * moved out though it is committed.
  */

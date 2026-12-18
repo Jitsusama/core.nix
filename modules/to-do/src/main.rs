@@ -880,6 +880,7 @@ impl Daemon {
         // One that still rests is owed the session that has its
         // to-do's hypha loaded and says no such to-do (acts/passed.rs).
         acts.inherit(&afar);
+        acts.bear(&afar);
         acts.pass_on(&afar, self.far.holds());
         self.far.answered(&acts.answered());
         let settled = acts.word(&self.beside.settled, &afar);

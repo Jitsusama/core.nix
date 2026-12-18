@@ -1,7 +1,9 @@
 # The harness whole, as one folder of the store a pi loads by `-e`: this
 # repository's harness folder with its production dependencies installed
 # from its own pnpm-lock.yaml, the commit and the time it was read at said
-# inside it, and what pi's loader would keep of it made ahead. It is for a
+# inside it, its extensions built into few files that its manifest names
+# in place of their source, and what pi's loader would keep of it made
+# ahead. It is for a
 # machine that takes its harness as a built path rather than from a
 # checkout: such a machine, given a path, a commit and its time by
 # somebody else, can work out from a main it reads for itself the path
@@ -44,7 +46,13 @@ let
   pi = pkgs.pi-coding-agent.override {
     buildNpmPackage = pkgs.buildNpmPackage.override { inherit nodejs; };
   };
-  jiti = "lib/node_modules/pi-monorepo/node_modules/jiti";
+  piFolder = "lib/node_modules/pi-monorepo";
+  jiti = "${piFolder}/node_modules/jiti";
+  # The bundler that builds the extensions, from nixpkgs rather than the
+  # harness's own development dependencies, which this build never
+  # installs: so the dependencies' fetch is as it was, and what is
+  # built moves with nixpkgs alone.
+  rolldown = "${pkgs.rolldown}/lib/node_modules/rolldown";
 
   # The three files pnpm chooses packages by, and nothing else of the
   # harness, so the dependencies are fetched again only when one moves.
@@ -90,6 +98,8 @@ let
     "skills/google-workspace-guide"
   ];
   named = commit != null;
+  # The name another package imports the harness's modules by.
+  importedAs = (builtins.fromJSON (builtins.readFile (harness + "/package.json"))).name;
   # Keeps node from warning, on every run of a script of the harness's,
   # that its package doesn't say which kind of module it holds.
   quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
@@ -103,12 +113,19 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   # with nothing else of the repository. A `.jiti` folder is left out
   # too, should one ever be committed: the build makes its own from the
   # source, and would take one found there for files already made, so
-  # code nobody read as source would run in its place.
+  # code nobody read as source would run in its place. A `built` folder
+  # is left out for the same reason: the build makes its own, and one a
+  # trial of the bundler left in a checkout is in no commit, so with it
+  # a tree with changes would build another harness than its commit does.
   src = lib.fileset.toSource {
     root = harness;
     fileset = lib.fileset.difference harness (
       lib.fileset.unions (
-        [ (lib.fileset.maybeMissing (harness + "/.jiti")) ] ++ map (name: harness + "/${name}") leftOut
+        map (name: lib.fileset.maybeMissing (harness + "/${name}")) [
+          ".jiti"
+          "built"
+        ]
+        ++ map (name: harness + "/${name}") leftOut
       )
     );
   };
@@ -160,8 +177,9 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   '';
 
   # Kept in Nix because it's the derivation's own install phase, naming
-  # the commit, its time and the program that makes the harness ahead by
-  # what Nix gives them.
+  # the commit, its time and the programs that build the extensions and
+  # make the harness ahead by what Nix gives them. The extensions are
+  # built first, so what is made ahead holds the built files too.
   installPhase = ''
     runHook preInstall
     cp -r . "$out"
@@ -172,6 +190,7 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
     ${lib.optionalString (committed != null) ''
       printf '%s\n' ${toString committed} >"$out/share/agentic-harness/revision"
     ''}
+    ${lib.getExe nodejs} ${./bundled.mjs} ${rolldown} "$out"
     ${lib.getExe nodejs} ${./made-ahead.mjs} ${pi}/${jiti} "$out" "$out/.jiti"
     # The one command a program with no session says its own pain by,
     # on the node the harness was built with: such a program has no
@@ -185,14 +204,30 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
     runHook postInstall
   '';
 
-  passthru = { inherit nodejs pi pnpm; };
+  passthru = {
+    inherit
+      nodejs
+      pi
+      pnpm
+      rolldown
+      ;
+    # The manifest the source has, which names the extensions' source
+    # where the built one names what was built, for a check that holds
+    # the two to each other under another pi.
+    sourceManifest = harness + "/package.json";
+  };
 
   # Proves, before any machine takes the path, what a session there would
   # otherwise find out: that the build names a whole commit and a time
   # where it was given them, that the native module loads under pi's
   # node, that its own-pain command runs the count, that nothing left
   # out is there, that pi loads every extension
-  # of it, and that what was made ahead is what pi looks for. For the
+  # of it, that the built extensions register with pi what their source
+  # does, that neither they nor their source is turned again by pi's
+  # loader, that each name the manifest exports loads under pi's loader
+  # with the names its source hands on, each the kind of thing its source
+  # hands on, that every built file loads there once the extensions have, and that what
+  # was made ahead is what pi looks for. For the
   # last, the control comes first: started with this harness and an
   # empty temporary folder, pi keeps there what it turns, so a pi that
   # loads no harness for these words, or keeps what it turns elsewhere,
@@ -294,6 +329,31 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
     if [ -n "$written" ]; then
       echo "pi wrote these files though what was made ahead for its loader lay in its jiti folder, each one not made ahead or made as its loader doesn't take:" >&2
       echo "$written" >&2
+      exit 1
+    fi
+    # The built extensions register what their source does, under the
+    # manifest the source has, which still lies in the build's own
+    # folder, and on the warm start's folders, where neither load may
+    # turn a file again: the source is still made ahead, whole, for the
+    # pis started on it by path.
+    ${lib.getExe pkgs.bash} ${./built-registers-as-source.sh} ${lib.getExe nodejs} \
+      ${./registered.mjs} ${pi}/${piFolder} "$out" "$PWD/package.json" "$PWD/warm"
+    # Each name the manifest exports, imported by the harness's name as
+    # another package's extension imports it, from a folder that names
+    # the harness as a machine's does: pi loads the one extension that
+    # imports them all and then every built file by its path, and says
+    # how many of each it held.
+    mkdir -p named
+    ln -s "$out" named/${lib.escapeShellArg importedAs}
+    exported=0
+    HOME=$PWD/warm/home TMPDIR=$PWD/warm/tmp PI_SKIP_VERSION_CHECK=1 \
+      NODE_PATH=$PWD/named HARNESS_EXPORTED_OF=$out \
+      timeout -k 10 300 ${pi}/bin/pi --offline --no-extensions -e ${./exported-load.ts} --help \
+      >exported.said 2>exported.errors || exported=$?
+    if [ "$exported" != 0 ] ||
+      ! grep -qE '^harness-exported-load: [1-9][0-9]* names load as their source does, and [1-9][0-9]* built files load$' exported.errors; then
+      echo "the names the harness exports and its built files did not all load under pi's loader (ended $exported; 124 is five minutes passed), saying:" >&2
+      tail -n 20 exported.errors >&2
       exit 1
     fi
     runHook postInstallCheck

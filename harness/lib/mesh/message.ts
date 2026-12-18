@@ -13,6 +13,7 @@
 import { hosted } from "../core/session/host.ts";
 import { inOwnPidNamespace } from "../internal/process/pid-namespace.ts";
 import { ALL, hears, homeOf, saidGroups } from "./group.ts";
+import { shortOf } from "./hearers.ts";
 import { nodeOf } from "./node-name.ts";
 import { type Omni, omniFrom } from "./omni.ts";
 
@@ -304,11 +305,12 @@ export function messageFrom(value: unknown): Message | undefined {
 }
 
 /**
- * The short form of a message's id, its last part, which a peer may
- * write instead of the whole id when it answers or replaces one.
+ * The short form of a message's id, which a peer may write instead of
+ * the whole id when it answers or replaces one: its last part, less
+ * any hearers that part names (hearers.ts).
  */
 export function shortId(message: Pick<Message, "id">): string {
-	return message.id.slice(message.id.lastIndexOf("-") + 1);
+	return shortOf(message.id);
 }
 
 /** An intent as written, or an fyi when it is none this version knows. */

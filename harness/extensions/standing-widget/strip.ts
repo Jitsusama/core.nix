@@ -2,7 +2,10 @@
  * The standing drawn as the strip above the input: a row a line said,
  * each led by its mark and name in its kind's colour, its time muted,
  * then its words, cut to the width rather than wrapped, so the strip
- * never grows past three rows. Where work has passed the Now line
+ * never grows past a row a line. Under them, where the hypha's record
+ * holds something open, a row no session says (`whole.ts`) says what,
+ * with no time, since it is read and not said. Where work has passed
+ * the Now line
  * (`passed.ts`), the row says how many turns ago it was said, before
  * the line's words and short enough to leave them room.
  */
@@ -29,6 +32,9 @@ const SHOWN: Record<
 	waitingOn: { mark: "◷", name: "Waiting on", role: "warning" },
 };
 
+/** The row of what the hypha's record holds open, muted as no line is. */
+const OPEN = { mark: "○", name: "Open", role: "muted" };
+
 /** The widest name, so every line's words start in one column. */
 const NAME_WIDTH = Math.max(
 	...Object.values(SHOWN).map((shown) => shown.name.length),
@@ -42,7 +48,8 @@ const NAME_WIDTH = Math.max(
  * one ({@link personZone}); with none the machine's clock is read.
  * `count` is the count of the quest's changes (`count.ts`), said on
  * the Landed row before the session's own words, and by itself, at the
- * time its last change landed, where the session said none.
+ * time its last change landed, where the session said none. `open` is
+ * what the hypha's record holds open, a last row of its own.
  */
 export function stripRows(
 	standing: Standing,
@@ -52,6 +59,7 @@ export function stripRows(
 	passed?: string,
 	zone?: string,
 	count?: Counted,
+	open?: string,
 ): string[] {
 	const clock = clockIn(zone);
 	const said = STANDING_PARTS.flatMap((part) => {
@@ -72,8 +80,13 @@ export function stripRows(
 	});
 	// Times line up too, though one from another day is longer.
 	const timeWidth = Math.max(0, ...said.map((one) => one.time.length));
-	return said.map(({ part, words, time }) => {
-		const shown = SHOWN[part];
+	const rows = [
+		...said.map((one) => ({ ...one, shown: SHOWN[one.part] })),
+		...(open === undefined
+			? []
+			: [{ part: undefined, words: open, time: "", shown: OPEN }]),
+	];
+	return rows.map(({ part, words, time, shown }) => {
 		const lead = theme.fg(
 			shown.role,
 			`${shown.mark} ${shown.name.padEnd(NAME_WIDTH)}`,

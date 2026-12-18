@@ -5,7 +5,7 @@
  * On the desktop the fence keeps a repository's settings and hooks
  * read-only, so what git reads there is what the person or the machine
  * wrote. On a cloud room pi's git also runs in the room's checkouts and
- * World's trees (`tree-git.ts`, `roomAccepts`), whose settings and
+ * shared trees (`tree-git.ts`, `roomAccepts`), whose settings and
  * hooks the room's sandboxes write: a `core.sshCommand`, a hook, a
  * clean filter or a credential helper there is a program a sandboxed
  * command names and pi's git starts outside the sandbox (ISXEG8's
@@ -157,7 +157,7 @@ const NO_HOOKS = "/dev/null";
 /**
  * The programs a filter or text conversion may name in a repository's
  * own settings and be kept: git-lfs's, as `git lfs install` writes
- * them, which World's repository holds, and `cat`, which changes
+ * them, which a repository may hold, and `cat`, which changes
  * nothing. Kept by being set from the command line as read, so a later
  * change to them counts for nothing.
  */

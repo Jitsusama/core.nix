@@ -36,7 +36,7 @@ export const SWEEP_ASKS_WITHIN_MS = 2 * 60 * 1000;
 export const SWEEP_JUDGES_WITHIN_MS = 5 * 60 * 1000;
 
 /**
- * How long a run judges the other providers' ended trees, World's dev
+ * How long a run judges the other providers' ended trees, a heavy checkout's own
  * trees chief among them, before its idle phase, judging the rest after
  * it. Judged only after it, they got none of a run's 80 minutes once
  * the ended worktrees and the idle phase had spent them: the runs ending

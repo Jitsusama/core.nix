@@ -196,7 +196,12 @@ The harness mesh's messages and presence, carried between machines:
   it of. The marks stand on the node that holds them alone, so a
   machine cordoned by them is named by that node and no other: a
   sentence naming none is not that none is cordoned. The why may
-  be any words. A
+  be any words. A sentence `prefers not` says the same of each
+  other taint a machine declares that only prefers not, eight a
+  machine at most, with the key new work must tolerate to be
+  weighed there as anywhere, and why: a machine that holds no
+  credential for a cache it builds from may declare one, and is
+  seen so where the realm is read. A
   machine that refuses work, by a taint of any key that says never,
   takes only work that tolerates that key: its row stands as
   `refuses`, a sentence `refuses` names the machines of each such
@@ -242,7 +247,9 @@ The harness mesh's messages and presence, carried between machines:
   short past 64 characters drawn.
   `-o json` prints the same as one JSON line, what the machines that
   cost money carry as its `paid`, why new work is kept off a machine
-  as that machine's `cordoned`, left out where it isn't, why a
+  as that machine's `cordoned`, left out where it isn't, each
+  other taint it declares that only prefers not as a `key` and a
+  `why` in its `prefers_not`, left out where it declares none, why a
   machine refuses as its `refuses` and by which key as its
   `refuses_by`, both left out where it doesn't, that runs go there
   still as its `takes_runs`, said only where all that refuses is
@@ -1303,7 +1310,12 @@ The harness mesh's messages and presence, carried between machines:
   answers, nor reads an answer without end, and what the asker's own
   account put where the node's socket would stand is passed over for
   another account's worker socket, since no node on a worker machine is
-  a lane's.
+  a lane's. `mycelium senseable --session ADDRESS` prints what may be
+  sensed on the machine: each source, the shapes a unit of it takes,
+  each field and what it holds, and the units open to the session
+  that asks, so a source a machine's table comes to say is one every
+  session there can find. It asks the worker socket on a worker
+  machine too, which answers it however the node was started.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells
@@ -1328,10 +1340,12 @@ The harness mesh's messages and presence, carried between machines:
   what the quest leaves open, for a cell that has none of its files:
   each document's stage and the first line of each unticked item,
   the README's Summary, and the sessions working on it. On a worker
-  machine, where the machine it hangs from gives no answer, it may be
-  read of the one machine a line of the worker machine's keys says
-  keeps copies, and then says so first:
-  whose copy, how new, and that it knows only its own sessions.
+  machine, where the machine it hangs from gives no answer, it is
+  read from a copy: that of the one machine a line of the worker
+  machine's keys says keeps copies, or, where no line says so, the
+  worker machine's own or a machine's beside it. It then says so
+  first: whose copy, how new, and that who works on it is said only
+  as that machine knows.
   `mycelium
   hyphae show MACHINE cells` says how each cell of a machine stands,
   as the node that holds its own word says it, for a cell that can't

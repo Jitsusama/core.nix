@@ -87,6 +87,16 @@ The source stands there by a ruling the list's header tells, with
 what it gives up. A list with no line passes. Its header says what
 it leaves to a reader, a file no test imports among them.
 
+`a-test-reaches-every-source-file-with-code.test.ts` holds how many
+files of the source that list hands to tests none of which load
+them: every file under `extensions/` and `lib/` that declares a
+function, constant, class or enum is reached from a unit or process
+test by the walk a host's fingerprint uses
+(`scripts/host-reach.ts`), save the few it names, each an
+extension's entry or a module only an entry imports, which a merged
+run's rules load and nothing runs. A new such file fails it until a
+test imports the file or it is named with the rest.
+
 `hidden-declarations-are-kept-by-session.test.ts` holds a tool that
 hides a declaration to the names its session kept
 (`hiddenAtHead` in `lib/internal/cache/head-hidden.ts`): a name the

@@ -50,7 +50,8 @@ src/rejoin/windows.rs 3
 src/share/exchange.rs 10
 src/starts_of.rs 2
 src/steer.rs 1
-src/wire.rs 3
+src/wire.rs 2
+src/wire/machine_senses.rs 1
 src/wire/response.rs 3
 src/wire/tests/senses.rs 14
 tests/claims.rs 4

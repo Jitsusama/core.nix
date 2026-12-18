@@ -32,6 +32,10 @@ reached are a place's, told in its machines' config.
   folder every fence on a room keeps read-only, and the folders every
   session there shares, each by the layout handed in, the machine's
   own unless a caller tells another.
+- **`repository-homes.ts`**: the folders this machine's settings
+  name as homes of repositories, a cloud machine's checkouts first,
+  where a checkout of a repository named by its key alone is looked
+  for.
 - **`lane.ts`**: the folder a spawn names for a session's lane
   under the room's trees, by the session's own id, and whether a
   folder is the one a spawn made for a given session.
@@ -47,3 +51,12 @@ reached are a place's, told in its machines' config.
   work has ended: only the one a spawn made for that session, only
   after its capture is kept in the hypha's record, never from under a
   living session or a tree one holds, and said in the hypha's Journey.
+  For the machine's sweep it moves the folder aside whole first.
+- **`lanes-listed.ts`**: how a lane's folder is judged from what
+  the node and the harness's records say of the sessions that began
+  in it (an ended session's, a living one's or not known, never by
+  its age), and its line in a list.
+- **`lanes-pass.ts`**: one pass of the machine's sweep over every
+  lane's folder under a room's trees: the list, the take of an ended
+  session's that nobody stands in, the one line to a living session
+  of its own, and the settling of what a pass cut short left.

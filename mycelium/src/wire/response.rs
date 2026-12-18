@@ -128,9 +128,11 @@ pub enum Response {
     },
     /// The held session asked for, ended on `machine`.
     Ended {
-        /// The machine it was held on.
+        /// The machine it ended on: the one that was asked, which is
+        /// another than the one its start landed on where a carry
+        /// moved its session since.
         machine: String,
-        /// Its held id.
+        /// Its held id, as it was asked by.
         held: String,
         /// Whether it went within its grace or was killed.
         ending: crate::hold::end::Ending,
@@ -249,6 +251,8 @@ pub enum Response {
     WasStarted(Option<marked::SteerMark>),
     /// The steer that crossed is marked.
     SteerCrossed,
+    /// That keys went to the cell is kept, and when to say it next.
+    Keyed(marked::KeysKept),
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`super::Request::Fared`]),
@@ -293,6 +297,12 @@ pub enum Response {
     /// What a cell is told of what it senses, a record a sense.
     #[serde(deserialize_with = "super::words::list")]
     Sensed(Vec<serde_json::Value>),
+    /// What may be sensed here by who asked
+    /// ([`Senseable`](super::Senseable)): the fence its units were
+    /// judged by, each source by name and, as `unmet`, what the
+    /// sessions there want and are refused, where any is.
+    #[serde(deserialize_with = "super::words::word")]
+    Senseable(serde_json::Value),
     /// What a machine is told of the units it said its cells sense,
     /// written in its older word, which every node reads.
     #[serde(rename = "RoomSensed", alias = "MachineSensed")]

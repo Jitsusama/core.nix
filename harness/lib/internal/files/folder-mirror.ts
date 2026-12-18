@@ -49,7 +49,12 @@ import { readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Feed, MirroredFiles } from "./mirrored-files.ts";
 import { runningMirrors } from "./mirrors-running.ts";
-import { readStamped, readStampedOff, type Stamped } from "./stamped-read.ts";
+import {
+	readStamped,
+	readStampedOff,
+	readsStampedOff,
+	type Stamped,
+} from "./stamped-read.ts";
 
 /**
  * How often a mirror looks at its folder while it is asked: unwatched, it
@@ -184,10 +189,10 @@ export function folderMirrors<T>(
  * went or was renamed in, or it changed within the last second: a plain
  * pi lists presence for each message it takes, and on 2 December one
  * idle pi spent 4.65 s of its 11.7 s busy in two minutes listing those
- * 580 files. Each file is still stat'd at each ask, so one written in
- * place is read again; of a kind only ever laid whole, one whose time
- * alone moved is answered unread, and all that is kept goes once what
- * the kind's parses go by says other (mirrored-files.ts).
+ * 580 files. Each file is still stat'd at each ask, on the thread, so
+ * one written in place is read again; of a kind only ever laid whole,
+ * one whose time alone moved is answered unread, and all that is kept
+ * goes once what the kind's parses go by says other (mirrored-files.ts).
  */
 export function folderRead<T>(
 	dir: string,
@@ -195,6 +200,7 @@ export function folderRead<T>(
 ): FolderMirror<T> {
 	const kept = new Map<string, Stamped<T>>();
 	const whole = kind.laidWhole === true;
+	const readAll = readsStampedOff(kept, kind.readOff, whole);
 	// What the kind's parses went by when what is kept was parsed, asked
 	// before anything kept is answered: once it says other, none of it is.
 	let by: string | undefined;
@@ -258,9 +264,7 @@ export function folderRead<T>(
 			});
 			if (names === undefined) return lastRead();
 			const paths = pathsIn(dir, kind, names);
-			const values = await Promise.all(
-				paths.map((path) => readStampedOff(kept, path, kind.readOff, whole)),
-			);
+			const values = await readAll(paths);
 			// This listing may be older than one files() stamped meanwhile, so
 			// no stamp vouches for it and the next ask lists again.
 			listedAt = undefined;

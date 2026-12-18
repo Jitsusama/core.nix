@@ -1,7 +1,8 @@
 /**
  * What the tests of a call moving to the background share: a job host
- * that records what it is asked to hold, a call that runs until told
- * to end, what a call answered, and how long each waits.
+ * that records what it is asked to hold, one whose jobs a test can
+ * stop, a script handed off as a job, a call that runs until told to
+ * end, what a call answered, and how long each waits.
  */
 
 import {
@@ -9,7 +10,15 @@ import {
 	createEventBus,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach } from "vitest";
-import { announceJobHost, type JobSpec } from "../../../../lib/jobs/index.ts";
+import { runOrHandOff } from "../../../../lib/jobs/hand-off.ts";
+import {
+	announceJobHost,
+	type JobSpec,
+	jobStopReason,
+} from "../../../../lib/jobs/index.ts";
+
+/** The conversation calling: one per test process, as each pi has its own. */
+export const SESSION = `test-${process.pid}`;
 
 /** A minute, as a call waits before it moves on its own. */
 export const MINUTE_MS = 60_000;
@@ -46,6 +55,56 @@ export function recordingHost() {
 		}),
 	);
 	return { bus, specs };
+}
+
+/**
+ * A bus with a job host whose jobs a test can stop, newest last. Each
+ * still running as its test ends is stopped, as its session would.
+ */
+export function stoppableHost() {
+	const bus = createEventBus();
+	const jobs: AbortController[] = [];
+	const start = () => {
+		const controller = new AbortController();
+		jobs.push(controller);
+		return {
+			id: `j${jobs.length}`,
+			signal: controller.signal,
+			finish: () => {},
+			onDelivered: () => {},
+			withdraw: () => false,
+		};
+	};
+	disposers.push(announceJobHost(bus, { start }), () => {
+		for (const job of jobs) job.abort(jobStopReason("agent"));
+	});
+	return { bus, jobs };
+}
+
+/**
+ * A script whose work is `run`, handed off on `bus` as a job after
+ * `afterMs`; `signal` is its call's own, where a case stops the call.
+ */
+export function scriptHandedOff(
+	bus: ReturnType<typeof createEventBus>,
+	run: () => Promise<AgentToolResult<undefined>>,
+	afterMs = 10,
+	signal?: AbortSignal,
+): Promise<AgentToolResult<unknown>> {
+	return runOrHandOff({
+		kind: "codemode",
+		label: "a script",
+		noun: "background script",
+		stopping: (jobId) => `Stop it with ${jobId}.`,
+		filePrefix: "pi-test",
+		session: SESSION,
+		nested: false,
+		signal,
+		onUpdate: undefined,
+		bus,
+		afterMs,
+		run,
+	});
 }
 
 /** A call's result saying `text`. */

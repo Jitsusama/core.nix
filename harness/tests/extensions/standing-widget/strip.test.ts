@@ -189,6 +189,24 @@ describe("the strip", () => {
 		expect(visibleWidth(rows[0] ?? "")).toBeLessThanOrEqual(40);
 	});
 
+	it("ends on a row of what the hypha's record holds open, muted and with no time", () => {
+		const standing = { now: { text: "the strip", at: TUESDAY.getTime() } };
+		const open = "2 plan items, 1 waiting on you";
+		const none = undefined;
+
+		expect(
+			stripRows(standing, 120, plainTheme(), TUESDAY, none, none, none, open),
+		).toEqual([
+			"▸ Now         22:41  the strip",
+			"○ Open               2 plan items, 1 waiting on you",
+		]);
+		expect(
+			stripRows({}, 120, fakeTheme(), TUESDAY, none, none, none, open),
+		).toEqual([
+			"<muted>○ Open      </muted>  <muted></muted>  2 plan items, 1 waiting on you",
+		]);
+	});
+
 	it("shows nothing for a standing that says nothing", () => {
 		expect(stripRows({}, 80, plainTheme(), TUESDAY)).toEqual([]);
 	});
