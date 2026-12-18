@@ -932,7 +932,12 @@ the call that lists each commit's, the four names to export and the call
 that writes each commit again under them, since a rebase or an amend alone
 keeps the author's. A head rewritten so keeps its tree, and so the pass
 changed-checks gave it; its VM tests and its writers' gate, held to a
-commit's own name, are owed again. Where main holds fewer than 20 such
+commit's own name, are owed again. Where only the merges among a head's
+commits bear another address, as the merge a host makes when asked to bring
+a branch up from its base does, the refusal says so and names the two ways
+out in place of the four names: the head's other commits written again onto
+main, which leaves each merge out, or the merge made again in the head's own
+checkout. Where main holds fewer than 20 such
 commits, or no one address stands in more than half of their fields,
 `ready` refuses on no guess
 (`tools/merge-net/src/ready/address.rs`).

@@ -34,6 +34,15 @@
 //! gave its earlier commits is carried to it (`earlier/same.rs`). Its
 //! VM tests and its writers' gate are held to a commit's own name and
 //! are owed again, which the refusal says.
+//!
+//! A merge bears the address of whoever made it. A host asked to bring
+//! a branch up from its base makes one under its own address as
+//! committer, and a head so brought up was refused and told to export
+//! four names its own commits bore already. Where the merges among a
+//! head's commits are the only ones at fault, the refusal says so and
+//! names the two ways out: its other commits written again onto main,
+//! which leaves each merge out, or the merge made again in the head's
+//! own checkout.
 
 use crate::state::short;
 
@@ -138,6 +147,29 @@ fn another(commit: &str, main: &str, fields: usize, commits: usize) -> String {
     )
 }
 
+/// What a head is told where only the merges among its `commits`
+/// commits, `merges` of them, bear another address than main's own, in
+/// `fields` fields. No address is said.
+fn merged(commit: &str, main: &str, fields: usize, (commits, merges): (usize, usize)) -> String {
+    format!(
+        "the commits {} brings past main, {commits} of them, bear in {fields} of their \
+         author's and committer's fields another address than main's own, or none, each in \
+         a merge among them, {merges} of them: a merge bears the address of whoever made \
+         it, and one a host makes when asked to bring a branch up from its base bears the \
+         host's; main's own is the one most of the last {READ} commits under origin's main \
+         that are not merges bear, and `{}` names each commit's; write the head with no \
+         such merge, in its own checkout: `git rebase origin/main` writes its other \
+         commits again onto origin's main and leaves each merge out, or, where the merge \
+         is its last commit, `git reset --hard HEAD^` and then `git merge origin/main` \
+         make that merge again under the address the checkout's own commits bear; push, \
+         and ask again: the pass changed-checks gave is carried to a head whose tree is as \
+         it was, and the VM tests and the writers' gate it owes, each held to a commit's \
+         own name, are owed again at the new one",
+        short(commit),
+        names(commit, main)
+    )
+}
+
 /// Whether `commit`'s commits past `main` let it merge, by what git
 /// reads: `brought`, how many they are; `fields`, their author's and
 /// committer's addresses, a line each, and then those of the merges
@@ -147,7 +179,7 @@ fn another(commit: &str, main: &str, fields: usize, commits: usize) -> String {
 pub fn judged(
     (commit, main): (&str, &str),
     brought: usize,
-    (fields, _merges): (&str, &str),
+    (fields, merges): (&str, &str),
     mains: &str,
 ) -> Result<String, String> {
     if brought == 0 {
@@ -159,6 +191,10 @@ pub fn judged(
     let mains: Vec<&str> = mains.lines().collect();
     let own = mains_own(&mains).map_err(|why| untold(&why))?;
     let fields: Vec<&str> = fields.lines().collect();
+    let merges: Vec<&str> = merges.lines().collect();
+    // Every field at fault lies in a merge where the merges hold as
+    // many of them as the head's commits do in all.
+    let in_merges = others(0, &merges, own);
     match (others(brought, &fields, own), brought) {
         (0, 1) => Ok(format!(
             "the one commit {} brings bears the address main does",
@@ -167,6 +203,12 @@ pub fn judged(
         (0, commits) => Ok(format!(
             "the {commits} commits {} brings bear the one address main does",
             short(commit)
+        )),
+        (fields, commits) if fields == in_merges => Err(merged(
+            commit,
+            main,
+            fields,
+            (commits, merges.len().div_ceil(2)),
         )),
         (fields, commits) => Err(another(commit, main, fields, commits)),
     }
