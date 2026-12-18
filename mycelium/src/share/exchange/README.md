@@ -52,6 +52,12 @@ in its own `tests`, under `tests/`, and:
   files: its session's file, the log that file was rolled from,
   each tree's bundle and patch, and the archive of its quest's
   scratch.
+- `caught_up.rs`: what a link to a worker awaits of the hyphae it
+  said to that worker anew, once a whole look of the link stood:
+  the files said, by the copy said of each, a thousand a link at
+  the most, so the word that leaves the worker holding the last of
+  a hypha just given it is written as it is heard, and every other
+  word of a worker's as its ledger comes due.
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.

@@ -55,6 +55,7 @@ mod beside_record;
 mod bound_ahead;
 pub mod carried_beside;
 mod carry_named;
+mod caught_up;
 mod emptied;
 mod ended_carried;
 mod ended_given;
@@ -6585,17 +6586,7 @@ impl Exchange {
             self.hold_journey(id, &looked.ledger, &files);
         }
         self.sent_before(id, &looked.ledger, &files);
-        if !looked.ledger.would_read_by(&self.other, &files) {
-            return Ok(());
-        }
-        // A worker says so once a file as it takes a quest, so what
-        // it holds is written soon and not at each word.
-        let mut held = looked.to_change();
-        let again = held.ledger.read_again(&self.other, &files);
-        if held.ledger.read_by(&self.other, files) {
-            held.keep_soon(again)?;
-        }
-        Ok(())
+        self.keeps_read(id, looked, files)
     }
 
     /// Keeps this end's journey of quest `id` as the worker given it to
@@ -9476,6 +9467,7 @@ impl Exchange {
         self.stands_over.retain(|(quest, _), _| quest != id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
+        self.rest.awaited.forget(id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
@@ -15284,6 +15276,7 @@ mod tests {
     mod ended_unread;
     mod failed_named;
     mod gift_named_next;
+    mod gift_written;
     mod given_read_once;
     mod held_already;
     mod known_there;
@@ -15307,6 +15300,7 @@ mod tests {
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
+    mod word_held_back;
 
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is
     // said with them escaped, so a newline in a quest id, a gate's key or

@@ -152,6 +152,9 @@ impl Exchange {
         if self.made == Made::ByTheOther && !ledger.read.is_empty() {
             files.retain(|key, _| !self.relayed(&ledger, key));
         }
+        if anew {
+            self.awaits(&id, &ledger, &files);
+        }
         if !files.is_empty() || anew {
             look.holds.extend(holds_of(&id, files));
         }
