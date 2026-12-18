@@ -1,0 +1,7 @@
+{
+	"name": "ASK_WALL_MS",
+	"where": "extensions/quest-workflow/verbs/far/close-asked.ts",
+	"number": 3,
+	"unit": "min",
+	"why": "How long a session waits on its node for one ask of the machine that keeps a hypha to close it there. The program that machine runs reads its sessions' logs and a scratch's size, the size for twenty seconds at most, and the ask crosses a link each way; past this the session says it does not know whether the close was made and how to read the hypha's status there, since that machine does nothing twice."
+}

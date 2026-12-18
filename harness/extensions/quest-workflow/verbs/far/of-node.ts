@@ -1,7 +1,8 @@
 /**
  * Which reading through the node a call comes to, once this machine's
  * own files answered it: the verbs that read a hypha another machine
- * keeps (far.ts), and a close, which only says where one is kept
+ * keeps (far.ts), and a close or its undo, which asks the machine
+ * that keeps one to do it and else says where it is kept
  * (close.ts). The sessions of a hypha this machine holds ask no node:
  * where none is at work here, the cells the mesh shows on it are said
  * after that (cells.ts).
@@ -12,7 +13,7 @@ import { getQuestEntry } from "../../lookup.ts";
 import type { QuestState } from "../../state.ts";
 import type { QuestResult, QuestToolParams } from "../shared.ts";
 import { extending, heldSessions } from "./cells.ts";
-import { closeFar } from "./close.ts";
+import { type Bus, closeFar, fromHere, undoFar } from "./close.ts";
 import {
 	asksNode,
 	type FarPresent,
@@ -55,14 +56,18 @@ export async function orOnMesh(
  * refusing it, so it is asked for then. `sessions` answered for a
  * hypha this machine holds is said the mesh's cells on it where none
  * is at work here ({@link orOnMesh}). A close refused for such an
- * id says where the hypha is kept, and on a machine with no node to
- * ask says that (close.ts).
+ * id asks the machine that keeps the hypha to close it, or says where
+ * it is kept, and on a machine with no node to ask says that; an undo
+ * refused that names such a hypha asks that machine the same way
+ * (close.ts). `bus` is pi's, on which a close made there asks the
+ * mesh to wake the sessions parked on the hypha.
  */
 export async function orOfNode(
 	state: QuestState,
 	params: QuestToolParams,
 	here: QuestResult,
 	signal?: AbortSignal,
+	bus?: Bus,
 ): Promise<QuestResult> {
 	if (params.action === "locate") {
 		return asksNode(state, params.id ?? params.query)
@@ -70,7 +75,10 @@ export async function orOfNode(
 			: here;
 	}
 	if (params.action === "conclude" || params.action === "retire") {
-		return closeFar(state, params, here, signal);
+		return closeFar(state, params, here, signal, fromHere(bus));
+	}
+	if (params.action === "undo") {
+		return asksNode(state, params.id) ? undoFar(params, here, signal) : here;
 	}
 	if (here.ok) {
 		return params.action === "sessions" ? orOnMesh(state, params, here) : here;

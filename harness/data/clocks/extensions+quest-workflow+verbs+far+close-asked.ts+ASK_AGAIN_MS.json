@@ -1,0 +1,7 @@
+{
+	"name": "ASK_AGAIN_MS",
+	"where": "extensions/quest-workflow/verbs/far/close-asked.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How long a session waits before it asks the keeping machine's close again, where that machine's node said it is busy with another ask of the same act and to ask it again. A close there takes seconds where nothing holds it, so the fourth ask comes fifteen seconds after the first, and past it the session keeps the words it had before any machine could be asked."
+}
