@@ -1,15 +1,16 @@
 /**
  * What a machine's file keeps, as the agent fence lays it: a kept git
- * folder's settings, hooks and `info` and each kept file bound
- * read-only, last of what is bound, with the folders above them pinned;
- * a kept git folder's top read-only with what a commit writes bound
- * back; the same paths refused to pi's own file tools, there yet or
- * not; and what real git does in a kept store through a real
- * bubblewrap, each thing it is refused among it.
+ * folder's settings, hooks and `info`, each kept file and each folder
+ * kept whole bound read-only, last of what is bound, with the folders
+ * above them pinned; a kept git folder's top read-only with what a
+ * commit writes bound back; the same paths, and all a kept folder
+ * holds, refused to pi's own file tools, there yet or not; and what
+ * real git does in a kept store through a real bubblewrap, each thing
+ * it is refused among it.
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -29,8 +30,12 @@ const bwrap = workingBwrap();
 const HOME = "/home/someone";
 const STORE = "/srv/store.git";
 const SETTINGS = "/srv/trees/.settings/gitconfig";
+const VIEWS = "/srv/tideline/views";
 
-/** A store with all its code, what a commit writes, and a settings file beside trees. */
+/**
+ * A store with all its code, what a commit writes, a settings file
+ * beside trees, and a folder of views with one in it.
+ */
 const disk = diskOf([
 	`${HOME}/`,
 	`${STORE}/config`,
@@ -43,6 +48,8 @@ const disk = diskOf([
 	`${STORE}/HEAD`,
 	SETTINGS,
 	"/srv/trees/a-tree/",
+	`${VIEWS}/current/asked.txt`,
+	"/srv/tideline/other",
 ]);
 
 const place: FencePlace = {
@@ -51,7 +58,7 @@ const place: FencePlace = {
 	hidden: [],
 	tempCaches: [],
 	compileRoots: [],
-	keeps: { gitFolders: [STORE], files: [SETTINGS] },
+	keeps: { gitFolders: [STORE], files: [SETTINGS], folders: [VIEWS] },
 };
 
 /** The mounts of `args` that land at `path`, by their option. */
@@ -130,7 +137,7 @@ describe("what a machine keeps, in the fence's mounts", () => {
 		const own = "/srv/trees/a-tree";
 		const held = {
 			...place,
-			keeps: { gitFolders: [], files: [`${own}/kept`] },
+			keeps: { gitFolders: [], files: [`${own}/kept`], folders: [] },
 		};
 		const on = diskOf([`${HOME}/`, `${own}/kept`]);
 		const scratch = { root: "/srv/trees", own };
@@ -141,9 +148,67 @@ describe("what a machine keeps, in the fence's mounts", () => {
 	});
 
 	it("keeps nothing where the machine names nothing", () => {
-		const none = { ...place, keeps: { gitFolders: [], files: [] } };
+		const none = {
+			...place,
+			keeps: { gitFolders: [], files: [], folders: [] },
+		};
 		const laid = mountsOf(fenceArgs(none, disk)).map((mount) => mount.to);
 		expect(laid.filter((to) => to?.startsWith("/srv"))).toEqual([]);
+	});
+});
+
+describe("a folder a machine keeps whole, in the fence's mounts", () => {
+	const args = fenceArgs(place, disk);
+
+	it("is bound read-only over itself, and nothing in it apart", () => {
+		const at = mountsOf(args).filter((mount) => mount.to === VIEWS);
+		expect(at.map((mount) => mount.option)).toEqual(["--ro-bind"]);
+		expect(at[0]?.from).toBe(VIEWS);
+		expect(laidAt(args, `${VIEWS}/current`)).toEqual([]);
+	});
+
+	it.each(["/srv/tideline", "/srv"])(
+		"has %s, a folder above it, pinned so no command moves it aside",
+		(folder) => {
+			expect(laidAt(args, folder)).toEqual(["--bind"]);
+		},
+	);
+
+	it("is bound only where it is there, and never over a link", () => {
+		const absent = diskOf([`${HOME}/`, "/srv/tideline/other"]);
+		const linked = diskOf([`${HOME}/`, "/srv/tideline/other"], [VIEWS]);
+		for (const on of [absent, linked]) {
+			const laid = mountsOf(fenceArgs(place, on)).map((mount) => mount.to);
+			expect(laid).not.toContain(VIEWS);
+		}
+	});
+
+	it("is laid after a writable bind inside it, which would open it again", () => {
+		const own = `${VIEWS}/a-session`;
+		const on = diskOf([`${HOME}/`, `${own}/`]);
+		const scratch = { root: VIEWS, own };
+		const mounts = mountsOf(fenceArgs({ ...place, scratch }, on));
+		const last = (path: string) =>
+			mounts.map((mount) => mount.to).lastIndexOf(path);
+		expect(mounts[last(VIEWS)]?.option).toBe("--ro-bind");
+		expect(last(VIEWS)).toBeGreaterThan(last(own));
+	});
+
+	// A pin is a writable bind: one laid in a kept folder after it, for a
+	// kept file there, would open the folder it binds.
+	it("has no writable bind laid inside it once it is bound", () => {
+		const inside = `${VIEWS}/current/asked.txt`;
+		for (const files of [[inside], []]) {
+			const keeps = { gitFolders: [], files, folders: [VIEWS] };
+			const mounts = mountsOf(fenceArgs({ ...place, keeps }, disk));
+			const bound = mounts.map((mount) => mount.to).lastIndexOf(VIEWS);
+			const opened = mounts
+				.slice(bound + 1)
+				.filter((mount) => mount.to?.startsWith(`${VIEWS}/`))
+				.filter((mount) => mount.option !== "--ro-bind");
+			expect(mounts[bound]?.option).toBe("--ro-bind");
+			expect(opened).toEqual([]);
+		}
 	});
 });
 
@@ -157,6 +222,9 @@ describe("what a machine keeps, to pi's own file tools", () => {
 		`${STORE}/commondir`,
 		`${STORE}/worktrees/a-tree/commondir`,
 		SETTINGS,
+		VIEWS,
+		`${VIEWS}/current/asked.txt`,
+		`${VIEWS}/a-new-view/deeper/file`,
 	])("refuses a write to %s", (path) => {
 		expect(fenceRefusesWrite(path, place, disk), `refused at ${path}`).toBe(
 			true,
@@ -171,7 +239,17 @@ describe("what a machine keeps, to pi's own file tools", () => {
 		);
 	});
 
+	it("refuses one in a kept folder that isn't there yet", () => {
+		const bare = diskOf([`${HOME}/`]);
+		const file = `${VIEWS}/current/asked.txt`;
+		expect(fenceRefusesWrite(file, place, bare), `refused at ${file}`).toBe(
+			true,
+		);
+	});
+
 	it.each([
+		"/srv/tideline/other",
+		"/srv/tideline/views-beside/file",
 		`${STORE}/objects/ab/cdef`,
 		`${STORE}/refs/heads/main`,
 		`${STORE}/logs/HEAD`,
@@ -192,6 +270,7 @@ describe.skipIf(bwrap === undefined)(
 		let home: string;
 		let store: string;
 		let settings: string;
+		let views: string;
 		let fenced: FencePlace;
 		const ran = (script: string) =>
 			ranFenced(bwrap, fenced, script) ? "passes" : "refused";
@@ -208,13 +287,16 @@ describe.skipIf(bwrap === undefined)(
 			writeFileSync(join(store, "config"), "[core]\n\tbare = true\n");
 			writeFileSync(join(store, "config.worktree"), "");
 			writeFileSync(settings, "[user]\n\tname = someone\n");
+			views = join(base, "tideline", "views");
+			mkdirSync(join(views, "current"), { recursive: true });
+			writeFileSync(join(views, "current", "asked.txt"), "a view\n");
 			fenced = {
 				home,
 				runtimeDir: undefined,
 				hidden: [],
 				tempCaches: [],
 				compileRoots: [],
-				keeps: { gitFolders: [store], files: [settings] },
+				keeps: { gitFolders: [store], files: [settings], folders: [views] },
 			};
 		});
 		afterAll(() => rmSync(base, { recursive: true, force: true }));
@@ -253,6 +335,33 @@ describe.skipIf(bwrap === undefined)(
 			);
 			expect(ran(`mkdir ${join(base, "trees", "a-tree")}`)).toBe("passes");
 		});
+
+		it("refuses a new file, a new folder and a link in a folder kept whole", () => {
+			expect(ran(`touch ${views}/planted`)).toBe("refused");
+			expect(ran(`mkdir ${views}/a-new-view`)).toBe("refused");
+			expect(ran(`ln -s /elsewhere ${views}/tools`)).toBe("refused");
+			expect(ran(`touch ${views}/current/planted`)).toBe("refused");
+			expect(readdirSync(views), "what the folder holds after").toEqual([
+				"current",
+			]);
+		});
+
+		it("refuses an open for append on a file in it, and its taking away", () => {
+			const asked = join(views, "current", "asked.txt");
+			expect(ran(`echo more >> ${asked}`)).toBe("refused");
+			expect(ran(`rm ${asked}`)).toBe("refused");
+			expect(ran(`mv ${views}/current ${views}/aside`)).toBe("refused");
+			expect(ran(`test "$(cat ${asked})" = 'a view'`), "read as it was").toBe(
+				"passes",
+			);
+		});
+
+		it("refuses to move it, or a folder above it, aside", () => {
+			const above = join(base, "tideline");
+			expect(ran(`mv ${views} ${views}.aside`)).toBe("refused");
+			expect(ran(`mv ${above} ${above}.aside`)).toBe("refused");
+			expect(ran(`touch ${above}/beside`), "a file beside it").toBe("passes");
+		});
 	},
 );
 
@@ -277,7 +386,7 @@ describe.skipIf(bwrap === undefined)(
 				hidden: [],
 				tempCaches: [],
 				compileRoots: [],
-				keeps: madeFirst({ gitFolders, files: [] }),
+				keeps: madeFirst({ gitFolders, files: [], folders: [] }),
 			};
 		});
 		afterAll(() => rmSync(base, { recursive: true, force: true }));
