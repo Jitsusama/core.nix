@@ -1,11 +1,69 @@
 /**
  * mesh_sense's own words: what it says of itself before and after it
  * is loaded, the line a refused want ends on, and what it says of a
- * wait that names its time. Kept apart from the tool so the words a
- * person asks in are read in one place.
+ * wait that names its time and of one whose time passed. Kept apart
+ * from the tool so the words a person asks in are read in one place.
  */
 
-import { WAIT_MOST_SECONDS } from "../../../lib/mesh/sensed.ts";
+import { passedOver, WAIT_MOST_SECONDS } from "../../../lib/mesh/sensed.ts";
+import { count } from "../../../lib/ui/count.ts";
+
+/** What a wait that read in its node's place says beside what it came to. */
+export const READ_INSTEAD =
+	" This machine's node keeps the tray and can't wait on it yet, so the tray was read every quarter minute in its place.";
+
+/** What a cell does while no tray answers on its machine. */
+export const LOOK_YOURSELF =
+	"Until one does, no word of it will come: read what it names yourself, as review_see checks with watch does for a change's checks.";
+
+/**
+ * The seconds a carried wait says its cell asked it for, or nothing
+ * where it says none readable: another version or a spoiled file may
+ * have written it.
+ */
+export function askedIn(value: unknown): number | undefined {
+	return typeof value === "number" && value >= 1 && value <= WAIT_MOST_SECONDS
+		? Math.floor(value)
+		: undefined;
+}
+
+/** How a wait was laid, as the line it says when its time passes needs it. */
+export interface Laid {
+	/** The seconds its cell asked it for, where it named a time. */
+	readonly asked?: number;
+	/** Whether this process took it up from a move or a start again. */
+	readonly taken?: true;
+}
+
+/**
+ * What a wait says when its time passed with nothing to say, `seconds`
+ * after this process began it.
+ *
+ * A wait taken up after a move, or by the pi its session started
+ * again as, runs on to the time it was to end at, and counted only
+ * the seconds left as it was taken up: one asked for 900 seconds,
+ * carried through a start 84 seconds before its end, said "No word
+ * in 84 seconds". On 18 December 2026 a cell read four such lines as
+ * waits cut short, laid a second wait for the rest each time, and so
+ * woke 20 to 28 minutes apart where it had asked for 15. So a wait
+ * taken up says the seconds it was asked for, where its carry said
+ * them, and that it ended when it was due.
+ */
+export function noWord(
+	seconds: number,
+	passed: number,
+	{ asked, taken }: Laid = {},
+): { summary: string } {
+	const since = `${count(seconds, "second")} after this session started again`;
+	const lapsed = !taken
+		? `No word in ${seconds} seconds of what this cell wants.`
+		: asked === undefined
+			? `No word of what this cell wants by the time its wait was due, ${since}: the wait ran its whole time.`
+			: `No word in ${asked} seconds of what this cell wants: the wait ran its whole time and ended when it was due, ${since}.`;
+	return {
+		summary: `${lapsed} Its senses still stand: carry on, or wait again with mesh_sense; leave seconds out and the wait stands until word comes, its time passing starting no turn.${passedOver(passed)}`,
+	};
+}
 
 /**
  * What a refusal ends on: where a unit is opened, and how the cell
