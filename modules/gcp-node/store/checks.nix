@@ -11,12 +11,38 @@
 }:
 let
   shared = import ../checks-machines.nix { inherit bareNixos self; };
-  inherit (shared) mycelium;
+  inherit (shared) least mycelium;
   inherit (shared.node) config pkgs;
   nix = config.nix.settings;
   signs = config.systemd.services.laid-store-signs;
   free = config.systemd.services.room-nix-free;
   collects = config.systemd.services.room-store-collects;
+  makes = config.systemd.services.own-store-key;
+  trusts = config.systemd.services.store-keys-trusted;
+  # A machine given gcp-node and these words of its own key.
+  keyed =
+    ownKey:
+    bareNixos [
+      self.nixosModules.gcp-node
+      {
+        jitsusama.gcp-node = {
+          inherit (shared) declared mycelium;
+          inherit ownKey;
+          kit = "/etc/mycelium/kits/made";
+          senses = ./checks.nix;
+          lend.budget = "made";
+        };
+      }
+    ];
+  # One naming a list of keys and no folder that drops one, one
+  # naming a list and no mark, and one naming a mark and no list.
+  undropped = keyed { trusted = "/run/made-list/keys"; };
+  listed =
+    (keyed {
+      trusted = "/run/made-list/keys";
+      dropped = "/run/made-list/dropped";
+    }).config;
+  marked = (keyed { mark = "/run/made-mark/signs"; }).config;
   daemons = [
     "nix-daemon.socket"
     "nix-daemon.service"
@@ -58,6 +84,130 @@ onLinux {
     ${lib.getExe pkgs.bash} ${./the-laid-store-signer-signs-once.sh} ${./laid-store-signs.sh}
     touch $out
   '';
+
+  # Root's maker of a machine's own store key makes one key, named for
+  # the machine, only where its mark lies as root's, keeps the secret
+  # as root's alone, lays the line the daemon signs by last and starts
+  # the daemon again once, says the public line to the machine's
+  # maker, and signs no longer with a key named for another machine
+  # (a-machines-own-store-key-is-made-once.sh).
+  a-machines-own-store-key-is-made-once =
+    pkgs.runCommandLocal "a-machines-own-store-key-is-made-once" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./a-machines-own-store-key-is-made-once.sh} ${./own-store-key.sh}
+        touch $out
+      '';
+
+  # Root's reader of the keys a machine trusts takes each file of the
+  # list that is the one public line of the key it is named for,
+  # leaves out for good a key the dropped folder names, starts the
+  # daemon again only when its line changed, and changes nothing at a
+  # list it can't read (a-machine-trusts-the-store-keys-its-list-names.sh).
+  a-machine-trusts-the-store-keys-its-list-names =
+    pkgs.runCommandLocal "a-machine-trusts-the-store-keys-its-list-names" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./a-machine-trusts-the-store-keys-its-list-names.sh} \
+          ${./store-keys-trusted.sh}
+        touch $out
+      '';
+
+  # The real Nix makes a key the maker and the reader take, and reads
+  # a nix.conf including the files they write as adding the machine's
+  # key to those it signs with and the list's to those it trusts
+  # (nix-reads-a-machines-own-key-and-list.sh).
+  nix-reads-a-machines-own-key-and-list =
+    pkgs.runCommandLocal "nix-reads-a-machines-own-key-and-list" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./nix-reads-a-machines-own-key-and-list.sh} \
+          ${./own-store-key.sh} ${./store-keys-trusted.sh} ${lib.getExe config.nix.package}
+        touch $out
+      '';
+
+  # A machine makes a store key of its own only where its repository
+  # names a mark, by root's unit run at each boot and when the mark
+  # is laid, the very script its test runs, given the metadata server
+  # it asks its name of and says its key to, the folder of root's and
+  # the dropped keys it numbers its own past; and trusts other
+  # machines' keys only where its repository names their list and its
+  # drops, read each five minutes. Each is told to Nix by a file
+  # nix.conf includes, never by a line of nix.conf itself, so a switch
+  # keeps both. A machine naming neither has no such unit and no such
+  # line, one naming only a mark or only a list has that one's alone,
+  # and one naming a list with no drops doesn't evaluate.
+  a-made-machine-signs-by-its-own-key-where-marked =
+    let
+      made = plain makes.serviceConfig.ExecStart.text;
+      read = plain trusts.serviceConfig.ExecStart.text;
+      bare = least.config;
+    in
+    holds "a-made-machine-signs-by-its-own-key-where-marked"
+      "A machine given gcp-node that names a mark no longer makes its own store key by root's unit at boot and when the mark is laid, or one that names a list no longer reads the keys it trusts from it each five minutes and when the mark it is believed by changes, or either is told to Nix other than by a file nix.conf includes, or a machine naming neither now holds one of them, so a run machine would sign nothing, trust no other's builds, or a machine never marked would make a key."
+      (
+        lib.hasInfix "!include /var/lib/room-store-key/signs.conf\n" config.nix.extraOptions
+        && lib.hasInfix "!include /var/lib/room-store-key/trusted.conf\n" config.nix.extraOptions
+        && (nix.secret-key-files or [ ]) == [ ]
+        && makes.wantedBy == [ "multi-user.target" ]
+        && lib.elem "network-online.target" makes.after
+        && makes.unitConfig.StartLimitIntervalSec == 0
+        &&
+          removeAttrs makes.serviceConfig [ "ExecStart" ] == {
+            Type = "oneshot";
+            Restart = "on-failure";
+            RestartSec = 30;
+            RestartPreventExitStatus = 78;
+            TimeoutStartSec = 300;
+            StandardError = "journal+console";
+          }
+        && lib.hasInfix "\nmark=/run/made-mark/signs\n" made
+        && lib.hasInfix "\nmetadata=http://169.254.169.254/computeMetadata/v1\n" made
+        && lib.hasInfix "\nattribute=room/store-key\n" made
+        && lib.hasInfix "\nfolder=/var/lib/room-store-key\n" made
+        && lib.hasInfix "\ndropped=/run/made-list/dropped\n" made
+        && lib.hasInfix "\nlisted=/run/made-list/keys\n" made
+        && lib.hasInfix "\n${builtins.readFile ./own-store-key.sh}" made
+        && lib.hasInfix "\n${builtins.readFile ./store-keys-trusted.sh}" read
+        && shared.watched "own-store-key" "/run/made-mark/signs"
+        && trusts.serviceConfig.Type == "oneshot"
+        && lib.hasInfix "\nfrom=/run/made-list/keys\n" read
+        && lib.hasInfix "\ndropped=/run/made-list/dropped\n" read
+        && lib.hasInfix "\nfolder=/var/lib/room-store-key\n" read
+        && lib.hasInfix "\nmost=500\n" read
+        && lib.hasInfix "\nonly=/run/made-mark/believes\n" read
+        && shared.watched "store-keys-trusted" "/run/made-mark/believes"
+        && config.systemd.timers.store-keys-trusted.wantedBy == [ "timers.target" ]
+        &&
+          config.systemd.timers.store-keys-trusted.timerConfig == {
+            OnBootSec = "1min";
+            OnUnitActiveSec = "5min";
+          }
+        && !(lib.hasInfix "room-store-key" bare.nix.extraOptions)
+        && !(bare.systemd.services ? own-store-key)
+        && !(bare.systemd.paths ? own-store-key)
+        && !(bare.systemd.services ? store-keys-trusted)
+        && !(bare.systemd.timers ? store-keys-trusted)
+        && !(bare.systemd.paths ? store-keys-trusted)
+        && bare.nix.extraOptions == "!include /var/lib/room-laid-key/trusted.conf\n"
+        && lib.hasInfix "!include /var/lib/room-store-key/trusted.conf\n" listed.nix.extraOptions
+        && !(lib.hasInfix "signs.conf" listed.nix.extraOptions)
+        && listed.systemd.services ? store-keys-trusted
+        && lib.hasInfix "\nonly=''\n" (
+          plain listed.systemd.services.store-keys-trusted.serviceConfig.ExecStart.text
+        )
+        && !(listed.systemd.paths ? store-keys-trusted)
+        && !(listed.systemd.services ? own-store-key)
+        && !(listed.systemd.paths ? own-store-key)
+        && lib.hasInfix "!include /var/lib/room-store-key/signs.conf\n" marked.nix.extraOptions
+        && !(lib.hasInfix "room-store-key/trusted.conf" marked.nix.extraOptions)
+        && lib.hasInfix "\ndropped=''\n" (
+          plain marked.systemd.services.own-store-key.serviceConfig.ExecStart.text
+        )
+        && marked.systemd.services ? own-store-key
+        && !(marked.systemd.services ? store-keys-trusted)
+        && !(marked.systemd.timers ? store-keys-trusted)
+        && lib.any (
+          held: !held.assertion && lib.hasInfix "trusted and dropped" held.message
+        ) undropped.config.assertions
+      );
 
   # The machine signs the store it was laid with before either Nix
   # daemon opens, and neither opens without it: a oneshot both require,
