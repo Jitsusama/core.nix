@@ -289,7 +289,8 @@ pub enum Request {
     /// The folders this node was started with, for a process that runs
     /// apart from it, as the end of a link another machine dialled does,
     /// to read and write where its node does whatever its own login's
-    /// environment says: answered with [`Response::Keeps`].
+    /// environment says, and with them what else such an end reads of
+    /// its node alone: answered with [`Response::Keeps`].
     Keeps {},
     /// The networks this node guards, for a process that judges apart
     /// from it ([`crate::guarded`]): answered with
