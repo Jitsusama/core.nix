@@ -6,6 +6,7 @@ use crate::facts::Machine;
 use crate::hold;
 use crate::lend::{Hands, Lend, Lent};
 use crate::link::asks::chemosense::Sought;
+use crate::link::asks::joins_back::JoinBack;
 use crate::link::asks::senses::Senses;
 use crate::link::hyphae::reader::Reader;
 use crate::link::membership::Hello;
@@ -455,6 +456,9 @@ pub enum Frame {
         /// The sessions asked of, each by its id.
         sessions: Vec<String>,
     },
+    /// Ask the other end, where it dialled this link, to join back a
+    /// window that waits here ([`JoinBack`]); [`Frame::Started`] answers.
+    JoinBack(JoinBack),
     /// Ask the other end of its machine's own sessions, as its node
     /// says them ([`crate::wire::SessionOn`]). Sent only to an end
     /// that said it `sessions`, and answered by [`Frame::Started`]

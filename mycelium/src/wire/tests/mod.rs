@@ -13,6 +13,7 @@ mod entries_as;
 mod event;
 mod fared;
 mod folders;
+mod join_back;
 mod made_said;
 mod marked;
 mod offers;

@@ -66,6 +66,9 @@ What `../wire.rs` keeps apart from itself for its length:
   asks for them: each with the worker that began it, when it was
   taken up, when its ledger last moved and the sessions that name
   it.
+- `join_back.rs`: a window's ask to be joined back, as a node is
+  asked it at its own socket by a window and by the end of a link
+  it dialled, with the words a window reads a refusal by.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `keeps.rs`: the folders a node was started with, as it answers
   an ask for them.

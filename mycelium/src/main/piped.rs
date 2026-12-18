@@ -49,7 +49,7 @@ pub(super) fn attach_back(realm: &str, token: &str) -> io::Result<ExitCode> {
     let runtime = runtime()?;
     let (input, output) = (tokio::io::stdin(), tokio::io::stdout());
     let dir = place::held(realm);
-    let carried = runtime.block_on(hold::back::back(&dir, token, input, output));
+    let carried = runtime.block_on(hold::back::back(&dir, token, "", input, output));
     // Input is read on a thread of its own, waiting on bytes nobody sends now.
     runtime.shutdown_background();
     carried.map(|()| ExitCode::SUCCESS)

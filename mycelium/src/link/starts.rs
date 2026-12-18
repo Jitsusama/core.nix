@@ -247,6 +247,8 @@ pub(super) enum Asked {
     Stands { sessions: Vec<String> },
     /// Say what each of `sessions` uses there, by its id.
     Uses { sessions: Vec<String> },
+    /// Join back a window that waits here to a session it names.
+    JoinBack(crate::wire::JoinBack),
     /// Say its own sessions, as its node says them to another's.
     Sessions,
     /// Let go there the trees a carry left of `session`, which runs
@@ -652,8 +654,7 @@ impl Asks {
     /// does, and any ask waits for it only while a way may yet
     /// bring it ([`AtRest::may_bring`]): not once each way kept to
     /// the machine stands aside, which nothing this ask does
-    /// dials. No
-    /// other ask dials such a machine, a take passed on
+    /// dials. No other ask dials such a machine, a take passed on
     /// ([`Self::pass`]) no more than a lend, so nothing the node asks
     /// by itself dials one stopped on purpose.
     async fn dialled_first(&self, machine: &str, takes: bool) {
@@ -969,8 +970,7 @@ impl Asks {
     ///
     /// # Errors
     ///
-    /// When `machine` answered nothing, and whether it was asked
-    /// first.
+    /// When `machine` answered nothing, and whether it was asked first.
     pub async fn weigh(&self, machine: &str, start: Start) -> Result<Reply, Unsent> {
         let asked = Asked::Weigh {
             start: Box::new(start),

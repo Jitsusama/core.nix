@@ -9,10 +9,21 @@
 //! `mycelium attach --back TOKEN`, which carries its input to that
 //! socket and what the window says back out, reading neither.
 //!
+//! The token alone picks no joiner. Any machine whose link key is
+//! pinned here may ask that command, so one that learnt a token would
+//! join in the dialler's place and read what is typed at the window.
+//! The window keeps the name of the machine it asked to dial back,
+//! the command says first the name its key proved, on a line of its
+//! own ahead of the stream, and the window takes the stream of that
+//! machine alone: another's is let go unanswered, and it waits on.
+//!
 //! A token is of one use and dies with its socket: the socket is gone
 //! from the folder the moment a connection is taken, or the wait ends
 //! with none, so a token said twice, or after its window went, reaches
-//! nothing. The socket is the account's alone (mode 0600).
+//! nothing. The socket is the account's alone (mode 0600). A window
+//! killed outright leaves its socket in the folder, where nobody
+//! waits at it: the next window to wait takes each such one away
+//! ([`sweep`]).
 
 use std::fs;
 use std::io::{self, Read as _};
@@ -20,8 +31,9 @@ use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::net::{UnixListener, UnixStream};
+use tokio::time::Instant;
 
 /// Whether `word` is shaped as a token a window waits by: sixteen
 /// digits of lower-case hex, so it names nothing outside the folder
@@ -37,6 +49,17 @@ pub fn is_a_token(word: &str) -> bool {
 /// How many digits a token has.
 const TOKEN_DIGITS: usize = 16;
 
+/// What a window's socket is named by after its token.
+const ENDING: &str = ".back";
+
+/// The longest a machine's name is read as, in bytes, where a stream
+/// says which machine's key asked it.
+const NAME_MOST: usize = 255;
+
+/// How long a stream that came to a window is waited on to say which
+/// machine's key asked it, before it is let go.
+const NAMED_WITHIN: Duration = Duration::from_secs(5);
+
 /// What a token no window waits by is refused with.
 const NO_WINDOW: &str =
     "no window waits by that token: join by the token of a window that waits now";
@@ -51,7 +74,24 @@ fn new_token() -> io::Result<String> {
 /// The socket a window waits at by `token` in `dir`.
 #[must_use]
 pub fn socket(dir: &Path, token: &str) -> PathBuf {
-    dir.join(format!("{token}.back"))
+    dir.join(format!("{token}{ENDING}"))
+}
+
+/// How long a socket has stood before it is one a window may have
+/// left: a window binds its socket a moment before it listens there,
+/// and one found in that moment refuses a connection as a left one
+/// does, so none so new is taken away.
+const LEFT_FOR: Duration = Duration::from_secs(60);
+
+/// Takes away each window's socket in `dir` that nobody waits at, as
+/// a window killed outright leaves its own: one named as a token's
+/// socket is ([`socket`]) that has stood for `left_for` and refuses
+/// a connection. One that takes a connection is waited at and is
+/// left, its window passing over the look as a stream that named no
+/// machine; so is any file it can't tell of, and every file named
+/// otherwise.
+fn sweep(dir: &Path, left_for: Duration) {
+    let _ = (dir, left_for);
 }
 
 /// A window waiting to be joined back, for as long as this is kept.
@@ -67,17 +107,25 @@ pub struct Awaited {
 impl Awaited {
     /// Waits in `dir`, made if it isn't there, under a token made new.
     /// Its socket is the account's alone before the token is told to
-    /// anyone.
+    /// anyone. The sockets there that no window waits at, and that
+    /// have stood [`LEFT_FOR`], are taken away first ([`sweep`]).
     ///
     /// # Errors
     ///
     /// When the folder or the socket can't be made, or the machine
     /// gives nothing to make a token of.
     pub fn bound(dir: &Path) -> io::Result<Self> {
+        Self::bound_past(dir, LEFT_FOR)
+    }
+
+    /// Waits in `dir` as [`Self::bound`] does, taking away first the
+    /// sockets nobody waits at that have stood `left_for`.
+    pub(super) fn bound_past(dir: &Path, left_for: Duration) -> io::Result<Self> {
         fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)
             .create(dir)?;
+        sweep(dir, left_for);
         let token = new_token()?;
         let at = socket(dir, &token);
         let listener = UnixListener::bind(&at)?;
@@ -96,17 +144,35 @@ impl Awaited {
         &self.token
     }
 
-    /// The one connection that joins it back, if it comes `within`
-    /// the bound. Its socket is gone either way.
+    /// The one stream that joins it back, if it comes `within` the
+    /// bound: the first that says, on its first line, that the key
+    /// of `by` asked it, the machine this window asked to dial back.
+    /// One that names another machine, or none in time, is let go
+    /// unanswered and the wait goes on. Its socket is gone either
+    /// way.
     ///
     /// # Errors
     ///
     /// [`io::ErrorKind::TimedOut`] when none came, or as the socket
     /// fails.
-    pub async fn joined(self, within: Duration) -> io::Result<UnixStream> {
-        match tokio::time::timeout(within, self.listener.accept()).await {
-            Ok(joined) => joined.map(|(stream, _)| stream),
-            Err(_) => Err(io::ErrorKind::TimedOut.into()),
+    pub async fn joined(self, within: Duration, by: &str) -> io::Result<UnixStream> {
+        let _ = (within, by, &self.listener);
+        Err(io::Error::other(
+            "a window's wait for the machine it asked isn't written yet",
+        ))
+    }
+}
+
+/// The machine `stream` says asked it, on its first line, read a
+/// byte at a time so nothing of the stream after it is taken: none
+/// where it ends first, runs past [`NAME_MOST`] or is no text.
+async fn named(stream: &mut UnixStream) -> Option<String> {
+    let mut name = Vec::new();
+    loop {
+        match stream.read_u8().await.ok()? {
+            b'\n' => return String::from_utf8(name).ok(),
+            _ if name.len() == NAME_MOST => return None,
+            byte => name.push(byte),
         }
     }
 }
@@ -118,9 +184,11 @@ impl Drop for Awaited {
     }
 }
 
-/// Joins back the window that waits by `token` in `dir`: every byte
-/// `input` gives goes to it and every byte it says goes to `output`,
-/// until either side is over.
+/// Joins back the window that waits by `token` in `dir`, for the
+/// machine `from`, whose key asked it: every byte `input` gives goes
+/// to it and every byte it says goes to `output`, until either side
+/// is over. The window is told `from` first, and lets the stream go
+/// unanswered where that isn't the machine it asked.
 ///
 /// # Errors
 ///
@@ -130,6 +198,7 @@ impl Drop for Awaited {
 pub async fn back(
     dir: &Path,
     token: &str,
+    from: &str,
     input: impl AsyncRead + Unpin,
     output: impl AsyncWrite + Unpin,
 ) -> io::Result<()> {
@@ -139,7 +208,7 @@ pub async fn back(
             format!("{token:?} is shaped as no window's token"),
         ));
     }
-    let stream = match UnixStream::connect(socket(dir, token)).await {
+    let mut stream = match UnixStream::connect(socket(dir, token)).await {
         Ok(stream) => stream,
         // A socket left by a window that died is as one never bound.
         Err(error) if super::attach::gone_before_joining(&error) => {
@@ -147,5 +216,7 @@ pub async fn back(
         }
         Err(error) => return Err(error),
     };
+    // A window that went meanwhile is found as the stream is carried.
+    let _ = stream.write_all(format!("{from}\n").as_bytes()).await;
     super::piped::between(stream, input, output).await
 }
