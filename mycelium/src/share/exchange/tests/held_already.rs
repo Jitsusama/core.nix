@@ -167,3 +167,168 @@ fn a_text_the_maker_names_again_is_said_held_where_its_ask_waited_or_went_unansw
          leaves to their bodies those whose asks are on their way"
     );
 }
+
+// The other order: the text is on tern before osprey names it, so
+// tern asks nothing, and its next look says what it held back until
+// osprey's word.
+#[test]
+fn a_text_the_worker_beside_brought_before_the_maker_named_it_is_said_at_the_next_look() {
+    let (osprey, skiff, tern) = made_two(true);
+    let (mut near, mut far) = link_home(&osprey, &tern);
+    talk(&mut near, &mut far);
+    skiff.write(NOTES, "written on skiff\n");
+    told_by(&osprey, &skiff);
+    talk_beside(&mut beside(&skiff, &tern));
+    assert_eq!(
+        (tern.read(NOTES).as_deref(), notes_held(&tern)),
+        (Some("written on skiff\n"), notes_held(&osprey)),
+        "the control: skiff brought the text first, at the version osprey made"
+    );
+
+    let asked = asked_at_a_look(&mut near, &mut far);
+    assert_eq!(
+        files_named(&asked),
+        BTreeSet::new(),
+        "tern asks nothing of a text it holds as osprey names it, and says none then"
+    );
+    talk(&mut near, &mut far);
+    assert_eq!(
+        lacked_by_tern(&osprey),
+        Vec::<String>::new(),
+        "tern's next look says the text it held back until osprey named it"
+    );
+}
+
+// A body answers the ask it came for with nothing where this end
+// holds another text by then, one it wrote since on the text sent.
+#[test]
+fn a_body_the_maker_sends_of_a_text_this_end_wrote_over_since_is_answered_with_nothing() {
+    let (osprey, skiff, tern) = made_two(true);
+    let (mut near, mut far) = link_home(&osprey, &tern);
+    talk(&mut near, &mut far);
+    skiff.write(NOTES, "written on skiff\n");
+    told_by(&osprey, &skiff);
+    let asked = asked_at_a_look(&mut near, &mut far);
+    let key = format!("record/{NOTES}");
+    assert!(
+        asks_for(&asked, &key),
+        "the control: tern asks osprey for the text osprey took from skiff"
+    );
+    talk_beside(&mut beside(&skiff, &tern));
+    assert!(
+        tern.read(NOTES).is_some(),
+        "the control: skiff brought the text first"
+    );
+    tern.write(NOTES, "written over on tern\n");
+
+    let sent = heard_each(asked, &mut near);
+    let said = heard_each(sent, &mut far);
+    assert_eq!(
+        (said_held(&said), tern.read(NOTES).as_deref()),
+        (0, Some("written over on tern\n")),
+        "tern keeps the text it wrote since, and says none held as the body comes"
+    );
+}
+
+// The word is for the machine that made this one alone: a worker
+// beside keeps nothing by it that a wait reads.
+#[test]
+fn a_body_the_worker_beside_sends_of_a_text_the_maker_brought_first_is_answered_with_nothing() {
+    let (osprey, skiff, tern) = made_two(true);
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    skiff.write(NOTES, "written on skiff\n");
+    told_by(&osprey, &skiff);
+    let asked = asked_at_a_look(&mut ends.0, &mut ends.1);
+    let key = format!("record/{NOTES}");
+    assert!(
+        asks_for(&asked, &key),
+        "the control: tern asks skiff for the text skiff wrote"
+    );
+    told_by(&osprey, &tern);
+    assert_eq!(
+        (tern.read(NOTES).as_deref(), notes_held(&tern)),
+        (Some("written on skiff\n"), notes_held(&osprey)),
+        "the control: osprey brought the text first"
+    );
+
+    let sent = heard_each(asked, &mut ends.0);
+    let whole = |say: &Say| matches!(say, Say::File { file, body: Some(_), .. } if *file == key);
+    assert!(
+        sent.iter().any(whole),
+        "the control: skiff sends the text tern asked it for"
+    );
+    let said = heard_each(sent, &mut ends.1);
+    assert_eq!(
+        files_named(&said),
+        BTreeSet::new(),
+        "tern says nothing to skiff of a text it holds already"
+    );
+}
+
+// Nor is a text a worker beside names again kept for a look: what
+// this end says to that worker goes by what that worker read.
+#[test]
+fn a_text_the_worker_beside_names_again_once_its_ask_went_unanswered_is_kept_for_no_look() {
+    let (osprey, skiff, tern) = made_two(true);
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    skiff.write(NOTES, "written on skiff\n");
+    told_by(&osprey, &skiff);
+    let asked = asked_at_a_look(&mut ends.0, &mut ends.1);
+    let key = format!("record/{NOTES}");
+    assert!(
+        asks_for(&asked, &key),
+        "the control: tern asks skiff for the text skiff wrote"
+    );
+    ends.1.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+    let file = (QUEST.to_owned(), key.clone());
+    assert!(
+        ends.1.unanswered.contains(&file),
+        "the control: tern's ask of skiff went unanswered"
+    );
+    told_by(&osprey, &tern);
+    assert_eq!(
+        (tern.read(NOTES).as_deref(), notes_held(&tern)),
+        (Some("written on skiff\n"), notes_held(&osprey)),
+        "the control: osprey brought the text first"
+    );
+
+    heard_each(vec![named_by(&skiff, &[key])], &mut ends.1);
+    ends.1.watch.hear_anything();
+    let looked = ends.1.look().expect("tern looks");
+    assert!(
+        !files_named(&looked).contains(&file),
+        "tern's look says nothing to skiff of the text skiff named again"
+    );
+}
+
+// A link that begins says all each end holds. Neither end waits on
+// an ask then and no body is sent of a file held alike, so nothing
+// is said a second time.
+#[test]
+fn a_link_that_begins_with_every_file_held_alike_names_each_once_from_each_end() {
+    let (osprey, _skiff, tern) = made_two(true);
+    for name in texts() {
+        osprey.write(&name, "written on osprey\n");
+    }
+    told_by(&osprey, &tern);
+    assert_eq!(
+        lacked_by_tern(&osprey),
+        Vec::<String>::new(),
+        "the control: tern holds every text and the README"
+    );
+
+    let (mut near, mut far) = link_home(&osprey, &tern);
+    let (by_osprey, by_tern) = talk_heard(&mut near, &mut far);
+    assert_eq!(
+        (said_held(&by_osprey), said_held(&by_tern)),
+        (TEXTS + 1, TEXTS + 1),
+        "each end names each file once, and answers nothing the other names"
+    );
+    let named = |say: &Say| matches!(say, Say::Shares { .. } | Say::Holds { .. });
+    assert!(
+        by_osprey.iter().chain(&by_tern).all(named),
+        "and nothing is asked or sent"
+    );
+}
