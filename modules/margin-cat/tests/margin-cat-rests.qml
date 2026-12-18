@@ -157,7 +157,7 @@ QtObject {
         expect("or he lies down, chin on his paws: he slides down from his sit, never standing "
             + "for it, and never over two pixels a drawing",
             [placed(down), frames(down), down.done.puppy.set, Rests.large(down)],
-            [[["puppySlidingA", 77], ["puppySlidingB", 79], ["puppyLying", 80]], [8, 8, 30],
+            [[["puppySlidingA", 75], ["puppySlidingB", 77], ["puppyLying", 78]], [8, 8, 30],
                 "lying", true]);
         // Lain he had no life: his eyes close to a doze and open before he
         // rises. Lids that droop in a blink's time are a blink, so each
@@ -170,7 +170,7 @@ QtObject {
             [placed(droops), frames(droops), held(droops.done), placed(dozed), frames(dozed),
                 [droops, dozed].map(showing => Rests.large(showing)), held(dozed.done),
                 [after(dozed.done, 24999, 0.9), after(dozed.done, 60000, 0.83)]],
-            [[["puppyLyingLidded", 80]], [1], [800, 1000], [["puppyLyingShut", 80]], [1],
+            [[["puppyLyingLidded", 78]], [1], [800, 1000], [["puppyLyingShut", 78]], [1],
                 [false, false], [2500, 4250], [null, null]]);
         const stirs = after(dozed.done, 25000, 0.9);
         const up = idle(stirs.done, 0);
@@ -179,8 +179,8 @@ QtObject {
             + "his slide and sat again",
             [placed(stirs), frames(stirs), held(stirs.done), Rests.large(stirs), placed(up),
                 frames(up), up.done.puppy, Rests.large(up)],
-            [[["puppyLyingLidded", 80]], [1], [400, 500], false, [["puppyLying", 80],
-                ["puppySlidingB", 79], ["puppySlidingA", 77], ["puppyOffering", 76]], [8, 8, 8, 8],
+            [[["puppyLyingLidded", 78]], [1], [400, 500], false, [["puppyLying", 78],
+                ["puppySlidingB", 77], ["puppySlidingA", 75], ["puppyOffering", 74]], [8, 8, 8, 8],
                 sat3.puppy, true]);
         const called = Ledge.plan(dozed.done, 4, false);
         expect("a letter has him up at once: his eyes open first, then onto his feet back "
@@ -188,9 +188,9 @@ QtObject {
             [Ledge.beats(called)[0], placed(called).slice(0, 7), frames(called).slice(0, 7),
                 Ledge.beats(Ledge.plan(down.done, 4, false))[0],
                 placed(Ledge.plan(down.done, 4, false))[0]],
-            ["fetches", [["puppyLyingLidded", 80], ["puppyLying", 80], ["puppySlidingB", 79],
-                ["puppySlidingA", 77], [Mail.DRAWN.settles, 77], [Mail.DRAWN.squats, 78],
-                [Mail.DRAWN.stands, 78]], [8, 8, 8, 8, 8, 7, 8], "fetches", ["puppySlidingB", 79]]);
+            ["fetches", [["puppyLyingLidded", 78], ["puppyLying", 78], ["puppySlidingB", 77],
+                ["puppySlidingA", 75], [Mail.DRAWN.settles, 75], [Mail.DRAWN.squats, 76],
+                [Mail.DRAWN.stands, 76]], [8, 8, 8, 8, 8, 7, 8], "fetches", ["puppySlidingB", 77]]);
     }
 
     // His head goes after her as she plays in sight of him.

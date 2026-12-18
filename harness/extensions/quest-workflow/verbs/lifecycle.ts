@@ -117,7 +117,6 @@ import {
 	renderRowBrief,
 } from "../render-rows.ts";
 import type { QuestState } from "../state.ts";
-import { tiesSaid } from "../ties/tie.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	currentSessionId,
@@ -597,8 +596,7 @@ function renderShow(
 	const lines: string[] = [];
 	lines.push(`${fm.id}: ${projection.title ?? "(untitled)"}`);
 	lines.push(`  ${saidStanding(fm)}  updated: ${fm.updated}`);
-	const ties = tiesSaid(fm);
-	if (ties) lines.push(`  ties: ${ties}`);
+	if (projection.ties) lines.push(`  ties: ${projection.ties}`);
 	if (projection.summary) lines.push(`  summary: ${projection.summary}`);
 	if (projection.purpose) lines.push(`  purpose: ${projection.purpose}`);
 	if (projection.cast.length > 0) {

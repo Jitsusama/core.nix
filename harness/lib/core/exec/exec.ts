@@ -12,6 +12,7 @@
  */
 
 import { hostFailingMeans } from "./host-failing.ts";
+import { machineRefusedMeans } from "./machine-refused.ts";
 
 /** What running a command returns. */
 export interface ExecResult {
@@ -67,11 +68,15 @@ const DETAIL_LIMIT = 2000;
  * As much of both streams as says something, in the order they matter.
  * Where gh's own words on stderr say its host failed, what that means
  * and what to do next follow them on the same line, since some callers
- * keep a failure's first line alone.
+ * keep a failure's first line alone. So does what it means where they
+ * say the host refuses this machine by its address.
  */
 function failureDetail(result: ExecResult, command: string): string {
 	const heard = result.stderr.trim();
-	const means = command === "gh" ? hostFailingMeans(heard) : undefined;
+	const means =
+		command === "gh"
+			? (hostFailingMeans(heard) ?? machineRefusedMeans(heard))
+			: undefined;
 	const said = [
 		means === undefined ? heard : `${heard.replace(/\.$/, "")}. ${means}`,
 		result.stdout.trim(),

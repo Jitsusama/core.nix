@@ -80,7 +80,7 @@ const DRAWN = {
 // mailbag is smaller than the letters"; the bigger one is worn on its
 // back, where it hides none of the puppy). On its feet at its seat and
 // half down onto it (STANDS, SETTLES), so its head keeps its place.
-const WORN = 10;
+const WORN = 12;
 const OVER = Letters.BAG + Letters.BAG_INK.left - WORN;
 const STANDS = Letters.SEAT + 2;
 const SETTLES = Letters.SEAT + 1;

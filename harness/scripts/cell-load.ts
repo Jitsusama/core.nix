@@ -459,45 +459,78 @@ export async function marksOf(
 	return marks;
 }
 
-/** The messages of a UTC day the mesh's folder holds, each once. */
-export function messagesOf(
-	folder: string,
-	day: string,
-): { from: string; to: string[] }[] {
-	const found = new Map<string, { from: string; to: string[] }>();
-	const read = (dir: string) => {
+/** A message as the mesh keeps one, with what it says. */
+export interface Said {
+	/** When it was sent, as an ISO time. */
+	readonly at: string;
+	readonly from: string;
+	readonly to: readonly string[];
+	/** Its intent, empty where the file says none. */
+	readonly intent: string;
+	/** Its words, empty where the file holds none. */
+	readonly text: string;
+}
+
+/** The message a file of the mesh's holds where it is one of `day`. */
+function saidIn(path: string, day: string): Said | undefined {
+	try {
+		const one: unknown = JSON.parse(readFileSync(path, "utf8"));
+		if (
+			isRecord(one) &&
+			typeof one.from === "string" &&
+			typeof one.at === "string" &&
+			one.at.startsWith(day) &&
+			Array.isArray(one.to)
+		) {
+			return {
+				at: one.at,
+				from: one.from,
+				to: one.to.filter((to): to is string => typeof to === "string"),
+				intent: typeof one.intent === "string" ? one.intent : "",
+				text: typeof one.text === "string" ? one.text : "",
+			};
+		}
+	} catch {
+		// Half written or no message: it says nothing of talk.
+	}
+	return undefined;
+}
+
+/**
+ * The messages of a UTC day the mesh's folder holds, each once and one
+ * at a time, with their words: a busy day holds tens of thousands, so
+ * a count that reads the words takes each as it comes and keeps none.
+ */
+export function* saidOn(folder: string, day: string): Generator<Said> {
+	const seen = new Set<string>();
+	// A message stays at the top its first hours, then moves to its day's folder.
+	for (const dir of [join(folder, day), folder]) {
 		let names: string[];
 		try {
 			names = readdirSync(dir);
 		} catch {
 			// No folder for the day: nothing of it is filed there.
-			return;
+			continue;
 		}
 		for (const name of names) {
-			if (!name.endsWith(".json")) continue;
-			try {
-				const one: unknown = JSON.parse(readFileSync(join(dir, name), "utf8"));
-				if (
-					isRecord(one) &&
-					typeof one.from === "string" &&
-					typeof one.at === "string" &&
-					one.at.startsWith(day) &&
-					Array.isArray(one.to)
-				) {
-					found.set(name, {
-						from: one.from,
-						to: one.to.filter((to): to is string => typeof to === "string"),
-					});
-				}
-			} catch {
-				// Half written or no message: it says nothing of talk.
-			}
+			if (!name.endsWith(".json") || seen.has(name)) continue;
+			const one = saidIn(join(dir, name), day);
+			if (one === undefined) continue;
+			seen.add(name);
+			yield one;
 		}
-	};
-	// A message stays at the top its first hours, then moves to its day's folder.
-	read(join(folder, day));
-	read(folder);
-	return [...found.values()];
+	}
+}
+
+/** The messages of a UTC day the mesh's folder holds, each once. */
+export function messagesOf(
+	folder: string,
+	day: string,
+): { from: string; to: string[] }[] {
+	return Array.from(saidOn(folder, day), ({ from, to }) => ({
+		from,
+		to: [...to],
+	}));
 }
 
 /** How many of a day's worst a measure's section lists. */

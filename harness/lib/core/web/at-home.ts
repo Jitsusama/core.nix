@@ -82,8 +82,15 @@ export interface Ran {
 export interface HomeRoad {
 	/** The machine that made this one, or nothing where none did. */
 	home(signal?: AbortSignal): Promise<string | undefined>;
-	/** Run `mycelium` with `words`, and say how it ended. */
-	acts(words: readonly string[], signal?: AbortSignal): Promise<Ran>;
+	/**
+	 * Run `mycelium` with `words`, and say how it ended. `input` is
+	 * written to its standard input, for an act whose row takes one.
+	 */
+	acts(
+		words: readonly string[],
+		signal?: AbortSignal,
+		input?: string,
+	): Promise<Ran>;
 	/** Wait `ms`; a test's road waits no time. */
 	pause?(ms: number, signal?: AbortSignal): Promise<void>;
 }

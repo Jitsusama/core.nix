@@ -156,6 +156,12 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let mut record = serde_json::to_value(&today)?;
     record["worse"] = serde_json::to_value(&judged.worse)?;
     record["better"] = serde_json::to_value(&judged.better)?;
+    if !judged.thin.is_empty() {
+        record["thin"] = serde_json::to_value(&judged.thin)?;
+    }
+    if !judged.unheld.is_empty() {
+        record["unheld"] = serde_json::to_value(&judged.unheld)?;
+    }
     write_whole(
         &days.join(format!("{}.json", today.date)),
         &serde_json::to_string_pretty(&record)?,
@@ -475,8 +481,9 @@ fn kept(days: &Path, now: i64) -> Vec<Day> {
 
 /// The day from `from` to `to`, read from each source; a source that
 /// can't be read leaves its figures out rather than failing the day.
-/// The launcher's figures, from the lines the shell's unit writes.
-fn launcher(since: &str, until: &str) -> BTreeMap<String, f64> {
+/// The launcher's figures, and how many each stands on, from the lines
+/// the shell's unit writes.
+fn launcher(since: &str, until: &str) -> speed::Read {
     let shell = command(
         "journalctl",
         &[
@@ -686,7 +693,9 @@ fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> D
         }
     }
 
-    day.figures.extend(launcher(&since, &until));
+    let launcher = launcher(&since, &until);
+    day.figures.extend(launcher.figures);
+    day.counted = launcher.counted;
 
     let updates = command(
         "journalctl",

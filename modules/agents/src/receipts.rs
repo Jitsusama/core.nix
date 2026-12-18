@@ -31,6 +31,13 @@
 //! `OURS_FROM`, past any count the launcher reaches, so the two never
 //! mint one id, and it is served to no shell (`by_address`), which
 //! sent none of them.
+//!
+//! The to-do daemon names the talk of a done it hands a session by
+//! the same shape, counted from `SHELLS_UNDER` (modules/to-do's
+//! src/sends.rs), and follows that talk itself from the node. A shell
+//! sent none of those either, so none is served to one: three dones
+//! handed a session would else take the place of how an answer of
+//! his to an ask of it went.
 
 use std::collections::HashMap;
 
@@ -48,6 +55,13 @@ pub const KEPT: usize = 3;
 /// named, counted up from one in a QML int (Agents.qml's
 /// `answersNamed`), which ends thirty-two doublings short of this.
 const OURS_FROM: u64 = 1 << 63;
+
+/// The second number no shell's id reaches, a million: a shell
+/// counts the answers it has named up from one and starts again
+/// with each start of it, and a daemon that names a talk by this
+/// shape counts from here up, the to-do daemon from this very
+/// number and this one from `OURS_FROM`.
+const SHELLS_UNDER: u64 = 1_000_000;
 
 /// An answer named a talk whose id isn't an answer's as the launcher
 /// mints one (`is_answers`).
@@ -99,9 +113,10 @@ pub fn minted(at_ms: i64) -> String {
     format!("{BEGINS}{}-{OURS_FROM}", u64::try_from(at_ms).unwrap_or(0))
 }
 
-/// Whether `id`, an answer's, is one this daemon minted.
-fn is_ours(id: &str) -> bool {
-    sent(id).1 >= OURS_FROM
+/// Whether `id`, an answer's, is one a shell minted: neither this
+/// daemon's nor the to-do daemon's.
+fn is_a_shells(id: &str) -> bool {
+    sent(id).1 < SHELLS_UNDER
 }
 
 /// How one answer went, as its session said it on its talk's lines.
@@ -157,9 +172,10 @@ fn receipt_of(record: &Value) -> Option<Value> {
 }
 
 /// Each session's receipts among the node's talk `records`, by its
-/// address in capitals, the newest `KEPT`, newest first. One of the
-/// daemon's own minting is none of them: no shell sent it, and it
-/// would take the place of one a shell did.
+/// address in capitals, the newest `KEPT`, newest first. One of a
+/// daemon's minting, this one's or the to-do daemon's, is none of
+/// them: no shell sent it, and it would take the place of one a
+/// shell did.
 pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<String, Vec<Value>> {
     let mut by: HashMap<String, Vec<Value>> = HashMap::new();
     for record in records {
@@ -167,7 +183,7 @@ pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<Strin
         else {
             continue;
         };
-        if receipt["id"].as_str().is_some_and(is_ours) {
+        if !receipt["id"].as_str().is_some_and(is_a_shells) {
             continue;
         }
         by.entry(address.to_uppercase()).or_default().push(receipt);
@@ -393,6 +409,45 @@ mod tests {
                 went("answer-4-1", None),
             ],
             "read whole, each answer's going is there, the daemon's own too, and no talk's"
+        );
+    }
+
+    /// The to-do daemon names the talk of a done it hands a session
+    /// by an answer's id too, counted from a million, and follows that
+    /// talk itself. No shell sent one, so none is served to one: three
+    /// dones handed a session after it turned an answer of his back
+    /// leave that turning back served, where the launcher reads it.
+    #[test]
+    fn a_done_handed_a_session_takes_the_place_of_no_answers_receipt() {
+        let failed = json!([{"stage": "failed", "why": "raised again since"}]);
+        let taken = json!([{"stage": "delivered"}]);
+        let records = [
+            record("SKIFF", "answer-5-1", &failed),
+            record("SKIFF", "answer-6-1000000", &taken),
+            record("SKIFF", "answer-7-1000001", &taken),
+            record("skiff", "answer-8-1000002", &failed),
+            record("SKIFF", "answer-4-999999", &taken),
+        ];
+        assert_eq!(
+            json!(by_address(records.iter())["SKIFF"]),
+            json!([
+                {"id": "answer-5-1", "stage": "failed", "why": "raised again since"},
+                {"id": "answer-4-999999", "stage": "taken", "why": ""},
+            ]),
+            "three dones handed after an answer was turned back: the answers a shell \
+             sent, that turning back among them, and no done's"
+        );
+        let ids: Vec<String> = each(records.iter()).into_iter().map(|one| one.id).collect();
+        assert_eq!(
+            ids,
+            [
+                "answer-5-1",
+                "answer-6-1000000",
+                "answer-7-1000001",
+                "answer-8-1000002",
+                "answer-4-999999"
+            ],
+            "read whole, each going is there, a done's too"
         );
     }
 

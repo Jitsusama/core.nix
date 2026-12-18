@@ -99,14 +99,14 @@
  * The mirror is filled from outside the harness and only read here, so
  * a round run on the Mac while the desktop's memory holds councils back
  * still lets the change through, and no ledger takes in another
- * machine's rounds. A refusal names the mirrors it asked, and says so
- * when they couldn't be listed.
+ * machine's rounds. A refusal names the mirrors it asked and how old
+ * each one's newest file is, and says so when they couldn't be listed
+ * (mirrored-ledgers.ts).
  */
 
-import { constants as fsConstants, mkdtempSync } from "node:fs";
-import { access, readdir } from "node:fs/promises";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import type { Exec } from "../../lib/core/exec/index.ts";
 import {
 	type AskRun,
@@ -114,7 +114,12 @@ import {
 	createRunStore,
 } from "../../lib/core/review/index.ts";
 import { removeTree } from "../../lib/internal/files/remove-tree.ts";
-import { mirroredRunsDir, runDir } from "./engine.ts";
+import { runDir } from "./engine.ts";
+import {
+	type Mirrors,
+	mirroredLedgers,
+	mirrorsSaid,
+} from "./mirrored-ledgers.ts";
 import { timedRead } from "./slow-calls.ts";
 
 /** How many of a change's commits are asked about, newest first. */
@@ -194,17 +199,12 @@ interface Ledgers {
 	readonly witnessed: Witnesses;
 	/** The councils held on `change`, finished or still asking, in every ledger asked. */
 	readonly readOn: (change: ChangeRef) => Promise<AskRun[]>;
-	/** Which mirrors were asked, or why they couldn't be, as a sentence. */
-	readonly said: () => Promise<string>;
-}
-
-/**
- * The mirrors under runs-from that could be read, and, as sentences,
- * why the rest, or the folder itself, couldn't be.
- */
-interface Mirrors {
-	readonly ledgers: readonly string[];
-	readonly trouble: readonly string[];
+	/**
+	 * Which mirrors were asked and how old each is, or why they couldn't
+	 * be, as sentences; where the refusal names a council as `missing`,
+	 * that a round run on another machine counts once mirrored, too.
+	 */
+	readonly said: (missing?: "missing") => Promise<string>;
 }
 
 /**
@@ -233,8 +233,8 @@ function realmLedgers(): Ledgers {
 			timedRead(`the ledgers asked of ${repo}`, async () => {
 				const here = await createRunStore(runDir()).witnessed(repo, commits);
 				if (here !== undefined) return true;
-				for (const ledger of (await mirrors()).ledgers) {
-					const read = await createRunStore(ledger).witnessed(repo, commits);
+				for (const { path } of (await mirrors()).ledgers) {
+					const read = await createRunStore(path).witnessed(repo, commits);
 					if (read !== undefined) return true;
 				}
 				return false;
@@ -244,7 +244,7 @@ function realmLedgers(): Ledgers {
 			// A ledger torn or unreadable lends nothing, as witnessed passes
 			// over it: the refusal it leaves says what else to do.
 			const read = await Promise.allSettled(
-				[runDir(), ...ledgers].map((ledger) =>
+				[runDir(), ...ledgers.map(({ path }) => path)].map((ledger) =>
 					createRunStore(ledger).readOn(change),
 				),
 			);
@@ -252,125 +252,9 @@ function realmLedgers(): Ledgers {
 				.flatMap((one) => (one.status === "fulfilled" ? one.value : []))
 				.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 		},
-		said: async () => {
-			const { ledgers, trouble } = await mirrors();
-			const nodes = ledgers.map((ledger) => basename(ledger)).join(", ");
-			const asked =
-				ledgers.length > 0
-					? [`Asked this machine's ledger and those mirrored from ${nodes}.`]
-					: [];
-			return [...asked, ...trouble].map((line) => ` ${line}`).join("");
-		},
+		said: async (missing) =>
+			mirrorsSaid(await mirrors(), missing === "missing"),
 	};
-}
-
-/**
- * Each machine's mirrored ledger, a folder or a link to one a node, in
- * name order. A stray file beside them is left out.
- */
-async function mirroredLedgers(): Promise<Mirrors> {
-	const root = mirroredRunsDir();
-	let nodes: Awaited<ReturnType<typeof readNodes>>;
-	try {
-		nodes = await readNodes(root);
-	} catch (error) {
-		// No mirror on this machine is ordinary: only the local ledger is
-		// asked, as before mirrors existed. Any other failure is said.
-		if (hasCode(error, "ENOENT")) return { ledgers: [], trouble: [] };
-		return {
-			ledgers: [],
-			trouble: [
-				`The councils mirrored under ${root} couldn't be listed (${messageOf(error)}), so only this machine's ledger was asked.`,
-			],
-		};
-	}
-	const ledgers: string[] = [];
-	const trouble: string[] = [];
-	const sorted = [...nodes].sort((a, b) => a.name.localeCompare(b.name));
-	for (const node of sorted) {
-		if (!node.isDirectory() && !node.isSymbolicLink()) continue;
-		const path = join(root, node.name);
-		const read = await readNode(path, node.isSymbolicLink());
-		if (read.kind === "file") continue;
-		if (read.kind === "unread") {
-			trouble.push(
-				`The mirror from ${node.name} couldn't be read (${read.why}), so it wasn't asked.`,
-			);
-			continue;
-		}
-		ledgers.push(path);
-		if (read.oneTooHigh) {
-			trouble.push(
-				`The mirror from ${node.name} holds a runs folder and no ledger, as if mirrored one folder too high.`,
-			);
-		}
-	}
-	return { ledgers, trouble };
-}
-
-/** What a node under runs-from turned out to be when listed. */
-type NodeRead =
-	| { kind: "folder"; oneTooHigh: boolean }
-	| { kind: "file" }
-	| { kind: "unread"; why: string };
-
-/**
- * List a node's folder, following a link, and open each ledger it
- * lists, so one that can't be read is said rather than asked and taken
- * as empty: the store reading it later passes over a file it can't
- * open without a word, and a folder that lists can still hold files
- * that don't open. A link to a file is a stray, like a file beside the
- * folders.
- */
-async function readNode(path: string, isLink: boolean): Promise<NodeRead> {
-	let names: string[];
-	try {
-		names = await readdir(path);
-	} catch (error) {
-		if (hasCode(error, "ENOTDIR")) return { kind: "file" };
-		if (hasCode(error, "ENOENT")) {
-			const why = isLink ? "it is a link to nothing" : "it was gone when read";
-			return { kind: "unread", why };
-		}
-		return { kind: "unread", why: messageOf(error) };
-	}
-	const ledgers = names.filter((name) => name.endsWith(".json"));
-	for (const name of ledgers) {
-		try {
-			await access(join(path, name), fsConstants.R_OK);
-		} catch (error) {
-			// A ledger the mirror replaced between the listing and here is
-			// read afresh by the store; only one that is there and won't
-			// open leaves the node unread.
-			if (hasCode(error, "ENOENT")) continue;
-			return {
-				kind: "unread",
-				why: `its ledger ${name} wouldn't open: ${messageOf(error)}`,
-			};
-		}
-	}
-	const oneTooHigh = names.includes("runs") && ledgers.length === 0;
-	return { kind: "folder", oneTooHigh };
-}
-
-/** An error's message, or the thing thrown as text. */
-function messageOf(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
-
-/** The entries under runs-from, with their types. */
-function readNodes(root: string) {
-	return readdir(root, { withFileTypes: true });
-}
-
-/** Whether `error` carries the errno `code`. */
-function hasCode(error: unknown, code: string): boolean {
-	return (
-		typeof error === "object" &&
-		error !== null &&
-		"code" in error &&
-		error.code === code
-	);
 }
 
 /** The range a council is started over, in the checkout that reads it. */
@@ -536,13 +420,10 @@ async function judged(
 	if (await witnessed(change.repo, commits)) return undefined;
 	const range = `${change.base}..${change.head}`;
 	if ("unread" in read) {
-		const why = await unreadHere(
-			change,
-			read.unread,
-			doing,
-			readOn,
-			await said(),
-		);
+		const why = await unreadHere(change, read.unread, doing, readOn, {
+			plain: await said(),
+			missing: await said("missing"),
+		});
 		return why === undefined ? undefined : { said: why };
 	}
 	if (await rebasedReviewed(exec, change, read, witnessed, seen))
@@ -567,7 +448,7 @@ async function judged(
 		: "";
 	const kept = `(A rebase keeps a council when the commit it read is among the last ${EARLIER_HEADS} heads this checkout's reflogs recall, or under one of them, the branch's reflog here reaches back to its making, that commit is its own work above wherever it was made, reset or fast-forwarded to, and git replays it onto the new base cleanly to this change's tree, or to one of its commits below a fix. A council held on the hosted change itself in the last day keeps it too, when this checkout has the head it read and that head replays the same way.)${crowded}`;
 	return {
-		said: `No council of ours has read ${range} yet, so it isn't ${doing} (${OWN_REVIEW_FIRST}). ${kept} Run review_ask start on it at its head (base the change below it, for a change in a stack), or review_ask stack over a stack already proposed, as drafts if need be (with an intent saying why, if it refuses another), then ask again: a council counts here once started, for two hours, and its findings land as the next change rather than holding this one. A draft can go up first: propose with draft true and no reviewers.${await said()}`,
+		said: `No council of ours has read ${range} yet, so it isn't ${doing} (${OWN_REVIEW_FIRST}). ${kept} Run review_ask start on it at its head (base the change below it, for a change in a stack), or review_ask stack over a stack already proposed, as drafts if need be (with an intent saying why, if it refuses another), then ask again: a council counts here once started, for two hours, and its findings land as the next change rather than holding this one. A draft can go up first: propose with draft true and no reviewers.${await said("missing")}`,
 		start: { base: read.base, head: read.head },
 	};
 }
@@ -591,11 +472,11 @@ async function unreadHere(
 	unread: string,
 	doing: string,
 	readOn: Ledgers["readOn"],
-	said: string,
+	said: { readonly plain: string; readonly missing: string },
 ): Promise<string | undefined> {
 	const range = `${change.base}..${change.head}`;
 	const here = (host = "") =>
-		`${range} isn't ${doing}: ${unread}, so whether our own council read it can't be told (${OWN_REVIEW_FIRST}). Push the branch, or pass repo naming a checkout that has it, then ask again.${host}${said}`;
+		`${range} isn't ${doing}: ${unread}, so whether our own council read it can't be told (${OWN_REVIEW_FIRST}). Push the branch, or pass repo naming a checkout that has it, then ask again.${host}${said.plain}`;
 	const hosted = change.change;
 	if (hosted === undefined || change.listed === undefined) return here();
 	const stack =
@@ -604,14 +485,14 @@ async function unreadHere(
 		"Run review_ask start on it at its head, or pass repo naming a checkout that has it for a council held on a range to count, then ask again.";
 	const own = await readOnItself(readOn, hosted);
 	if (own.size === 0) {
-		return `No council of ours has been held on ${hosted.label} itself, so it isn't ${doing} (${OWN_REVIEW_FIRST}). ${unread}, so only such a council can be counted. ${stack} ${next}${said}`;
+		return `No council of ours has been held on ${hosted.label} itself, so it isn't ${doing} (${OWN_REVIEW_FIRST}). ${unread}, so only such a council can be counted. ${stack} ${next}${said.missing}`;
 	}
 	const listed = await listedBy(change.listed);
 	if (typeof listed === "string") {
 		return here(` Its host was asked for its commits as well, and ${listed}.`);
 	}
 	if ([...own].some((sha) => listed.has(sha))) return undefined;
-	return `No council of ours held on ${hosted.label} itself has read any of the ${listed.size} commits its host lists for it, so it isn't ${doing} (${OWN_REVIEW_FIRST}). Its commits were asked of its host, since ${unread}. ${stack} ${next}${said}`;
+	return `No council of ours held on ${hosted.label} itself has read any of the ${listed.size} commits its host lists for it, so it isn't ${doing} (${OWN_REVIEW_FIRST}). Its commits were asked of its host, since ${unread}. ${stack} ${next}${said.missing}`;
 }
 
 /** The most of a host's failure that is said. */

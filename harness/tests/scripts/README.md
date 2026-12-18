@@ -8,4 +8,6 @@ the sweeps and the carry between machines.
 Many entries because they mirror `scripts/`, which stays one folder
 since each program there is run by its path from outside it, and each
 test imports the script it runs by that path: a subfolder here would
-no longer mirror the one it tests.
+no longer mirror the one it tests. `head-lands/` is one because
+`scripts/head-lands/` is, and holds the tests of the two programs
+there.

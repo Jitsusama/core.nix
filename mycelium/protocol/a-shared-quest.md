@@ -36,7 +36,8 @@ its hash, or its hash as the one copy sent. It names each in
 letter for the map it is of: `r`, `t`, `h` or `s`. A read lays the
 line's other parts and makes each such value again from `files`;
 a line whose `as_files` names a file the ledger then holds none
-of, or a letter that is none of the four, is one whose `moved`
+of, a letter that is none of the four or none at all, or an `h`
+or `s` of a file that holds no hash, is one whose `moved`
 doesn't read. Known wrong: a node from before `as_files` reads
 past it. So a node stepped back to such a build holds nothing of
 what a line named so, until a worker says again what it holds or
@@ -69,7 +70,7 @@ it is shared only as a quest above another or its own record still
 waits to move aside, or a
 machine is first named as holding some of the quest or as having
 changed a file of its record or of its scratch; where its lines
-would pass the larger of half the whole's bytes and 65,536 bytes;
+would pass the larger of the whole's own bytes and 65,536 bytes;
 where a line that follows it was passed over; where a file of
 lines stands beside it; and where the disk holds anything but what
 the writing process last found there. A line whose count is more
@@ -113,7 +114,7 @@ link as no lines, and its keep writes the whole. And a mycelium
 older than lines
 reads none: a whole it writes is made from the whole before
 without them and names no number, so every line kept since that
-whole is lost, up to half its size, or 65,536 bytes where that is
+whole is lost, up to its size, or 65,536 bytes where that is
 more; of a file's lines the next read passes them over, and the
 log says so once a whole, with the quest and how many, and of the
 journal's it says nothing. A program outside mycelium
@@ -128,15 +129,22 @@ Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
-memory, reads from there, and writes once a quarter of a second has
-passed, at whichever look comes first: one the link that made the
+memory, reads from there, and writes once they have stood long
+enough: a quarter of a second where what a worker says it holds is
+among them, and ten seconds where a ledger holds back only copies
+sent, which only the node that sent them goes by. They are written
+at whichever
+look comes first after that: one the link that made the
 change takes then, or one of any of its links, which each look a
 second after their last look ended; sooner with any other change, as a
 link ends, and as it
 stops. A look waits for no ledger another holds, and leaves that
 one to the next look. A node that
 dies between loses what a worker says again only once its link is
-made again, and the record of a copy sent it; another process
+made again, and the record of a copy sent it. A worker's late word
+of such a copy, where this machine's file changed since, is then
+read as the worker's own writing and kept beside this machine's
+copy, which stands. Another process
 reads them once written. Where one wrote the ledger meanwhile they
 are entered again in the ledger as it left it, and written at
 once; where one took the ledger away they are let go, which the

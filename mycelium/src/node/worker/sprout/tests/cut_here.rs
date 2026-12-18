@@ -13,7 +13,7 @@ use super::*;
 const LONGEST: &str = "skiff-with-a-name-of-34-letters-00";
 
 /// Takes from what `machine` declares its way to cut a tree.
-fn cuts_none(machine: &Shared<Memory>) {
+pub(super) fn cuts_none(machine: &Shared<Memory>) {
     let mut said = crate::declared::read(&machine.declared).expect("it declares");
     said.trees = None;
     fs::write(&machine.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
