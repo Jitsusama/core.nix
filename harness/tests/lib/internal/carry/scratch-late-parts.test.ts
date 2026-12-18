@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { arrivalHomeOf } from "../../../../lib/internal/carry/arrival-home.ts";
 import {
 	type ArrivalRecord,
 	recordArrival,
@@ -63,6 +64,25 @@ const LAID = {
 
 /** The name of part `n`, counted from one. */
 const partOf = (n: number) => `${SESSION}.scratch.${n}.tar`;
+
+/**
+ * What a landing says it took of `parts` at `at`, their sum counted
+ * here by hand: over each part's name, bytes and own sum in order.
+ */
+function takenOf(
+	parts: readonly { file: string; bytes: number; sha256: string }[],
+	at: number,
+) {
+	const lines = parts.map(
+		(part) => `${part.file}\u0000${part.bytes}\u0000${part.sha256}\n`,
+	);
+	return {
+		parts: parts.length,
+		bytes: parts.reduce((sum, part) => sum + part.bytes, 0),
+		sha256: createHash("sha256").update(lines.join("")).digest("hex"),
+		at: iso(at),
+	};
+}
 
 /**
  * A session that came on ahead of its scratch's two parts, which the
@@ -213,6 +233,7 @@ describe("a scratch's parts that land after its arrival came on", () => {
 			scratch: LAID,
 			scratchLate: iso(LANDED),
 			scratchParts: 2,
+			scratchPartsTaken: takenOf(one.parts, LANDED),
 		});
 		expect(
 			awaitsArchive(one.workspaces, SESSION, LANDED, true),
@@ -331,6 +352,42 @@ describe("a scratch's parts that land after its arrival came on", () => {
 		expect(
 			laidLateSaid(SESSION, "kestrel", one.scratch, record)?.said,
 		).toContain(`were laid at ${iso(ended)}: 2 files, 12 bytes, `);
+	});
+
+	it("are said home as taken, by one sum of them, with the machine they left, for that machine to let its files go", async () => {
+		const one = await cameOn();
+		one.lands(1);
+		one.lands(2);
+
+		const did = one.lays(true);
+
+		expect(did?.did === "read" && did.late.unsaid).toEqual([]);
+		const home = JSON.parse(
+			readFileSync(arrivalHomeOf(one.scratch, SESSION), "utf8"),
+		);
+		expect(home).toMatchObject({
+			session: SESSION,
+			whole: true,
+			from: "kestrel",
+			scratch: { laid: true, files: 2 },
+			scratchPartsTaken: takenOf(one.parts, LANDED),
+		});
+	});
+
+	it("are not said as taken where they weren't laid", async () => {
+		const one = await cameOn();
+		one.lands(1);
+		mkdirSync(one.into, { recursive: true });
+		writeFileSync(join(one.into, partOf(2)), "x".repeat(2048));
+
+		one.lays(true);
+
+		const home = JSON.parse(
+			readFileSync(arrivalHomeOf(one.scratch, SESSION), "utf8"),
+		);
+		expect(home.scratch).toMatchObject({ laid: false });
+		expect(home.scratchPartsTaken).toBeUndefined();
+		expect(recorded(one.scratch).scratchPartsTaken).toBeUndefined();
 	});
 
 	it("are laid by an arrival asked again once they have landed", async () => {

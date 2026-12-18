@@ -13,6 +13,7 @@ import {
 	readHandover,
 } from "../../../../../lib/internal/carry/handover.ts";
 import { folder } from "./machines.ts";
+import { archiveOf, type RawEntry } from "./scratch-archive.ts";
 import { carriedAway, SESSION } from "./settling.ts";
 
 /** The hypha whose scratch is left, unless a test names another. */
@@ -106,6 +107,104 @@ export function landed(from: string, over: Record<string, unknown> = {}) {
 	};
 }
 export type Handed = ReturnType<typeof landed>;
+
+/** The name part `n` of the session's scratch has, counted from one. */
+export const partOf = (n: number) => `${SESSION}.scratch.${n}.tar`;
+
+/** What the two parts of a scratch left in parts hold: the note, and the run's log. */
+export const IN_PARTS: readonly (readonly RawEntry[])[] = [
+	[{ path: "notes.md", holds: "kept\n" }],
+	[{ path: "runs/one/log.txt", holds: "ran\n" }],
+];
+
+/** A part as a done file names one. */
+interface PartSaid {
+	readonly file: string;
+	readonly bytes: number;
+	readonly sha256: string;
+}
+
+/**
+ * Writes `held` as part `n` in the parts' folder `into`, over what
+ * lay there; what a done file says of it.
+ */
+export function partIn(
+	into: string,
+	n: number,
+	held: readonly RawEntry[],
+): PartSaid {
+	const file = partOf(n);
+	const bytes = disk.readFileSync(archiveOf(join(into, file), held));
+	const sha256 = createHash("sha256").update(bytes).digest("hex");
+	return { file, bytes: bytes.length, sha256 };
+}
+
+/**
+ * The scratch {@link left} leaves on kestrel, gone in parts and not
+ * in one archive: its done file names the parts `held` and no
+ * archive, none stands beside it, and the parts lie where a carry
+ * packs them, `bulk/kestrel/` right in the scratch.
+ */
+export async function leftInParts(
+	at: Machine,
+	hypha = A,
+	held: readonly (readonly RawEntry[])[] = IN_PARTS,
+	more: (scratch: string) => void = () => {},
+) {
+	const { scratch, from } = await left(at, hypha, more);
+	disk.rmSync(join(from, ARCHIVE));
+	const into = join(scratch, "bulk", "kestrel");
+	disk.mkdirSync(into, { recursive: true });
+	const parts = held.map((entries, n) => partIn(into, n + 1, entries));
+	doneAnew(from, (done) => {
+		const { file: _file, ...scratch } = done.scratch as Record<string, unknown>;
+		return { ...done, scratch: { ...scratch, parts } };
+	});
+	return { scratch, from, into, parts };
+}
+
+/**
+ * The parts the done file in `from` names as one sum, counted here
+ * by hand: how many, their bytes, and the SHA-256 over each part's
+ * name, bytes and own sum in order.
+ */
+export function partsSaid(from: string) {
+	const { parts } = doneIn(from).scratch as { parts: PartSaid[] };
+	const lines = parts.map(
+		(part) => `${part.file}\u0000${part.bytes}\u0000${part.sha256}\n`,
+	);
+	return {
+		parts: parts.length,
+		bytes: parts.reduce((sum, part) => sum + part.bytes, 0),
+		sha256: createHash("sha256").update(lines.join("")).digest("hex"),
+	};
+}
+
+/**
+ * What the node of osprey hands of the carry in `from`, whose
+ * scratch went in parts: its arrival there whole, a second after the
+ * done file was written, the scratch laid whole and every part taken,
+ * as the one sum of the parts that done file names, but for what
+ * `over` says of that arrival.
+ */
+export function landedInParts(
+	from: string,
+	over: Record<string, unknown> = {},
+) {
+	const at = new Date(Date.parse(String(doneIn(from).at)) + 1000).toISOString();
+	return {
+		on: "osprey",
+		arrival: {
+			session: SESSION,
+			at,
+			whole: true,
+			from: "kestrel",
+			scratch: { laid: true, files: 2, stayed: [] as object[] },
+			scratchPartsTaken: { ...partsSaid(from), at },
+			...over,
+		},
+	};
+}
 
 /** What was `handed` with its arrival saying `change` over what it said. */
 export function saidOver(handed: Handed, change: Record<string, unknown>) {

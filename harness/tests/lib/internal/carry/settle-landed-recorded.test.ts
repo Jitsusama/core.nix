@@ -24,11 +24,13 @@ import { settledRecorded } from "../../../../lib/internal/carry/settle-recorded.
 import { shedLeft } from "../../../../lib/internal/carry/settle-scratch.ts";
 import type { LandedWays } from "../../../../lib/internal/carry/settle-scratch-here.ts";
 import {
-	type Handed,
 	landed,
+	landedInParts,
 	left,
+	leftInParts,
 	type Machine,
 	machine,
+	partsSaid,
 	saidOver,
 } from "./support/left-scratch.ts";
 import { exec, lies, removeAll } from "./support/machines.ts";
@@ -157,10 +159,19 @@ describe("a letting-go of a scratch, asked with its record", () => {
 	});
 });
 
-/** A scratch kestrel's one session left, and the asks of its carry there. */
-async function carried() {
+/** What a landing's node hands: the machine, and its arrival's word. */
+interface Handed {
+	readonly on: string;
+	readonly arrival: Record<string, unknown>;
+}
+
+/**
+ * A scratch kestrel's one session left, in one archive or `inParts`,
+ * and the asks of its carry there.
+ */
+async function carried(inParts = false) {
 	const at = machine(made);
-	const { scratch, from } = await left(at, A);
+	const { scratch, from } = await (inParts ? leftInParts(at, A) : left(at, A));
 	const said: object[] = [];
 	const asked = { workspaces: at.root, hypha: A, session: SESSION };
 	return {
@@ -169,7 +180,8 @@ async function carried() {
 		from,
 		said,
 		/** The letting-go, handed what osprey said but for `over`. */
-		letGo: (handed: Handed = landed(from)) => lettingGo(at, from, handed, said),
+		letGo: (handed: Handed = inParts ? landedInParts(from) : landed(from)) =>
+			lettingGo(at, from, handed, said),
 		/** The settle of the whole carry. */
 		settle: () =>
 			settledRecorded({
@@ -244,6 +256,36 @@ describe("the record a letting-go writes of the session that left", () => {
 			whole: true,
 			lacks: [],
 		});
+	});
+
+	it("says whole for a scratch that left in parts, by the one sum of the parts its landing took and this machine holds", async () => {
+		const { settle, letGo, said, record, from } = await carried(true);
+		await settle();
+
+		const code = await letGo();
+
+		expect(code).toBe(0);
+		expect(said.at(-1)).toEqual(LINE);
+		expect(record()).toMatchObject({
+			session: SESSION,
+			to: "osprey",
+			taken: partsSaid(from),
+			whole: true,
+			lacks: [],
+		});
+		expect(record().taken, "parts, and no one file").not.toHaveProperty("file");
+	});
+
+	it("says a scratch in parts isn't known whole where the landing says no part taken", async () => {
+		const { settle, letGo, said, record, from } = await carried(true);
+		await settle();
+
+		await letGo(landedInParts(from, { scratchPartsTaken: undefined }));
+
+		expect((said.at(-1) as RecordLine).lacks?.[0]).toMatch(
+			/^Its scratch isn't known whole where it landed: osprey doesn't say that one laying there counted every part/,
+		);
+		expect("taken" in record(), "no parts are named as held").toBe(false);
 	});
 
 	it("says the trees aren't known let go where no settle of the carry is kept", async () => {
