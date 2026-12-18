@@ -41,6 +41,7 @@ mod named_in;
 mod own_name;
 mod pi_carry_said;
 mod stands;
+mod woken;
 pub use for_a_program::{asked_for_a_reason, asked_withdrawn};
 pub use stands::Stands;
 
@@ -121,6 +122,9 @@ pub struct Through {
     until: Instant,
     /// How long the next look of the wait in hand is slept for.
     looks: looks::Looks,
+    /// The sessions these hands started, and the node's word that
+    /// ends a look's sleep as one runs where it was started.
+    woken: woken::Woken,
     /// When no wait begun afresh ends later than: [`ANSWERED_AT_MOST`]
     /// from the first, and none until then.
     afresh_by: Option<Instant>,
@@ -207,6 +211,7 @@ impl Through {
             looks: looks::Looks::over(&shares.scratch, &handover),
             shares,
             quest: quest.to_owned(),
+            woken: woken::Woken::default(),
             handover,
             until: Instant::now() + patience,
             afresh_by: None,
@@ -1140,6 +1145,7 @@ impl Hands for Through {
     }
 
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
+        self.woken.started(&one.session, to);
         let from = self.read.get(&one.session).map(String::as_str);
         mark_started(&self.handover, &one.session, to, from)?;
         // Its mark keeps every carry from it now, so its hold goes:
@@ -1360,7 +1366,7 @@ impl Hands for Through {
         if Instant::now() >= self.until || self.stopped() {
             return false;
         }
-        self.looks.sleep();
+        self.woken.sleep(&mut self.looks);
         true
     }
 
@@ -1370,6 +1376,7 @@ impl Hands for Through {
         // that same wait going on, whose looks stay as far apart.
         if self.afresh_by.is_none() {
             self.looks.anew();
+            self.woken.lay(&self.socket);
         }
         let most = *self.afresh_by.get_or_insert(now + ANSWERED_AT_MOST);
         self.until = (now + ANSWERED_WITHIN).min(most);

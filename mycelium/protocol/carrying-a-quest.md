@@ -575,6 +575,15 @@ in order and says each step:
    each that doesn't, with the words that join its start to see why,
    and one whose record there reads `unreachable` as out of reach,
    whether it runs unknown, not ended; what started stays started.
+   The carry looks at what its machine's node lists of those
+   sessions: soon at first, each look twice as late as the one
+   before, two seconds apart at the most. For as long as it waits
+   it keeps a watch on that node's socket (The Socket), and the
+   wait for the next look ends as the watch says a session it
+   started runs, or is parked, on the machine it was started on;
+   the look judges by what the node lists, as every look does.
+   Where the socket serves no watch, or the watch ends, a session
+   that comes up is found by the next look.
    Ahead of that wait, the carry asks this machine's node to send
    the parts of the scratch of each session started whose done file
    here names any (The Bulk Road), once the machine says it holds
