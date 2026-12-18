@@ -42,3 +42,15 @@ of the acts `typed.ts` beside it hears a typed line for.
   holds for their word, however its row came to stand, or the
   reply to it says what still holds the act; what a refusal says
   of a typed yes, and the entry each such yes leaves in the log.
+- `publish-goes-home.test.ts`: a review of a change whose host
+  refuses this machine is planned without its diff and sent to the
+  person's own machine, and what is said where it can't be.
+- `kept-for-home.test.ts`: such a review is kept before that
+  machine is asked, left with a job where the first round began
+  nothing there, and said as the job's result once it is posted
+  or refused for cause; a session that starts again takes it up,
+  and a move carries it.
+- `a-publish-keeps-what-home-did-not-take.test.ts`: the publish
+  itself, through the tool: it says kept and never posted, leaves
+  none of the review in the draft, and writes a post down only
+  once that machine made it.
