@@ -231,18 +231,27 @@ describe("ageTempCode", () => {
 	it("walks once an hour, as its stamp says, whichever process asks", async () => {
 		compiled("idle", 8 * DAY);
 		const now = Date.now();
-		expect(await tempCodePassDue(folder, now)).toBe(true);
+		expect(
+			await tempCodePassDue(folder, now),
+			"a folder never walked is due a pass",
+		).toBe(true);
 		expect(await ageTempCode(folder, { now })).toMatchObject({ removed: 1 });
 		const later = compiled("later", 8 * DAY);
 
-		expect(await tempCodePassDue(folder, now + HOUR - 1)).toBe(false);
+		expect(
+			await tempCodePassDue(folder, now + HOUR - 1),
+			"none is due within the hour of one that began",
+		).toBe(false);
 		expect(await ageTempCode(folder, { now: now + HOUR - 1 })).toMatchObject({
 			walked: false,
 			why: "held-off",
 		});
-		expect(existsSync(later)).toBe(true);
+		expect(existsSync(later), "a pass held off takes nothing").toBe(true);
 
-		expect(await tempCodePassDue(folder, now + HOUR)).toBe(true);
+		expect(
+			await tempCodePassDue(folder, now + HOUR),
+			"one is due an hour after the last began",
+		).toBe(true);
 		expect(await ageTempCode(folder, { now: now + HOUR })).toMatchObject({
 			walked: true,
 			removed: 1,
@@ -250,7 +259,10 @@ describe("ageTempCode", () => {
 	});
 
 	it("says no pass is due where no folder stands", async () => {
-		expect(await tempCodePassDue(join(base, "none"), Date.now())).toBe(false);
+		expect(
+			await tempCodePassDue(join(base, "none"), Date.now()),
+			"no pass is due over a folder that is not there",
+		).toBe(false);
 	});
 
 	it("stops at the most a pass takes, and says in its stamp what it took and what is left", async () => {

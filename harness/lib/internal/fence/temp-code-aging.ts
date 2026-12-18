@@ -177,7 +177,7 @@ function heldFor(folder: string, now: number): (() => void) | undefined {
 	for (const first of [true, false]) {
 		try {
 			// Made only where nothing stands, a link included.
-			writeFileSync(hold, `${process.pid}\n`, { flag: "wx", mode: 0o600 });
+			writeFileSync(hold, "", { flag: "wx", mode: 0o600 });
 			const mine = lstatSync(hold).ino;
 			return () => {
 				try {

@@ -1,0 +1,7 @@
+{
+	"name": "AGE_TEMP_EVERY_MS",
+	"where": "lib/internal/fence/temp-code-aging.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "The least time between the starts of two passes over the compiled code in the temporary folder, as the stamp in that folder says. An hour, as a pass that stopped full is taken up elsewhere: each takes at most 20,000 files or 256 MiB, so a cache counted at 410,550 files and 4.0 GB comes under its 2 GiB within half a day, and a machine that lays a gigabyte of it a day is kept under."
+}

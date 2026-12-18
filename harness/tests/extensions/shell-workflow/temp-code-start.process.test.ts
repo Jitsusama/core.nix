@@ -17,6 +17,7 @@ import {
 	PASS_LOG_MOST_BYTES,
 	startPass,
 } from "../../../extensions/shell-workflow/temp-code.ts";
+import { until } from "../../support/until.ts";
 
 let folder = "";
 
@@ -27,16 +28,6 @@ beforeEach(() => {
 afterEach(() => {
 	rmSync(folder, { recursive: true, force: true });
 });
-
-/** Wait, a look every 20 ms, for `holds`, five seconds at the most. */
-async function until(what: string, holds: () => boolean): Promise<void> {
-	const end = Date.now() + 5000;
-	while (!holds()) {
-		if (Date.now() > end) throw new Error(`waited 5 s for ${what}`);
-		// Not a wait for a set time: a look again at what a process writes.
-		await new Promise((resolve) => setTimeout(resolve, 20));
-	}
-}
 
 it("runs the pass apart from the session, its line kept in the log", async () => {
 	// A stand-in for the pass's script, which says what it was run with.
