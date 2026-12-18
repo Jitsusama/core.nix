@@ -7,6 +7,10 @@ before a lay), the merge and host gates, the
 gate run laid on a machine kept for it (`hgate-run.sh`), the rules
 such a run weighs a merged tree by (`merged-rules.sh`), the list
 of what a gate reads of main's own tree (`judged-by-main.txt`), the
+list of those among them that decide what a lane runs, a move of
+which alone voids a pass begun before it
+(`lanes-decided-by-main.txt`), the reader of both that says what
+main moved of each under a pass (`gate-lists.sh`), the
 list of paths both moved that such a run leaves to the rules
 (`both-moved-by-rules.txt`), the list of those it leaves to the tests
 that reach them (`both-moved-by-tests.txt`), the run of those

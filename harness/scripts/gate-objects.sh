@@ -49,6 +49,10 @@ gate_store=$gate_home/objects.git
 # gate_named, by which gate_objects says each commit it reads.
 # shellcheck source=gate-store-kept.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-store-kept.sh"
+# The two lists main keeps of what its gate judges by, and which of
+# main's moves void a pass begun before them (lanes_unmoved).
+# shellcheck source=gate-lists.sh
+source "$(dirname "${BASH_SOURCE[0]}")/gate-lists.sh"
 
 # Where the package is a folder, the repository it is a folder of asks
 # whether this gate passed a head before its own gate lets one merge,
@@ -59,7 +63,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/gate-store-kept.sh"
 # handed on, so a gate asked alone, which judged less, writes none, and
 # neither does a run during which main moved the package, but for
 # those judged_from, below, tells: a clean gate beside a main that
-# moved other paths than the head's, and nothing its gate judges by.
+# moved other paths than the head's, and nothing that decides what a
+# lane runs.
 # Both are taken out of the environment here and handed to the next
 # gate by gate_next. That keeps a gate's own tests, which a gate runs at the
 # head and which start gates with the environment they were given, from
@@ -546,28 +551,6 @@ gate_next() {
     HARNESS_GATE_HELD=$gate_held exec bash "$@"
 }
 
-# Whether origin's main, between the commits FROM and TO, moved
-# nothing its gate judges by main's own copy: neither the list TO
-# keeps of those paths nor a file a line of it names, each line asked
-# of git as the repository's own gate asks it, as a glob from the
-# repository's top. It ends 1 where TO keeps no list, or one that
-# names no path, since that gate lets no early pass stand by such a
-# main either.
-judges_unmoved() {
-  local from=$1 to=$2 list=$GATE_FOLDER/scripts/judged-by-main.txt text line moved
-  local named=(":(top,literal)$list")
-  text=$(stored cat-file blob "$to:$list" 2> /dev/null) || return 1
-  while IFS= read -r line; do
-    line=${line#"${line%%[![:space:]]*}"}
-    line=${line%"${line##*[![:space:]]}"}
-    if [[ -n $line && $line != \#* ]]; then named+=(":(top,glob)$line"); fi
-  done <<< "$text"
-  [[ ${#named[@]} -gt 1 ]] || return 1
-  moved=$(stored diff --name-only --no-renames "$from" "$to" -- "${named[@]}" 2> /dev/null) ||
-    return 1
-  [[ -z $moved ]]
-}
-
 # Whether origin's main and the head, since the head left it, moved
 # no path of the folder both, and the head one at least. Each made
 # commit stands on the one made of where the head leaves main
@@ -634,10 +617,11 @@ gate_first() {
 # - the check held nothing against the base (gate_held): what an
 #   older main's checkout excused, the commit that landed may have
 #   mended;
-# - origin's main has moved nothing since then that the gate judges
-#   by main's own copy (judges_unmoved): the repository's own gate
-#   lets no pass made early stand otherwise, and a run that ends 0
-#   with a pass it is sure to refuse tells its asker nothing;
+# - origin's main has moved nothing since then that decides what a
+#   lane runs (lanes_unmoved): a main that has may run more for the
+#   same head than the gate this pass was made by did, and no run
+#   after the pass runs a lane. Another of main's judges may have
+#   moved, which the pass then says (gate_passed);
 # - where origin's main now holds the folder as the head leaves it,
 #   the folder on BEGAN_ON was the folder where the head left that
 #   main: the repository's own gate weighs no merged run there, and
@@ -654,16 +638,19 @@ gate_first() {
 # makes, where main moved to what the head holds, as a head cut on
 # another does while that one lands, and by the head's own change
 # still, where main moved by paths the head never moved. Either way
-# every gate judged the head beside a main whose gate judges as the
-# first's did, since main moved nothing the gate judges by. What the
+# every gate judged the head beside a main whose gate runs the lanes
+# the first's did, since main moved nothing that decides them, and
+# what another judge that moved would say of the head, a merged run
+# asks again by the newer main's copy. What the
 # head and a main that moved the folder make together no gate here
 # judged past its own merge: that is a kept run's to weigh, told
 # MERGED=1 (hgate-run.sh), at each landing after. Until 16 December
 # only a main moved to what the head holds left a pass; over the day
 # before, seven gates that ended clean were left none by other
 # landings, and none of the six run again showed anything new. The
-# repository's own gate asks the same again of whatever main has
-# moved by the time it reads the pass (judged-by-main.txt). One
+# repository's own gate asks again of whatever main has moved by the
+# time it reads the pass, and holds the pass to the whole of
+# judged-by-main.txt until it asks the shorter list. One
 # verdict of the last gate is main's to shape, whether test:host is
 # owed, so host-gate.sh asks it of both mains.
 judged_from() {
@@ -676,7 +663,7 @@ judged_from() {
     landed=$?
   [[ $landed == 1 && $head_id != "$main_id" ]] || return 1
   moved_apart || return
-  judges_unmoved "$began_on" "$asked_main" || return 1
+  lanes_unmoved "$began_on" "$asked_main" || return 1
   cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
   at_cut=$(folder_of "$cut") || return 1
   on_main=$(folder_of "$began_on") || return 1
@@ -712,14 +699,19 @@ judged_from() {
 # gate asks origin for its main anew. A
 # main that moved only outside the folder is the same main to every
 # gate (gate_folder), and the pass names the newest. Where main moved
-# the package between the first gate and the last, and nothing its
-# gate judges by main's own copy, the pass names the main the whole
-# gate began on, and
+# the package between the first gate and the last, and nothing that
+# decides what a lane runs (lanes-decided-by-main.txt), the pass names
+# the main the whole gate began on, and
 # its second line says the folder's commits that gate judged, then
 # the ones this last gate did (judged_from), and the gate says, on a
 # line of its own that a kept run's result keeps whole, what the
-# pass stands by. Where judged_from tells no such run, as where main
-# moved what its gate judges by or a path the commit moved too, the
+# pass stands by. Where main moved, since that main, another judge
+# of its gate's (judged-by-main.txt), the pass stands all the same
+# and says so for whoever reads it: the gate on a line of its own
+# that opens «judge moved since: MAIN» after its name, and the log
+# on a line that reads so whole, before its last. Where judged_from
+# tells no such run, as where main
+# moved what decides a lane's run or a path the commit moved too, the
 # commit itself landed, the whole gate began on a main that had
 # moved the package past the head and main has since put it back as
 # the head left it, or the check didn't say it held nothing against
@@ -732,7 +724,7 @@ judged_from() {
 gate_passed() {
   local gate=$1 log began=${gate_whole%% *} rest=${gate_whole#* }
   local against=${rest%% *} began_on="" base=$asked_main judged unjudged=0
-  local held="not said"
+  local held="not said" moved such since="" lines
   if [[ $rest == *" "* ]]; then began_on=${rest#* }; fi
   case $gate_held in
     nothing) held=nothing ;;
@@ -762,21 +754,28 @@ gate_passed() {
     fi
     if main_as_left; then
       echo "$gate: origin's main moved under $GATE_FOLDER while the gates ran, to $asked_main, and only to what $asked_id holds there, so its pass is against the main the whole gate began on."
-      echo "$gate: that pass stands at the repository's own gate only while origin's main has moved nothing the gate judges by since the whole gate began."
+      echo "$gate: that pass stands at the repository's own gate only while origin's main has moved nothing that gate holds a pass to since the whole gate began."
     else
-      echo "$gate: origin's main moved under $GATE_FOLDER while the gates ran, to $asked_main, by no path $asked_id moved and by nothing its gate judges by main's own copy, so the pass is against the main the whole gate began on."
-      echo "$gate: that pass stands at the repository's own gate only while origin's main has moved nothing the gate judges by since the whole gate began, and what the head makes with a main that moved $GATE_FOLDER beside it is a merged run's to weigh (hgate-run.sh told MERGED=1)."
+      echo "$gate: origin's main moved under $GATE_FOLDER while the gates ran, to $asked_main, by no path $asked_id moved and by nothing that decides what a lane runs, so the pass is against the main the whole gate began on."
+      echo "$gate: that pass stands at the repository's own gate only while origin's main has moved nothing that gate holds a pass to since the whole gate began, and what the head makes with a main that moved $GATE_FOLDER beside it is a merged run's to weigh (hgate-run.sh told MERGED=1)."
+    fi
+    moved=$(judges_moved "$began_on" "$asked_main")
+    if [[ -n $moved ]]; then
+      since="judge moved since: $began_on"
+      such=$(shown <<< "${moved#* }")
+      echo "$gate: $since: origin's main $asked_main has moved ${moved%% *} path(s) its gate judges by main's own copy ($GATE_FOLDER/scripts/judged-by-main.txt) since then, such as $such, and none that decides what a lane runs ($GATE_FOLDER/scripts/lanes-decided-by-main.txt), so the pass is written all the same."
     fi
     base=$began_on
     judged="$judged against $against as the whole gate began, and as $head_id against $main_id by the last gate, which began after origin's main moved to $asked_main"
   fi
   log=$gate_out/gate-${asked_id:0:8}.log
+  lines=("head $asked_id base $base tip none"
+    "the folder $GATE_FOLDER, judged as $judged"
+    "held against the base: $held")
+  if [[ -n $since ]]; then lines+=("$since"); fi
   if ! {
     mkdir -p "$gate_out" &&
-      printf '%s\n' "head $asked_id base $base tip none" \
-        "the folder $GATE_FOLDER, judged as $judged" \
-        "held against the base: $held" \
-        "rc=0" > "$log" &&
+      printf '%s\n' "${lines[@]}" "rc=0" > "$log" &&
       echo "rc=0" > "$gate_out/rc.txt.$$" &&
       mv "$gate_out/rc.txt.$$" "$gate_out/rc.txt"
   }; then

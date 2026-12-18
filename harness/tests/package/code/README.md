@@ -76,6 +76,16 @@ scripts that names main by a name the case knows, and fails where one
 changes or a new one comes, so the list is weighed again: a guard
 against forgetting, which a read under another name passes.
 
+`the-gate-lists-what-decides-a-lane.test.ts` holds
+`scripts/lanes-decided-by-main.txt`, the files of main whose move
+alone voids a pass begun before it, to the gate's scripts as they
+stand: every line names a file the package holds and one
+`judged-by-main.txt` names, and every script that starts tests, or
+the check that picks them, is on the list or among those the case
+names as weighed and left off, each with why. A script that comes
+to start tests fails there until it is weighed: a guard against
+forgetting, which a script that picks tests by another word passes.
+
 `the-tests-list-names-what-a-test-imports.test.ts` holds
 `scripts/both-moved-by-tests.txt`, the paths a merged run passes on
 the word of the tests that reach them where main and a head both

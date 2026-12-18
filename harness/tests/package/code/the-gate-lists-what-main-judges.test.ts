@@ -6,11 +6,14 @@
  * rules that count, of their lists and of the helper they import, and
  * names what main's Biome configs and plugins would fault. So for a
  * head that holds all a later main has of the package, a pass made
- * against one main is a pass against the later one only where none of
- * those moved between the two, which the repository's own gate is to
- * ask of the list before it lets a pass made early stand: a path left
- * off is a judge main changed that the pass never met. This holds the
- * list to the scripts as they stand. Every path merge-gate.sh names
+ * against one main is a pass by the later one's judges only where
+ * none of those moved between the two: a path left off is a judge
+ * main changed that nothing can say the pass never met. Which of
+ * them void a pass made early is the shorter list's to say, the one
+ * of what decides a lane's run, which names only paths this one
+ * does (`the-gate-lists-what-decides-a-lane.test.ts`); a gate that
+ * lets a pass stand across a move of another says so on the pass.
+ * This holds the list to the scripts as they stand. Every path merge-gate.sh names
  * for main's copy is on it, and so is every script a kept run runs as
  * main's gate: the folder's shell scripts, and each program one of
  * them runs from the folder it lies in. A kept run lays the folder
@@ -193,6 +196,7 @@ const samples = (): string[] =>
 		...shells().map((name) => `scripts/${name}`),
 		...ranBeside().map((name) => `scripts/${name}`),
 		"scripts/judged-by-main.txt",
+		"scripts/lanes-decided-by-main.txt",
 	].map(fromTop);
 
 /**

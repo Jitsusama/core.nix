@@ -7,10 +7,14 @@
  * the folder the scripts name, and with that folder one folder down.
  * The gates whole, from merge-gate.sh on, are
  * merge-gate-folder.test.ts's.
+ *
+ * Long because every case drives the one gate through the same room,
+ * packaged main and heads cut beside it, and a second file would have
+ * to copy them and keep them in step.
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import { git } from "../support/git-fixture.ts";
@@ -83,19 +87,32 @@ function folderPass(PKG: string): void {
 		text = "main's, since\n",
 	): Promise<string> {
 		await git(on.checkout, "checkout", "-q", "-B", "main", "origin/main");
+		mkdirSync(dirname(join(on.checkout, file)), { recursive: true });
 		writeFileSync(join(on.checkout, file), text);
 		await git(on.checkout, "add", file);
 		await landed(on, "main moves");
 		return git(on.checkout, "rev-parse", "origin/main");
 	}
 
-	/** Where main keeps its list of what its gate judges by main's own copy. */
-	const LIST = "scripts/judged-by-main.txt";
+	/** Where main keeps its list of the files that decide what a lane runs. */
+	const LIST = "scripts/lanes-decided-by-main.txt";
 
-	/** Such a list on main, naming the package's scripts, as `packaged` takes it. */
+	/** Where it keeps its list of what its gate judges by main's own copy. */
+	const JUDGES = "scripts/judged-by-main.txt";
+
+	/**
+	 * Both lists on main, as `packaged` takes them: every script of
+	 * the package is a judge, and those under scripts/lanes decide
+	 * what a lane runs.
+	 */
 	const LISTED = {
-		[LIST]: `# What main's gate judges by its own copy.\n\n  ${PKG}/scripts/**\n`,
+		[LIST]: `# What decides a lane's run.\n\n  ${PKG}/scripts/lanes/**\n`,
+		[JUDGES]: `# What main's gate judges by its own copy.\n\n  ${PKG}/scripts/**\n`,
 	};
+
+	/** What a gate says of a judge of main's, off the list, that moved under a pass against `base`. */
+	const judgeMoved = (base: string, main: string, such: string): string =>
+		`host-gate: judge moved since: ${base}: origin's main ${main} has moved 1 path(s) its gate judges by main's own copy (${PKG}/${JUDGES}) since then, such as ${such}, and none that decides what a lane runs (${PKG}/${LIST}), so the pass is written all the same.\n`;
 
 	/**
 	 * A head that changes `file`, the package's lib/apart.ts unless a
@@ -152,11 +169,11 @@ function folderPass(PKG: string): void {
 
 	/** What a gate says of a pass that stands though main moved to `main`, and only to what `sha` holds. */
 	const standsOnWhatLanded = (main: string, sha: string): string =>
-		`host-gate: origin's main moved under ${PKG} while the gates ran, to ${main}, and only to what ${sha} holds there, so its pass is against the main the whole gate began on.\nhost-gate: that pass stands at the repository's own gate only while origin's main has moved nothing the gate judges by since the whole gate began.\n`;
+		`host-gate: origin's main moved under ${PKG} while the gates ran, to ${main}, and only to what ${sha} holds there, so its pass is against the main the whole gate began on.\nhost-gate: that pass stands at the repository's own gate only while origin's main has moved nothing that gate holds a pass to since the whole gate began.\n`;
 
 	/** What it says of one that stands though main moved to `main` by other paths than `sha` moved. */
 	const stands = (main: string, sha: string): string =>
-		`host-gate: origin's main moved under ${PKG} while the gates ran, to ${main}, by no path ${sha} moved and by nothing its gate judges by main's own copy, so the pass is against the main the whole gate began on.\nhost-gate: that pass stands at the repository's own gate only while origin's main has moved nothing the gate judges by since the whole gate began, and what the head makes with a main that moved ${PKG} beside it is a merged run's to weigh (hgate-run.sh told MERGED=1).\n`;
+		`host-gate: origin's main moved under ${PKG} while the gates ran, to ${main}, by no path ${sha} moved and by nothing that decides what a lane runs, so the pass is against the main the whole gate began on.\nhost-gate: that pass stands at the repository's own gate only while origin's main has moved nothing that gate holds a pass to since the whole gate began, and what the head makes with a main that moved ${PKG} beside it is a merged run's to weigh (hgate-run.sh told MERGED=1).\n`;
 
 	/** The lines of the pass written in `out` for `sha`. */
 	const passLines = (out: string, sha: string): string[] =>
@@ -378,34 +395,35 @@ function folderPass(PKG: string): void {
 		},
 	);
 
-	// The repository's own gate lets no pass made early stand where main
-	// has moved what its gate judges by, or keeps no list that says, so
-	// a pass written there is one it is sure to refuse.
+	// A main that has moved what decides a lane's run has a gate that
+	// may run more for the same head than the one the pass was made
+	// by, and one that keeps no list of those files says nothing of
+	// it: a pass against the main of before is one no run after mends.
 	it.each([
 		[
-			"moved a file its list of what its gate judges by names",
+			"moved a file its list of what decides a lane's run names",
 			LISTED[LIST],
-			{ "scripts/other.sh": "echo other\n" },
+			{ "scripts/lanes/other.sh": "echo other\n" },
 		],
 		[
-			"moved its list of what its gate judges by, and nothing the list names",
+			"moved its list of what decides a lane's run, and nothing the list names",
 			`${PKG}/lists/**\n`,
 			{ [LIST]: `# Said anew.\n${PKG}/lists/**\n` },
 		],
-		["keeps no list of what its gate judges by", undefined, undefined],
+		["keeps no list of what decides a lane's run", undefined, undefined],
 		[
-			"keeps a list of what its gate judges by that names no path",
-			"# Nothing is judged by main's own copy.\n",
+			"keeps a list of what decides a lane's run that names no path",
+			"# Nothing decides a lane's run.\n",
 			undefined,
 		],
 	])(
 		"ends 1, writing none, where main moved the package to what the head holds and %s",
 		async (_, list, landing) => {
 			const on = await machine();
-			const first = await packaged(
-				on,
-				list === undefined ? {} : { [LIST]: list },
-			);
+			const first = await packaged(on, {
+				[JUDGES]: LISTED[JUDGES],
+				...(list === undefined ? {} : { [LIST]: list }),
+			});
 			const { under, sha } = await cutOnAnother(on, landing);
 			const out = join(folder(made, "out"), "pass");
 			const gates = gatesReading(PKG);
@@ -423,6 +441,43 @@ function folderPass(PKG: string): void {
 			expect(existsSync(out), "a folder made for the pass").toBe(false);
 		},
 	);
+
+	// A judge that decides no lane may move under a pass: what it
+	// judges, a run over what git makes of the newer main and the head
+	// judges again by that main's copy. The gate says which main the
+	// judge moved since, and the pass holds a line of it for whoever
+	// reads the pass alone.
+	it("writes the pass, saying a judge moved since, where main moved the package to what the head holds and with it a file its gate judges by that decides no lane", async () => {
+		const on = await machine();
+		const first = await packaged(on, LISTED);
+		const { under, sha } = await cutOnAnother(on, {
+			"scripts/other.sh": "echo other\n",
+		});
+		const out = join(folder(made, "out"), "pass");
+		const gates = gatesReading(PKG);
+		const before = await began(on, gates.lent, sha);
+		const main = await mainTakes(on, under);
+
+		const answered = await answer(on, gates.host, sha, undefined, {
+			HARNESS_GATE_OUT: out,
+			HARNESS_GATE_WHOLE: `${sha} ${before} ${first}`,
+			HARNESS_GATE_HELD: "nothing",
+		});
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(standsOnWhatLanded(main, sha));
+		expect(answered.said).toContain(
+			judgeMoved(first, main, `${PKG}/scripts/other.sh`),
+		);
+		const log = passLines(out, sha);
+		expect(log[0]).toBe(`head ${sha} base ${first} tip none`);
+		expect(log.slice(2), "how the log ends").toEqual([
+			"held against the base: nothing",
+			`judge moved since: ${first}`,
+			"rc=0",
+			"",
+		]);
+	});
 
 	// Such a head isn't under main, yet its package is main's own once
 	// what lay under it lands: the last gate judged nothing.
@@ -691,7 +746,7 @@ function folderPass(PKG: string): void {
 		expect(existsSync(out), "a folder made for the pass").toBe(false);
 	});
 
-	it("ends 1, writing none, where origin's main moved, after the whole gate began, a file the head doesn't hold that its list of what its gate judges by names", async () => {
+	it("writes the pass against the main the whole gate began on, saying a judge moved since, where origin's main moved after it began a file the head doesn't hold that its gate judges by and that decides no lane", async () => {
 		const on = await machine();
 		const first = await packaged(on, LISTED);
 		const sha = await moved(on, `${PKG}/lib/apart.ts`);
@@ -699,6 +754,36 @@ function folderPass(PKG: string): void {
 		const gates = gatesReading(PKG);
 		const before = await began(on, gates.lent, sha);
 		const main = await mainMoves(on, `${PKG}/scripts/other.sh`);
+
+		const answered = await answer(on, gates.host, sha, undefined, {
+			HARNESS_GATE_OUT: out,
+			HARNESS_GATE_WHOLE: `${sha} ${before} ${first}`,
+			HARNESS_GATE_HELD: "nothing",
+		});
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(stands(main, sha));
+		expect(answered.said).toContain(
+			judgeMoved(first, main, `${PKG}/scripts/other.sh`),
+		);
+		const log = passLines(out, sha);
+		expect(log[0]).toBe(`head ${sha} base ${first} tip none`);
+		expect(log.slice(2), "how the log ends").toEqual([
+			"held against the base: nothing",
+			`judge moved since: ${first}`,
+			"rc=0",
+			"",
+		]);
+	});
+
+	it("ends 1, writing none, where origin's main moved, after the whole gate began, a file the head doesn't hold that its list of what decides a lane's run names", async () => {
+		const on = await machine();
+		const first = await packaged(on, LISTED);
+		const sha = await moved(on, `${PKG}/lib/apart.ts`);
+		const out = join(folder(made, "out"), "pass");
+		const gates = gatesReading(PKG);
+		const before = await began(on, gates.lent, sha);
+		const main = await mainMoves(on, `${PKG}/scripts/lanes/other.sh`);
 
 		const answered = await answer(on, gates.host, sha, undefined, {
 			HARNESS_GATE_OUT: out,

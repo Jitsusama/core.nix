@@ -25,13 +25,15 @@ gate-objects.sh: if [[ -z $main_id ]]; then
 gate-objects.sh: if listed=$(signing_in ls-remote "$url" refs/heads/main); then
 gate-objects.sh: judged="$judged against $against as the whole gate began, and as $head_id against $main_id by the last gate, which began after origin's main moved to $asked_main"
 gate-objects.sh: judged=$(judged_from "$against" "$began_on") || unjudged=$?
-gate-objects.sh: judges_unmoved "$began_on" "$asked_main" || return 1
 gate-objects.sh: lands=$(merged_of "$main_id" "$head_id") || landed=$?
+gate-objects.sh: lanes_unmoved "$began_on" "$asked_main" || return 1
 gate-objects.sh: local against=${rest%% *} began_on="" base=$asked_main judged unjudged=0
+gate-objects.sh: moved=$(judges_moved "$began_on" "$asked_main")
 gate-objects.sh: on_main=$(folder_of "$began_on") || return 1
 gate-objects.sh: on_main=$(stored rev-parse --verify --quiet "$main_id^{tree}") || return 1
 gate-objects.sh: said+=$'\n'$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" again 2>&1) ||
 gate-objects.sh: said=$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" 2>&1) || true
+gate-objects.sh: since="judge moved since: $began_on"
 gate-objects.sh: stored -c core.commitGraph=false merge-base --is-ancestor "$asked_id" "$asked_main" 2> /dev/null ||
 gate-objects.sh: stored -c core.commitGraph=false merge-base --is-ancestor "$began_on" "$asked_main" 2> /dev/null ||
 gate-objects.sh: stored diff --quiet --no-renames "$head_id^" "$main_id" -- "${named[@]}" 2> /dev/null ||
@@ -51,7 +53,7 @@ hgate-run.sh: [[ -z $MAIN_SHA || -n $MERGED ]] || from=$MAIN_SHA
 hgate-run.sh: [[ -z $MAIN_SHA || -n $MERGED || -n $PACKAGE ]] ||
 hgate-run.sh: [[ -z $MAIN_SHA || -z $NET ]] ||
 hgate-run.sh: [[ -z $laying ]] || ! git cat-file -e "$laying:scripts/lent-check.sh" 2>> ../out/clone.log || has_gate=1
-hgate-run.sh: bare diff --name-only -z --no-renames "$MAIN_SHA" "$main" -- ":(top,literal)$list" "${named[@]}" \
+hgate-run.sh: bare diff --name-only -z --no-renames "$MAIN_SHA" "$main" -- ":(top,literal)$1" "${named[@]}" \
 hgate-run.sh: bare diff --name-only -z --no-renames "$parted" "$main" -- "${named[@]}" > "$1.unsorted" 2>> ../out/clone.log &&
 hgate-run.sh: bare merge-tree --write-tree --name-only -z --no-messages "$MAIN_SHA" "$HEAD_SHA" \
 hgate-run.sh: from=$main
@@ -69,7 +71,6 @@ hgate-run.sh: if [[ -n $MAIN_SHA ]]; then
 hgate-run.sh: if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\n%src=0\n' "$weighed" "$main" "$judging" "$ruled_by" "$counted" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
 hgate-run.sh: if [[ -n $new ]] && printf 'main %s\nhead %s\ntree %s\n' "$MAIN_SHA" "$HEAD_SHA" "$join_tree" > "$new" && mv -fT "$new" "$joined" && [[ -f $joined && ! -L $joined ]]; then
 hgate-run.sh: if [[ -z $MERGED && $MAIN_SHA != "$main" ]]; then
-hgate-run.sh: if text=$(git cat-file blob "$main:$list" 2>> ../out/clone.log); then
 hgate-run.sh: if word=$(git cat-file blob "$laying:scripts/gate-objects.sh" 2>> ../out/clone.log); then
 hgate-run.sh: join_said="join.txt: main $MAIN_SHA head $HEAD_SHA tree $join_tree"
 hgate-run.sh: made=$(bare merge-tree --write-tree "$main" HEAD 2>> ../out/clone.log)
@@ -82,6 +83,7 @@ hgate-run.sh: refused "MAIN_SHA is '$MAIN_SHA', no full commit id, so nothing ju
 hgate-run.sh: ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
 hgate-run.sh: stands=$(bare commit-tree --no-gpg-sign "$join_tree" -p "$MAIN_SHA" -p "$HEAD_SHA" \
 hgate-run.sh: text=$(git cat-file blob "$laying:$list" 2>> ../out/clone.log) || return 0
+hgate-run.sh: text=$(git cat-file blob "$main:$1" 2>> ../out/clone.log) || return 1
 hgate-run.sh: theirs=$(package_tree "$main") || theirs=
 hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/of-neither" && apart "$T/of-neither" "$T/spoken" "$T/neither"; } || unread
 hgate-run.sh: { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
