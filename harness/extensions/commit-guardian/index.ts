@@ -13,7 +13,7 @@ import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { createCommitGuardian } from "./review.ts";
 
 export default function commitGuardianExtension(pi: ExtensionAPI) {
-	declareGuards(GUARDS.commitVerification, GUARDS.prose);
+	declareGuards(GUARDS.publicCommit, GUARDS.commitVerification, GUARDS.prose);
 	registerGuardian(pi, createCommitGuardian(pi), {
 		declaration: GUARDS.commit,
 		enforceWithoutUI: true,

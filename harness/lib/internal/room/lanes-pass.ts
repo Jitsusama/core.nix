@@ -1,0 +1,512 @@
+/**
+ * One pass of the machine's sweep over the folders a start made
+ * sessions under a room's trees.
+ *
+ * A session's end takes its own folder (`lane-goes.ts`), but the
+ * folders of sessions that ended before a harness holding that rule
+ * ran on their machine still stand: 135 of them on 30 machines on 17
+ * December 2026. Nothing listed them, so nobody could say which were
+ * an ended session's, and nothing took one.
+ *
+ * A pass lists every folder of a lane's shape there, a line each:
+ * its sessions and how each stands by the node's and the harness's
+ * records (`lanes-listed.ts`), what stands in it, and its bytes. The
+ * list is written before anything is taken and again once the pass
+ * has taken, each line then saying what came of its folder. Then:
+ *
+ * - an ended session's folder that nobody stands in is taken as a
+ *   session's end takes one, moved aside whole and captured first
+ *   (`lane-goes.ts`), a few a pass;
+ * - a living session's folder is left, and that session is told so
+ *   by its address, once, kept in a file beside the list: of several
+ *   living sessions that began in one, the one the folder is named
+ *   for, else the oldest;
+ * - a folder whose sessions can't be told, or whose records or node
+ *   couldn't be read whole, is left and listed as not known.
+ *
+ * Nothing goes by its age or its size, and every reading that fails
+ * keeps: processes that couldn't be read stand in every folder, a
+ * list that couldn't be written takes nothing and is said in the
+ * pass's line whatever else it says, and a line a session didn't get
+ * is said at the next pass. A pass whose records or node couldn't be
+ * read whole says why in its line, counts no bytes, since it can take
+ * nothing and so holds its runner no longer than the reading took,
+ * and tells no session, leaving the file of who was told as it is.
+ *
+ * Known wrong: of several living sessions that began in a folder
+ * only one is told, which may not be the one that still works there;
+ * and a session that began in a folder under it, not in the folder
+ * itself, is no session of the folder's, and keeps it only while it
+ * lives or is held for its restore.
+ */
+
+import {
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+} from "node:fs";
+import { basename, join } from "node:path";
+import type { Standing } from "../../core/work/node-stands.ts";
+import { sessionAddress } from "../../mesh/address.ts";
+import { oneLine } from "../../mesh/one-line.ts";
+import { messageOf } from "../carry/message.ts";
+import { removeNamedIn } from "../files/remove-tree.ts";
+import { isRecord } from "../record.ts";
+import { writeWhole } from "../write-whole.ts";
+import { laneShaped } from "./lane.ts";
+import type { LaneWent } from "./lane-goes.ts";
+import {
+	type LaneJudged,
+	type LaneRow,
+	laneJudged,
+	laneLine,
+	type SessionRead,
+} from "./lanes-listed.ts";
+
+/** What a file beside a folder moved aside is named once a line said the folder goes. */
+export const GOES_MARK = ".goes";
+
+/**
+ * How many folders one pass takes unless told. One a take left where
+ * it stood counts for none, so those a capture refuses at every pass
+ * never keep the pass from the folders listed after them.
+ */
+const TAKEN_A_PASS = 6;
+
+/** How long from its start a pass goes on starting takes unless told. */
+const TAKES_WITHIN_MS = 20 * 60 * 1000;
+
+/** A session a folder's records name, before the node is asked of it. */
+export type SessionNamed = Omit<SessionRead, "node">;
+
+/** What a pass is given. A string in a reading's place is why it wasn't read whole. */
+export interface LanesPassAsk {
+	/** The room's folder of trees. */
+	readonly trees: string;
+	/** The file the list is written to, beside the sweep's log. */
+	readonly listAt: string;
+	/** The file that keeps which sessions were told of which folders. */
+	readonly toldAt: string;
+	/** This machine, as a line names it. */
+	readonly machine: string;
+	/** The sessions the records name as having begun in each folder. */
+	readonly sessions: (
+		folders: readonly string[],
+	) => Promise<ReadonlyMap<string, readonly SessionNamed[]> | string>;
+	/** How the node says each session stands, every one asked of answered. */
+	readonly node: (
+		ids: readonly string[],
+	) => Promise<ReadonlyMap<string, Standing> | string>;
+	/** The folders a process or a session on the mesh stands in, or nothing where that can't be read. */
+	readonly busy: (
+		folders: readonly string[],
+	) => Promise<ReadonlySet<string> | undefined>;
+	/** Why something stands in a folder by the machine's records, read strictly, or nothing. */
+	readonly standsIn: (folder: string) => Promise<string | undefined>;
+	/** The bytes a folder holds, and whether it holds more than were counted. */
+	readonly measured: (
+		folder: string,
+	) => Promise<{ readonly bytes: number; readonly more: boolean }>;
+	/** Takes an ended session's folder, after its capture. */
+	readonly take: (lane: LaneJudged) => Promise<LaneWent>;
+	/** Says `text` to the session at `address`; answers why it wasn't said, or nothing. */
+	readonly say: (address: string, text: string) => Promise<string | undefined>;
+	/** Why no folder is taken now, or nothing where one may be. */
+	readonly standsDown: () => Promise<string | undefined>;
+	readonly most?: number;
+	readonly withinMs?: number;
+	readonly now?: () => number;
+}
+
+/** What one pass counted. */
+export interface LanesPassed {
+	readonly listAt: string;
+	readonly listed: number;
+	/** The folders of ended sessions, those something stands in among them. */
+	readonly ended: number;
+	readonly taken: number;
+	/** The bytes the folders taken held, as far as they were counted. */
+	readonly takenBytes: number;
+	/** The ended sessions' folders a take left, and why the first was. */
+	readonly kept: number;
+	/** The bytes those hold, and whether any holds more than were counted. */
+	readonly keptBytes: number;
+	readonly keptOver: boolean;
+	readonly firstKept?: string;
+	/** The ended sessions' folders something stands in. */
+	readonly stood: number;
+	readonly lives: number;
+	/** The living sessions told this pass. */
+	readonly told: number;
+	readonly unknown: number;
+	/** Why the records or the node weren't read whole, which leaves every folder not known. */
+	readonly unread?: string;
+	/** Why the list couldn't be written, which takes nothing. */
+	readonly unwritten?: string;
+	/** Why the pass took no more, where folders that may go were left. */
+	readonly notTaken?: string;
+}
+
+/** What a list says stands in a folder nobody stands in. */
+const NOBODY = "nobody";
+
+/** The folders of a lane's shape right in `trees`, real folders alone. */
+function lanesIn(trees: string): string[] {
+	return readdirSync(trees)
+		.filter(laneShaped)
+		.sort()
+		.map((name) => join(trees, name))
+		.filter((path) => {
+			try {
+				return lstatSync(path).isDirectory();
+			} catch {
+				// Gone since it was listed: no folder to say anything of.
+				return false;
+			}
+		});
+}
+
+/** `read`'s answer, a throw read as why it wasn't read. */
+async function whole<T>(read: () => Promise<T | string>): Promise<T | string> {
+	try {
+		return await read();
+	} catch (error) {
+		return oneLine(messageOf(error));
+	}
+}
+
+/**
+ * Each folder judged by what the records and the node say of its
+ * sessions, and why those weren't read whole, where they weren't.
+ */
+async function judgedAll(
+	ask: LanesPassAsk,
+	folders: readonly string[],
+): Promise<{ readonly lanes: LaneJudged[]; readonly unread?: string }> {
+	const named = await whole(() => ask.sessions(folders));
+	const of = (folder: string) =>
+		typeof named === "string" ? [] : (named.get(folder) ?? []);
+	const ids = [...new Set(folders.flatMap((one) => of(one).map((s) => s.id)))];
+	const node =
+		ids.length === 0
+			? new Map<string, Standing>()
+			: await whole(() => ask.node(ids));
+	const unsaid =
+		typeof node === "string" ? undefined : ids.find((id) => !node.has(id));
+	const unread =
+		typeof named === "string"
+			? named
+			: typeof node === "string"
+				? node
+				: unsaid === undefined
+					? undefined
+					: `the node's answer says nothing of session ${unsaid}, which it was asked of`;
+	const lanes = folders.map((folder) =>
+		laneJudged(
+			folder,
+			of(folder).map((one) => {
+				const said = typeof node === "string" ? undefined : node.get(one.id);
+				return { ...one, ...(said === undefined ? {} : { node: said }) };
+			}),
+			unread,
+		),
+	);
+	return { lanes, ...(unread === undefined ? {} : { unread }) };
+}
+
+/** What a list says stands in `lane`. */
+async function standsSaid(
+	ask: LanesPassAsk,
+	lane: LaneJudged,
+	busy: ReadonlySet<string> | undefined,
+): Promise<string> {
+	if (busy === undefined) return "not read";
+	if (busy.has(lane.folder)) return "a process, or a session on the mesh";
+	if (lane.is === "lives") return "a living session";
+	if (lane.is !== "ended") return "no process or session on the mesh";
+	try {
+		return (await ask.standsIn(lane.folder)) ?? NOBODY;
+	} catch {
+		// Who stands there couldn't be asked, which is no nobody.
+		return "not read";
+	}
+}
+
+/** The list as a file's text: what it is, then a line a folder. */
+function listText(
+	ask: LanesPassAsk,
+	rows: readonly LaneRow[],
+	at: number,
+): string {
+	return `${[
+		`# ${ask.machine}: the folders a start made sessions under ${ask.trees}, as a sweep's pass read them at ${new Date(at).toISOString()}.`,
+		"# A line a folder, its parts apart by tabs: the folder; ended, lives or not known; its bytes; the sessions its records name and how each stands; what stands in it; why it is so; and what came of it this pass.",
+		...rows.map(laneLine),
+	].join("\n")}\n`;
+}
+
+/** Writes the list; answers why it couldn't be written, or nothing. */
+function listWritten(
+	ask: LanesPassAsk,
+	rows: readonly LaneRow[],
+	at: number,
+): string | undefined {
+	try {
+		writeWhole(ask.listAt, listText(ask, rows, at));
+		return undefined;
+	} catch (error) {
+		return `its list couldn't be written to ${ask.listAt} (${oneLine(messageOf(error))})`;
+	}
+}
+
+/** The sessions told of each folder, as the file at `path` keeps them. */
+function toldBefore(path: string): Map<string, string[]> {
+	try {
+		const kept: unknown = JSON.parse(readFileSync(path, "utf8"));
+		if (!isRecord(kept)) return new Map();
+		return new Map(
+			Object.entries(kept).flatMap(([folder, ids]) =>
+				Array.isArray(ids)
+					? [[folder, ids.filter((id) => typeof id === "string")]]
+					: [],
+			),
+		);
+	} catch {
+		// None kept, or none this reads: a session may then be told twice,
+		// which costs it a line.
+		return new Map();
+	}
+}
+
+/** What a living session is told of the folder it began in. */
+function toldText(ask: LanesPassAsk, row: LaneRow, id: string, by: string) {
+	const bytes = row.bytes === undefined ? "" : `, holding ${row.bytes} bytes`;
+	return `${ask.machine}: the folder ${row.folder} is left where it stands${bytes}, since session ${id} began in it and ${by}. This machine's sweep takes such a folder only once every session that began in it has ended and nobody stands in it, after a capture of what is only in it. Where your work in it is done, giving back its trees and ending the session lets it go; where it is still needed, nothing is asked of you. This is said once.`;
+}
+
+/** The living session of `row` that is told of it: the one its folder is named for, else the oldest. */
+function toldOf(row: LaneRow): LaneRow["sessions"][number] | undefined {
+	const living = row.sessions
+		.filter((one) => one.is === "lives")
+		.sort((one, other) => one.id.localeCompare(other.id));
+	const tail = basename(row.folder).slice(-8);
+	return living.find((one) => one.id.toLowerCase().endsWith(tail)) ?? living[0];
+}
+
+/**
+ * Tells a living session of each folder one began in, once; answers
+ * how many it told now. Who was told of a folder is kept while the
+ * folder is listed, however it is judged, so a session isn't told
+ * again after a pass that couldn't say whether it lives.
+ */
+async function tellLiving(
+	ask: LanesPassAsk,
+	rows: readonly LaneRow[],
+): Promise<number> {
+	const before = toldBefore(ask.toldAt);
+	const told = new Map<string, string[]>();
+	let now = 0;
+	for (const row of rows) {
+		const ids = [...(before.get(row.folder) ?? [])];
+		const one = row.is === "lives" ? toldOf(row) : undefined;
+		if (one !== undefined && !ids.includes(one.id)) {
+			const unsaid = await whole(async () =>
+				ask.say(sessionAddress(one.id), toldText(ask, row, one.id, one.by)),
+			);
+			if (unsaid === undefined) {
+				ids.push(one.id);
+				now += 1;
+			}
+		}
+		if (ids.length > 0) told.set(row.folder, ids);
+	}
+	try {
+		writeWhole(ask.toldAt, `${JSON.stringify(Object.fromEntries(told))}\n`);
+	} catch {
+		// Not kept: a session told now is told again at the next pass.
+	}
+	return now;
+}
+
+/** What a list says came of a folder a take was asked of. */
+function cameOf(went: LaneWent): string {
+	if (went.kind === "went") {
+		return `taken: what was only in it is kept at ${went.capture}`;
+	}
+	return `kept: ${went.kind === "stays" ? went.why : "it is no real folder of this account's at that path"}`;
+}
+
+/**
+ * One pass: lists every session folder under the room's trees, takes
+ * the ended sessions' that nobody stands in, tells the living
+ * sessions of theirs, and answers what it counted. It throws only
+ * where the trees can't be listed.
+ */
+export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
+	const now = ask.now ?? Date.now;
+	const began = now();
+	const { lanes: judged, unread } = await judgedAll(ask, lanesIn(ask.trees));
+	const read = unread === undefined;
+	const busy = await ask
+		.busy(judged.map((one) => one.folder))
+		.catch(() => undefined);
+	const rows: LaneRow[] = [];
+	for (const lane of judged) {
+		const size = read
+			? await ask.measured(lane.folder).catch(() => undefined)
+			: undefined;
+		rows.push({
+			...lane,
+			stands: await standsSaid(ask, lane, busy),
+			...(size === undefined ? {} : size),
+		});
+	}
+	const ended = rows.filter((one) => one.is === "ended");
+	const may = ended.filter((one) => one.stands === NOBODY);
+	const unlisted = listWritten(ask, rows, began);
+	let notTaken = unlisted;
+	let taken = 0;
+	let takenBytes = 0;
+	let kept = 0;
+	let keptBytes = 0;
+	let keptOver = false;
+	let firstKept: string | undefined;
+	for (const lane of may) {
+		if (notTaken !== undefined) break;
+		const most = ask.most ?? TAKEN_A_PASS;
+		if (taken >= most) {
+			notTaken = `a pass takes ${most} at most, and a pass after this one goes on`;
+		} else if (now() - began > (ask.withinMs ?? TAKES_WITHIN_MS)) {
+			notTaken =
+				"this pass ran past the minutes it takes in, and a pass after this one goes on";
+		} else {
+			notTaken = await whole(ask.standsDown);
+		}
+		if (notTaken !== undefined) break;
+		const went = await ask.take(lane).catch(
+			(error: unknown): LaneWent => ({
+				kind: "stays",
+				why: oneLine(messageOf(error)),
+				said: false,
+			}),
+		);
+		const came = cameOf(went);
+		rows[rows.indexOf(lane)] = { ...lane, came };
+		if (went.kind === "went") {
+			taken += 1;
+			takenBytes += lane.bytes ?? 0;
+		} else {
+			kept += 1;
+			keptBytes += lane.bytes ?? 0;
+			keptOver ||= lane.more === true || lane.bytes === undefined;
+			firstKept ??= came.slice("kept: ".length);
+		}
+	}
+	// Read in part, the records name no living session to tell, and the
+	// file of who was told stays as it is.
+	const told = read ? await tellLiving(ask, rows) : 0;
+	const unwritten = unlisted ?? listWritten(ask, rows, began);
+	return {
+		listAt: ask.listAt,
+		listed: rows.length,
+		ended: ended.length,
+		taken,
+		takenBytes,
+		kept,
+		keptBytes,
+		keptOver,
+		...(firstKept === undefined ? {} : { firstKept }),
+		stood: ended.length - may.length,
+		lives: rows.filter((one) => one.is === "lives").length,
+		told,
+		unknown: rows.filter((one) => one.is === "not known").length,
+		...(unread === undefined ? {} : { unread }),
+		...(unwritten === undefined ? {} : { unwritten }),
+		...(notTaken !== undefined && taken + kept < may.length
+			? { notTaken }
+			: {}),
+	};
+}
+
+/** The line a pass gives its runner's journal. */
+export function lanesLine(passed: LanesPassed): string {
+	const kept =
+		passed.firstKept === undefined
+			? ""
+			: `, holding ${passed.keptOver ? "over " : ""}${passed.keptBytes} bytes, the first since ${passed.firstKept}`;
+	const unread =
+		passed.unread === undefined ? "" : `, every one since ${passed.unread}`;
+	// A list not written is said once: as why no more was taken, where it is.
+	const unwritten =
+		passed.unwritten === undefined || passed.notTaken === passed.unwritten
+			? ""
+			: `; ${passed.unwritten}`;
+	return [
+		`session folders: ${passed.listed} listed in ${passed.listAt}: ${passed.ended} of ended sessions (${passed.taken} taken, holding ${passed.takenBytes} bytes; ${passed.kept} kept by their take${kept}; ${passed.stood} with something standing in them)`,
+		`${passed.lives} of living sessions (${passed.told} told now)`,
+		`${passed.unknown} not known${unread}${passed.notTaken === undefined ? "" : `; took no more: ${passed.notTaken}`}${unwritten}`,
+	].join(", ");
+}
+
+/** Removes `name` from `folder`, what a build left read-only included. */
+function removeHere(folder: string, name: string): void {
+	removeNamedIn(folder, name, undefined, { evenReadOnly: true });
+}
+
+/**
+ * Settles what a pass that was cut short left in `aside`, where
+ * folders are moved before they are taken, and answers a line for
+ * each: a folder marked as going, which a line in its hypha's Journey
+ * said and whose capture is kept, has its removal finished; one not
+ * marked was never captured whole, and is put back under its name in
+ * `trees`, or left where something lies there now. Nothing where no
+ * folder was ever moved aside.
+ */
+export function asideSettled(
+	aside: string,
+	trees: string,
+	remove: (folder: string, name: string) => void = removeHere,
+): string[] {
+	let names: string[];
+	try {
+		names = readdirSync(aside);
+	} catch {
+		// No such folder: nothing was ever moved aside here.
+		return [];
+	}
+	const lines: string[] = [];
+	for (const name of names.filter((one) => !one.endsWith(GOES_MARK))) {
+		const at = join(aside, name);
+		const mark = `${at}${GOES_MARK}`;
+		try {
+			if (names.includes(`${name}${GOES_MARK}`)) {
+				remove(aside, name);
+				rmSync(mark, { force: true });
+				lines.push(
+					`session folders: finished the removal of ${at}, which a pass before this one captured and was cut short in`,
+				);
+			} else if (lstatSync(join(trees, name), { throwIfNoEntry: false })) {
+				lines.push(
+					`session folders: ${at} stays where a pass before this one moved it, since something lies at ${join(trees, name)} now; moving either away lets a pass put it back`,
+				);
+			} else {
+				renameSync(at, join(trees, name));
+				lines.push(
+					`session folders: put ${join(trees, name)} back from ${at}, where a pass before this one was cut short before its capture was kept`,
+				);
+			}
+		} catch (error) {
+			lines.push(
+				`session folders: ${at} couldn't be settled (${oneLine(messageOf(error))}), and a pass after this one tries again`,
+			);
+		}
+	}
+	for (const mark of names.filter((one) => one.endsWith(GOES_MARK))) {
+		const of = mark.slice(0, -GOES_MARK.length);
+		// A mark whose folder went whole, the pass ending before it took the mark.
+		if (!names.includes(of)) rmSync(join(aside, mark), { force: true });
+	}
+	return lines;
+}

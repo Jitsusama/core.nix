@@ -27,6 +27,9 @@ What `../facts.rs` keeps apart from itself for its length:
   reading of the harness's link is held to a second, as a work
   disk's is. The look a node makes as it starts at a link it was
   told is in the folder beside it (`built_from/README.md`).
+- `carried_unwhole.rs`: how many sessions a machine carried off
+  that no settling says whole elsewhere, as its own node says it,
+  and that a word that is no count is never read as a count of none.
 - `declares.rs`: what a machine declares of itself, as another
   machine's node reads it off the machine's record, and which such
   word is passed on to no reader.
@@ -41,6 +44,9 @@ What `../facts.rs` keeps apart from itself for its length:
 - `how_busy.rs`: how busy a machine's processors are as it is
   measured: the count its use is made from, kept between measures,
   and which machine measured says it at all.
+- `io_full.rs`: the share of the last minute in which a machine's
+  disks held all its work at once, as it is measured: which groups
+  it is read from, and what the log is told where one says none.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
 - `kept_for.rs`: a reading kept for a span from when it ended, by

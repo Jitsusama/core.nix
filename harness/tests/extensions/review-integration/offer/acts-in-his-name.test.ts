@@ -23,11 +23,11 @@ import {
 /** What every merge here asks with: no merge goes through without a line for its person. */
 const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
-const URL = "https://github.com/Harbour/world/pull/31";
+const URL = "https://github.com/Harbour/wharf/pull/31";
 
 /** One open change by `author`, read by whoever `signedIn` names. */
 const answers = (author: string, signedIn = "joel"): ExecAnswers => ({
-	"Harbour/world/pulls/31": {
+	"Harbour/wharf/pulls/31": {
 		stdout: JSON.stringify({
 			number: 31,
 			title: "Teach the widget to swim",

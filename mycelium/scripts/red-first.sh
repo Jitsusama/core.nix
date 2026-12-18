@@ -174,11 +174,21 @@
 # It reads the repository from its top, wherever it is asked from: git
 # reads a path given it as from the folder it is run in.
 #
+# A test that never ends on main's code has not failed there, and
+# held the run until a hand ended it. Cargo is run under a watch,
+# red-first-bound.sh beside this file, which ends a run whose test
+# says no result ten minutes after cargo said it had run for over 60
+# seconds, or whose test program says nothing for as long: each such
+# test is said as `hung:`, the last line opens `Hung on main's code`
+# and names them, and nothing is judged (exit 2). A build is bounded
+# by nothing.
+#
 # RED_FIRST_MAIN names main where it isn't `refs/remotes/origin/main`,
 # asked of only for a head that takes main back. RED_FIRST_CARGO names
-# the cargo to run, and RED_FIRST_FLOCK the flock,
-# for this script's own tests. RED_FIRST_THREADS says how many threads
-# the compiler checks the crate on, where the build's jobs shouldn't.
+# the cargo to run, RED_FIRST_FLOCK the flock and RED_FIRST_BOUND a
+# bound shorter than ten minutes, in seconds, for this script's own
+# tests. RED_FIRST_THREADS says how many threads the compiler checks
+# the crate on, where the build's jobs shouldn't.
 set -euo pipefail
 # What a line of Rust leaves open for the next is read in awk, by the
 # words red-first-reads-rust.sh keeps beside this file and says once
@@ -193,18 +203,23 @@ set -euo pipefail
 # there being no script there, or one that lacks any of the six or ends
 # the shell that reads it, this says so and judges nothing, since such a
 # file read here ends this in bash's words or with none, at once or part
-# way through a judgement.
+# way through a judgement. So it is with red-first-bound.sh, by which
+# cargo is run under a watch, read with it for the three it is asked.
 # shellcheck source=scripts/red-first-reads-rust.sh
 reader=$(source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh" > /dev/null 2>&1 &&
+  source "$(dirname "${BASH_SOURCE[0]}")/red-first-bound.sh" > /dev/null 2>&1 &&
   declare -F rust_reader words_of tests_of weighed apart_said nul_in > /dev/null &&
-  echo whole) || true
+  declare -F run bounded hung_ends > /dev/null && echo whole) || true
 if [[ ${reader} != whole ]]; then
-  echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file" \
-    "whole: lay the two in one folder, as scripts/ holds them, then run this again."
+  echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, and red-first-bound.sh," \
+    "by which it runs cargo, aren't both beside this file whole: lay the three in one folder," \
+    "as scripts/ holds them, then run this again."
   exit 2
 fi
 # shellcheck source=scripts/red-first-reads-rust.sh
 source "$(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh"
+# shellcheck source=scripts/red-first-bound.sh
+source "$(dirname "${BASH_SOURCE[0]}")/red-first-bound.sh"
 reads_rust=$(rust_reader)
 # What a writer's shell may hold that bends what git reads here: how
 # a path asked for is matched, which left `*.rs` matching no file,
@@ -2015,54 +2030,10 @@ if [[ -z ${every} ]]; then
   fi
 fi
 
-# One run of the tests asked, over the targets given, or over every
-# target given none. A run that says a result but not that cargo
-# compiled the tree laid here read another build's, so it isn't judged.
-broke='^ *error: (internal compiler error|the compiler unexpectedly panicked)'
-broke+='|^ *error: (the option .Z. is only accepted|unknown (unstable|debugging) option)'
-died='^ *process didn.t exit successfully: .*\(signal: '
-run() {
-  anothers
-  ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
-    -- ${asked[@]+"${asked[@]}"} ${stood_asked[@]+"${stood_asked[@]}"} 2>&1) || true
-  # A compiler that broke on its threads, or wouldn't take them, has
-  # said nothing of the code: it is run once more as it comes. What
-  # it says of code it can't compile never opens as these lines do.
-  # One that takes no threads is refused before any crate is built,
-  # so cargo never says it couldn't compile one; a signal is the
-  # compiler's only where cargo does say so, since a test that dies
-  # by one is said in the same words.
-  if [[ -n ${through} ]] && { grep -qE "${broke}" <<< "${ran}" ||
-    { [[ ${ran} == *"error: could not compile"* ]] && grep -qE "${died}" <<< "${ran}"; }; }; then
-    echo "red-first: the compiler broke building main's code on ${threads} threads, saying:" >&2
-    grep -E "${broke}|${died}" <<< "${ran}" | sed -n '1,3p' >&2
-    echo "red-first: so it is built once more on one, which takes some minutes longer;" \
-      "where it breaks so every time, RED_FIRST_THREADS=1 asks for one from the start." >&2
-    through=""
-    unset RUSTC_WORKSPACE_WRAPPER
-    ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
-      -- ${asked[@]+"${asked[@]}"} ${stood_asked[@]+"${stood_asked[@]}"} 2>&1) || true
-  fi
-  if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
-    echo "Can't judge: main's code with HEAD's tests doesn't compile:"
-    grep -E '^error' <<< "${ran}" || true
-    echo "Next: a test must build on the code its change starts from. Where one names" \
-      "what only the change adds, give its \`test\` commit a stand-in that compiles and" \
-      "fails, as a function whose body is \`todo!()\`, so the test is red there for want" \
-      "of the change; then run this again."
-    exit 2
-  fi
-  if grep -qE '^test .* \.\.\. ' <<< "${ran}" &&
-    ! at="(${tree_at})" awk '$1 == "Compiling" && index($0, ENVIRON["at"]) { built = 1 }
-      END { exit !built }' <<< "${ran}"; then
-    echo "Can't judge: cargo said results without saying it compiled main's code as laid" \
-      "here, ${tree_at}, so they may be of a build another tree left in" \
-      "${CARGO_TARGET_DIR:-its build folder}."
-    echo "Next: run this again; where it says this twice, take that folder away and run" \
-      "it once more."
-    exit 2
-  fi
-}
+# One run of the tests asked, `run`, is red-first-bound.sh's: over the
+# targets given, or over every target given none, it leaves cargo's
+# words in `ran`.
+ran=""
 
 # Each result whose last part is the name, as libtest says it: `ok`,
 # `FAILED` or `ignored`, after a `- should panic` where the test has one.

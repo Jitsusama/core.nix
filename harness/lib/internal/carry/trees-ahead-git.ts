@@ -26,11 +26,19 @@
  * the machine's settings say of that: a tree is cut with the files
  * of its own commit and no other repository's.
  *
+ * A fetch carries that login to wherever the repository's settings
+ * lead it, and only programs are put aside. So a fetch isn't run in
+ * a repository whose own settings say where one goes or what it
+ * trusts: a proxy, a certificate setting, an address written for
+ * another. The machine's own stand, and so does the address of the
+ * remote, which is the one the tree's place was judged by.
+ *
  * Once the ask's time is up no git is started, and its settings
  * are not read either: that reading is made on this thread, ten
  * seconds at most apiece, and would run on past the stop.
  */
 
+import { spawnSync } from "node:child_process";
 import { normalize } from "node:path";
 import {
 	callSignal,
@@ -48,6 +56,65 @@ const STORE = "/nix/store/";
  * read without the parts that would lead out of it again.
  */
 const theirsToWrite = (path: string) => !normalize(path).startsWith(STORE);
+
+/** How long the reading of what leads a repository's fetch may take. */
+const READ_MS = 10_000;
+
+/** The scopes of settings a repository holds itself. */
+const ITS_OWN = new Set(["local", "worktree"]);
+
+/** A setting that says where a fetch goes or what it trusts on the way. */
+const LEADS_A_FETCH = /^(?:http\.|url\.|remote\..*\.proxy)/u;
+
+/**
+ * The git a git's `words` ask for, past what names its repository:
+ * the first that is neither an option nor an option's value.
+ */
+function askedFor(words: readonly string[]): string | undefined {
+	for (let at = 0; at < words.length; at++) {
+		const word = words[at] ?? "";
+		if (word === "-c" || word === "-C") at++;
+		else if (!word.startsWith("-")) return word;
+	}
+	return undefined;
+}
+
+/**
+ * Why a fetch isn't run in the repository `named` names, `top` in a
+ * sentence: the first of its own settings that leads a fetch, or
+ * that they couldn't be read; nothing where none does.
+ */
+function leadsItsFetch(
+	top: string,
+	named: readonly string[],
+): string | undefined {
+	const read = spawnSync(
+		"git",
+		[
+			"--no-pager",
+			"-c",
+			"core.fsmonitor=false",
+			...named,
+			"config",
+			"--list",
+			"--show-scope",
+			"-z",
+		],
+		{ timeout: READ_MS, stdio: ["ignore", "pipe", "ignore"] },
+	);
+	if (read.status !== 0) {
+		return `${top}'s settings couldn't be read before a fetch that carries the machine's login, so it wasn't run.`;
+	}
+	// Each setting is its scope, then its name and its value on two lines.
+	const parts = String(read.stdout).split("\0");
+	for (let at = 0; at + 1 < parts.length; at += 2) {
+		const key = (parts[at + 1] ?? "").split("\n", 1)[0] ?? "";
+		if (ITS_OWN.has(parts[at] ?? "") && LEADS_A_FETCH.test(key)) {
+			return `${top}'s own settings say where a fetch goes or what it trusts (${key}), and a cut's fetch carries the machine's login, so it wasn't run.`;
+		}
+	}
+	return undefined;
+}
 
 /** What keeps a checkout out of the repositories a commit names within it. */
 const ITS_OWN_ALONE = ["-c", "submodule.recurse=false"];
@@ -117,6 +184,13 @@ export function noProgramOfTheirs(exec: Exec): AheadGit {
 		if ("refused" in aside) {
 			kept ??= aside.refused;
 			return notRun(aside.refused);
+		}
+		if (askedFor(args.slice(repository.named.length)) === "fetch") {
+			const led = leadsItsFetch(repository.top, repository.named);
+			if (led !== undefined) {
+				kept ??= led;
+				return notRun(led);
+			}
 		}
 		return exec(command, [...aside.args, ...ITS_OWN_ALONE, ...args]);
 	};

@@ -20,7 +20,7 @@ import {
 } from "../../../../lib/internal/carry/trees-ahead-kept.ts";
 import { standsAhead } from "../../../../lib/internal/carry/trees-ahead-mark.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
-import { namedAhead } from "./support/cut-ahead.ts";
+import { namedAhead, roomy } from "./support/cut-ahead.ts";
 import { bareOrigin, exec, folder, removeAll } from "./support/machines.ts";
 import { TREES } from "./support/room.ts";
 import { worktreesCarried } from "./support/worktrees-carried.ts";
@@ -46,6 +46,7 @@ async function keptOf(count: number) {
 		records: folder(made, "state"),
 		machine: "osprey",
 		now: Date.now(),
+		disk: roomy,
 	};
 	const of = { quest: QUEST, session: SESSION, from: "kestrel" };
 	return { at, home, of, from, named: namedAhead(handed) };

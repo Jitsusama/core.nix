@@ -39,7 +39,7 @@ use crate::store::{Changes, Store};
 /// that task as well. A case with no runtime is refused by the
 /// store's own read on every machine, since the gate that weighs a
 /// change is a Linux's, whose read would else let it by.
-fn watched() -> (tempfile::TempDir, Folders, Changes) {
+pub(super) fn watched() -> (tempfile::TempDir, Folders, Changes) {
     let (dir, store) = store();
     let changes = store.changes().expect("the store tells its changes");
     (dir, store, changes)
@@ -60,7 +60,7 @@ fn set(folder: &Path, mode: u32) {
 }
 
 /// Whether `store`'s reading holds `session`.
-fn holds(store: &Folders, session: &str) -> bool {
+pub(super) fn holds(store: &Folders, session: &str) -> bool {
     sessions(store).iter().any(|one| one == session)
 }
 

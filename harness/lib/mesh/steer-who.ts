@@ -113,6 +113,15 @@ export interface OrderedCarry {
 	 */
 	readonly bulk?: true;
 	/**
+	 * The number of the pass ahead that stands whole at the machine
+	 * it goes to, where its node sent the session's scratch there
+	 * before it ordered the carry
+	 * (lib/internal/carry/scratch-ahead.ts): the carry then brings
+	 * only what changed since. Only a whole number from one up is
+	 * one: a node that sent none says nothing of it.
+	 */
+	readonly ahead?: number;
+	/**
 	 * Set where the seat put the order back in its inbox as it left to
 	 * start again first, having ended a run to go: taken again and
 	 * refused, that run is taken up, as it is for the order that ended it.
@@ -227,6 +236,9 @@ export function orderedFrom(
 		...("bulk" in parsed && parsed.bulk === true
 			? { bulk: true as const }
 			: {}),
+		...("ahead" in parsed && isPassNumber(parsed.ahead)
+			? { ahead: parsed.ahead }
+			: {}),
 		...("endedRun" in parsed && parsed.endedRun === true
 			? { endedRun: true as const }
 			: {}),
@@ -243,8 +255,14 @@ export interface OrderedSteer {
 	readonly from: string;
 	readonly takes?: string;
 	readonly bulk?: true;
+	readonly ahead?: number;
 	readonly endedRun?: true;
 	readonly standsUntil?: string;
+}
+
+/** Whether `pass` numbers a pass ahead: a whole number from one up. */
+function isPassNumber(pass: unknown): pass is number {
+	return typeof pass === "number" && Number.isSafeInteger(pass) && pass >= 1;
 }
 
 /**
@@ -263,7 +281,7 @@ export function orderedAsWritten(
 	ordered: OrderedCarry,
 	endedRun = false,
 ): OrderedSteer {
-	const { to, why, by, takes, bulk, standsUntil } = ordered;
+	const { to, why, by, takes, bulk, ahead, standsUntil } = ordered;
 	return {
 		act: ORDERED_CARRY,
 		to,
@@ -272,6 +290,7 @@ export function orderedAsWritten(
 		from: by,
 		...(takes === undefined ? {} : { takes }),
 		...(bulk ? { bulk } : {}),
+		...(ahead === undefined ? {} : { ahead }),
 		...(endedRun ? { endedRun: true as const } : {}),
 		...(standsUntil ? { standsUntil: standsUntil.toISOString() } : {}),
 	};

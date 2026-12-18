@@ -194,6 +194,17 @@ def sent(device: str, command: str, blocks: int, *, root: bool, synced: bool) ->
     }
 
 
+def folder(tree: str, number: int, command: str, syncs: int) -> dict[str, object]:
+    """One row of the syncs by folder, as the file says it, asked by the agents' slice."""
+    return {
+        "tree": tree,
+        "folder": number,
+        "cgroup": "/agents.slice",
+        "command": command,
+        "syncs": syncs,
+    }
+
+
 def the_index_names_who_made_its_blocks_be_copied(program: str, here: Path) -> None:
     root = here / "cgroup"
     ids = tree(root, "/agents.slice", "/build.slice")
@@ -220,6 +231,9 @@ def the_index_names_who_made_its_blocks_be_copied(program: str, here: Path) -> N
         f"@again[{home}, false]: 40\n"
         f"@extents[{build}]: 900\n"
         f"@syncs[{agents}, pi]: 240\n"
+        f"@synced[{home}, 4711, {agents}, pi]: 200\n"
+        f"@synced[{home}, 4712, {agents}, pi]: 30\n"
+        f"@synced[258, 4711, {agents}, {forged}]: 10\n"
         f"@sent[{volume}, true, false, kworker/u32:5]: 700\n"
         f"@sent[{volume}, true, true, btrfs-transacti]: 900\n"
         f"@sent[{volume}, false, true, pi]: 600\n"
@@ -320,6 +334,17 @@ def the_index_names_who_made_its_blocks_be_copied(program: str, here: Path) -> N
         "syncs": {
             "syncs": 240,
             "most": [{"cgroup": "/agents.slice", "command": "pi", "syncs": 240}],
+            "rest": {"rows": 0, "syncs": 0},
+        },
+        # The same syncs by the folder each file was in: a number in its tree, and no name.
+        "folders": {
+            "syncs": 240,
+            "most": [
+                folder("subvolume 257", 4711, "pi", 200),
+                folder("subvolume 257", 4712, "pi", 30),
+                # One number in two trees is two folders.
+                folder("subvolume 258", 4711, forged, 10),
+            ],
             "rest": {"rows": 0, "syncs": 0},
         },
         "sent": {
