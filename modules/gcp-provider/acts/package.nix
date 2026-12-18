@@ -36,6 +36,10 @@
   family ? null,
   labels ? null,
   checkout ? null,
+  # The program make runs as git, by its whole path, as gcp-image's
+  # GCP_IMAGE_GIT names it, for a machine that reads main elsewhere
+  # than a checkout it fetches; or null, for the git on the path.
+  git ? null,
 }:
 let
   imageShapes = import ../../gcp-image/shapes.nix;
@@ -59,6 +63,7 @@ let
     GCP_PROVIDER_ACT_FAMILY = orNone family;
     GCP_PROVIDER_ACT_LABELS = orNone labels;
     GCP_PROVIDER_ACT_CHECKOUT = orNone checkout;
+    GCP_PROVIDER_ACT_GIT = orNone git;
   };
   # Each in single quotes, as the provider's package.nix says its own, since
   # runtimeEnv writes a word with dashes bare and shellcheck fails it.
@@ -98,6 +103,9 @@ assert lib.assertMsg (shaped "[a-z][a-z0-9]{0,15}" dataDisk) (
 );
 assert lib.assertMsg (checkout == null || shaped wholePath checkout) (
   refused "checkout" checkout "null or a checkout by its whole path"
+);
+assert lib.assertMsg (git == null || shaped wholePath git) (
+  refused "git" git "null or a program by its whole path"
 );
 writeShellApplication {
   name = "gcp-provider-act";

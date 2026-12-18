@@ -33,6 +33,7 @@ let
         family = "made-family";
         labels = "made=up";
         checkout = "/made/checkout";
+        git = "/made/git";
       }
       // settings
     );
@@ -67,6 +68,7 @@ onLinux {
           family = null;
           labels = null;
           checkout = null;
+          git = null;
         }
         && lib.all actsRefuse [
           { carryBucket = "made-images"; }
@@ -78,6 +80,7 @@ onLinux {
           { actsAs = "someone@example.com"; }
           { carryBucket = "gs://made-carry"; }
           { checkout = "made/checkout"; }
+          { git = "git"; }
         ]
       );
 }

@@ -56,6 +56,13 @@ gcp_image=${GCP_PROVIDER_ACT_GCP_IMAGE?package.nix names gcp-image, or says ther
 family=${GCP_PROVIDER_ACT_FAMILY?package.nix names the images family}
 labels=${GCP_PROVIDER_ACT_LABELS?package.nix names the images labels}
 checkout=${GCP_PROVIDER_ACT_CHECKOUT?package.nix names the checkout make reads main in}
+# The machine's git, or the one on the path: never one the asker's
+# surroundings name, since it is what make judges a commit landed by.
+if [[ -n "${GCP_PROVIDER_ACT_GIT?package.nix names the git make runs, or says none}" ]]; then
+  export GCP_IMAGE_GIT=${GCP_PROVIDER_ACT_GIT}
+else
+  unset GCP_IMAGE_GIT
+fi
 export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 CLOUDSDK_CORE_PROJECT=${project}
 # Every call acts as the agents' account, gcp-image's make among them,
 # which names no account of its own.

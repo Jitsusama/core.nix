@@ -7,8 +7,9 @@
 # - image-sign hands gcp-image's sign the ask's sha256 and md5 as a
 #   hashes folder, the images bucket and the account, and answers the
 #   one URL; image-make hands its make the same with the project,
-#   family, labels, landed commit and checkout, logs to made.jsonl and
-#   leaves images.jsonl as it was, and answers the image and its id.
+#   family, labels, landed commit and checkout and the machine's git,
+#   logs to made.jsonl and leaves images.jsonl as it was, and answers
+#   the image and its id.
 # - An ask of another shape, a key it doesn't name, a name off the
 #   prefix, a hash of another shape, no JSON or past 64 KiB is refused,
 #   ending 1, before gcp-image is asked, and the refusal never says the
@@ -73,6 +74,7 @@ chmod +x "${work}/bin/gcloud"
 # failed with nothing logged.
 cat >"${STAND_IN_GCP_IMAGE}" <<'EOF'
 printf 'gcp-image-words %s\n' "$*" >>"${ASKED}"
+printf 'gcp-image-git %s\n' "${GCP_IMAGE_GIT-unset}" >>"${ASKED}"
 verb=$1
 shift
 hashes='' log='' landed='' name=''
@@ -173,6 +175,9 @@ make_ask="{\"name\":\"${name}\",\"sha256\":\"${sha}\",\"md5\":\"${md5}\",\"lande
     grep -qF -- "--bucket made-images --project made-up-project --family made-family --labels made=up --log ${state}/made.jsonl --landed ${landed} --checkout /made/checkout ${name}" "${ASKED}"
 } ||
   fail "image-make asked gcp-image other than make with its settings and the made log"
+# The machine's git, never one its asker's surroundings name.
+grep -qx 'gcp-image-git /made/git' "${ASKED}" ||
+  fail "image-make didn't hand gcp-image the machine's git: $(grep gcp-image-git "${ASKED}")"
 [[ $(sha256sum "${state}/images.jsonl" | cut -d' ' -f1) == "${list_before}" ]] ||
   fail "image-make changed the list makes boot by"
 refused image-make "{\"name\":\"${name}\",\"sha256\":\"${sha}\",\"md5\":\"${md5}\",\"landed\":\"main\"}" main
