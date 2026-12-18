@@ -37,21 +37,71 @@ failing its own write of a longer one.
 
 The lines are:
 
-1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
-   "steers", "releases", "updates", "runs", "carries", "shows",
-   "ends", "ends_starts", "lends", "reopens",
-   "parks", "plain_runs", "feeds", "hands", "patches", "takes",
+1. `{"Hello": {"machine", "realm", "version",
+   "arrangements",
+   "away",
+   "biddings",
+   "brakes",
+   "carries",
+   "carries_starts",
+   "chemosense",
+   "ended_here",
+   "ends",
+   "ends_starts",
+   "entries",
+   "entries_as",
+   "facts",
+   "feeds",
+   "got",
+   "hands",
+   "homes",
    "hyphae",
-   "senses", "views", "ways", "many", "seats", "stood", "stays",
-   "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
-   "weighs", "stands", "uses", "sessions", "starts_of", "entries",
-   "unattended", "renames",
+   "joins_back",
+   "lays_ahead",
+   "lends",
+   "lists",
+   "many",
+   "moves",
+   "parks",
+   "patches",
+   "plain_runs",
    "proves_from",
-   "watched", "watched_most", "entries_as", "away", "chemosense",
-   "steers_surface", "steers_on", "ended_here", "got", "swears",
-   "settles", "joins_back", "carries_starts", "lays_ahead",
-   "settles_landed", "moves"}}`,
-   first, from each end. Each end's
+   "regrows",
+   "releases",
+   "renames",
+   "reopens",
+   "runs",
+   "seats",
+   "secrets",
+   "senses",
+   "sessions",
+   "settles",
+   "settles_landed",
+   "shows",
+   "stands",
+   "starts",
+   "starts_of",
+   "stays",
+   "steers",
+   "steers_on",
+   "steers_surface",
+   "stood",
+   "stops",
+   "swears",
+   "takes",
+   "takes_pi",
+   "unattended",
+   "unbegun",
+   "updates",
+   "uses",
+   "views",
+   "watched",
+   "watched_most",
+   "ways",
+   "weighs"}}`,
+   first, from each end. An end writes the words after `version` in
+   alphabetical order and reads them by name, in whatever order they
+   come. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
    older than it says nothing of machines and is sent nothing. `starts`
@@ -216,60 +266,62 @@ The lines are:
    than it passes over the key, and its node answers the ask as the
    person's own, so no ask that names one is sent to an end that
    doesn't say it.
+   Each word from here to `machine` has a paragraph of its own, in
+   alphabetical order.
+   `arrangements` says it takes an arrangement the other end's node
+   keeps (`Arrangement`, frame 38) for its own node; an end older
+   than it skips the frame, as one it can't read, so none is sent to
+   an end that doesn't say it. Each end says `"arrangements": true`,
+   and an end its node keeps sends them.
    `away` says it reads that the other end's node answers that end
    no more (`Away`, frame 34) and that it answers again (`Back`,
    frame 35); an end older than it skips both, as frames it can't
    read, so neither is sent to an end that doesn't say it. Each
    end says `"away": true`, and an end that runs apart from its
    node sends both.
-   `glimpses` says it hands its node an ask to read what a daemon on
-   its machine serves (`Glimpse`, frame 36), or refuses it saying
-   why; an end older than it would skip the frame, and its asker
-   would wait on an answer that never comes, so it is asked none. No
-   end says it yet.
    `biddings` says it takes a bidding the other end's node keeps
    (`Bidding`, frame 37) for its own node; an end older than it
    skips the frame, as one it can't read, so none is sent to an end
    that doesn't say it. Each end says `"biddings": true`, and an
    end its node keeps sends them.
-   `arrangements` says it takes an arrangement the other end's node
-   keeps (`Arrangement`, frame 38) for its own node; an end older
-   than it skips the frame, as one it can't read, so none is sent to
-   an end that doesn't say it. Each end says `"arrangements": true`,
-   and an end its node keeps sends them.
+   `carries_starts` says it hands its node the carry of a lane
+   that the cell that started it asks (`Carry` with `starter`,
+   frame 16) as that cell's and no program's; an end from before it
+   would drop which cell asks and hand the carry on as a program's,
+   so it is sent none. Each end says `"carries_starts": true`.
    `chemosense` says it answers a chemosense asked of its node
    (`Chemosense`, frame 39), or refuses it saying why, and reads
    the answer to one it asked; an end older than it would skip the
    frame and would end its link at an answer, so none is asked of
    it and none it asks is answered.
-   `steers_surface` says it reads the `surface` a steer's frame says
-   (`Steer`, frame 10) and has its node mark the steer by it; an
-   end older than it drops the word unread and delivers the steer
-   with no mark, which its session reads as the person's own line,
-   so no steer a page asked is sent to an end that doesn't say it.
-   `steers_on` says it passes on a steer whose frame names another
-   machine as the one its session lives on (`Steer`, frame 10); an
-   end older than it drops the word unread and writes the steer
-   into an inbox of its own machine, where no session reads it, so
-   no steer for another machine is sent to an end that doesn't say
-   it. An end that says it hands such a steer to its machine's
-   node, which alone passes one on.
    `ended_here` says it takes how the holds its machine's relayed
    starts began on the other end's machine ended (`EndedHere`,
    frame 41) for its own node; an end older than it skips the
    frame, as one it can't read, so none is sent to an end that
    doesn't say it. Each end says `"ended_here": true`.
+   `glimpses` says it hands its node an ask to read what a daemon on
+   its machine serves (`Glimpse`, frame 36), or refuses it saying
+   why; an end older than it would skip the frame, and its asker
+   would wait on an answer that never comes, so it is asked none. No
+   end says it yet.
    `got` says it takes a worker's word of the lines it got by other
    links (`Got`, frame 42) and holds its own copy of one a worker
    sends on itself for that word; an end older than it skips the
    frame, as one it can't read, so none is sent to an end that
    doesn't say it. Each end says `"got": true`.
-   `swears` says it keeps the key its carries are sworn by, said it
-   by the machine that made its own (`SwearBy`, frame 44), and takes
-   the lines of carries a made machine swore to (`Sworn`, frame 45);
-   an end older than it skips both frames, as ones it can't read,
-   so neither is sent to an end that doesn't say it. Each end says
-   `"swears": true`.
+   `joins_back` says it hands its node an ask to join back a window
+   that waits on the other end's machine (`JoinBack`, frame 48), or
+   refuses it saying why; an end from before it would skip the
+   frame, so it is asked none.
+   `lays_ahead` says it hands its node an ask to lay a pass ahead of
+   a session's carry on its machine, or to drop that landing
+   (`LayAhead`, frame 49), or refuses it saying why; an end from
+   before it would skip the frame, and its asker, which waits with
+   no bound, would wait until the link fell, so it is asked none.
+   `moves` says it hands its node an ask of the moves its machine
+   holds (`Moves`, frame 51), or refuses it saying why; an end from
+   before it would skip the frame, so it is asked none and its
+   asker is told so at once.
    `proves_from` says its node writes `from_proved` only into a
    line whose sender it proved, and strikes the key from every
    other line it hands on; from an end that doesn't say it the key
@@ -280,29 +332,29 @@ The lines are:
    saying why; an end from before it would skip the frame, and its
    asker would wait on an answer that never comes, so it is asked
    none.
-   `joins_back` says it hands its node an ask to join back a window
-   that waits on the other end's machine (`JoinBack`, frame 48), or
-   refuses it saying why; an end from before it would skip the
-   frame, so it is asked none.
-   `carries_starts` says it hands its node the carry of a lane
-   that the cell that started it asks (`Carry` with `starter`,
-   frame 16) as that cell's and no program's; an end from before it
-   would drop which cell asks and hand the carry on as a program's,
-   so it is sent none. Each end says `"carries_starts": true`.
-   `lays_ahead` says it hands its node an ask to lay a pass ahead of
-   a session's carry on its machine, or to drop that landing
-   (`LayAhead`, frame 49), or refuses it saying why; an end from
-   before it would skip the frame, and its asker, which waits with
-   no bound, would wait until the link fell, so it is asked none.
    `settles_landed` says it hands its node an ask to take the
    scratch a carry left on its machine, on the arrival file handed
    (`SettleLanded`, frame 50), or refuses it saying why; an end
    from before it would skip the frame, and its asker would wait
    half an hour on an answer that never comes, so it is asked none.
-   `moves` says it hands its node an ask of the moves its machine
-   holds (`Moves`, frame 51), or refuses it saying why; an end from
-   before it would skip the frame, so it is asked none and its
-   asker is told so at once.
+   `steers_on` says it passes on a steer whose frame names another
+   machine as the one its session lives on (`Steer`, frame 10); an
+   end older than it drops the word unread and writes the steer
+   into an inbox of its own machine, where no session reads it, so
+   no steer for another machine is sent to an end that doesn't say
+   it. An end that says it hands such a steer to its machine's
+   node, which alone passes one on.
+   `steers_surface` says it reads the `surface` a steer's frame says
+   (`Steer`, frame 10) and has its node mark the steer by it; an
+   end older than it drops the word unread and delivers the steer
+   with no mark, which its session reads as the person's own line,
+   so no steer a page asked is sent to an end that doesn't say it.
+   `swears` says it keeps the key its carries are sworn by, said it
+   by the machine that made its own (`SwearBy`, frame 44), and takes
+   the lines of carries a made machine swore to (`Sworn`, frame 45);
+   an end older than it skips both frames, as ones it can't read,
+   so neither is sent to an end that doesn't say it. Each end says
+   `"swears": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
