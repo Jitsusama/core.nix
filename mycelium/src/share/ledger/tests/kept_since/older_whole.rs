@@ -214,6 +214,17 @@ fn a_turn_carries_over_the_lines_of_a_whole_that_names_no_number() {
     );
 }
 
+#[test]
+fn a_line_below_what_the_older_myceliums_whole_holds_changes_nothing() {
+    let (dir, ledgers) = kept_with_a_line_moving(at("one", 2), &notes_as(&at("two", 3)));
+    // A numbered whole with no line after it stood between: the
+    // older mycelium read more than the journal's lines hold.
+    let older = of_notes(at("four", 7));
+    written_by_an_older(dir.path(), &older);
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(*read, older, "the ledger is the whole that stands");
+}
+
 /// The hypha's ledger, held with a line and an older mycelium's
 /// whole that say [`NOTES`] at one count under two texts, after a
 /// scan that finds `disk` on the disk: what it holds the file as.
@@ -272,6 +283,32 @@ fn a_file_a_line_keeps_as_away_is_held_no_longer_under_an_older_whole_that_saw_n
 }
 
 #[test]
+fn a_file_a_line_says_is_held_no_longer_stays_where_the_older_whole_holds_it_newer() {
+    let away = at("one", 3).state();
+    let (dir, ledgers) = kept_with_a_line_moving(at("one", 2), &notes_away(&away));
+    let older = of_notes(at("back", 4));
+    written_by_an_older(dir.path(), &older);
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        *read, older,
+        "a line's word that a file went takes nothing the whole holds at a count past it"
+    );
+}
+
+#[test]
+fn a_file_the_older_whole_keeps_as_away_comes_back_by_no_line_it_has_seen() {
+    let (dir, ledgers) = kept_with_a_line_moving(at("one", 2), &notes_as(&at("two", 3)));
+    let mut older = Ledger::default();
+    older.away.insert(NOTES.to_owned(), at("two", 3).state());
+    written_by_an_older(dir.path(), &older);
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        *read, older,
+        "an entry made of it would be found gone and said deleted to every machine"
+    );
+}
+
+#[test]
 fn what_a_machine_is_believed_to_hold_takes_a_lines_word_only_where_it_is_the_newer() {
     let (newer, older, anew) = ("record/newer.md", "record/older.md", "record/anew.md");
     let said = |count| written(&at("theirs", count).state());
@@ -299,6 +336,28 @@ fn what_a_machine_is_believed_to_hold_takes_a_lines_word_only_where_it_is_the_ne
         ),
         "the line's where it has seen more, the whole's where it has, and a key the whole \
          holds none of as the line says it"
+    );
+}
+
+#[test]
+fn a_machine_only_the_lines_name_goes_where_a_later_line_says_it_went_whole() {
+    let held = format!("{{\"{NOTES}\":{}}}", written(&at("theirs", 3).state()));
+    let moved = format!("{{\"theirs\":{{\"osprey\":{held},\"tern\":{held}}}}}");
+    let (dir, ledgers) = kept_with_a_line_moving(at("one", 2), &moved);
+    line_moving(
+        dir.path(),
+        2,
+        "{\"theirs\":{\"osprey\":null,\"tern\":null}}",
+    );
+    let mut whole = of_notes(at("one", 2));
+    let stood = at("stood", 4).state();
+    whole.theirs.hold("osprey", NOTES.to_owned(), stood);
+    written_by_an_older(dir.path(), &whole);
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        *read, whole,
+        "the machine the whole names holds what it held, and the one a line named and a \
+         later line let go is named no longer"
     );
 }
 
