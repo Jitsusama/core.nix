@@ -10,7 +10,8 @@
 //! the to-do is then told by what else he said of it, so a done that
 //! stood under a put-off, or a put-off under a clear, is his word
 //! again. A put-off is his view alone, and so is its taking back: no
-//! session is told.
+//! session is told. A clear's owner was told of it, so that owner is
+//! owed that it was taken back (owner.rs).
 //!
 //! The record of a to-do his put-off or his clear stands on gives the
 //! ask that takes it back, whole, as `back.ask`, and no other record

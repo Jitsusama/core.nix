@@ -17,8 +17,11 @@
 //! His clear holds to what the to-do asks and to no saying of it
 //! (stream.rs's `joel`): the same asked anew stays cleared. So one
 //! kept here is told for as long as that session says a to-do of that
-//! key, and is let go only to keep to [`MOST`], the one kept longest
-//! first, which the journal is told.
+//! key. One on a to-do still told is never let go for room: its row
+//! would come back for no reason he gave, saying nothing. Those take
+//! no bound of their own, since no more are told than far.rs lists.
+//! Past [`MOST`], only clears whose to-do is told no longer are let
+//! go, the one kept longest first, which the journal is told.
 //!
 //! The file holds beside them what each cleared to-do's owner is
 //! owed or was told of it (owner.rs), the folder's too, so a clear
@@ -44,9 +47,9 @@ use crate::stream::Settled;
 /// The act that clears a to-do.
 pub(super) const ACT: &str = "clear";
 
-/// The most clears on far to-dos kept: as many as far to-dos no
-/// session says are kept (far/kept.rs), past which no list of his
-/// could show them.
+/// The most clears on far to-dos kept before one whose to-do is told
+/// no longer is let go: as many as far to-dos no session says are
+/// kept (far/kept.rs), past which no list of his could show them.
 pub(super) const MOST: usize = 256;
 
 /// The version of the file his clears on far to-dos are kept in.
@@ -85,13 +88,16 @@ impl Clear {
 }
 
 /// His clears on far to-dos, in the order he gave them; what the
-/// owner of each to-do he cleared is owed of it, the folder's too; and
-/// the file both are kept in, none until one is given.
+/// owner of each to-do he cleared is owed of it, the folder's too; the
+/// file both are kept in, none until one is given; and how many words
+/// owed an owner were let go for room since the journal was last told
+/// the count.
 #[derive(Default)]
 pub(super) struct Book {
     path: Option<PathBuf>,
     kept: Vec<Clear>,
     owners: Vec<Owner>,
+    let_go: usize,
 }
 
 /// The clears the file at `path` holds, and what their owners are
@@ -178,6 +184,17 @@ impl Book {
         }
     }
 
+    /// Counts `more` words owed an owner as let go for room.
+    pub(super) fn let_go(&mut self, more: usize) {
+        self.let_go += more;
+    }
+
+    /// How many words owed an owner were let go for room since this
+    /// was last asked.
+    pub(super) fn let_go_since(&mut self) -> usize {
+        std::mem::take(&mut self.let_go)
+    }
+
     /// Says each clear in `here` as his word on its to-do, where the
     /// one who says a to-do of that key in `afar` is the one whose
     /// to-do he cleared.
@@ -223,9 +240,10 @@ impl Acts {
     /// Keeps his clear on the to-do `item` of `says`, which says `said`
     /// now, and answers done once the file holds it; refused, with
     /// nothing kept, where no file is given or it can't be written.
-    /// One let go to keep to [`MOST`] is his word no longer, so its
-    /// to-do waits again.
-    pub(super) fn clear_afar(&self, item: &str, says: &Sayer, said: String) -> Value {
+    /// Past [`MOST`], clears whose to-do `afar` tells no longer are
+    /// let go, the one kept longest first, and none on a to-do still
+    /// told.
+    pub(super) fn clear_afar(&self, item: &str, says: &Sayer, said: String, afar: &Afar) -> Value {
         let mut cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
         if cleared.path.is_none() {
             let nowhere = format!(
@@ -244,7 +262,14 @@ impl Acts {
             at: super::now_ms(),
             seen: says.raised,
         });
-        let let_go = (kept.len() > MOST).then(|| kept.remove(0));
+        let untold = |one: &Clear| afar.get(&one.key).is_none_or(|says| says.of != one.of);
+        let mut let_go = Vec::new();
+        while kept.len() > MOST {
+            let Some(longest) = kept.iter().position(untold) else {
+                break;
+            };
+            let_go.push(kept.remove(longest));
+        }
         if let Err(unwritten) = cleared.keep(kept) {
             let unkept = format!(
                 "his clear on {item} could not be written to the file it is kept in, so \
@@ -253,12 +278,11 @@ impl Acts {
             return error(&Value::Null, "refused", &unkept);
         }
         drop(cleared);
-        if let Some(let_go) = let_go {
+        for one in let_go {
             eprintln!(
-                "<4>todo: his clear on {:?} was let go to keep to the {MOST} kept on to-dos \
-                 sessions on other machines say, the one kept longest, so its to-do waits \
-                 on him again",
-                let_go.key
+                "<5>todo: his clear on {:?} was let go for room, the one kept longest whose \
+                 to-do is told no longer: said again, that to-do waits on him again",
+                one.key
             );
         }
         (self.wake)();
