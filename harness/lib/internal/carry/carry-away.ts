@@ -590,11 +590,13 @@ async function stageTrees(
 	start?: Placing,
 	hands?: TreeHand,
 ): Promise<TreeCarried[]> {
-	const byHand = paths.length >= HANDS_FROM ? hands : undefined;
+	const plain = (path: string) =>
+		startAt(path, start) === undefined && !pins.pinned(path);
+	// Counted over those a hand would take, which are what its start costs.
+	const byHand = paths.filter(plain).length >= HANDS_FROM ? hands : undefined;
 	const packed = (path: string): Promise<TreeCarried> => {
 		const own = startAt(path, start);
-		const plain = own === undefined && !pins.pinned(path);
-		if (byHand !== undefined && room !== undefined && plain) {
+		if (byHand !== undefined && room !== undefined && plain(path)) {
 			return byHand({ path, into: stage, home, owner, room });
 		}
 		return wholeOrNotRun<TreeCarried>(

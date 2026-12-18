@@ -48,9 +48,9 @@ import { severalAtOnce } from "./several-at-once.ts";
 export const PACKED_AT_ONCE = 8;
 
 /**
- * How many trees a carry packs before each goes to a hand of its
- * own (tree-hand.ts): a hand takes half a second to start, which
- * three trees packed by the carry itself take in all.
+ * How many plain trees a carry packs before each goes to a hand of
+ * its own (tree-hand.ts): a hand takes half a second to start,
+ * which three trees packed by the carry itself take in all.
  */
 export const HANDS_FROM = 4;
 
@@ -111,7 +111,11 @@ function indexBytes(path: string): number {
  * its new size; neither memory nor the size of a tree's changes is
  * weighed, as neither was at eight; and it is one carry's count,
  * with no ceiling but the machine's cores and nothing shared with
- * another carry leaving the same machine.
+ * another carry leaving the same machine. Where each tree goes to a
+ * hand (tree-hand.ts) the count is of node processes too, about
+ * 140 MB each as it starts (node 24, 18 December), so 24 of them
+ * hold 3.4 GB on a machine of 48 cores; a machine of four still
+ * starts eight.
  */
 export function packedAtOnce(
 	paths: readonly string[],
