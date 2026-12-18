@@ -10,6 +10,12 @@ use crate::daemon;
 use crate::record::Session;
 use crate::store::Store;
 
+mod opened;
+mod passed;
+mod stubs;
+
+pub(super) use stubs::moved as rows_moved;
+
 /// What a session's record is made of, and all of it: a record made of
 /// the same says the same.
 #[derive(PartialEq)]
@@ -71,7 +77,7 @@ impl<S: Store> Shared<S> {
     /// made.
     pub(super) fn session_records(&self) -> BTreeMap<String, daemon::Record> {
         let parked = self.parks_here();
-        let sessions = self.lock().state.shared_sessions();
+        let sessions = self.sessions_shown();
         let shown: Vec<(String, Shown)> = sessions
             .into_iter()
             .map(|session| {
@@ -89,6 +95,28 @@ impl<S: Store> Shared<S> {
             })
             .collect();
         self.sessions_made.records(shown, session_record)
+    }
+
+    /// The sessions a list of them is made of: those the node
+    /// judges, as it holds them, and after them the row of each stub
+    /// the last judgement read that says a want or a look
+    /// ([`stubs`]), but one whose session the node judges too. A
+    /// row is in no list but this, so what judges this machine's
+    /// sessions never meets one. A row whose stub says what joins
+    /// its session says the words that open it through the node
+    /// that told the stub ([`opened`]), while a link of this
+    /// node's reaches that one.
+    pub(super) fn sessions_shown(&self) -> Vec<Arc<Session>> {
+        let mut sessions = self.lock().state.shared_sessions();
+        let opens = |teller: &str, held: (&str, &str)| {
+            let there = self.asks.there(teller)?;
+            opened::words(&self.realm, held, (teller, &*there))
+        };
+        let rows = stubs::rows(&self.judgements.last(), &self.machine, &opens);
+        let judged = |row: &Arc<Session>| sessions.iter().any(|one| one.id == row.id);
+        let rows: Vec<_> = rows.into_iter().filter(|row| !judged(row)).collect();
+        sessions.extend(rows);
+        sessions
     }
 }
 

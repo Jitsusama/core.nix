@@ -25,6 +25,21 @@ pub(super) struct Unsteered {
     unreached: bool,
 }
 
+impl Unsteered {
+    /// A steer handed nowhere because its session's machine is out
+    /// of reach, untold in the words `why`.
+    pub(super) const fn handed_nowhere(why: String) -> Self {
+        let unreached = true;
+        Self { why, unreached }
+    }
+
+    /// Whether it was handed nowhere for reach, so whoever asked
+    /// may keep it and ask again as it stands.
+    pub(super) const fn went_nowhere(&self) -> bool {
+        self.unreached
+    }
+}
+
 /// Any refusal said in words alone says nothing of reach.
 impl From<String> for Unsteered {
     fn from(why: String) -> Self {

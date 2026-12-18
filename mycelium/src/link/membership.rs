@@ -615,9 +615,9 @@ impl Membership for Realm {
             ended_here: true,
             chemosense: true,
             steers_surface: true,
-            // An end of this build refuses such a steer in words and
-            // writes none of it: its node is handed none to pass on.
-            steers_on: false,
+            // An end of this build hands such a steer to its node,
+            // which passes a pick on, and writes none of it itself.
+            steers_on: true,
             got: true,
             swears: true,
             settles: true,

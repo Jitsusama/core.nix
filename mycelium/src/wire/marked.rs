@@ -36,7 +36,7 @@ pub const NAME_MOST: usize = 128;
 pub const ADDRESS_MOST: usize = 255;
 
 /// The most bytes a machine is named in, a file's name too.
-const MACHINE_MOST: usize = 255;
+pub const MACHINE_MOST: usize = 255;
 
 /// Why a `session` is refused.
 pub const SESSION: &str = "`session` is a session's id in 1 to 256 bytes, and this isn't one: say \
@@ -276,11 +276,8 @@ impl Shaped for SteerCrossed {
     fn shaped(said: &Value) -> Result<Self, &'static str> {
         let all = ["from", "address", "name", "sha", "typed"];
         let said = all_of(said, &all).ok_or(Self::FIELDS)?;
-        let from = said["from"]
-            .as_str()
-            .filter(|from| from.len() <= MACHINE_MOST && crate::store::folders::safe(from).is_ok());
         Ok(Self {
-            from: from.ok_or(FROM)?.to_owned(),
+            from: machine(&said["from"]).ok_or(FROM)?,
             address: address(&said["address"]).ok_or(ADDRESS)?,
             name: name(&said["name"]).ok_or(NAME)?,
             sha: sha(&said["sha"]).ok_or(SHA)?,
@@ -329,7 +326,7 @@ pub struct SteerMark {
 
 /// What `said` says key by key, where it is an object that says each
 /// of `keys`.
-fn all_of<'a>(said: &'a Value, keys: &[&str]) -> Option<&'a Map<String, Value>> {
+pub(super) fn all_of<'a>(said: &'a Value, keys: &[&str]) -> Option<&'a Map<String, Value>> {
     let said = said.as_object()?;
     keys.iter()
         .all(|key| said.contains_key(*key))
@@ -339,7 +336,7 @@ fn all_of<'a>(said: &'a Value, keys: &[&str]) -> Option<&'a Map<String, Value>> 
 /// The surface `said` names: none where it is left out or `null`,
 /// and refused where it is anything but a word a surface is named
 /// by ([`super::Sprout::is_a_surface`]).
-fn surface(said: Option<&Value>) -> Result<Option<String>, &'static str> {
+pub(super) fn surface(said: Option<&Value>) -> Result<Option<String>, &'static str> {
     match said {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(word)) if super::Sprout::is_a_surface(word) => Ok(Some(word.clone())),
@@ -362,9 +359,17 @@ fn sha(said: &Value) -> Option<String> {
     is_a_hash(said).then(|| said.to_owned())
 }
 
+/// The machine `said` names, where it is a name safe as a folder's,
+/// of no more than [`MACHINE_MOST`] bytes.
+pub(super) fn machine(said: &Value) -> Option<String> {
+    let named = said.as_str()?;
+    let fits = named.len() <= MACHINE_MOST && crate::store::folders::safe(named).is_ok();
+    fits.then(|| named.to_owned())
+}
+
 /// The address `said` is, in capitals as an inbox is named, where it
 /// is 1 to [`ADDRESS_MOST`] letters and digits.
-fn address(said: &Value) -> Option<String> {
+pub(super) fn address(said: &Value) -> Option<String> {
     let said = said.as_str()?;
     let fits = (1..=ADDRESS_MOST).contains(&said.len())
         && said.bytes().all(|byte| byte.is_ascii_alphanumeric());

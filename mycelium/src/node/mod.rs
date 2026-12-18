@@ -12430,7 +12430,7 @@ impl<S: Store> Shared<S> {
             || Arc::new(self.team_records()),
             |telling| self.teams_told(telling),
         );
-        let mut sessions = self.lock().state.shared_sessions();
+        let mut sessions = self.sessions_shown();
         self.arrivals.named(&mut sessions);
         let mut timeless = false;
         let heard = |session: &Arc<Session>| {
@@ -14014,7 +14014,8 @@ impl<S: Store> Shared<S> {
             | Request::WasTyped(_)
             | Request::WasSteered(_)
             | Request::WasStarted(_)
-            | Request::SteerCrossed(_) => Err(marks::ANSWERED_BY.into()),
+            | Request::SteerCrossed(_)
+            | Request::SteerPassed(_) => Err(marks::ANSWERED_BY.into()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
             Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
@@ -15271,13 +15272,12 @@ impl<S: Store> Shared<S> {
             .map_err(|error| format!("who asks couldn't be told: {error}"))?
     }
 
-    /// Steers as [`Self::steer`] does, but where `only` names a machine,
-    /// only into the inbox `address` has there, and only while a session
-    /// goes by `address` there, whoever else goes by it elsewhere: once
-    /// none does, it is refused, as what is said was meant for `only`
-    /// alone. A carry is routed by its own rules, which `only` binds
-    /// none of, and the node writes its line itself, so it bears no
-    /// word of `asked`, the surface the node proved asks the steer.
+    /// Steers as [`Self::steer`] does, but where `only` names a machine, only
+    /// into the inbox `address` has there, and only while a session goes by
+    /// `address` there, whoever else goes by it elsewhere: once none does, it
+    /// is refused, as what is said was meant for `only` alone. A carry is routed
+    /// by its own rules, which `only` binds none of, and the node writes its line
+    /// itself, so it bears no word of `asked`, the surface the node proved asks.
     async fn steer_where(
         &self,
         address: &str,
@@ -15290,8 +15290,7 @@ impl<S: Store> Shared<S> {
             Some(ordered::ITSELF) => return Ok(self.own_carry(address, said).await?),
             _ => {}
         }
-        let checked = self.may_say(said).await?;
-        self.steer_seen(address, said, only, checked, asked).await
+        self.steer_judged(address, said, only, asked).await
     }
 
     /// Steers as [`Self::steer_where`] does what isn't a carry of the

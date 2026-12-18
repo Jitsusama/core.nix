@@ -226,6 +226,9 @@ impl<S: Store> Shared<S> {
         began: Option<tokio::time::Instant>,
     ) {
         let twice = self.asks.twice();
+        // Read before the sessions are set, while `last` is still the
+        // judgement before this one.
+        let rows_moved = super::session_made::rows_moved(&reading.presences, last);
         let mut inner = self.lock();
         let within = &mut *inner;
         let placing = (
@@ -242,7 +245,9 @@ impl<S: Store> Shared<S> {
         if let Some(began) = began {
             self.rouse_judging(began, reading);
         }
-        if !events.is_empty() {
+        // A stub's row is no session judged, so one that came, went
+        // or moved is in no event: the watches are told all the same.
+        if !events.is_empty() || rows_moved {
             self.said.sessions_moved();
         }
         for event in events {

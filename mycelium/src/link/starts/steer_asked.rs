@@ -48,4 +48,14 @@ impl Asks {
     ) -> Result<Reply, Unsent> {
         self.steer_sent(teller, steer.passed_to(on)).await
     }
+
+    /// Whether `refused` is what a pick asked to be passed on was
+    /// answered where the end it was asked of is from before an
+    /// end passed a steer on ([`crate::link::asks::older`]): then
+    /// nothing of the pick crossed the link, and it may be made
+    /// again as it stands once that machine's mycelium is newer.
+    #[must_use]
+    pub fn too_old_to_pass(refused: &str) -> bool {
+        refused.ends_with("'s mycelium is too old to pass a steer on")
+    }
 }

@@ -491,17 +491,6 @@ async fn a_pick_for_another_machine_stays_here_where_the_other_end_passes_none_o
     );
 }
 
-/// Stands in for the link's own reading of what an older end
-/// answers, which the case under it asks: the reading isn't
-/// written yet, so the case fails for want of it.
-trait ReadsAnOlderEnd {
-    fn too_old_to_pass(refused: &str) -> bool {
-        todo!("read {refused} as what an older end answers")
-    }
-}
-
-impl ReadsAnOlderEnd for starts::Asks {}
-
 // The node that hears those words keeps the pick to hand again,
 // since nothing of it crossed, and it knows them by their end
 // alone. So what this end really answers of an older far end is
