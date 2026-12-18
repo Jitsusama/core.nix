@@ -92,10 +92,19 @@ describe("the list a machine's config tells for commits bound for a public remot
 			[{ ...rule, unless: 7 }],
 			[{ ...rule, unless: "u".repeat(501) }],
 			[{ ...rule, anyCase: "yes" }],
+			[{ ...rule, path: "\\.pem$" }],
 			Array.from({ length: 65 }, (_, at) => ({ ...rule, rule: `r${at}` })),
 		]) {
 			const list = { ...MADE_UP_LIST, weighed };
 			expect(settledList(list), JSON.stringify(weighed)).toEqual({
+				unread: "shape",
+			});
+		}
+		// A rule of `refuse` that names a floor or what passes was meant
+		// to weigh: read as a pattern alone it would refuse every line.
+		for (const more of [{ entropy: 3.5 }, { unless: "^a+$" }]) {
+			const refuse = [{ rule: "keyed", text: "key=(\\w+)", ...more }];
+			expect(settledList({ ...MADE_UP_LIST, refuse }), "refuse").toEqual({
 				unread: "shape",
 			});
 		}

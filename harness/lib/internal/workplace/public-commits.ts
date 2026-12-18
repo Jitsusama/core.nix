@@ -42,12 +42,18 @@
  * key only where the value is as mixed as one: a pattern that took
  * every such value would refuse plain lines by the hundred. A weighed
  * rule's `text` holds a capture group and is run over each line of
- * the message and each line added, for its every match: the rule
- * refuses the line where a match's first group holds `entropy` or
- * more, Shannon bits a character over the group's characters, a
- * number over 0 and at most 8. A match whose group took no part
- * passes, and so does one whose group `unless` matches, a pattern run
- * over the group alone, in the rule's case. The rules sit in a list
+ * the message and each line added, for its every match, left to
+ * right with none over another: the rule refuses the line where the
+ * first group of a match to take part holds `entropy` or more,
+ * Shannon bits a character over the group's characters, a number over
+ * 0 and at most 8. A match none of whose groups took part passes, and
+ * so does one whose group `unless` matches, a pattern run over the
+ * group alone, in the rule's case. A line is weighed alone, so a
+ * value on the line after its word is not, and a match that passes
+ * takes the characters it matched from the one after it: a pattern is
+ * written to take one value. A weighed rule names no `path`, and a
+ * rule of `refuse` no `entropy` or `unless`: either is a list out of
+ * shape. The rules sit in a list
  * of their own, and not as keys of a rule of `refuse`, because a
  * harness from before this list reads a rule's pattern alone and
  * would refuse every line it took; such a harness passes `weighed`
@@ -97,7 +103,7 @@ export interface PublicCommitRule {
 export interface WeighedCommitRule {
 	/** What a refusal says the rule by. */
 	readonly rule: string;
-	/** Run over each line for its every match; its first group is weighed. */
+	/** Run over each line for its every match, whose first group to take part is weighed. */
 	readonly text: RegExp;
 	/** The fewest Shannon bits a character the group holds to be refused. */
 	readonly entropy: number;
@@ -134,7 +140,7 @@ const REMOTE =
 const RULE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/u;
 
 /** The shape in words, as every sentence about it says. */
-const PUBLIC_COMMITS_RULE = `an object holding remotes, a list of at most ${MOST_REMOTES} remotes, each a host in lower case and a path with no scheme or user, a ".git" at its end dropped, one ending in "/" naming every repository under it, and refuse, a list of at most ${MOST_RULES} rules, no two of one name, each holding rule, a name of at most 40 lower-case letters, digits and hyphens, and text, path or both, each a JavaScript regular expression of at most ${MOST_PATTERN} characters, and, where its case is not to tell, anyCase set true; and, where a value is to be weighed, weighed, a list of at most ${MOST_RULES} rules named as no other rule of either list is, each holding rule, text, such an expression with a capture group, entropy, a number over 0 and at most ${MOST_ENTROPY}, and, where some values pass, unless, such an expression, with anyCase as the others`;
+const PUBLIC_COMMITS_RULE = `an object holding remotes, a list of at most ${MOST_REMOTES} remotes, each a host in lower case and a path with no scheme or user, a ".git" at its end dropped, one ending in "/" naming every repository under it, and refuse, a list of at most ${MOST_RULES} rules, no two of one name, each holding rule, a name of at most 40 lower-case letters, digits and hyphens, and text, path or both, each a JavaScript regular expression of at most ${MOST_PATTERN} characters, and, where its case is not to tell, anyCase set true; and, where a value is to be weighed, weighed, a list of at most ${MOST_RULES} rules named as no other rule of either list is, each holding rule, text, such an expression with a capture group, entropy, a number over 0 and at most ${MOST_ENTROPY}, and, where some values pass, unless, such an expression, with anyCase as the others, and no path, as a rule of refuse holds no entropy and no unless`;
 
 /** The keys a rule holds. */
 const RULE_KEYS = ["rule", "text", "path", "anyCase"];
@@ -171,6 +177,9 @@ function compiled(
 /** One rule as it is written, or nothing where it isn't in the shape read. */
 function ruleIn(row: unknown): PublicCommitRule | undefined {
 	if (!isRecord(row) || slipped(row, RULE_KEYS)) return undefined;
+	// A rule that names a floor or what passes was meant to weigh, and
+	// read by its pattern alone would refuse every line the pattern took.
+	if ("entropy" in row || "unless" in row) return undefined;
 	const { rule, text, path, anyCase } = row;
 	if (typeof rule !== "string" || !RULE_NAME.test(rule)) return undefined;
 	if (anyCase !== undefined && typeof anyCase !== "boolean") return undefined;
@@ -198,6 +207,8 @@ function groupsIn(pattern: RegExp): number {
 /** One weighed rule as written, or nothing where it isn't in the shape read. */
 function weighedIn(row: unknown): WeighedCommitRule | undefined {
 	if (!isRecord(row) || slipped(row, WEIGHED_KEYS)) return undefined;
+	// No path is weighed, so a rule naming one would read as if it did.
+	if ("path" in row) return undefined;
 	const { rule, text, entropy, unless, anyCase } = row;
 	if (typeof rule !== "string" || !RULE_NAME.test(rule)) return undefined;
 	if (anyCase !== undefined && typeof anyCase !== "boolean") return undefined;

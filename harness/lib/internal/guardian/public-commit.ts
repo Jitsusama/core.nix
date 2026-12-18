@@ -295,9 +295,10 @@ export function entropyOf(value: string): number {
 /** Whether any match of `rule` in `line` takes a value it refuses. */
 function weighsIn({ text, entropy, unless }: WeighedCommitRule, line: string) {
 	for (const match of line.matchAll(text)) {
-		const value = match[1];
-		// A group that took no part in the match holds nothing to weigh.
-		if (value === undefined || value === "") continue;
+		// The first group to take part holds the value, as a scan that
+		// names no group reads one; where none did, nothing is weighed.
+		const value = match.slice(1).find((group) => group);
+		if (value === undefined) continue;
 		if (unless?.test(value)) continue;
 		if (entropyOf(value) >= entropy) return true;
 	}

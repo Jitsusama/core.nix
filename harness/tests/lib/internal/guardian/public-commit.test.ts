@@ -574,6 +574,55 @@ describe("a commit bound for a public remote, read against a weighed rule", () =
 		expect(await refusedFor(line)).toBeUndefined();
 	});
 
+	/** What is said of a commit adding `text` as notes.md, by `weighed` alone. */
+	async function saidBy(weighed: unknown[], text: string) {
+		lay("notes.md", text);
+		await git(repo, "add", "-A");
+		const told = settledList({ ...MADE_UP_LIST, weighed });
+		const said = await publicCommitObjection(
+			exec,
+			{ dir: repo, message: CLEAN },
+			told,
+		);
+		return said && "refusal" in said ? said.refusal : undefined;
+	}
+
+	it("is refused for a value that weighs the floor exactly", async () => {
+		const weighed = [{ rule: "keyed", text: "key=(\\w+)", entropy: 1 }];
+
+		expect(await saidBy(weighed, "key=abababab\n")).toContain(
+			"- notes.md line 1, by the rule keyed\n",
+		);
+	});
+
+	it("is refused for each of two lines in a row, the pattern begun anew at each", async () => {
+		const refusal = await saidBy(
+			WEIGHED_LIST.weighed,
+			`token = "${mixed}"\ntoken = "${mixed}"\n`,
+		);
+
+		expect(refusal).toContain("- notes.md line 1, by the rule keyed-value\n");
+		expect(refusal).toContain("- notes.md line 2, by the rule keyed-value\n");
+	});
+
+	it("is refused for a match past ones of no width, which end", async () => {
+		const weighed = [{ rule: "digits", text: "(\\d*)", entropy: 3 }];
+
+		expect(await saidBy(weighed, "ab 0123456789\n")).toContain(
+			"- notes.md line 1, by the rule digits\n",
+		);
+	});
+
+	it("is refused by the first group that took part, where the pattern holds several", async () => {
+		const weighed = [
+			{ rule: "either", text: "key=(\\w+)|token:(\\w+)", entropy: 3.5 },
+		];
+
+		expect(await saidBy(weighed, `token:${mixed}\n`)).toContain(
+			"- notes.md line 1, by the rule either\n",
+		);
+	});
+
 	it("is made where the group took no part in the match", async () => {
 		const told = settledList({
 			...MADE_UP_LIST,
