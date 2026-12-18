@@ -9100,6 +9100,34 @@ ShellRoot {
         now.forYouMoved();
         expect("a kind's row held as its last look left lists nothing",
             emptied.targets().length === 0, JSON.stringify(names(emptied.targets())));
+        // Its step held as its last look leaves, the kind's row is offered
+        // still, holding nothing, so the launcher leaves the step rather
+        // than keep it as it was (Held.js's remade); once it has, For You
+        // lists the row no longer. So too in a For You found by its name
+        // from home, where the launcher holds For You's row as the first
+        // step, saying no source for it, and Now tells it outright, no
+        // row of its own standing above to be asked.
+        const kindKey = "on:waitingOnYou:kind:look";
+        const leftUnder = above => {
+            now.lookTexts = { "a.json": lookAt("a", "Read a") };
+            theLauncher.held = above.concat([{ row: { key: kindKey } }]);
+            laid();
+            now.lookTexts = {};
+            const folded = top(kindKey);
+            const offered = [folded !== null, folded?.verbs().length, now.foldsLeft.any];
+            theLauncher.held = above;
+            root.nowChanged = 0;
+            now.foldLeftSaid();
+            return offered.concat([top(kindKey) === null]);
+        };
+        const underOwn = leftUnder([{ row: { from: now, key: "on" } },
+            { row: { key: "on:waitingOnYou" } }]);
+        const byName = leftUnder([{ row: { key: "on:waitingOnYou" } }]);
+        same("a kind's row held as its last look left is offered holding nothing, and once "
+            + "its step is left For You lists it no longer, under Now's own rows and in a "
+            + "For You found by its name, where Now says outright that it changed",
+            [underOwn, byName, root.nowChanged],
+            [[true, 0, true, true], [true, 0, true, true], 1]);
         Sessions.wanting = [];
         theLauncher.open = stood[0];
         theLauncher.held = stood[1];

@@ -6084,11 +6084,25 @@ Provider {
     // it was shut. Offered holding nothing, the launcher leaves the step
     // for For You, as his - would (Held.js's remade), and For You is said
     // again once it has (foldsLeft), without the row. None otherwise.
+    // The step is looked for under For You however he came to it
+    // (forYouHeld): asked of heldKeys alone, the one look in To Look At
+    // cleared in a For You found by its name stayed as it was, the foot
+    // saying it was cleared (a run on niri, 2026-12-18).
     function foldLeft(kind) {
-        if (!heldKeys().includes(`on:waitingOnYou:kind:${kind}`))
+        if (!forYouHeld().includes(`on:waitingOnYou:kind:${kind}`))
             return [];
         foldsLeft.any = true;
         return [keptAlike(kindsKept, kind, [], () => madeKindRow(kind, []))];
+    }
+    // The keys of the steps the launcher holds below For You's own,
+    // however he came to it: through Now's own rows, or by its name from
+    // home, where For You's is the first step and the launcher holds its
+    // row saying no source for it (Launcher.qml's fromTop), so heldKeys
+    // names none of the steps under it.
+    function forYouHeld() {
+        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        const at = steps.findIndex(step => step.row?.key === "on:waitingOnYou");
+        return at < 0 ? [] : steps.slice(at + 1).map(step => step.row?.key ?? "");
     }
     // Whether a kind's row was offered holding nothing since For You was
     // last said again; read as the steps held change. Never bound to.
@@ -6101,8 +6115,22 @@ Provider {
             if (!provider.foldsLeft.any)
                 return;
             provider.foldsLeft.any = false;
-            Qt.callLater(provider.forYouMoved);
+            Qt.callLater(provider.foldLeftSaid);
         }
+    }
+    // For You said again once the step of a kind left holding nothing
+    // was left. Found by its name from home, no row of Now's stands
+    // above For You to be asked what it holds (changedTo), so the
+    // launcher is told outright and makes the steps it holds again,
+    // from For You's own row down, without the kind's.
+    function foldLeftSaid() {
+        forYouMoved();
+        const steps = launcher && launcher.open ? launcher.held ?? [] : [];
+        if (steps[0]?.row?.key !== "on:waitingOnYou")
+            return;
+        changedWhy = "the rows it holds";
+        changed();
+        changedWhy = "";
     }
     readonly property var kindsKept: keeper()
     // What each kind's row holds as For You was last listed, by kind, read
