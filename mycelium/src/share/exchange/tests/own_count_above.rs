@@ -177,3 +177,79 @@ fn a_harness_log_under_a_count_gone_back_keeps_the_line_written_since() {
         "every line either machine held stands on both, in the order of their times"
     );
 }
+
+// A file of no such shape is taken as it was: what skiff wrote under
+// the count gone back gives way to the copy held above it. Nothing
+// says which of two texts of a plan or of notes is the newer but
+// their versions, and a join by line could bring back what the newer
+// took out.
+#[test]
+fn any_other_file_under_a_count_gone_back_is_taken_as_the_other_holds_it() {
+    const NOTES: &str = "attachments/notes.md";
+    let texts = [
+        "one\n",
+        "one\ntwo\n",
+        "one\ntwo\nthree\n",
+        "one\nthree\nfour\n",
+    ];
+    let (skiff, kestrel) = written_past_a_count_gone_back(NOTES, texts);
+    assert_eq!(
+        held_of(&skiff, &kestrel, NOTES),
+        (Some(texts[2].to_owned()), Some(texts[2].to_owned())),
+        "both hold the copy kestrel held, under the higher count"
+    );
+    assert!(
+        none_beside(&skiff, NOTES, "kestrel") && none_beside(&kestrel, NOTES, "skiff"),
+        "with no copy put beside on either"
+    );
+}
+
+// Nor is a day's journal joined where skiff's holds no entry that
+// kestrel's lacks: kestrel's is the join, and is taken as it is, at
+// the version kestrel holds it, with nothing said of a join.
+#[test]
+fn a_days_journal_that_holds_nothing_more_is_taken_as_the_other_holds_it() {
+    let (one, two, three) = (
+        "05:10 -05:00**: one",
+        "05:40 -05:00**: two",
+        "06:25 -05:00**: three",
+    );
+    let texts = [
+        journal(&[one]),
+        journal(&[two, one]),
+        journal(&[three, two, one]),
+        journal(&[three, one]),
+    ];
+    let texts = texts.each_ref().map(String::as_str);
+    let before = crate::lines::said().len();
+    let (skiff, kestrel) = written_past_a_count_gone_back(DAY, texts);
+    assert_eq!(
+        held_of(&skiff, &kestrel, DAY),
+        (Some(texts[2].to_owned()), Some(texts[2].to_owned())),
+        "both hold the copy kestrel held, which holds every entry of skiff's"
+    );
+    let said = said_since(before, DAY);
+    assert!(
+        !said.iter().any(|line| line.ends_with(SAID_JOINED)),
+        "and no log says a join was made: {said:?}"
+    );
+}
+
+// Nor is a day's journal joined where the two can't be with nothing
+// lost: text above the first entry that only one holds is no entry,
+// and would be dropped.
+#[test]
+fn a_days_journal_that_cant_be_joined_whole_is_taken_as_the_other_holds_it() {
+    let texts = [
+        "one\n",
+        "one\ntwo\n",
+        "one\ntwo\nthree\n",
+        "one\nthree\nfour\n",
+    ];
+    let (skiff, kestrel) = written_past_a_count_gone_back(DAY, texts);
+    assert_eq!(
+        held_of(&skiff, &kestrel, DAY),
+        (Some(texts[2].to_owned()), Some(texts[2].to_owned())),
+        "both hold the copy kestrel held, under the higher count"
+    );
+}
