@@ -63,6 +63,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"yours-to-settle",
 		"not-understood",
 		"taken-back",
+		"carried",
 		"unanswered",
 		"open",
 		// How an ask reached him.
