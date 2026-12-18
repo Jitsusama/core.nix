@@ -365,12 +365,12 @@ fn no_count_says_words_where_none_exists_and_the_mark_where_one_cant_be_said() {
             "its drawer says why under its own name: {said}"
         );
         // Words are copied, and the mark never is.
-        let copies = if words == mark {
+        let returned = if words == mark {
             Value::Null
         } else {
             json!(words)
         };
-        assert_eq!(copied, copies, "{said}");
+        assert_eq!(copied, returned, "{said}");
         contract::page_caused(&inputs, PAGE);
     }
 }
