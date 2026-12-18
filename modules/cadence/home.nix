@@ -359,7 +359,7 @@ in
         the ledger keeps, which a peer's word, a hub round or a unit's
         name may have set, nor any other name a session goes by. An ask
         of the hour's has an owner line only where `owners` names its
-        key, so rank those by key, as `hour:<measure>`, and a quest's
+        key, so rank those by key, as `hour:<measure>`, and a hypha's
         work likewise, whoever holds it. The hour's red lines are said
         as one count, at the highest rank any of them takes, saying how
         many of the lines it counts are of it. A must a session filed
@@ -401,7 +401,7 @@ in
       example = "/home/me/.local/share/open-work-counts.json";
       description = ''
         The file its keeper writes the counts of open work into: the plan
-        items, and the person's asks, left open on quests no live session
+        items, and the person's asks, left open on hyphae no live session
         carries. The hourly card shows each as a line it never judges,
         and a third saying whether the counts were read. When the file
         is missing, torn, more than two hours old or names no count of

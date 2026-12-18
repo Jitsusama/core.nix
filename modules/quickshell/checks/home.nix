@@ -303,6 +303,20 @@ in
         echo "the shell's log said his own words of an answer that reached nobody"
         exit 1
       fi
+      # Each keeping of his words refused where their session isn't heard is one
+      # line, which the hour counts as refusals: the cases keep three for one
+      # session, two of them as one. And none says a word of what he typed.
+      kept=$(grep -a -c -F \
+        'launcher: his words to GONEA, refused unheard for another want, were kept beside' \
+        said.log || true)
+      if [ "$kept" != 3 ]; then
+        echo "the journal said $kept keepings of his words refused unheard, where 3 were kept"
+        exit 1
+      fi
+      if grep -a -F 'cliff path' said.log; then
+        echo "the shell's log said his own words kept from a refusal unheard"
+        exit 1
+      fi
     '';
   };
 
@@ -580,9 +594,11 @@ in
       ${said "first" "asking otherwise than the person's put-off was given on: its steps (b), silent"}
       ${said "first" "of the session KTT752, back silent (b), stood"}
       ${said "first" " s until the person answered it"}
+      ${said "first" ":edit of the session KTT752 waits again, the person's done turned back by its"}
       ${said "first" ":anew of the session KTT752 waits again, raised anew since the person's done"}
       ${said "first" "slack:home of this machine's folder waits again, raised anew since the person's"}
       ${said "first" "given on it (a), a new ask, so it rings once"}
+      ${said "first" "of the session KTT752, back (a), rings nothing after all: that session's ask, which"}
       ${ran "again"}
       ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "again" "slack:home of this machine's folder, back (a), stood"}

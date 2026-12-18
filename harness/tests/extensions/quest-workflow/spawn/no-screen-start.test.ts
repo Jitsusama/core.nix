@@ -123,6 +123,48 @@ describe("a start with no screen of pi's", () => {
 		expect(patience).toEqual([OPEN_PATIENCE_MS]);
 	});
 
+	// A conversation in a host reads no command line, so it can't see
+	// that its start named a model, and would be moved off it onto what
+	// its kind's role runs on.
+	it.each([
+		[
+			"saying no kind where it names its own model, which it keeps",
+			["--model", "anthropic/claude:high"],
+			'{"v":1,"words":"tea"}',
+			{ provider: "anthropic", id: "claude" },
+		],
+		[
+			// A word that names no provider is told no host, so its open
+			// says no model: its kind is all that is left to choose one.
+			"as it came where it names a model by its id alone, which no host is told",
+			["--model", "fable_5.2:high"],
+			'{"v":1,"words":"tea","kind":"find"}',
+			undefined,
+		],
+		[
+			"as it came where it names no model, so its kind chooses one",
+			[],
+			'{"v":1,"words":"tea","kind":"find"}',
+			undefined,
+		],
+	])(
+		"hands on the seed of a start that says a kind of work, %s",
+		async (_how, named, sprout, model) => {
+			await startWithNoScreen(
+				facts({
+					argv: ["node", "pi", ...named],
+					env: {
+						...facts().env,
+						QUEST_WORKFLOW_SPROUT: '{"v":1,"words":"tea","kind":"find"}',
+					},
+				}),
+			);
+
+			expect(sent[0]).toMatchObject({ op: "open", sprout });
+			expect((sent[0] as { model?: unknown }).model).toEqual(model);
+		},
+	);
+
 	it("tends the conversation its host already holds on its log, and has the host adopt one it doesn't", async () => {
 		// As a holder's restart starts it, its model's flags given again.
 		const argv = [

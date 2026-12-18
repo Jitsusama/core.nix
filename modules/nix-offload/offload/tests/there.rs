@@ -4034,15 +4034,45 @@ fn it_says_what_it_takes_a_word_a_line() {
         "lent-only\nwaits-behind\n"
     );
     assert_eq!(takes(), every);
+    // A machine that sends its runs away turns none back for the
+    // sessions it holds, so it doesn't say that it holds them.
+    fs::create_dir_all(config.path().join("nix-offload")).unwrap();
+    fs::write(config.path().join("nix-offload/holds-sessions"), "{}").unwrap();
+    assert_eq!(
+        takes(),
+        every,
+        "a machine that doesn't build for itself said it holds sessions"
+    );
+    fs::remove_file(config.path().join("nix-offload/holds-sessions")).unwrap();
     // #8091's second round, F42 and F63: changed-checks told a run this
     // machine turned away that `--here` runs it, having no way to know
     // the machine builds for itself. It's said here, last.
-    fs::create_dir_all(config.path().join("nix-offload")).unwrap();
     fs::write(config.path().join("nix-offload/builds-itself"), "").unwrap();
     assert_eq!(
         takes(),
         format!("{every}builds-itself\n"),
         "a machine that builds for itself didn't say so"
+    );
+    // Nor could changed-checks know that a machine holds sessions, where
+    // a run asked `--here` would be evaluated beside them: said last,
+    // and only until the mark the machine's file names is there.
+    let mark = config.path().join("holds-none");
+    let file = serde_json::json!({ "unless": mark });
+    fs::write(
+        config.path().join("nix-offload/holds-sessions"),
+        file.to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        takes(),
+        format!("{every}builds-itself\nholds-sessions\n"),
+        "a machine that holds sessions didn't say so"
+    );
+    fs::write(&mark, "").unwrap();
+    assert_eq!(
+        takes(),
+        format!("{every}builds-itself\n"),
+        "a machine whose mark is laid said it holds sessions"
     );
 }
 
@@ -4792,6 +4822,10 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
 #[path = "there/turn_back.rs"]
 mod turn_back;
 use turn_back::{WAITS_HERE, four_held_here};
+
+// A machine that holds sessions, which evaluates no run of its own.
+#[path = "there/sessions.rs"]
+mod sessions;
 
 #[test]
 fn a_changed_run_that_asks_to_wait_here_has_the_turn_one_of_the_four_lets_go() {

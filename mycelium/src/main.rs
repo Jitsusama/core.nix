@@ -77,6 +77,8 @@ use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
 use sharing::{Gift, Sharing, Unsharing};
+#[path = "main/sprout_gives.rs"]
+mod sprout_gives;
 #[path = "main/sprouting.rs"]
 mod sprouting;
 use sprouting::Sprouting;
@@ -210,6 +212,9 @@ use attaching::Attaching;
 mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/opened_for.rs"]
+mod opened_for;
+use opened_for::{for_a_hands_key, opens_for_a_hand, unsaid};
 #[path = "main/piped.rs"]
 mod piped;
 #[path = "main/reader.rs"]
@@ -1167,7 +1172,9 @@ enum Action {
     /// under a name, for what no account's run may do there, as what
     /// only root may. That machine's node runs the words declared and
     /// no others: nothing said here goes with them, no argument, no
-    /// folder, no variable and no input. What it writes comes back as
+    /// folder, no variable and no input, but the one word after `--`
+    /// where the machine says the act takes one, an https address on
+    /// a host it names. What it writes comes back as
     /// it writes it, and this ends with its exit code, or 255 when it
     /// couldn't run or its end was never heard, saying which: after
     /// the second it may have run. A name the machine doesn't declare
@@ -1182,7 +1189,7 @@ enum Action {
     /// node's to stop, and runs on to its own end while the name may
     /// be asked again.
     #[command(after_help = "Example:\n  mycelium act wake-watcher --on kestrel")]
-    Act(Acted),
+    Act(acting::Acted),
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
@@ -2697,16 +2704,6 @@ struct Shared<'a> {
     attachments: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lifted_taking_back: Option<String>,
-}
-
-#[derive(clap::Args)]
-struct Acted {
-    /// The act's name, as its machine declares it: small letters,
-    /// digits and dashes.
-    name: String,
-    /// The machine that runs it, by name.
-    #[arg(long)]
-    on: String,
 }
 
 /// What `mycelium stops` is asked to do.
@@ -5844,7 +5841,16 @@ fn run_as_asked(
                 }
                 maker => maker,
             };
-            match through_here(&socket, &realm, this, (maker, &from), (&machine, &id)) {
+            let opened = through_here(&socket, &realm, this, (maker, &from), (&machine, &id));
+            let opened = match opened {
+                // A hand's key, on a machine none made.
+                Err(Unopened::Refused { kept, .. }) if opens_for_a_hand(way, copies, &kept) => {
+                    let keep = |why: &str| keep_refused(&state, &from, original, why);
+                    for_a_hands_key((&socket, this), &from, (&realm, &machine, &id), keep)
+                }
+                opened => opened,
+            };
+            match opened {
                 Ok(words) => join_through(&words),
                 // Told to its maker alone, as a hold that isn't there
                 // is to a key that attaches: no key asked what it may
@@ -5957,19 +5963,7 @@ fn through_here(
         // the node read them out for it.
         return opened_through(maker, from, None, (realm, machine, id));
     }
-    let stands = stands_of(socket, account).map_err(|(what, why)| {
-        let said = format!(
-            "this machine's node didn't say {what} ({why}), so no session on {machine} is \
-             opened through it now"
-        );
-        match cause_of(&why) {
-            Some(cause) => Unopened::Anothers {
-                said,
-                cause: cause.to_owned(),
-            },
-            None => Unopened::Missed(said),
-        }
-    })?;
+    let stands = stands_of(socket, account).map_err(|(what, why)| unsaid(machine, what, &why))?;
     opened_through(maker, from, Some(&stands), (realm, machine, id))
 }
 
@@ -6032,7 +6026,7 @@ fn maker_laid(places: &Places) -> Result<String, String> {
         .map_err(|error| {
             format!("the record of which machine made this one can't be read ({error})")
         })?
-        .ok_or("no machine is kept as the one that made this one")?;
+        .ok_or(opened_for::MADE_BY_NONE)?;
     // Read after the record, which is put in place after its mark.
     match places.maker_said_first() {
         Ok(false) => Ok(maker),
@@ -6707,7 +6701,8 @@ fn health(socket: &Path, held: bool, here: Here, realm: String) -> io::Result<()
 /// Prints what hindsight says of the placements kept over the last
 /// `hours`, judged by the balance kept beside them, or, given a file of
 /// weights to `replay`, what placing them again under those says, each
-/// machine judged by what the node read through `reads` guards now.
+/// machine judged by what the node read through `reads` guards now. A
+/// day's file whose lines name facts it doesn't say is said first.
 fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
     let PlacementsAsked {
         hours,
@@ -6729,16 +6724,19 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
         .checked_sub(jiff::SignedDuration::from_hours(i64::from(hours)))
         .map_err(io::Error::other)?;
     let since_day = since.to_zoned(now.time_zone().clone()).date();
-    let records: Vec<mycelium::placements::Record> =
-        kept_lines(&state.join("placements"), since_day)?
-            .into_iter()
-            .filter(|record: &mycelium::placements::Record| {
-                record
-                    .at
-                    .parse()
-                    .is_ok_and(|at: jiff::Timestamp| at >= since)
-            })
-            .collect();
+    let (records, lacking) = mycelium::placements::read(&state.join("placements"), since_day)?;
+    for file in &lacking {
+        tell!("mycelium: {file}");
+    }
+    let records: Vec<mycelium::placements::Record> = records
+        .into_iter()
+        .filter(|record: &mycelium::placements::Record| {
+            record
+                .at
+                .parse()
+                .is_ok_and(|at: jiff::Timestamp| at >= since)
+        })
+        .collect();
     let readings: Vec<mycelium::balance::Reading> = kept_lines(&state.join("balance"), since_day)?
         .into_iter()
         .filter(|reading: &mycelium::balance::Reading| {
@@ -6767,28 +6765,8 @@ fn kept_lines<T: serde::de::DeserializeOwned>(
     folder: &Path,
     since: jiff::civil::Date,
 ) -> io::Result<Vec<T>> {
-    let entries = match std::fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
-    let mut days: Vec<(jiff::civil::Date, PathBuf)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            let day = path
-                .file_name()?
-                .to_str()?
-                .strip_suffix(".jsonl")?
-                .parse()
-                .ok()?;
-            Some((day, path))
-        })
-        .filter(|&(day, _)| day >= since)
-        .collect();
-    days.sort();
     let mut lines = Vec::new();
-    for (_, path) in days {
+    for path in mycelium::placements::days_since(folder, since)? {
         let text = std::fs::read_to_string(path)?;
         lines.extend(
             text.lines()
@@ -10336,10 +10314,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
-/// as it does of one from before `--unattended`, whose word goes
-/// only where it is said ([`sprouting::below_before_unattended`]),
-/// and of one from before `--tolerate`
-/// ([`sprouting::below_before_tolerate`]).
+/// as it does of one from before `--give`, `--unattended` or
+/// `--tolerate`, each word going only where it is said
+/// ([`sprouting::below_before`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;
     let once = match (&asked.on, &asked.once) {
@@ -10395,11 +10372,8 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     if before_quest(&ask, &answer) {
         return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
     }
-    if sprouting::below_before_unattended(&ask, &answer) {
-        return quest_refused(&asked.output, sprouting::before_unattended());
-    }
-    if sprouting::below_before_tolerate(&ask, &answer) {
-        return quest_refused(&asked.output, sprouting::before_tolerate());
+    if let Some(before) = sprouting::below_before(&ask, &answer) {
+        return quest_refused(&asked.output, before);
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(

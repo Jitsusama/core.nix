@@ -311,7 +311,7 @@ async fn serve_session<S: Store>(
         Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
         Ok(Asked::Tends(word)) => tends::keep(&shared, Some(client), word, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
-        Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
+        Ok(Asked::Run(asked)) => run::run(&shared, client, *asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::ShareOwn(asked)) => share::answer(&shared, client, asked, writing).await,
         Ok(Asked::Settle(asked)) => holdings.settle_there(&shared, client, asked, writing).await,

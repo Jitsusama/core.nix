@@ -17,12 +17,15 @@ import {
  * when it applies. Lower this as the declaration shrinks. It rose
  * by 130 on 16 December for `answered`, a parameter of its own since
  * no other says the person answered: how to use it is said by the
- * refusal that holds a close, where it applies. It rose by 400 on
+ * refusal that holds a close, where it applies. It rose by 90 on
+ * 17 December for the kinds of work an inoculate may say, which pick
+ * its session's model: a session that starts another through this
+ * tool reads no other declaration that names them. It rose by 400 on
  * 18 December for the fence a fresh session starts in on the person's
  * own machine: its starter says none before the start, so what that
  * fence refuses there is said where the start is asked.
  */
-const MOST_DECLARED = 6_830;
+const MOST_DECLARED = 6_920;
 
 /** What the declaration says of the argument `name`. */
 function said(name: keyof typeof QUEST_PARAMETERS.properties): string {
@@ -51,6 +54,16 @@ describe("the quest tool's declaration", () => {
 		);
 		expect(said("reason")).toContain(
 			"mission: the word that changes one stated.",
+		);
+	});
+
+	// A sprouted cell that read «germinate: … rebranch: …» beside a
+	// reclassify it was told to make named the leading hypha anyway and
+	// was refused for having none: 5 times in 5 sessions on one machine
+	// on 18 December 2026. Reclassify takes it now, and says so here.
+	it("says a reclassify to a ramus takes its leading hypha", () => {
+		expect(said("leading")).toContain(
+			"germinate, reclassify: a ramus's leading hypha.",
 		);
 	});
 

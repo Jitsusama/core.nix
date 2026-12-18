@@ -387,6 +387,19 @@ Pieces, so a change to one piece touches that piece's note.
   session to start a cell by its own judgement for a piece of
   work with an outcome of its own, asking nobody, unless a live
   hypha already holds it; a strict session is told no such rule.
+  Every call says the `kind` of work it hands over, one of eight
+  worded in the parameter itself (`lib/roles/kinds.ts`), and the
+  kind chooses what the new session runs on: it goes to mycelium
+  as a word of its own (`--kind=find`) and never as a model, the
+  node lays it in the seed it hands the session, and the machine
+  the session lands on turns it into a model by its own table
+  (`lib/mesh/sprout-kind.ts`, `lib/roles/handed.ts`). So the call
+  needs to know nothing of where the start lands. A mycelium or a
+  node from before a sprout said a kind refuses the word and
+  begins nothing, and the start is asked again without it, as
+  before a kind was said. The answer to a start that began says
+  whether its kind went with it. A call that reached the tool
+  with no kind starts nothing and is told the kinds.
   It runs
   `mycelium sprout` from the session's folder, as the launcher's
   Start New Work and a terminal do, rather than asking the node's

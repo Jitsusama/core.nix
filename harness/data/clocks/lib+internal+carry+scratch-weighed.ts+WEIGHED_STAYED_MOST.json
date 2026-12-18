@@ -1,0 +1,7 @@
+{
+	"name": "WEIGHED_STAYED_MOST",
+	"where": "lib/internal/carry/scratch-weighed.ts",
+	"number": 4000000,
+	"unit": "entries",
+	"why": "The most entries one needed folder that stays is weighed through, each folder on a count of its own: eight times what a scratch in parts is walked on, so a folder left whole for its count of entries still says its bytes. A folder past it is named with no bytes and counted as not weighed."
+}

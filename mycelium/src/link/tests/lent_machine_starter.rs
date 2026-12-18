@@ -16,6 +16,9 @@
 
 use super::*;
 
+mod unvouched;
+mod vouched;
+
 /// Skiff's end of a link that hears tern as a worker, on `skiff`, and
 /// the far end's writing half.
 fn hears_tern_lent(
@@ -141,8 +144,9 @@ async fn a_starter_not_kept_of_a_lent_machine_is_said_once_a_link() {
         [
             "tern says HOME01 started held-lane there, and this machine's rows show \
              that address on another machine than tern, so its word of who started it \
-             is not kept: a lent machine's node speaks for its own sessions alone; \
-             said once while this link stands"
+             is not kept while that address's machine lists no such hold: a lent \
+             machine's node speaks for its own sessions alone; said once while this \
+             link stands"
         ],
         "once for the two, naming the first"
     );

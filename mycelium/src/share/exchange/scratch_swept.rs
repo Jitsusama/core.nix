@@ -2,8 +2,10 @@
 //! node's own hand and then, on a machine whose sessions run as
 //! another account than its node, by that account, asked for what
 //! the node's hand couldn't empty and for what lies where the node
-//! can't see.
+//! can't see; and that account told which hyphae this machine holds
+//! a session of, since it lets no scratch go under one.
 
+use std::collections::BTreeSet;
 use std::time::Instant;
 
 use super::super::ended::{Removal, take_away_keeping_aside};
@@ -11,6 +13,19 @@ use super::super::shed;
 use super::{Exchange, SWEEP_AGAIN};
 
 impl Exchange {
+    /// Says which hyphae this machine itself holds a session of, as
+    /// the link read before this act, to the asking this process
+    /// does, where it does any ([`shed::here`]): a scratch that
+    /// stayed while a session of its hypha was held here is asked of
+    /// afresh as that session is read gone ([`Sheds::held_here`]).
+    ///
+    /// [`Sheds::held_here`]: shed::Sheds::held_here
+    pub fn held_here(&self, hyphae: &BTreeSet<String>) {
+        if let Some(sheds) = shed::here(&self.places.scratch) {
+            sheds.held_here(hyphae);
+        }
+    }
+
     /// Takes ended quest `id`'s scratch away on this machine, as
     /// concluding it did where it ended, saying whether it is gone, but
     /// for this machine's own copies moved aside in it before it was

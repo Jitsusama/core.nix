@@ -22,6 +22,7 @@ import {
 } from "../../lib/mesh/presence.ts";
 import type { WindowPlace } from "../../lib/terminal/index.ts";
 import { questSessionName } from "./render.ts";
+import { presencesHere } from "./sessions/presences-here.ts";
 
 /** The window titles presence last gave, newest first. */
 function titlesOf(presences: readonly Presence[]): string[] {
@@ -69,10 +70,7 @@ export function presenceHere(session: string): Presence | undefined {
 	);
 }
 
-/** Every peer's presence on this machine, as the mesh last wrote it. */
-export function presencesHere(): Presence[] {
-	return createPresences(join(stateDir("mesh-workflow"), "presence")).all();
-}
+export { presencesHere };
 
 /**
  * Every address a presence on this machine lists, in capitals, for

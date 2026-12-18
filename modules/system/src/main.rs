@@ -64,7 +64,7 @@ fn help() -> Help {
     )
     .example(
         "system serve --socket SOCKET",
-        "the record held ready there for the views, read again every 15 s",
+        "the record held ready there for the views, read again every 15 s while one looks",
     )
     .exit(Exit::Usage, "the words are unknown")
     .exit(Exit::NotFound, "no part lists the machine named")

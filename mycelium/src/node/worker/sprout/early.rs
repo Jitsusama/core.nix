@@ -1,7 +1,7 @@
 //! What a worker socket holds a sprout to before it reads who asks:
 //! its words, the cell its work comes from, the quest it names, the
-//! id it names for its quest to be made under and
-//! the taints it says its work tolerates. One refused here costs no
+//! id it names for its quest to be made under, the gift it asks of
+//! that quest and the taints it says its work tolerates. One refused here costs no
 //! reading of a hold, and the node's log says a line of it, since no
 //! line after would.
 
@@ -25,13 +25,27 @@ type Said<'a> = (String, Named<'a>);
 /// When it says no words, more than [`WORDS_MOST`] bytes of them, an
 /// asker, a fence other than the strict one, a cell that is none, a
 /// quest that is no id, an id for its quest to be made under that it
-/// may not name ([`made_as`]), or more taints or a longer one than a
+/// may not name ([`made_as`]), a gift of no quest ([`gives_unnamed`]),
+/// or more taints or a longer one than a
 /// sprout may name ([`keys_refused`]): in the words its asker hears,
 /// of which the log says its line ([`RefusedAt::said`]).
 pub(super) fn judged<'a>(asked: &'a Sprouting, at: (&str, &str)) -> Result<Said<'a>, String> {
     read(asked, at).map_err(|(why, in_its_place)| {
         RefusedAt::Worker.say(in_its_place.unwrap_or(&why));
         why
+    })
+}
+
+/// What refuses a sprout on `here` that asks a gift, `give`, and
+/// names no `quest` to give: the word asks that the machine its
+/// lane lands on be given the hypha `quest` names, and means
+/// nothing without one.
+fn gives_unnamed(quest: Option<&str>, give: bool, here: &str) -> Option<String> {
+    (give && quest.is_none()).then(|| {
+        format!(
+            "{here} takes `give` on a sprout only with `quest`, the hypha it gives, so nothing \
+             was started: name the hypha or leave `give` out"
+        )
     })
 }
 
@@ -80,6 +94,7 @@ fn read<'a>(asked: &'a Sprouting, (realm, here): (&str, &str)) -> Result<Said<'a
     // socket holds it, and refused in that socket's words.
     let under = made_as(quest, asked.quest_as.as_deref(), here);
     let under = under.map_err(|why| (why, Some(RefusedAt::NOT_MADE_AS)))?;
+    gives_unnamed(quest, asked.give, here).map_or(Ok(()), |why| Err((why, None)))?;
     keys_refused(&asked.tolerates, realm).map_or(Ok(()), |why| Err((why, None)))?;
     Ok((words.to_owned(), (from, quest, under)))
 }

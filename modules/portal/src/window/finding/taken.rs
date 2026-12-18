@@ -190,10 +190,13 @@ impl<Out: Write> Window<Out> {
         for by in &back {
             self.beheld.answers.gives_back(by);
         }
+        // Either is what became of his Done, and untaken no more.
         for turn in turned {
+            self.beheld.untaken.settled(&turn.key);
             self.beheld.turned.turns(turn);
         }
         for key in &done {
+            self.beheld.untaken.settled(key);
             self.beheld.turned.took(key);
         }
         if !refused.is_empty() {

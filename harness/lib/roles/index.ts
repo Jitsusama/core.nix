@@ -3,18 +3,35 @@
  * actually exposes: which models are archaic, and which of the rest
  * are premium, primary and light. And named at a session's start: the
  * kinds of work a session is started for, the table that names each
- * kind's models, and what a kind runs on on a machine.
+ * kind's models, and what a kind runs on on a machine. And said by a
+ * session that hands work on: the kinds it names, the role each
+ * folds to, and the kind a start's seed hands its session.
  */
 
 export {
 	type ArchaicFinding,
 	findArchaic,
 } from "./archaic.ts";
-export { levelAsked } from "./asked.ts";
+export { levelAsked, modelAsked } from "./asked.ts";
 export {
 	deriveRoles,
 	type RoleAssignment,
 } from "./derive.ts";
+export {
+	handKind,
+	isKindHanded,
+	KIND_HANDED,
+	type KindHanded,
+	seedKind,
+	seedSayingNoKind,
+} from "./handed.ts";
+export {
+	isWorkKind,
+	KIND_SAYS,
+	roleOfKind,
+	WORK_KINDS,
+	type WorkKind,
+} from "./kinds.ts";
 export type { RoleModel } from "./model.ts";
 export { unnamedRole } from "./named.ts";
 export {
@@ -27,6 +44,7 @@ export {
 	candidateWord,
 	isWorkRole,
 	parseRolesTable,
+	ROLE_ENTRY,
 	ROLE_PROVIDER,
 	type RoleCandidate,
 	type RolesTable,

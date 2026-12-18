@@ -578,12 +578,19 @@ that goes through starts the hour again, and leaves a pause already told
 as told. A pause is told once it's a day old and the machine hasn't
 switched for a day, whoever asked for the switch, so a machine an asker
 updates under a pause is told nothing of it; a switch stands in for
-keeping up, though one can be made without reaching main. The follower reads
-the last switch from the system profile, since a switch starts it again
-knowing nothing it told; an ask that ends unchanged switches nothing and
-doesn't count, and a rollback or a failed switch's way back does. A
-follower started again tells a pause that still stands as one never
-told. The follower's own words name no command to type.
+keeping up, though one can be made without reaching main. The follower
+reads the last switch from the system profile, since a switch starts it
+again before it may have told anything; an ask that ends unchanged
+switches nothing and doesn't count, and a rollback or a failed switch's
+way back does. The pause told is kept beside what the machine runs, in
+`follower-told.json`, once a command gave its notice, so a follower
+started again doesn't tell it again inside the week it was told in, an
+unreadable held file's among them; where the account has no home to
+keep it in, each start tells it again. A notice is to name no command,
+no file to make and no way to ask, since a desktop has nowhere to do
+them: a daemon's why is given up to where it turns to what its asker
+does next or to a line of Nix's, without any command it names, and the
+follower's log keeps each why whole.
 An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own

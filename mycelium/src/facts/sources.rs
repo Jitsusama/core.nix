@@ -26,6 +26,9 @@ pub struct Sources {
     pub found_queue: Option<PathBuf>,
     /// Its disk guard's status, if it keeps one anywhere.
     pub disk_guard: Option<PathBuf>,
+    /// The file its machine's disk guard keeps its counts of each
+    /// disk in, for any account to read, if one is looked for.
+    pub disk_account: Option<PathBuf>,
     /// What its configuration declares, or none where nothing it declares
     /// is to be trusted, so its facts say only what is measured.
     pub declared: Option<PathBuf>,
@@ -68,6 +71,17 @@ pub struct Sources {
     pub takes_hyph: TakesHyph,
 }
 
+/// The file a machine's disk guard keeps its counts in: in the
+/// guard's own folder of where its system keeps a service's state.
+fn disk_account() -> PathBuf {
+    let state = if std::env::consts::OS == "macos" {
+        "/var/db"
+    } else {
+        "/var/lib"
+    };
+    Path::new(state).join("disk-guard").join("account.json")
+}
+
 impl Sources {
     /// Where this machine's account keeps each. A machine measured in
     /// this crate's own tests looks for no record in its data home: one
@@ -83,6 +97,7 @@ impl Sources {
             told_queue: None,
             found_queue: found_here(),
             disk_guard: place::disk_guard(),
+            disk_account: Some(disk_account()),
             declared: Some(place::declared()),
             reached: place::reached(),
             updated: place::updated(),
@@ -144,6 +159,7 @@ impl Sources {
             told_queue: None,
             found_queue: None,
             disk_guard: None,
+            disk_account: None,
             declared: None,
             reached: "/nowhere".into(),
             updated: "/nowhere".into(),

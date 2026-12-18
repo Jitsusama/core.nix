@@ -288,7 +288,7 @@ impl Tray {
             let was = units.get(&said.unit);
             // Whether this is the first word of it since it lay unsensed.
             let lay = was.is_some_and(|kept| kept.unsensed);
-            let (fields, changed) = changes::read(was.map(|kept| &kept.fields), &said.fields);
+            let event = Event::read(&said.unit, was.map(|kept| &kept.fields), &said.fields);
             let here = by.read_here(was.and_then(|kept| kept.here), now);
             let (was, behind) = (was.map(|kept| kept.ended), older(&said.fields, was));
             // A line that says no state leaves a change that ended as it
@@ -297,7 +297,7 @@ impl Tray {
             let ends = said.ends || (stateless && was == Some(true));
             // A read older than the one kept is from a copy behind the
             // last, and says again what was, not what moved.
-            if behind || (changed.is_empty() && was == Some(ends)) {
+            if behind || (event.changed.is_empty() && was == Some(ends)) {
                 found.same += 1;
                 if let Some(kept) = units.get_mut(&said.unit) {
                     (kept.said, kept.here) = (kept.said.again(now), here);
@@ -331,11 +331,6 @@ impl Tray {
             room -= usize::from(was.is_none());
             found.moved += 1;
             asked |= asking.senses(&said.unit);
-            let event = Event {
-                unit: Some(said.unit.clone()),
-                changed,
-                fields,
-            };
             let (moved, lay) = ((&said.unit, &event, ends), (lay, whole));
             found
                 .fed

@@ -43,6 +43,9 @@ const READ_AS_FILE =
 /** How many lstats of a folder's files are asked at once. */
 const AT_ONCE = 64;
 
+/** How many entries of one folder are listed between looks at the clock. */
+const LISTED_BETWEEN = 1024;
+
 /**
  * The most entries weighed over all the folders one packing leaves:
  * about twelve seconds of a disk's answers on 16 December 2026, read
@@ -120,6 +123,17 @@ function noneWhereGone(error: unknown): undefined {
 	return undefined;
 }
 
+/** The lengths of the plain files at `files` in all, one gone since counting none. */
+async function lengthsOf(files: readonly string[]): Promise<number> {
+	const sizes = await Promise.all(
+		files.map(async (file) => {
+			const stood = await lstat(file).catch(noneWhereGone);
+			return stood?.isFile() ? stood.size : 0;
+		}),
+	);
+	return sizes.reduce((sum, size) => sum + size, 0);
+}
+
 /**
  * The bytes the plain files under `folder` hold, followed through no
  * link, or nothing where `weighing` has no entries or no time left
@@ -127,6 +141,9 @@ function noneWhereGone(error: unknown): undefined {
  * say too few. It is the sum of the files' lengths by name, so a
  * file linked under two names, as cargo links what it builds, counts
  * twice, and a sparse one in full: it says no less than the disk.
+ * A folder's files are looked at as it is listed, so one that holds
+ * millions flat keeps no list of them, and the clock is asked
+ * inside it.
  */
 export async function bytesUnder(
 	folder: string,
@@ -136,24 +153,21 @@ export async function bytesUnder(
 	const folders = [folder];
 	try {
 		for (let at = folders.pop(); at !== undefined; at = folders.pop()) {
-			const files: string[] = [];
+			let files: string[] = [];
 			if (isPast(weighing)) return undefined;
 			for await (const entry of await opendir(at)) {
 				weighing.left -= 1;
 				if (weighing.left < 0) return undefined;
+				const due = weighing.left % LISTED_BETWEEN === 0;
+				if (due && isPast(weighing)) return undefined;
 				if (entry.isDirectory()) folders.push(join(at, entry.name));
 				else if (entry.isFile()) files.push(join(at, entry.name));
+				if (files.length < AT_ONCE) continue;
+				bytes += await lengthsOf(files);
+				files = [];
 			}
-			for (let from = 0; from < files.length; from += AT_ONCE) {
-				if (isPast(weighing)) return undefined;
-				const sizes = await Promise.all(
-					files.slice(from, from + AT_ONCE).map(async (file) => {
-						const stood = await lstat(file).catch(noneWhereGone);
-						return stood?.isFile() ? stood.size : 0;
-					}),
-				);
-				bytes += sizes.reduce((sum, size) => sum + size, 0);
-			}
+			if (isPast(weighing)) return undefined;
+			bytes += await lengthsOf(files);
 		}
 	} catch {
 		return undefined;

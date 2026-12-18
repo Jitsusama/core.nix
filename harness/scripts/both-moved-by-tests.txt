@@ -43,19 +43,49 @@
 # (judged-by-main.txt names it), so a landing that changes it voids
 # the passes made before it.
 #
-# What may stand here is a file among the tests that a test loads by
-# an import, so that vitest finds the tests it reaches. A file a test
-# reads by its path alone does not: a page, a recording, a list. Nor
-# does a file of the source, which the hosts' tests and the browser's
-# reach too, and a merged run runs neither: two changes to one stay a
-# head gated again at a join. A rule of the package holds each line
-# to that by its shape
-# (tests/package/code/the-tests-list-names-tests-alone.test.ts): it
-# opens with `tests/`, names nothing under `tests/package`, and ends
-# `.ts`, `.mts` or `.mjs`. Whether a test imports the file it names
-# is its writer's to show.
+# What may stand here is a file that a test loads by an import, so
+# that vitest finds the tests it reaches. A file a test reads by its
+# path alone does not: a page, a recording, a list.
+#
+# A file of the source stands here since 18 December, by the ruling
+# of the cell that keeps order and speed. Until then two changes to
+# one stayed a head gated again at a join, and inside 35 minutes of
+# that day four green passes were voided so, each by a clean join of
+# a few lines in one program file, one of them thirteen seconds
+# after a gate of 54 minutes ended: about two hours of lent runs
+# spent again. Over such a path the rules that run first read the
+# two changes together (lint, the type check, knip), and then every
+# unit and process test that imports it runs. What that gives up,
+# said plainly: a host's test or the browser's that reaches the file
+# without importing it, as one that starts pi, which loads an
+# extension by its path. A merged run runs neither, so a fault only
+# such a test would find is found by the next whole run on main. A
+# host's test that does import the file runs no case here, which
+# ends the run 90 and gates the head again at a join, as before.
+# And where both moved two such files and only one is imported by a
+# test, the run doesn't tell them apart.
+#
+# The stop that goes with it: the first red of main traced to a head
+# let by on a `by-tests ` line over a file of the source is said to
+# that cell the minute it is found, the head is reverted inside ten
+# minutes, and the source's lines below come out until that cell has
+# read the red.
+#
+# A rule of the package holds each line to its shape
+# (tests/package/code/the-tests-list-names-what-a-test-imports.test.ts):
+# it opens with `tests/`, `extensions/` or `lib/`; under `tests/` it
+# names nothing under `tests/package` and ends `.ts`, `.mts` or
+# `.mjs`; under the source it ends `.ts` alone, the source's other
+# modules being run by their paths. Whether a test imports the file
+# it names is its writer's to show. The package's scripts stay out:
+# most are run by their paths, and some are the gate's own judges
+# (judged-by-main.txt).
 
 # The tests, and the helpers and stand-ins they import.
 tests/**/*.ts
 tests/**/*.mts
 tests/**/*.mjs
+
+# The source a test imports: the extensions and the library.
+extensions/**/*.ts
+lib/**/*.ts

@@ -4,7 +4,8 @@
 //! stood, which the log says with when the older ended, nor where
 //! the newer took the older's claim and ended before it stood,
 //! which the log says in a line of its own with how the newer
-//! ended.
+//! ended. And how late a link may be handed on, against the age of
+//! the tunnel it may have begun over.
 
 use tokio::io::AsyncReadExt;
 
@@ -14,6 +15,14 @@ use super::*;
 use crate::link::dial::Dial;
 use crate::link::refused::Refusals;
 use crate::link::successor;
+
+/// How old the tunnel under a link may be as the link begins: five
+/// hours, since a link begun again rides the tunnel it had, and its
+/// provider's program gives a link a tunnel of its own past that.
+const TUNNEL_RIDDEN_TO: Duration = Duration::from_secs(5 * 60 * 60);
+
+/// The age a provider ends a tunnel into a machine at.
+const TUNNEL_ENDS_AT: Duration = Duration::from_secs(12 * 60 * 60);
 
 /// Skiff and kestrel, each with a session of its own, and skiff's
 /// node keeping a link to kestrel over `way` from now on, in `dir`,
@@ -87,6 +96,24 @@ async fn taken_over_at() -> (u64, watch::Receiver<u64>, Duration, io::Result<()>
     assert!(older.is_some(), "the older link ended within {PATIENCE:?}");
     let over = began.elapsed();
     (before, stood, over, ended(keeping).await)
+}
+
+#[test]
+fn a_link_begun_on_a_tunnel_five_hours_old_is_handed_on_before_the_tunnel_ends() {
+    let latest: Duration = [
+        TUNNEL_RIDDEN_TO,
+        successor::SUCCEEDED_AT,
+        successor::SPREAD,
+        successor::IDLE_WITHIN,
+        successor::STANDS_WITHIN,
+    ]
+    .iter()
+    .sum();
+    assert!(
+        latest < TUNNEL_ENDS_AT,
+        "a link begun on a tunnel {TUNNEL_RIDDEN_TO:?} old may be handed on with that tunnel \
+         {latest:?} old, past the {TUNNEL_ENDS_AT:?} its provider ends it at"
+    );
 }
 
 // The line was said as the older link ended as one taken over,
@@ -183,7 +210,7 @@ async fn a_link_handed_on_is_said_so_once_and_its_newer_links_dial_counted_once(
     );
     // Read once the newer link carries a session begun since: a
     // line said twice as it stood would be here by then. A second
-    // hand-on, which a link ten hours younger isn't due, is not
+    // hand-on, which a link only just begun isn't due, is not
     // waited for, and the count is held to one by the budget.
     kestrel.start_here("gannet", json!({"session": "gannet"}), true);
     until(&skiff, |store| carries(store, "gannet", "kestrel")).await;

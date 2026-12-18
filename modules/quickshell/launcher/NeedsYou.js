@@ -28,6 +28,10 @@ function fill(words, blanks) {
     return filled;
 }
 
+// A run of spaces and line ends, which a session's own words may hold
+// and a note says as one space.
+const SPACES = /\s+/g;
+
 // mesh_wait's word for an item Joel can do now, which one ready already
 // says by its hue, so it's no reason of its own (VKCF3Z, 2026-11-08).
 const NOW = "now";
@@ -44,7 +48,10 @@ const ASKS = { title: "askTitle", steps: "askSteps", at: "askAt", deadline: "ask
 
 // Why one Joel answered waits again (Waiting.js's `back`), or "" for
 // one that isn't back: its owner raised it anew since his word, or what
-// of its ask reads otherwise than his word was given on, each by name.
+// of its ask reads otherwise than his word was given on, each by name;
+// or its session turned his done back (WaitingAfar.js's backOf), in the
+// words an ask's row says the same of an answer; that session's own why
+// is the note's to say, last (`theirWhy`).
 // Before 2026-12-17 such a row came back saying nothing of why, so it
 // read as the one he had answered (0AC8C136's ask).
 function backWhy(back, said) {
@@ -52,6 +59,9 @@ function backWhy(back, said) {
         return "";
     }
     const word = back.how === "done" ? "Done" : "PutOff";
+    if ((back.turned ?? null) !== null) {
+        return said.backTurned ?? "";
+    }
     if (back.anew) {
         return said[`backAnew${word}`] ?? "";
     }
@@ -64,12 +74,21 @@ function backWhy(back, said) {
     return fill(said[`backChanged${word}`], { changed });
 }
 
+// Why the session of one back under his done turned that done back, in
+// that session's own words, their line ends and runs of spaces said as
+// one space; "" where it gave none, or the row is back otherwise.
+function theirWhy(back) {
+    return String(back?.turned?.why ?? "").replace(SPACES, " ").trim();
+}
+
 // Its note (VKCF3Z, 2026-11-07): that it's back under his word and why,
 // first, so it's the last to give way; its owner's words for when, unless its
 // side already says them or they're "now" for one ready; that nobody's
 // watching it, when only Joel can say it's done and its session has gone;
-// and how long it has waited, last, so it's the first to give way as the
-// note is cut from its end. When it's for and by, and the machine it's
+// how long it has waited, so it gives way early as the note is cut from
+// its end; and, last of all, a session's own why for turning his done
+// back, the one part with no bound he can trust, so what gives way is
+// that and never the wait (Y2YBTS, 2026-12-17). When it's for and by, and the machine it's
 // done on, are its drawer's facts, said there alone (Y2YBTS, 2026-11-08).
 // One that says none of it, from a file older than mesh_wait's, says why
 // it waits instead. `told` is { watched, side, ready, now }: whether
@@ -86,5 +105,7 @@ function note(each, said, told) {
     const words = parts.length === 0 && each.v !== 2 && typeof each.why === "string"
         ? [each.why] : parts;
     const span = waited(each.raisedAt, told.now);
-    return words.concat(span === "" ? [] : [fill(said.waitedFor, { span })]).join(" \u00b7 ");
+    const theirs = theirWhy(each.back);
+    return words.concat(span === "" ? [] : [fill(said.waitedFor, { span })],
+        theirs === "" ? [] : [theirs]).join(" \u00b7 ");
 }

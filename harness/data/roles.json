@@ -12,9 +12,6 @@
 			"anthropic/claude-fable-5-2:medium",
 			"anthropic/claude-opus-5-5:medium"
 		],
-		"watch": [
-			"anthropic/claude-sonnet-5-5:medium",
-			"claude-code/claude-sonnet-5:medium"
-		]
+		"watch": []
 	}
 }
