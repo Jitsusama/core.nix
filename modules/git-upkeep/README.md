@@ -59,6 +59,51 @@ Linux: the repositories already kept need nothing then, so it goes on from where
 bar met it. One met after the last try at 05:49 ends the night. Each run's line says
 `barred by` and after how many repositories, which is the figure to watch.
 
+## A Shallow Repository
+
+A repository whose history a shallow file cuts is only packed: git is given its
+`loose-objects` and `incremental-repack` tasks alone, which pack the loose objects and
+fold the small packs by the index over them, and take no object away. The night's line
+counts them as `shallow and only packed`.
+
+Everything past the cut is hidden from every walk git makes, so git's clean-up takes it
+for reached by nothing and drops it once it is two weeks old, counted from the day of
+the pack that held it. A clone cut by mistake, as a typed `git fetch --depth 400` cut a
+shared one on 18 December 2026, would so lose what the cut hid for good on its machine
+at a later night, to be had again only from its remote. One cut on purpose loses
+nothing by the gentler fold.
+
+Measured that day with git 2.56.0, the git core's own pin gives this job, in a clone of
+40 commits cut to 5 by `git fetch --depth 5`, which hid 105 objects, each road run as
+the job runs git:
+
+| What was hidden, and the store beside it    | Road                      | Hidden left |
+| ------------------------------------------- | ------------------------- | ----------- |
+| In a pack 15 days old, 52 small packs       | `--auto` alone            | 0 of 105    |
+| The same                                    | `--task=gc`               | 0 of 105    |
+| The same                                    | `--task=geometric-repack` | 0 of 105    |
+| The same                                    | the two tasks given here  | 105 of 105  |
+| In a pack 40 s short of two weeks, the same | `--auto` alone            | 105 of 105  |
+| That clone a minute later, 52 packs more    | `--auto` alone            | 0 of 105    |
+| Loose and 15 days old, 52 small packs       | `--task=gc`               | 0 of 105    |
+| The same                                    | `--task=geometric-repack` | 105 of 105  |
+| In a pack 15 days old, 3 small packs        | `--task=geometric-repack` | 105 of 105  |
+
+The two tasks given here left 105 of 105 in each of the eight cases they were run in,
+hidden objects packed or loose, old or fresh, the store past git's bars by packs or by
+loose objects, and again in the clone a minute past two weeks. On git 2.56 `--auto`
+alone is git's geometric fold and not its gc, and that fold drops as the gc does
+whenever it folds every pack into one, which is why a shallow repository gets neither.
+Where the pack that hides them outweighs the rest, as in the last row, the fold leaves
+it be. git 2.51.2, whose `--auto` is its gc, dropped the same 105.
+
+A repository counts as shallow where git doesn't say `false` to `git rev-parse
+--is-shallow-repository` in the ten seconds it gets to read a config, or where a file
+named `shallow` stands in it that git couldn't read. The fold is slower than git's own:
+each night folds only as many small packs as together reach the size of the second
+largest, so a shallow repository past git's bars may be named as past them for some
+nights, with `since it is shallow, so git only packed it`.
+
 ## Reading a Night
 
 - `journalctl --user -u night-shift-git-upkeep` holds each run's line. A run that
@@ -108,7 +153,8 @@ bar met it. One met after the last try at 05:49 ends the night. Each run's line 
 
 ## Files
 
-- `upkeep.sh` is the program, and its opening says what it leaves alone and why.
+- `upkeep.sh` is the program, and its opening says what it leaves alone, what it only
+  packs and why.
 - `may-start.sh` lets a night's run start only while no call is on and the pool's
   balance isn't at work.
 - `once-free.sh` starts a Mac's night once nothing bars it, and `a-build-is-on.sh`
