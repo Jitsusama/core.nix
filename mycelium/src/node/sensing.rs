@@ -1731,6 +1731,7 @@ mod tests {
     mod marked;
     mod parked;
     mod parked_in_a_hold;
+    mod raise_waits;
     mod sensed_by;
     mod sensing_node;
     mod shut_said;
