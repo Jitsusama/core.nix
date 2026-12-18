@@ -17,6 +17,7 @@ import {
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	type Packed,
 	type ParkLine,
 	parkRetired,
 } from "../../../../lib/internal/carry/park-retired.ts";
@@ -70,6 +71,8 @@ const SESSION = "01a19111-retired";
 const PACKED = "2026-12-18T14:00:00.000Z";
 const SINCE = "2026-12-18T15:00:00.000Z";
 const NEWER = "2026-12-18T16:00:00.000Z";
+/** When its node laid the claim on the park made at {@link PACKED}. */
+const CLAIMED = "2026-12-18T14:20:00.123456789Z";
 
 /**
  * The machine a session packed parked at {@link PACKED} left, its
@@ -104,21 +107,32 @@ function left() {
 		writeFileSync(file, "kept while it slept\n");
 	}
 	const marker = parkedPath(SESSION, from.park);
-	const retires = () =>
+	const retiring = (packed: Packed) => () =>
 		parkRetired({
 			hypha: HYPHA,
 			session: SESSION,
-			packed: PACKED,
+			packed,
 			from,
 			self: 4242,
+			now: Date.parse("2026-12-18T17:00:00.000Z"),
 		});
+	const retires = retiring({ at: PACKED });
 	const parksAgain = (parkedAt: string) => () =>
 		markParked(parks(parkedAt), from.park);
 	const standing = () =>
 		(JSON.parse(readFileSync(marker, "utf8")) as Parked).parkedAt;
 	const aside = () =>
 		readdirSync(dirname(marker)).filter((name) => name.endsWith(".clearing"));
-	return { from, marker, beside, retires, parksAgain, standing, aside };
+	return {
+		from,
+		marker,
+		beside,
+		retires,
+		retiring,
+		parksAgain,
+		standing,
+		aside,
+	};
 }
 
 /** A link refused as a folder that takes none refuses it. */
@@ -173,19 +187,56 @@ describe("a retire that fails with the marker in hand", () => {
 	});
 });
 
+describe("a retire handed a claim that reads as no time", () => {
+	it("ends 1 and keeps the marker, never reading it as a later park", () => {
+		const { retiring, standing, beside } = left();
+
+		const retired = retiring({ claimed: "lately" })();
+
+		expect(retired.well, "its node hears a park stands unjudged").toBe(false);
+		expect(standing(), "the marker stands").toBe(PACKED);
+		expect(
+			beside.filter((file) => !existsSync(file)),
+			"with all that lies beside it",
+		).toEqual([]);
+	});
+});
+
 describe("a park made between the retire's two looks", () => {
-	it("is put back and kept, with its cache carry, its pending warms and its timed wake's note", () => {
-		const { retires, parksAgain, standing, beside, aside } = left();
-		fsRaces.rename = parksAgain(SINCE);
+	it.each([
+		[
+			"with its cache carry, its pending warms and its timed wake's note",
+			{ at: PACKED },
+			SINCE,
+			true,
+		],
+		[
+			"where the retire goes by its node's claim, being made after it",
+			{ claimed: CLAIMED },
+			SINCE,
+			true,
+		],
+		[
+			"the word ending 1, where its moment reads as no time under a claim",
+			{ claimed: CLAIMED },
+			"lately",
+			false,
+		],
+	])("is put back and kept, %s", (_what, packed, since, well) => {
+		const { retiring, parksAgain, standing, beside, aside } = left();
+		fsRaces.rename = parksAgain(since);
 
-		const retired = retires();
+		const retired = retiring(packed)();
 
-		expect(retired.well, "keeping it is no failure").toBe(true);
+		expect(
+			retired.well,
+			"keeping it is a failure only where nothing tells it from the packed park",
+		).toBe(well);
 		expect(retired.line, "it says the park is kept").toMatchObject({
 			kind: "park",
 			did: "kept",
 		} satisfies Partial<ParkLine>);
-		expect(standing(), "the park made since stands again").toBe(SINCE);
+		expect(standing(), "the park made since stands again").toBe(since);
 		expect(
 			beside.filter((file) => !existsSync(file)),
 			"and what lies beside it is its own still",

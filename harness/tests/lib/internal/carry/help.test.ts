@@ -27,7 +27,7 @@ describe("pi-carry's help", () => {
 			"where QUEST --from MACHINE --session ID\n",
 			"fence QUEST --from MACHINE --session ID\n",
 			"settle QUEST --session ID [--tree PATH | --landed]\n",
-			"settle QUEST --retire ID [--parked-at MOMENT]\n",
+			"settle QUEST --retire ID [--claimed-at MOMENT]\n",
 			"lands HYPHA --session ID\n",
 			"shed HYPHA\n",
 			"begins --session ID\n",
@@ -163,6 +163,10 @@ describe("pi-carry's words", () => {
 
 	it("refuses a flag no form takes, and reads each say", () => {
 		expect(() => carryWords(["left", "--never"])).toThrow(/--never/);
+		// The word --claimed-at took the place of is one of those now.
+		expect(() =>
+			carryWords(["settle", QUEST, "--retire", "s1", "--parked-at", "x"]),
+		).toThrow(/--parked-at/);
 		const arrive = ["arrive", QUEST, "--from", "far", "--session", "s1"];
 		const asked = carryWords([...arrive, "--say", "where", "--say", "fence"]);
 		expect(asked.values.say).toEqual(["where", "fence"]);

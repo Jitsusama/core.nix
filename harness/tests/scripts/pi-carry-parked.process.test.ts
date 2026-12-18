@@ -33,6 +33,8 @@ afterEach(() => removeAll(made));
 const QUEST = "QEST-20261107-PARKED";
 const SESSION = "01a19111-lies-parked";
 const ELSEWHERE = "elsewhere-machine";
+/** When a node laid its claim on the park {@link leaving} writes, as a node writes a time. */
+const CLAIMED = "2026-11-07T21:05:00.000000000Z";
 
 /** The park folder of the machine whose home is `home`. */
 const parkOf = (home: string): string =>
@@ -102,7 +104,7 @@ describe("pi-carry packing a parked session", () => {
 		).toBe(true);
 	});
 
-	it("retires a park by the moment its node says it was made, with no done file here to read", {
+	it("retires a park by the moment its node laid its claim, with no done file here to read", {
 		timeout: 60_000,
 	}, async () => {
 		const one = await leaving(true);
@@ -113,8 +115,8 @@ describe("pi-carry packing a parked session", () => {
 			QUEST,
 			"--retire",
 			SESSION,
-			"--parked-at",
-			"2026-11-07T21:00:00.000Z",
+			"--claimed-at",
+			CLAIMED,
 		);
 
 		expect(retired.code, JSON.stringify(retired.lines)).toBe(0);
@@ -260,12 +262,12 @@ describe("pi-carry asked wrongly with --parked or --hypha", () => {
 		[
 			"--retire with --session beside it",
 			["settle", QUEST, "--retire", SESSION, "--session", SESSION],
-			"--retire names its session itself and takes no --session, --tree or --landed: pi-carry settle <hypha> --retire <id> [--parked-at <moment>].",
+			"--retire names its session itself and takes no --session, --tree or --landed: pi-carry settle <hypha> --retire <id> [--claimed-at <moment>].",
 		],
 		[
 			"--retire on an arrival",
 			["arrive", QUEST, "--from", ELSEWHERE, "--retire", SESSION],
-			"Only a settle takes --retire: pi-carry settle <hypha> --retire <id> [--parked-at <moment>].",
+			"Only a settle takes --retire: pi-carry settle <hypha> --retire <id> [--claimed-at <moment>].",
 		],
 	])(
 		"ends 64 on %s, saying how to ask",

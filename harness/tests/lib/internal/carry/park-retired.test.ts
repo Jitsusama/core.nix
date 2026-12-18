@@ -50,6 +50,10 @@ const SESSION = "01a19111-retired";
 const MACHINE = "kestrel";
 const PACKED = "2026-12-18T14:00:00.000Z";
 const SINCE = "2026-12-18T15:00:00.000Z";
+/** When its node laid the claim on the park made at {@link PACKED}, as a node writes a time. */
+const CLAIMED = "2026-12-18T14:20:00.123456789Z";
+/** This machine's clock as the retire runs, after all of those. */
+const NOW = Date.parse("2026-12-18T17:00:00.000Z");
 
 type Said = ParkLine | { kind: "failed"; why: string };
 
@@ -119,6 +123,7 @@ function left(parkedAt: string | null = PACKED) {
 		},
 		from,
 		self: 4242,
+		now: () => NOW,
 	};
 	const said: Said[] = [];
 	const retires = (words: Parameters<typeof retireAnswered>[1] = {}) =>
@@ -130,6 +135,28 @@ function left(parkedAt: string | null = PACKED) {
 		);
 	const marker = parkedPath(SESSION, from.park);
 	return { from, done, at, said, retires, marker, beside };
+}
+
+/**
+ * That a retire ended 1 for `one`, saying its session still reads
+ * as parked here, with the marker standing and nothing beside it
+ * taken; `heard` says what its node hears by that.
+ */
+function heldUnretired(
+	code: number | undefined,
+	one: Pick<ReturnType<typeof left>, "said" | "marker" | "beside">,
+	heard: string,
+): void {
+	expect(code, heard).toBe(1);
+	expect(
+		(one.said.at(-1) as ParkLine).why,
+		"it says the session still reads as parked here",
+	).toContain("still reads as parked on this machine");
+	expect(existsSync(one.marker), "the marker stands").toBe(true);
+	expect(
+		one.beside.filter((file) => !existsSync(file)),
+		"and nothing beside it was taken",
+	).toEqual([]);
 }
 
 describe("the park a packed session left, retired", () => {
@@ -228,12 +255,12 @@ describe("the park a packed session left, retired", () => {
 		expect(existsSync(marker), "retires the park").toBe(false);
 	});
 
-	describe("told the moment the park was made, by its node", () => {
-		it("retires that park with no done file here to read", () => {
+	describe("told when its node laid its claim on the park", () => {
+		it("retires the park made before the claim, with no done file here to read", () => {
 			const { retires, said, marker, done, beside } = left();
 			rmSync(done);
 
-			const code = retires({ "parked-at": PACKED });
+			const code = retires({ "claimed-at": CLAIMED });
 
 			expect(code, "it ends well").toBe(0);
 			expect(said.at(-1), "saying it is retired").toEqual({
@@ -248,26 +275,123 @@ describe("the park a packed session left, retired", () => {
 			).toEqual([]);
 		});
 
-		it("goes by the node's word over a done file that names another moment", () => {
-			const { retires, marker, done } = left();
-			writeFileSync(done, doneSaying({ parked: { parkedAt: SINCE } }));
+		it("retires a park made in the claim's own millisecond", () => {
+			const { retires, marker } = left("2026-12-18T14:20:00.123Z");
 
-			const code = retires({ "parked-at": PACKED });
+			const code = retires({ "claimed-at": CLAIMED });
 
 			expect(code, "it ends well").toBe(0);
 			expect(
 				existsSync(marker),
-				"the park its node packed is retired, whatever the file says",
+				"a park is made at or before its claim, never after",
 			).toBe(false);
 		});
 
-		it("keeps a park made since that moment", () => {
-			const { retires, marker } = left(SINCE);
+		it("retires the claimed park over a done file that names another moment", () => {
+			const { retires, marker, done } = left();
+			writeFileSync(done, doneSaying({ parked: { parkedAt: SINCE } }));
 
-			const code = retires({ "parked-at": PACKED });
+			const code = retires({ "claimed-at": CLAIMED });
+
+			expect(code, "it ends well").toBe(0);
+			expect(
+				existsSync(marker),
+				"the park its node claimed is retired, whatever the file says",
+			).toBe(false);
+		});
+
+		it("keeps a park made after the claim, though a done file names that park's own moment", () => {
+			const { retires, said, marker, done, beside } = left(SINCE);
+			// What a fenced command would write to have a standing park retired.
+			writeFileSync(done, doneSaying({ parked: { parkedAt: SINCE } }));
+
+			const code = retires({ "claimed-at": CLAIMED });
+
+			expect(code, "keeping it is no failure").toBe(0);
+			expect(said.at(-1), "it says the park is kept").toMatchObject({
+				kind: "park",
+				did: "kept",
+			});
+			expect(
+				(said.at(-1) as ParkLine).why,
+				"as one made after the claim its node names",
+			).toContain(CLAIMED);
+			expect(existsSync(marker), "the later park stands").toBe(true);
+			expect(
+				beside.filter((file) => !existsSync(file)),
+				"with all that lies beside it",
+			).toEqual([]);
+		});
+
+		it.each([
+			["the millisecond after the claim", "2026-12-18T14:20:00.124Z", CLAIMED],
+			[
+				"in a millisecond the claim's finer time only rounds up to",
+				"2026-12-18T14:20:00.124Z",
+				"2026-12-18T14:20:00.123999999Z",
+			],
+		])("keeps a park made %s", (_what, parkedAt, claimed) => {
+			const { retires, marker, beside } = left(parkedAt);
+
+			const code = retires({ "claimed-at": claimed });
 
 			expect(code, "keeping it is no failure").toBe(0);
 			expect(existsSync(marker), "the later park stands").toBe(true);
+			expect(
+				beside.filter((file) => !existsSync(file)),
+				"with all that lies beside it",
+			).toEqual([]);
+		});
+
+		it("says which claim it looked by, where no marker of this boot stands", () => {
+			const { retires, said } = left(null);
+
+			const code = retires({ "claimed-at": CLAIMED });
+
+			expect(code, "nothing to do is no failure").toBe(0);
+			expect(
+				(said.at(-1) as ParkLine).why,
+				"naming the claim its node told it",
+			).toContain(CLAIMED);
+		});
+
+		it.each([
+			["whose moment reads as no time", "lately", CLAIMED],
+			[
+				"made, by its own word, after this machine's clock now",
+				"2026-12-18T17:00:00.001Z",
+				CLAIMED,
+			],
+			[
+				"where the claim itself reads as laid after this machine's clock now",
+				PACKED,
+				"2026-12-18T17:00:00.001Z",
+			],
+		])("ends 1, keeping a marker %s", (_what, parkedAt, claimed) => {
+			const one = left(parkedAt);
+
+			const code = one.retires({ "claimed-at": claimed });
+
+			heldUnretired(code, one, "its node hears that a park stands unjudged");
+		});
+
+		it("ends 1, keeping a marker that names no moment at all", () => {
+			const { retires, marker, from } = left();
+			const unsaid = {
+				session: SESSION,
+				sessionFile: "/its.jsonl",
+				cwd: "/",
+				addresses: ["RETIRE"],
+				pid: 2,
+				wake: "",
+			};
+			// As a writer that left the moment out would have marked it.
+			markParked(unsaid as never, from.park);
+
+			const code = retires({ "claimed-at": CLAIMED });
+
+			expect(code, "its node hears that a park stands unjudged").toBe(1);
+			expect(existsSync(marker), "the marker stands").toBe(true);
 		});
 
 		it("needs no word of which handover is this machine's own", () => {
@@ -275,7 +399,7 @@ describe("the park a packed session left, retired", () => {
 
 			const code = retireAnswered(
 				["settle", HYPHA],
-				{ retire: [SESSION], "parked-at": PACKED },
+				{ retire: [SESSION], "claimed-at": CLAIMED },
 				(line) => said.push(line),
 				{
 					...at,
@@ -327,7 +451,8 @@ describe("the park a packed session left, retired", () => {
 	});
 
 	it("ends 1, retiring nothing, where the marker can't be read for the moment", () => {
-		const { at, said, marker, beside } = left();
+		const one = left();
+		const { at, said } = one;
 		const busy = () => {
 			throw Object.assign(new Error("EMFILE: too many open files"), {
 				code: "EMFILE",
@@ -341,16 +466,7 @@ describe("the park a packed session left, retired", () => {
 			{ ...at, from: { ...at.from, said: busy } },
 		);
 
-		expect(code, "a park unread is not a park that is none").toBe(1);
-		expect(
-			(said.at(-1) as ParkLine).why,
-			"it says the session still reads as parked here",
-		).toContain("still reads as parked on this machine");
-		expect(existsSync(marker), "the marker stands").toBe(true);
-		expect(
-			beside.filter((file) => !existsSync(file)),
-			"and nothing beside it was taken",
-		).toEqual([]);
+		heldUnretired(code, one, "a park unread is not a park that is none");
 	});
 
 	it.skipIf(process.getuid?.() === 0)(
@@ -382,7 +498,12 @@ describe("--retire asked wrongly", () => {
 		["with --landed beside it", { landed: true }],
 		["twice", { retire: [SESSION, SESSION] }],
 		["with a word that is no session's id", { retire: ["--help"] }],
-		["with a moment that is no time", { "parked-at": "lately" }],
+		["with a moment that is no time", { "claimed-at": "lately" }],
+		[
+			"with a moment that names no zone, which would read as this machine's own",
+			{ "claimed-at": "2026-12-18T14:20:00.123456789" },
+		],
+		["with a day for a moment", { "claimed-at": "2026-12-18" }],
 	])("ends 64 %s and retires nothing", (_what, words) => {
 		const { retires, said, marker } = left();
 
@@ -410,18 +531,18 @@ describe("--retire asked wrongly", () => {
 		expect(code, "asked wrongly").toBe(64);
 		expect(said[0], "saying only a settle takes it").toMatchObject({
 			kind: "failed",
-			why: "Only a settle takes --retire: pi-carry settle <hypha> --retire <id> [--parked-at <moment>].",
+			why: "Only a settle takes --retire: pi-carry settle <hypha> --retire <id> [--claimed-at <moment>].",
 		});
 		expect(existsSync(marker), "the park stands").toBe(true);
 	});
 
-	it("ends 64 on --parked-at with no --retire, which no other form takes", () => {
+	it("ends 64 on --claimed-at with no --retire, which no other form takes", () => {
 		const { at, marker } = left();
 		const said: Said[] = [];
 
 		const code = retireAnswered(
 			["settle", HYPHA],
-			{ "parked-at": PACKED },
+			{ "claimed-at": CLAIMED },
 			(line) => said.push(line),
 			at,
 		);
