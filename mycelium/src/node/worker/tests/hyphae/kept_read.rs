@@ -101,9 +101,9 @@ fn unkept(answer: &Value) -> bool {
     why.contains("no link reaches osprey now")
 }
 
-// The laptop is not the web's memory: of 3,963 hyphae home's index
-// held on 18 December, 2,226 stood on no cloud machine, so with home
-// out of reach a session there read none of them. What home answered
+// The laptop is not the web's memory: more than half the hyphae
+// home's index holds stand on no cloud machine, so with home out of
+// reach a session there reads none of them. What home answered
 // whole once is kept by the node that asked, and read again.
 #[tokio::test]
 async fn a_document_its_lender_answered_whole_is_read_again_with_no_link_to_it() {
