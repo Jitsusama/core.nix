@@ -203,7 +203,7 @@ fn kept_standing() -> (tempfile::TempDir, Folders, Watching, PathBuf) {
 
 /// Hands `store` a `word` of its presences, as its own watch does.
 fn heard(store: &Folders, word: &notify::Result<Event>) {
-    hears(&store.reading, &store.presence(), &store.copies(), word);
+    hears(store, &store.presence(), &store.copies(), word);
 }
 
 /// Hands `store` the word `kind` of `file`, a presence of its, as

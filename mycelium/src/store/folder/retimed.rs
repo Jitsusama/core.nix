@@ -1,5 +1,9 @@
-//! A stamp at another's times: what a file given a new time, and
-//! nothing else, is found at after.
+//! A file given a new time and nothing else: how it is given one,
+//! and the stamp it is found at after.
+
+use std::fs;
+use std::io;
+use std::time::SystemTime;
 
 use super::Stamp;
 
@@ -16,6 +20,26 @@ impl Stamp {
             ..self
         }
     }
+
+    /// Whether `after` is what the file this is of is found at once
+    /// it is given another written time and nothing else of it moves
+    /// ([`Self::at_times_of`]). One whose written time stands, as a
+    /// file given another owner is, isn't.
+    #[must_use]
+    pub fn retimed_as(&self, after: &Self) -> bool {
+        self.modified != after.modified && self.at_times_of(after) == *after
+    }
+}
+
+/// Gives `file` the time `at`, as when it was last written and when
+/// it was last read both. The system tells a watch of a file given
+/// both as of one whose standing changed (`IN_ATTRIB`), and of one
+/// given the written time alone as of one written (`IN_MODIFY`),
+/// which a watch can't tell from a write in place: tried on a Linux
+/// 7.3 with `futimens`. So whoever watches the file knows by the
+/// word itself that no byte of it moved.
+pub(super) fn retime(file: &fs::File, at: SystemTime) -> io::Result<()> {
+    file.set_times(fs::FileTimes::new().set_accessed(at).set_modified(at))
 }
 
 #[cfg(test)]
