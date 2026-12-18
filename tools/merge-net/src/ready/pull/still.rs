@@ -102,6 +102,7 @@ pub fn stands(commit: &str, main: &str, stood: &Stood) -> Option<ExitCode> {
         println!("{said}");
         tell(&stands::left_to_merge(commit));
         crate::answers::keep(commit, crate::answers::Verdict::Ok, &past.files);
+        super::tools::beside(commit, main, &past.files);
         ExitCode::SUCCESS
     }))
 }

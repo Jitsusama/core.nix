@@ -60,7 +60,7 @@ const gitEnv = (): NodeJS.ProcessEnv => ({
 	GIT_COMMITTER_EMAIL: "t@example.com",
 });
 
-// World's pre-push, as it runs each hook in pre-push.d in order.
+// Wharf's pre-push, as it runs each hook in pre-push.d in order.
 const DISPATCHER = new URL("./world-pre-push.sh", import.meta.url);
 
 let root: string;
@@ -218,7 +218,7 @@ describe("a push of one existing branch", () => {
 });
 
 describe("a push stacked on a parent feature branch", () => {
-	// World's stale-cutoff hook measures every branch against main, and
+	// Wharf's stale-cutoff hook measures every branch against main, and
 	// says to push past it with --no-verify, which skips the rest too.
 	const staleCutoff = () =>
 		hookFile(
@@ -368,7 +368,7 @@ describe("a push of a branch rebased onto a newer main", () => {
 });
 
 describe("a push replacing a branch on a remote main isn't fetched from", () => {
-	// World pushes to one remote and fetches main from another, so a
+	// Wharf pushes to one remote and fetches main from another, so a
 	// rebased branch's range holds every commit of main it was rebased
 	// past, and an LFS file among them.
 	const rebasedOntoMainElsewhere = () => {
@@ -411,7 +411,7 @@ describe("a push replacing a branch on a remote main isn't fetched from", () => 
 		rebasedOntoMainElsewhere();
 		const push = pushing("git push -q --force delta topic", lfsStandIn(1));
 		expect(push.status, push.stderr).toBe(0);
-		expect(ran(), "World's own LFS hook ran").toEqual([
+		expect(ran(), "Wharf's own LFS hook ran").toEqual([
 			"lfs",
 			"other unset refs/heads/topic",
 		]);
@@ -423,7 +423,7 @@ describe("a push replacing a branch on a remote main isn't fetched from", () => 
 		commit("more.bin", "binary too\n");
 		const push = pushing("git push -q delta topic", lfsStandIn(0));
 		expect(push.status, push.stderr).toBe(0);
-		expect(ran(), "World's own LFS hook ran").toEqual([
+		expect(ran(), "Wharf's own LFS hook ran").toEqual([
 			"lfs",
 			"other unset refs/heads/topic",
 		]);

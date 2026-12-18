@@ -2252,7 +2252,11 @@ The lines are:
     with the word as it was said and wakes no session, and a parked
     session's holder there wakes it for none of them. A far end from
     before `no_turn` keeps only the fields it knows, so there the
-    words take a turn as any do. A steer may be heard ahead of the
+    words take a turn as any do. Words that claim the person lose the
+    field at the socket that takes their steer (The Socket), so a far
+    end meets it on such words only where a node from before this
+    handed them on, and drops it there, its log counting it. A steer
+    may be heard ahead of the
     shares said before it, where nothing said between them keeps its
     place (see `Machine`), and an end pacing what it shares sends one
     ahead of the files it has yet to send (see `Want`). So a steer

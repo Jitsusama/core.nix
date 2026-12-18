@@ -22,7 +22,9 @@ Pieces, so a change to one piece touches that piece's note.
   There).
 - **Message:** what a peer sends, signed with its address and
   stamped by the mesh with an id and a time. Its short id is
-  the id's last part, shown in brackets (`[2f95756a]`).
+  the id's last eight characters, shown in brackets
+  (`[2f95756a]`). Before them the id's last part may name the
+  peers the message concerns (see Where the Mesh Lives).
 - **Reply:** a message that answers another (`re`). An answer
   to a peer's own message is taken as sent to it, wherever it
   went, and its depth is how many answers down the thread it
@@ -629,7 +631,26 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
   leaving the node running. The envelope is
   `{ v, id, at, from, to, intent, text, pid }`, with `re`,
   `supersedes` and `invite` when they apply; a reader ignores
-  fields it does not know. A `.read-<address>` marker
+  fields it does not know. Every session hears every file
+  land, so a message's id says who it concerns where its
+  sender can tell (`lib/mesh/hearers.ts`): the addresses it
+  is to, and for an answer the peers its question reached and
+  the one that asked, each followed by a `t`, before the
+  id's eight hex digits
+  (`<stamp>-<from>-<pid>-<address>t<address>t<8 hex>`). A
+  session none of them is, with none of them parked beside
+  it, passes the file by on its name, as it lands and at
+  each look after: nothing of it is read or parsed. An id
+  names nobody where the message is a hold or ends one,
+  replaces another, goes to a named group or to everyone
+  here, answers a question that can't be read or was put to
+  a group, or concerns more than six; such a file, and every
+  file of a session on a harness from before this, is read
+  by every session as before. The peers parked here are
+  kept between landings and read again when the markers'
+  folder changes and at each minute's look
+  (`lib/mesh/parked-here.ts`), so a message carried in for
+  one still wakes it. A `.read-<address>` marker
   per peer records the last message it was handed, so a reload
   catches up on what arrived while it was away; a peer that
   has never read catches up on the last hour. A catch-up lists

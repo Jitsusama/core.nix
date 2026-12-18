@@ -17,7 +17,7 @@
  * which can name a repository the index doesn't (F57), so a rebase
  * that keeps one is neither carried on nor given up.
  *
- * A git that waits its turn in the machine's queue, as a World rebase
+ * A git that waits its turn in the machine's queue, as a heavy rebase
  * does, starts long after this look, so it is held to what was read
  * (`Halted`) and reads it again as its turn comes
  * (`../priority/halted-git.sh`; council 000016 on #2688, F19).

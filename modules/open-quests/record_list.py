@@ -339,9 +339,11 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         return None
     # A session holds its quest by how it stands alone. Its address and its machine are
     # only said beside it, so one that names neither in a shape this reads still holds.
-    # One its node says parked runs no longer however it stands, as the node's own reading
+    # One its node says parked takes no turn however it stands, as the node's own reading
     # of who lives has it (mycelium/src/networks/doubled.rs): paused and since parked, or
-    # parked before its machine went out of reach.
+    # parked before its machine went out of reach. That last is a dormant cell in the
+    # minute its machine's node starts again, so it is dormant as it was while it went
+    # out of reach lately, and holds nothing past that.
     parked = line.get("parked") is True
     far = standing == FAR and lately(line.get("unreachable_since"), now)
     return Cell(
@@ -351,7 +353,7 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         quest=quest if its_quest(quest) else "",
         session=session if isinstance(session, str) and SESSION.fullmatch(session) else "",
         up=not parked and (standing in UP or far),
-        dormant=not parked and standing == DORMANT,
+        dormant=far if parked else standing == DORMANT,
         reached=standing != FAR,
     )
 

@@ -153,7 +153,7 @@ interface WorktreeAsk {
 	 * Whether a quest claims the tree until spent, given the path as git
 	 * names it. Only such a tree is asked whether a stash was made on it
 	 * and, detached, whether a remote holds its commit: a second walk over
-	 * the refs, which took 27 s for World's 102 detached trees. None are
+	 * the refs, which took 27 s for a heavy checkout's 102 detached trees. None are
 	 * asked when absent.
 	 */
 	readonly claimed?: (path: string) => boolean;
@@ -173,7 +173,7 @@ interface WorktreeAsk {
  * rules and a reclaim ask, goes without git's fsmonitor daemon. Where it
  * is configured on, as dev configures it, a status starts one daemon a
  * tree, which never exits: on 10 November 265 of them held 778 MiB and
- * 60,846 inotify watches, 201 started by one reclaim across World's
+ * 60,846 inotify watches, 201 started by one reclaim across a heavy checkout's
  * trees (2AF2DH [c9039904]). Status reads the same without it.
  */
 export const NO_FSMONITOR = ["-c", "core.fsmonitor=false"] as const;
@@ -315,7 +315,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 	 * One walk for all of them: it lists what the commits reach that no
 	 * ref does, so a commit it lists is one no ref holds. Asking per
 	 * commit with `for-each-ref --contains` took 14 s to 102 s a commit
-	 * against World's 4,000 refs, and World had 102 detached trees; this
+	 * against a heavy checkout's 4,000 refs, and it had 102 detached trees; this
 	 * walk answered all 102 in 27 s. `--all` would be wrong here, since
 	 * it counts every tree's own HEAD as a ref.
 	 */
@@ -391,7 +391,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 			// moments, and the join is on a name that can move between them.
 			// The upstream's full name rather than git's track field. Track
 			// counts how far each branch is ahead of and behind its upstream,
-			// which took 476 s over World's 1,866 branches, to learn only
+			// which took 476 s over a heavy checkout's 1,866 branches, to learn only
 			// whether the upstream is gone: an upstream no ref listing holds.
 			const listed = await run(
 				deps.exec,
@@ -516,7 +516,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 				// stopped the survey of every other tree beside it.
 				// A bare repository's own record is its common dir, with no work
 				// tree to ask the status of and nothing checked out to reclaim.
-				// Asking failed, and refused the survey of World's 125 trees.
+				// Asking failed, and refused the survey of a heavy checkout's 125 trees.
 				if (path) listedPaths.push(path);
 				if (!path || gone || bare) continue;
 				found.push({
@@ -610,7 +610,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 				),
 			]);
 			// A branch trunk doesn't contain may still be on its remote, as a
-			// squash merge leaves it: World and core.nix merge that way, so
+			// squash merge leaves it: two repositories merge that way, so
 			// trunk never contains a landed branch's own commits. Only the
 			// remotes count here, since the branch itself holds its commit.
 			// A detached tree is asked only when the caller says, as a quest's

@@ -32,6 +32,10 @@ reached are a place's, told in its machines' config.
   folder every fence on a room keeps read-only, and the folders every
   session there shares, each by the layout handed in, the machine's
   own unless a caller tells another.
+- **`repository-homes.ts`**: the folders this machine's settings
+  name as homes of repositories, a cloud machine's checkouts first,
+  where a checkout of a repository named by its key alone is looked
+  for.
 - **`lane.ts`**: the folder a spawn names for a session's lane
   under the room's trees, by the session's own id, and whether a
   folder is the one a spawn made for a given session.
