@@ -33,16 +33,25 @@ function how(afterMs: number | undefined): string {
 		: `after ${lasting(afterMs)} idle`;
 }
 
-/** The message a session woken from `wake` says. */
-export function wokeMessage(wake: Wake) {
+/**
+ * The message a session woken from `wake` says. `thawed`, its node
+ * froze it where it stood as it parked and it is the same process
+ * running again (freeze.ts), which the message and its entry say: a
+ * count of wakes tells the thaws from the cold starts by it.
+ */
+export function wokeMessage(wake: Wake, thawed = false) {
+	const again = thawed
+		? "it ran again just now, thawed where it stood"
+		: "it was started again just now";
 	return {
 		customType: PARK_WOKE,
-		content: `This session was parked ${how(wake.afterMs)} and rested ${lasting(wake.restedMs)} before it was started again just now. Anything sent to it meanwhile follows.`,
+		content: `This session was parked ${how(wake.afterMs)} and rested ${lasting(wake.restedMs)} before ${again}. Anything sent to it meanwhile follows.`,
 		display: true,
 		details: {
 			parkedAt: wake.parkedAt,
 			wokeAt: wake.wokeAt,
 			restedMs: wake.restedMs,
+			...(thawed ? { thawed: true } : {}),
 		},
 	};
 }

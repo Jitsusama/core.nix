@@ -128,6 +128,7 @@ import {
 import { ownJoined } from "../../lib/mesh/own-joined.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { awakeNote } from "./awake.ts";
+import { lastMessageAt } from "./last-message.ts";
 import { type OutlivedAsks, sweepOutlived } from "./outlived.ts";
 import { answerParkNow } from "./park-now.ts";
 import { niriFocused, restartNamed, restartWith, shownIn } from "./restart.ts";
@@ -510,6 +511,12 @@ export interface WatchOptions {
 	readonly args?: readonly string[];
 	/** Set the code pi exits with, once it exits. */
 	readonly exitWith?: (code: number) => void;
+	/**
+	 * On a room, has its node freeze it where it stands in place of the
+	 * `quit`, which it falls to (freeze.ts); a quit that then fails is
+	 * handed to `undo`. The quit itself unless given.
+	 */
+	readonly freeze?: (quit: () => void, undo: (error: unknown) => void) => void;
 	/** Look on a clock; false for tests that look by hand. */
 	readonly clock?: boolean;
 	/** This process, which its holder's record must name to park. */
@@ -592,22 +599,6 @@ function tellSteers(file: string, parking: Parking): void {
 	} catch {
 		// Untold, its holder wakes it as a running peer asks: a minute on.
 	}
-}
-
-/**
- * When the session last did anything, as its log says: the newest
- * message on its branch. A mesh note is no message, as it stirs nothing
- * once the session runs either.
- */
-function lastMessageAt(ctx: Parkable): number | undefined {
-	const branch = ctx.sessionManager.getBranch?.() ?? [];
-	for (let at = branch.length - 1; at >= 0; at -= 1) {
-		const entry = branch[at];
-		if (entry?.type !== "message") continue;
-		const when = Date.parse(entry.timestamp);
-		return Number.isNaN(when) ? undefined : when;
-	}
-	return undefined;
 }
 
 /**
@@ -848,11 +839,15 @@ export function watch(
 			host.park(session);
 			return;
 		}
-		endedProcess = true;
-		sayParked(env, options.pid ?? process.pid);
-		(options.exitWith ?? exitWith)(PARKED_EXIT);
-		askQuit("park-workflow, parking");
-		void ctx.shutdown();
+		const quit = () => {
+			endedProcess = true;
+			sayParked(env, options.pid ?? process.pid);
+			(options.exitWith ?? exitWith)(PARKED_EXIT);
+			askQuit("park-workflow, parking");
+			void ctx.shutdown();
+		};
+		if (room && options.freeze) options.freeze(quit, takeBack);
+		else quit();
 	};
 	// Whether a run under way may step off at a turn's end: its host drains
 	// or its code is stale, so the start that wakes it runs current code,

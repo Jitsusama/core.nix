@@ -8,7 +8,10 @@
  * with the holder and the mesh.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { PERSON_TALKED, talkedAt } from "../../lib/internal/priority/typed.ts";
 import { askHeldIn } from "../../lib/internal/reload/laid.ts";
 import {
@@ -21,6 +24,7 @@ import { learnRestartProgram } from "../../lib/internal/session/restart-program.
 import { agentsAt, nodeSocket } from "../../lib/mesh/node.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { meansPresence } from "../../lib/ui/terminal-reports.ts";
+import { type Freezes, freezeOrQuit } from "./freeze.ts";
 import {
 	judgedEntry,
 	PERSON_SPOKE,
@@ -32,11 +36,20 @@ import {
 	mayPark,
 	noteNeverParks,
 	type Watch,
+	type WatchOptions,
 	watch,
 } from "./watch.ts";
 import { wokeMessage } from "./woke.ts";
 
-export default function parkWorkflow(pi: ExtensionAPI) {
+/** What a test stands in for of the machine a session parks on. */
+export interface ParkSeams {
+	/** What the watch is given in place of the machine's own. */
+	readonly watch?: Pick<WatchOptions, "keepOwn" | "exitWith" | "startReads">;
+	/** What a freeze is given in place of its node and its screen. */
+	readonly freeze?: Pick<Freezes, "ask" | "laidElsewhere" | "redraw">;
+}
+
+export default function parkWorkflow(pi: ExtensionAPI, seams: ParkSeams = {}) {
 	// Up as the pi a restart in place became: the park it said stands
 	// through the execve, so a failed one still reads as a park. Taken
 	// back as it loads, before any session_start, where one-writer's
@@ -92,7 +105,11 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 			if (at) spoke(at.getTime());
 		});
 	let unlistenTalk: (() => void) | undefined = listenForTalk();
-	pi.on("session_start", async (_event, ctx) => {
+	// What every start does, and a thaw after it: a session its node
+	// froze at a park is the same process running again, so it takes up
+	// by this very function, which finds the marker the park left
+	// (freeze.ts). `thawed` only words what it says of the wake.
+	const begin = (ctx: ExtensionContext, thawed = false) => {
 		watching?.stop();
 		unnote();
 		// Where a worker machine's node began this session's hold, asked
@@ -113,9 +130,23 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 					// Said in its window and kept in its log; what woke it starts
 					// the turn, so this starts none.
 					woke: (wake) =>
-						pi.sendMessage(wokeMessage(wake), { triggerTurn: false }),
+						pi.sendMessage(wokeMessage(wake, thawed), { triggerTurn: false }),
 					// Said in its window while pi runs on, not under its screen.
 					tell: (line) => ctx.ui.notify(line, "warning"),
+					// Its node may stop it where it stands in place of the quit.
+					freeze: (quit, undo) =>
+						void freezeOrQuit({
+							env: process.env,
+							session: ctx.sessionManager.getSessionId(),
+							ctx,
+							bus: pi.events,
+							quit,
+							undo,
+							begin: () => begin(ctx, true),
+							log: (kind, data) => pi.appendEntry(kind, data),
+							...seams.freeze,
+						}),
+					...seams.watch,
 				})
 			: undefined;
 		if (!watching && noteNeverParks(ctx)) {
@@ -134,7 +165,8 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 		const before = early;
 		early = undefined;
 		if (before !== undefined && watching) spoke(before);
-	});
+	};
+	pi.on("session_start", async (_event, ctx) => begin(ctx));
 	// Words given as a user's that no extension sent: typed in its
 	// window, or said to its host from the launcher. The harness's own
 	// carry a header and a peer's steer its frame, which are not the

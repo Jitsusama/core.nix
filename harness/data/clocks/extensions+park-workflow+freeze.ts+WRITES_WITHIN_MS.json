@@ -1,0 +1,7 @@
+{
+	"name": "WRITES_WITHIN_MS",
+	"where": "extensions/park-workflow/freeze.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "The longest the writes a quit would have made may take before a freeze is given up for the quit, which makes them itself. They are a few entries in the session's log, a carry file and the hang-up of the node's connections, done in well under a second; five holds a park up no longer than its node's answer may, and a write slower than that is one the quit's own shutdown should make."
+}

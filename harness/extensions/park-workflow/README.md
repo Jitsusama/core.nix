@@ -601,3 +601,72 @@ resumes from its log, and its park keeps no tree from the sweep. A Mac says when
 (`lib/internal/machine/booted.ts`). Until 16 December 2026 it said
 nothing, a marker there read as this boot's for good, and one Mac
 held 48 of them, 43 of earlier boots.
+
+## Frozen in Place of the Quit
+
+A park's quit gives back the session's memory, and the word that
+wakes it pays a cold start: 2.9 to 3.5 s on four wakes measured on
+18 December 2026. A room's node whose machine declares that its
+holders freeze stops the hold's programs where they stand instead,
+and a wake only lets them run again (mycelium's `FreezeOwn`, The
+Worker Socket). So a seat on a room does steps 1 to 4 as above, and
+in place of step 5 ([`freeze.ts`](freeze.ts)):
+
+1. A seat that runs another harness than its node laid quits, as a
+   wake from a park starts on the one laid.
+2. pi's bus is told it freezes (`session:freezing:v1`,
+   `lib/internal/session/freeze.ts`), and each extension that would
+   write something at the quit writes it now, by the very function
+   its `session_shutdown` calls: the cache carry, the session's
+   record as parked, the leases and presence its next start takes
+   up. The mesh then hangs up every connection to its node, the
+   presence's among them. A write that fails, or all of them taking
+   past 5 s (`WRITES_WITHIN_MS`), falls to the quit.
+3. It asks its node to freeze it, the first and only ask of a
+   connection of its own (`lib/mesh/own-freeze.ts`), and is stopped
+   in the middle of reading the answer.
+4. Running again, it is the same process. The bus is told
+   (`session:thawed:v1`), on which the mesh is present and linked to
+   its node again and looks once at its steer inboxes; the park
+   watch starts by the function every start runs, which finds the
+   marker, clears it and says it woke, its `park-woke` message
+   saying it was thawed where it stood (`details.thawed`); a
+   harness laid meanwhile is started on at once; and the screen is
+   drawn whole.
+
+Every way the freeze doesn't happen ends in the quit of step 5, with
+one `park-freeze-fell` entry in the session's log naming which, so a
+day's falls can be counted: `behind` (another harness is laid),
+`unwritten` (step 2 failed or was late), `refused` (the machine
+declares no freeze, its holder can't, it is short of memory),
+`older-node` (a node from before the ask), `unasked` (no worker
+socket answers a connection) and `unanswered` (no line in 5 s while
+it ran). A step of the thaw that fails is said in a
+`park-thaw-failed` entry and never keeps the next from running.
+
+A frozen program is a parked one, which its holder may end at any
+instant without it hearing: at a claim, a lay, memory running short.
+So nothing a start needs may wait for the thaw. What each
+`session_shutdown` handler in the package does at a freeze is said
+in one table, a file a handler under `data/shutdowns/`: done before
+the freeze, done at the thaw, or harmless to skip, with why.
+`tests/package/runtime/every-shutdown-says-its-freeze.test.ts`
+fails on a handler with no row, so a new one can't be added without
+saying which. Nothing a quit stops is stopped: the session's timers,
+its steering and its screen run on through the thaw, and a timer
+that came due meanwhile fires as it runs again.
+
+It is proven three ways. The order and each fall are unit cases
+(`tests/extensions/park-workflow/freeze.test.ts`,
+`room-freeze.test.ts`). The ask is made by a process the kernel
+really stops (`tests/lib/mesh/own-freeze.process.test.ts`). And a
+real pi in a terminal is frozen by a stand-in node and then killed
+where it stands, its next cold start losing nothing, or thawed,
+taking the words steered to it meanwhile
+(`tests/host/end-to-end/room-freeze.process.test.ts`, on the host's
+pi). No case freezes a hold's whole scope with the kernel's freezer:
+that is the holder's, proven in mycelium.
+
+A session that moved to another machine lands there parked with no
+pi running, so its first wake there is a cold start; only a park on
+the machine it runs on is frozen.
