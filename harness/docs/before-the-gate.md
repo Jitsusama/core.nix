@@ -184,4 +184,8 @@ holds both programs. The writer does what the program's end says:
 A pass of `pnpm check` in the writer's tree is not the gate's pass,
 and a merge without the yes is refused. The program gates only what
 the repository's gate does: a yes a holder above owes the head stays
-the writer's to have first.
+the writer's to have first. One may be asked for as the program
+runs: where the head moves a file his side lists, the program says
+so as it lays the run, the writer asks for the read then, and the
+run asks the gate again for fifteen minutes for a read written
+meanwhile.
