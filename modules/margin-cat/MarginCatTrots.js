@@ -135,8 +135,8 @@ function banded(runs, within) {
         runs + SLOWS + run + QUICKENS];
 }
 function band(off, reach) {
-    const found = reach.findIndex(to => off < to);
-    return found < 0 ? reach.length : found;
+    return (off >= reach[0]) + (off >= reach[1]) + (off >= reach[2]) + (off >= reach[3])
+        + (off >= reach[4]);
 }
 
 // A drawing's place in its gallop's four (Joel, 2026-12-15: "follow after the kitty";
@@ -306,17 +306,17 @@ function between(from, to, hurries, how) {
     const late = leaps ? galloped(last.gallop + (one ? 0 : 1) - back[0].gallop) : 0;
     // Each step of the way out with how many of its gallop's drawings came before its.
     let before = -1;
+    // A step with another stride and gallop, its fields named: Object.assign cost ten times it.
+    const kept = (step, stride, gallop) =>
+        ({ x: step.x, stride, frames: step.frames, canter: step.canter, gallop });
     const counted = out.map((step, at) => {
         const leapt = (step.gallop ?? null) !== null;
         before += leapt && step.stride !== out[at - 1]?.stride ? 1 : 0;
-        return Object.assign({}, step, {
-            stride: wrapped(step.stride + turned),
-            gallop: leapt && before >= late ? galloped(before - late) : null
-        });
+        return kept(step, wrapped(step.stride + turned),
+            leapt && before >= late ? galloped(before - late) : null);
     });
     const whole = leaps && before + 1 - late >= GALLOPS;
-    const trotted = step => Object.assign({}, step, { gallop: null });
-    const steps = counted.concat(back).map(step => whole ? step : trotted(step));
+    const steps = counted.concat(back).map(step => whole ? step : kept(step, step.stride, null));
     // Each half ends on what was left of a frame's ground where they meet: hurrying,
     // the two are one frame where that's no drawing lost, so it never checks a frame
     // mid-gallop, and else they share that ground evenly, so neither is a frame's jerk.
