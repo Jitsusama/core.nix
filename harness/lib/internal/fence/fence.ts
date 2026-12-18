@@ -1075,7 +1075,7 @@ const GIT_CODE = ["config", "config.worktree", "hooks", "info"] as const;
 const GIT_WRITTEN = [
 	"objects",
 	"refs",
-	// Where a repository keeps its refs as tables, as World's does, a
+	// Where a repository keeps its refs as tables, as a heavy checkout's does, a
 	// commit writes them here rather than in `refs`.
 	"reftable",
 	"logs",

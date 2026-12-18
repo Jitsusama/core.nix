@@ -19,7 +19,7 @@
  * (`withCallSignal`), since a provider built once reads that rather
  * than an argument. Durable aborts a review call's signal as that call
  * ends (host/engine/hosted-conversation.ts), which for a handed-off
- * call is at the minute; under it, a World cut a round began before
+ * call is at the minute; under it, a heavy checkout's cut a round began before
  * then died with SIGTERM about a minute in, four times on 24 November.
  * A command aborted now names its signal's reason, so a stop from
  * anywhere else reads apart. With no host, or nested, the call never

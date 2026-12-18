@@ -199,7 +199,7 @@ through landrun:
   it reads where it stands but moves no process, changes no limit and
   reads no other session's scope, process count or memory. What shares
   its cgroup still shows: unqueued commands share the jobs service.
-  pi places a command's work, its queue's turn and a World walk's
+  pi places a command's work, its queue's turn and a heavy walk's
   shared slice outside the fence, before it starts.
 - **No new privileges.** A setgid wrapper such as 1Password's `op`
   gains nothing.
