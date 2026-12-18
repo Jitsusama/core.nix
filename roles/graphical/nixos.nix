@@ -28,7 +28,10 @@
 # Where fwupd runs, each firmware update it offers is said once, as a notice.
 # Where the system installs WARP's warp-cli, the launcher's Network shows
 # how its link stands, from the shell's own warp daemon. On a machine in a mycelium realm,
-# the agents daemon makes Agents' rows ready for the launcher.
+# the agents daemon makes Agents' rows ready for the launcher, and the machine's node
+# opens a page in the desktop's browser for a session of the realm, on the hosts the
+# machine names, and puts text on its clipboard, to the bytes the machine names
+# (desktop-acts).
 { nixosModules, homeModules }:
 {
   imports = [
@@ -44,6 +47,7 @@
     nixosModules.dbus
     nixosModules.ddcutil
     nixosModules.desk-facts
+    nixosModules.desktop-acts
     nixosModules.dictation
     nixosModules.fonts
     nixosModules.gnome-keyring

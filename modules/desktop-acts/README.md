@@ -10,6 +10,7 @@ itself.
 
 | File                  | What it holds                                       |
 | --------------------- | --------------------------------------------------- |
+| `nixos.nix`           | declares the acts, for what a machine names         |
 | `open-page.sh`        | opens one https address in the account's browser    |
 | `open-page.nix`       | that program, with the niri it asks                 |
 | `copy-text.sh`        | puts the text it is fed on the session's clipboard  |
@@ -21,6 +22,20 @@ itself.
 | `desktop-session.nix` | that program                                        |
 | `checks.nix`          | what the programs do on a real niri, nested         |
 | `tests/`              | the cases, and the stand-ins they open things in    |
+
+A machine declares each act once it sets that act's limit, and no act it
+sets none for. Every act here does something before the person, so its
+node runs one only for a session it saw them write to lately
+(`jitsusama.desktop-acts.typedWithin`, half an hour unless the machine
+says otherwise). `open-page` takes the hosts whose pages may be asked for
+(`jitsusama.desktop-acts.open-page.hosts`): the page opens as whoever is
+signed in to the browser, at an address the asking session chose, so a
+machine names only hosts where opening a page does no more than show it.
+`copy-text` takes the most bytes of text it may be fed
+(`jitsusama.desktop-acts.copy-text.bytes`): the next paste is then text
+the asking session chose, and a paste into a terminal runs as whoever
+pastes, so a machine sets it only where its node holds each ask to
+sessions its person is at.
 
 An act's command is handed no environment, no folder and nothing to read,
 so a program here takes nothing of whoever asked but the one word its act
@@ -36,7 +51,8 @@ is started and the asker is told so.
 
 Text for the clipboard is held as plain text whatever its bytes look like,
 and waits for niri in a file of the account's runtime folder, which is
-memory; what niri starts takes the file away once the clipboard holds it.
+memory; what niri starts takes the file away once the clipboard holds it,
+and the next ask takes away one that was never started on.
 
 A session's window is the one opened with the app id a node of the
 machine says the session is in, as the shell finds it: whoever opens a
