@@ -9,6 +9,7 @@
 
 import { cpSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { afterEach } from "vitest";
 import {
 	aheadFileOf,
 	aheadNamedIn,
@@ -24,7 +25,7 @@ import {
 	lastNamedIn,
 	placeAhead,
 } from "../../../../../lib/internal/carry/scratch-ahead-placed.ts";
-import { folder } from "./machines.ts";
+import { folder, removeAll } from "./machines.ts";
 import { placesIn, wrote } from "./scratch-archive.ts";
 
 export const SESSION = "01a19111-ahead";
@@ -44,7 +45,7 @@ const ROOMY = async () => ({ used: 1_000_000, free: 99_000_000 });
 export const how = { limits: { part: PART, disk: ROOMY }, worth: () => true };
 
 /** A scratch on the machine left, and the same hypha's on the landing. */
-export function ends(made: string[]) {
+function ends(made: string[]) {
 	const left = placesIn(folder(made, "left"), QUEST);
 	const landing = join(folder(made, "landing"), QUEST);
 	mkdirSync(landing);
@@ -62,7 +63,7 @@ export function ends(made: string[]) {
 export type Ends = ReturnType<typeof ends>;
 
 /** A scratch of two files past a part's bytes together, and a note. */
-export function filled(made: string[]): Ends {
+function filled(made: string[]): Ends {
 	const at = ends(made);
 	wrote(at.scratch, "labs/a.bin", "a".repeat(5000));
 	wrote(at.scratch, "labs/b.bin", "b".repeat(5000));
@@ -171,10 +172,26 @@ export async function carried(at: Ends, stands: number) {
 }
 
 /** A scratch whose first pass landed, changed since, and its last pass packed. */
-export async function leaving(made: string[]) {
+async function leaving(made: string[]) {
 	const at = filled(made);
 	await passed(at);
 	wrote(at.scratch, "notes.md", "read at the last\n");
 	const { packed } = await lastOf(at, 1);
 	return { at, packed, placing: placingOf(at, packed) };
+}
+
+/**
+ * What a test file makes its scratches by, each in folders taken
+ * away after the test that made them: `made` holds those folders,
+ * for one more a test makes itself.
+ */
+export function aheadMade() {
+	const made: string[] = [];
+	afterEach(() => removeAll(made));
+	return {
+		made,
+		ends: () => ends(made),
+		filled: () => filled(made),
+		leaving: () => leaving(made),
+	};
 }

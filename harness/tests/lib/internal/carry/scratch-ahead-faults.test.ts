@@ -22,7 +22,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { aheadFileOf } from "../../../../lib/internal/carry/scratch-ahead.ts";
 import { HELD_BY_ANOTHER } from "../../../../lib/internal/carry/scratch-ahead-held.ts";
 import {
@@ -44,33 +44,26 @@ import {
 	placeAhead,
 } from "../../../../lib/internal/carry/scratch-ahead-placed.ts";
 import { recordOf } from "../../../../lib/internal/carry/scratch-parts-record.ts";
-import { folder, removeAll } from "./support/machines.ts";
+import { folder } from "./support/machines.ts";
 import { linked, writtenAt, wrote } from "./support/scratch-archive.ts";
 import {
+	aheadMade,
 	brought,
 	carried,
 	crossed,
-	ends as endsIn,
-	filled as filledIn,
 	heldUnder,
 	how,
 	LANDS,
 	LEFT,
 	laidIn,
 	lastOf,
-	leaving as leavingIn,
 	ownIn,
 	partsIn,
 	passed,
 	SESSION,
 } from "./support/sent-ahead.ts";
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
-
-const ends = () => endsIn(made);
-const filled = () => filledIn(made);
-const leaving = () => leavingIn(made);
+const { made, ends, filled, leaving } = aheadMade();
 
 /** Whether this account's own files' modes hold it out, as root's don't. */
 const modesHold = process.getuid?.() !== 0;
@@ -456,6 +449,7 @@ describe("what stands in the scratch where a file is to be placed", () => {
 			stayed: [{ path: "notes.md", why: "newer here", needed: true }],
 		});
 		expect(laid).not.toHaveProperty("counted");
+		expect(ownIn(at.landing)["notes.md"]).toBe("written here since\n");
 		expect(heldUnder(laidIn(at))).toEqual({ "notes.md": "read\n" });
 	});
 

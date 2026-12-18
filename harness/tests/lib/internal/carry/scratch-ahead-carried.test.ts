@@ -17,7 +17,7 @@ import {
 	rmSync,
 } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { aheadFileOf } from "../../../../lib/internal/carry/scratch-ahead.ts";
 import { HELD_BY_ANOTHER } from "../../../../lib/internal/carry/scratch-ahead-held.ts";
 import {
@@ -37,15 +37,14 @@ import {
 	placeAhead,
 } from "../../../../lib/internal/carry/scratch-ahead-placed.ts";
 import { wholeOf } from "../../../../lib/internal/carry/scratch-counted.ts";
-import { folder, removeAll } from "./support/machines.ts";
+import { folder } from "./support/machines.ts";
 import { heldIn, linked, writtenAt, wrote } from "./support/scratch-archive.ts";
 import {
+	aheadMade,
 	brought,
 	carried,
 	doneOf,
 	type Ends,
-	ends as endsIn,
-	filled as filledIn,
 	heldUnder,
 	how,
 	LANDS,
@@ -53,22 +52,16 @@ import {
 	LEFT_AT,
 	laidIn,
 	lastOf,
-	leaving as leavingIn,
 	ownIn,
 	partsIn,
 	passed,
 	SESSION,
 } from "./support/sent-ahead.ts";
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
-
 /** The first pass standing whole. */
 const FIRST_STANDS = { pass: 1, whole: true };
 
-const ends = () => endsIn(made);
-const filled = () => filledIn(made);
-const leaving = () => leavingIn(made);
+const { made, ends, filled, leaving } = aheadMade();
 
 describe("a first pass", () => {
 	it("sends the scratch whole, in parts its ahead file names", async () => {
@@ -363,22 +356,6 @@ describe("a carry after the passes sent ahead", () => {
 			"labs/here.md": "another session's\n",
 			"other/x.md": "x\n",
 		});
-	});
-
-	it("keeps a file that stands newer in the scratch here, and says so", async () => {
-		const at = filled();
-		writtenAt(join(at.scratch, "notes.md"), 1_000_000);
-		await passed(at);
-		wrote(at.landing, "notes.md", "written here since\n");
-
-		const { laid } = await carried(at, 1);
-
-		expect(laid).toMatchObject({
-			laid: true,
-			files: 2,
-			stayed: [{ path: "notes.md", why: "newer here", needed: true }],
-		});
-		expect(ownIn(at.landing)["notes.md"]).toBe("written here since\n");
 	});
 
 	it("is not placed where the folder holds other than its done file counts", async () => {
