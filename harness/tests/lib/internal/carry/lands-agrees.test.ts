@@ -23,7 +23,10 @@ import {
 } from "../../../../lib/internal/carry/lands.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { fakeClock, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
+import { cuttingAhead, namedAhead } from "./support/cut-ahead.ts";
 import * as machines from "./support/machines.ts";
+import { TREES } from "./support/room.ts";
+import { worktreesCarried } from "./support/worktrees-carried.ts";
 
 const { bareOrigin, cloneAt, commit, exec, folder, removeAll } = machines;
 
@@ -208,4 +211,45 @@ describe("a machine asked what it would refuse, then arrived at", () => {
 			expect({ asked, arrived }).toEqual({ asked: refused, arrived: refused });
 		},
 	);
+
+	it("says nothing of a tree cut there ahead of its carry, which its arrival takes up", async () => {
+		const { carriedWorktrees, arrivingHome, arriveAt } = worktreesCarried(made);
+		const origin = await bareOrigin(made);
+		const { from, handed } = await carriedWorktrees(origin, 1);
+		const { home } = await arrivingHome(origin);
+		await cuttingAhead(made, home, from).cut(namedAhead(handed));
+		const [named] = handed;
+		if (named === undefined) throw new Error("the carry named no tree");
+		const { path, branch, head, patch } = named;
+
+		const lands = await landsRefusals(
+			{
+				exec,
+				home,
+				trees: join(home, TREES),
+				records: folder(made, "records"),
+				machine: "osprey",
+				session: SESSION,
+				handover: from,
+				runsHere: () => false,
+				now: () => new Date("2026-12-18T05:00:00.000Z"),
+			},
+			{
+				from: "kestrel",
+				trees: [
+					{
+						path,
+						origin,
+						branch,
+						head,
+						...(patch === undefined ? {} : { uncommitted: true as const }),
+					},
+				],
+			},
+		);
+		const arrived = await arriveAt(home, from);
+
+		expect(lands).toEqual({ refusals: [], unjudged: 0 });
+		expect(arrived.trees.map((line) => line.did)).toEqual(["cloned"]);
+	}, 60_000);
 });
