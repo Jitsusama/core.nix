@@ -25,7 +25,8 @@ if [ "$unread" -gt 1 ]; then
   echo "what the launcher said can't be read: $said"
   exit 1
 fi
-if [ "$heard" != "$(LC_ALL=C sort <<<"$wanted")" ]; then
+wanted=$(LC_ALL=C sort <<<"$wanted")
+if [ "$heard" != "$wanted" ]; then
   echo "the journal says otherwise of the rows of cells he left that went:"
   echo "$heard"
   echo "wanted, in any order:"

@@ -498,8 +498,21 @@ in
   # (modules/quickshell/tests/starts-left-says-why.qml), and what the shell
   # said read after it (tests/starts-left-says-why.sh).
   a-left-cells-row-says-why-it-went =
-    # In Nix since each line lays a file Nix hands it beside the case, or
-    # says what Quickshell runs it with; what reads the journal is a script.
+    let
+      # Kept in Nix because it only stands in for what StartsLeft.qml reads
+      # of the sessions: who runs and who is parked, that they were heard,
+      # and the cell the window with the keys shows, as a case says it.
+      sessions = singleton "Sessions.qml" ''
+        property var running: []
+        property var parked: []
+        property bool heard: true
+        property string shown: ""
+        function focusCell() { return shown; }
+        function focusShows(session, cell) { return cell !== "" && session.address === cell; }
+      '';
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # case, or sets what Quickshell runs it with.
     pkgs.runCommandLocal "a-left-cells-row-says-why-it-went" { } ''
       mkdir -m 700 runtime
       cp ${../../../tests/lib/Expect.js} Expect.js
@@ -509,15 +522,7 @@ in
         "launcher/words.json"
       ]}
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
-      cp ${singleton "Sessions.qml" ''
-        property var running: []
-        property var parked: []
-        property bool heard: true
-        // The cell the window with the keys shows, as a case says it.
-        property string shown: ""
-        function focusCell() { return shown; }
-        function focusShows(session, cell) { return cell !== "" && session.address === cell; }
-      ''} Sessions.qml
+      cp ${sessions} Sessions.qml
       cp ${singleton "Niri.qml" "property var focused: null"} Niri.qml
       cp ${../tests/starts-left-says-why.qml} shell.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
