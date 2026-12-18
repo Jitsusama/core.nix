@@ -33,6 +33,7 @@ import {
 	succeeded,
 } from "../_helpers.ts";
 
+const envGuard = createEnvGuard();
 let tmpRoot: string;
 
 /** One verb, as this session in the scratch folder. */
@@ -74,8 +75,6 @@ async function createQuest(
 	if (!result.ok) throw new Error(result.guidance);
 	return result.details as { id: string; path: string };
 }
-
-const envGuard = createEnvGuard();
 
 beforeEach(() => {
 	envGuard.enter();
