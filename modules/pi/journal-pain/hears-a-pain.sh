@@ -105,7 +105,8 @@ cat > "$work/lines.json" << 'EOF'
             "opens": "lane: ", "named": true, "holds": ["was left"], "ends": "unasked",
             "kind": "failed", "words": "was left unasked"},
            {"program": "shell", "comm": ".shell-wra", "unit": "shell", "slice": "session",
-            "holds": ["sessions: own pain: ", "A held bell rang at a later raising"],
+            "logged": "  INFO qml: ", "opens": "sessions: own pain: ",
+            "holds": ["A held bell rang at a later raising"],
             "kind": "failed", "words": "A held bell rang at a later raising"}]}
 EOF
 echo '{"agents": [], "persons": [], "lines": []}' > "$work/no-lines.json"
@@ -334,26 +335,37 @@ counted "met|failed|mycelium|Lanes ended with no end asked|0" \
 [ "$(< "$cursor")" = t19 ] || fail "a plain line passed over moved the cursor"
 
 # A line journald kept as bytes, as it keeps every line of a program that
-# colours what it writes, is read by its plain letters: the row's words
-# are heard after the colour, wherever they stand, and said as the row
-# tells. One of the shell's that holds only its first word, one that
-# holds both from another process, and one whose bytes are no numbers are
-# passed over. The same words come as text are said as well.
-shown=$'\e[32m  INFO\e[97m qml\e[0m: sessions: '
-rang="own pain: A held bell rang at a later raising"
+# colours what it writes, is read with each colour taken out whole and
+# every other byte that is no plain letter as a space: it is said as its
+# row tells where what is left opens as the program's logger does and
+# then as the row says, and holds its words. So is the same line come as
+# text, from a shell that colours nothing, and one with a tab where the
+# row's opening has a space. Passed over: one of the shell's with other
+# words; the row's line written by another process; one whose bytes are
+# not all numbers; one of the shell's that only quotes the row's line,
+# as it quotes what a session said; and one with a byte that is no plain
+# letter inside a word, which read as nothing would make the word whole.
+shown=$'\e[32m  INFO\e[97m qml\e[0m: '
+rang="sessions: own pain: A held bell rang at a later raising"
+tab=$'\t'
 {
   coloured b1 "${shown}${rang}"
-  coloured b2 "${shown}own pain: a row was drawn late"
-  plain b3 mycelium mycelium.service mycelium "a cell said: sessions: $rang"
-  coloured b4 "${shown}${rang}" | jq --compact-output '.MESSAGE = ["s", 1]'
-  coloured b5 "${shown}${rang}" | jq --compact-output '.MESSAGE |= implode'
-  coloured b6 "${shown}a want of 0AB12C was heard"
+  coloured b2 "${shown}sessions: own pain: a row was drawn late"
+  plain b3 mycelium mycelium.service mycelium "  INFO qml: $rang"
+  coloured b4 "${shown}${rang}" | jq --compact-output '.MESSAGE += ["s"]'
+  plain b5 .shell-wra shell.service shell-hands-over "  INFO qml: $rang" session.slice
+  coloured b6 "${shown}sessions: a want of 0AB12C said \"${rang}\""
+  coloured b7 "${shown}${rang/bell/be\\ll}" |
+    jq --compact-output '.MESSAGE |= map(if . == 92 then 195, 169 else . end)'
+  coloured b8 "${shown}${rang/pain: /pain:$tab}"
+  coloured b9 "${shown}sessions: a want of 0AB12C was heard"
 } > "$LAID"
 run 0
 counted "met|failed|shell|A held bell rang at a later raising|0" \
+  "met|failed|shell|A held bell rang at a later raising|0" \
   "met|failed|shell|A held bell rang at a later raising|0"
 [ ! -s "$work/out" ] || fail "a line kept as bytes that was passed over was spoken of"
-[ "$(< "$cursor")" = b5 ] || fail "a line kept as bytes that was passed over moved the cursor"
+[ "$(< "$cursor")" = b8 ] || fail "a line kept as bytes that was passed over moved the cursor"
 
 # A line asked wrongly is passed over, said so once for each way, and its
 # cursor still kept; the line after it is said. So is one written from a
@@ -370,6 +382,8 @@ counted "met|failed|shell|A held bell rang at a later raising|0" \
   line w4 OWN_PAIN failed SYSLOG_IDENTIFIER "--help" OWN_PAIN_WORDS "A window failed"
   line w5 OWN_PAIN failed SYSLOG_IDENTIFIER "a b" OWN_PAIN_WORDS "A window failed"
   line w6 OWN_PAIN failed SYSLOG_IDENTIFIER portal OWN_PAIN_WORDS null
+  line w6b OWN_PAIN failed SYSLOG_IDENTIFIER portal OWN_PAIN_WORDS null |
+    jq --compact-output '.OWN_PAIN_WORDS = ("A window was given as bytes" | explode)'
   line w7 OWN_PAIN failed SYSLOG_IDENTIFIER "$(printf 'p%.0s' {1..61})" OWN_PAIN_WORDS "Too long"
   portal w8 failed "A host said so" _SYSTEMD_CGROUP "$manager/agents.slice/pi-host-a.service"
   portal w9 failed "A job said so" _SYSTEMD_CGROUP "$manager/jobs.slice/jobs-work.slice/run-1.scope"
@@ -521,7 +535,8 @@ if [ -n "$built" ]; then
       _SYSTEMD_CGROUP: "\($manager)/\(.value.slice).slice/\(.value.unit).service",
       __REALTIME_TIMESTAMP: "\($now + .key * 3600)000000",
       SYSLOG_IDENTIFIER: "bash",
-      MESSAGE: ((.value.opens // "") + (if .value.named == true then "a.kind:of-it " else "X" end)
+      MESSAGE: ((.value.logged // "") + (.value.opens // "")
+        + (if .value.named == true then "a.kind:of-it " else "X" end)
         + (.value.holds | join("X")) + (if .value.named == true then "X" + .value.ends else "" end))
     }),
     (.agents | to_entries[] | {

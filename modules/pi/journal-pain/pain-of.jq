@@ -24,11 +24,14 @@
 # and a tab, a line's end or a backslash in one as a space. A MESSAGE
 # alone is read where it came as bytes, for a row's words: journald keeps
 # a line so where it holds a byte no text may, and a program that colours
-# what it writes, as a shell of windows does, writes every line so. Its
-# plain letters are read and every other byte left out, so the colour's
-# own letters stay in it and a row hears such a line by its words and
-# no opening. Known wrong: a row's word that is not plain letters is
-# never heard in a line kept as bytes. A line written
+# what it writes, as a shell of windows does, writes every line so. Each
+# colour is taken out whole, as the escape that begins it, a bracket,
+# its numbers and the letter that ends it, and every other byte that is
+# no plain letter reads as a space, so two words such a byte stood
+# between are never read as one. What is left opens as the program's
+# logger opens every line, which a row of such a program says as
+# `logged`, before its own opening. Known wrong: a row's word that is
+# not plain letters is never heard in a line kept as bytes. A line written
 # over an hour before it is read has `stale` for its hour, and one with no
 # time `0`.
 #
@@ -41,8 +44,10 @@ def text: if type == "string" then gsub("[\\t\\n\\r\\\\]"; " ") else "" end;
 # What a line said, where journald gave it as text or as its bytes.
 def said:
   if type == "array" and all(.[]; type == "number") then
-    [.[] | if . == 9 or . == 10 or . == 13 then 32 else . end | select(. >= 32 and . < 127)]
+    [.[] | if (. >= 32 and . < 127) or . == 27 then . else 32 end]
     | implode
+    | gsub("\u001b\\[[0-9;]*[A-Za-z]"; "")
+    | gsub("\u001b"; " ")
     | text
   else
     text
@@ -77,12 +82,12 @@ def among($parts): . as $place | any($parts[]; . as $part | $place | contains("/
           .comm == $comm
           and (.unit as $base | $unit | named($base; ".service"))
           and (.slice as $slice | $placed | endswith("/" + $slice + ".slice/" + $unit))
-          and ((.opens // "") as $opens | $said | startswith($opens))
+          and (((.logged // "") + (.opens // "")) as $opens | $said | startswith($opens))
           and all(.holds[]; . as $held | $said | contains($held))
           and all((.lacks // [])[]; . as $lacked | $said | contains($lacked) | not)
         )
       | if .named == true then
-          (.opens // "") as $opens
+          ((.logged // "") + (.opens // "")) as $opens
           | .holds[0] as $next
           | ($said | ltrimstr($opens) | split(" ")[0] // "") as $name
           | select(
