@@ -225,6 +225,61 @@ mod tests {
         assert!(!own_day(bare, "tern"), "and only in a record");
     }
 
+    // The harness begins a machine's journal of a day anew at a size,
+    // so an entry lays a part and not the whole day. A part read as
+    // no machine's day is left on a worker given its quest only to
+    // read, and is not joined by entry where two copies of it stand.
+    #[test]
+    fn a_later_part_of_a_day_is_its_machines_and_no_name_numbered_nearly_so() {
+        let kept_by = |name: &str| {
+            let path = format!("attachments/journey/{name}");
+            day_kept_by(&path).map(str::to_owned)
+        };
+        for part in ["2", "9", "10", "137", "2000000000000000000000"] {
+            let name = format!("2026-12-09.{part}-from-tern.md");
+            assert_eq!(
+                kept_by(&name).as_deref(),
+                Some("tern"),
+                "{name} is part {part} of tern's day"
+            );
+        }
+        assert_eq!(
+            kept_by("2026-12-09.2-from-a.b-from-tern.md").as_deref(),
+            Some("a.b-from-tern"),
+            "a part's machine is named whole, from the first -from-"
+        );
+        for nearly in [
+            "2026-12-09.1-from-tern.md",
+            "2026-12-09.0-from-tern.md",
+            "2026-12-09.02-from-tern.md",
+            "2026-12-09.2x-from-tern.md",
+            "2026-12-09.x2-from-tern.md",
+            "2026-12-09.2.3-from-tern.md",
+            "2026-12-09..2-from-tern.md",
+            "2026-12-09.-from-tern.md",
+            "2026-12-09.+2-from-tern.md",
+            "2026-12-09.-2-from-tern.md",
+            "2026-12-09. 2-from-tern.md",
+            "2026-12-09.\u{662}-from-tern.md",
+            "2026-12-09-2-from-tern.md",
+            "2026-12-09.2.md",
+            "2026-12-09.2-from-.md",
+            "2026-12-9.2-from-tern.md",
+            "2026.2-12-09-from-tern.md",
+            "more/2026-12-09.2-from-tern.md",
+        ] {
+            assert_eq!(kept_by(nearly), None, "{nearly} is no part of a day");
+        }
+        let key = "record/attachments/journey/2026-12-09.2-from-tern.md";
+        assert!(own_day(key, "tern"), "a part is tern's own, by its key");
+        assert!(
+            !own_day(key, "ern") && !own_day(key, "2-from-tern") && !own_day(key, ""),
+            "and no other's"
+        );
+        let bare = "attachments/journey/2026-12-09.2-from-tern.md";
+        assert!(!own_day(bare, "tern"), "and only in a record");
+    }
+
     /// A day's journal holding `entries`, each opening with its time.
     fn journal(entries: &[&str]) -> String {
         let entry = |entry: &&str| format!("- **2026-12-18 {entry}\n");
