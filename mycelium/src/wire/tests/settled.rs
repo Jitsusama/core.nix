@@ -334,6 +334,25 @@ fn an_ask_to_take_a_scratch_left_is_read_and_written_with_the_arrival_as_it_was_
     );
 }
 
+// A key from later could narrow whose scratch is to be taken, or
+// which of it, and a node that passed the key by would take more
+// than was asked: an ask that says one is refused whole.
+#[test]
+fn an_ask_to_take_a_scratch_left_that_says_a_key_from_later_is_refused_whole() {
+    let mut said = landed(&json!({"whole": true}));
+    let known = serde_json::from_value::<crate::wire::Request>(said.clone());
+    assert!(
+        known.is_ok(),
+        "wanted {said} read as an ask, and it was refused: {known:?}"
+    );
+    said["SettleLanded"]["only"] = json!(["runs"]);
+    let read = serde_json::from_value::<crate::wire::Request>(said.clone());
+    assert!(
+        read.is_err(),
+        "wanted {said} refused whole, and it read as {read:?}"
+    );
+}
+
 // Who asks decides whose scratch may go, so an ask that says no
 // machine, or one that is no text, is no ask at all and is never
 // read as one a client made; nor is one whose arrival is no object.

@@ -122,9 +122,10 @@ fn ran(dir: &Path) -> Vec<String> {
     ran.lines().map(str::to_owned).collect()
 }
 
-// A carry's scratch stood on the machine its session left until its
-// hypha ended, since nothing told that machine what it sent was laid
-// where the session landed: 42 GB stood so on one machine. The
+// A carry's scratch stays on the machine its session left until its
+// hypha ends, unless that machine is told what it sent was laid
+// where the session landed, and a scratch may hold tens of
+// gigabytes. So the
 // landing's node hands the session's arrival, and the machine left
 // runs `pi-carry settle --landed` for the carry its own record
 // keeps, as a session there runs in no fence and outside every
@@ -201,6 +202,38 @@ async fn refuses_what_is_said_amiss(machine: &Shared<Memory>) {
             "an arrival that says {which} of being laid whole"
         );
     }
+}
+
+// The scratch is its hypha's and not the carried session's, so
+// another session of that hypha seen running on the machine left
+// may stand in it: nothing is taken while one does, whatever the
+// arrival says, and no pi-carry runs.
+#[tokio::test]
+async fn a_machine_takes_no_scratch_while_another_session_of_its_hypha_runs_there() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = skiff_left_its_scratch(dir.path(), TAKES_ONE);
+    seen_on(&machine, "s-later", "skiff");
+    assert_eq!(
+        asked_to_take(&machine, of_harbours_scratch()).await,
+        Err(
+            "skiff sees another session of the same hypha running on skiff, so the scratch \
+             that carry left there is in use and stays; it is asked again"
+                .to_owned()
+        ),
+        "another session of the hypha runs on skiff"
+    );
+    assert_eq!(
+        given(dir.path()),
+        Vec::<String>::new(),
+        "and the refusal ran no pi-carry"
+    );
+    machine.store.give_up_presences(&["s-later"]);
+    machine.read_sessions();
+    assert_eq!(
+        asked_to_take(&machine, of_harbours_scratch()).await,
+        Ok(one_taken()),
+        "once no other session of the hypha runs there, the scratch is taken"
+    );
 }
 
 // The things the machine left honours the ask by, each its own
