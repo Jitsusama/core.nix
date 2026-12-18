@@ -24,6 +24,7 @@
 
 import { type Stats, statSync } from "node:fs";
 import { readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { inboxOf, readyOf, type Steer, waitingSteers } from "./steer.ts";
 
 /** How old a folder's time is before it is trusted to say any later change. */
@@ -46,6 +47,8 @@ interface SaidBy {
 	readonly root?: string;
 	/** How many looks it has answered for since it was listed. */
 	looks: number;
+	/** Whether it is listed now only because it answered for its last look. */
+	spent?: boolean;
 }
 
 /** One look at the inboxes under a root. */
@@ -70,6 +73,32 @@ export interface InboxReads {
 	readonly read?: (inbox: string) => Promise<Steer[]>;
 	/** The time, for a test of a folder that has or hasn't settled. */
 	readonly now?: () => number;
+	/** Told the line said of a steer a folder's time had hidden. */
+	readonly say?: (line: string) => void;
+}
+
+/**
+ * What is said, once a find, of a steer that lay in an inbox whose
+ * folder still said what it said when the inbox listed none: found
+ * only because a listing answers for thirty looks, and laid `ago`
+ * milliseconds before, where its file says when.
+ */
+export function hiddenSaid(inbox: string, ago: number | undefined): string {
+	const lay =
+		ago === undefined
+			? "for a time its file does not say"
+			: `for ${Math.round(ago / 1000)} s`;
+	return `This machine's steer inbox ${inbox} held a steer ${lay} that its folder's time did not show: the disk it lies on does not move a folder's time with a name added, so a look found it only at the listing made each ${LOOKS_VOUCHED} looks. Tell the harness's owner which disk that inbox lies on.\n`;
+}
+
+/** How long ago a file was laid, or nothing where it can't be asked. */
+function laidAgo(file: string, now: number): number | undefined {
+	try {
+		return now - statSync(file).mtimeMs;
+	} catch {
+		// Taken or gone since it was listed: when it was laid is not known.
+		return undefined;
+	}
 }
 
 /** A folder as a stat sees it: `none` where it isn't there, nothing where it can't be asked. */
@@ -117,6 +146,7 @@ export function quietInboxes(
 	const list = reads.list ?? namesIn;
 	const read = reads.read ?? waitingSteers;
 	const now = reads.now ?? Date.now;
+	const say = reads.say ?? ((line: string) => process.stderr.write(line));
 	const quiet = new Map<string, SaidBy>();
 	const remember = (address: string, by: SaidBy | undefined): void => {
 		if (by === undefined) quiet.delete(address);
@@ -138,7 +168,9 @@ export function quietInboxes(
 							: was.inbox === vouched(seen(inboxOf(root, address)), now());
 					if (!stands) return false;
 					was.looks += 1;
-					return was.looks < LOOKS_VOUCHED;
+					if (was.looks < LOOKS_VOUCHED) return true;
+					was.spent = true;
+					return false;
 				},
 				async waiting(address) {
 					const inbox = inboxOf(root, address);
@@ -146,7 +178,19 @@ export function quietInboxes(
 					const asked = now();
 					const at = seen(inbox);
 					const names = at === "none" ? [] : await list(inbox);
-					if (names === undefined || readyOf(names).length > 0) {
+					const [ready] = names === undefined ? [] : readyOf(names);
+					if (names === undefined || ready !== undefined) {
+						const was = quiet.get(address);
+						// Listed only because its listing was spent, and its folder
+						// says what it said then: the folder's time hid the steer.
+						if (
+							ready !== undefined &&
+							was?.spent === true &&
+							was.inbox !== undefined &&
+							was.inbox === vouched(at, asked)
+						) {
+							say(hiddenSaid(inbox, laidAgo(join(inbox, ready), asked)));
+						}
 						quiet.delete(address);
 						return read(inbox);
 					}
@@ -164,17 +208,4 @@ export function quietInboxes(
 			};
 		},
 	};
-}
-
-/** The inboxes remembered under each root, for the life of this module. */
-const remembered = new Map<string, QuietInboxes>();
-
-/** The one memory of the inboxes under `root` that this process keeps. */
-export function quietUnder(root: string): QuietInboxes {
-	let kept = remembered.get(root);
-	if (kept === undefined) {
-		kept = quietInboxes(root);
-		remembered.set(root, kept);
-	}
-	return kept;
 }

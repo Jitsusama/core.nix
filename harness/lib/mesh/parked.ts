@@ -58,7 +58,7 @@ import { isAddressShaped } from "./address.ts";
 import { attend } from "./attention.ts";
 import { asksEach, type Message, reaches } from "./message.ts";
 import type { Presence, Presences } from "./presence.ts";
-import { type QuietInboxes, quietUnder } from "./quiet-inboxes.ts";
+import { type QuietInboxes, quietInboxes } from "./quiet-inboxes.ts";
 import { inboxOf, inWrittenOrder, type Steer, waitingSteers } from "./steer.ts";
 import { type HeldBy, heldAfter } from "./steer-held.ts";
 import { isFromPerson, ORDERED_CARRY } from "./steer-who.ts";
@@ -425,14 +425,15 @@ export function holderSteers(
  * steer's file named as why;
  * answers the sessions asked for. The steer stays where it is, for the
  * peer to take as it starts. Each inbox is read off the thread, and
- * only where it may hold a steer (quiet-inboxes.ts).
+ * only where it may hold a steer by what `inboxes` remembers, the
+ * session's own (quiet-inboxes.ts); given none, every inbox is read.
  */
 export async function wakeSteered(
 	everyone: readonly Presence[],
 	root: string,
 	isParked: (session: string) => boolean,
 	askWake: (session: string, why: string) => void,
-	inboxes: QuietInboxes = quietUnder(root),
+	inboxes: QuietInboxes = quietInboxes(root),
 ): Promise<string[]> {
 	const woken: string[] = [];
 	const look = inboxes.look();

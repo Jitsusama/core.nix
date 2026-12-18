@@ -264,30 +264,8 @@ export function heldBy(one: {
  * A change here needs the same change there.
  */
 export function sessionAddress(sessionId: string): string {
-	const known = sessionAddresses.get(sessionId);
-	if (known !== undefined) return known;
-	const address = sessionId.replace(/-/g, "").slice(-8).toUpperCase();
-	if (sessionId.length > LONGEST_ID_KEPT) return address;
-	if (sessionAddresses.size >= MOST_ADDRESSES_KEPT) sessionAddresses.clear();
-	sessionAddresses.set(sessionId, address);
-	return address;
+	return sessionId.replace(/-/g, "").slice(-8).toUpperCase();
 }
-
-/**
- * Each session's address as worked out before: a look asks it of every
- * presence three times over, and working it out makes three strings.
- */
-const sessionAddresses = new Map<string, string>();
-
-/** How many are kept before all are let go, on a machine of thousands of sessions. */
-const MOST_ADDRESSES_KEPT = 8192;
-
-/**
- * The longest id kept, twice a pi session id's 36 characters: a
- * presence names its session as it likes, and a longer one is worked
- * out at each ask, so what is kept is bounded by size as by count.
- */
-const LONGEST_ID_KEPT = 72;
 
 /** The address of the quest this session has loaded, if it has one. */
 export function loadedAddress(

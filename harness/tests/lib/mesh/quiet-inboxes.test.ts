@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { wakeSteered } from "../../../lib/mesh/parked.ts";
 import {
+	hiddenSaid,
 	LOOKS_VOUCHED,
 	quietInboxes,
 } from "../../../lib/mesh/quiet-inboxes.ts";
@@ -216,6 +217,67 @@ describe("a look at the steer inboxes of parked peers", () => {
 		expect(await look()).toEqual([]);
 
 		expect(count.reads, "read at both looks").toBe(2);
+	});
+
+	it("says so once where a spent listing finds a steer its folder's time had hidden", async () => {
+		const inbox = inboxOf(root, "85PKB2");
+		mkdirSync(inbox);
+		settle(inbox);
+		settle(root);
+		// A disk that does not move a folder's time with a name: the
+		// folder stands as it stood, and its listing names a steer.
+		let names: string[] = [];
+		const said: string[] = [];
+		const inboxes = quietInboxes(root, {
+			list: async () => names,
+			read: async () => [],
+			say: (line) => said.push(line),
+		});
+		const look = () =>
+			wakeSteered(
+				[parked],
+				root,
+				() => true,
+				() => undefined,
+				inboxes,
+			);
+		await look();
+		names = ["1-a.json"];
+		for (let looks = 1; looks < LOOKS_VOUCHED; looks += 1) await look();
+		const before = [...said];
+
+		await look();
+		await look();
+
+		expect(before, "nothing is said while the listing answers").toEqual([]);
+		expect(said, "said at the find, and not again").toEqual([
+			hiddenSaid(inbox, undefined),
+		]);
+		expect(said[0]).toContain(`steer inbox ${inbox} held a steer`);
+	});
+
+	it("says nothing of a steer whose folder's time showed it", async () => {
+		for (const address of parked.addresses) {
+			mkdirSync(inboxOf(root, address));
+			settle(inboxOf(root, address));
+		}
+		settle(root);
+		const said: string[] = [];
+		const inboxes = quietInboxes(root, { say: (line) => said.push(line) });
+		const look = () =>
+			wakeSteered(
+				[parked],
+				root,
+				() => true,
+				() => undefined,
+				inboxes,
+			);
+		for (let looks = 0; looks < LOOKS_VOUCHED; looks += 1) await look();
+
+		steer("85PKB2", { act: "close" });
+
+		expect(await look()).toEqual(["s-parked"]);
+		expect(said).toEqual([]);
 	});
 
 	it("finds a steer in an inbox made again after it was taken away", async () => {

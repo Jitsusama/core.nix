@@ -13,7 +13,7 @@ describe("whether a text is one line of plain words", () => {
 		["the first and last printable characters", "! ~"],
 		["marks a path or a time holds", "/srv/kestrel 2026-12-18T08:14:09.518Z"],
 	])("is so for %s", (_what, text) => {
-		expect(isPlainLine(text)).toBe(true);
+		expect(isPlainLine(text), JSON.stringify(text)).toBe(true);
 	});
 
 	it.each([
@@ -33,7 +33,7 @@ describe("whether a text is one line of plain words", () => {
 		["half a surrogate pair", "a\ud83db"],
 		["an emoji", "done \u{1f389}"],
 	])("is not so for %s", (_what, text) => {
-		expect(isPlainLine(text)).toBe(false);
+		expect(isPlainLine(text), JSON.stringify(text)).toBe(false);
 	});
 
 	it.each([
@@ -41,6 +41,8 @@ describe("whether a text is one line of plain words", () => {
 		["null", null],
 		["a list of one word", ["listening"]],
 	])("is not so for what is no text: %s", (_what, value) => {
-		expect(isPlainLine(value as unknown as string)).toBe(false);
+		expect(isPlainLine(value as unknown as string), JSON.stringify(value)).toBe(
+			false,
+		);
 	});
 });
