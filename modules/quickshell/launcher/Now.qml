@@ -1594,8 +1594,10 @@ Provider {
         const named = laterSaved;
         if (Object.keys(named).length === 0)
             return rows;
+        // One he cleared since is History's, and Later's again on u.
+        const saved = each => named[each.is] !== undefined && clearedAt[each.is] === undefined;
         for (const band of ["all", "due", "look", "try", "read"]) {
-            for (const one of whole[band].filter(each => named[each.is] !== undefined))
+            for (const one of whole[band].filter(saved))
                 lay(one.is, one.make(now), { by: "you", at: named[one.is] }, band);
         }
         return rows;
@@ -6286,7 +6288,11 @@ Provider {
         // One he saved for later stands in Later, whichever band it is of.
         const saved = ["all", "due", "look", "read"].some(band => bands[band]
             .some(item => item.look === id && laterSaved[item.is] !== undefined));
-        const through = saved ? [menu("later")] : holds(bands.all) ? [menu("needs")]
+        // One he cleared stands in History, as one settled does.
+        const cleared = ["all", "due", "look", "read"].some(band => bands[band]
+            .some(item => item.look === id && clearedAt[item.is] !== undefined));
+        const through = cleared ? ["on:waiting:history"] : saved ? [menu("later")]
+            : holds(bands.all) ? [menu("needs")]
             : holds(bands.due) ? [menu("important")]
             : kind !== null ? [menu("interest"), `on:waitingOnYou:kind:${kind}`]
             : looks.history.some(one => one.id === id)
@@ -6294,7 +6300,7 @@ Provider {
         // A link that leads to a look he took out with its row puts that
         // look back, since he asked for it; the rest of what he took out
         // there stays out.
-        if (kind !== null && !saved)
+        if (kind !== null && !saved && !cleared)
             givenLeaves(ForYouGone.heldBack(givenGone, through[1], `look:${id}`));
         return through === null ? null : {
             trail: ["collection:on", "on:waitingOnYou"].concat(through),
