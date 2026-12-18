@@ -31,8 +31,11 @@ pub(super) struct Outlives {
     /// holds 256 laid runs that all still run. What the run says is
     /// kept there, its newest 16 MiB; `mycelium ran NAME` reads how
     /// it ended and what it said, from any machine a link reaches it
-    /// from. A node from before the option lays nothing.
-    #[arg(long, conflicts_with_all = ["input", "commit", "stranger"])]
+    /// from. A node from before the option lays nothing. With
+    /// `--stranger` the run begins in a scratch made for it alone,
+    /// which its machine takes away once it ended, and a node from
+    /// before a stranger's run could be laid lays nothing.
+    #[arg(long, conflicts_with_all = ["input", "commit"])]
     pub(super) lay: bool,
     /// How many seconds a laid run may run before its machine ends
     /// it: 3600 unless said, 14400 at the most.
@@ -86,6 +89,13 @@ const BEFORE_LAYING: &str = "this machine's node is from before a run could be l
                              read a run that names no command and nothing was laid: it lays \
                              one once it runs a build that does";
 
+/// What the command says where its node read no laying in a
+/// stranger's run, which rides under a key of its own.
+const BEFORE_A_STRANGERS: &str = "this machine's node is from before a stranger's run could \
+                                  be laid, so it read a run that names no command and nothing \
+                                  was laid: ask it without `--lay`, or of a machine whose \
+                                  node is newer";
+
 /// What the command says where its node read no ask of a laid run.
 const BEFORE_ASKING: &str = "this machine's node is from before a run could be laid, so it \
                              read a run that names no command and nothing was asked: it \
@@ -105,17 +115,31 @@ fn tells(said: String, before: &str) {
 /// did: asked of the worker socket `below` where it is a session's
 /// run of one machine by name, and of the node at `socket` otherwise,
 /// which is asked again of another machine where one that holds its
-/// most turned it away, as any run a machine turned away is.
+/// most turned it away, as any run a machine turned away is. A
+/// stranger's is asked only where a machine says the words one
+/// goes through, as any stranger's run is, and says so under the
+/// key such a laying rides under.
 pub(super) fn lay(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(why) = super::running::unasked_a_strangers(socket, below, &asked)? {
+        mycelium::lines::tell(&format!("mycelium: {why}"));
+        return Ok(ExitCode::from(DIDNT_RUN));
+    }
+    let stranger = asked.stranger.into();
     let laid = Laid {
         command: asked.command.clone(),
         life: asked.laying.life,
         word: asked.laying.word.clone(),
+        stranger,
+    };
+    let (key, before) = if asked.stranger {
+        ("laid_stranger", BEFORE_A_STRANGERS)
+    } else {
+        ("laid", BEFORE_LAYING)
     };
     if let Some(worker) = below
         && let Some(machine) = sessions_machine(&asked)
     {
-        let ask = serde_json::json!({"on": machine, "laid": laid});
+        let ask = serde_json::json!({"on": machine, key: laid});
         let ask = super::running::counted(ask, &asked.work);
         return run_below(worker, &ask, ("mycelium", "laid a run"));
     }
@@ -123,11 +147,12 @@ pub(super) fn lay(socket: &Path, below: Option<&Path>, asked: Running) -> io::Re
     let ask = |work: &Work| {
         let run = Run {
             laid: Some(Box::new(laid.clone())),
+            stranger,
             ..mycelium::run::asked(work.clone(), folder.clone(), Vec::new())
         };
         run_once(socket, &run)
     };
-    let said = |said: String| tells(said, BEFORE_LAYING);
+    let said = |said: String| tells(said, before);
     let code = run_where_taken(asked.work.into(), ask, said)?;
     Ok(ExitCode::from(code))
 }

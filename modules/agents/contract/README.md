@@ -1014,9 +1014,18 @@ On a cell's page as the daemon makes it today:
   address, and each says the hypha's figure, which a sum counts once
   and a page's costliest list once. A cell on another's hypha is read
   by its session's id, so a helper's spend is in its own figure and in
-  that hypha's cell's too. What a session spent on no hypha is in no
-  hypha's figure, so a cell read by hypha can say less than its
-  session spent, and what earlier sessions of a hypha spent on a
+  that hypha's cell's too. What a session spent on another hypha or
+  on none is in its id's figure and not in its own hypha's, so the
+  hypha's book can hold less of a span than the cell's session spent
+  over it. The cell then says its session's figure, a floor, "$12+",
+  on its page, in its row and in its drawer's Spent Today, and the
+  figure's drawer says that it is its session's and that the watch
+  counts less on its own hypha; half a cent apart is one amount, and
+  the hypha's. Without it a page said Today none over Its Own $3.98.
+  A sum over the cell still counts its hypha's figure: what its
+  session spent off its hypha may be another cell's hypha's, which the
+  sum counts there, so a sum can count less for a cell than its page
+  says. What earlier sessions of a hypha spent on a
   machine whose logs the watch isn't brought is in none. A cell whose
   session no book by session names is read by that id: it says none
   only where its session is trusted (a network's page, below) and,
@@ -2498,6 +2507,20 @@ finds itself doing one of those asks for the row instead.
   judges that record's `rings` by it, false where the asks kept show
   the panel reached here before the mark (`wants/unanswered.rs`). The
   shell reads the field nowhere yet.
+  What a rehearsal asks is served there too and is none of his: a
+  record of kind `rehearsal-want`, keyed `rehearsal-want:agents:ADDRESS`,
+  with every field a want's record bears and `rehearsal: true` beside
+  its kind. A rehearsal is a session its node's row says was started
+  as one (`rehearsal: true` beside its presence), each thing it asks
+  him saying so too and being a question or a run that ended blocked.
+  No watch of the shell's names that kind, so no list, count or bell
+  of his holds such a record, and no record of kind `want` ever bears
+  the field: where the two words disagree, all its session asks is
+  served as wants are. An `answer` to one is taken only from a program
+  that is no surface of his, and refused (`refused`) from the shell,
+  the sites' server and a portal. What rehearsals ask is kept in
+  `wants-rehearsed.json`, beside the file of his asks and never in it
+  (`wants/rehearsed.rs`).
   The older top level, `agents-top`, and its summary, `summary:agents`,
   are served no longer: Carried is a place of its own, a name a
   `mycelium:` link gives is asked by `named`, the stop on starts is

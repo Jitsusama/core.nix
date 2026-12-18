@@ -1,6 +1,8 @@
 //! The sessions gone are kept between asks: a machine's file is
 //! opened again only where its stamp moved, or where it was read too
-//! soon after its last change to be sure of.
+//! soon after its last change to be sure of. Each presence is kept
+//! as the text of what it says, and read into the values it is only
+//! by whoever asks for them, who alone holds that reading.
 
 use std::fs;
 use std::path::Path;
@@ -11,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::super::super::rows::tests::{aged, asked, settled, store};
 use super::super::super::{Folders, GONE, now};
-use crate::store::LetGo;
+use crate::store::{LetGo, Written};
 
 /// Lets `session` go as one `machine` ran.
 fn let_go(store: &Folders, session: &str, machine: &str) {
@@ -24,15 +26,20 @@ fn let_go(store: &Folders, session: &str, machine: &str) {
 /// The ids of the sessions `gone` answers, in the order it answers
 /// them.
 fn sessions(gone: &[LetGo]) -> Vec<&str> {
-    (gone.iter())
-        .map(|one| one.presence.session.as_str())
-        .collect()
+    gone.iter().map(|one| one.session.as_str()).collect()
 }
 
 /// What the first session `gone` answers said of itself, as kept.
-fn first_said(gone: &[LetGo]) -> &Arc<Value> {
-    let first = gone.first().expect("a session answered");
-    &first.presence.body
+fn first_said(gone: &[LetGo]) -> &Written {
+    &gone.first().expect("a session answered").written
+}
+
+/// Lays `sessions`, the words of tern's file between its braces, as
+/// that file, long enough ago to be read once.
+fn laid(claims: &Path, sessions: &str) {
+    let file = claims.join(format!("tern{GONE}"));
+    fs::write(file, format!("{{{sessions}}}")).expect("a file laid by hand");
+    settled();
 }
 
 // The measure this holds: a node read every machine's file whole at
@@ -68,8 +75,8 @@ fn the_sessions_gone_are_opened_once_while_no_file_moves() {
     );
 }
 
-// An ask hands out what is kept: a pointer to each presence, and no
-// copy of what it says.
+// An ask hands out what is kept: a pointer to the text of each
+// presence, and no copy of what it says.
 #[test]
 fn an_ask_hands_each_presence_as_it_is_kept_and_copies_none() {
     let (_dir, store, _claims) = store();
@@ -79,8 +86,161 @@ fn an_ask_hands_each_presence_as_it_is_kept_and_copies_none() {
     assert_eq!(sessions(&first), ["lane-1"], "the one let go: {first:?}");
     assert_eq!(sessions(&second), ["lane-1"], "and again: {second:?}");
     assert!(
-        Arc::ptr_eq(first_said(&first), first_said(&second)),
-        "two asks with no file moved between them each read the presence anew"
+        first_said(&first).kept_as(first_said(&second)),
+        "two asks with no file moved between them each copied the presence's text"
+    );
+}
+
+// The measure this holds: a node kept each presence as the values it
+// reads as, 92.5 MiB of them for 4,443 sessions whose files held
+// 13.2 MB of text. So what a store keeps of a session gone is the
+// text, and the values are whoever asked for them's own: an ask that
+// reads a presence is handed one no other reading shares, and the
+// store holds none of it.
+#[test]
+fn no_reading_of_a_presence_is_kept_between_asks() {
+    let (_dir, store, _claims) = store();
+    let_go(&store, "lane-1", "tern");
+    settled();
+    let gone = store.let_go();
+    let one = gone.first().expect("the one let go");
+    let before = Written::reads();
+    let (read, again) = (one.presence(), one.presence());
+    assert_eq!(
+        Written::reads() - before,
+        2,
+        "each reading is made at its ask, and none is kept from the ask before"
+    );
+    assert_eq!(
+        size_of::<Written>(),
+        2 * size_of::<Arc<str>>(),
+        "what is kept of a presence is its text and its pi's name, with room for no reading"
+    );
+    assert_eq!(
+        *read.body,
+        json!({"session": "lane-1", "addresses": ["LANE-1"]}),
+        "a reading says what the session said of itself"
+    );
+    assert_eq!(read, again, "and so does the next");
+    assert!(
+        !Arc::ptr_eq(&read.body, &again.body),
+        "two readings of one presence share their values, so something keeps them"
+    );
+    assert_eq!(
+        Arc::strong_count(&read.body),
+        1,
+        "a reading is held by more than the one that asked for it"
+    );
+}
+
+// A session gone is answered as one its machine ran, living no more.
+#[test]
+fn a_session_gone_reads_as_its_machines_and_living_no_more() {
+    let (_dir, store, _claims) = store();
+    let_go(&store, "lane-1", "tern");
+    settled();
+    let gone = store.let_go();
+    let one = gone.first().expect("the one let go");
+    assert_eq!(one.machine, "tern", "the machine whose file says it");
+    let read = one.presence();
+    assert_eq!(
+        (read.session.as_str(), read.elsewhere.as_deref()),
+        ("lane-1", Some("tern")),
+        "read, it is that session, on that machine"
+    );
+    assert!(
+        !read.lives && read.unreachable_since.is_none(),
+        "and it lives no more, on a machine that was reached: {read:?}"
+    );
+}
+
+// Kept as text, a presence is read back as the values its file said:
+// by the crate's reader of a heard word, which takes a map of the
+// name the library keeps to itself as the object it is, where the
+// library's own reader of a value would take the text under it for
+// the word. A number keeps every digit it was read with, and a key
+// said twice its later word.
+#[test]
+fn a_presence_kept_as_text_is_read_back_as_its_file_said_it() {
+    let (_dir, store, claims) = store();
+    let at = now();
+    let own = "$serde_json::private::RawValue";
+    let third = 1.0_f64 / 3.0;
+    // Two a reader of text that rounds its last digit, as the
+    // library's does unless asked for `float_roundtrip`, reads as
+    // their neighbours.
+    let near: f64 = "51.248178375505404".parse().expect("a number");
+    let tiny: f64 = "2.0030397744267762e-253".parse().expect("a number");
+    // Deeper than a presence is said, and within the depth the
+    // reader of a file takes.
+    let deep = "[".repeat(120) + &"]".repeat(120);
+    let deepest = (1..120).fold(json!([]), |inner, _| json!([inner]));
+    let said = format!(
+        r#"{{ "title" : "caf\u00e9 \"au\" lait",
+            "spent":0.1, "small":-0.0, "far":1e300, "third":{third},
+            "near":{near}, "tiny":{tiny:e}, "deep":{deep},
+            "most":18446744073709551615, "least":-9223372036854775808,
+            "twice":1, "twice":[null,true,{{}}],
+            "held":{{"{own}":"[7]"}} }}"#
+    );
+    laid(
+        &claims,
+        &format!(
+            r#""lane-1":{{"at":{at},"presence":{said}}},
+            "lane-2":{{"at":{at},"presence":{{"{own}":"[7]"}}}}"#
+        ),
+    );
+    let gone = store.let_go();
+    let [first, second] = &gone[..] else {
+        panic!("both sessions of the file are answered: {gone:?}");
+    };
+    let read = first.presence().body;
+    assert_eq!(
+        *read,
+        json!({
+            "title": "café \"au\" lait",
+            "spent": 0.1, "small": -0.0, "far": 1e300, "third": third,
+            "near": near, "tiny": tiny, "deep": deepest,
+            "most": u64::MAX, "least": i64::MIN,
+            "twice": [null, true, {}],
+            "held": {own: "[7]"},
+        }),
+        "each word reads as the file said it"
+    );
+    assert_eq!(
+        read["small"].as_f64().map(f64::to_bits),
+        Some((-0.0_f64).to_bits()),
+        "a nought below nought keeps its sign"
+    );
+    assert_eq!(
+        *second.presence().body,
+        json!({own: "[7]"}),
+        "a presence that is such a map is the object it is"
+    );
+}
+
+// The carries are judged by the id a session's pi names it by, which
+// its presence says where it says one: kept beside the text, so who
+// asks it of every session gone reads no presence for it.
+#[test]
+fn a_session_gone_is_named_by_its_pi_where_its_presence_says_so() {
+    let (_dir, store, claims) = store();
+    let at = now();
+    laid(
+        &claims,
+        &format!(
+            "\"lane-1\":{{\"at\":{at},\"presence\":{{\"session\":\"pi-1\"}}}},\
+             \"lane-2\":{{\"at\":{at},\"presence\":{{\"title\":\"none said\"}}}},\
+             \"lane-3\":{{\"at\":{at},\"presence\":{{\"session\":3}}}},\
+             \"lane-4\":{{\"at\":{at},\"presence\":1e999}}"
+        ),
+    );
+    let gone = store.let_go();
+    let named: Vec<&str> = gone.iter().map(LetGo::pi_id).collect();
+    assert_eq!(
+        named,
+        ["pi-1", "lane-2", "lane-3", "lane-4"],
+        "by its pi's id where its presence says one in words, else by its own"
     );
 }
 
@@ -265,12 +425,13 @@ fn a_file_that_says_no_sessions_is_opened_once_and_costs_no_other_its_own() {
 fn a_presence_that_cant_be_read_costs_its_machines_file_no_other_session() {
     let (_dir, store, claims) = store();
     let at = now();
-    let laid = format!(
-        "{{\"lane-1\":{{\"at\":{at},\"presence\":1e999}},\
-         \"lane-2\":{{\"at\":{at},\"presence\":{{\"session\":\"lane-2\"}}}}}}"
+    laid(
+        &claims,
+        &format!(
+            "\"lane-1\":{{\"at\":{at},\"presence\":1e999}},\
+             \"lane-2\":{{\"at\":{at},\"presence\":{{\"session\":\"lane-2\"}}}}"
+        ),
     );
-    fs::write(claims.join(format!("tern{GONE}")), laid).expect("a file laid by hand");
-    settled();
     let gone = store.let_go();
     assert_eq!(
         sessions(&gone),
@@ -278,7 +439,7 @@ fn a_presence_that_cant_be_read_costs_its_machines_file_no_other_session() {
         "both sessions of the file are answered: {gone:?}"
     );
     assert_eq!(
-        **first_said(&gone),
+        first_said(&gone).read(),
         Value::Null,
         "the presence that can't be read is answered as null"
     );

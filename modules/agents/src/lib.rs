@@ -57,6 +57,7 @@
 //! - `void`: a line said into the void, done by a program at his Return.
 //! - `feedback`: what Joel says of a landing, sent where it came from.
 //! - `wants`: what each session asks Joel, and his answer sent to it.
+//! - `rehearsal`: the journal's words while a rehearsal's ask is weighed.
 //! - `pained`: which of the daemon's lines are pains, each said so the
 //!   machine's count of its own pains hears it.
 //! - `inboxes`: each session's talks as the launcher shows them under
@@ -205,6 +206,7 @@ pub mod ready;
 pub mod realm;
 pub mod receipts;
 pub mod recent;
+pub mod rehearsal;
 pub mod rent;
 pub mod reopen;
 pub mod rested;

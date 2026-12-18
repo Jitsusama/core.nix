@@ -1,7 +1,7 @@
 /**
  * How this machine's nodes say sessions stand, for the sweep's pass
  * over session folders (`lanes-swept.ts`) and its pass over the trees
- * of hyphae nobody will come back to (`ended-trees-swept.ts`), and the
+ * of hyphae nobody will come back to (`trees/ended-trees-swept.ts`), and the
  * line the first says to a living session.
  *
  * A node's `ended` lets a folder go, and its answering at all lets a

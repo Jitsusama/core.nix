@@ -187,6 +187,76 @@ describe("pi-carry begins", () => {
 		});
 	});
 
+	describe("asked as a room's launcher asks it, before every start of a session by its id", () => {
+		/**
+		 * Node's own hook on every file it loads, which says one line on
+		 * stderr as the program behind pi-carry is loaded.
+		 */
+		const SAYS_PROGRAM = `data:text/javascript,${encodeURIComponent(
+			[
+				'import { registerHooks } from "node:module";',
+				"registerHooks({ load(url, context, next) {",
+				'  if (url.endsWith("/scripts/pi-carry-run.ts")) process.stderr.write("program loaded\\n");',
+				"  return next(url, context);",
+				"} });",
+			].join("\n"),
+		)}`;
+
+		/** pi-carry asked `words`, saying where it loads its program. */
+		const watched = (env: NodeJS.ProcessEnv, ...words: string[]) => {
+			const said = spawnSync(
+				"node",
+				[
+					"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+					"--import",
+					SAYS_PROGRAM,
+					PI_CARRY,
+					...words,
+				],
+				{ env, encoding: "utf8", timeout: 20_000 },
+			);
+			return { code: said.status, stdout: said.stdout, stderr: said.stderr };
+		};
+
+		it("answers with a carried session's folder and never loads the program", {
+			timeout: 30_000,
+		}, () => {
+			const one = arrivedOn("handed");
+
+			expect(watched(one.env, "begins", "--session", SESSION)).toEqual({
+				code: 0,
+				stdout: `${one.tree}\n`,
+				stderr: "",
+			});
+		});
+
+		it("answers nothing for a session never carried and never loads the program", {
+			timeout: 30_000,
+		}, () => {
+			const one = machineIn(made, "never-carried", folder(made, "cache"));
+
+			expect(watched(one.env, "begins", "--session", SESSION)).toEqual({
+				code: 0,
+				stdout: "",
+				stderr: "",
+			});
+		});
+
+		it("loads the program for an ask no launcher makes, which the watch would say", {
+			timeout: 30_000,
+		}, () => {
+			const one = arrivedOn("asked-otherwise");
+
+			const said = watched(one.env, "begins", `--session=${SESSION}`);
+
+			expect(said).toEqual({
+				code: 0,
+				stdout: `${one.tree}\n`,
+				stderr: "program loaded\n",
+			});
+		});
+	});
+
 	describe("asked by a seat, as its room's launcher asks it", () => {
 		/** The script as it stands, run for the machine `env` is. */
 		const asItStands = (env: NodeJS.ProcessEnv) =>

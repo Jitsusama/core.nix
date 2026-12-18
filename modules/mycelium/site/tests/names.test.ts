@@ -1,14 +1,14 @@
 // What each cell is called on the map. Joel, 15 Nov: "how do we have tons
-// of unnamed cells on the mycelium site?" Half the node's cells were World
-// lanes whose only title was pi's window, drawn as "Unnamed cell on" their
-// machine. A cell is named by the best it has, in order, and only one with
-// nothing at all is named by where it runs.
+// of unnamed cells on the mycelium site?" Half the node's cells were lanes
+// of a heavy checkout whose only title was pi's window, drawn as "Unnamed
+// cell on" their machine. A cell is named by the best it has, in order, and
+// only one with nothing at all is named by where it runs.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { brief, nameOf, telling } from "../names.ts";
 
-/** A World lane as the node lists one today: pi's window, and nothing else of its own. */
+/** A heavy checkout's lane as the node lists one: pi's window, and nothing else of its own. */
 const LANE = { window: "π - world", purpose: null, machine: "node 2", cwd: "/world" };
 
 /** Everything a lane may come to say, each a rung below the one before. */

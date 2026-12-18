@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	cellSproutOpens,
 	keepOwnLine,
 	type OwnLine,
 	ownLineOf,
@@ -356,5 +357,11 @@ describe("how a line came, and the words kept of it", () => {
 			ownLineOf(`why did ${byCell.toLowerCase()}`, none),
 			"a line that only quotes one",
 		).toMatchObject({ how: "typed" });
+		expect(
+			[byCell, naming, byPerson, `why did ${byCell.toLowerCase()}`].map(
+				(words) => cellSproutOpens(words),
+			),
+			"which of them a cell's sprout opens with",
+		).toEqual([true, true, false, false]);
 	});
 });

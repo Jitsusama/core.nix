@@ -121,12 +121,13 @@
 //! ([`crate::link::presence::told::stuck`]).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use serde_json::Value;
 use tokio::time::{Duration, Instant};
 
 use crate::link::Frame;
+use crate::link::presence::told::made_once::MadeOnce;
 use crate::link::presence::told::patch::Moved;
 use crate::mesh;
 use crate::networks::kept::{self, Kept};
@@ -604,6 +605,11 @@ fn usage_read() -> &'static Kept {
     }
 }
 
+/// What far ends read of each body, read as a [`ReadAs`] says and
+/// with its footer as said or not, kept once for the links that
+/// read it so ([`MadeOnce`]).
+static READ_ONCE: LazyLock<MadeOnce<(ReadAs, bool)>> = LazyLock::new(MadeOnce::default);
+
 /// When a link last sent each session's presence, the sessions it holds
 /// back until their pace allows, and what it last read of each body.
 #[derive(Debug, Default)]
@@ -628,7 +634,8 @@ impl Pacing {
     /// says ([`read`]): the read last judged while the body is the
     /// same one and read the same way, else judged again. A worker
     /// whose viewers show the session reads its footer as said, so
-    /// one that moves alone goes on the pace.
+    /// one that moves alone goes on the pace. A read another link
+    /// made of this body read so, where one holds it, is the read.
     pub fn read(&mut self, session: &str, body: &Arc<Value>, read_as: ReadAs) -> Arc<Value> {
         #[cfg(test)]
         super::built::one("judged");
@@ -640,14 +647,20 @@ impl Pacing {
                 // One the far end's viewers show is drawn there, whoever is joined here.
                 let named = self.watched.contains(session);
                 let shown = named && read_as == ReadAs::Unjoined;
-                let mut read = read(body, if shown { ReadAs::Whole } else { read_as });
-                if read_as == ReadAs::Worker
-                    && named
-                    && let (Some(footer), Some(fields)) = (body.get(FOOTER), read.as_object_mut())
-                {
-                    fields.insert(FOOTER.to_owned(), footer.clone());
-                }
-                let read = Arc::new(read);
+                let how = if shown { ReadAs::Whole } else { read_as };
+                let how = (how, read_as == ReadAs::Worker && named);
+                let read = READ_ONCE.of(body, how).unwrap_or_else(|| {
+                    let mut read = read(body, how.0);
+                    if how.1
+                        && let (Some(footer), Some(fields)) =
+                            (body.get(FOOTER), read.as_object_mut())
+                    {
+                        fields.insert(FOOTER.to_owned(), footer.clone());
+                    }
+                    let read = Arc::new(read);
+                    READ_ONCE.keep(body, how, &read);
+                    read
+                });
                 let judged = (Arc::clone(body), Arc::clone(&read), read_as);
                 self.reads.insert(session.to_owned(), judged);
                 read

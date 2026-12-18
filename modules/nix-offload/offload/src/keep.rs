@@ -299,7 +299,7 @@ fn ask_within(socket: &Path, asked: &serde_json::Value, within: Duration) -> Res
 
 /// Connect to `socket`, trying again each [`REACH_AGAIN`] for up to
 /// `within` while nothing listens there, as while a switch restarts it.
-fn reach(socket: &Path, within: Duration) -> io::Result<UnixStream> {
+pub(crate) fn reach(socket: &Path, within: Duration) -> io::Result<UnixStream> {
     let until = Instant::now() + within;
     loop {
         match UnixStream::connect(socket) {

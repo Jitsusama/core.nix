@@ -366,7 +366,7 @@ const ASKED_NO_LONGER = /\bno longer asked\b/i;
  * Whether a reply says of a question its session asked that it is
  * over: its last line ends the run `Done:` or `Waiting:` and says
  * `no longer asked`. Read where either word alone is no word on the
- * question, as in a reply to a peer while the person is away
+ * question, as in a reply to a peer, the person away or here
  * (question-stands.ts).
  */
 export function saysAskOver(text: string): boolean {

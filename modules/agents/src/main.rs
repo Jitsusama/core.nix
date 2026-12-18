@@ -73,6 +73,8 @@ use agents::tell::{self, Routes};
 use agents::turns::{Part, Turns};
 use agents::unreached;
 use agents::wants::kept::Gave;
+use agents::wants::pressed::node_took;
+use agents::wants::rehearsed::Rehearsals;
 use agents::wants::{self, PutOff, Wants};
 use agents::watching;
 use agents::windows;
@@ -314,28 +316,11 @@ fn own(
                 Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),
             });
         }
-        if said["ask"] == "answer" {
-            let _ = told.send(Heard::Asked);
-        }
-        // His answer to what a session asks while it is unheard is kept
-        // for when it says the ask again, never steered at it now.
-        if let Some(kept) = wants.kept_answer_by(said, node.as_deref(), now, pressed) {
-            return Some(match kept {
-                Ok((address, answer)) => {
-                    let at = i64::try_from(now).unwrap_or(0);
-                    let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
-                    json!({"kept": address})
-                }
-                Err(refused) => unreached::said(said, refused),
-            });
-        }
-        if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
-            if node_took(&answered) {
-                let _ = told.send(Heard::Asked);
-            }
-            // One the node wouldn't hand on is kept, never refused him.
-            let on = (now, pressed);
-            return Some(unreached::kept(&wants, said, answered, on, &told));
+        // His answer: kept for a session unheard, steered to one heard.
+        let on = (now, pressed);
+        let answered = wants::pressed::answer(&wants, said, node.as_deref(), on, &told);
+        if let Some(answered) = answered {
+            return Some(answered);
         }
         wants::relayed::talk_refused(said, &routes).or_else(|| {
             let steer = acts::steer_for(said, (&landings, &routes), now)?;
@@ -352,15 +337,6 @@ fn own(
     })
 }
 
-/// Whether the node may have taken the ask `answer` is to: it answered
-/// with no error, or was sent it and fell silent, so what came of it may
-/// yet come back through its watches.
-fn node_took(answer: &Value) -> bool {
-    answer
-        .get("error")
-        .is_none_or(|error| error["code"] == "unanswered")
-}
-
 /// Hands the node each answer of Joel's kept for a session that was
 /// unheard as he gave it and says its ask again at `ms` (wants/kept.rs),
 /// on a thread of its own, since the node is given five seconds to
@@ -370,12 +346,24 @@ fn node_took(answer: &Value) -> bool {
 /// stays kept.
 ///
 /// One for a session that is heard and asks it no more goes as a talk
-/// of words (kept.rs's `settled`), by [`kept_steer`].
+/// of words (kept.rs's `settled`), by [`kept_steer`]. A hand's answer
+/// kept for what a rehearsal asks is handed the same way, and the
+/// loop hears how it went as a rehearsal's (wants/rehearsed.rs).
 fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms: i64) {
     let Some(node) = node else {
         return;
     };
-    for give in inputs.kept_wants.to_give(ms) {
+    let his = inputs
+        .kept_wants
+        .to_give(ms)
+        .into_iter()
+        .zip(std::iter::repeat(false));
+    let hands = inputs
+        .rehearsals
+        .to_give(ms)
+        .into_iter()
+        .zip(std::iter::repeat(true));
+    for (give, rehearsed) in his.chain(hands) {
         let (node, to) = (node.to_owned(), to.clone());
         thread::spawn(move || {
             let now = u128::try_from(ms).unwrap_or(0);
@@ -390,7 +378,12 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
                 }
                 Ok(steer) => unreached::gave(&acts::done_by(Ok(steer), &node, give.surface)),
             };
-            let _ = to.send(Heard::WantGiven(give.address, gave));
+            let given = Heard::WantGiven(give.address, gave);
+            let _ = to.send(if rehearsed {
+                Heard::Rehearsed(Box::new(given))
+            } else {
+                given
+            });
         });
     }
 }
@@ -470,6 +463,7 @@ fn wait((still, floor, owed): Waits, inputs: &Inputs, at: Instant) -> Duration {
             owed,
             inputs.put_off.wait(now),
             inputs.kept_wants.wait(ms),
+            inputs.rehearsals.wait(ms),
             inputs.landed_due(ms),
             inputs.rides_end(ms),
             clock::day_ends_in(ms),
@@ -539,6 +533,7 @@ fn started(words: Words, paths: &Paths, kept: (Keeping, wants::kept::Kept)) -> I
         seen: Seen::read(&Seen::beside(&paths.landed)),
         put_off,
         kept_wants,
+        rehearsals: Rehearsals::read(&paths.kept.with_file_name(wants::rehearsed::FILE)),
         starts,
         ..Inputs::default()
     }
@@ -628,7 +623,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     // Who may hear a line, and what each machine is called for the
     // answer that names one in the shell's words: new work started.
     let (routes, called) = (Routes::default(), Held::default());
-    let (landings, wants) = (Landings::default(), Wants::default());
+    let (landings, wants, rehearsals) = (Landings::default(), Wants::default(), Wants::default());
     // Kept beside what Joel has read, never rewritten, for the daily loop
     // that reads on from where it left off (80ECO2, 2026-11-11).
     let kept = args.landed.with_file_name(FEEDBACK);
@@ -649,7 +644,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         keeps.0.clone(),
         (to.clone(), reads, called.clone()),
         (Arc::clone(&starts_told), words.starts.clone()),
-        Presses::by_the_shell(pressed),
+        Presses::by_the_shell(pressed).rehearsing(rehearsals.clone()),
         args.void.clone(),
     );
     openings_for_the_shell(&shared, to.clone());
@@ -741,8 +736,9 @@ fn serve(args: Args) -> Result<(), Failure> {
         let windows = moved.holds(windows::KIND);
         if !moved.is_empty() {
             // Each thing asked that is new here says so, with how long
-            // after it began it came (wants.rs's reached).
-            for line in wants.hold(served.but_landed(), ms) {
+            // after it began it came (wants.rs's reached), and what a
+            // rehearsal asks as it comes, changes and leaves.
+            for line in inputs.rehearsals.held((&wants, &rehearsals), &served, ms) {
                 eprintln!("{line}");
             }
             shared.mend(moved.changed, &moved.gone, json!({}));

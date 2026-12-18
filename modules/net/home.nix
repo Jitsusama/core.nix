@@ -32,6 +32,11 @@ in
 {
   home.packages = [ net ];
 
+  # So a pi session asked about the house reads and works it through net,
+  # as the launcher's Home does, and keeps the door's unlocking the
+  # person's.
+  home.file.".pi/agent/skills/home/SKILL.md".source = ./SKILL.md;
+
   systemd.user.services.net = {
     Unit = {
       Description = "Keeps the whole home network's record for net's views";

@@ -19,9 +19,8 @@ describe("a conversation's launch hints", () => {
 		});
 	});
 
-	// A spawn-decide from an install older than 16 December still sends
-	// the key for the launcher's Orchestrate entry, and a host restarts
-	// onto a laid harness before every client does (XL4N3E [a034fcc1]).
+	// Nothing sends the key since 18 December, and the host still takes
+	// it until a change raises host/generation for a reason of its own.
 	it("start an open that carries `orchestrate` as one without it", () => {
 		expect(hintsFor({ ...open, quest: QUEST, orchestrate: true })).toEqual(
 			hintsFor({ ...open, quest: QUEST }),

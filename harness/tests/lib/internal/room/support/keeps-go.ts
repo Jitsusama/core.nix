@@ -6,13 +6,7 @@
  * running after a pass names them, and the mark a pass left.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { WENT_NOTE } from "../../../../../lib/internal/room/lane-aside.ts";
 import { KEPT_FOR_MS } from "../../../../../lib/internal/room/lane-aside-keep.ts";
@@ -23,10 +17,9 @@ import {
 	SEEN_EACH_MS,
 } from "../../../../../lib/internal/room/lane-aside-keep-goes.ts";
 import { workKept } from "../../../../../lib/internal/room/lane-aside-work.ts";
-import { commit, folder } from "../../carry/support/machines.ts";
+import { commit, folder, lies } from "../../carry/support/machines.ts";
 import { asides, keepOf, NOTE } from "./aside.ts";
 
-export const DAY = 24 * 60 * 60 * 1000;
 export const iso = (ms: number) => new Date(ms).toISOString();
 
 /** A keep's day, where it is the day its folder went. */
@@ -76,7 +69,7 @@ export async function passAt(
 	const ask: KeepsGoing = {
 		kept: at.kept,
 		lies: (name) =>
-			existsSync(join(at.place, name)) ? join(at.place, name) : undefined,
+			lies(join(at.place, name)) === "there" ? join(at.place, name) : undefined,
 		journal: (_record, line) => {
 			lines.push(line);
 			return true;

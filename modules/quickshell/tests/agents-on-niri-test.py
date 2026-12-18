@@ -150,6 +150,12 @@ DOZEN = (
 )  # fmt: skip
 # What making a cell's row makes: the row, and its Return, an act of the shell's own.
 ROW_AND_RETURN = 2
+# The parts of Agents' top that say what the machine's processors and disks measure. The
+# agents daemon tells both anew as its node measures them, and Agents makes both again as
+# the telling is taken, whatever was typed and whichever cell changed: on a builder at work a
+# telling came 9 s to a minute apart, Footprint's "37.4 cores" then "38.4 cores" and
+# Machines' "39% of 96 cores" then "40%" (2026-12-18).
+MEASURED = ("row:mycelium:machines", "row:mycelium:footprint")
 # Past the two seconds a session's drawer kept on its row once took to tell its answer read:
 # a shell that still read by a stay would have said so by then.
 PAST_A_STAY = 2.5
@@ -1786,6 +1792,15 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
     letter typed at home to no row of Agents' went with the tree of sessions (a council,
     2026-12-14). A letter more makes home the one row it lists and Agents each cell found,
     each with its Return, and a found cell that changes is made again alone.
+
+    What is counted is what the letter or the cell's change made. Each count spans about a
+    second, and a telling of the machine's measures inside one made Machines' row and
+    Footprint's too: four rows for the one cell, changed or at home, in two of four runs of
+    one build, and 26 for the dozen in Agents where a telling was held inside that count
+    (2026-12-18). The dozen's rows in Agents are more than the shell names, so there the rows
+    a telling made are left out by their count; after it each row is named, and only those
+    two parts are left out, so a change that had every cell found made again as its telling
+    was taken still fails.
     """
     quiet = {"state": "listening", "busy": False}
     today = datetime.now().astimezone().date().isoformat()
@@ -1817,22 +1832,22 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
         shell.type_in("driftin")
         shell.launcher_until(all_found)
         shell.made_settled("agents")
-        before = made_by_agents(shell)
+        before = made_untold(shell)
         shell.type_in("g")
         shell.launcher_until(all_found)
         shell.made_settled("agents")
-        listed = made_by_agents(shell) - before
+        listed = made_untold(shell) - before
         # The last of them named, so a run that makes more says which: a count of 26 for a
         # dozen cells told nothing of the two past each cell's row and its Return.
         assert listed <= ROW_AND_RETURN * len(cells), (
             f"a letter more in Agents made {listed} rows for {len(cells)} cells found, "
-            f"the last of them: {made_lately(shell)}"
+            f"those a telling made apart, the last of them all: {made_lately(shell)}"
         )
         before = made_by_agents(shell)
         lay("DRFT01", cells["DRFT01"], {**quiet, "usage": {**FULL, "day": today}})
         shell.launcher_until(fills, timedelta(seconds=5))
         shell.made_settled("agents")
-        made = shell.rows_made_since("agents", before)
+        made = made_but_measures(shell, before)
         assert len(made) <= ROW_AND_RETURN, (
             f"one found cell changed, and Agents made {', '.join(made)}"
         )
@@ -1846,7 +1861,7 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
         shell.type_in("g", selecting="Drifting")
         shell.launcher_until(best_and_more)
         shell.made_settled("agents")
-        made = shell.rows_made_since("agents", before)
+        made = made_but_measures(shell, before)
         assert len(made) <= ROW_AND_RETURN, (
             f"a letter more at home, where one cell found is listed, made {', '.join(made)}"
         )
@@ -5593,6 +5608,27 @@ def talks(inbox: Path) -> list[Path]:
 def made_by_agents(shell: Shell) -> int:
     """Give how many rows Agents has made since the shell started."""
     return shell.rows_made("agents")
+
+
+def made_untold(shell: Shell) -> int:
+    """Give how many rows Agents has made but as a telling of its daemon's was taken.
+
+    Those a telling made are no key's (Provider.qml's `told`), and a count past the rows the
+    shell names (launcher_on_niri's LATELY_KEPT) can leave them out no other way. Read in
+    one answer of the shell's, so no row made between two reads is counted on one side only.
+    """
+    made = shell.made()
+    return int(made["rows"]["agents"]) - int(made["told"]["agents"])
+
+
+def made_but_measures(shell: Shell, before: int) -> list[str]:
+    """Give the rows Agents made after it had made `before`, but its top's MEASURED parts.
+
+    Each whole, marked shut or walked, as the shell names it. Every other row is given,
+    whether a key made it or a telling did, which a count less those told would not give.
+    """
+    made = shell.rows_made_since("agents", before)
+    return [row for row in made if row.split(" ")[0] not in MEASURED]
 
 
 def listed_nowhere(shell: Shell, address: str, title: str, since: str) -> None:

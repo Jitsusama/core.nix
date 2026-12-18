@@ -14,6 +14,9 @@
  * session's own, standing where it left it, which gives way
  * ([`left-here.ts`](left-here.ts)). A tree that already
  * stands as carried is left as it is, so arriving again does no harm.
+ * A branch held by the tree its session left where its hypha cut it
+ * is freed first, where that tree holds only what went
+ * ([`left-placed.ts`](left-placed.ts)).
  * Trees cut from one checkout are each cut alone and then given their
  * commits and files beside one another ([`cut-beside.ts`](cut-beside.ts)).
  *
@@ -64,6 +67,7 @@ import { cutOf } from "./cut-beside.ts";
 import { type FenceAt, fencedExec } from "./fenced-git.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { type GivesWay, givesWay, type LeftArriving } from "./left-here.ts";
+import { type LetsLeftGo, letsLeftGo, type SeatedHere } from "./left-placed.ts";
 import { messageOf } from "./message.ts";
 import { BOUNDED, gitIn, saidOf, timed, type ViewGit } from "./origin-view.ts";
 import { LEFT_AFTER_MS, type Room, roomTree } from "./room-tree.ts";
@@ -186,6 +190,12 @@ interface Here {
 	 */
 	readonly sharing?: number;
 	/**
+	 * Whether the tree stood cut ahead of its carry as the arrival
+	 * began, of a shape made beside the others (trees-ahead-mark.ts):
+	 * nothing is cut for it, so it is taken up beside them too.
+	 */
+	readonly ahead?: boolean;
+	/**
 	 * The arriving session's runs inside its fence, standing in a
 	 * folder, where its arrival names a fence; left out, a tree's git
 	 * runs as the arrival does.
@@ -222,10 +232,12 @@ interface Here {
 	 * give way (left-here.ts); left out, every such branch stays.
 	 */
 	readonly gives?: GivesWay;
+	/** Lets the tree its session left go where it has a branch out (left-placed.ts); left out, it stays. */
+	readonly lets?: LetsLeftGo;
 }
 
 /** What an arrival is handed of this machine for the trees it makes. */
-export interface TreesArriving extends LeftArriving {
+export interface TreesArriving extends LeftArriving, SeatedHere {
 	/** The session asked to arrive, which a fence is laid for. */
 	readonly session: string;
 	/**
@@ -266,10 +278,14 @@ export function treesHere(
 	named: FenceKind | undefined,
 	holding: Holding | undefined,
 	written: <T>(work: () => Promise<T>) => Promise<T>,
-): Pick<Here, "room" | "inFence" | "strict" | "stopped" | "grants" | "gives"> {
+): Pick<
+	Here,
+	"room" | "inFence" | "strict" | "stopped" | "grants" | "gives" | "lets"
+> {
 	const fence = arriving.fenceFor?.(arriving.session, named);
 	return {
 		gives: givesWay(arriving, holding),
+		lets: letsLeftGo(arriving, holding),
 		room: arriving.room,
 		inFence: fence?.at,
 		strict: fence?.strict,
@@ -374,6 +390,24 @@ export async function arriveTree(
 	const gate = here.gate ?? UNGATED;
 	const stands = (readied: Exclude<Readied, { kind: "refused" }>) =>
 		stoodAsCarried(exec, tree, from, path, here, readied);
+	// One that stands cut ahead is cut by nobody here, and a cut is all
+	// the gate holds apart from a tree given its commits: taken up in
+	// its turn, twenty such trees each waited out the gits of every one
+	// before it, most of a second in all. One not taken up after all
+	// is readied alone below, as any tree is.
+	const taken = !here.ahead
+		? undefined
+		: await gate.beside(async (): Promise<Came | undefined> => {
+				const ahead = await takenUpAhead(exec, tree, path, here);
+				if (ahead === undefined) return undefined;
+				if ("why" in ahead) return { ...line, did: "refused", why: ahead.why };
+				const git = gitIn(exec, path);
+				const stray = await strayAhead(git);
+				return stray === undefined
+					? stands({ kind: "cut", git, ...ahead })
+					: { ...line, did: "refused", why: stray };
+			});
+	if (taken !== undefined) return taken;
 	// Readied alone: the tree after it may be cloned from this one, or
 	// read which branch it holds. Only one cut as a worktree gives the
 	// others their turn before it is given its commits and files, which
@@ -580,9 +614,12 @@ async function readyTree(
 		if (within(path, here.trees)) {
 			const of = await cutOf(exec, tree, path, here.home);
 			if (of?.holder !== undefined && tree.own !== true) {
-				return no(
-					`Its branch ${tree.branch} is checked out at ${of.holder}, which shares its branches, so it isn't moved from under it.`,
-				);
+				const held = `Its branch ${tree.branch} is checked out at ${of.holder}, which shares its branches, so it isn't moved from under it.`;
+				const left = await here.lets?.(exec, tree, path, of.holder);
+				if (left === undefined) return no(held);
+				if ("stays" in left) return no(`${held} ${left.stays}`);
+				// The tree left is gone, so the place is cut as any is.
+				return readyTree(exec, tree, from, path, here, amongCheckouts);
 			}
 			// A checkout of the session's own whose branch is held there
 			// is cloned below, apart, with branches of its own.
