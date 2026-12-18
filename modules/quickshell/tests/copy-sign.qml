@@ -8,11 +8,13 @@
 // line ends and controls are spaces and its marks that draw as nothing or
 // turn the line are left out, so the sign is one line whose own words
 // stand, a joiner or a selector stays only where a character is drawn
-// before it to shape, and a name of such marks alone is no name; a
-// session is found by any address it
-// goes by; a copy while a sign shows takes its place and begins a moment
-// of its own, unseen until a frame of its own is, which only a frame
-// begun after it took the line is; a copy dropped or refused while a sign
+// before it to shape, one of a run and no more but the joiner after a
+// selector, and a name of such marks alone is no name; a session is found
+// by any address it goes by; a copy while a sign shows takes its place
+// and begins a moment of its own, unseen until it is told a frame of its
+// own was seen; of two frames' numbers only the later is a later frame's,
+// which is all of its line's rule this holds, the window that numbers
+// them not being driven here; a copy dropped or refused while a sign
 // shows leaves that sign as it was; and a sign that goes with no frame of
 // it seen, by its moment or for another copy's, is said as unseen, once.
 // It is dropped, never held, while his
@@ -32,6 +34,17 @@ import "Expect.js" as Expect
 
 ShellRoot {
     id: root
+
+    // A name written with marks that shape: a heart, the selector that
+    // makes it an emoji and the joiner to a flame, then a word whose
+    // letters a non-joiner keeps apart.
+    // One with such marks where nothing is drawn before them to shape: at
+    // its start, after a space, a mark left out and a line end, and after
+    // another of them.
+    readonly property string lone:
+        "\u200dA \ufe0fB\u200b\u200dC\n\u200cD\u200d\u200dE\ufe0f\ufe0f\u200c"
+    readonly property string joined:
+        "\u2764\ufe0f\u200d\ud83d\udd25 \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"
 
     // A session as Sessions.qml lists one: its own address, those it
     // goes by, its title and its machine.
@@ -69,6 +82,13 @@ ShellRoot {
         return answered;
     }
 
+    // An answer and its line with the name as its characters' numbers, so
+    // two that differ only in marks that draw as nothing read apart.
+    function numbered(made) {
+        const numbers = Array.from(made[1].name, mark => mark.codePointAt(0).toString(16));
+        return [made[0], numbers.join(" "), made[1].rest];
+    }
+
     function lined(name, counted) {
         return { name: name, rest: ` copied ${counted} to the clipboard` };
     }
@@ -76,8 +96,8 @@ ShellRoot {
     function shows() {
         Sessions.running = [session("NIGHT1", "Night Watch"), session("BARE01", ""),
             session("VOID77", "\u200b\u2066\u202e\u061c\u00ad\u034f\udb40\udc01\ud800\u200d\ufe0f"),
-            session("JOIN55", "A\u200dB\ufe0f"),
-            session("LONE66", "\u200dA \ufe0fB\u200b\u200dC\n\u200cD")];
+            session("JOIN55", root.joined),
+            session("LONE66", root.lone)];
         Sessions.parked = [session("HULL22", "Me\u200bnd\nthe\u0007 \u202eHull ", ["ALSO33"])];
         Expect.same("a copy is signed by the name his launcher gives its session and the "
             + "bytes it copied, grouped in threes",
@@ -99,10 +119,13 @@ ShellRoot {
             asked("ALSO33", "12"), ["shown", lined("Mend the Hull", "12 bytes")]);
         Expect.same("a joiner and a selector stay in a name where a character is drawn "
             + "before them to shape",
-            asked("JOIN55", "12"), ["shown", lined("A\u200dB\ufe0f", "12 bytes")]);
+            numbered(asked("JOIN55", "12")),
+            numbered(["shown", lined(root.joined, "12 bytes")]));
         Expect.same("one with nothing to shape, at a name's start, after a space or a line "
-            + "end, or after a mark left out, is left out",
-            asked("LONE66", "12"), ["shown", lined("A BC D", "12 bytes")]);
+            + "end, after a mark left out, or after another but the joiner after a "
+            + "selector, is left out",
+            numbered(asked("LONE66", "12")),
+            numbered(["shown", lined("A BC D\u200dE\ufe0f", "12 bytes")]));
     }
 
     function moments() {
@@ -120,7 +143,8 @@ ShellRoot {
         CopySign.copied("NIGHT1", "7");
         Expect.same("a sign that takes a seen one's place is unseen until a frame of its "
             + "own is, and the seen one is not said unseen", CopySign.seen, false);
-        Expect.same("only a frame begun after a sign took the line is a frame of it",
+        Expect.same("of a frame's number and the newest begun as a sign took the line, "
+            + "only a later one is a frame of it",
             [4, 5, 6].map(frame => CopySign.ownFrame(frame, 5)), [false, false, true]);
         Expect.same("a copy dropped or refused while an unseen sign is up leaves it up, "
             + "unseen and not yet said so",

@@ -81,6 +81,19 @@ function answer(why) {
 // parts are written with, or a variation selector. Each apart, since in
 // one class they'd read as joined to the mark beside them.
 const SHAPES = /^(?:\u200c|\u200d|[\ufe00-\ufe0f])$/u;
+const SELECTOR = /^[\ufe00-\ufe0f]$/u;
+const JOINER = "\u200d";
+
+// Whether such a mark has something to shape after `before`, what was
+// drawn of the character ahead of it: a character of its own, or for the
+// joiner a selector, as an emoji of several parts is written. A run of
+// them is one mark, or a selector and the joiner, and no longer.
+function shapes(mark, before) {
+    if (before === "" || before === " ") {
+        return false;
+    }
+    return SHAPES.test(before) ? mark === JOINER && SELECTOR.test(before) : true;
+}
 
 // A character of a session's record as the sign draws it after `before`,
 // what it drew of the character ahead: a line end or a control is a space,
@@ -94,7 +107,7 @@ function drawn(character, before) {
         return " ";
     }
     if (SHAPES.test(character)) {
-        return before === "" || before === " " ? "" : character;
+        return shapes(character, before) ? character : "";
     }
     return Viewers.drawsNothing(character) ? "" : character;
 }

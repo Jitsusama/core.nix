@@ -26,8 +26,10 @@
   # answered `dropped` with which; an ask naming no session's address or
   # no count of bytes a copy may hold is answered `unsigned` and shows
   # nothing; a name's marks that draw as nothing or turn the line are left
-  # out of it; a sign that takes another's place is unseen until a frame
-  # begun after it took the line; and each ask is one line in the journal,
+  # out of it; a sign that takes another's place is unseen until told a
+  # frame of its own was seen, and of two frames' numbers only the later is
+  # a later frame's, though the window that numbers them is driven by no
+  # check; and each ask is one line in the journal,
   # the address it was handed quoted, a sign dropped for what may see the
   # screen saying what does, with one more for a sign that went with no
   # frame of it seen, by its moment or for another copy's, never for a

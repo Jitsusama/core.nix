@@ -55,14 +55,18 @@ Item {
 
     // Each case: what's done when, in ms from showing; and when it's spent,
     // as the step it lasts from (-1 for showing) and how long after, or
-    // null for never within the case's span, with whether it was seen.
+    // null for never within the case's span, with whether it was seen. One
+    // whose frame comes late in its most says its own `lasts`, twice the
+    // rest's, so that its frame, even from a step run `stepLate` late,
+    // comes clear of the earliest its most may fire, and the wrong rule,
+    // spent at the most, is 150 ms early.
     readonly property var cases: [
         { name: "never shown a frame, it's spent at the most it lasts, unseen",
           does: [], from: -1, after: root.atMost, seen: false, span: 1300 },
         { name: "shown a frame 300 ms on, it lasts from then, not from showing",
           does: [[300, "shown"]], from: 0, after: root.lasts, seen: true, span: 800 },
-        { name: "shown a frame just before its most, it lasts from then, not to its most",
-          does: [[950, "shown"]], from: 0, after: root.lasts, seen: true, span: 1400 },
+        { name: "shown a frame late in its most, it lasts from then, not to its most",
+          does: [[850, "shown"]], from: 0, lasts: 300, after: 300, seen: true, span: 1500 },
         { name: "changed before its frame, it waits for its frame",
           does: [[50, "again"], [400, "shown"]], from: 1, after: root.lasts, seen: true,
           span: 900 },
@@ -237,7 +241,7 @@ Item {
 
     Moment {
         id: moment
-        lasts: root.lasts
+        lasts: root.cases[root.at]?.lasts ?? root.lasts
         atMost: root.atMost
         onSpent: (wasSeen, lasted) => {
             if (root.heard === null)

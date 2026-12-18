@@ -16,9 +16,10 @@ sign (modules/quickshell/CopySignLine.qml) without taking the keys, begin its fo
 the frame niri shows of it rather than the one Qt hands over, and take it away by those four
 seconds and not by its cap. A copy asked while a sign shows takes its line and is seen at a
 frame of its own, from which its own four seconds run, and neither is said in the journal to
-have gone unseen; that a frame begun before the copy never counts as its own is held
-offscreen, since no ask here can be timed inside one frame. How Moment's timer keeps its time
-is held in Qt's engine (modules/quickshell/tests/meter-moment.qml); here a sign is only
+have gone unseen. That a frame begun before the copy never counts as its own is held by
+nothing here, since no ask can be timed inside one frame; offscreen only the comparison of
+two frames' numbers is, never the numbers the window hands it. How Moment's timer keeps its
+time is held in Qt's engine (modules/quickshell/tests/meter-moment.qml); here a sign is only
 refused for going sooner than its four seconds, judged from before its copy was asked until
 after it was read as gone, which a busy builder lengthens and never shortens. What the shell
 does with each ask, and what drops one, is held offscreen
