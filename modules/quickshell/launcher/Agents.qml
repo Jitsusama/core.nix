@@ -2577,10 +2577,10 @@ Provider {
             // nothing puts back, so it ends by its own command, asked first, and is
             // never d's (Y2YBTS, 2026-12-18). Its ask says whose words go, in words of
             // its own, since asked by the session's name it read as forgetting the
-            // session. It keeps the launcher, its page losing the rows that held them.
+            // session. It keeps the launcher, its page showing gone the rows that held them.
             forget: () => act("forget", Object.assign({ stays: true,
                 run: () => provider.forgetKept(current()),
-                asked: () => String(Words.of("verb:agent:forget").said?.asked ?? "")
+                asked: () => String(Words.of("verb:agent:forget").asked ?? "")
                     .replace("{name}", () => session.title) },
                 Words.ending("verb:agent:forget"))),
             // Stop ends the turn under way, which nothing puts back, so it's

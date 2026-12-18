@@ -1339,8 +1339,8 @@
       "verb": "forget",
       "glyph": "dismiss",
       "ends": "forget",
+      "asked": "Forget Your Words for {name}",
       "said": {
-        "asked": "Forget Your Words for {name}",
         "done": "your words for {name} are gone"
       }
     },
