@@ -31,7 +31,7 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { type Exec, spawnExec } from "../../core/exec/index.ts";
+import { type Exec, spawnExec, withCallSignal } from "../../core/exec/index.ts";
 import { readPlain } from "../../core/work/plain-file.ts";
 import { isMachineName, thisMachine } from "../machine/machine.ts";
 import { stateDir } from "../paths.ts";
@@ -46,6 +46,7 @@ import {
 	treesCutAhead,
 	unwritable,
 } from "./trees-ahead-cut.ts";
+import { noProgramOfTheirs } from "./trees-ahead-git.ts";
 import {
 	AHEAD_STAND_MOST,
 	aheadAgedOut,
@@ -153,12 +154,16 @@ export async function treesCutFor(
 	at: TreesAheadAt,
 ): Promise<TreesAheadSaid> {
 	const record = cutAheadRecord(at.records, of);
+	// Every git of it, so no program a repository names is started.
+	const { exec, kept } = noProgramOfTheirs(at.exec);
 	// First, so what no pass names any more makes room for what one does;
 	// and never in a fence, which can take no tree away.
 	const aged =
-		unwritable(at.trees) === undefined ? await aheadAgedOut(at, record) : 0;
+		unwritable(at.trees) === undefined
+			? await aheadAgedOut({ ...at, exec }, record)
+			: 0;
 	const lines = await treesCutAhead(treesAheadIn({ trees: of.trees }), {
-		exec: at.exec,
+		exec,
 		home: at.home,
 		trees: at.trees,
 		handover: handoverOf(at.workspaces, of.quest, of.from),
@@ -168,7 +173,16 @@ export async function treesCutFor(
 		now: at.now,
 		more: AHEAD_STAND_MOST - aheadStanding(at.records, at.home),
 	});
-	return { ...treesAheadCounted(lines), ...(aged === 0 ? {} : { aged }) };
+	const counted = treesAheadCounted(lines);
+	const refused = kept();
+	return {
+		...counted,
+		// First, since a git kept from running is why the rest came to be said.
+		...(refused === undefined
+			? {}
+			: { why: [refused, ...(counted.why ?? [])].slice(0, WHYS_SAID) }),
+		...(aged === 0 ? {} : { aged }),
+	};
 }
 
 /** What the ahead file of `of`'s session says under `trees`; nothing where none stands or it isn't one. */
@@ -247,7 +261,19 @@ const here = (): TreesAheadAt => ({
 	now: Date.now(),
 });
 
-/** Answers `trees-ahead` and exits, where `positionals` ask it; else nothing. */
+/**
+ * How long an ask has before its gits are stopped, in milliseconds.
+ * A machine's launcher runs it before the pass that lays a scratch
+ * ahead and waits for it, and any run with that pass's words reaches
+ * it, so a cut that hung would hold the pass and the move behind it.
+ */
+const ASK_WITHIN_MS = 120_000;
+
+/**
+ * Answers `trees-ahead` and exits, where `positionals` ask it; else
+ * nothing. Its gits are stopped {@link ASK_WITHIN_MS} in, and each
+ * tree not cut by then is said left to its arrival.
+ */
 export async function treesAheadAsked(
 	positionals: readonly string[],
 	values: Readonly<Record<string, string | undefined>>,
@@ -255,12 +281,14 @@ export async function treesAheadAsked(
 	if (positionals[0] !== "trees-ahead") return;
 	// What is printed and not yet taken is lost at an exit.
 	const taken: Promise<void>[] = [];
-	const code = await treesAheadAnswered(positionals, values, here(), (line) => {
-		const text = `${JSON.stringify(line)}\n`;
-		taken.push(
-			new Promise((resolve) => process.stdout.write(text, () => resolve())),
-		);
-	});
+	const code = await withCallSignal(AbortSignal.timeout(ASK_WITHIN_MS), () =>
+		treesAheadAnswered(positionals, values, here(), (line) => {
+			const text = `${JSON.stringify(line)}\n`;
+			taken.push(
+				new Promise((resolve) => process.stdout.write(text, () => resolve())),
+			);
+		}),
+	);
 	await Promise.all(taken);
 	process.exit(code);
 }

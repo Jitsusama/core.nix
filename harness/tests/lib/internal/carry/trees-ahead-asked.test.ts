@@ -135,7 +135,10 @@ describe("pi-carry trees-ahead", () => {
 		expect(said).toEqual([
 			expect.objectContaining({ cut: 0, stands: 1, taken: 1, bytes: 0 }),
 		]);
-		expect(existsSync(join(home, TREES, "app-1"))).toBe(false);
+		expect(
+			existsSync(join(home, TREES, "app-1")),
+			"the tree named no more",
+		).toBe(false);
 	}, 60_000);
 
 	it("takes away every tree it cut where no ahead file stands, or it names no trees", async () => {
@@ -148,7 +151,9 @@ describe("pi-carry trees-ahead", () => {
 
 		expect(gone.code).toBe(0);
 		expect(gone.said).toEqual([expect.objectContaining({ taken: 2 })]);
-		expect(existsSync(join(home, TREES, "app-0"))).toBe(false);
+		expect(existsSync(join(home, TREES, "app-0")), "a tree taken away").toBe(
+			false,
+		);
 
 		names(named);
 		await ask();
@@ -178,7 +183,9 @@ describe("pi-carry trees-ahead", () => {
 				],
 			}),
 		]);
-		expect(existsSync(join(home, TREES, "app-0"))).toBe(false);
+		expect(existsSync(join(home, TREES, "app-0")), "a tree never cut").toBe(
+			false,
+		);
 	}, 60_000);
 
 	it("reads a file that is no JSON as one that names nothing", async () => {

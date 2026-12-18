@@ -154,6 +154,8 @@ its arrival takes it up and a later pass takes it away,
 launcher runs beside the pass that lays a scratch ahead,
 `trees-ahead-kept.ts` for how many trees a machine keeps cut ahead
 over every session, and those no pass has named for a day,
+`trees-ahead-git.ts` for the git they are cut by, which starts no
+program a repository names,
 `twin.ts`, `twin-objects.ts` for the tree
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted

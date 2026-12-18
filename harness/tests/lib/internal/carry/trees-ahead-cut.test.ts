@@ -108,7 +108,10 @@ describe("a session's trees cut ahead of its carry", () => {
 		expect(written.map((one) => [one.path, one.cut])).toEqual(
 			[0, 1, 2].map((at) => [join(home, TREES, `app-${at}`), main]),
 		);
-		expect(written.every((one) => one.bytes > 0)).toBe(true);
+		expect(
+			written.filter((one) => one.bytes <= 0),
+			"trees written down with no bytes",
+		).toEqual([]);
 		// Nothing that is no tree is left where the trees lie.
 		expect(readdirSync(join(home, TREES)).sort()).toEqual([
 			"app-0",
@@ -133,7 +136,10 @@ describe("a session's trees cut ahead of its carry", () => {
 
 		expect(saidOf(lines)).toEqual(["cut app-0", "cut app-1"]);
 		expect((await standingAhead(home, "app-1")).head).toBe(since);
-		expect(existsSync(join(home, TREES, "app-1", "since.txt"))).toBe(true);
+		expect(
+			existsSync(join(home, TREES, "app-1", "since.txt")),
+			"the file of the commit made since",
+		).toBe(true);
 	}, 60_000);
 
 	it("leaves a tree something stands at, and says one it cut before stands", async () => {
@@ -172,7 +178,7 @@ describe("a session's trees cut ahead of its carry", () => {
 			expect.stringContaining("outside the work broker's trees"),
 			"It is bound for no place the work tool cuts trees in, so its arrival makes it.",
 		]);
-		expect(existsSync(join(home, TREES))).toBe(true);
+		expect(existsSync(join(home, TREES)), "the trees' folder").toBe(true);
 		expect(readdirSync(join(home, TREES))).toEqual([]);
 	}, 60_000);
 
@@ -191,7 +197,10 @@ describe("a session's trees cut ahead of its carry", () => {
 		expect(lines[2]).toMatchObject({
 			why: `Its files, ${bytes} bytes, would take the disk its trees lie on past 63 hundredths, so it isn't cut ahead.`,
 		});
-		expect(existsSync(join(home, TREES, "app-2"))).toBe(false);
+		expect(
+			existsSync(join(home, TREES, "app-2")),
+			"the tree past the line",
+		).toBe(false);
 	}, 60_000);
 
 	it("cuts the first sixty-four named and says each past them is left", async () => {
@@ -244,7 +253,7 @@ describe("a session's trees cut ahead of its carry", () => {
 				),
 			});
 			expect(readdirSync(join(home, TREES))).toEqual([]);
-			expect(existsSync(record)).toBe(false);
+			expect(existsSync(record), "a record of what was cut").toBe(false);
 		},
 		60_000,
 	);
@@ -293,7 +302,10 @@ describe("trees cut ahead that are named no more", () => {
 		expect(lines[0]).toMatchObject({
 			why: expect.stringContaining("contains modified or untracked files"),
 		});
-		expect(existsSync(join(tree, "stray.txt"))).toBe(true);
+		expect(
+			existsSync(join(tree, "stray.txt")),
+			"the file git doesn't hold",
+		).toBe(true);
 		expect(standsAhead(tree, home)?.session).toBe(SESSION);
 		expect(goingAhead(tree, home)).toBeUndefined();
 		expect(

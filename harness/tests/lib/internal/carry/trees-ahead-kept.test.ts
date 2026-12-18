@@ -28,7 +28,7 @@ import { worktreesCarried } from "./support/worktrees-carried.ts";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const { carriedWorktrees, arrivingHome } = worktreesCarried(made);
+const { carriedWorktrees, arrivingHome, arriveAt } = worktreesCarried(made);
 
 /** Another session of the same hypha, which asks after the first. */
 const LATER = "later-session";
@@ -48,7 +48,7 @@ async function keptOf(count: number) {
 		now: Date.now(),
 	};
 	const of = { quest: QUEST, session: SESSION, from: "kestrel" };
-	return { at, home, of, named: namedAhead(handed) };
+	return { at, home, of, from, named: namedAhead(handed) };
 }
 
 /** Sets the record at `file` as written `ago` milliseconds before now. */
@@ -67,9 +67,13 @@ describe("a session's trees cut ahead that no pass has named for a day", () => {
 		const said = await treesCutFor({ ...of, session: LATER }, at);
 
 		expect(said).toMatchObject({ aged: 2, taken: 0, cut: 0 });
-		expect(existsSync(join(home, TREES, "app-0"))).toBe(false);
-		expect(existsSync(join(home, TREES, "app-1"))).toBe(false);
-		expect(existsSync(record)).toBe(false);
+		expect(existsSync(join(home, TREES, "app-0")), "the first aged tree").toBe(
+			false,
+		);
+		expect(existsSync(join(home, TREES, "app-1")), "the second aged tree").toBe(
+			false,
+		);
+		expect(existsSync(record), "the aged session's record").toBe(false);
 		expect(aheadStanding(at.records, home)).toBe(0);
 	}, 60_000);
 
@@ -90,6 +94,23 @@ describe("a session's trees cut ahead that no pass has named for a day", () => {
 		expect(own).toMatchObject({ stands: 2, taken: 0 });
 		expect(own.aged).toBeUndefined();
 		expect(aheadStanding(at.records, home)).toBe(2);
+	}, 60_000);
+
+	it("are its session's once it arrived in them, and stay two days on", async () => {
+		const { at, home, of, from, named } = await keptOf(2);
+		await treesCutFor({ ...of, trees: named }, at);
+		const arrived = await arriveAt(home, from);
+		expect(arrived.whole, "everything came").toBe(true);
+		writtenAgo(cutAheadRecord(at.records, of), 2 * AHEAD_KEPT_MS);
+
+		const said = await treesCutFor({ ...of, session: LATER }, at);
+
+		expect(said.aged).toBeUndefined();
+		expect(aheadStanding(at.records, home)).toBe(0);
+		expect(
+			[0, 1].map((n) => existsSync(join(home, TREES, `app-${n}`, "README.md"))),
+			"the trees its session works in",
+		).toEqual([true, true]);
 	}, 60_000);
 
 	it("leave one that holds a file git doesn't, with its record, and one an arrival took up", async () => {
@@ -122,9 +143,14 @@ describe("a session's trees cut ahead that no pass has named for a day", () => {
 		const said = await treesCutFor({ ...of, session: LATER }, at);
 
 		expect(said.aged).toBeUndefined();
-		expect(existsSync(join(home, TREES, "app-0", "stray.txt"))).toBe(true);
-		expect(existsSync(join(home, TREES, "app-1"))).toBe(true);
-		expect(existsSync(record)).toBe(true);
+		expect(
+			existsSync(join(home, TREES, "app-0", "stray.txt")),
+			"the file git doesn't hold",
+		).toBe(true);
+		expect(existsSync(join(home, TREES, "app-1")), "the arrival's tree").toBe(
+			true,
+		);
+		expect(existsSync(record), "the record of a tree that stays").toBe(true);
 	}, 60_000);
 });
 
@@ -156,7 +182,11 @@ describe("the trees a machine keeps cut ahead", () => {
 				"This machine keeps no more trees cut ahead than stand on it now, so its arrival makes it.",
 			],
 		});
-		expect(existsSync(join(home, TREES, "app-1"))).toBe(true);
-		expect(existsSync(join(home, TREES, "app-2"))).toBe(false);
+		expect(existsSync(join(home, TREES, "app-1")), "the last tree kept").toBe(
+			true,
+		);
+		expect(existsSync(join(home, TREES, "app-2")), "the tree past them").toBe(
+			false,
+		);
 	}, 60_000);
 });

@@ -99,7 +99,7 @@ describe("an arrival whose trees stand cut ahead of its carry", () => {
 
 		const arrived = await arriveAt(home, from, through);
 
-		expect(arrived.whole).toBe(true);
+		expect(arrived.whole, "everything came").toBe(true);
 		expect(
 			gits.filter((words) => words.includes("worktree add")).length,
 			"worktrees cut",
@@ -121,7 +121,7 @@ describe("an arrival whose trees stand cut ahead of its carry", () => {
 
 		const arrived = await arriveAt(home, from);
 
-		expect(arrived.whole).toBe(true);
+		expect(arrived.whole, "everything came").toBe(true);
 		expect(await standing(home, "app-1")).toEqual({
 			common: join(checkout, ".git"),
 			branch: "topic-1",
@@ -168,8 +168,12 @@ describe("an arrival whose trees stand cut ahead of its carry", () => {
 			"refused",
 		]);
 		expect(arrived.trees[1]?.why).toMatch(/^Its changes didn't apply/);
-		expect(existsSync(join(home, TREES, "app-1"))).toBe(false);
-		expect(existsSync(entryOf(checkout, "app-1"))).toBe(false);
+		expect(existsSync(join(home, TREES, "app-1")), "the refused tree").toBe(
+			false,
+		);
+		expect(existsSync(entryOf(checkout, "app-1")), "git's entry for it").toBe(
+			false,
+		);
 		expect(await git(checkout, "branch", "--list", "topic-1")).toBe("");
 	}, 60_000);
 
@@ -199,7 +203,7 @@ describe("an arrival whose trees stand cut ahead of its carry", () => {
 
 		const arrived = await arriveAt(home, from);
 
-		expect(arrived.whole).toBe(true);
+		expect(arrived.whole, "everything came").toBe(true);
 		expect(await standing(home, "app-1")).toEqual({
 			common: join(checkout, ".git"),
 			branch: "topic-1",
