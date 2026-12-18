@@ -137,6 +137,7 @@ keyed, and costs its ask that word alone.
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
 | `{"Sense": {"senses", "after"}}` | `"Sensing"`, then `{"seq", "told"}`: how each unit beneath `senses` stands, then a line as one moves, of this node's own `cells` and `machines` alone (Cells and Machines Are Sensed Too) |
+| `{"Senseable": {"address"?}}` | `{"Senseable": {"fence", "sources"}}`, what may be sensed on this machine: each source by name with its `units`, `fields`, `about`, `means` and, as `open`, the units of the table open to the asker: every unit to the person's own login; those open to its fence to a session proved to be the one at `address`; and to any other asker those open to every session. It is refused to nobody (Sensing) |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |

@@ -149,6 +149,9 @@ mod program_carries;
 #[path = "main/watching.rs"]
 mod watching;
 use watching::WatchAsked;
+#[path = "main/sensing.rs"]
+mod sensing;
+use sensing::{SenseableAsked, SensedAsked, senseable, sensed};
 #[path = "main/worker_reads.rs"]
 mod worker_reads;
 use worker_reads::worker_socket_for_reads;
@@ -580,6 +583,20 @@ enum Action {
     /// that cell; a node not started to answer there ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
     Sensed(SensedAsked),
+    /// Lists the sources, units and fields a session may sense here
+    ///
+    /// One line of JSON: `fence`, the fence the asker's units were
+    /// judged by, and `sources`, each by name with the shapes a unit
+    /// of it takes as `units`, each field and what it holds as
+    /// `fields`, what the source says of itself as `about` and
+    /// `means`, and as `open` the units of this machine's table open
+    /// to the asker: every one to the person's own login, those open
+    /// to its fence to the session `--session` names where the asker
+    /// is proved to be it, and else those open to every session. A
+    /// sense is said at or beneath a unit of `open`. Where no node
+    /// answers, or one too old to, it ends 69.
+    #[command(after_help = "Example:\n  mycelium senseable --session 5GV2AH")]
+    Senseable(SenseableAsked),
     /// Prints how the realm's network stands, for a daily read.
     ///
     /// One JSON line says each link, `up` or `unreachable`, with how many
@@ -2745,22 +2762,6 @@ enum StopsAct {
     },
 }
 
-/// Which cell's senses to read.
-#[derive(clap::Args)]
-struct SensedAsked {
-    /// The cell's address: the asking session's own, or from the
-    /// person's own login any cell's of this machine.
-    #[arg(long)]
-    cell: String,
-    /// Only what moved after this count, a `seq` read before.
-    #[arg(long, default_value_t = 0)]
-    after: u64,
-    /// Waits up to this many seconds, an hour at most, for one to move
-    /// after that count, and prints nothing where none did.
-    #[arg(long, value_name = "SECONDS")]
-    wait: Option<u32>,
-}
-
 #[path = "main/own_node.rs"]
 mod own_node;
 #[path = "main/updating.rs"]
@@ -2828,86 +2829,6 @@ fn followed(
         Err(error) if !failed || error.kind() != io::ErrorKind::BrokenPipe => Err(error),
         _ if failed => Ok(ExitCode::FAILURE),
         _ => Ok(ExitCode::SUCCESS),
-    }
-}
-
-/// Prints what the node at `socket`, its own or the worker socket a
-/// session on a worker machine is told, holds for the cell asked of, a record
-/// a line. A node that won't tell the asker to be that
-/// cell, and one that isn't there to ask, doesn't know the ask or
-/// wasn't started to answer it there, each end by a code of their own
-/// with why on stderr, so a caller tells them from a run that failed.
-/// A node that goes on the ask, or hasn't answered whole within a few
-/// seconds of when it should, isn't there to ask either. Where no
-/// node answers at all, `unasked` says first why a worker socket this
-/// process was told wasn't asked.
-fn sensed(socket: &Path, asked: SensedAsked, unasked: Option<&str>) -> io::Result<ExitCode> {
-    let ended = |exit: Exit, why: &str| {
-        tell!("mycelium: {why}");
-        Ok(ExitCode::from(exit.code()))
-    };
-    // A wait is answered when it ends, so it is waited out and then
-    // as long as any answer is.
-    let within = SWARM_WITHIN + std::time::Duration::from_secs(asked.wait.map_or(0, u64::from));
-    let mut client = match Client::connect_whole_within(socket, within, SENSED_AT_MOST) {
-        Ok(client) => client,
-        Err(error) => {
-            say_unasked(&error, unasked);
-            return ended(Exit::Unavailable, &error.to_string());
-        }
-    };
-    let (cell, after) = (asked.cell, asked.after);
-    // A wait is an ask of its own, so a node that can't wait refuses
-    // it: one that answered at once would read as nothing having
-    // moved, and a caller that waits again would ask on and on.
-    let request = match asked.wait {
-        Some(within) => Request::SensedWithin(mycelium::wire::SensedWithin {
-            cell,
-            after,
-            within,
-        }),
-        None => Request::Sensed { cell, after },
-    };
-    let reply = match answered(&mut client, &request) {
-        Ok(reply) => reply,
-        Err(cut) => {
-            let gone = node_went(&cut.error);
-            let why = went(cut, socket, "the ask", within).error;
-            if gone {
-                return ended(Exit::Unavailable, &why.to_string());
-            }
-            return Err(why);
-        }
-    };
-    match reply {
-        Ok(Response::Sensed(records)) => {
-            let mut lines = Vec::new();
-            for record in &records {
-                writeln!(lines, "{record}")?;
-            }
-            io::stdout().lock().write_all(&lines)?;
-            Ok(ExitCode::SUCCESS)
-        }
-        Ok(Response::Unheld(why)) => ended(Exit::Refused, &why),
-        Err(why) if why.starts_with(NO_SUCH_ASK) => ended(
-            Exit::Unavailable,
-            &from_before::told("said what a cell senses", Some(&why)),
-        ),
-        Err(why) if why.starts_with(mycelium::sense::WORKER_SOCKET_SHUT) => {
-            ended(Exit::Unavailable, &why)
-        }
-        Err(why) if why.starts_with("not a request") => ended(
-            Exit::Unavailable,
-            if asked.wait.is_some() {
-                "this machine's node is of a build that can't wait on what a cell senses"
-            } else {
-                "this machine's node is of a build that keeps nothing for a cell's senses"
-            },
-        ),
-        Err(why) => Err(io::Error::other(why)),
-        Ok(other) => Err(io::Error::other(format!(
-            "the node answered what a cell senses with {other:?}"
-        ))),
     }
 }
 
@@ -3967,6 +3888,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
         Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
+        Action::Senseable(asked) => return senseable(reads, asked, unasked.as_deref()),
         Action::Web(asked) => web(asked),
         Action::Offers(Lines) => print_reply(&socket, &Request::Offers),
         Action::Place { work, lines: Lines } => print_read(reads, &Request::Place(work.into())),
