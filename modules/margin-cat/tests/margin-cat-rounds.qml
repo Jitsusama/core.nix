@@ -321,7 +321,7 @@ QtObject {
         const straight = trotted(354, -1);
         expect("he walks to her along it with his bag on, and lays out again what he's seen laid",
             [Ledge.beats(walked(354, -1)), straight.every(on => Mail.DRAWN.posts.concat(
-                [Rounds.ALOFT.bag.gathers]).includes(on.stands.puppy.pose)
+                [Rounds.ALOFT.bag.winds]).includes(on.stands.puppy.pose)
                 && on.stands.puppy.faces < 0 && on.stands.bag === null
                 && on.stands.puppy.x >= 44 && on.stands.puppy.x <= 356),
                 walked(354, -1).done.lie, walked(354, -1).done.puppy.set],
@@ -337,7 +337,7 @@ QtObject {
                 [straight[0], straight[straight.length - 1]].map(on =>
                     [on.stands.puppy.pose, Math.round(on.ms / Trots.TICK)])],
             [[2, 2, 2], [1, 0], 2, 2,
-                [[Rounds.ALOFT.bag.gathers, 7], [Mail.DRAWN.posts[Trots.STOOD], 11]]]);
+                [[Rounds.ALOFT.bag.winds, 7], [Mail.DRAWN.posts[Trots.STOOD], 11]]]);
         const turned = (x, faces) => Ledge.posed(trotted(x, faces))
             .filter(pose => pose.startsWith(Mail.DRAWN.abouts)).length;
         expect("her new seat behind him, he turns about with his bag on, and to her where he stops",

@@ -107,18 +107,21 @@ const AIRS = { lands: 7, settles: 8, gathers: 7 };
 // The drawings of its drop and its spring, with its bag on or with a
 // letter in its jaws too: falling with its legs out and then with them
 // down for the ground, landed in a squash, gathered and sprung, and the
-// wag it settles with; and with a letter, how many rows off its ground
+// wag it settles with, and wound up before a run (`winds`); and with a
+// letter, how many rows off its ground
 // the letter's top edge is in each (`jaws`), as glyphs.nix says of them:
 // two rows up as it falls legs out, three as its legs come down, on the
 // ground as it lands, six as it springs.
 const ALOFT = {
     bag: { drops: ["puppyPostingDroppingA", "puppyPostingDroppingB"],
         lands: "puppyPostingLanding", gathers: "puppyPostingSquatting",
-        springs: "puppyPostingSpringing", settles: Mail.DRAWN.halts.bag, jaws: {} },
+        springs: "puppyPostingSpringing", settles: Mail.DRAWN.halts.bag, jaws: {},
+        winds: "puppyPostingGathering" },
     both: { drops: ["puppyBearingDroppingA", "puppyBearingDroppingB"],
         lands: "puppyBearingLanding", gathers: "puppyBearingSquatting",
         springs: "puppyBearingSpringing", settles: Mail.DRAWN.halts.both,
-        jaws: { drops: [-2, -3], lands: 0, gathers: Mail.CARRIED, springs: -6 } }
+        jaws: { drops: [-2, -3], lands: 0, gathers: Mail.CARRIED, springs: -6 },
+        winds: "puppyBearingGathering" }
 };
 
 // One step of its way as Trots.way gives them, held `frames`, as it's
@@ -329,9 +332,11 @@ function gaited(bears, to) {
 }
 
 // What a way from a stand to a stand is told beside its gait (Trots.way):
-// the crouch it sets off in, and that it settles where it stops.
+// the crouch it sets off in, its wind-up's own drawing and not its
+// jump's squat, which read as a dip of its head (E6N55C, 2026-12-18),
+// and that it settles where it stops.
 function stands(bears) {
-    return { sets: (bears ? ALOFT.both : ALOFT.bag).gathers, settles: true };
+    return { sets: (bears ? ALOFT.both : ALOFT.bag).winds, settles: true };
 }
 
 // It stands with its bag on at `x`, facing as said, the letter it bears
