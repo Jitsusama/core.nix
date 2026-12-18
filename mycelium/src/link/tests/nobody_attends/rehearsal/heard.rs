@@ -190,7 +190,9 @@ async fn stubs_heard(keeps: bool) -> BTreeMap<String, Value> {
 // A stub's word is kept as the row's where the stub says it true
 // beside a hold that joins its session by an id a hold could have,
 // so the machine told judges a rehearsal's want by both words as
-// the machine that relayed it does; and of no other stub.
+// the machine that relayed it does; and of no other stub. An end
+// from before the word makes no stub that says it, so one a stub
+// it told says is no node's word, and none is laid.
 #[tokio::test]
 async fn a_stubs_word_is_kept_beside_the_hold_that_joins_it_and_only_as_true() {
     let kept = stubs_heard(true).await;
@@ -204,12 +206,6 @@ async fn a_stubs_word_is_kept_beside_the_hold_that_joins_it_and_only_as_true() {
         kept["said"]["joins"]["held"], JOINS,
         "the hold that joins it is kept as the stub said it"
     );
-}
-
-// An end from before the word makes no stub that says it, so one a
-// stub it told says is no node's word, and none is laid.
-#[tokio::test]
-async fn a_stubs_word_is_kept_of_no_stub_an_end_from_before_the_word_tells() {
     for (session, body) in stubs_heard(false).await {
         assert_eq!(
             body.get(WRITTEN_AS),

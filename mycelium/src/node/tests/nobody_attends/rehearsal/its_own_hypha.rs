@@ -44,10 +44,9 @@ fn rehearsing_by(fenced: &Start, command: Vec<String>) -> Start {
     })
 }
 
-// The start a sprout becomes as it is relayed to the machine it
-// lands on is kept as a rehearsal where its seed names no hypha,
-// whichever relay says it, proved or not: it makes its own.
-#[tokio::test]
+/// Holds the start a sprout becomes as it is relayed to the machine
+/// it lands on to being kept as a rehearsal where its seed names no
+/// hypha, whichever relay says it, proved or not: it makes its own.
 async fn a_relayed_sprout_that_makes_its_own_hypha_is_booked_as_a_rehearsal() {
     for marked in [
         (MAKER, true, true),
@@ -75,7 +74,8 @@ async fn a_relayed_sprout_that_makes_its_own_hypha_is_booked_as_a_rehearsal() {
 // its hypha, which no node can tell from one that stands; one
 // seeded with a link, which may be a link to work a hypha that
 // stands holds; one that hands over no seed; and any command that
-// is no sprout's own.
+// is no sprout's own. A sprout that makes its own hypha is kept,
+// and the same start without the word begins as it ever did.
 #[tokio::test]
 async fn a_relayed_start_that_makes_no_hypha_of_its_own_is_refused_as_a_rehearsal() {
     let seedless = crate::sprout::command("make tea", None);
@@ -115,11 +115,12 @@ async fn a_relayed_start_that_makes_no_hypha_of_its_own_is_refused_as_a_rehearsa
             );
         }
     }
+    a_relayed_sprout_that_makes_its_own_hypha_is_booked_as_a_rehearsal().await;
+    a_relayed_start_that_says_nothing_of_a_rehearsal_is_refused_by_none_of_it().await;
 }
 
-// The same start without the word begins as it ever did: the rule
-// reads only a start that bears it.
-#[tokio::test]
+/// Holds the same start without the word to beginning as it ever
+/// did: the rule reads only a start that bears it.
 async fn a_relayed_start_that_says_nothing_of_a_rehearsal_is_refused_by_none_of_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
