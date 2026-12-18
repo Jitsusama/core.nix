@@ -8,18 +8,18 @@
 //! answer to the to-do, here of the value `cleared`, or `uncleared`
 //! where he took the clear back. A harness takes neither as a done.
 //!
-//! His clear is his word and is never let go untold. One the node
+//! His clear is his word and is never let go untold, and so is his
+//! taking it back: an owner told «cleared» and never told otherwise
+//! would go on without an answer he waits to give. One the node
 //! didn't hand over is sent again as a done is (owed.rs), sooner when
 //! the node says its session again; at the [`SENDS`]th send not handed
 //! over the journal is told it is not yet told, once, and it is sent
 //! on, each [`SLOWEST`] at the slowest, for as long as it is owed. It
 //! never comes back to him for being untold. Past the most a book
 //! holds none is taken, and what is owed still is owed again once
-//! there is room (acts/owner.rs keeps what is owed). A clear taken
-//! back is his view put right and no word owed for good: it is sent
-//! [`SENDS`] times and then no more.
+//! there is room (acts/owner.rs keeps what is owed).
 //!
-//! Each clear handed over is given once to whoever asks ([`Tells::
+//! Each word handed over is given once to whoever asks ([`Tells::
 //! handed`]), and the loop is woken to ask, so it is written as told.
 
 use std::path::PathBuf;
@@ -35,8 +35,8 @@ use crate::looked::iso;
 use crate::owed::{Book, Done, MOST, SLOWEST};
 use crate::sends::{Clock, PATIENCE, Say, Unsteered, asked};
 
-/// The sends of a clear after which the journal is told that it is not
-/// yet told, and the most sends of a clear taken back.
+/// The sends of a word after which the journal is told that it is not
+/// yet told.
 pub const SENDS: u32 = 6;
 
 /// What hands a word to a session, a clear taken back where the flag
@@ -66,32 +66,30 @@ pub fn steer_of(word: &Done, back: bool) -> Value {
 /// the node refused.
 fn told(word: &Done, back: bool, misses: u32) -> String {
     let (address, key) = (&word.address, &word.key);
-    if back {
-        return format!(
-            "<6>todo: the session {address} was told he took back his clear on {key:?}"
-        );
-    }
     let send = match misses {
         0 => String::new(),
         misses => format!(", on send {}", misses.saturating_add(1)),
     };
+    if back {
+        return format!(
+            "<6>todo: the session {address} was told he took back his clear on {key:?}{send}"
+        );
+    }
     format!("<6>todo: the session {address} was told he cleared {key:?}, not done{send}")
 }
 
 /// What the journal is told of `word` not handed over by its
 /// [`SENDS`]th send, `why` as that send went, blanked whole, since
-/// part of it may be an error's own words: a clear stays owed, and one
-/// taken back is given up on.
+/// part of it may be an error's own words. It stays owed.
 fn untold(word: &Done, back: bool, why: &str) -> String {
     let (address, key, why) = (&word.address, &word.key, blanked(why));
-    if back {
-        return format!(
-            "<5>todo: the session {address} wasn't told he took back his clear on {key:?}: \
-             {why}. It was sent {SENDS} times and is sent no more"
-        );
-    }
+    let his = if back {
+        "his taking back of his clear"
+    } else {
+        "his clear"
+    };
     format!(
-        "<5>todo: his clear on {key:?} is not yet told its owner, the session {address}, \
+        "<5>todo: {his} on {key:?} is not yet told its owner, the session {address}, \
          after {SENDS} sends: {why}. It stays owed, and is sent again when the node says \
          that session again and else every {} s",
         SLOWEST.as_secs()
@@ -105,7 +103,7 @@ fn untold(word: &Done, back: bool, why: &str) -> String {
 struct Held {
     book: Book,
     back: Vec<Done>,
-    handed: Vec<Done>,
+    handed: Vec<(Done, bool)>,
     stirred: bool,
 }
 
@@ -204,8 +202,7 @@ impl Tells {
     /// The words handed over since this was last asked, each given
     /// once, and whether it said a clear taken back.
     pub fn handed(&self) -> Vec<(Done, bool)> {
-        let handed = std::mem::take(&mut self.held().handed);
-        handed.into_iter().map(|word| (word, false)).collect()
+        std::mem::take(&mut self.held().handed)
     }
 
     /// Takes that the node said the session going by `address` again:
@@ -223,9 +220,9 @@ impl Tells {
     }
 
     /// One turn: sends each that is due, one at a time and each once,
-    /// telling the journal of each handed over, of a clear at its
-    /// [`SENDS`]th send not handed over, and of a clear taken back
-    /// given up on. Gives when to turn next, none while nothing waits.
+    /// telling the journal of each handed over and of each at its
+    /// [`SENDS`]th send not handed over. Gives when to turn next, none
+    /// while nothing waits.
     pub fn turn(&self) -> Option<Instant> {
         let mut tried: Vec<Done> = Vec::new();
         while let Some((word, back)) = self.next_due(&tried) {
@@ -236,24 +233,17 @@ impl Tells {
             let line = match (&handed, sends) {
                 (Ok(()), Some(misses)) => {
                     held.back.retain(|one| one != &word);
-                    if !back {
-                        held.handed.push(word.clone());
-                    }
+                    held.handed.push((word.clone(), back));
                     Some(told(&word, back, misses))
                 }
-                (Err(unsteered), Some(SENDS)) => {
-                    if back {
-                        held.drop_on(&word.key, &word.of);
-                    }
-                    Some(untold(&word, back, &unsteered.why))
-                }
+                (Err(unsteered), Some(SENDS)) => Some(untold(&word, back, &unsteered.why)),
                 _ => None,
             };
             drop(held);
             if let Some(line) = line {
                 (self.say)(&line);
             }
-            if handed.is_ok() && !back {
+            if handed.is_ok() {
                 (self.wake)();
             }
             tried.push(word);

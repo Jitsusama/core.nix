@@ -10,8 +10,10 @@
 //! session says anew asking the same, which stays cleared (stream.rs)
 //! and whose owner is told again, the journal one line of it. One he
 //! cleared that is told otherwise, his clear taken back or its to-do
-//! asking something else, has its owner told `uncleared` where that
-//! owner was told of the clear, and nothing where it wasn't. One told
+//! asking something else, has its owner owed `uncleared` where that
+//! owner was told of the clear, and nothing where it wasn't. That
+//! word is his too, and is owed as the clear is until it is handed
+//! over; cleared again meanwhile, the clear alone is owed. One told
 //! done is dropped and nobody told: a done is told by its own road.
 //! So is one whose key another session says now: the session that
 //! said the to-do he cleared says it no longer.
@@ -27,7 +29,8 @@
 //! one not yet told is owed again after a start, and one told is not
 //! told twice. It is never let go for being untold, only to keep to
 //! as many as clears are kept, the longest kept first. Once an hour the
-//! journal is told how many are owed still.
+//! journal is told how many clears are owed still, and how many taken
+//! back.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError};
@@ -40,13 +43,16 @@ use crate::tells::Tells;
 
 /// What a cleared to-do's owner is owed of his clear: which to-do, who
 /// says it, the saying of it the owner was last owed the word for,
-/// when that word came to be owed, and whether it was handed over.
+/// when that word came to be owed, whether the word is that he took
+/// the clear back, and whether it was handed over. One taken back
+/// and handed over is kept no longer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Owner {
     key: String,
     of: String,
     saying: String,
     at: u64,
+    back: bool,
     told: bool,
 }
 
@@ -60,13 +66,14 @@ impl Owner {
             of: text("of")?,
             saying: text("saying").unwrap_or_default(),
             at: kept["at"].as_u64()?,
+            back: kept["back"] == true,
             told: kept["told"] == true,
         })
     }
 
     pub(super) fn written(&self) -> Value {
         json!({"key": self.key, "of": self.of, "saying": self.saying, "at": self.at,
-            "told": self.told})
+            "back": self.back, "told": self.told})
     }
 
     fn is_of(&self, item: &str, of: &str) -> bool {
@@ -122,21 +129,43 @@ impl Round<'_> {
         }
     }
 
+    /// Owes the owner of the to-do `item` of `says` the word that came
+    /// to be owed at `at`, his clear taken back where `back`, unless
+    /// it is owed already; sent nowhere, and owed still, while no
+    /// session is there to take it.
+    fn owe(&self, item: &str, says: &Sayer, at: u64, back: bool) {
+        let Some(address) = self.address(item, says) else {
+            self.tells.drop_on(item, &says.of);
+            return;
+        };
+        let word = Self::word(item, says, address, at);
+        if !self.owed.contains(&(word.clone(), back)) {
+            self.tells.owe(word, back);
+        }
+    }
+
     /// Takes that the to-do `item` of `says` is told with his clear on
-    /// it no longer: what was owed its owner is owed no more, and where
-    /// that owner was told of the clear and the to-do `waits` on him
-    /// again, it is owed the word that the clear is taken back.
+    /// it no longer. Where its owner was told of the clear and the
+    /// to-do `waits` on him again, that owner is owed the word that
+    /// the clear is taken back, until it is handed over. Where it
+    /// wasn't told, or the to-do is done, nothing more is owed.
     fn uncleared(&mut self, item: &str, says: &Sayer, waits: bool) {
         let Some(place) = self.owners.iter().position(|one| one.is_of(item, &says.of)) else {
             return;
         };
-        let was = self.owners.remove(place);
-        self.tells.drop_on(item, &says.of);
-        let address = self.address(item, says).filter(|_| was.told && waits);
-        if let Some(address) = address {
-            self.tells
-                .owe(Self::word(item, says, address, self.now), true);
+        let one = &mut self.owners[place];
+        if !waits || !(one.told || one.back) {
+            self.owners.remove(place);
+            self.tells.drop_on(item, &says.of);
+            return;
         }
+        if !one.back {
+            // A moment past the clear's, so that word handed over is
+            // never read as this one's.
+            (one.back, one.at, one.told) = (true, self.now.max(one.at + 1), false);
+        }
+        let at = one.at;
+        self.owe(item, says, at, true);
     }
 
     /// Takes that the to-do `item` of `says` is told cleared, in the
@@ -151,11 +180,18 @@ impl Round<'_> {
                 of: says.of.clone(),
                 saying: saying.clone(),
                 at: self.now,
+                back: false,
                 told: false,
             });
             self.owners.len() - 1
         });
         let one = &mut self.owners[place];
+        if one.back {
+            // Cleared again before its taking back was told: his last
+            // word is the clear, which its owner is told anew.
+            (one.back, one.at, one.told) = (false, self.now.max(one.at + 1), false);
+            one.saying.clone_from(&saying);
+        }
         if one.saying != saying {
             let anew = format!("<6>todo: {item:?} was said anew, the same, and stays cleared");
             self.tells.say(&anew);
@@ -167,14 +203,7 @@ impl Round<'_> {
             return;
         }
         let at = one.at;
-        let Some(address) = self.address(item, says) else {
-            self.tells.drop_on(item, &says.of);
-            return;
-        };
-        let word = Self::word(item, says, address, at);
-        if !self.owed.contains(&(word.clone(), false)) {
-            self.tells.owe(word, false);
-        }
+        self.owe(item, says, at, false);
     }
 }
 
@@ -188,8 +217,9 @@ impl Acts {
     /// Weighs what the owners of the to-dos he cleared are owed, as
     /// `records` tell the to-dos now and `afar` says who says those of
     /// other machines: each clear handed over since the last telling is
-    /// kept as told, and each to-do's owner is owed what its record
-    /// says of his clear. Nothing where no owner is told.
+    /// kept as told, each taking back handed over is kept no longer,
+    /// and each to-do's owner is owed what its record says of his
+    /// clear. Nothing where no owner is told.
     pub(super) fn owners(&self, records: &[Value], afar: &Afar) {
         let Some(tells) = self.tells.get() else {
             return;
@@ -198,9 +228,13 @@ impl Acts {
         let holds = holds.clone();
         let mut cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
         let mut owners = cleared.owners().to_vec();
-        for (word, _) in tells.handed() {
-            let its = |one: &&mut Owner| one.is_of(&word.key, &word.of) && one.at == word.at;
-            if let Some(one) = owners.iter_mut().find(its) {
+        for (word, back) in tells.handed() {
+            let its = |one: &Owner| {
+                one.is_of(&word.key, &word.of) && (one.at, one.back) == (word.at, back)
+            };
+            if back {
+                owners.retain(|one| !its(one));
+            } else if let Some(one) = owners.iter_mut().find(|one| its(one)) {
                 one.told = true;
             }
         }
@@ -251,13 +285,23 @@ impl Acts {
     }
 
     /// What the journal is told of how many clears are still owed
-    /// their owner; nothing where no owner is told.
+    /// their owner, and how many taken back; nothing where no owner is
+    /// told.
     pub fn owed_owners(&self) -> Vec<String> {
         if self.tells.get().is_none() {
             return Vec::new();
         }
         let cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
-        let owed = cleared.owners().iter().filter(|one| !one.told).count();
-        vec![format!("<6>todo: clears owed their owner: {owed}")]
+        let owed = |back: bool| {
+            let untold = |one: &&Owner| !one.told && one.back == back;
+            cleared.owners().iter().filter(untold).count()
+        };
+        vec![
+            format!("<6>todo: clears owed their owner: {}", owed(false)),
+            format!(
+                "<6>todo: clears taken back owed their owner: {}",
+                owed(true)
+            ),
+        ]
     }
 }

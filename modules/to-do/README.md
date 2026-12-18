@@ -288,11 +288,16 @@ it as cleared and not done: nothing is settled and nothing granted.
 - A clear he takes back, or whose to-do asks something else and so
   waits on him again, has its owner told `"value": "uncleared"` where
   that owner was told of the clear, and nothing where it wasn't. That
-  word is sent six times at the most.
+  word is his too, so it is owed as the clear is: kept in `owners`
+  until it is handed over, sent on past the sixth send, which the
+  journal is told once (`todo: his taking back of his clear on
+  "<quest>:<id>" is not yet told its owner`), and never let go. A
+  to-do he clears again meanwhile owes its owner the clear alone.
 - A to-do whose session gives no address and name has nobody to tell,
   and a daemon that follows no node tells nobody and counts none.
 
-Once an hour the journal is told `todo: clears owed their owner: N`.
+Once an hour the journal is told `todo: clears owed their owner: N`
+and `todo: clears taken back owed their owner: N`.
 
 ### A Word Taken Back
 
