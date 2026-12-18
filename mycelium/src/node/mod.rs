@@ -94,6 +94,7 @@ mod kept_told;
 mod lend_told;
 mod line_kept;
 mod link_fared;
+mod linked_since;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_once;
@@ -10090,11 +10091,10 @@ impl<S: Store> Shared<S> {
         });
         // Another machine's node tells of the carries it ordered, which
         // are shown for the person as told, and never taken as orders.
-        let heard = self
-            .store
-            .told_carries()
-            .into_iter()
-            .filter(|(machine, _)| *machine != self.machine && self.linked_since(machine, since))
+        let told = self.store.told_carries();
+        let linked = self.linked_since(told.keys(), since);
+        let heard = (told.into_iter())
+            .filter(|(machine, _)| linked.contains(machine))
             .flat_map(|(machine, told)| {
                 told.iter()
                     .filter_map(kept::heard)
@@ -11600,21 +11600,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Whether a link carried `machine` here since `since`, or carries it
-    /// now: a link just made keeps its mark where it began, maybe days
-    /// back, until it has stood a minute past its catch-up, and what the
-    /// machine told in that minute is still its own.
-    fn linked_since(&self, machine: &str, since: jiff::Timestamp) -> bool {
-        let linked = self
-            .others()
-            .iter()
-            .any(|one| one.name == machine && one.state == Readiness::Ready);
-        linked
-            || store::last_linked(&self.store, machine)
-                .and_then(|at| jiff::Timestamp::from_millisecond(at).ok())
-                .is_some_and(|at| at >= since)
-    }
-
     /// Keeps the carries this node ordered within the last day as its
     /// links tell them, when they moved, with those it asked other
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
@@ -11660,15 +11645,16 @@ impl<S: Store> Shared<S> {
         if moved && let Err(error) = self.store.put_told_carries(&self.machine, &told) {
             said!("this machine's carries can't be told: {error}");
         }
+        let linked = self.linked_since(heard.keys(), since);
         for machine in heard.keys() {
-            if *machine == self.machine || self.linked_since(machine, since) {
+            if *machine == self.machine || linked.contains(machine) {
                 continue;
             }
             // Under the machine's claim, which each link with it holds
             // for its life, and judged again there: a link that opened
             // since the look above keeps what it told.
             let let_go = match self.store.claim(machine) {
-                Ok(Some(_claim)) if !self.linked_since(machine, since) => {
+                Ok(Some(_claim)) if self.linked_since([machine], since).is_empty() => {
                     self.store.put_told_carries(machine, &[])
                 }
                 Ok(_) => Ok(()),
