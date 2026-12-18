@@ -98,7 +98,7 @@ import { manyHands } from "./settle-tree.ts";
 import { inTurnByName, severalAtOnce } from "./several-at-once.ts";
 import { TREES_AT_ONCE } from "./tree-turns.ts";
 import { AHEAD_TREES_MOST, type AheadTree, asHanded } from "./trees-ahead.ts";
-import { askHeld, leftStaged, STAGE } from "./trees-ahead-held.ts";
+import { askHeld, leftStaged, STAGE, turnHeld } from "./trees-ahead-held.ts";
 import {
 	aheadTakenOut,
 	goingAhead,
@@ -541,8 +541,9 @@ async function unnamedTaken(
  * cut for it before that are named no more. Answers a line for each
  * tree, those taken away first, and writes down what stands. Asked
  * with no tree named, it takes away every one it cut. It holds the
- * session meanwhile, and where another ask of it still does once
- * it has waited, it cuts and takes away nothing.
+ * session meanwhile, and one of the machine's turns to cut, and
+ * where another ask still holds either once it has waited, it cuts
+ * and takes away nothing.
  */
 export async function treesCutAhead(
 	named: readonly AheadTree[],
@@ -559,10 +560,18 @@ export async function treesCutAhead(
 			`This run may not write where trees are cut (${shut}), so its arrival makes it.`,
 		);
 	}
+	const began = Date.now();
 	const free = await askHeld(at.trees, at.session, at.waits);
 	if (free === undefined) {
 		return all(
 			"Another ask for its session was still cutting its trees, so this one cut none: the next cuts it, or its arrival makes it.",
+		);
+	}
+	const turn = await turnHeld(at.trees, began, at.waits);
+	if (turn === undefined) {
+		free();
+		return all(
+			"As many asks as this machine lets cut at once were still cutting, so this one cut none: the next cuts it, or its arrival makes it.",
 		);
 	}
 	try {
@@ -576,6 +585,7 @@ export async function treesCutAhead(
 		}
 		return lines;
 	} finally {
+		turn();
 		free();
 	}
 }

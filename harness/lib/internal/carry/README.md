@@ -150,7 +150,8 @@ before any carry is ordered, `trees-ahead-cut.ts` for those trees cut
 where the session will land, on no branch at the commit its carry
 stands on, held under the disk's line, `trees-ahead-record.ts` for
 what a machine writes down of them, `trees-ahead-held.ts` for the one
-ask at a time that cuts a session's, `trees-ahead-mark.ts`
+ask at a time that cuts a session's and the few at once a machine
+lets cut, `trees-ahead-mark.ts`
 for the mark such a tree bears in git's own folder for it, by which
 its arrival takes it up and a later pass takes it away,
 `trees-ahead-asked.ts` for `pi-carry trees-ahead`, which a machine's
