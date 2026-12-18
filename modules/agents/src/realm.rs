@@ -12,6 +12,7 @@ use crate::address::capitals;
 use crate::answered::{Answer, Waiting};
 use crate::desk::Desk;
 use crate::inputs::Inputs;
+use crate::mycelium::Part;
 use crate::row::Known;
 use crate::session::Session;
 use crate::standing::{self, Beside, Standing, Stands, Stuck, stood};
@@ -51,6 +52,10 @@ pub struct Realm<'a> {
     /// His talks to live cells still on their way to an answer, read
     /// as the answers are.
     waiting: OnceCell<Vec<Waiting>>,
+    /// The top's seven parts (mycelium.rs), made when first asked for,
+    /// so the top's rows, Home's row and each part's drawer made in one
+    /// making read the realm for them once between them.
+    top: OnceCell<Vec<Part>>,
     /// Where each cell is in `cells`, by each address it goes by in
     /// capitals, so a network of a thousand cells finds each at once.
     found: HashMap<String, usize>,
@@ -113,6 +118,7 @@ impl<'a> Realm<'a> {
             failed,
             answers: OnceCell::new(),
             waiting: OnceCell::new(),
+            top: OnceCell::new(),
             found,
         }
     }
@@ -121,6 +127,12 @@ impl<'a> Realm<'a> {
     /// read or not, or none.
     pub fn answer(&self, address: &str) -> Option<&Answer> {
         self.answers().iter().find(|one| one.address == address)
+    }
+
+    /// The top's parts, which `make` makes the first time they are
+    /// asked for and nothing makes again while this realm stands.
+    pub fn top(&self, make: impl FnOnce() -> Vec<Part>) -> &[Part] {
+        self.top.get_or_init(make)
     }
 
     /// Every answer the realm holds, read from the talks once.
