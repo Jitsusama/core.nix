@@ -110,6 +110,7 @@ import { isTagged, WEIGHED_FOR_MS, WEIGHED_MOST } from "./scratch-tagged.ts";
 import {
 	isHanded,
 	neededIn,
+	placedIn,
 	type Rests,
 	restsOn,
 	unlaidIn,
@@ -246,8 +247,8 @@ async function madeAgainIn(done: Handover, top: string): Promise<string[]> {
 		const within = one.path.startsWith(`${top}/`)
 			? one.path.slice(top.length + 1)
 			: one.path;
-		const path = within.replace(/\/+$/, "");
-		if (path === "" || path.startsWith("/")) continue;
+		const path = placedIn(within);
+		if (path === undefined) continue;
 		if (await madeAgainHere(top, path)) paths.push(path);
 	}
 	return paths;

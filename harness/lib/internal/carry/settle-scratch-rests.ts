@@ -78,6 +78,21 @@ function writtenAt(at: unknown): number | undefined {
 }
 
 /**
+ * `path` as it lies in a scratch, a folder's without its slash; or
+ * nothing where it names the scratch itself, starts at the disk's
+ * top, or holds a step that is empty, `.` or `..`. A record's word
+ * is only ever held against the names a scratch's own folder gives,
+ * so one that leads elsewhere would match none and keep nothing.
+ */
+export function placedIn(path: string): string | undefined {
+	const placed = path.replace(/\/+$/, "");
+	const steps = placed.split("/");
+	return steps.some((step) => step === "" || step === "." || step === "..")
+		? undefined
+		: placed;
+}
+
+/**
  * The files a landing's word of its `scratch`, one laid whole, says
  * it left unlaid where a newer one stood, as they lie in a scratch;
  * nothing where one of them can't be placed in it.
@@ -88,9 +103,8 @@ export function unlaidIn(scratch: unknown): readonly string[] | undefined {
 	const paths: string[] = [];
 	for (const one of stayed) {
 		const path = isRecord(one) ? one.path : undefined;
-		if (typeof path !== "string") return undefined;
-		const placed = path.replace(/\/+$/, "");
-		if (placed === "" || placed.startsWith("/")) return undefined;
+		const placed = typeof path === "string" ? placedIn(path) : undefined;
+		if (placed === undefined) return undefined;
 		paths.push(placed);
 	}
 	return paths;
