@@ -11,9 +11,11 @@
 //! `mycelium`, and a command typed with none of those under it, print
 //! that help on stdout and end done.
 
-use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use no_realm::mycelium;
+
+mod no_realm;
 mod terminal;
 
 /// How long a command at a terminal is given to end.
@@ -56,18 +58,6 @@ const A_CELLS: [&str; 8] = [
     "--kind",
     "--stays",
 ];
-
-/// `mycelium` asked `words`, with no realm set and nothing inked.
-fn mycelium(words: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
-    command
-        .args(words)
-        .env_remove("MYCELIUM_REALM")
-        .env_remove("COLUMNS")
-        .env("NO_COLOR", "1")
-        .stdin(Stdio::null());
-    command
-}
 
 /// What `words` print into a pipe, the command having ended well with
 /// nothing said on stderr.

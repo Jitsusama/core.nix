@@ -1556,6 +1556,8 @@ mycelium --realm work holds 5b992038 attach
 Bare `mycelium` prints its help, every command under a heading, and so
 does a command typed with none of those under it; each command's
 `--help` says what it does in a line and gives an example to type.
+A program reads the same help as one line of JSON, the terminal
+kit's `help/1`, by `--format json` or `--json` beside the `--help`.
 
 ## Lineage
 
