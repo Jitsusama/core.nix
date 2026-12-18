@@ -39,17 +39,24 @@ describe("a machine where nobody sits", () => {
 				{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock" },
 				undefined,
 			),
+			"whether nobody sits at a machine that names the socket",
 		).toBe(true);
 	});
 
 	it("is one whose disk is a cloud machine's, though its unit names no socket", () => {
 		// A cloud machine's sweep unit is given a PATH and little else:
 		// the one of 18 December named no socket.
-		expect(nobodySitsHere({}, "/wharf/trees/.pi-work")).toBe(true);
+		expect(
+			nobodySitsHere({}, "/wharf/trees/.pi-work"),
+			"whether nobody sits at a machine with a cloud machine's disk",
+		).toBe(true);
 	});
 
 	it("is no other machine", () => {
-		expect(nobodySitsHere({}, undefined)).toBe(false);
+		expect(
+			nobodySitsHere({}, undefined),
+			"whether nobody sits at a machine with neither",
+		).toBe(false);
 	});
 });
 

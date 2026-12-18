@@ -24,6 +24,7 @@
  * written says nothing, and the run ends as it would have.
  */
 
+import { randomBytes } from "node:crypto";
 import {
 	mkdirSync,
 	readFileSync,
@@ -206,7 +207,8 @@ function isRefusal(one: unknown): one is Refusal {
  * where nothing is counted; whether that was done.
  */
 function write(file: string, counted: ReadonlyMap<string, Refusal>): boolean {
-	const next = `${file}.${process.pid}`;
+	// A name of its own, so two sweeps' writes never share a part file.
+	const next = `${file}.${randomBytes(4).toString("hex")}`;
 	try {
 		if (counted.size === 0) {
 			rmSync(file, { force: true });
