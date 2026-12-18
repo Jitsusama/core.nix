@@ -276,6 +276,7 @@ function passes(to, end, inward, bears) {
         + (rounds ? Mail.TURNED.round[2] : 0) : 0);
     const runs = end.out > 0 && end.past - near > 2 * Trots.HURRIES;
     const paced = Object.assign(gaited(bears, to),
+        inward ? { settles: true } : { sets: stands(bears).sets },
         { stops: inward, slowdown: to.slow, turned, rounds },
         runs ? { trails: { from: Trots.HURRIES, pace: (to.glass ?? 1) * Trots.STEP } } : {});
     const land = end.past - (end.out * Letters.SQUARE) / 2;
@@ -325,6 +326,12 @@ function gaited(bears, to) {
     const glass = to?.glass ?? 1;
     return bears ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes, glass }
         : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, glass };
+}
+
+// What a way from a stand to a stand is told beside its gait (Trots.way):
+// the crouch it sets off in, and that it settles where it stops.
+function stands(bears) {
+    return { sets: (bears ? ALOFT.both : ALOFT.bag).gathers, settles: true };
 }
 
 // It stands with its bag on at `x`, facing as said, the letter it bears
