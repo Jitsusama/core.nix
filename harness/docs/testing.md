@@ -389,6 +389,44 @@ still take a pass nix-offload's keeper kept where a machine runs one,
 which the gate no longer reaches from such a machine and a later
 change removes.
 
+On a room of sixteen cores or more those runs go beside each other
+(`scripts/gate-lanes.sh`), as three lanes: the unit tests the change
+reaches, the rest of the check (the type check, knip, the process
+tests the change reaches, the rules and the load check), and
+`test:host` where it is owed. Until 18 December 2026 they ran in
+turn, and one head's gate took 2416 s on sixteen cores (1334 s, 80 s
+and 869 s, with about 133 s for Biome, the counts and the rules)
+while main took a merge a minute. Each lane has a checkout, a home, a
+temporary folder and a runtime folder of its own, and the lanes'
+workers together are held to the room's cores: eight files of
+`test:host` at once, or sixteen from 64 cores, four for the rest,
+and four unit files. The unit tests are the longest lane, and ran
+four files at once on every machine while the rest of a room's
+cores stood idle, so the gate names that lane a count of its own
+(`PI_UNIT_WORKERS`) once the head's `vitest.config.ts` reads one:
+what the other two lanes leave, a file for each two cores at most
+and never past 32, which is 16 on a room of 32 cores. Only a gate's
+unit lane is named one, and only its first run; every other run of
+the unit tests, a session's own among them, keeps four.
+`GATE_UNIT_WORKERS` in that script is the one word that puts the
+lane back to four. `lent-check-gate.sh` tells the head's own
+`scripts/lent-check-run.sh` which lane to run (`LENT_CHECK_LANE`,
+`unit` or `rest`), starts `host-gate.sh` as the third, and says each
+lane's own seconds, its files at once and the load as it ended; what
+the rest said follows the unit tests' in the one file the check
+keeps. The first lane to end other than 0 stops the others, so a
+head the type check refuses in a minute doesn't hold the room for
+the unit tests. Once every lane has passed, `host-gate.sh` runs as
+the last gate, as ever, handed the word that `test:host` passed
+beside the check at this commit on this runtime: it asks origin for
+main anew, decides again whether the run is owed, and makes it
+itself where the word is of another commit or runtime, or where the
+lane found none owed and it now is. So nothing a gate lets by
+changes. The lanes run in turn, as before, on a smaller room, for a
+head whose `lent-check-run.sh` names no lane (one cut before this),
+and everywhere once `GATE_LANES` in that script is any word but
+`beside`, which is the one word that puts them back.
+
 What a run said is taken away by a later run too, and by no timer. A
 refusal names its file, so it is kept while a branch of the origin it
 was run for still names the commit and main doesn't hold it, seven
