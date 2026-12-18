@@ -13,6 +13,7 @@ import { heavyByNameOnly } from "../../../extensions/work-integration/tools/heav
 import type { Exec } from "../../../lib/core/exec/index.ts";
 import { HEAVY_INDEX_BYTES } from "../../../lib/core/work/sweep-light.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
+import { idleMachine } from "../../core/work/support/idle-machine.ts";
 import { git } from "../../support/git-fixture.ts";
 import { checkout, scratchDir, work } from "./worked.ts";
 
@@ -43,6 +44,8 @@ function answering(): { exec: Exec; ran: string[] } {
 }
 
 const same = (path: string): string => path;
+
+idleMachine();
 
 describe("a status asked of heavy trees only by name", () => {
 	it("asks a tree whose index is light", async () => {

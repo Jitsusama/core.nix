@@ -27,12 +27,13 @@ import {
 	type WorkHistory,
 } from "../../../lib/core/work/history.ts";
 import { treesToKeep } from "../../../lib/core/work/in-use.ts";
-import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import { NOT_ON_GITHUB } from "../../../lib/core/work/merged-branch.ts";
 import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
 import {
+	IN_USE,
 	type ReclaimOutcome,
 	reclaimTrees,
+	USE_UNKNOWN,
 } from "../../../lib/core/work/reclaim.ts";
 import { createGitStacks } from "../../../lib/core/work/stacks.ts";
 import {
@@ -40,23 +41,15 @@ import {
 	standingCensus,
 } from "../../../lib/core/work/standing-branches.ts";
 import {
-	GUARD_WORDS,
-	type KeptTree,
 	plainWords,
 	SET_ASIDE_GOES,
 	type SetAsideTree,
-	type StrandedSigns,
-	type StrandedTree,
-	setAside,
 	setAsideEarlier,
-	splitStranded,
 	strandedDir,
-	strandedTrees,
 } from "../../../lib/core/work/stranded.ts";
 import { pinsAt, surveyTarget } from "../../../lib/core/work/survey.ts";
 import {
 	KEPT_UNASKED,
-	type OrphanPlan,
 	orphanedTrees,
 	tidyPlan,
 } from "../../../lib/core/work/tidy.ts";
@@ -68,17 +61,20 @@ import {
 	sum,
 } from "../../../lib/internal/quest/workspace/footprint.ts";
 import { gitTreeRootOf } from "../../../lib/internal/quest/workspace/git-signals.ts";
-import { gitRules } from "../../../lib/internal/sandbox/sandbox.ts";
-import { gitRun } from "../../../lib/internal/sandbox/tree-git.ts";
-import { treeRecordDir } from "../../../lib/internal/work-records.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { treeBroker, treeDir } from "../broker.ts";
 import { GLYPH } from "../render.ts";
 import { useSigns } from "../use-signs.ts";
-import { type HeavySaid, heavyByNameOnly } from "./heavy-trees.ts";
+import { heavyByNameOnly } from "./heavy-trees.ts";
 import { resolved } from "./held.ts";
 import { type Answer, refuse, say } from "./shared.ts";
+import {
+	keepInUse,
+	type LeftBehind,
+	setStrandedAside,
+	useSummary,
+} from "./survey-use.ts";
 
 /**
  * How long tidy may spend sizing the spent trees it names. A cargo
@@ -263,8 +259,8 @@ async function treesLeftBehind(
 			unattributed: [...nobodys, ...paths.filter(heldWithin(nobodys, paths))],
 		}),
 	);
-	return {
-		...plan,
+	return keepInUse(
+		plan,
 		// Not every record: one whose sessions have all ended holds
 		// nothing, and its tree, which release can't take since git won't
 		// run there, goes only by being set aside under its record's lock.
@@ -280,12 +276,10 @@ async function treesLeftBehind(
 		// seen from here, so the tree is set aside whole, every file kept,
 		// and that clone's next cut of its name fails with git's own words:
 		// a missing but locked worktree, to unlock before it is cut again.
-		...(await strandedBeside(
-			[...keeping, ...unattributed, ...worktrees.map((tree) => tree.path)].map(
-				resolved,
-			),
-		)),
-	};
+		[...keeping, ...unattributed, ...worktrees.map((tree) => tree.path)].map(
+			resolved,
+		),
+	);
 }
 
 /**
@@ -311,71 +305,6 @@ async function heldNow(
 
 /** Why reclaim leaves a tree its survey found spare and something holds now. */
 const TAKEN_UP = "something took it up while the trees were asked, so it stays";
-
-/** The trees left behind beside a checkout, and those nothing can use. */
-interface LeftBehind extends OrphanPlan {
-	/** What is said of the trees a call's naming of heavy ones bears on. */
-	heavy: HeavySaid;
-	/** Trees git won't read that nothing holds, which reclaim sets aside. */
-	stranded: StrandedTree[];
-	/** Stranded trees kept for now, each saying why. */
-	strandedKept: KeptTree[];
-}
-
-/** What tells a stranded tree is still being made or used, read now. */
-function strandedSigns(): StrandedSigns {
-	const busyAmong = useSigns().busyAmong;
-	return busyAmong === undefined ? {} : { busyAmong };
-}
-
-/**
- * The trees where the broker cuts them that nothing holds and git won't
- * read, whichever checkout they came from. No checkout's git lists one
- * cut from a clone git won't run in, so this is the only survey that
- * can see it, and every snapshot of its commit fails until it goes. One
- * a process works in, or that the machine can't say of, is kept: the
- * record is the broker's, but a reader may still stand in the folder.
- */
-async function strandedBeside(
-	kept: readonly string[],
-): Promise<{ stranded: StrandedTree[]; strandedKept: KeptTree[] }> {
-	const rules = gitRules();
-	const found = strandedTrees({
-		dir: treeDir(),
-		kept: new Set(kept),
-		refusal: (path) => {
-			const run = gitRun(path, ["rev-parse", "HEAD"], rules);
-			// The guard's words name a path a fenced command can choose. One
-			// the tree's own session can end from inside leaves it usable.
-			return "refused" in run && !run.curable ? GUARD_WORDS : undefined;
-		},
-	});
-	const split = await splitStranded(found, strandedSigns());
-	return { stranded: split.free, strandedKept: split.kept };
-}
-
-/**
- * Set aside the stranded trees the survey offered, asked about again
- * just before they move, since a cut or a reader may have come to one
- * while the checkout's trees were reclaimed, and one with a record only
- * under that record's lock. One look for them all, since each walks
- * every process.
- */
-async function setStrandedAside(
-	trees: readonly StrandedTree[],
-): Promise<SetAsideTree[]> {
-	if (trees.length === 0) return [];
-	const again = await splitStranded(trees, strandedSigns());
-	return [
-		...again.kept.map((tree) => ({ kind: "kept" as const, ...tree })),
-		...(await setAside(again.free, {
-			into: strandedDir(treeDir()),
-			// The memory the sweep takes trees under, so the two judge a
-			// record the same way and under the same lock.
-			records: createTreeMemory(treeRecordDir()),
-		})),
-	];
-}
 
 /** What became of one stranded tree, as a line under reclaim's count. */
 function movedLine(tree: SetAsideTree): string {
@@ -453,6 +382,7 @@ async function surveyRepo(
 			return say(
 				[
 					`${GLYPH.clean} No tree beside ${named} is going spare, against ${trunk}.`,
+					...useSummary([...kept, ...orphans.strandedKept]),
 					...kept.map(keptLine),
 					...orphans.strandedKept.map(keptLine),
 				].join("\n"),
@@ -494,7 +424,12 @@ async function surveyRepo(
 		let moved: SetAsideTree[] = [];
 		let unmoved: string | undefined;
 		try {
-			moved = await setStrandedAside(orphans.stranded);
+			moved = await setStrandedAside(
+				orphans.stranded,
+				outcome.trees.some(
+					(tree) => tree.kind === "refused" && tree.why === USE_UNKNOWN,
+				),
+			);
 		} catch (error) {
 			unmoved = plainWords(
 				error instanceof Error ? error.message : String(error),
@@ -522,7 +457,20 @@ async function surveyRepo(
 						? `   ${GLYPH.named} ${displayPath(tree.path)}${branchOf(tree)}`
 						: `   ${GLYPH.refused} ${displayPath(tree.path)}: ${tree.why}`,
 				),
-				...orphans.heavy.kept.map(keptLine),
+				...useSummary([
+					...orphans.retained,
+					...orphans.strandedKept,
+					...outcome.trees.filter((t) => t.kind === "refused"),
+					...moved.filter((t) => t.kind === "kept"),
+				]),
+				...orphans.retained
+					.filter(
+						(t) =>
+							t.why === IN_USE ||
+							t.why === USE_UNKNOWN ||
+							orphans.heavy.kept.includes(t),
+					)
+					.map(keptLine),
 				// Stranded trees are counted apart, since they come from
 				// whichever clone cut them, not from this checkout.
 				...(moved.length === 0
@@ -715,6 +663,7 @@ async function surveyRepo(
 
 	const spent = plan.removable.length + orphans.reclaimable.length;
 	const headline = [
+		...useSummary([...orphans.retained, ...orphans.strandedKept]),
 		spent === 0
 			? `${GLYPH.clean} Nothing in ${named} has been spent yet, against ${trunk}.`
 			: `${GLYPH.named} ${count(spent, "thing", "things")} in ${named} can go, against ${trunk}.`,
