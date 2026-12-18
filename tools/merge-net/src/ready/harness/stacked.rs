@@ -12,18 +12,32 @@
 //! the tree, in `judged-by-main.txt` among the harness's scripts; a
 //! line opening `#` is a comment and a blank one is passed over.
 //!
-//! Not every judge that moves leaves such a pass short. A head main
-//! moved the folder past is judged again, by main's newer copies, in
-//! the run over what git makes of the two (`merged.rs`): its rules,
-//! its linters and its counts. No run after the pass runs a lane, so
-//! only a file that decides what a lane runs, which tests a change
-//! reaches or whether the hosts' tests are owed, is a judge the pass
-//! never met and nothing meets after. Main names those among its
-//! judges in a second list written as the first is,
-//! `lanes-decided-by-main.txt` beside it, and the harness's own gate
-//! voids a pass by that list alone. So a pass is held to it here too,
-//! wherever main keeps it ([`held_to`]): a pass that gate lets stand
-//! was else refused here for a judge it never owed. A main that
+//! Not every judge that moves leaves such a pass short. Main's folder
+//! is one the head holds, so the newer copy of a judge the landed head
+//! moved is the head's own, and the head's own lanes ran by it in the
+//! head's checkout: Biome by its config over the head's files, the
+//! type check by its settings, and the rules the folder keeps under
+//! `harness/tests/package` with their lists. No merged run is read
+//! for such a head, since none is owed where main holds the folder as
+//! the head left it, and no run after the pass runs a lane. So a file
+//! that decides what a lane runs, which tests a change reaches or
+//! whether the hosts' tests are owed, is a judge the pass never met
+//! and nothing meets after. Main names those among its judges in a
+//! second list written as the first is, `lanes-decided-by-main.txt`
+//! beside it, and the harness's own gate voids a pass by that list
+//! alone. So a pass is held to it here too, wherever main keeps it
+//! ([`held_to`]): a pass that gate lets stand was else refused here
+//! for a judge it never owed.
+//!
+//! What that gives up: a judge the gate runs from main's copy alone,
+//! moved by the head under this one, never ran against this head as
+//! main now holds it. Those are the gate's own scripts off the list of
+//! lanes, and the count rules `harness/scripts/merge-gate.sh` lays
+//! from main, which judged this head by the older main's copy of each
+//! rule and held its lists to the older main's. The net after the
+//! merge is the first to see what that lets by.
+//!
+//! A main that
 //! keeps no list of lanes, one from before there was one or one that
 //! took it back out, holds a pass to the longer list as it did. A
 //! list of lanes that names no path, or holds a line that names no
@@ -56,12 +70,13 @@
 //! A merged run (`merged.rs`) is made with an older main too, and is
 //! held to the longer list since that main ([`judged_alike`]); the
 //! pass read beside it is then held to no more than a base main
-//! holds. The list of lanes excuses a judge's move under a pass only
-//! because such a run judges the head again by main's newer copy, and
-//! the run is that judging: a judge main moved after its own main
-//! never met the head, so the run is laid again, which runs no lane.
-//! A yes kept past a move of main leans on the same run, and is let
-//! go by the longer list too ([`moved_a_judge`]).
+//! holds. The list of lanes isn't asked there. Such a head stands
+//! beside a move of main's that it doesn't hold, so its own lanes ran
+//! by no copy main now has, and the run is what judges it by main's
+//! newer copies: a judge main moved after the run's own main never
+//! met the head, so the run is laid again, which runs no lane. A yes
+//! kept past a move of main leans on the same run, and is let go by
+//! the longer list too ([`moved_a_judge`]).
 
 use std::path::Path;
 
