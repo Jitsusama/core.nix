@@ -26,6 +26,7 @@ import "../Kept.js" as Kept
 import "../Marks.js" as Marks
 import "../When.js" as When
 import "Ago.js" as Ago
+import "AnswersPassed.js" as AnswersPassed
 import "AnswersUngiven.js" as AnswersUngiven
 import "AskChanged.js" as AskChanged
 import "AskLife.js" as AskLife
@@ -2980,6 +2981,7 @@ Provider {
         const looked = ours ? lookedRows() : null;
         return keptAlike(historyKept, from ?? "", [served, looked, cameDone,
             ours ? looks.history : null, ours ? doneItems : null, ours ? given.done : null,
+            ours ? passed : null,
             new Date(now).toDateString()], () => ours ? madeWhole(served, looked, now)
             : madeHistory(from, served, looked, now));
     }
@@ -3005,7 +3007,10 @@ Provider {
             at: one.resolved ?? one.since, row: () => provider.keptLook(one, now) }))
             .concat(doneItems.map(one => ({ at: one.resolved, row: () => provider.doneRow(one) })),
                 given.done.map(one => ({ at: one.done.at,
-                    row: () => provider.givenDone(one, say) })))
+                    row: () => provider.givenDone(one, say) })),
+                // His answers kept and used, each by when it was used.
+                passed.map(one => ({ at: one.passedAt,
+                    row: () => provider.passedRow(one, now) })))
             : [];
         const own = Order.sorted(ours.concat(came.map(one => ({ at: one.at,
             row: () => provider.cameDoneRow(one) }))), Order.stream(one => one.at))
@@ -3150,7 +3155,7 @@ Provider {
             () => Object.assign({}, one.row, { side: side, later: true }));
     }
     readonly property int resolvedCount: looks.history.length + doneItems.length
-        + cameDone.length + given.done.length + pastKept()
+        + cameDone.length + given.done.length + passed.length + pastKept()
 
     // Whose notices History holds (Lately.js's pastSources), narrowed to
     // `from`, one of them, as a source's own History is.
@@ -3207,6 +3212,7 @@ Provider {
         const kept = [
             { name: Words.name("for-you:kind:do"), count: doneItems.length },
             { name: Words.name("on:waiting:history:looks"), count: looks.history.length },
+            { name: Words.name("on:waiting:history:passed"), count: passed.length },
             { name: Words.name("for-you:source:mail"), count: came("mail") },
             { name: Words.name("for-you:source:slack"),
                 count: came("slack") + pastKept("slack") },
@@ -4824,6 +4830,101 @@ Provider {
             return;
         }
         agents.clearUngiven([one.key], heard);
+    }
+
+    // An answer of his that the agents daemon kept and gave to the same ask once
+    // its session raised it again, as the daemon serves it beside the wants
+    // (Agents.qml's answersPassed): a yes of his that the daemon keeps passes the
+    // same-worded ask raised anew, so an act can run on a yes he gave hours
+    // before, and until this nothing said so after (VV0WMB's ruling: he can see
+    // it after, with both moments, never silently). Each is a row of its own in
+    // History, by when it was used: whose ask, what was asked, and at its side
+    // when it was used, what he answered and when, led by that the act may have
+    // run twice where the record says an earlier giving was taken with no word
+    // that its session read it. Its drawer says the ask whole, his answer, both
+    // moments to the second, since both can stand in one minute, and why it was
+    // used. It needs him for nothing: History's own count holds it and no other
+    // does, it lies as no letter and rings no bell, and nothing here marks or
+    // clears it, the daemon keeping its newest and letting the rest go. Inside
+    // are Go To, while its session still runs with a window or is parked, and
+    // the door to its cell. Kept while it reads the same, as History's done rows
+    // are (doneKept).
+    readonly property var passedSaid: Words.of("on:waiting:passed").said ?? {}
+    readonly property var passed: provider.source("agents")?.answersPassed ?? []
+    // How many there are and of how many the act may have run twice, journalled
+    // as either moves, History then made ahead, as it is for a look done with:
+    // none while both stand, so the shell's start, which holds none, makes no
+    // History for them. Plain and never reassigned, so saying it notifies nothing.
+    readonly property var passedCounted: ({ said: "0 0" })
+    onPassedChanged: {
+        const twice = AnswersPassed.twice(passed);
+        const said = `${passed.length} ${twice.length}`;
+        if (said === passedCounted.said)
+            return;
+        passedCounted.said = said;
+        console.info("launcher: the person's answers the agents daemon kept and used, held"
+            + ` as History's rows: ${passed.length}; of them, acts that may have run`
+            + ` twice: ${twice.length}`);
+        historyAhead();
+    }
+    function passedRow(record, now) {
+        const one = AnswersPassed.told(record);
+        const side = AnswersPassed.sideOf(one, passedSaid, forYouSaid(now).clock);
+        return keptAlike(doneKept, `passed:${one.key}`, [JSON.stringify(record), side],
+            () => madePassedRow(one, side));
+    }
+    function madePassedRow(one, side) {
+        const key = `on:passed:${one.key}`;
+        const go = cell => thing({
+            // Under Go To's own word, so the : line names it as a want's is.
+            key: `verb:on:waiting:go:${key}`,
+            verb: Words.verb("verb:on:waiting:go"),
+            name: Words.name("verb:on:waiting:go"),
+            glyph: Words.glyph("verb:on:waiting:go"),
+            hue: "action",
+            side: cell.title,
+            later: true,
+            run: () => Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)
+        });
+        // Read as it's stepped into, so Go To is there only while its session is
+        // (ungivenCell, which reads any session by its address).
+        const inside = () => [provider.ungivenCell(one.address)]
+            .filter(cell => cell !== null).map(go)
+            .concat(provider.itsCell(one.address, one.name));
+        const row = member({
+            thing: true,
+            key: key,
+            // Only to read, a session's, as :filter reads it.
+            forYou: { kind: "read", source: "sessions" },
+            verb: "more",
+            stays: true,
+            name: one.name,
+            glyph: Words.glyph("on:waiting:passed"),
+            hue: "muted",
+            side: side,
+            note: one.asked,
+            drawer: () => provider.passedDrawer(one),
+            verbs: inside,
+            targets: inside,
+            run: () => provider.launcher?.enter(row)
+        });
+        return row;
+    }
+    function passedDrawer(one) {
+        const now = Date.now();
+        const say = forYouSaid(now);
+        // A moment as For You says one, its time to the second.
+        const second = at => ForYou.moment(at, now, Object.assign({}, say,
+            { time: when => say.time(when) + AnswersPassed.seconds(when) }));
+        return {
+            eyebrow: waitingSaid("from", { from: one.name,
+                kind: String(passedSaid.kind ?? "") }),
+            eyebrowNames: true,
+            title: one.asked || one.name,
+            facts: AnswersPassed.factsOf(one, passedSaid, second)
+                .map(each => fact(each.id, each.value)),
+            body: one.whole === one.asked ? "" : one.whole
+        };
     }
 
     // Everything For You weighs, each as ForYou.js bands it, { kind, thing,

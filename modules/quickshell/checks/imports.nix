@@ -400,6 +400,7 @@
     "When.js"
     "launcher/ActsSaid.js"
     "launcher/Ago.js"
+    "launcher/AnswersPassed.js"
     "launcher/AnswersUngiven.js"
     "launcher/AskChanged.js"
     "launcher/AskLife.js"
