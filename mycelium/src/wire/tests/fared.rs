@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::relayed_ended::asked_back;
+use super::relayed_ended::{answered_back, asked_back};
 
 /// A word of how two lines fared with tern, with no more beside it.
 fn word() -> Value {
@@ -112,5 +112,32 @@ fn what_is_said_stuck_is_written_back_as_read_and_an_empty_one_apart_from_none_s
         asked_back(&full),
         full,
         "wanted as many sessions as are kept read, each"
+    );
+}
+
+// An end apart from its node holds none of what that node proved.
+// It asks its node which lines it keeps as proved, each by its id
+// and the 64 hex of its words, and says to it which it took as
+// proved over its link: both are read and written back as said.
+#[test]
+fn what_an_end_apart_asks_and_says_of_lines_proved_is_read_and_written_back() {
+    let words = "0f".repeat(32);
+    let ask = json!({"Proved": {"lines": [["1-a", words], ["2-b", words]]}});
+    assert_eq!(
+        asked_back(&ask),
+        ask,
+        "wanted the ask of which lines are kept as proved written back"
+    );
+    let answer = json!({"Proved": ["1-a"]});
+    assert_eq!(
+        answered_back(&answer),
+        answer,
+        "wanted the lines a node keeps as proved written back"
+    );
+    let took = json!({"TookProved": {"machine": "tern", "lines": [["1-a", words]]}});
+    assert_eq!(
+        asked_back(&took),
+        took,
+        "wanted the word of the lines an end took as proved written back"
     );
 }

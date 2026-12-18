@@ -295,3 +295,179 @@ async fn a_proved_line_past_the_most_a_node_keeps_is_read_without_the_key() {
         "the newest line proved was read as nobody's"
     );
 }
+
+/// The 64 hex a node keeps the words of `body` by: a digest of every
+/// key of it but those a machine writes into a line on its way.
+fn words(body: &Value) -> String {
+    use sha2::Digest as _;
+    use std::fmt::Write as _;
+    let on_its_way = [KEY, "heardFrom", "filed"];
+    let said = body.as_object().into_iter().flatten();
+    let said: BTreeMap<&String, &Value> = said
+        .filter(|(key, _)| !on_its_way.contains(&key.as_str()))
+        .collect();
+    let mut hex = String::new();
+    for byte in sha2::Sha256::digest(json!(said).to_string()) {
+        // Writing to a string never fails.
+        let _ = write!(hex, "{byte:02x}");
+    }
+    hex
+}
+
+/// A line tern's session says to WCJQSG, the `n`th, as tern's node
+/// sends one whose sender it proved: its id and what it says.
+fn terns_line(n: u32) -> (String, Value) {
+    let draft = Draft {
+        from: "TERN01".to_owned(),
+        groups: vec![Group::new("peer.wcjqsg").expect("a valid group")],
+        intent: Some(Intent::Fyi),
+        text: format!("said on tern, {n}"),
+        re: None,
+        realm: None,
+        proposes: false,
+    };
+    let (id, mut body) = mesh::written(&draft, n);
+    body[KEY] = json!(true);
+    (id, body)
+}
+
+/// What the node at `socket` answers a process that says, as the
+/// end of its link with `machine`, that it took the line `id` as
+/// proved in the words of `body`.
+async fn took(socket: &Path, machine: &str, id: &str, body: &Value) -> Value {
+    let word = json!({"machine": machine, "lines": [[id, words(body)]]});
+    nowhere::asked(socket, json!({ "TookProved": word })).await
+}
+
+/// The key as the node at `socket` lists the line `id` with it, once
+/// it lists the line.
+async fn listed_key(socket: &Path, id: &str) -> Option<Value> {
+    // The node reads a line laid in its store off its own thread:
+    // the wait ends as it lists it, and the tests' patience only
+    // bounds a node that never does.
+    let listed = async {
+        loop {
+            let lines = listed_lines(socket).await;
+            if let Some(line) = lines.iter().find(|one| one.id == id) {
+                break line.rest.get(KEY).cloned();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let listed = tokio::time::timeout(PATIENCE, listed).await;
+    listed.expect("the node reads the line laid in its store")
+}
+
+// The harm: a line its own node proved read as one nobody proved
+// on every other machine. A machine that is dialled runs its end of
+// that link apart from its node, as SSH starts it, so the end took
+// the key in its own memory and wrote the file, and its node, which
+// keeps what it proved in its memory alone, struck the key as it
+// read the file. The end says to its node what it took, before it
+// writes the file, and the node hands the line on with the key. It
+// answers too which lines it keeps as proved, for such an end to
+// send the key by, a bounded number an ask.
+#[tokio::test(start_paused = true)]
+async fn a_line_an_end_apart_took_as_proved_is_handed_on_with_the_key() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = nowhere::skiff_beside_tern(dir.path(), &store).await;
+    nowhere::holds_claim(&socket, "tern");
+    let (id, body) = terns_line(1);
+
+    assert_eq!(
+        took(&socket, "tern", &id, &body).await,
+        json!({"Ok": "Noted"}),
+        "the word of the end of tern's link is taken"
+    );
+    store.send_here(&id, body.clone());
+    assert_eq!(
+        listed_key(&socket, &id).await,
+        Some(json!(true)),
+        "the line tern's node proved is listed as proved"
+    );
+
+    let other = "0".repeat(64);
+    let lines = json!([[id, words(&body)], [id, other], ["no-line", words(&body)]]);
+    let kept = nowhere::asked(&socket, json!({"Proved": {"lines": lines}})).await;
+    assert_eq!(
+        kept,
+        json!({"Ok": {"Proved": [id]}}),
+        "it keeps the line in the words it was proved in, and no other"
+    );
+    let many: Vec<Value> = (0..257)
+        .map(|nth| json!([format!("m{nth}"), other]))
+        .collect();
+    let past = nowhere::asked(&socket, json!({"Proved": {"lines": many}})).await;
+    let why = past["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("256"),
+        "an ask of more lines than one ask may name is refused: {past}"
+    );
+    let word = json!({"machine": "tern", "lines": many});
+    let past = nowhere::asked(&socket, json!({ "TookProved": word })).await;
+    let why = past["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("256"),
+        "a word of more lines than one word may name is refused: {past}"
+    );
+}
+
+// The node believes that word of one process alone: the one it
+// proves is the end of its link with the machine the word names.
+// A line this machine holds already is no line that end took. And
+// what a far end's lines are kept by takes nothing from the lines
+// this node proved itself.
+#[tokio::test(start_paused = true)]
+async fn a_word_that_a_line_was_taken_as_proved_is_believed_of_its_links_end_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _stop, _node) = nowhere::skiff_beside_tern(dir.path(), &store).await;
+    let (unclaimed, said) = terns_line(1);
+    let answer = took(&socket, "tern", &unclaimed, &said).await;
+    assert!(
+        answer.get("Err").is_some(),
+        "a process that holds no claim on tern is refused: {answer}"
+    );
+    store.send_here(&unclaimed, said);
+    assert_eq!(
+        listed_key(&socket, &unclaimed).await,
+        None,
+        "and the line it named is listed as one nobody proved"
+    );
+
+    nowhere::holds_claim(&socket, "tern");
+    let (wrens, said) = terns_line(2);
+    let answer = took(&socket, "wren", &wrens, &said).await;
+    assert!(
+        answer.get("Err").is_some(),
+        "the end of tern's link says nothing of wren's: {answer}"
+    );
+    let (held, said) = terns_line(3);
+    store.send_here(&held, said.clone());
+    assert_eq!(listed_key(&socket, &held).await, None, "a file's own key");
+    assert_eq!(
+        took(&socket, "tern", &held, &said).await,
+        json!({"Ok": "Noted"}),
+        "its word is taken, a line held here passed over"
+    );
+    let (taken, said) = terns_line(4);
+    assert_eq!(
+        took(&socket, "tern", &taken, &said).await,
+        json!({"Ok": "Noted"}),
+        "the word of the end of tern's link is taken"
+    );
+    store.send_here(&taken, said);
+    assert_eq!(
+        listed_key(&socket, &taken).await,
+        Some(json!(true)),
+        "the line that end took is listed as proved"
+    );
+    let lines = json!([[held, words(&store.message(&held).expect("it is held"))]]);
+    let kept = nowhere::asked(&socket, json!({"Proved": {"lines": lines}})).await;
+    assert_eq!(
+        kept,
+        json!({"Ok": {"Proved": []}}),
+        "a line this machine held already is kept as proved on no end's word"
+    );
+}

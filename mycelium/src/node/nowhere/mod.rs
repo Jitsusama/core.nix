@@ -134,6 +134,7 @@
 mod claimed;
 mod judged;
 mod line;
+mod proved;
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -145,6 +146,7 @@ use tokio::time::Instant;
 use self::claimed::holds;
 use self::judged::{machines_of, maybe_read, past_its_worker, standing_here, why};
 use self::line::{Line, addressed};
+use self::proved::refused_word;
 use super::Shared;
 use super::asker::{self, Processes};
 use super::link_end;
@@ -281,25 +283,6 @@ pub(super) enum Ender {
 /// When each process started, as a listing tells it
 /// ([`asker::started_now`]), read at most once a look.
 pub(super) type Starts = std::cell::OnceCell<Option<HashMap<i32, String>>>;
-
-/// The refusal of a word of how lines fare with `machine` from a
-/// process that `why` says isn't proved its link's end. The log says
-/// one in [`REFUSAL_SAID_EVERY`], as `watched` keeps, and so one cause.
-fn refused_word(machine: &str, why: &str, now: Instant, watched: &mut Watched) -> String {
-    let named = match store::folders::safe(machine) {
-        Ok(named) if named.len() <= NAME_MOST => named,
-        _ => "a machine by no mesh name",
-    };
-    let refusal = format!(
-        "the process that said how lines fare with {named} {why}, so its word is not taken"
-    );
-    let lately = |said: Instant| now.saturating_duration_since(said) < REFUSAL_SAID_EVERY;
-    if !watched.refused.is_some_and(lately) {
-        watched.refused = Some(now);
-        said!("mycelium: {refusal}; said of one an hour, whatever the causes of the rest");
-    }
-    refusal
-}
 
 /// The end of a link that runs apart from this node, as it last
 /// said how its lines fare ([`Shared::fared`]).
@@ -491,18 +474,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// lately.
     pub(super) async fn fared(&self, word: wire::Fared) -> Reply {
         let (machine, lines, made, stuck) = (word.machine, word.lines, word.made, word.stuck);
-        // Proved apart from the node's one thread and before its
-        // lock is taken: it is files, as many as the asker opened.
-        let process = match self.judged_noting().await {
-            Ok(((by, claims, _), unlisted)) => {
-                let (shared, with) = (self.clone(), machine.clone());
-                let says = move || shared.says_as_end_of(&with, by, &claims, unlisted.as_ref());
-                tokio::task::spawn_blocking(says)
-                    .await
-                    .unwrap_or_else(|error| Err(format!("couldn't be judged: {error}")))
-            }
-            Err(why) => Err(format!("couldn't be judged: {why}")),
-        };
+        let process = self.end_of(&machine).await;
         let now = Instant::now();
         let mut watched = self
             .nowhere
@@ -510,7 +482,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let process = match process {
             Ok(process) => process,
-            Err(why) => return Err(refused_word(&machine, &why, now, &mut watched)),
+            Err(why) => {
+                let of = "how lines fare with";
+                return Err(refused_word(of, &machine, &why, now, &mut watched));
+            }
         };
         let ends = &mut watched.ends;
         ends.retain(|_, end| now.saturating_duration_since(end.last) < END_KEPT_FOR);

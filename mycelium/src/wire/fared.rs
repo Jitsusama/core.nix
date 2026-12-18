@@ -1,6 +1,8 @@
 //! How lines fared on a link, as its end on this machine says to
 //! its node, and with it what that end heard the link's far machine
-//! say its sessions are stuck on.
+//! say its sessions are stuck on. And what such an end asks and
+//! says of the lines whose sender a node proved, which its node
+//! keeps in its memory alone ([`Proved`], [`TookProved`]).
 
 use std::collections::BTreeMap;
 
@@ -83,6 +85,32 @@ fn stuck_read<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Stuck>, D::Er
         return Ok(None);
     }
     Ok(stuck_within(said.into_iter().collect()))
+}
+
+/// The most lines one ask names of those a node keeps as proved,
+/// or one word of those an end took so: an end names the one it
+/// sends or hears, so this is far past any it says.
+pub const PROVED_MOST: usize = 256;
+
+/// Which of these lines a node keeps as proved
+/// ([`super::Request::Proved`]): each by the id its file is read
+/// by and the 64 hex of the words it says
+/// ([`crate::store::leaves::said_in`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Proved {
+    /// Each line's id and the 64 hex of its words.
+    pub lines: Vec<(String, String)>,
+}
+
+/// The lines the end of this machine's link with `machine` took as
+/// proved from the node at its other end, as it says to its own
+/// node before it keeps one ([`super::Request::TookProved`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TookProved {
+    /// The link's far end.
+    pub machine: String,
+    /// Each line's id and the 64 hex of its words.
+    pub lines: Vec<(String, String)>,
 }
 
 /// How a line fared on a link, as that link's end judged it.

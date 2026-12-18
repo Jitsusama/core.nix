@@ -59,7 +59,7 @@ pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
 pub use event::Event;
 mod fared;
-pub use fared::{Fare, Fared, Stuck, stuck_within};
+pub use fared::{Fare, Fared, PROVED_MOST, Proved, Stuck, TookProved, stuck_within};
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
@@ -240,6 +240,17 @@ pub enum Request {
     /// The node takes it only from the process that holds the claim
     /// on the machine it names, and answers [`Response::Noted`].
     Fared(Fared),
+    /// Which of these lines the node keeps as proved ([`Proved`]),
+    /// asked by such an end as it sends one whose file says so:
+    /// answered [`Response::Proved`] from the node's memory alone,
+    /// to whoever asks, and refused past [`PROVED_MOST`] lines.
+    Proved(Proved),
+    /// The lines such an end took as proved from the node at its
+    /// link's other end ([`TookProved`]), said before it keeps one,
+    /// for the node to keep as a link of its own keeps one. The
+    /// node takes it as it takes [`Request::Fared`], and answers
+    /// [`Response::Noted`].
+    TookProved(TookProved),
     /// The shapes of machine this node's providers' programs could make,
     /// each asked now.
     Offers,

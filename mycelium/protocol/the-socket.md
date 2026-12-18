@@ -69,6 +69,8 @@ keyed, and costs its ask that word alone.
 | `{"JoinBack": {"machine", "held", "token", "from"?}}` | `{"JoiningBack": {"from"}}`: a stream is being started from the machine `from` to the window that waits by `token`, for the session held as `held` on `machine`. A window says the first three and its node asks `machine` over the link that machine dialled; the end of a link this node dialled says `from` too, the machine the window waits on, and this node starts the stream itself (the daemon interface, below) |
 | `{"SessionsOn": {"machine"}}` | `{"SessionsOn": [session]}`, each of `machine`'s own sessions as its own node says them, 512 at most: who it is, how it stands, kinds and instants, none of its words, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine itself; `{"SessionsOn": "older"}` where a build on the way to that machine is from before this ask, so it was asked nothing; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"Fared": {"machine", "lines": [[id, fare]], "made", "stuck"?}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim, or on a Mac isn't judged the person's. `stuck` is what that end heard `machine` say each of its sessions is stuck on, `{session: word}`, all of them in each word: `{}` says none is, a word without the key says nothing of them, and one past a bound is read as without it, the lines noted all the same (A Link) |
+| `{"Proved": {"lines": [[id, words]]}}` | `{"Proved": [id]}`, the lines named that it keeps as proved, each named by the id its file is read by and `words`, the 64 hex digits of the digest it keeps a line's words by: answered from its memory alone, to whoever asks, of 256 lines an ask at most, and an ask that names more is refused whole. The end of a link that runs apart from the node asks it as it sends a line whose file carries `from_proved` (below) |
+| `{"TookProved": {"machine", "lines": [[id, words]]}}` | `"Noted"`: the lines the end of its link with `machine` took as proved from the node at that link's other end, said by that end before it keeps one and named as `Proved` names them, 256 a word at most. Each is kept as proved, in memory alone, where this machine holds no line of that id. Taken only from the process `Fared` is taken from, and refused from any other (below) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
@@ -216,10 +218,12 @@ lines read as lines nobody proved.
 
 The key is a node's word and never a file's. A session's harness may
 write a message into the mesh's folder itself, key and all. So a
-node keeps in its memory alone, for the newest 4,096 lines, which
-it marked at a send and which a link of its own took marked from
+node keeps in its memory alone which lines it marked at a send,
+the newest 4,096, and beside them which a link took marked from
 the node at its other end, where this machine held no line of that
-id. Each is kept by the id its file is read by, whatever id the
+id, the newest 4,096 of those: a far end sends as many as it
+likes, and none of them pushes out a line the node marked
+itself. Each is kept by the id its file is read by, whatever id the
 file says, and in the words the node kept it in: every key of
 it but those a machine writes on its way, which are this key,
 where a link heard the line and that one filed it. The
@@ -229,10 +233,33 @@ handed on without it, and so is every line marked before the node
 last started. A link takes the key only from an end that says
 `proves_from` as it connects (A Link) and strikes it from every
 other end's lines, since a node from before the key sends a file
-whole. So a key read through a node, here or on any machine a
-link reaches, was written by the node of the machine the line was
-sent on. A reader of the folder's own files reads what the file
-says, which proves nothing where sessions write that folder.
+whole.
+
+The end of a link another machine dialled runs apart from its
+node, in a process of its own, and holds none of that memory. As
+it sends a line whose file carries the key it asks its node
+`Proved`, and sends the key only where the node answers that it
+keeps the line as proved in those words. Before it keeps a line
+it took with the key it says `TookProved` to its node, and keeps
+the key only where the node answers `Noted`. The node takes that
+word only from the process it proves the end of its link with
+`machine`, as it proves who says `Fared`, and only of a line this
+machine holds no copy of. Where the node refuses either, can't
+read it, as a node from before this can't, or says nothing within
+5 seconds, the line crosses, or is kept, as one nobody proved. A
+node that took one and said nothing is asked no other for a
+minute, since a link hears nothing else while its end waits. Such
+an end keeps each yes in its own memory, which outlives a node
+that stops: it may hand on the key of a line its node proved
+before that node last started.
+
+So the key means one thing, read through a node here or on any
+machine a link reaches: the node of the machine the line was said
+on proved its sender, and every link that handed the line on did
+so from one node to the next, by an end that runs in its node or
+that its node proved to be that link's end. A reader of the
+folder's own files reads what the file says, which proves nothing
+where sessions write that folder.
 
 A `Send` on a machine that declares itself a worker is judged by the
 name it is said under, since another machine takes a worker's line

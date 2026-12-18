@@ -265,7 +265,12 @@ pub enum Response {
     Keyed(marked::KeysKept),
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
+    /// The lines asked of that the node keeps as proved, by their
+    /// ids ([`super::Request::Proved`]).
+    Proved(Vec<String>),
     /// How the lines of a link fared is noted ([`super::Request::Fared`]),
+    /// the lines its end took as proved are kept so
+    /// ([`super::Request::TookProved`]),
     /// an arrival asked after began no session
     /// ([`super::Request::Unbegun`]), how holds ended on another machine
     /// is kept ([`super::Request::EndedFrom`]), or a landing's lay is

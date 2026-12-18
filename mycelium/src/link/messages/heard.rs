@@ -7,7 +7,12 @@
 //! word of the node at the link's other end, never of a file a
 //! session wrote. This end keeps that word in its own node's
 //! memory as it takes the line, which lets its other links hand
-//! the line on still marked. An end from before the key sends a
+//! the line on still marked. An end that runs apart from its node
+//! holds none of that memory, so it says the word to its node
+//! before it keeps the line, and strikes the key where that node
+//! takes no such word ([`End::its_node_takes`]): its node reads
+//! the file it keeps, and would strike a key it held no word of.
+//! An end from before the key sends a
 //! file whole, whoever wrote the key into it, so the word is
 //! taken only from an end that says as the link opens that its
 //! node strikes a key it never wrote
@@ -33,19 +38,22 @@ impl<S: Store> End<S> {
         body: Value,
         path: Vec<String>,
     ) {
-        let body = self.proved_as_taken(id, body);
+        let body = self.proved_as_taken(id, body).await;
         self.hear_message(id, &body, path).await;
     }
 
     /// The message `id` as the other end sent it in `body`, read
     /// for whether its sender was proved
     /// ([`crate::store::leaves::Marks::taken`]), where this machine
-    /// holds no line of that id yet.
-    fn proved_as_taken(&self, id: &str, body: Value) -> Value {
+    /// holds no line of that id yet: the other end's word is taken
+    /// where it says its node strikes a key it never wrote, and
+    /// this machine's node keeps the word with this end
+    /// ([`End::its_node_takes`]).
+    async fn proved_as_taken(&mut self, id: &str, body: Value) -> Value {
         if self.store.message(id).is_some() {
             return body;
         }
-        let proves = self.said.proves_from;
+        let proves = self.said.proves_from && self.its_node_takes(id, &body).await;
         self.store.marks().taken(id, body, proves)
     }
 }
