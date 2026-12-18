@@ -18,11 +18,26 @@
 //! look whole, as a move of any mark a look reads does.
 
 use std::collections::BTreeSet;
+use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use crate::share::ledger::is_quest;
+
+/// The folder of a state that holds them.
+pub(crate) const FOLDER: &str = "renamed";
+
+/// What a mark's name ends on while the moves are being made.
+const MOVING: &str = ".moving";
+
+/// What the mark of a rename under way holds where the record's
+/// files are still to be rewritten.
+const MENTIONS: &str = "mentions\n";
 
 /// The marks of the hyphae renamed on this machine.
-pub(crate) struct Marks;
+pub(crate) struct Marks {
+    folder: PathBuf,
+}
 
 /// How a hypha's mark stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,14 +66,21 @@ pub(crate) struct Standing {
 impl Standing {
     /// Whether no mark stands.
     pub(crate) fn is_empty(&self) -> bool {
-        todo!("whether none of {:?} stands", self)
+        self.done.is_empty() && self.moving.is_empty()
     }
 }
 
 impl Marks {
     /// The marks kept in the state folder `state`.
     pub(crate) fn of(state: &Path) -> Self {
-        todo!("the marks kept in {}", state.display())
+        Self {
+            folder: state.join(FOLDER),
+        }
+    }
+
+    /// Where the mark of a rename to `quest` under way lies.
+    fn moving(&self, quest: &str) -> PathBuf {
+        self.folder.join(format!("{quest}{MOVING}"))
     }
 
     /// How the mark of the hypha given the id `quest` stands; one
@@ -69,7 +91,23 @@ impl Marks {
     ///
     /// When a mark is there and can't be read.
     pub(crate) fn stands(&self, quest: &str) -> io::Result<Mark> {
-        todo!("how the mark of {quest} stands")
+        if !is_quest(quest) {
+            return Ok(Mark::None);
+        }
+        match fs::read_to_string(self.moving(quest)) {
+            Ok(owed) => {
+                return Ok(Mark::Moving {
+                    mentions: owed == MENTIONS,
+                });
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        match fs::symlink_metadata(self.folder.join(quest)) {
+            Ok(_) => Ok(Mark::Done),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Mark::None),
+            Err(error) => Err(error),
+        }
     }
 
     /// Marks the moves of the hypha given the id `quest` as under
@@ -82,7 +120,27 @@ impl Marks {
     /// When `quest` is no hypha's id, or the mark can't be read or
     /// written.
     pub(crate) fn begin(&self, quest: &str, mentions: bool) -> io::Result<Mark> {
-        todo!("the moves of {quest} marked as under way, owing {mentions}")
+        if !is_quest(quest) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{quest:?} is not a hypha's id"),
+            ));
+        }
+        let stands = self.stands(quest)?;
+        if stands != Mark::None {
+            return Ok(stands);
+        }
+        fs::create_dir_all(&self.folder)?;
+        self.lay(quest, mentions)?;
+        Ok(Mark::Moving { mentions })
+    }
+
+    /// Lays the mark of the moves of `quest` under way whole, by a
+    /// rename, owing its `mentions` or not.
+    fn lay(&self, quest: &str, mentions: bool) -> io::Result<()> {
+        let staged = self.folder.join(format!(".{quest}.mycelium.tmp"));
+        fs::write(&staged, if mentions { MENTIONS } else { "" })?;
+        fs::rename(staged, self.moving(quest))
     }
 
     /// Marks what the record's files say of the older id as
@@ -93,7 +151,10 @@ impl Marks {
     ///
     /// When the mark can't be read or written.
     pub(crate) fn rewritten(&self, quest: &str) -> io::Result<()> {
-        todo!("the files of {quest} marked as rewritten")
+        match self.stands(quest)? {
+            Mark::Moving { mentions: true } => self.lay(quest, false),
+            _ => Ok(()),
+        }
     }
 
     /// Marks every move of the hypha given the id `quest` as made:
@@ -104,7 +165,12 @@ impl Marks {
     ///
     /// When the mark can't be moved, or neither mark stands.
     pub(crate) fn finish(&self, quest: &str) -> io::Result<()> {
-        todo!("every move of {quest} marked as made")
+        match fs::rename(self.moving(quest), self.folder.join(quest)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                fs::symlink_metadata(self.folder.join(quest)).map(|_| ())
+            }
+            moved => moved,
+        }
     }
 
     /// Every mark that stands; none where the folder isn't there. A
@@ -115,6 +181,25 @@ impl Marks {
     ///
     /// When the folder is there and can't be listed.
     pub(crate) fn standing(&self) -> io::Result<Standing> {
-        todo!("every mark that stands")
+        let entries = match fs::read_dir(&self.folder) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(Standing::default());
+            }
+            Err(error) => return Err(error),
+        };
+        let mut standing = Standing::default();
+        for entry in entries {
+            let name = entry?.file_name();
+            let Some(name) = name.to_str() else {
+                continue;
+            };
+            match name.strip_suffix(MOVING) {
+                Some(quest) if is_quest(quest) => standing.moving.insert(quest.to_owned()),
+                None if is_quest(name) => standing.done.insert(name.to_owned()),
+                _ => false,
+            };
+        }
+        Ok(standing)
     }
 }

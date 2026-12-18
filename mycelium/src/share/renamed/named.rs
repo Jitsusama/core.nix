@@ -17,8 +17,13 @@
 /// with no tab names its id nowhere that can be said.
 #[must_use]
 pub fn names_older_alone(list: &str, was: &str, quest: &str) -> Option<String> {
-    todo!(
-        "where {} bytes of a list name {was} and not {quest}",
-        list.len()
-    )
+    let named = |id: &str| {
+        let mut lines = (list.lines()).map(|line| line.split_once('\t').unwrap_or((line, "")));
+        let place = lines.find(|(named, _)| named.trim() == id);
+        place.map(|(_, place)| place.trim().to_owned())
+    };
+    if named(quest).is_some() {
+        return None;
+    }
+    named(was)
 }

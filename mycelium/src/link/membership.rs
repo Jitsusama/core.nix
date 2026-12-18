@@ -626,7 +626,7 @@ impl Membership for Realm {
             homes: true,
             lists: true,
             unattended: true,
-            renames: false,
+            renames: true,
             watched: true,
             watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,

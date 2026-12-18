@@ -1793,7 +1793,7 @@ impl Places {
     pub fn knows(&self, worker: &str, id: &str) -> bool {
         let mark = fs::read(self.state.join("begun").join(worker).join(id)).ok();
         self.ledgers().shares(id)
-            || self.record(id).exists()
+            || self.recorded(id)
             || mark.as_deref().is_some_and(|mark| mark == TAKEN_UP)
             || (mark.is_none() && self.given(worker, id))
     }
@@ -2388,7 +2388,7 @@ impl Places {
         let record = plain::folder(&self.record(at))
             .map_err(|error| io::Error::other(format!("its record can't be opened: {error}")))?;
         let readme = plain::text_in(&record, "README.md", README_MOST)?;
-        Ok(readme.as_deref().and_then(parent))
+        Ok(readme.as_deref().and_then(|readme| self.above_of(readme)))
     }
 
     /// Whether quest `id`'s handover may go with it at a session's ask
@@ -2598,7 +2598,7 @@ impl Places {
     /// can't.
     pub fn named_above(&self, id: &str) -> io::Result<Option<String>> {
         let readme = readme_at(&self.record(id).join("README.md"))?;
-        Ok(readme.as_deref().and_then(parent))
+        Ok(readme.as_deref().and_then(|readme| self.above_of(readme)))
     }
 
     /// Whether `id` may be above `quest`, as their READMEs' `parent`s say:
@@ -2619,7 +2619,7 @@ impl Places {
             let Some(readme) = read else {
                 return shared.contains(&at);
             };
-            let Some(parent) = parent(&readme).filter(|parent| is_quest(parent)) else {
+            let Some(parent) = self.above_of(&readme).filter(|parent| is_quest(parent)) else {
                 return false;
             };
             if parent == id {
@@ -2644,7 +2644,7 @@ impl Places {
             }
             shorts.push(at.rsplit('-').next()?.to_lowercase());
             let readme = readme_at(&self.quests.join(&at).join("README.md")).ok()??;
-            quest = parent(&readme);
+            quest = self.above_of(&readme);
         }
         shorts.reverse();
         Group::new(format!("quest.{}", shorts.join("."))).ok()
@@ -8076,6 +8076,7 @@ impl Exchange {
         let mut says = Vec::new();
         let named_alone = std::mem::take(&mut self.named_alone);
         let unnamed = named_alone.iter().any(|id| !shares.contains_key(id));
+        says.extend(self.renames_owed(&shares));
         if unnamed || shares != self.told || reached != self.reached || self.known.owed() {
             says.push(shares_said(&shares, &reached, self.known.says()));
         }
@@ -8118,7 +8119,7 @@ impl Exchange {
     /// are passed by no longer is found first ([`Self::reads_again`]),
     /// so one named by its id alone until now is new to this look.
     fn served_watching(&mut self, ledgers: &Ledgers) -> io::Result<Vec<String>> {
-        let quests = self.served(ledgers)?;
+        let quests = self.unrenamed(self.served(ledgers)?);
         self.reads_again(ledgers, &quests);
         let withheld = self.above_withheld();
         let mut new = Vec::new();
@@ -9444,40 +9445,7 @@ impl Exchange {
     /// which `why` says. What the other end said it holds of one a
     /// person stopped here is kept on ([`Exchange::stopped_holds`]).
     fn stopped(&mut self, id: &str, why: &str) {
-        self.unsaid.remove(id);
-        if let Some(keeper) = self.untaken.keeper.as_mut() {
-            keeper.late.remove(id);
-        }
-        self.too_large.remove(id);
-        self.handed.remove(id);
-        self.spent_owed.remove(id);
-        self.spent_told.remove(id);
-        self.sent_here.remove(id);
-        self.by_name.remove(id);
-        self.looked_at.remove(id);
-        self.held_back.remove(id);
-        self.refused.remove(id);
-        self.refused_holds.remove(id);
-        self.ungiven_holds.remove(id);
-        self.untaken.read_holds.remove(id);
-        self.untaken.mark.waited.remove(id);
-        self.owed.retain(|say| say.quest() != Some(id));
-        self.to_want.remove(id);
-        self.wanted.retain(|(quest, _), _| quest != id);
-        self.unanswered.retain(|(quest, _)| quest != id);
-        self.forgets_places(id);
-        self.untrue.retain(|(quest, _), _| quest != id);
-        self.no_body.unasked.retain(|(quest, _), _| quest != id);
-        self.told_untrue.retain(|(quest, _)| quest != id);
-        self.beside_as.retain(|(quest, _), _| quest != id);
-        self.apart_beside.remove(id);
-        self.unseen_said.remove(id);
-        self.readme_ended.remove(id);
-        self.stands_over.retain(|(quest, _), _| quest != id);
-        self.settled.remove(id);
-        self.held_journeys.remove(id);
-        self.rest.awaited.forget(id);
-        self.watch.forget(id);
+        self.forgets(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
         // After the stop's own line, and before what was refused of
@@ -10401,7 +10369,7 @@ impl Exchange {
         if ledgers.shares(id) {
             return self.takes_shared(id);
         }
-        if self.places.ended(id) && self.ended_stays(id, files) {
+        if self.places.twinned(id) || self.places.ended(id) && self.ended_stays(id, files) {
             return Ok(false);
         }
         let above = self
@@ -10430,7 +10398,10 @@ impl Exchange {
         // by name holds it from before the ledger it starts from is
         // kept until a person's stop is lifted after, is that share's:
         // taken up over it, this machine's record would wait to move
-        // aside.
+        // aside. One renamed meanwhile is taken up under neither id.
+        if self.places.twinned(id) {
+            return Ok(false);
+        }
         if ledgers.shares(id) {
             return Ok(true);
         }

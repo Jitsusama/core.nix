@@ -18,6 +18,10 @@
 //! which id became which, and an id under `QEST` that finds no
 //! record is tried as its twin.
 
+use std::io;
+
+use super::ledger::is_quest;
+
 pub mod asked;
 pub(super) mod marks;
 pub(super) mod mentions;
@@ -26,12 +30,23 @@ mod refused;
 
 pub use mentions::Rewritten;
 
+/// The word an id opens on where its hypha was made before a hypha
+/// was called one.
+const BEFORE: &str = "QEST-";
+
+/// The word an id opens on now.
+const NOW: &str = "HYPH-";
+
+/// How many letters of an id shaped as no hypha's a line says.
+const SHOWN: usize = 64;
+
 /// The id the hypha `was` is given: its own day and tag after the
 /// word an id opens on now, or none where `was` is no hypha's id that
 /// opens on the older word.
 #[must_use]
 pub fn twin(was: &str) -> Option<String> {
-    todo!("the id {was} is given")
+    let kept = was.strip_prefix(BEFORE).filter(|_| is_quest(was))?;
+    Some(format!("{NOW}{kept}"))
 }
 
 /// The id the hypha `quest` had before it was given this one
@@ -39,20 +54,31 @@ pub fn twin(was: &str) -> Option<String> {
 /// the word one opens on now.
 #[must_use]
 pub fn was_of(quest: &str) -> Option<String> {
-    todo!("the id {quest} had")
+    let kept = quest.strip_prefix(NOW).filter(|_| is_quest(quest))?;
+    Some(format!("{BEFORE}{kept}"))
 }
 
 /// Whether `quest` is the id the hypha `was` is given, and no other.
 #[must_use]
 pub fn renames(was: &str, quest: &str) -> bool {
-    todo!("whether {was} is given {quest}")
+    twin(was).as_deref() == Some(quest)
 }
 
 /// An id another end said, as a line says one that may be shaped as
-/// no hypha's: its first letters, cut and then escaped, since
+/// no hypha's: its first [`SHOWN`] letters, cut and then escaped, since
 /// another end makes such an id as long as it likes.
 pub(super) fn shown(id: &str) -> String {
-    todo!("{} letters of an id as a line says them", id.len())
+    let opens: String = id.chars().take(SHOWN).collect();
+    crate::declared::controls_escaped(&opens)
+}
+
+/// `done`, with nothing there to move or take away read as done: a
+/// move made before a stop is not made again.
+pub(super) fn unless_gone(done: io::Result<()>) -> io::Result<()> {
+    match done {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
