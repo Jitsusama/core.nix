@@ -1156,6 +1156,12 @@
     { "id": "agents:under-it:spent", "in": "agents:under-it", "name": "Spent Under It" },
     { "id": "agents:starts-in", "in": "agents", "name": "Starts In" },
     { "id": "agents:name", "in": "agents", "name": "Name" },
+    {
+      "id": "agents:called",
+      "in": "agents",
+      "name": "Called",
+      "said": { "shared": "another goes by it too" }
+    },
     { "id": "agents:shape", "in": "agents", "name": "Shape" },
     {
       "id": "agents:busiest",

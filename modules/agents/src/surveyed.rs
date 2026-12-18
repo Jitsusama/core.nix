@@ -164,8 +164,9 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     // What a spend-watch that has stopped left: no figure of it is one
     // of now, but the rent it held is rent unread, never no rent.
     let left = inputs.spend_watch.left().filter(|_| !inputs.sharing);
-    // Read when a page first asks, since most places ask of no landing.
-    let landings = || realm.inputs.landed().0;
+    // Read when a page first asks, since most places ask of no landing,
+    // and once for every page and drawer this realm makes.
+    let landings = || realm.landed();
     let carries: Vec<Value> = inputs
         .carries
         .records()

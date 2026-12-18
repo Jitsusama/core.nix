@@ -82,7 +82,27 @@ pub fn drawer(survey: &Survey, name: &str, realm: &str) -> Option<Value> {
     let made = place(survey, name)?;
     // Titled as its row is named; its whole name is the fact Name,
     // folded with what names it, as on its page.
-    Some(page::drawer(&key, page.said(), &eyebrow, &made))
+    let drawer = page::drawer(&key, page.said(), &eyebrow, &made);
+    Some(first(drawer, &survey.spoken.name(CALLED)))
+}
+
+/// The word for what a machine is called, where its page says it.
+const CALLED: &str = "agents:called";
+
+/// `drawer` with the fact `name` of what names its thing moved to the
+/// first of its facts. What a machine is called, where that isn't its
+/// title, is why the title is a name nobody reads: it is what he opened
+/// the drawer to learn, so it isn't folded away with the rest.
+fn first(mut drawer: Value, name: &str) -> Value {
+    let drawn = &mut drawer["drawer"];
+    let found = drawn["nerd"].as_array_mut().and_then(|folded| {
+        let at = folded.iter().position(|fact| fact["name"] == name)?;
+        Some(folded.remove(at))
+    });
+    if let (Some(fact), Some(facts)) = (found, drawn["facts"].as_array_mut()) {
+        facts.insert(0, fact);
+    }
+    drawer
 }
 
 /// The networks a machine's cells are in (`machine/<name>/networks`).
@@ -748,18 +768,25 @@ impl<'s, 'a> Page<'s, 'a> {
         here.then(|| row.acts(vec![page::step_to(COMPUTER)]))
     }
 
-    /// What names it: its name whole and its system.
+    /// What names it: its name whole, what it is called where another
+    /// goes by that too and so it is said whole, and its system.
     fn names(&self) -> Vec<Row> {
         let spoken = self.spoken;
         let text = |field: &str| self.machine[field].as_str().unwrap_or_default().to_owned();
         let name = figure(&self.place, "name", &spoken.name("agents:name"), self.name)
             .after_a_gap()
             .with("identifies", true);
+        let called = self.survey.shared(self.name).map(|called| {
+            let why = spoken.word("agents:called/shared");
+            Row::new(&self.place, "called", "figure", &spoken.name(CALLED))
+                .side(vec![said(called), said(&why)])
+                .acts(vec![json!({"key": "verb:copy", "copy": called})])
+        });
         let system = Spoken::dotted(&[text("os"), text("arch")]);
         let system_name = spoken.name("machines:system");
         let system =
             (!system.is_empty()).then(|| figure(&self.place, "system", &system_name, &system));
-        std::iter::once(name).chain(system).collect()
+        std::iter::once(name).chain(called).chain(system).collect()
     }
 
     /// Its acts as Machines has them: starting a session there and

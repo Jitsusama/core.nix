@@ -35,6 +35,15 @@ function machineSaid(row, machine) {
     return typeof called === "string" && called !== "" ? called : String(machine ?? "");
 }
 
+// What's said of a session elsewhere: `words`, the vocabulary's line, with its machine as
+// the daemon's `row` of the session says it is called (machineSaid) and `why`, each filled
+// as text, so a name's `$&` is only that.
+function elsewhereSaid(words, row, machine, why) {
+    return String(words ?? "")
+        .replace("{machine}", () => machineSaid(row, machine))
+        .replace("{why}", () => String(why ?? ""));
+}
+
 // The acts a running session offers, by their vocabulary's ids, in the
 // order every kind keeps (docs/design.md, the order of actions): what
 // leaves it as it is before what changes it, and what ends it last. Every

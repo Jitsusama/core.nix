@@ -1,32 +1,5 @@
 {
-  "categories": [
-    {
-      "commands": ["command:brightness", "command:desk", "command:volume"],
-      "glyph": "computer",
-      "holds": [
-        "waits",
-        "machine:cpu",
-        "machine:memory",
-        "heat",
-        "machine:disk",
-        "energy",
-        "session:awake",
-        "bluetooth",
-        "displays",
-        "sound",
-        "cameras",
-        "light",
-        "firmware",
-        "cells:here",
-        "machines",
-        "receptors"
-      ],
-      "id": "computer",
-      "name": "Machine",
-      "systemPart": "machine",
-      "term": "Machine"
-    }
-  ],
+  "categories": [{ "glyph": "computer", "id": "computer", "name": "Machine" }],
   "things": [
     {
       "ask": "which cell?",
@@ -1642,6 +1615,14 @@
       "said": {
         "silent": "count stopped coming",
         "stopped": "record stopped coming"
+      }
+    },
+    {
+      "id": "agents:called",
+      "in": "agents",
+      "name": "Called",
+      "said": {
+        "shared": "another goes by it too"
       }
     },
     {

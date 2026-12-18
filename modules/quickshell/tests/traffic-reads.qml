@@ -37,6 +37,8 @@ ShellRoot {
         property bool open: false
         property var held: []
         property var answer: ({ live: traffic })
+        // The launcher's sources, of which Traffic reads the doors alone.
+        property var sources: []
     }
 
     Launcher.Traffic {
@@ -274,6 +276,17 @@ ShellRoot {
     function loaded() {
         Expect.expect("a line resting is said as measured", lineNote() === "as measured",
             lineNote());
+        // Traffic in Network led nowhere: its answer ends with the door the launcher's
+        // doors make of its rows, and holds none in a launcher with no doors.
+        const last = () => traffic.answer("speed").rows.slice(-1)[0]?.key;
+        const bare = last();
+        shown.sources = [{ settings: { name: "code" } }, { settings: { name: "doors" },
+            withTrafficDoor: rows => rows.concat([{ key: "traffic:footprint" }]) }];
+        const led = last();
+        shown.sources = [];
+        Expect.expect("Traffic's answer ends with the door its launcher's doors make",
+            led === "traffic:footprint" && bare !== led && last() === bare,
+            `${bare}, then ${led}, then ${last()}`);
         const resting = lineRow().side;
         const was = said();
         counted({ lo: [1000, 2000], eth0: [9000000000, 9000000000] });

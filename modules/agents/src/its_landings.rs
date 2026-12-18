@@ -12,10 +12,13 @@
 //! A thing that landed nothing has no row under its Landed, which then
 //! steps nowhere: a door is offered only where it leads.
 
+use std::collections::HashSet;
+
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
 use crate::clock;
+use crate::delivered;
 use crate::page::{self, Row};
 use crate::ready;
 use crate::spoken::Spoken;
@@ -68,10 +71,11 @@ impl<'r> Its<'r> {
     /// `now_ms` is in.
     #[must_use]
     pub fn of_cells(records: &'r [Value], now_ms: i64, cells: &[&Cell]) -> Self {
-        let theirs = |by: &str| {
-            let mut cells = cells.iter();
-            cells.any(|cell| cell.address.eq_ignore_ascii_case(by))
-        };
+        // In capitals once, so each of Landed's thousands of records is
+        // looked up rather than held against every cell.
+        let cells = cells.iter().map(|cell| cell.address.to_ascii_uppercase());
+        let cells: HashSet<String> = cells.collect();
+        let theirs = |by: &str| cells.contains(by) || cells.contains(&by.to_ascii_uppercase());
         Self::of(records, &clock::date_of(now_ms), theirs)
     }
 
@@ -87,12 +91,6 @@ impl<'r> Its<'r> {
     pub fn today_said(&self, spoken: &Spoken) -> Option<String> {
         let count = spoken.whole(self.today);
         (self.today > 0).then(|| spoken.say("agents/todayCount", &[("count", &count)]))
-    }
-
-    /// Whether it landed nothing Landed lists.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.landings.is_empty()
     }
 
     /// Their rows in `place` under the row keyed `parent`: the newest
@@ -140,7 +138,10 @@ fn row(place: &str, parent: &str, landed: &Value) -> Option<Row> {
         .unwrap_or(key);
     let when = clock::ms_of(&landed["at"]).map(|at| time::at(at, Form::Came));
     let mut acts = vec![page::step_to(&ready::named(&[LANDING, key]))];
-    if let Some(url) = landed["url"].as_str().filter(|url| !url.is_empty()) {
+    if let Some(url) = landed["url"]
+        .as_str()
+        .filter(|url| delivered::is_a_page(url))
+    {
         acts.push(json!({"key": CHANGE, "open": url}));
     }
     let row = Row::new(place, &format!("landed:{key}"), KIND, name)

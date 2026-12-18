@@ -626,20 +626,19 @@ fn serve(args: Args) -> Result<(), Failure> {
     // each tells only what moved since either.
     let starts_told = Arc::new(starts_stopped::Told::new(to.clone()));
     // Who may hear a line, and what each machine is called for the
-    // answers that name one: an act steered here, and new work started.
+    // answer that names one in the shell's words: new work started.
     let (routes, called) = (Routes::default(), Held::default());
-    let landings = Landings::default();
-    let wants = Wants::default();
+    let (landings, wants) = (Landings::default(), Wants::default());
     // Kept beside what Joel has read, never rewritten, for the daily loop
     // that reads on from where it left off (80ECO2, 2026-11-11).
     let kept = args.landed.with_file_name(FEEDBACK);
-    let answers = called.answering(own(
+    let answers = own(
         to.clone(),
         args.node.clone(),
         routes.clone(),
         (landings.clone(), wants.clone()),
         kept,
-    ));
+    );
     let (shared, asks, pressed) = answered_by(answers, (&args.kept, args.node.as_deref()), &to);
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
@@ -684,6 +683,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     };
     follow_files(&paths, to.clone())?;
     let mut inputs = started(words, &paths, keeps);
+    inputs.named = called;
     // Told of no map, or of an empty one, it offers none to open.
     inputs.map = args.map.filter(|map| !map.is_empty());
     // Shared for reading, so a search is answered beside the loop as it
@@ -753,7 +753,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         // decides whom none reaches (tell.rs), so only a window's
         // record it moved has them held again.
         if floor.tier() != Tier::Light || windows {
-            inputs.routed((&routes, &called), &served);
+            inputs.routed(&routes, &served);
         }
         turns.lap(Part::Routes, Instant::now());
         turns.places(mycelium.serve(&shared, &inputs), Instant::now());

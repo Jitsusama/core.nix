@@ -448,7 +448,7 @@ function told(how, said) {
         return how.unanswered === true ? how.why : acted(how.why, said);
     }
     const words = how.held === "" ? said.unheld : said.started;
-    return String(words ?? "").replace("{machine}", Openings.machineSaid(how));
+    return String(words ?? "").replace("{machine}", () => Openings.machineSaid(how));
 }
 
 // Where how a start ended is said beyond its own row, which Joel may have

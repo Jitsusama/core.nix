@@ -268,8 +268,12 @@ the record.
   whole name: a short name is said only where it names one machine, so
   no two rows read alike. Each of those serves what it is called as its
   `keywords`, so the word they share still finds them both and their
-  cells. A machine called exactly its whole name has no second name
-  and serves none. A name of more than 64 characters, of more than one
+  cells, and its page says why it reads whole: a figure Called
+  (`row:machine/<name>:called`) after its Name, saying what it is
+  called and "another goes by it too", whose Return copies the called
+  name alone. Its drawer says that fact first, ahead of its parts and
+  not folded with what names it. A machine called exactly its whole
+  name has no second name and serves none. A name of more than 64 characters, of more than one
   line or of none, or holding a character that isn't drawn or a brace,
   is passed over. Where a list orders machines by name it orders them
   by the whole one. Two things say a whole name where a short one is
@@ -850,8 +854,8 @@ On a cell's page as the daemon makes it today:
   whole, where it says an amount. Landed holds the cell's own landings
   (A Thing's Landings, below). Delivered holds, after its own acts, one
   act for each change of the hypha that is live and has a page
-  (`verb:agents:landed:change`, named as its drawer names the change,
-  `open` its link), the newest first and twelve at the most: an act
+  (`verb:agents:landed:change`, its `side` what its drawer names the
+  change, `open` its link), the newest first and twelve at the most: an act
   opens and can't step, so a live change opens its page. Where the
   measure says nothing of the hypha there is none.
 - Talks With lists the live cells of the networks of shape `ties` that
@@ -1271,10 +1275,11 @@ row of kind `landing`, named as Landed names it and saying when it
 landed, the newest first, twelve at the most; past twelve a fold named
 "{n} More" steps to `landed`, whole. A landing's Return steps to its
 own row in Landed (`landing/<key>`), and where it has a change its
-second act opens it (`verb:agents:landed:change`). The shell holds a
-landing's record for today and for a day he has opened in Landed: a
-row of an older one stands without the step and still opens its
-change.
+second act opens it (`verb:agents:landed:change`), where its link is
+a secure address in one piece. The shell holds a landing's record
+while it landed within the last day, and those of the one day whose
+list in Landed he is in: a row of any other stands without the step
+and still opens its change.
 
 The page of the machine he is at ends its parts with Machine, named
 and marked as the launcher's own Machine place is (the vocabulary's
@@ -2415,15 +2420,20 @@ finds itself doing one of those asks for the row instead.
   holds no such thing the row stands without its step.
 - **A machine in a line the shell words.** Where the daemon hands the
   shell a machine's whole name to word a line from (a session's row,
-  `row:agents:<ADDRESS>`, for "lives on …"; the answer to a start,
-  `sprouted`, and the start kept of it, for "started on …"; the answer
-  to a steer, `steered`; Carry Home's ask, for what it says it sends)
-  it serves `called` beside it, what the machine's node calls it, only
-  where that is another name and names it alone (One Name for a
-  Machine). The shell says `called` where it is served and the whole
-  name otherwise, and what it sends, journals and matches by stays the
-  whole name. A machine made moments before a start may not be among
-  the names the daemon holds yet, and that start's line says it whole.
+  `row:agents:<ADDRESS>`, of a session elsewhere, for "lives on …";
+  the answer to a start, `sprouted`, and the start kept of it, for
+  "started on …"; Carry Home's ask, for what it says it sends and
+  where it says it went) it serves `called` beside it, what the
+  machine's node calls it, only where that is another name and names
+  it alone (One Name for a Machine). The word is the daemon's: a
+  `called` the node's own answer came with is not passed on. The shell
+  says `called` where it is served and the whole name otherwise, fills
+  it into its line as text, and what it sends, journals and matches by
+  stays the whole name. A start says the name as the daemon last heard
+  the machines called, so one on a machine the node hasn't yet listed
+  says it whole; and a start kept, or a cell left of one, goes on
+  saying the name it was given though the machine is called otherwise
+  since.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
   for a cell out of reach, Peek. The Void's Return opens the talk line.

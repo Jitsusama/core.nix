@@ -137,6 +137,22 @@ QtObject {
             sessions: [{ address: "P", held: "h-1", attach: [] }] } });
         Expect.same("and once carried, where it went is said, as the node names it",
             [home.until.done(), went.slice(1)], [true, [[["Harbour", "carried home to skiff"]]]]);
+        // The row said this machine by what its node calls it, so where it went is said
+        // by that too; a machine the ask didn't name is said as the node names it.
+        const farAsk = { ask: "carry", quest: ask.quest, to: "provider-k4t2-1700000001" };
+        const ended = machine => {
+            const shell = recording();
+            const told = [];
+            shell.says = tells => told.push(tells);
+            CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P",
+                ask: Object.assign({ address: "P", called: "gull" }, farAsk) }, words, shell);
+            shell.answer({ id: 3, carried: { step: "carried", state: "done", machine,
+                sessions: [] } });
+            return told.slice(1);
+        };
+        Expect.same("a carry home whose row said the short name says it once carried too",
+            [ended("provider-k4t2-1700000001"), ended("skiff")],
+            [[[["Harbour", "carried home to gull"]]], [[["Harbour", "carried home to skiff"]]]]);
         // Its row read as carrying until Agents next made its rows, up to
         // its fifteen minutes, though the node had said it was home.
         Expect.same("and its row is let go then, once it reads as done", letGo, [true]);
@@ -196,6 +212,9 @@ QtObject {
             ["QEST-20261115-HARBOR to gull",
                 { ask: "carry", quest: ask.quest, to: "provider-k4t2-1700000001" },
                 "QEST-20261115-HARBOR to provider-k4t2-1700000001"]);
+        Expect.same("and a name is filled as text, whatever a replacement would read in it",
+            CarryBack.sends(Object.assign({}, far, { called: "US$&$'" }), says),
+            "QEST-20261115-HARBOR to US$&$'");
 
         // Home is this machine as the node names it, and a row naming any
         // other sends nothing, whatever made the row.

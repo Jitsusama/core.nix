@@ -32,9 +32,10 @@
 // Each reads a place the agents daemon already serves, over a watch of its
 // own held only while its host shows: Machines while he's in Machine,
 // Networks with its fold of repositories at rest while he's in Code, and
-// Footprint while he's in Network. The
+// Footprint while he's in Network, all of it rather than its Traffic
+// alone, so the door stands there as he steps in to Traffic. The
 // daemon makes a place only while something watches it, so in a host
-// these three are made for the doors alone, as the realm moves, and each
+// these four are made for the doors alone, as the realm moves, and each
 // is a connection more to the daemon for the shell's life; a host draws
 // its own rows at once all the same, and a repository's door is made
 // again, and its host told, only as what it says changes. A repository's

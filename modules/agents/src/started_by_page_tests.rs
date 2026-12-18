@@ -80,6 +80,20 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_who_the_node_read_asking
          the word for him; a presence saying person names nobody; and the node's reading, \
          of him or of a cell, is what is said"
     );
+    // Whether the row is a door: of a cell, with a step to its page.
+    let door = |address: &str| {
+        let page = contract::made_of(&inputs, &format!("cell/{address}"), &[]);
+        let row = &page[&format!("row:cell/{address}:started-by")]["row"];
+        let steps = row["acts"].as_array().expect("its acts").iter();
+        let steps = steps.filter(|act| act["step"] == "rows").count();
+        (row.get("thing").cloned(), steps)
+    };
+    assert_eq!(
+        (door("VOID01"), door("DORY01"), door("LAMP02")),
+        ((Some(json!("cell:REEF02")), 1), (None, 0), (None, 0)),
+        "only a starter a cell goes by now is a door to its page: an address none goes \
+         by stays a figure of no thing"
+    );
 }
 
 /// The addresses of those `page`, of the cell at `address`, lists as

@@ -1069,9 +1069,8 @@ Provider {
     // (SessionRow.machineSaid), as that row's own note says it.
     function elsewhere(key, session, why) {
         const row = rowsKind?.held?.[`row:agents:${session.address}`]?.row;
-        return String((Words.of("agents:machine").said ?? {})[key] ?? "")
-            .replace("{machine}", SessionRow.machineSaid(row, session.machine))
-            .replace("{why}", why ?? "");
+        return SessionRow.elsewhereSaid((Words.of("agents:machine").said ?? {})[key], row,
+            session.machine, why);
     }
 
     // Says why a Go To, a reopen or a start Joel pressed opened nothing, by
@@ -4016,9 +4015,7 @@ Provider {
     function landingRecord(key) {
         void landedMoves;
         void landedDayMoves;
-        const own = (rowsKind?.held ?? {})[`landed:agents:${key}`];
-        return own ?? Object.values(landedDayKind?.held ?? {})
-            .find(one => one?.kind === "landed" && one.landed?.key === key) ?? null;
+        return Landed.recordOf(key, rowsKind?.held ?? {}, landedDayKind?.held ?? {});
     }
     // A landing's own row by its key, as Landed or its day lists it and kept
     // as that list keeps it, so a page's row of it holds the very acts; null
@@ -4027,9 +4024,8 @@ Provider {
         const record = landingRecord(key);
         if (!record?.landed)
             return null;
-        const own = String(record.key).startsWith("landed:agents:");
         return landedKept(String(Calendars.today ?? ""),
-            own ? landedKeeping : landedDayKeeping)(record.landed);
+            Landed.ofOwnPlace(record) ? landedKeeping : landedDayKeeping)(record.landed);
     }
     // The landings listed where Joel is: the day he's in, else the newest.
     readonly property var landingsNear: landedDayIn === "" ? landings : landingsOn(landedDayIn)

@@ -125,6 +125,13 @@ fn the_three_figures_of_a_day_are_said_as_the_watch_serves_them() {
         "a day that says it spent under a cent and started no run says none of each, \
          its runs still saying what none leaves out"
     );
+    let runs = &three(&none, "LAMP01")[1];
+    let steps = runs["acts"].as_array().expect("its acts").iter();
+    assert_eq!(
+        steps.filter(|act| act["step"] == "rows").count(),
+        0,
+        "runs that say none lead to no run: the row stays a figure"
+    );
     let mut shared = near(day());
     shared.sharing = true;
     assert_eq!(

@@ -1851,8 +1851,11 @@ works the same way everywhere.
   typing it still finds the machine and the cells on it. Two machines
   called alike each go by their whole name, since two rows that read
   the same are one row he can't tell apart, and the word they share
-  still finds them both. A machine the node lists no more is said as
-  it was named: what it was called went with it.
+  still finds them both. Each one's page and drawer then say what it
+  is called and that another goes by it too, the drawer first of all,
+  so a whole name where he knows a short one never reads as a fault.
+  A machine the node lists no more is said as it was named: what it
+  was called went with it.
 - **A cell's row says what is wrong first.** One past 80% of its context
   says how full first ("84% full · moving · $4.20"), its mark in the
   warning's hue, the

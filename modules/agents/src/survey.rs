@@ -194,6 +194,13 @@ impl<'a> Survey<'a> {
         self.names().found_by(name)
     }
 
+    /// What the machine going by `name` is called where it is said
+    /// whole since another goes by that name too.
+    #[must_use]
+    pub fn shared(&self, name: &str) -> Option<&str> {
+        self.names().shared(name)
+    }
+
     fn names(&self) -> &Called {
         self.called.get_or_init(|| Called::among(&self.machines))
     }

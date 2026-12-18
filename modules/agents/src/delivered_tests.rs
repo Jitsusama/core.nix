@@ -83,9 +83,9 @@ fn a_quest_read_whole_says_what_is_live_what_is_merged_and_what_is_open() {
             &json!([
                 {"key": "verb:copy", "copy": "2 live \u{b7} 1 merged, not live \u{b7} 1 open"},
                 {"key": "verb:details", "step": "drawer"},
-                {"key": "verb:agents:landed:change", "name": "reef#41 \u{b7} Chart the Channel",
+                {"key": "verb:agents:landed:change", "side": "reef#41 \u{b7} Chart the Channel",
                     "open": "https://example.test/reef#41"},
-                {"key": "verb:agents:landed:change", "name": "reef#38",
+                {"key": "verb:agents:landed:change", "side": "reef#38",
                     "open": "https://example.test/reef#38"},
             ]),
         ),
@@ -181,7 +181,7 @@ fn none_live_is_said_only_of_a_quest_read_whole_and_one_short_says_a_floor() {
         (
             &json!([
                 {"key": "verb:details", "step": "drawer"},
-                {"key": "verb:agents:landed:change", "name": "reef#41",
+                {"key": "verb:agents:landed:change", "side": "reef#41",
                     "open": "https://example.test/reef#41"},
             ]),
             vec![
@@ -214,7 +214,8 @@ fn only_a_live_change_with_a_page_is_an_act_and_a_quest_with_none_has_no_door() 
         let opens = acts.filter(|act| act["key"] == "verb:agents:landed:change");
         let text = |act: &Value, field: &str| act[field].as_str().unwrap_or("").to_owned();
         opens
-            .map(|act| (text(act, "name"), text(act, "open")))
+            .inspect(|act| assert_eq!(act.get("name"), None, "an act's name is its verb"))
+            .map(|act| (text(act, "side"), text(act, "open")))
             .collect()
     };
     let mut unpaged = change("reef#39", 4, None);

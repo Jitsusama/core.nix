@@ -725,6 +725,7 @@ fn what_a_cells_page_names_leads_to_its_own_place_and_none_leads_nowhere() {
         (None, None),
         "one Joel started, and one whose start isn't read, name no cell to lead to"
     );
+
     assert_eq!(
         (leads("TIDE01", "spend:runs"), leads("REEF02", "spend:runs")),
         (to("runs"), None),

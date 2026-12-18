@@ -217,6 +217,10 @@ pub struct Inputs {
     /// The node's machines and what the agents hold of this one, which
     /// only the mycelium's places read.
     pub measured: crate::measured::Measured,
+    /// What each machine is called, for an answer made off the loop
+    /// (called.rs's `Held`): held anew as a telling of the machines
+    /// moves a name (sources.rs), and at no other time.
+    pub named: called::Held,
     /// The to-do daemon's `to-do` records.
     pub to_dos: Held,
     /// The windows daemon's `window` records.
@@ -1269,18 +1273,16 @@ impl Inputs {
         }
     }
 
-    /// Has what answers off the loop read held as it is now: by
-    /// `routes` who may hear a line (tell.rs), from the sessions, the
-    /// node's quests and the agent-window records `served`, and by
-    /// `called` what each machine is called (called.rs). No window's
-    /// record is among Landed's, so those aren't read.
-    pub fn routed(&self, (routes, called): (&crate::tell::Routes, &called::Held), served: &Served) {
+    /// Has `routes` hold who may hear a line now (tell.rs): the
+    /// sessions, the node's quests and the agent-window records
+    /// `served`. No window's record is among Landed's, so those
+    /// aren't read.
+    pub fn routed(&self, routes: &crate::tell::Routes, served: &Served) {
         routes.hold(
             self.sessions.records().map(|(_, one)| Session(one)),
             self.quests.records().map(|(_, one)| one),
             served.but_landed(),
         );
-        called.hold(self.called());
     }
 
     /// The rows and the records every making makes (served.rs's

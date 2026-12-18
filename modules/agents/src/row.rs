@@ -476,7 +476,9 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let stands = session.stands(known.joel_can, known.jobs);
     let (asked, note) = asked_and_noted(session, asks, &title, words);
     let noted = noted(session, &note, asks, (words, known.called));
-    let called = Some((known.called)(session.machine()));
+    // Only a session elsewhere has a line of the shell's name its
+    // machine, so one here reads what no machine is called.
+    let called = (!session.here()).then(|| (known.called)(session.machine()));
     let called = called.filter(|called| called != session.machine());
     let orchestrator = session.under();
     let under = if orchestrator.is_empty() || orchestrator == address {

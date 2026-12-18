@@ -438,11 +438,11 @@ pub fn sprouts_for_the_shell(
             }
             let answer = sprout::answer(said, asker::surface(asker, stream), node.as_deref());
             // What is kept says the machine as the answer does.
-            let answer = called.onto(answer);
-            if let Some(token) = &token {
-                let _ = keep(&|kept: &mut Starts| kept.ended(token, &answer));
-            }
-            Some(answer)
+            Some(called.started(answer, |answer| {
+                if let Some(token) = &token {
+                    let _ = keep(&|kept: &mut Starts| kept.ended(token, answer));
+                }
+            }))
         }),
     );
     shared.slow(&SLOW);

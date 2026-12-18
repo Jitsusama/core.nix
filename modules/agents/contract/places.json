@@ -4186,13 +4186,13 @@
         },
         {
           "key": "verb:agents:landed:change",
-          "name": "reef#41 · Chart the North Channel",
-          "open": "https://example.test/reef/pull/41"
+          "open": "https://example.test/reef/pull/41",
+          "side": "reef#41 · Chart the North Channel"
         },
         {
           "key": "verb:agents:landed:change",
-          "name": "reef#38",
-          "open": "https://example.test/reef/pull/38"
+          "open": "https://example.test/reef/pull/38",
+          "side": "reef#38"
         }
       ],
       "depth": 1,

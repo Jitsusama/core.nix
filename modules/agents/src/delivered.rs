@@ -358,15 +358,22 @@ fn opening(spoken: &Spoken, row: &Value) -> Vec<Value> {
     let mut live: Vec<&Value> = changes(row, "live").iter().collect();
     live.sort_by_key(|change| std::cmp::Reverse(change["at"].as_i64().unwrap_or(0)));
     let paged = live.into_iter().filter_map(|change| {
-        let page = change["url"].as_str()?;
-        let secure = page.starts_with("https://") && page.len() <= LINK;
-        let whole = !page
-            .chars()
-            .any(|letter| letter.is_control() || letter.is_whitespace());
-        (secure && whole)
-            .then(|| json!({"key": CHANGE, "name": named(spoken, change), "open": page}))
+        let page = change["url"].as_str().filter(|page| is_a_page(page))?;
+        // Which change it opens is said at its side: an act's name is
+        // also the verb the foot says, which stays the vocabulary's.
+        Some(json!({"key": CHANGE, "side": named(spoken, change), "open": page}))
     });
     paged.take(NAMED).collect()
+}
+
+/// Whether `link` is a page an act may open: a secure address in one
+/// piece, of `LINK` letters at the most. Whoever wrote it, a session
+/// or the measure, wrote it elsewhere.
+pub(crate) fn is_a_page(link: &str) -> bool {
+    let whole = !link
+        .chars()
+        .any(|letter| letter.is_control() || letter.is_whitespace());
+    link.starts_with("https://") && link.len() <= LINK && whole
 }
 
 /// `row` saying the counts of `side`, the first kept longest, with all

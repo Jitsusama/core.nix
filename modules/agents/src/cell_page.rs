@@ -1191,7 +1191,7 @@ impl<'a> Page<'_, 'a> {
     /// to Landed.
     fn landed(&self) -> Vec<Value> {
         let words = self.words();
-        let (records, _) = self.realm.inputs.landed();
+        let records = self.realm.landed();
         let today = clock::date_of(self.realm.now_ms);
         let address = self.session().address();
         let its = Its::of(&records, &today, |by| by == address);
