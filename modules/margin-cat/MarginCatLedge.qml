@@ -367,20 +367,24 @@ Item {
     // drawn at her place for as long as she's borne (Grounds.borne), on
     // her window's tile from then; what the puppy was about plays on,
     // and nothing is settled until her ride is done. Whether it is so:
-    // the turn she's set down the row is set down with her, and settles.
-    function rides(): bool {
+    // set down, the row is set down with her, to the pixel, and for good
+    // only as the ledge `settles`, since her screen's word changes more
+    // than once in the turn she is (a real niri, 2026-12-18: borne no
+    // longer a word before her last place, the row was left nine tenths
+    // of a pixel short, taken for one not at her seat and packed).
+    function rides(settles: bool): bool {
         const hers = up && lies !== null && tailed === "" && fall === null
             && (perch === null || Grounds.afoot(stands));
         const to = Grounds.borne(doing, hers, bore);
-        bore = to !== null && doing.borne === true;
+        bore = to !== null && (doing.borne === true || !settles);
         if (to === null)
             return false;
-        if (Math.abs(to.x - drawnAt.x) >= 0.5)
+        if (to.x !== drawnAt.x)
             bears(to.x - drawnAt.x);
-        if (Math.abs(to.y - drawnAt.y) >= 0.5)
+        if (to.y !== drawnAt.y)
             drawnAt = { x: drawnAt.x, y: to.y };
         [laidAt, drawnOn, perch] = [laidAt && drawnAt, column, null];
-        return bore;
+        return doing.borne === true;
     }
 
     // Her seat to be where the puppy can run after her to it in sight,
@@ -487,7 +491,7 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        if (rode.on || (!read && rides()))
+        if (rode.on || (!read && rides(true)))
             return;
         const [hid, now] = [unseen(false), Grounds.arrives(Grounds.leaves(
             Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt),
@@ -790,7 +794,7 @@ Item {
     // Borne with her it goes in this very turn, never a frame behind.
     onDoingChanged: {
         slides();
-        if (rode.on || !rides())
+        if (rode.on || !rides(false))
             later();
     }
     onLiesChanged: later()
