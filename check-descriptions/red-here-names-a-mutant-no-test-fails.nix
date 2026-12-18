@@ -8,5 +8,8 @@
   an unknown commit or one holding HEAD, a results folder inside the checkout and a crate that
   isn't one or lies outside it, says a crate whose tests fail judged nothing, one with no mutant
   so though old lists are kept, and one whose mutant timed out by exiting 3, stops before the next
-  crate, keeping its results, when a crate's tests change a file, and passes a change with no Rust
+  crate, keeping its results, when a crate's tests change a file, and passes a change with no Rust;
+  it makes in its clone alone each file the commit's list names that no commit holds, asking nix
+  there, so a crate whose tests read one is judged, ends before any crate where nix can't make
+  one, and gives the tests a short temporary folder of its own, gone after, so a socket binds
 ''
