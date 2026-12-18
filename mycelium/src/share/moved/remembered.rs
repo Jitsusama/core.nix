@@ -23,6 +23,19 @@
 //! holds them nothing is remembered, and what was is forgotten as
 //! it lets them go ([`writing`]), or as a look that writes marks
 //! holding nothing says it did ([`wrote`]).
+//!
+//! A look asks for each hypha's ledger too, and each ask went to
+//! the disk for the stamps of its whole, of its lines and of the
+//! node's journal, to find that the copy this process keeps as
+//! read still stood: a third of what a whole look asked of the disk
+//! once the marks were remembered. So which hyphae's ledgers the
+//! disk was found to hold as this process keeps them is remembered
+//! here, and forgotten by hypha as the table hears a ledger's file
+//! or a line of the journal move. No ledger is kept here: what this
+//! process keeps as read answers, which each keep of its own writes
+//! at once. The disk is asked of a ledger holding no memory
+//! ([`recalled_apart`]), since a whole may take long to read and
+//! links that ask beside don't wait for it.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -146,6 +159,11 @@ pub(in crate::share) struct Marks {
     begun: HashSet<PathBuf>,
     /// Whether a person's stop of each hypha asked of is marked.
     stopped: HashMap<String, bool>,
+    /// The hyphae whose ledger the disk was found to hold as this
+    /// process keeps it as read, one that isn't there among them.
+    ledgers: HashSet<String>,
+    /// How many times all that was remembered was forgotten.
+    forgotten: u64,
 }
 
 impl Marks {
@@ -158,11 +176,11 @@ impl Marks {
         let written = table.writes.written.load(Ordering::SeqCst);
         let heard = table.heard_since(self.at).filter(|_| !writing);
         let Some((moved, at)) = heard else {
-            *self = Self::as_of(table.count(), written);
+            self.forget(table.count(), written);
             return false;
         };
         if written != self.written {
-            *self = Self::as_of(at, written);
+            self.forget(at, written);
         }
         for what in moved {
             match what {
@@ -175,22 +193,24 @@ impl Marks {
                 }
                 What::Ledger(hypha) => {
                     self.stopped.remove(&hypha);
+                    self.ledgers.remove(&hypha);
                 }
-                What::Anything => *self = Self::as_of(at, written),
+                What::Anything => self.forget(at, written),
             }
         }
         self.at = at;
         true
     }
 
-    /// Nothing remembered, as of the table's count `at` and of
-    /// `written` in this process having let the gifts go.
-    fn as_of(at: u64, written: u64) -> Self {
-        Self {
+    /// Forgets all that is remembered, as of the table's count `at`
+    /// and of `written` in this process having let the gifts go.
+    fn forget(&mut self, at: u64, written: u64) {
+        *self = Self {
             at,
             written,
+            forgotten: self.forgotten + 1,
             ..Self::default()
-        }
+        };
     }
 
     /// The names in `machine`'s folder of gifts, where remembered.
@@ -261,6 +281,18 @@ impl Marks {
         self.stopped.insert(hypha.to_owned(), marked);
     }
 
+    /// Whether the disk was found to hold `hypha`'s ledger as this
+    /// process keeps it as read, and nothing of it moved since.
+    pub(in crate::share) fn ledger_stands(&self, hypha: &str) -> Option<()> {
+        self.ledgers.contains(hypha).then_some(())
+    }
+
+    /// Remembers that the disk holds `hypha`'s ledger as this
+    /// process keeps it as read.
+    pub(in crate::share) fn keep_ledger(&mut self, hypha: &str) {
+        self.ledgers.insert(hypha.to_owned());
+    }
+
     /// What is remembered of `machine`'s gifts, to add to.
     fn of(&mut self, machine: &str) -> &mut Given {
         self.given.entry(machine.to_owned()).or_default()
@@ -295,4 +327,74 @@ pub(in crate::share) fn recalled<T: Clone>(
     let found = read()?;
     keep(&mut marks, found.clone());
     Some(found)
+}
+
+/// What a look on this thread is answered from memory of the state
+/// `state`, or how it is to ask the disk.
+pub(in crate::share) enum Recalled<T> {
+    /// What was found remembered.
+    Kept(T),
+    /// Nothing was: the disk is asked, and what it answers may be
+    /// remembered ([`Asking::keep`]).
+    Asked(Asking),
+    /// Nothing may be answered from memory nor remembered: the disk
+    /// is asked as it always was.
+    Disk,
+}
+
+/// An ask of the disk that a look makes holding no memory, for what
+/// may take long to read: where its table's memory stood as the ask
+/// began.
+pub(in crate::share) struct Asking {
+    /// The table of the look that asks.
+    table: Arc<Moved>,
+    /// Where the table stood as its memory was last held against it.
+    at: u64,
+    /// How many times all it remembered was forgotten by then.
+    forgotten: u64,
+}
+
+/// What a look on this thread is answered of the state `state` as
+/// [`recalled`] answers it, but with the disk asked by its caller
+/// once the memory is let go: what `kept` finds remembered, else
+/// the ask to keep the disk's answer by, and where nothing may be
+/// answered from memory, that the disk is asked as it always was.
+pub(in crate::share) fn recalled_apart<T>(
+    state: &Path,
+    kept: impl FnOnce(&Marks) -> Option<T>,
+) -> Recalled<T> {
+    let table = TABLE.with_borrow(Clone::clone);
+    let Some(table) = table.filter(|table| table.told.state[0] == state) else {
+        return Recalled::Disk;
+    };
+    let mut marks = table.marks.lock().unwrap_or_else(PoisonError::into_inner);
+    if !marks.stands(&table) {
+        return Recalled::Disk;
+    }
+    if let Some(found) = kept(&marks) {
+        return Recalled::Kept(found);
+    }
+    let (at, forgotten) = (marks.at, marks.forgotten);
+    drop(marks);
+    Recalled::Asked(Asking {
+        table,
+        at,
+        forgotten,
+    })
+}
+
+impl Asking {
+    /// Has `keep` remember what the disk answered this ask, unless
+    /// the memory was told of something that moved, or forgot all
+    /// it held, since the ask began: what moved may be what was
+    /// asked of, read before it moved. What the table hears from
+    /// the ask's beginning on and has yet to tell the memory
+    /// forgets it at the next ask.
+    pub(in crate::share) fn keep(self, keep: impl FnOnce(&mut Marks)) {
+        let marks = self.table.marks.lock();
+        let mut marks = marks.unwrap_or_else(PoisonError::into_inner);
+        if (marks.at, marks.forgotten) == (self.at, self.forgotten) {
+            keep(&mut marks);
+        }
+    }
 }
