@@ -107,5 +107,31 @@ function run(failures) {
         machine(`an ask's keys at rest in ${room}`, Standing.keysFitted(asks, keysWide, room,
             Standing.restYielding("in", owned, "commands")).map(key => key[0]).join(" "), kept);
     }
+    // On an entry of For You the three keys that say what becomes of it
+    // outlast every other: Return with its verb and what comes of it, then
+    // dd, then ss, then Space ?, and Tab in, yy, the colon and - up give
+    // way before any of them (O3RDTN's ruling of 2026-12-18: a thing is
+    // read only by a key whose foot said it would be).
+    const entry = { up: "up", keys: "keys" };
+    machine("on an entry - up and Space ? give way before the save and the d that lasts",
+        Standing.restYielding("in", owned, "commands", entry),
+        ["in", ["yy", "copy"], "commands", "up", "keys", saving, lasting]);
+    const looks = [["\u21b5", "open, seen"], ["Tab", "in"], ["-", "up"],
+        Standing.endingKey("dd", "clear", { lasts: true }), saving, ["yy", "copy"],
+        [":", "commands"], ["Space ?", "keys"]];
+    for (const [room, kept] of [
+        [81, "\u21b5 Tab - dd ss yy : Space ?"],
+        [73, "\u21b5 - dd ss yy : Space ?"],
+        [64, "\u21b5 - dd ss : Space ?"],
+        [52, "\u21b5 - dd ss Space ?"],
+        [46, "\u21b5 dd ss Space ?"],
+        [32, "\u21b5 dd ss"],
+        [22, "\u21b5 dd"],
+        [10, "\u21b5 dd"]
+    ]) {
+        machine(`an entry's keys at rest in ${room}`, Standing.keysFitted(looks, keysWide, room,
+            Standing.restYielding("in", looks.slice(3, 6), "commands", entry))
+            .map(key => key[0]).join(" "), kept);
+    }
     return asked;
 }
