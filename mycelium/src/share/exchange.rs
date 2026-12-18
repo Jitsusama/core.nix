@@ -52,6 +52,7 @@ mod asked_given;
 mod begun_listed;
 mod beside_marks;
 mod beside_record;
+mod bound_ahead;
 pub mod carried_beside;
 mod carry_named;
 mod emptied;
@@ -9567,13 +9568,8 @@ impl Exchange {
     /// what this end says back before any of it leaves
     /// ([`Self::outbound`]), for a look that says it with the rest.
     fn heard(&mut self, say: Say) -> io::Result<Vec<Say>> {
-        let say = if self.sibling() {
-            match self.heard_of_sibling(say) {
-                Some(say) => say,
-                None => return Ok(Vec::new()),
-            }
-        } else {
-            say
+        let Some(say) = self.heard_beside(say) else {
+            return Ok(Vec::new());
         };
         let first = self.first_answer(&say);
         let mut says = self.answer(say)?;
@@ -9591,11 +9587,7 @@ impl Exchange {
     /// this once, as it leaves.
     fn outbound(&mut self, says: Vec<Say>) -> Vec<Say> {
         let says = self.over_theirs(says);
-        let says = if self.sibling() {
-            self.said_to_sibling(says)
-        } else {
-            says
-        };
+        let says = self.said_beside(says);
         for say in &says {
             if let Say::Want { quest, file, .. } = say {
                 self.leaves((quest.clone(), file.clone()));
@@ -15278,6 +15270,7 @@ mod tests {
 
     mod above_named;
     mod beside_record;
+    mod bound_ahead;
     mod emptied_then_written;
     mod ended_carried;
     mod ended_given;
