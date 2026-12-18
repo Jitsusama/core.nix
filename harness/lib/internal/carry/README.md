@@ -24,7 +24,8 @@ how a carry that went says what it left,
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
 `trees-packed.ts` for a leaving carry's trees packed several at a
-time where each is a repository of its own,
+time in a room's shared trees, and held back together once one of a
+hypha's own is refused,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays,
 `log-rolled.ts` for a session's log staged rolled, down to what the

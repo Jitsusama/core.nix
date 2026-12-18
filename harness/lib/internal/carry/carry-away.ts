@@ -556,8 +556,8 @@ export async function carryQuestTrees(
  * the snapshots the work tool pinned, stays here where its checkout is
  * gone ({@link carryTreeAway}). Each tree `start` names at a place of
  * its own is staged under that place's name, as its done file names
- * it, and goes alone; those in `room`'s shared trees go several at a
- * time (trees-packed.ts).
+ * it. Those in `room`'s shared trees go several at a time
+ * (trees-packed.ts).
  */
 async function stageTrees(
 	exec: Exec,
@@ -596,17 +596,14 @@ async function stageTrees(
 				largest,
 			),
 		);
-	const alone = (path: string) => startAt(path, start) !== undefined;
-	return packedInOrder(
+	const trees = await packedInOrder(
 		paths,
-		(path) => !alone(path) && packsTogether(path, room),
+		(path) => packsTogether(path, room),
 		pack,
-		(one) => {
-			if (one.kind !== "refused") return true;
-			watch.fail("tree");
-			return !untilRefused;
-		},
+		(one) => untilRefused && one.kind === "refused",
 	);
+	if (trees.some((one) => one.kind === "refused")) watch.fail("tree");
+	return trees;
 }
 
 /**

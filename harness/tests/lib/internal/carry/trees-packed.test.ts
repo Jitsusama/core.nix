@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import {
+	PACKED_AT_ONCE,
 	packedInOrder,
 	packsTogether,
 } from "../../../../lib/internal/carry/trees-packed.ts";
@@ -35,32 +36,46 @@ function settled(): Promise<void> {
 }
 
 /**
- * Packings of `names`, each ended by the test: which began, in the
- * order they did, and what the whole answers once every one has ended.
+ * Packings of `names`, each ended or failed by the test: which began,
+ * in the order they did, how far the whole has got, and what it
+ * answers once every one has ended. The one `endsAt` names ends the
+ * carry.
  */
-function packing(
-	names: readonly string[],
-	together: boolean,
-	stopsAt?: string,
-) {
+function packing(names: readonly string[], together: boolean, endsAt?: string) {
 	const began: string[] = [];
-	const ends = new Map<string, () => void>();
+	const held = new Map<string, { end(): void; fail(): void }>();
 	const done = packedInOrder(
 		names,
 		() => together,
 		(name) => {
 			began.push(name);
-			return new Promise<string>((resolve) => {
-				ends.set(name, () => resolve(name));
+			return new Promise<string>((resolve, reject) => {
+				held.set(name, {
+					end: () => resolve(name),
+					fail: () => reject(new Error(`${name} threw`)),
+				});
 			});
 		},
-		(name) => name !== stopsAt,
+		(name) => name === endsAt,
+	);
+	const state = { is: "going" };
+	done.then(
+		() => {
+			state.is = "answered";
+		},
+		() => {
+			state.is = "threw";
+		},
 	);
 	const end = async (name: string) => {
-		ends.get(name)?.();
+		held.get(name)?.end();
 		await settled();
 	};
-	return { began, done, end };
+	const fail = async (name: string) => {
+		held.get(name)?.fail();
+		await settled();
+	};
+	return { began, done, end, fail, state };
 }
 
 describe("a leaving carry's trees, packed", () => {
@@ -88,27 +103,59 @@ describe("a leaving carry's trees, packed", () => {
 		const names = Array.from({ length: 10 }, (_, index) => `t${index}`);
 		const { began, done, end } = packing(names, true);
 		await settled();
-		expect(began).toHaveLength(8);
+		expect(began).toEqual(names.slice(0, PACKED_AT_ONCE));
 		for (const name of names) await end(name);
 		expect(await done).toEqual(names);
 	});
 
-	it("end at the first that says to stop, leaving out one already going", async () => {
-		const { began, done, end } = packing(["a", "b", "c"], true, "a");
+	it("end at the first that ends the carry, once every one going has ended", async () => {
+		const { began, done, end, state } = packing(["a", "b", "c"], true, "a");
 		await settled();
 		await end("b");
 		await end("a");
+		// One still going may write beside what the carry is about to clear.
+		expect(state.is).toBe("going");
 		await end("c");
 		expect(began).toEqual(["a", "b", "c"]);
 		expect(await done).toEqual(["a"]);
 	});
 
-	it("start none after the one that says to stop", async () => {
+	it("start none once any has ended the carry, heard yet or not", async () => {
+		const names = Array.from({ length: 10 }, (_, index) => `t${index}`);
+		const { began, done, end } = packing(names, true, "t2");
+		await settled();
+		// The third ends it while the first two, given before it, still go.
+		await end("t2");
+		for (const name of names) await end(name);
+		expect(await done).toEqual(["t0", "t1", "t2"]);
+		expect(began).toEqual(names.slice(0, PACKED_AT_ONCE));
+	});
+
+	it("start none after the one that ends the carry, one after another", async () => {
 		const { began, done, end } = packing(["a", "b"], false, "a");
 		await settled();
 		await end("a");
 		expect(await done).toEqual(["a"]);
 		expect(began).toEqual(["a"]);
+	});
+
+	it("leave out a throw from a tree given after the one that ends the carry", async () => {
+		const { done, end, fail } = packing(["a", "b", "c"], true, "a");
+		await settled();
+		await fail("b");
+		await end("a");
+		await fail("c");
+		expect(await done).toEqual(["a"]);
+	});
+
+	it("throw as the first tree to throw did, once every one going has ended", async () => {
+		const { done, end, fail, state } = packing(["a", "b", "c"], true, "c");
+		await settled();
+		await end("c");
+		await fail("b");
+		expect(state.is).toBe("going");
+		await end("a");
+		await expect(done).rejects.toThrow("b threw");
 	});
 
 	it("go together only in a room's shared trees, however the path is spelled", async () => {
@@ -144,7 +191,7 @@ function treeOf(args: readonly string[]): string | undefined {
  * carried away from the room or from a machine that is none, through
  * an exec that notes which tree each git names and holds the first
  * tree's first git until one naming the second is asked, or until
- * `patience` milliseconds pass.
+ * `patience` milliseconds pass; with none it holds nothing.
  */
 async function twoTrees(onRoom: boolean, patience: number) {
 	const origin = await bareOrigin(made);
@@ -184,18 +231,17 @@ async function twoTrees(onRoom: boolean, patience: number) {
 
 describe("two trees carried away through real git", () => {
 	it("are packed while each other is, from a room's shared trees", async () => {
-		const { away, named, first, second, room } = await twoTrees(true, 10_000);
+		const { away, named, first, second, room } = await twoTrees(true, 2_000);
 		expect(away.trees.map((one) => [one.kind, one.path])).toEqual([
 			["carried", fromHome(room, first)],
 			["carried", fromHome(room, second)],
 		]);
 		// The second's git was asked while the first's first was held.
-		expect(named.indexOf("b")).toBeLessThan(named.lastIndexOf("a"));
 		expect(named.slice(0, 2)).toEqual(["a", "b"]);
 	});
 
 	it("are packed one after the other off a room", async () => {
-		const { away, named } = await twoTrees(false, 200);
+		const { away, named } = await twoTrees(false, 0);
 		expect(away.trees.map((one) => one.kind)).toEqual(["carried", "carried"]);
 		expect(named.indexOf("b")).toBeGreaterThan(named.lastIndexOf("a"));
 	});

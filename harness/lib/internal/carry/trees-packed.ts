@@ -1,5 +1,6 @@
 /**
  * A leaving carry's trees packed several at a time where they may be,
+ * and how a hypha's own carry answers for them once one is refused,
  * apart from the leaving that packs each (carry-away.ts) so that file
  * stays one a reader holds whole.
  *
@@ -16,14 +17,26 @@ import { within } from "../sandbox/tree-git.ts";
 import type { TreeCarried } from "./carry-away.ts";
 import type { RoomTrees } from "./room-git.ts";
 import { severalAtOnce } from "./several-at-once.ts";
-import { TREES_AT_ONCE } from "./tree-turns.ts";
+
+/**
+ * How many of a carry's trees are packed together: as many as an
+ * arrival makes together (tree-turns.ts). Twelve trees whose index is
+ * whole took 164 seconds one at a time, 46 four at a time and 33 eight
+ * at a time, on a room of 48 cores. Its cost: each packing holds a
+ * copy of its tree's index in the temporary folder for the seconds it
+ * takes the tree's changes, 660 MB where that index is whole, so eight
+ * hold 5.4 GB of it at once where one at a time held 0.7.
+ */
+export const PACKED_AT_ONCE = 8;
 
 /**
  * Whether the tree at `path` is packed while others are: only one
- * lying in the shared trees of `room`, where each tree is a
- * repository of its own, so packing it reads no checkout another tree
- * of the carry shares. Off a room each goes alone, as it always did:
- * a person's machine is not given eight gits at once for a carry.
+ * lying in the shared trees of `room`, judged by where it lies and
+ * nothing else. Packing a tree only reads its repository, and writes
+ * its files under the tree's own name, so two that shared a repository
+ * would still pack together unharmed. Off a room each goes alone, as
+ * it always did: a person's machine is not given several gits at once
+ * for a carry.
  */
 export function packsTogether(
 	path: string,
@@ -56,29 +69,45 @@ export function heldBackWith(
 
 /**
  * What `pack` answers for each of `paths`, in the order given, those
- * `together` names packed at most {@link TREES_AT_ONCE} at a time.
- * Each answer is handed to `goesOn` in that order, and the first it
- * says no to is the last answered: no tree is started after that, and
- * what one already going answers is left out, as if it never began.
+ * `together` names packed at most {@link PACKED_AT_ONCE} at a time,
+ * up to and with the first that `ends` the carry. It reads as packing
+ * them one after another did: no tree is started once any has
+ * answered so, and a tree given after that first one is left out
+ * whatever it did while it went, a throw too, as if it never began.
+ * A throw before it goes on, once every tree going has ended.
  */
 export async function packedInOrder<T>(
 	paths: readonly string[],
 	together: (path: string) => boolean,
 	pack: (path: string) => Promise<T>,
-	goesOn: (packed: T) => boolean,
+	ends: (packed: T) => boolean,
 ): Promise<T[]> {
 	const packed: T[] = [];
-	let stopped = false;
+	// Some tree has ended the carry, heard yet or not: none is started.
+	let ending = false;
+	// The first to end it, in the order given, has been heard.
+	let ended = false;
+	const packing = async (path: string) => {
+		if (ending) return undefined;
+		try {
+			const answer = await pack(path);
+			ending ||= ends(answer);
+			return { answer };
+		} catch (error) {
+			return { error };
+		}
+	};
 	await severalAtOnce(
 		paths.map((path) => ({
 			together: together(path),
-			work: async () => (stopped ? undefined : { answer: await pack(path) }),
+			work: () => packing(path),
 		})),
-		TREES_AT_ONCE,
+		PACKED_AT_ONCE,
 		(one) => {
-			if (stopped || one === undefined) return;
+			if (ended || one === undefined) return;
+			if ("error" in one) throw one.error;
 			packed.push(one.answer);
-			stopped = !goesOn(one.answer);
+			ended = ends(one.answer);
 		},
 	);
 	return packed;
