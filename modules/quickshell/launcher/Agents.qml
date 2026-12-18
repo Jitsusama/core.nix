@@ -48,6 +48,7 @@ import "../SessionTalks.js" as Said
 import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
 import "AnswerIds.js" as AnswerIds
+import "AnswersPassed.js" as AnswersPassed
 import "AnswersUngiven.js" as AnswersUngiven
 import "CarryBack.js" as CarryBack
 import "Cloud.js" as Cloud
@@ -883,6 +884,50 @@ Provider {
             console.info("launcher: the agents daemon refused the watch of answers that reached"
                 + " nobody, so none is shown until a daemon that serves them starts: "
                 + Presented.quoted(refused.why));
+    }
+    // His answers the daemon kept and gave to the same ask raised anew, watched
+    // alone for the reason the unreached answers are: a daemon from before the
+    // record, or after a revert of its half, refuses whole a watch naming a kind
+    // it doesn't know, so apart it refuses this watch and nothing else. Paced as
+    // that watch is while the launcher is shut, since only History shows one.
+    readonly property var passedKind: passedLink.item
+    LazyLoader {
+        id: passedLink
+        active: !!Quickshell.env("XDG_RUNTIME_DIR")
+
+        Daemon {
+            socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+            kind: [AnswersPassed.KIND]
+            watching: provider.launcherOpen ? ({ place: "agents" })
+                : ({ place: "agents", every: provider.shutPace })
+            paced: provider.launcher
+            answersWhole: true
+            onHeard: () => provider.passedMoves += 1
+            onTold: answer => provider.passedTold(answer)
+        }
+    }
+    // That watch refused is said once a hello of its connection, as the unreached
+    // answers' is (AnswersUngiven.js's refusedOnce).
+    property bool passedRefusalSaid: false
+    function passedTold(answer) {
+        const refused = AnswersUngiven.refusedOnce(answer, passedRefusalSaid);
+        passedRefusalSaid = refused.said;
+        if (refused.why !== null)
+            console.info("launcher: the agents daemon refused the watch of answers it kept and"
+                + " used, so History shows none until a daemon that serves them starts: "
+                + Presented.quoted(refused.why));
+    }
+    // Each as the daemon serves it beside the wants (kind `answer-passed`, a
+    // record with no `row`, so no row of Agents is made of one): whose ask, what
+    // he answered, when, when it was used and whether an earlier giving was taken
+    // unread, the latest used first (AnswersPassed.js). History lists each
+    // (Now.qml's passedRow); it asks nothing of him, so the watch that holds it
+    // is its own, and never the bell's (Sessions.qml). Nothing here clears one:
+    // the daemon keeps its newest and lets the rest go.
+    property int passedMoves: 0
+    readonly property var answersPassed: {
+        void passedMoves;
+        return AnswersPassed.listed(passedKind?.held ?? {});
     }
 
     function tellSharing() {
