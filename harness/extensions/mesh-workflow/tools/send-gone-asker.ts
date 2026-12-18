@@ -15,12 +15,13 @@
  *
  * - the session shows a presence under another of its addresses: the
  *   answer goes there;
- * - a node's record says its machine went out of reach or stopped with
- *   no end said of the session: the answer is written and kept, since
- *   a node holds a line for an address until a session says that
- *   address again (mycelium's PROTOCOL.md, a link), and a line written
- *   stands in this mesh for the week it is kept;
- * - it ended, is in a carry or no record says which: the answer is
+ * - no record says the cell ended, whether its machine went out of
+ *   reach, it is in a carry or nothing says which: the answer is
+ *   written and kept, since a node holds a line an hour for an address
+ *   no session answers to and sends it on where one comes to
+ *   (mycelium's PROTOCOL.md, a link), as a plain send to such a cell
+ *   is (unheard.ts);
+ * - its session said its end, or its hypha is sealed: the answer is
  *   refused with what the records say and a way to take.
  */
 
@@ -29,8 +30,8 @@ import { goneSince } from "../../../lib/mesh/gone-elsewhere.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
 import {
 	becameOf,
+	keptSaid,
 	knownCellSaid,
-	whereSaid,
 } from "../../../lib/mesh/known-cell.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
@@ -114,12 +115,22 @@ export async function askerWent(
 		};
 	}
 	const now = new Date();
-	if (becameOf(known, now) === "quiet") {
-		return {
-			to,
-			as: to,
-			note: `${whereSaid(known, now)} Its session said no end, so this is written and kept for it rather than refused: mesh_read says when ${address} has it, and what can't wait goes to a live peer.`,
-		};
+	if (becameOf(known, now) !== "ended") {
+		return { to, as: to, note: keptSaid(known, now) };
 	}
 	return { to, refused: knownCellSaid(known, now) };
+}
+
+/**
+ * The homes a send may write to once `written` says where an answer
+ * to a gone asker goes: its address there in the asker's place, each
+ * home once.
+ */
+export function writtenAs(
+	allowed: readonly string[],
+	written: { readonly to: string; readonly as: string } | undefined,
+): string[] {
+	if (written === undefined) return [...allowed];
+	const { to, as } = written;
+	return [...new Set(allowed.map((group) => (group === to ? as : group)))];
 }

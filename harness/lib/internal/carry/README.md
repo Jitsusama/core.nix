@@ -135,9 +135,11 @@ at every hypha's handover and at what is staged, and
 carry, which whoever would stop the machine asks,
 `left-record.ts` for the one record a machine keeps of a session
 that left it, beside its done file (`<session>.left.json`): where it
-went, what its landing says it holds, what stayed here that is
-needed, and each thing that keeps it from being whole elsewhere, by
-name, which `pi-carry left` says of a session gone,
+went, what its landing says it holds, what its landing counted of a
+scratch sent ahead where that is what the done file says left, what
+stayed here that is needed, and each thing that keeps it from being
+whole elsewhere, by name, which `pi-carry left` says of a session
+gone,
 `left-own-handover.ts` for what lies under a scratch's own
 `handover` that no carry takes, which that record names,
 `start-folder.ts` for whether a carry would bring the checkout a

@@ -60,6 +60,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::super::moved::{Moved, What};
+use super::caught_up::Awaited;
 use super::gifts_moved::Looks;
 use super::quest_looked::{Gathered, shares_said};
 use super::took_said::TookSaid;
@@ -199,6 +200,9 @@ pub(super) struct Rest {
     /// What this end keeps of the looks it is woken for
     /// ([`Exchange::woken`]).
     wake: Wake,
+    /// What this end awaits of the hyphae it said anew to its
+    /// worker ([`Exchange::keeps_read`]).
+    pub(super) awaited: Awaited,
 }
 
 impl Rest {
@@ -215,7 +219,14 @@ impl Rest {
             looks: Looks::default(),
             took: TookSaid::default(),
             wake: Wake::default(),
+            awaited: Awaited::default(),
         }
+    }
+
+    /// Whether this link's last whole look stood: until one has, a
+    /// look says every hypha anew, and none of them just given.
+    pub(super) const fn stands(&self) -> bool {
+        self.stood.is_some()
     }
 }
 
@@ -512,6 +523,11 @@ impl Exchange {
     /// ([`Self::says_still`]). Where it can, what the table told
     /// is read no more.
     fn stirred_at(&mut self, at: Instant) -> Option<Stirred> {
+        // An ahead file bound to the other end since this link last
+        // looked is found whole: no look need have named its hypha.
+        if self.ahead_bound_anew() {
+            return None;
+        }
         let stood = self.rest.stood.filter(|_| !self.rest.stirred)?;
         let mut stirred = self.awaited(at)?;
         stirred.hyphae.extend(self.rest.heard.iter().cloned());
@@ -565,6 +581,7 @@ impl Exchange {
             || self.places.given(&self.other, id)
             || self.places.began(&self.other, id)
             || self.says_record_beside(id)
+            || self.names_ahead(id)
     }
 
     /// What this link asked, owes or put off that waits on a look

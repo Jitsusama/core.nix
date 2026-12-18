@@ -9,4 +9,7 @@ subject, each a module of it:
   word, so a file saying either is malformed.
 - `placed.rs`: a file of the folder written whole, staged under a
   dot-name and renamed into place, with what writers that are gone
-  left staged swept first.
+  left staged swept first: a receptor's own record without a sync,
+  which its next round writes again, and what a feeder told with
+  one, which no round makes again. Its cases kept apart lie under
+  `placed/tests/`.

@@ -558,7 +558,7 @@ pub fn write_asked(
         )));
     }
     let name = format!("{}{ITEMS}", source.name());
-    crate::receptor::placed(&opened, &format!(".{name}"), &name, &body)?;
+    crate::receptor::placed_kept(&opened, &format!(".{name}"), &name, &body)?;
     Ok(file(folder, source))
 }
 
@@ -764,7 +764,7 @@ pub fn keep_desks(folder: &Path, source: Source, realm: &str, desks: &Desks) -> 
         )));
     }
     let opened = crate::receptor::owned(folder)?;
-    crate::receptor::placed(&opened, &format!(".{name}"), &name, &body)
+    crate::receptor::placed_kept(&opened, &format!(".{name}"), &name, &body)
 }
 
 /// One cell fed one item: who, what, and when.

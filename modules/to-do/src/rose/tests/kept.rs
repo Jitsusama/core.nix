@@ -1,7 +1,8 @@
 //! What the book of risings holds as a file: it is kept through a
 //! start, a row that stood under now as the daemon stopped rises for
-//! nothing a start says of it first, a notice is kept the moment it
-//! is said, one that can't be read is none, one that can't be written
+//! nothing a start says of it first, nor does a far to-do whose
+//! put-off a start forgets, nor one a check held as the book began,
+//! a notice is kept the moment it is said, one that can't be read is none, one that can't be written
 //! stands in memory, and no more than so many told no longer are kept.
 
 use std::fs;
@@ -274,4 +275,115 @@ fn no_more_than_so_many_told_no_longer_are_kept_the_longest_gone_let_go_first() 
         "the longest gone, past the most kept, is new once back; one within them \
          keeps the rising it had"
     );
+}
+
+#[test]
+fn a_far_to_do_he_put_off_rises_for_nothing_as_a_start_forgets_his_put_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("rose.json");
+    let book = started(&path);
+    stamped(&book, &[], 0);
+    let waits = far(row("Q:put", "now"));
+    let put_by = put_off(far(row("Q:put", "later")));
+    stamped(&book, std::slice::from_ref(&waits), 1);
+    stamped(&book, std::slice::from_ref(&put_by), 2);
+    // The daemon keeps his put-off on a far to-do in memory alone, so
+    // each start tells it under now until a surface gives it anew.
+    for seconds in [3_600, 3_700] {
+        let again = started(&path);
+        let (told, _) = stamped(&again, std::slice::from_ref(&waits), seconds);
+        let (still, _) = stamped(&again, std::slice::from_ref(&waits), seconds + 1);
+        assert_eq!(
+            (told[0].get("rose"), still[0].get("rose")),
+            (None, None),
+            "a start that forgot his put-off on a far to-do was said as a rising"
+        );
+    }
+    let again = started(&path);
+    stamped(&again, std::slice::from_ref(&waits), 7_200);
+    let (given, _) = stamped(&again, std::slice::from_ref(&put_by), 7_201);
+    let (back, _) = stamped(&again, std::slice::from_ref(&waits), 7_202);
+    assert_eq!(
+        (
+            given[0].get("rose"),
+            &back[0]["rose"]["why"],
+            back[0]["rose"].get("spent")
+        ),
+        (None, &json!("back"), None),
+        "given anew by a surface it says nothing, and taken back by him after \
+         that it rose for it, unspent"
+    );
+    // What a start alone never makes of it is a rising still.
+    let other = with(waits.clone(), "/item/title", json!("Sign out"));
+    let anew = with(waits.clone(), "/item/raisedAt", json!(TEN));
+    for (moved, why) in [(other, "changed"), (anew, "again")] {
+        let path = dir.path().join(format!("{why}.json"));
+        let book = started(&path);
+        stamped(&book, std::slice::from_ref(&waits), 0);
+        stamped(&book, std::slice::from_ref(&put_by), 1);
+        let (told, _) = stamped(&started(&path), &[moved], 3_600);
+        assert_eq!(
+            told[0]["rose"]["why"], why,
+            "under now after a start and asking otherwise, or raised at another \
+             time, it rose for nothing"
+        );
+    }
+}
+
+#[test]
+fn a_to_do_a_check_held_as_the_book_began_rises_for_nothing_as_that_check_first_passes() {
+    let held = |key: &str, state: &str| {
+        let check = json!({"check": "true"});
+        with(row(key, state), "/item/readyWhen", check)
+    };
+    let found = |record: Value, state: &str| {
+        let verdict = json!({"state": state, "at": NINE, "how": "its check ran"});
+        with(record, "/verdict", verdict)
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("rose.json");
+    fs::write(&path, "{").unwrap();
+    // With no book, and with one that can't be read, a start holds
+    // each to-do a check makes ready until that check first ends.
+    for book in [Rose::keeping(None, unwoken()), started(&path)] {
+        let first = [
+            held("Q:passes", "later"),
+            held("Q:fails", "later"),
+            row("Q:owner", "later"),
+        ];
+        stamped(&book, &first, 0);
+        stamped(&book, &first, 1);
+        let judged = [
+            found(held("Q:passes", "now"), "ready"),
+            found(held("Q:fails", "later"), "waiting"),
+            row("Q:owner", "now"),
+        ];
+        let (told, _) = stamped(&book, &judged, 2);
+        assert_eq!(
+            (told[0].get("rose"), &told[2]["rose"]["why"]),
+            (None, &json!("new")),
+            "one held only until its check first ended stood before the book and \
+             rose for nothing; one its owner held and then made ready rose new"
+        );
+        let passed = [
+            judged[0].clone(),
+            found(held("Q:fails", "now"), "ready"),
+            judged[2].clone(),
+            held("Q:late", "later"),
+        ];
+        stamped(&book, &passed, 3);
+        let mut ready = passed.clone();
+        ready[3] = found(held("Q:late", "now"), "ready");
+        let (told, _) = stamped(&book, &ready, 4);
+        assert_eq!(
+            (
+                told[0].get("rose"),
+                &told[1]["rose"]["why"],
+                &told[3]["rose"]["why"]
+            ),
+            (None, &json!("new"), &json!("new")),
+            "one whose check first said it waits, and one first told after the \
+             book began, rose new once ready"
+        );
+    }
 }

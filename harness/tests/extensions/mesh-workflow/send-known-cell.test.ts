@@ -1,6 +1,8 @@
 /**
  * A send to an address no presence holds, which the records know as a
- * cell's, is refused with what stands and never as mistyped.
+ * cell's, is said as what stands of that cell and never as mistyped:
+ * written and kept where no record says the cell ended
+ * (send-kept.test.ts), and refused where one does.
  *
  * On 17 December 2026 a send to a cell whose machine had stopped was
  * refused as to an address nobody in the realm goes by, «a mistyped
@@ -20,7 +22,7 @@ const written = () =>
 	folderTransport(join(fixture.paths.mesh, "messages")).ids();
 
 describe("a send to an address no presence holds that a hypha's record knows", () => {
-	it("is refused with the hypha, its status and the way, never as mistyped", async () => {
+	it("is written and said as kept, never refused as mistyped", async () => {
 		hypha("QEST-20261217-ZQ7K2M", { machine: "kestrel" });
 		const { tools } = await startSession();
 
@@ -29,9 +31,9 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 		expect(answer).not.toContain("mistyped");
 		expect(answer).not.toContain("no session in this realm goes by");
 		expect(answer).toContain(
-			"Not sent: kestrel, the machine the newest session on its hypha ran on, tells of no session by ZQ7K2M: its cell ended, or the machine it was on is stopped or out of reach. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+			"kestrel, the machine the newest session on its hypha ran on, tells of no session by ZQ7K2M. No record says its cell ended, so this is written and kept rather than refused: a node holds a line an hour for an address no session answers to, and sends it on where one comes to answer to it. mesh_read says when ZQ7K2M has it, and what can't wait has another way. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
 		);
-		expect(written()).toEqual([]);
+		expect(written()).toHaveLength(1);
 	});
 
 	it("names the live cell on that hypha as the way", async () => {
@@ -42,9 +44,21 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 		const answer = await send(tools, "zq7k2m", "fyi", "the line");
 
 		expect(answer).toContain(
-			"Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing and XP2B6K shows a presence on it: send it to XP2B6K.",
+			"what can't wait has another way. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is growing and XP2B6K shows a presence on it: send it to XP2B6K.",
 		);
 		expect(answer).not.toContain("mistyped");
+	});
+
+	it("names the live cell on a sealed hypha as the one to send to", async () => {
+		hypha("QEST-20261217-ZQ7K2M", { machine: "kestrel", status: "concluded" });
+		cellOn("QEST-20261217-ZQ7K2M", "XP2B6K");
+		const { tools } = await startSession();
+
+		const answer = await send(tools, "zq7k2m", "fyi", "the line");
+
+		expect(answer).toContain(
+			"Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is autolysed and XP2B6K shows a presence on it: send it to XP2B6K.",
+		);
 	});
 
 	it("says the cell ended where its hypha is sealed", async () => {
@@ -66,7 +80,7 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 		const answer = await send(tools, "zq7k2m", "fyi", "the line");
 
 		expect(answer).toContain(
-			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address here",
+			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here. No record says its cell ended,",
 		);
 	});
 
@@ -77,12 +91,12 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 		const answer = await send(tools, "zq7k2m", "fyi", "the line");
 
 		expect(answer).toContain(
-			"Not sent: no session goes by ZQ7K2M, and no record here names the machine it was on. Its hypha QEST-20261217-ZQ7K2M",
+			"no session goes by ZQ7K2M, and no record here names the machine it was on. No record says its cell ended,",
 		);
 	});
 
-	it("is left out and said where the send goes to a live peer too", async () => {
-		hypha("QEST-20261217-ZQ7K2M", { machine: "kestrel" });
+	it("is left out and said, where a record says it ended and the send goes to a live peer too", async () => {
+		hypha("QEST-20261217-ZQ7K2M", { machine: "kestrel", status: "concluded" });
 		cellOn("QEST-20261021-5GV2AH", "P9R1KI");
 		const { tools } = await startSession();
 
@@ -95,8 +109,8 @@ describe("a send to an address no presence holds that a hypha's record knows", (
 		expect(answer).not.toContain("mistyped");
 	});
 
-	it("starts no turn anywhere for a question", async () => {
-		hypha("QEST-20261217-ZQ7K2M", { machine: "kestrel" });
+	it("starts no turn anywhere for a question to a cell a record says ended", async () => {
+		hypha("QEST-20261217-ZQ7K2M", { machine: "kestrel", status: "concluded" });
 		cellOn("QEST-20261217-ZQ7K2M", "XP2B6K");
 		const { tools } = await startSession();
 
@@ -115,7 +129,7 @@ describe("a send to an address the node let go that no hypha's record knows", ()
 		const answer = await send(tools, "zq7k2m", "fyi", "the line");
 
 		expect(answer).toContain(
-			"Not sent: osprey, the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why: its cell ended, or osprey is stopped or out of reach. No hypha's record here is its own: mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+			"osprey, the machine ZQ7K2M was last on, tells of no session by that address here. No record says its cell ended, so this is written and kept rather than refused:",
 		);
 		expect(answer).not.toContain("mistyped");
 	});
