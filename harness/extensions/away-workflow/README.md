@@ -525,7 +525,13 @@ to a pick is not listed as answering you):
     stopped (by you, a steer, a roll or a compaction), one that
     ends with no words and a session that starts again leave the
     ask standing, marked, until the session next replies,
-    whoever began that run. On 18 December an ask you had
+    whoever began that run. The mark goes with the session to
+    the machine it is carried to, where its start is such a
+    start. An end with no words after a reply that ended is not
+    such a run: the reply settles the ask, as it did before the
+    empty end came. On 18 December a reply that answered your
+    line was followed by a continuation that never ran, and the
+    ask stood on. The same day an ask you had
     answered lost its mark as a compaction cut the run your
     answer began, and waited on you again with no bell; a reply
     that ended on the same ask did the same. The reply to
@@ -864,6 +870,16 @@ returned.
 None is left in a session nobody is at, for a run stopped while you
 are away, or while a run that only named a job is sent back, whose
 answer is judged with it.
+
+An end of such a settling in which nothing was said is no reply, so
+the reply before it stays the one judged: its last line, its ask,
+its `Done:`. This holds where a reply ended whole and the end after
+it held no message, a reply of no words or one that failed; what
+was done in between is counted with the run. An end you stopped is
+still the run's own end, and words said before a tool call are no
+reply to keep. Until 18 December 2026 the empty end was judged in
+the reply's place: a continuation asked as a session settled never
+ran, and the reply that had answered your line settled nothing.
 
 A reply that ended `Blocked:` while you are not away, with another
 reply after it before the session settled, is listed the same way,
@@ -1308,6 +1324,15 @@ keeps and its carry brings (`kept-raised.ts`), so nothing that knows
 an ask by its count takes it for a new one. A session resting on no
 ask, or on an answer kept for you to read, lands as it always did,
 and so does any other line: yours, a peer's, a job's result.
+
+An ask you had written to, with no reply since, holds no such line.
+You answered it, the run your line began was cut by the carry or
+the start, and only a reply settles it, so the arrival line begins
+the run that makes one: it ends the ask, or raises it anew once
+where it ends on the same ask. The mark crosses the carry with the
+ask (`lib/internal/session/kept-wants.ts`). Until 18 December 2026
+the carry dropped it, and the ask you had answered landed waiting
+on you again with no bell.
 
 One more line is held so: the job workflow's notice of what ended
 with the session, where it names a job that died with it or an

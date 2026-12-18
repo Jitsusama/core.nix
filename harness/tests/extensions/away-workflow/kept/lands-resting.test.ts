@@ -450,3 +450,62 @@ describe("a run that begins at a landing with its person here", () => {
 		expect(session.saidAgain()).toBe(0);
 	});
 });
+
+// Such an ask is no ask to rest on: its person answered it, the run
+// their line began was cut by the carry or the start, and only a
+// reply settles it. Held, the arrival's line left it reading as
+// answered with nothing ever said back.
+describe("a session that lands with a line of its person's written to its ask, unsettled", () => {
+	/** When their line came, on the machine it left. */
+	const WROTE = new Date(Date.now() - 4 * 60_000).toISOString();
+	const ANSWERED: KeptWant = { ...QUESTION, writtenTo: WROTE };
+
+	it.each([
+		["its node starts it with", CARRIED, "interactive"],
+		["the launcher starts it with", REOPENED, "interactive"],
+		["the carry's program tells it", ARRIVED, "extension"],
+	])("begins its run on the words %s", async (_how, line, source) => {
+		await lands([ANSWERED]);
+
+		expect(await session.reads(line, source)).toBe("a run");
+		expect(session.laid()).toEqual([]);
+	});
+
+	it("begins its run where the line was written to its `Blocked:`", async () => {
+		await lands([
+			{ kind: "blocked", said: BLOCK, since: FIRST, writtenTo: WROTE },
+		]);
+
+		expect(await session.reads(CARRIED)).toBe("a run");
+	});
+
+	it("still rests on a `Blocked:` no line was written to, beside a question one was", async () => {
+		await lands([ANSWERED, { kind: "blocked", said: BLOCK, since: FIRST }]);
+
+		expect(await session.reads(CARRIED)).toBe("no run");
+		expect(session.laid()[0]?.[0]).toContain(BLOCK);
+	});
+
+	it("has that run's reply settle the ask, which ends", async () => {
+		await lands([ANSWERED]);
+		await session.reads(CARRIED);
+
+		await session.runEnds("Merged it, as you said.");
+
+		expect(session.said("question").at(-1)).toMatchObject({ said: null });
+		expect(standingWants(SESSION)).toEqual([]);
+	});
+
+	it("has that run raise the ask anew, once, where it ends on the same ask", async () => {
+		await lands([ANSWERED]);
+		await session.reads(CARRIED);
+
+		await session.runEnds(`Carried on.\n\nNeeds you: ${ASK}`);
+
+		const anew = session.standing("question");
+		expect(session.saidAgain(), "no ask said again at a landing").toBe(0);
+		expect(anew).toMatchObject({ said: ASK, firstSince: FIRST });
+		expect(anew?.since, "it began anew").not.toBe(FIRST);
+		expect(anew, "nobody has written to it").not.toHaveProperty("writtenTo");
+	});
+});
