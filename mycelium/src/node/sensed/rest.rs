@@ -57,16 +57,23 @@ const SPARE: usize = 1024;
 /// none after it from resting. One whose sense is of a unit the
 /// node has yet to judge doesn't rest: it was told nothing of that
 /// unit, which the node that starts next may judge, and its sense
-/// newly taken then is told how the unit stands.
-fn records(held: &Held, mut room: usize) -> Vec<Part> {
+/// newly taken then is told how the unit stands. Each that rested
+/// before this node is told apart from the node's own by whether it
+/// rested [`Rested::Before`].
+fn records(held: &Held, mut room: usize) -> Vec<(Part, Rested)> {
     let judged = |record: &&Record| !held.unjudged.keys().any(|unit| record.senses(unit));
     let own = held
         .records
         .iter()
         .filter(|(_, record)| judged(record))
-        .map(|((session, want), record)| record_part(&record.resting(session, want, held.seq)));
-    own.chain(held.again.resting().map(record_part))
-        .filter(|record| {
+        .map(|((session, want), record)| {
+            let resting = record.resting(session, want, held.seq);
+            (record_part(&resting), Rested::Live)
+        });
+    let again = held.again.resting();
+    let again = again.map(|record| (record_part(record), Rested::Before));
+    own.chain(again)
+        .filter(|(record, _)| {
             let takes = record.text.len() + 1;
             let fits = record.text.len() <= RECORD_TAKES && takes <= room;
             room -= if fits { takes } else { 0 };
@@ -76,12 +83,30 @@ fn records(held: &Held, mut room: usize) -> Vec<Part> {
         .collect()
 }
 
-/// A record as it rests, keyed by its session and want.
+/// Whether a record rests as one that rested before this node and has
+/// yet to be taken up, or as one the node holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Rested {
+    /// Rested before this node and has yet to be taken up.
+    Before,
+    /// Held by this node.
+    Live,
+}
+
+/// A record as it rests, keyed by its session and want, and marked
+/// without the count its node had reached (`as`): a node's own record
+/// rests at the node's count, which moves at each move of any unit,
+/// so a mark with it would have every record append at every move
+/// ([`super::moves`]).
 fn record_part(record: &Value) -> Part {
     let key = json!([record["session"], record["want"]]).to_string();
     let text = record.to_string();
+    let mut alike = record.clone();
+    if let Some(alike) = alike.as_object_mut() {
+        alike.remove("as");
+    }
     Part {
-        alike: mark(&text),
+        alike: mark(&alike.to_string()),
         key,
         text,
     }
@@ -103,11 +128,16 @@ pub(super) struct Rests {
     /// The count each unit last moved at, by unit.
     pub(super) moved: Map<String, Value>,
     pub(super) records: Vec<Part>,
+    /// The key of each of `records` that rested before this node and
+    /// has yet to be taken up: each other is the node's own, and rests
+    /// at the count `seq`.
+    pub(super) again: Vec<String>,
 }
 
 /// One unit or record as it rests: its key, its text, and a mark of
-/// all of it but when a unit was last said, so one only said the same
-/// again is known from one that moved.
+/// all of it but when a unit was last said and the count a record's
+/// node had reached, so one only said the same again, or only rested
+/// at a later count, is known from one that moved.
 pub(super) struct Part {
     pub(super) key: String,
     pub(super) text: String,
@@ -168,10 +198,18 @@ pub(super) fn rests(held: &Held) -> Rests {
         + Value::Object(moved.clone()).to_string().len();
     let largest = usize::try_from(LARGEST).unwrap_or(usize::MAX);
     let left = largest.saturating_sub(measured + SPARE);
+    let (mut records, mut again) = (Vec::new(), Vec::new());
+    for (record, rested) in self::records(held, left.min(RECORDS_TAKE)) {
+        if rested == Rested::Before {
+            again.push(record.key.clone());
+        }
+        records.push(record);
+    }
     Rests {
         seq: held.seq,
         lanes: held.lanes,
-        records: records(held, left.min(RECORDS_TAKE)),
+        records,
+        again,
         units,
         moved,
     }
