@@ -374,7 +374,21 @@ does.
 
 A send asked again while it is in hand, or once every part landed,
 starts nothing and is answered as it stands. One that was given up
-is begun again, and goes on from what is staged. The node keeps its
+is begun again, and goes on from what is staged.
+
+That kept answer is one carry's, asked twice, and never the next
+carry's. A session is carried to a machine it was carried to before,
+and each carry lays its mark anew for a done file of its own. So the
+node keeps, with a send that landed, the hash its mark bound and when
+that mark was written, and an ask that finds a mark laid since, for
+another done file or the same one written again, is the next carry's:
+its done file is read and its send begun in the place of the one
+kept, so a session holds one place among the sends a node answers
+for. An ask that finds the same mark, or none, is answered as kept.
+A carry asked while the send of the one before it is in hand is
+answered as that send, and no second is begun beside it.
+
+The node keeps its
 sends in memory alone: 64 in hand at the most, and how the last 256
 that ended fared, the one that ended first forgotten first. A node
 started again holds none, answers `BulkFared` that it holds no such
@@ -438,6 +452,15 @@ is sent behind it, and no ask ends a send in hand. Once a pass is
 over the node answers for no pass of that session to that machine
 that was over before it, so a session sent ahead many times
 keeps one place among the 256.
+
+A session's passes are numbered from 1 again once the machine it was
+bound to dropped what it held of them. A pass that landed is kept as
+a carry's send is, with what its mark bound, so the same number asked
+under a mark laid since, with the ahead file standing at that pass,
+is sent anew. Where the ahead file reads and stands at a later pass,
+the pass asked was sent, and the kept answer stands. An ahead file
+bound since that names that pass's parts in no shape a pass is sent
+in is refused in the words any such file is.
 
 The landing end takes a part of a pass only where the ahead file it
 holds from the machine its key proved stands at the part's pass and

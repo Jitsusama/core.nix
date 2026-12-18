@@ -14,6 +14,13 @@
 //! it stands; one that was given up is begun again, and goes on from
 //! what the landing end holds staged.
 //!
+//! That answer is one carry's, asked twice. A session is carried to
+//! a machine it was carried to before, and its passes ahead are
+//! numbered from 1 again, so a send that landed is kept with what
+//! the mark it was read on bound ([`Bound`]): asked again under a
+//! mark laid since, it is the next carry's, or the next pass of that
+//! number, and is read and begun anew in the place of the one kept.
+//!
 //! The one file an act handed its asker is sent the same way
 //! ([`Sends::hand`]), with two differences: no carry's mark is read
 //! for it, since the node itself says where it goes, and one handed
@@ -23,7 +30,7 @@
 //!
 //! A pass ahead of a session is a send of its own ([`Of::pass`]),
 //! taken where the session's ahead file stands at that pass and is
-//! bound to the machine ([`ahead::bound_to`]), with no carry's mark
+//! bound to the machine ([`ahead::bound_on`]), with no carry's mark
 //! read for it. It waits its turn to the machine as any send does,
 //! so a carry ordered while a pass crosses is sent behind it, and it
 //! ends no send in hand. A session is sent ahead pass after pass, so
@@ -32,7 +39,7 @@
 //! crowd out no other session's send ([`Kept::over`]).
 //!
 //! A send is taken only for a session whose carry is marked as going
-//! to the machine ([`going::goes_to`]), and is counted among what the
+//! to the machine ([`going::going_on`]), and is counted among what the
 //! node's machine holds from then until it is over
 //! ([`crate::hold::in_hand`]), so no link with a machine that still
 //! sends is let rest, and none is stopped, for holding nothing.
@@ -43,6 +50,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::oneshot;
 
+use super::going::Bound;
 use super::ground::{Folder, Ground};
 use super::lines::is_name;
 use super::resumed::{self, Dials};
@@ -103,11 +111,13 @@ struct Kept {
     asked: u64,
 }
 
-/// One send taken: how its parts fare, and whether it is over.
+/// One send taken: how its parts fare, whether it is over, and what
+/// the mark it was read on bound, which a handed file has none of.
 #[derive(Debug)]
 struct Begun {
     faring: Faring,
     over: bool,
+    bound: Option<Bound>,
 }
 
 impl Kept {
@@ -119,6 +129,16 @@ impl Kept {
         let fared = send.faring.now();
         let landed = !anew && fared.iter().all(|part| part.landed.is_some());
         (!send.over || landed).then_some(fared)
+    }
+
+    /// What the mark the send of `of` was read on bound, where that
+    /// send is over with every part landed: the one a mark laid
+    /// since is held against, to tell an ask of the same carry from
+    /// the next carry's.
+    fn landed_on(&self, of: &Of) -> Option<Bound> {
+        let send = self.sends.get(of)?;
+        let landed = send.over && send.faring.now().iter().all(|part| part.landed.is_some());
+        send.bound.clone().filter(|_| landed)
     }
 
     /// Notes that the send of `of` is over, forgetting the one that
@@ -171,7 +191,10 @@ impl Sends {
     /// whose holds lie in `held`, over the streams `dials` dials,
     /// and answers its parts as they stand: begun now, behind any
     /// send to the same machine asked before it, unless it is in
-    /// hand already or landed whole.
+    /// hand already or landed whole. One that landed whole is begun
+    /// anew all the same where a mark laid since binds it to the
+    /// machine: that is the session's next carry there, or its next
+    /// pass of that number, and it takes the place of the one kept.
     ///
     /// # Errors
     ///
@@ -199,24 +222,42 @@ impl Sends {
         if !named || !of.pass.is_none_or(ahead::numbers_a_pass) {
             return Err(unsent::no_send_said(&here));
         }
-        if let Some(stands) = self.kept().stands(&of, false) {
-            return Ok(stands);
-        }
-        if self.in_hand() >= IN_HAND_MOST {
+        let landed = {
+            let kept = self.kept();
+            match (kept.stands(&of, false), kept.landed_on(&of)) {
+                (Some(stands), None) => return Ok(stands),
+                (Some(stands), Some(bound)) => Some((stands, bound)),
+                (None, _) => None,
+            }
+        };
+        let full = || self.in_hand() >= IN_HAND_MOST;
+        if landed.is_none() && full() {
             return Err(unsent::in_hand_most(&here));
         }
         // Read off the node's own threads: a done file and its mark.
         let read = {
             let (of, here) = (of.clone(), here.clone());
-            tokio::task::spawn_blocking(move || read(&ground, &held, &of, &here))
+            let landed = landed.as_ref().map(|(_, bound)| bound.clone());
+            tokio::task::spawn_blocking(move || read(&ground, &held, &of, &here, landed.as_ref()))
         };
-        let (sending, counted) = match read.await {
+        let read = match read.await {
             Ok(read) => read?,
             Err(error) => return Err(unsent::uncounted(&here, &error.to_string())),
         };
-        Ok(match self.begun(of, sending, counted, dials, false) {
-            Ok(fared) | Err(fared) => fared,
-        })
+        let anew = landed.is_some();
+        let Some((sending, counted, bound)) = read else {
+            // Nothing is read only of a send that landed, where no
+            // mark laid since binds it: the same carry, asked again.
+            return Ok(landed.map(|(stands, _)| stands).unwrap_or_default());
+        };
+        if anew && full() {
+            return Err(unsent::in_hand_most(&here));
+        }
+        Ok(
+            match self.begun(of, sending, (counted, Some(bound)), dials, anew) {
+                Ok(fared) | Err(fared) => fared,
+            },
+        )
     }
 
     /// Takes `sending`, the one file an act handed
@@ -266,18 +307,22 @@ impl Sends {
             Ok(Err(error)) => return Err(unsent::uncounted(&here, &error.to_string())),
             Err(error) => return Err(unsent::uncounted(&here, &error.to_string())),
         };
-        (self.begun(of.clone(), sending, (counted, left), dials, true)).map_err(|_| again())
+        (self.begun(of.clone(), sending, ((counted, left), None), dials, true)).map_err(|_| again())
     }
 
     /// Begins `sending`, the send of `of`, counted as in hand by
-    /// `counted`, and answers its parts as they stand; or, where one
-    /// of it stands meanwhile ([`Kept::stands`], begun `anew` or
-    /// not), begins nothing and answers that one's.
+    /// `counted` and read on the mark that bound `bound`, and
+    /// answers its parts as they stand, in the place of any send of
+    /// it kept as over; or, where one of it stands meanwhile
+    /// ([`Kept::stands`], begun `anew` or not), begins nothing and
+    /// answers that one's. One that landed meanwhile under the mark
+    /// this one was read on stands too: two asks of one carry read
+    /// the same mark, and the second begins nothing.
     fn begun<D, C>(
         self: &Arc<Self>,
         of: Of,
         mut sending: Sending,
-        counted: C,
+        (counted, bound): (C, Option<Bound>),
         dials: D,
         anew: bool,
     ) -> Result<Vec<Fared>, Vec<Fared>>
@@ -286,7 +331,8 @@ impl Sends {
         C: Send + 'static,
     {
         let mut kept = self.kept();
-        if let Some(stands) = kept.stands(&of, anew) {
+        let same = bound.is_some() && kept.landed_on(&of) == bound;
+        if let Some(stands) = kept.stands(&of, anew && !same) {
             return Err(stands);
         }
         let faring = sending.faring();
@@ -297,6 +343,7 @@ impl Sends {
             Begun {
                 faring,
                 over: false,
+                bound,
             },
         );
         kept.asked += 1;
@@ -330,31 +377,55 @@ impl Sends {
 
 /// What the send of `of` from `ground`'s machine, `here`, is read
 /// from on its disk, with the mark that counts it among what is held
-/// in `held`: a carry's parts where its mark says it goes to the
-/// machine, a pass ahead's where its ahead file is bound there.
+/// in `held` and what the mark it is read on bound: a carry's parts
+/// where its mark says it goes to the machine, a pass ahead's where
+/// its ahead file is bound there.
+///
+/// Nothing is read, and nothing counted, where a send of it `landed`
+/// under a mark that bound that much and none laid since binds it:
+/// the mark is gone, or is the one it landed under, or binds an
+/// ahead file that reads and stands at a pass after it. Any other
+/// fault of a file bound since is said in its own words.
 fn read(
     ground: &impl Ground,
     held: &std::path::Path,
     of: &Of,
     here: &str,
-) -> Result<(Sending, InHand), String> {
-    let marked = |marked: fn(&Folder, &str, &str, &str) -> bool| {
-        Folder::at(ground.scratch())
-            .ok()
-            .and_then(|scratch| scratch.within(&of.quest).ok())
-            .is_some_and(|quest| marked(&quest, here, &of.session, &of.to))
+    landed: Option<&Bound>,
+) -> Result<Option<(Sending, InHand, Bound)>, String> {
+    let marked: fn(&Folder, &str, &str, &str) -> Option<Bound> = match of.pass {
+        None => going::going_on,
+        Some(_) => ahead::bound_on,
+    };
+    let quest = Folder::at(ground.scratch())
+        .ok()
+        .and_then(|scratch| scratch.within(&of.quest).ok());
+    let bound = quest
+        .as_ref()
+        .and_then(|quest| marked(quest, here, &of.session, &of.to));
+    if landed.is_some() && bound.as_ref().is_none_or(|bound| Some(bound) == landed) {
+        return Ok(None);
+    }
+    let Some(bound) = bound else {
+        return Err(match of.pass {
+            None => unsent::not_going(here, &of.session, &of.to),
+            Some(_) => unsent::not_bound(here, &of.session, &of.to),
+        });
     };
     let sending = match of.pass {
-        None if !marked(going::goes_to) => {
-            return Err(unsent::not_going(here, &of.session, &of.to));
-        }
         None => Sending::of(ground, &of.to, &of.quest, &of.session)?,
-        Some(_) if !marked(ahead::bound_to) => {
-            return Err(unsent::not_bound(here, &of.session, &of.to));
-        }
-        Some(pass) => Sending::ahead(ground, &of.to, (&of.quest, &of.session), pass)?,
+        Some(pass) => match Sending::ahead(ground, &of.to, (&of.quest, &of.session), pass) {
+            Ok(sending) => sending,
+            Err(unsent) => {
+                let past = |quest| ahead::stands_past(quest, here, &of.session, pass);
+                if landed.is_some() && quest.as_ref().is_some_and(past) {
+                    return Ok(None);
+                }
+                return Err(unsent);
+            }
+        },
     };
     let counted =
         in_hand::laid(held).map_err(|error| unsent::uncounted(here, &error.to_string()))?;
-    Ok((sending, counted))
+    Ok(Some((sending, counted, bound)))
 }
