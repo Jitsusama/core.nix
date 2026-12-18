@@ -22,7 +22,7 @@ fn lowered() -> String {
 /// SKIFF's ask, answered and taken by the node under `FIRST`, gone
 /// five milliseconds past noon as its session asks it no more,
 /// nothing said of that answer yet.
-fn left_answered() -> Kept {
+pub(super) fn left_answered() -> Kept {
     let (mut kept, _) = steered(FIRST);
     let (rows, lines) = making(&mut kept, &[], &[], NOON + 5);
     assert_eq!(
