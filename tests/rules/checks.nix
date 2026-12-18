@@ -480,6 +480,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "room-store-collects" ../../modules/gcp-node/store/room-store-collects.sh
             { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
+        mycelium-runs-ended = script "mycelium-runs-ended" ../../modules/mycelium/readers/runs-ended.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
