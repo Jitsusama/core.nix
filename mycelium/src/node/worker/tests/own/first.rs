@@ -15,6 +15,7 @@ use super::super::super::{Holdings, Shared};
 use super::super::presence;
 use super::super::reads::{client_of, client_with, worker_below};
 use super::launched::AS_THE_NODE_BEGINS;
+use crate::hold::outcome::unstarted::{Failed, Unstarted};
 use crate::node::tests::{P4242, P4343, P4444};
 use crate::store::memory::Memory;
 
@@ -106,12 +107,11 @@ fn ends(held: &Path, id: &str) {
     fs::remove_file(held.join(format!("{id}.sock"))).expect("its socket goes");
 }
 
-/// Has the holder of `id` in `held` keep that a start of the command
-/// named for it failed now and that it started the command it held
-/// before, as a holder that falls back keeps it.
-fn falls_back(held: &Path, id: &str) {
-    use crate::hold::outcome::unstarted::{self, AsHeld, Failed, Named, Unstarted};
-    let tried = Unstarted {
+/// What the holder of `id` keeps where a start of the command named
+/// for it failed and it started the command it held before.
+fn tried(id: &str) -> Unstarted {
+    use crate::hold::outcome::unstarted::{AsHeld, Named};
+    Unstarted {
         id: id.to_owned(),
         at: jiff::Timestamp::now().to_string(),
         named: Some(Named::Again),
@@ -122,8 +122,17 @@ fn falls_back(held: &Path, id: &str) {
         failed: Failed::Program,
         build: None,
         as_held: Some(AsHeld::Started),
+    }
+}
+
+/// Has a holder keep `tried` in `held` as what failed now, as one
+/// that falls back does.
+fn falls_back(held: &Path, tried: &Unstarted) {
+    let now = Unstarted {
+        at: jiff::Timestamp::now().to_string(),
+        ..tried.clone()
     };
-    unstarted::keep(held, &tried).expect("what its holder tried is kept");
+    crate::hold::outcome::unstarted::keep(held, &now).expect("what its holder tried is kept");
 }
 
 /// What `machine`'s node answers this process as it says the first
@@ -190,7 +199,7 @@ async fn the_second_hold_to_follow_a_laid_harness_waits_until_the_first_is_back(
         let holdings = Holdings::default();
         below(&dir, P4242, 500);
         let old = present(&machine, &holdings);
-        assert_eq!(old, json!({"Ok": "Present"}));
+        assert_eq!(old, json!({"Ok": "Present"}), "its old program says it");
         below(&dir, P4343, 500);
         let waits = follows(&machine, "01b2");
         assert_eq!(
@@ -203,7 +212,7 @@ async fn the_second_hold_to_follow_a_laid_harness_waits_until_the_first_is_back(
         begins(&machine.held, FIRST, P4444);
         below(&dir, P4444, 900);
         let back = present(&machine, &holdings);
-        assert_eq!(back, json!({"Ok": "Present"}));
+        assert_eq!(back, json!({"Ok": "Present"}), "its new program says it");
 
         below(&dir, P4343, 900);
         let goes = follows(&machine, "01b2");
@@ -293,18 +302,24 @@ async fn a_first_hold_that_takes_its_naming_back_leaves_the_next_to_go_first() {
 /// The first hold follows the harness laid in `dir`, its holder
 /// can't start what it named and starts the command it held before,
 /// and that program's session is present on a connection among
-/// `holdings`: the second is answered that the lay stopped, and why.
+/// `holdings`: the second is answered that the lay stopped, and why,
+/// which is what it was told. `tried` is what the holder kept.
 fn the_first_falls_back_and_the_lay_stops(
     machine: &Shared<Memory>,
     dir: &Path,
     holdings: &Holdings,
-) {
+    tried: &Unstarted,
+) -> Value {
     the_first_goes_and_the_second_waits(machine, dir);
-    falls_back(&machine.held, FIRST);
+    falls_back(&machine.held, tried);
     begins(&machine.held, FIRST, P4444);
     below(dir, P4444, 900);
     let present = present(machine, holdings);
-    assert_eq!(present, json!({"Ok": "Present"}));
+    assert_eq!(
+        present,
+        json!({"Ok": "Present"}),
+        "the program it fell back to says it"
+    );
 
     below(dir, P4343, 900);
     let stopped = follows(machine, "01b2");
@@ -315,6 +330,59 @@ fn the_first_falls_back_and_the_lay_stops(
         "it says which hold went and what became of it: {stopped}"
     );
     assert!(!named(&machine.held, SECOND), "and it runs on as it is");
+    stopped
+}
+
+// What a holder keeps of a start that failed holds the system's
+// error, which names the folder where the folder is what failed: a
+// word of the session that asked for it. The refusal goes to every
+// other hold of the machine, so it says the node's own words and
+// the system's number, and nothing the holder kept in words.
+#[tokio::test]
+async fn a_lay_stopped_by_a_failed_start_tells_other_holds_no_word_its_holder_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = machine(dir.path());
+    let dir = dir.path().to_owned();
+    tokio::task::spawn_blocking(move || {
+        let in_its_folder = Unstarted {
+            error: "Permission denied (os error 13): /srv/asked-of-one".to_owned(),
+            errno: Some(13),
+            failed: Failed::Folder,
+            ..tried(FIRST)
+        };
+        let holdings = Holdings::default();
+        let stopped =
+            the_first_falls_back_and_the_lay_stops(&machine, &dir, &holdings, &in_its_folder);
+        let why = stopped["Err"].as_str().unwrap_or_default();
+        assert!(
+            why.ends_with("its program didn't start (os error 13)"),
+            "the node's words and the system's number: {stopped}"
+        );
+        for kept in ["asked-of-one", "/srv", "Permission denied"] {
+            assert!(!why.contains(kept), "no word its holder kept: {stopped}");
+        }
+
+        // On the next harness laid it goes first again, and its
+        // holder keeps no number this time: none is said.
+        lays(&dir, "two");
+        below(&dir, P4444, 1300);
+        let went = follows(&machine, "01a2-ab");
+        assert_eq!(went["Ok"]["Named"]["held"], FIRST, "it goes anew: {went}");
+        let unnumbered = Unstarted {
+            errno: None,
+            ..in_its_folder
+        };
+        falls_back(&machine.held, &unnumbered);
+        below(&dir, P4343, 1300);
+        let stopped = follows(&machine, "01b2");
+        let why = stopped["Err"].as_str().unwrap_or_default();
+        assert!(
+            why.ends_with("its program didn't start"),
+            "the node's words alone: {stopped}"
+        );
+    })
+    .await
+    .expect("the worker's run");
 }
 
 // A holder that can't start the command named for its hold falls
@@ -330,14 +398,14 @@ async fn a_first_hold_whose_named_start_failed_isnt_back_though_its_session_is_p
     let dir = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
         let holdings = Holdings::default();
-        the_first_falls_back_and_the_lay_stops(&machine, &dir, &holdings);
+        the_first_falls_back_and_the_lay_stops(&machine, &dir, &holdings, &tried(FIRST));
 
         // Present again from the program it fell back to, it is no
         // more back than before: the second and the first itself are
         // told the lay stopped.
         below(&dir, P4444, 900);
         let present = present(&machine, &holdings);
-        assert_eq!(present, json!({"Ok": "Present"}));
+        assert_eq!(present, json!({"Ok": "Present"}), "it says it again");
         let again = follows(&machine, "01a2-ab");
         assert_eq!(again["lay"], "stopped", "the first asks no more: {again}");
         below(&dir, P4343, 900);
@@ -358,13 +426,17 @@ async fn a_first_hold_whose_start_failed_is_back_once_a_start_named_for_it_succe
     let dir = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
         let holdings = Holdings::default();
-        the_first_falls_back_and_the_lay_stops(&machine, &dir, &holdings);
+        the_first_falls_back_and_the_lay_stops(&machine, &dir, &holdings, &tried(FIRST));
 
         crate::hold::outcome::unstarted::forget(&machine.held, FIRST);
         begins(&machine.held, FIRST, P4242);
         below(&dir, P4242, 1300);
         let present = present(&machine, &holdings);
-        assert_eq!(present, json!({"Ok": "Present"}));
+        assert_eq!(
+            present,
+            json!({"Ok": "Present"}),
+            "the program named for it says it"
+        );
 
         below(&dir, P4343, 1300);
         let goes = follows(&machine, "01b2");
