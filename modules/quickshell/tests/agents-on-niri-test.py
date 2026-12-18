@@ -9910,20 +9910,25 @@ def test_let_them_start_under_healths_starts_asks_the_daemon_at_his_own_return(
         shell.launcher_left_closed()
 
 
-def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shell) -> None:
-    """D on Sessions to Reopen in For You takes it out, as its Not Now does, and it stays out.
+def test_dd_on_sessions_to_reopen_in_for_you_clears_its_row(shell: Shell) -> None:
+    """D on Sessions to Reopen in For You clears its row, u brings it back, and it stays out.
 
-    Its foot says d puts it off, dd asks the agents daemon to put the last boot's off, the row
-    dims where it stood, and For You opened next holds none (Joel, 2026-12-06: every row asking
-    for him there is removable). Last in this file, since the last boot's stay put off for the
-    rest of the run and the cases above list them.
+    Its foot says dd clears it, the row dims where it stood, u puts it back, and cleared again
+    For You opened next holds none (Joel, 2026-12-06: every row asking for him there is
+    removable). Its Not Now, which puts the last boot's off with no way back, is no longer what
+    dd does there. Last in this file, since the row stays out for the rest of the run and the
+    cases above list it.
     """
     try:
         in_needs(shell)
         shell.launcher_until(lambda shown: "Sessions to Reopen" in shown["rows"])
         shell.normal()
         shell.down_to("Sessions to Reopen")
-        shell.launcher_until(foot_tells("dd put off"))
+        shell.launcher_until(foot_tells("dd clear"))
+        shell.send_chars("dd")
+        shell.launcher_until(lambda shown: gone_from(shown, "agents:to-reopen"))
+        shell.send_chars("u")
+        shell.launcher_until(foot_tells("dd clear"))
         shell.send_chars("dd")
         shell.launcher_until(lambda shown: gone_from(shown, "agents:to-reopen"))
         shell.close_launcher()
