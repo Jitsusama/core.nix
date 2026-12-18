@@ -185,7 +185,14 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 		const went = await packed(at);
 
 		expect(went).toEqual({
-			said: { file: ARCHIVE, files: 1, bytes: 5, stayed: [], stayedNeeded: 0 },
+			said: {
+				file: ARCHIVE,
+				files: 1,
+				bytes: 5,
+				stamp: expect.any(String),
+				stayed: [],
+				stayedNeeded: 0,
+			},
 			placed: [ARCHIVE],
 		});
 		expect(existsSync(join(at.scratch, "bulk")), "a folder for parts").toBe(

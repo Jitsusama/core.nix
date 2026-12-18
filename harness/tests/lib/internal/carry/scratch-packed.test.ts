@@ -104,6 +104,7 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 			file: NAME,
 			files: 2,
 			bytes: 18,
+			stamp: expect.any(String),
 			stayed: [],
 			stayedNeeded: 0,
 		});
@@ -246,6 +247,7 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 			file: NAME,
 			files: 2,
 			bytes: 4,
+			stamp: expect.any(String),
 			stayed: [],
 			stayedNeeded: 0,
 		});
@@ -396,6 +398,7 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 			file: NAME,
 			files: 2,
 			bytes: 2010,
+			stamp: expect.any(String),
 			stayed: [
 				{
 					path: "huge.bin",
@@ -511,6 +514,7 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 			file: NAME,
 			files: 2,
 			bytes: 39,
+			stamp: expect.any(String),
 			stayed: [],
 			stayedNeeded: 0,
 		});

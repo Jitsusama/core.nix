@@ -137,6 +137,7 @@ describe("a scratch's archive, leaving for a machine that says its arrival unzip
 		const done = doneIn(from);
 		expect(done.scratch).toEqual({
 			file: CROSSED,
+			stamp: expect.any(String),
 			files: 1,
 			bytes: 4,
 			...HIDDEN,
