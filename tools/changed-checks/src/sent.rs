@@ -499,8 +499,14 @@ mod tests {
         assert_eq!(went(Some(75), true, || false).kept(), soon);
         // One no builder took is told what the machine holds now too,
         // since `--here` runs it only where it holds none.
-        assert!(matches!(went(Some(75), false, || true), Went::Unsent(_)));
-        assert!(matches!(went(Some(75), false, || false), Went::Nowhere));
+        assert!(
+            matches!(went(Some(75), false, || true), Went::Unsent(_)),
+            "a run no builder took, beside sessions, wasn't left unsent"
+        );
+        assert!(
+            matches!(went(Some(75), false, || false), Went::Nowhere),
+            "a run no builder took, beside no sessions, wasn't left to run here"
+        );
         assert_eq!(went(Some(75), false, || true).kept(), untaken);
         // Only a run nothing took is worth a second ask.
         assert_eq!(went(Some(0), true, unasked).kept(), Ok(true));
