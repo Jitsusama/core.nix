@@ -17,10 +17,10 @@ use super::surfaced::{answered_in_the_interface, steer_by};
 use super::*;
 
 /// The address heron's session goes by, as kestrel's stub says.
-const ON_HERON: &str = "HERON1";
+pub(super) const ON_HERON: &str = "HERON1";
 
 /// The want heron's session asks its person by.
-const WANT: &str = "question@2026-12-17T09:30:00.000Z";
+pub(super) const WANT: &str = "question@2026-12-17T09:30:00.000Z";
 
 /// What kestrel's node, which lends heron, tells skiff of heron's
 /// session: a stub that asks its person to pick one of two.
@@ -44,7 +44,7 @@ fn pick() -> Value {
 
 /// Skiff under `dir`, its asker judged `by`, told by kestrel of
 /// heron's session and reaching heron by no link of its own.
-fn skiff_told_of_heron(dir: &Path, by: By) -> Shared<Memory> {
+pub(super) fn skiff_told_of_heron(dir: &Path, by: By) -> Shared<Memory> {
     let skiff = skiff_listening(dir, by);
     skiff.store.start_elsewhere("h-1", "kestrel", stub());
     skiff.read_sessions();
@@ -52,7 +52,7 @@ fn skiff_told_of_heron(dir: &Path, by: By) -> Shared<Memory> {
 }
 
 /// The steers `handed` holds, as kestrel's link was handed them.
-fn handed_to(handed: &Mutex<Vec<Steer>>) -> Vec<Steer> {
+pub(super) fn handed_to(handed: &Mutex<Vec<Steer>>) -> Vec<Steer> {
     handed.lock().expect("the steers handed on").clone()
 }
 
