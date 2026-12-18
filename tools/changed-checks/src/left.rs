@@ -27,7 +27,8 @@
 //! of the gate, which runs beside it, and of which a lent builder
 //! holds no folder: `merge-net ready` holds the gate's pass, and that
 //! it built the library (`src/ready/writers.rs` there), and the set
-//! laid at each main builds the checks on what merged.
+//! laid at the newest main that moved the crate builds the checks on
+//! what merged.
 //!
 //! A run that builds leaves unbuilt, too, each check main leaves to
 //! the net, whatever the change moves (`left/net.rs`), and, where the

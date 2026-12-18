@@ -484,8 +484,9 @@ the library as well, by the head's own log: it says which copy of the gate
 ran, which is then main's, red where the build compiled nothing of the
 head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
 as that build ends well. The log alone is still the pass. The checks left
-are built on what merged, by the set mycelium's keeper lays at each main,
-which is where what only an optimised or a static build shows is found.
+are built on what merged, by the set mycelium's keeper lays at the newest
+main that moved the crate, which may hold several merges and is where what
+only an optimised or a static build shows is found.
 
 A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
 by no run before a merge, whatever the change moves; the line's second name

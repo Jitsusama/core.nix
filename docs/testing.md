@@ -255,9 +255,10 @@ the list itself, has each of them built, as has a tree that is no commit and
 a check whose twin the run leaves to the writers' gate. The run says each
 check it left so in the line it says one left to the net by, and why where
 it builds one all the same. The net builds such a check at the main that
-moved it, and mycelium's keeper's set at each main that moved the crate,
-which is where a fault only an optimised or a static build of the tests
-shows is found, and is the merge's writer's to take back
+moved it, which is where a fault only an optimised or a static build of the
+tests shows is found at each main, and is the merge's writer's to take
+back. The set mycelium's keeper lays builds it too, at the newest main that
+moved the crate, which may hold several merges
 (`tools/changed-checks/src/left/merge.rs`).
 
 A run that builds and no VM test, as a gate before a merge, begins its
