@@ -1,0 +1,65 @@
+prices: one-hour write rate
+## Effort changes (first call after each change of level)
+f40-effort:
+   high0: 4 calls $0.087; first  Fable prompt   45422 read   45349 write      69 fresh      4 out   106 $0.0121
+  medium: 6 calls $0.128; first  Fable prompt   48750 read   48601 write     145 fresh      4 out   105 $0.0137  (prompt before the change 48684)
+   high1: 6 calls $0.132; first  Fable prompt   53167 read   53041 write     122 fresh      4 out   107 $0.0142  (prompt before the change 53099)
+f150-effort:
+   high0: 4 calls $0.168; first  Fable prompt  161325 read  161250 write      71 fresh      4 out   106 $0.0316
+  medium: 6 calls $0.246; first  Fable prompt  164707 read  164536 write     167 fresh      4 out   105 $0.0334  (prompt before the change 164641)
+   high1: 6 calls $0.250; first  Fable prompt  169144 read  169012 write     128 fresh      4 out   107 $0.0337  (prompt before the change 169076)
+f300-effort:
+   high0: 4 calls $0.271; first  Fable prompt  315505 read  315369 write     132 fresh      4 out   106 $0.0583
+  medium: 6 calls $0.401; first  Fable prompt  318866 read  318700 write     162 fresh      4 out   105 $0.0593  (prompt before the change 318800)
+   high1: 6 calls $0.404; first  Fable prompt  323305 read  323173 write     128 fresh      4 out   107 $0.0596  (prompt before the change 323237)
+o150-effort:
+   high0: 4 calls $0.138; first   Opus prompt  161371 read  161296 write      71 fresh      4 out   106 $0.0294
+  medium: 6 calls $0.207; first   Opus prompt  164735 read  164558 write     173 fresh      4 out   105 $0.0306  (prompt before the change 164669)
+   high1: 6 calls $0.212; first   Opus prompt  169217 read  169048 write     165 fresh      4 out   107 $0.0313  (prompt before the change 169149)
+f150-astra-effort:
+   high0: 6 calls $0.855; first  Astra prompt  106984 read   29538 write   77443 fresh      3 out    35 $0.6459
+  medium: 6 calls $0.253; first  Astra prompt  110367 read  110135 write     229 fresh      3 out    32 $0.0391  (prompt before the change 110177)
+   high1: 6 calls $0.261; first  Astra prompt  113487 read  113398 write      86 fresh      3 out    37 $0.0391  (prompt before the change 113433)
+## Compaction, then stay or switch
+f150-compact: 161,265 tokens to 42,428; the summary read 161,257 from cache, took 559 fresh and wrote 1,893 out, $0.094; written on the spot by the conversation summariser in 28.2 s
+    after-compact-stay: 10 calls $0.447; first  Fable prompt   60356 read   44981 write   15371 fresh      4 out   106 $0.2177
+                warmup: 1 calls $0.032; first  Fable prompt  161261 read  160872 write     385 fresh      4 out     4 $0.0324
+             then opus: 10 calls $0.276 (cold $0.571); first   Opus prompt   60358 read   44981 write   15373 fresh      4 out   106 $0.1127; first cold $0.407, one-time $0.395
+            then astra: 10 calls $0.267 (cold $0.500); first  Astra prompt   39750 read   29538 write   10209 fresh      3 out    32 $0.0945; first cold $0.327, one-time $0.313
+           then sonnet: 10 calls $0.103 (cold $0.214); first Sonnet prompt   60358 read   44981 write   15373 fresh      4 out   106 $0.0422; first cold $0.153, one-time $0.148
+f300-compact: 315,433 tokens to 34,670; the summary read 315,376 from cache, took 608 fresh and wrote 1,990 out, $0.124; written on the spot by the conversation summariser in 30.9 s
+    after-compact-stay: 10 calls $0.264; first  Fable prompt   48005 read   44981 write    3020 fresh      4 out   106 $0.0517
+                warmup: 1 calls $0.060; first  Fable prompt  315380 read  314983 write     393 fresh      4 out    53 $0.0600
+             then opus: 10 calls $0.176 (cold $0.471); first   Opus prompt   48005 read   44981 write    3020 fresh      4 out   106 $0.0296; first cold $0.324, one-time $0.315
+            then astra: 10 calls $0.176 (cold $0.408); first  Astra prompt   31539 read   29538 write    1998 fresh      3 out    32 $0.0271; first cold $0.260, one-time $0.248
+           then sonnet: 10 calls $0.064 (cold $0.175); first Sonnet prompt   48005 read   44981 write    3020 fresh      4 out   106 $0.0111; first cold $0.122, one-time $0.118
+## Timing
+tm1-back50:
+        warmup: first  Fable prompt   45074 read   44981 write      89 fresh      4 out     4 $0.0089  cold $0.606
+          grow: first  Fable prompt   45139 read   45070 write      65 fresh      4 out   104 $0.0120  cold $0.610
+           out: first  Haiku prompt   86477 read   44981 write   41492 fresh      4 out   119 $0.0074  cold $0.015
+  out-after-50min: first  Haiku prompt   88457 read   87959 write     494 fresh      4 out   166 $0.0009  cold $0.015
+  back-after-50min: first  Fable prompt   89987 read   86286 write    3697 fresh      4 out   107 $0.0678  cold $1.213
+         back2: first  Fable prompt   91726 read   91584 write     138 fresh      4 out   102 $0.0207  cold $1.236
+tm2-back70:
+        warmup: first  Fable prompt   45074 read   44981 write      89 fresh      4 out     4 $0.0089  cold $0.606
+          grow: first  Fable prompt   45139 read   45070 write      65 fresh      4 out   104 $0.0120  cold $0.610
+           out: first  Haiku prompt   87159 read   44981 write   42174 fresh      4 out   151 $0.0075  cold $0.015
+  back-after-70min: first  Fable prompt   89443 read   44981 write   44458 fresh      4 out   862 $0.6341  cold $1.231
+         back2: first  Fable prompt   92422 read   91914 write     504 fresh      4 out   102 $0.0257  cold $1.246
+tm3-idle-live:
+        warmup: first  Fable prompt   45282 read   16848 write   28432 fresh      2 out     4 $0.3851  cold $0.609
+          grow: first  Fable prompt   45352 read   17114 write   28234 fresh      4 out   140 $0.3871  cold $0.614
+   before-idle: first  Fable prompt   84911 read   84664 write     243 fresh      4 out   103 $0.0210  cold $1.145
+  after-70min-idle-live: first  Fable prompt   86953 read   44981 write   41968 fresh      4 out   772 $0.5976  cold $1.195
+        after2: first  Fable prompt   89305 read   88952 write     349 fresh      4 out   107 $0.0233  cold $1.204
+tm4-idle-dead-prep:
+        warmup: first  Fable prompt   45282 read   16848 write   28432 fresh      2 out    21 $0.3857  cold $0.609
+          grow: first  Fable prompt   45372 read   45280 write      88 fresh      4 out   110 $0.0125  cold $0.613
+   before-idle: first  Fable prompt   79021 read   78779 write     238 fresh      4 out   103 $0.0199  cold $1.065
+tm4-cold-stay:
+     cold-stay: first  Fable prompt   80885 read   44981 write   35900 fresh      4 out   724 $0.5144  cold $1.111
+tm4-cold-opus:
+   cold-switch: first   Opus prompt   80889 read   44981 write   35904 fresh      4 out   351 $0.2547  cold $0.549
+tm4-cold-astra:
+   cold-switch: first  Astra prompt   52705 read       0 write   52702 fresh      3 out    32 $0.4332  cold $0.433
