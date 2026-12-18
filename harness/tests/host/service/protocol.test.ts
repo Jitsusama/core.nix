@@ -205,6 +205,18 @@ describe("wire validation", () => {
 				sprout: '{"v":1,"words":"mend the harbour"}',
 				env: { PI_SCREEN: "none" },
 			},
+			// The key that once asked for a session above others: nothing sends
+			// it, and it is still taken, and read nowhere, until a change to
+			// the protocol raises host/generation for a reason of its own.
+			{
+				v: 1,
+				id: "o",
+				op: "open",
+				cwd: "/repo",
+				attended: true,
+				quest: "QEST-20261112-ABCDEF",
+				orchestrate: true,
+			},
 			// pi's highest thinking level, which its --thinking takes too.
 			{
 				v: 1,
@@ -265,17 +277,6 @@ describe("wire validation", () => {
 			{ ...close, op: "heap-snapshot", by: "" },
 			{ ...close, op: "heap-snapshot", keepRaw: "yes" },
 			{ v: 1, id: "a", op: "adopt", sessionFile: "relative", attended: true },
-			// An open asks for no session above others: the key that once did
-			// is one the protocol doesn't name, as any other.
-			{
-				v: 1,
-				id: "o",
-				op: "open",
-				cwd: "/repo",
-				attended: true,
-				quest: "QEST-20261112-ABCDEF",
-				orchestrate: true,
-			},
 			// Only how a session runs its commands, never a key or a path.
 			...[
 				{ API_KEY: "secret" },
