@@ -199,18 +199,21 @@ describe("the person's say as a fenced program reads it from the files laid", ()
 		});
 	});
 
-	it("reads what was read ten seconds before, and no more than that", () => {
+	it("reads what was read ten seconds before, and nothing read a millisecond earlier", () => {
 		const files = laid({ "/told/b": file(post), "/told/a": file(lets) });
 
-		expect(readAt(files, NOW + TOLD_FRESH_MS)).toHaveProperty("reads");
 		expect(TOLD_FRESH_MS).toBe(10_000);
+		expect(readAt(files, NOW + TOLD_FRESH_MS)).toHaveProperty("reads");
+		expect(readAt(files, NOW + TOLD_FRESH_MS + 1)).toEqual({
+			old: expect.stringContaining("its reader read 11 s before"),
+		});
 	});
 
 	it.each([
 		[
 			"the biddings were read too long before",
 			{ "/told/b": file(post, false, NOW - 14_400), "/told/a": file(lets) },
-			`${TOLD_BIDDINGS} holds what its reader read 14 s before this machine's clock now, and no post goes by a read more than 10 s from it, since the person may have declined since; ask the act again, and its row's readers read anew`,
+			`${TOLD_BIDDINGS} holds what its reader read 15 s before this machine's clock now, and no post goes by a read more than 10 s from it, since the person may have declined since; ask the act again, and its row's readers read anew`,
 		],
 		[
 			"the arrangements were read by a clock ahead of this one",

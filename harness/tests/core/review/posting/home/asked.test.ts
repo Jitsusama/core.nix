@@ -131,6 +131,25 @@ describe("asking the person's own machine to post a review", () => {
 		expect(refused.message).toContain(
 			"Publish again: each ask has that machine read the person's say anew",
 		);
+		expect(refused.message).toContain(
+			"Where it ends so again, that machine reads the host slower than it lets a read stand: Send the person's steward",
+		);
+	});
+
+	it("counts the ask made again for an old read among none of its asks of a busy machine", async () => {
+		const { road, asked, paused } = standIn(
+			OLD,
+			...[1, 2, 3, 4, 5, 6].map(() => BUSY),
+		);
+
+		const refused = await postingHome(road)(PAGE, DRAFT).catch(
+			(error: HomePostRefused) => error,
+		);
+
+		expect(refused).toMatchObject({ kind: "busy" });
+		expect(String(refused)).toContain("each of the 6 times");
+		expect(asked).toHaveLength(7);
+		expect(paused).toHaveLength(5);
 	});
 
 	it("says so where it was posting for others every time", async () => {

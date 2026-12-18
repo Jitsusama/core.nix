@@ -10,7 +10,12 @@
  * host holds the post.
  */
 
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -23,7 +28,7 @@ import {
 	keptIn,
 	postAtHome,
 } from "../../../../../lib/core/review/posting/home/at-home.ts";
-import { laidSaid } from "../../../../../lib/core/review/posting/home/node-said.ts";
+import { sayAsker } from "../../../../../lib/core/review/posting/home/node-said.ts";
 import {
 	draftWritten,
 	ENDS,
@@ -454,6 +459,63 @@ describe("the person's say, asked again as the last step before the post", () =>
 		expect(posted).toEqual([]);
 	});
 
+	it("posts and writes down by what the last ask heard, not the first", async () => {
+		const on = {
+			by: "arrangement",
+			surface: "desk",
+			at: "2026-12-17T09:59:59Z",
+		} as const;
+		const { run, record } = machine({
+			node: says([], undefined, { says: "post", on }),
+		});
+
+		const ended = await run();
+
+		expect(postedFrom("out" in ended ? ended.out : "")?.on).toEqual(on);
+		expect(JSON.parse(readFileSync(record, "utf8").trim()).on).toEqual(on);
+	});
+
+	it("posts nothing where the node listed their biddings at the first ask and not at the last", async () => {
+		const { run, posted, record } = machine({
+			node: says([], undefined, { says: "unheard" }),
+		});
+
+		const ended = await run();
+
+		expect(ended.code).toBe(ENDS.old);
+		expect("why" in ended ? ended.why : "").toMatch(
+			/^this machine's node listed what the person bid .*; ask the act again$/,
+		);
+		expect(posted).toEqual([]);
+		expect(keptIn(record)).toEqual([]);
+	});
+
+	it("posts by the list where no node listed them at either ask, as it did with one ask", async () => {
+		const { run, posted } = machine({ node: says([], { says: "unheard" }) });
+
+		expect(await run()).toMatchObject({ code: 0 });
+		expect(posted).toHaveLength(1);
+	});
+
+	it("posts nothing where a review of that head was written down between the two asks", async () => {
+		let asks = 0;
+		const { run, posted, record } = machine({
+			node: async () => {
+				asks += 1;
+				if (asks === 2) {
+					appendFileSync(
+						record,
+						`${JSON.stringify({ pull: PAGE, head: HEAD, verdict: "comment" })}\n`,
+					);
+				}
+				return undefined;
+			},
+		});
+
+		expect(await run()).toMatchObject({ code: ENDS.again });
+		expect(posted).toEqual([]);
+	});
+
 	it.each([
 		["too old to post by", "old", ENDS.old],
 		["no longer read", "unread", ENDS.shape],
@@ -506,9 +568,7 @@ describe("the person's say, asked again as the last step before the post", () =>
 				},
 				clock,
 			);
-			return machine({
-				node: async (of) => (told ? laidSaid(told(), of) : undefined),
-			});
+			return machine({ node: sayAsker(told, undefined) });
 		}
 
 		it("posts where they bid nothing at either read", async () => {
