@@ -38,7 +38,12 @@
  * turns were in no listing and nothing said where. So each is held
  * against the log that came. A log is only added to, and placing one
  * rewrites its header alone, so the one that came begins with all an
- * older one holds unless that one took more here. One that holds a
+ * older one holds unless that one took more here. A log that came
+ * rolled begins with none of it, and is asked instead whether it
+ * holds, or names as its parent's last, the older one's last message
+ * or an entry after it ([`log-held.ts`](log-held.ts)): such a log
+ * holds no message the session's whole log lacks, and is put aside
+ * as one that holds no more. One that holds a
  * message past what the two share is left and said, for the session
  * to tell the person, and so is one that couldn't be held against
  * it. Entries of other kinds count for nothing, as they do to a start
@@ -58,7 +63,12 @@
  * it holds a message the log that came doesn't, or the two can't be
  * held against each other, it is first given a second name, as the
  * others are renamed to, and said apart, as the one log here that
- * was written over: the log that came then takes its first name in
+ * was written over. Where the log that came is rolled and holds its
+ * last message, it is given the name of a log put aside and said to
+ * nobody: it holds more lines than the one that came and no message
+ * the session's whole log lacks, and that whole log may not have
+ * landed yet, so its copy here stays. Either way the log that came
+ * then takes its first name in
  * one step, so no start in between finds the folder without a log.
  * What it holds of other kinds past what they share is written over
  * with it. One that names another session is never written over: a
@@ -99,12 +109,10 @@
 
 import {
 	closeSync,
-	fstatSync,
 	linkSync,
 	lstatSync,
 	openSync,
 	readdirSync,
-	readSync,
 	renameSync,
 	rmSync,
 	statSync,
@@ -116,6 +124,7 @@ import { giveSteer } from "../../mesh/steer.ts";
 import { FROM_MACHINE } from "../../mesh/steer-who.ts";
 import { errnoOf, isGone } from "../files/errno.ts";
 import { headerId } from "../quest/reopening/carried.ts";
+import { beyond } from "./log-held.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
 
@@ -129,6 +138,9 @@ const SESSION_LOG = ".jsonl";
  * A fenced command writes that record and no name in pi's store.
  */
 export const KEPT_FIRST_AS = ".kept-";
+
+/** What a log put aside is named with, between its own name and the time. */
+const PUT_ASIDE_AS = ".aside-";
 
 /** What became of a session's older logs. */
 export interface OlderLogs {
@@ -205,7 +217,7 @@ export function olderLogsAside(
 			continue;
 		}
 		try {
-			const to = freeName(`${older}.aside-${stampOf(now)}`);
+			const to = freeName(`${older}${PUT_ASIDE_AS}${stampOf(now)}`);
 			move(older, to);
 			aside.push(to);
 		} catch (error) {
@@ -219,8 +231,9 @@ export function olderLogsAside(
 
 /**
  * Why the log at `older` is left for what it holds, or nothing where
- * it holds no message the log at `placed` lacks. Short of knowing,
- * it is left: what it may hold is in no other copy.
+ * it holds no message the log at `placed` lacks, or none but those
+ * the whole log `placed` was rolled from holds (log-held.ts). Short
+ * of knowing, it is left: what it may hold is in no other copy.
  */
 function leftFor(
 	older: string,
@@ -260,6 +273,14 @@ export interface KeepingBefore {
  * held against `coming` is kept too: what it may hold is in no other
  * copy.
  *
+ * One whose messages `coming` lacks only because it was rolled, each
+ * of them in the whole log it was rolled from (log-held.ts), is put
+ * aside as an older log is, under the name one of those takes, and
+ * nothing is answered: it holds no turn in no other copy, so no
+ * record names it as kept first and the session is told nothing of
+ * it. It still lies there whole, since the log that came holds less
+ * than it and that whole log may not have landed.
+ *
  * It keeps its first name as well, until the log that comes is
  * renamed over it in one step: a start in its folder meanwhile opens
  * it, never an empty session, and an arrival killed between the two
@@ -296,18 +317,22 @@ export function keptBefore(
 	}
 	const more = beyond(coming, path, compared, longest);
 	if (more === "nothing" || more === "entries") return undefined;
+	const held = more === "held";
 	for (;;) {
-		const to = freeName(`${path}${KEPT_FIRST_AS}${stampOf(now)}`);
+		const as = held ? PUT_ASIDE_AS : KEPT_FIRST_AS;
+		const to = freeName(`${path}${as}${stampOf(now)}`);
 		try {
 			name(path, to);
-			return to;
+			return held ? undefined : to;
 		} catch (error) {
 			// Another arrival took that name since the look: the next free
 			// one is tried, and nothing of its is written over.
 			if (errnoOf(error) === "EEXIST") continue;
-			// A disk that names no file twice: it goes by the one name.
-			renameSync(path, to);
-			return to;
+			// A disk that names no file twice: it goes by the one name, and
+			// as one kept first, so it is put back where the copy fails.
+			const kept = freeName(`${path}${KEPT_FIRST_AS}${stampOf(now)}`);
+			renameSync(path, kept);
+			return kept;
 		}
 	}
 }
@@ -338,170 +363,6 @@ export function putBackBefore(
 	} catch (error) {
 		return { at: aside, why: messageOf(error) };
 	}
-}
-
-/** How much of two logs is held to compare them, at a time. */
-const COMPARED_AT_ONCE = 2 ** 20;
-
-/** What a log holds past what it shares with the one that came. */
-type Beyond = "nothing" | "entries" | "a message";
-
-/**
- * What the log at `older` holds, past its header, beyond what the log
- * at `came` begins with past its own: a log is only added to, and
- * placing one rewrites its header alone, so where `came` begins with
- * all of it, `older` holds nothing `came` lacks. Where it doesn't,
- * the lines of `older` from the first the two differ on are read for
- * a message, the one kind of entry that says the session ran
- * (went.ts). Nothing where either can't be read, or has no whole
- * header: the two were then never held against each other.
- */
-function beyond(
-	came: string,
-	older: string,
-	chunk = COMPARED_AT_ONCE,
-	longest?: number,
-): Beyond | undefined {
-	const open: number[] = [];
-	try {
-		const [its, their] = [older, came].map((path) => {
-			const fd = openSync(path, "r");
-			open.push(fd);
-			return { fd, at: pastHeader(fd), size: fstatSync(fd).size };
-		});
-		if (its?.at === undefined || their?.at === undefined) return undefined;
-		const shared = Math.min(its.size - its.at, their.size - their.at);
-		// Where the line the two first differ on begins, in the older log.
-		let line = its.at;
-		let differ = its.size - its.at > shared;
-		const one = Buffer.alloc(chunk);
-		const other = Buffer.alloc(chunk);
-		for (let done = 0; done < shared; ) {
-			const most = Math.min(shared - done, chunk);
-			const read = readSync(its.fd, one, 0, most, its.at + done);
-			// Shorter than it was a moment ago: no longer the log looked at.
-			if (read === 0) return undefined;
-			if (!filled(their.fd, other, read, their.at + done)) return undefined;
-			const mine = one.subarray(0, read);
-			const same = sameUntil(mine, other.subarray(0, read));
-			const ended = mine.subarray(0, same).lastIndexOf(0x0a);
-			if (ended !== -1) line = its.at + done + ended + 1;
-			if (same < read) {
-				differ = true;
-				break;
-			}
-			done += read;
-		}
-		if (!differ) return "nothing";
-		const message = messageFrom(its.fd, line, its.size, chunk, longest);
-		if (message === undefined) return undefined;
-		return message ? "a message" : "entries";
-	} catch {
-		// One that can't be read isn't known to hold nothing more.
-		return undefined;
-	} finally {
-		for (const fd of open) closeSync(fd);
-	}
-}
-
-/** How many bytes `one` and `other`, of one length, begin alike with. */
-function sameUntil(one: Buffer, other: Buffer): number {
-	if (one.equals(other)) return one.length;
-	let same = 0;
-	while (one[same] === other[same]) same += 1;
-	return same;
-}
-
-/**
- * The most of one line that is held to read it: far past any entry pi
- * writes, a tool's whole output among them. A log's lines are a
- * fenced command's to write where it lies in a folder one can reach,
- * and a line is held whole to be read.
- */
-const MOST_OF_A_LINE = 64 * 2 ** 20;
-
-/**
- * Whether the log line `line` is a message that shows the session
- * ran, as a start reads one (went.ts), but for its time, which
- * nothing here asks: any entry of that kind but one whose run was
- * aborted, which only an assistant's says.
- */
-function isMessage(line: string): boolean {
-	let entry: unknown;
-	try {
-		entry = JSON.parse(line);
-	} catch {
-		// A line cut short, or no entry.
-		return false;
-	}
-	if (typeof entry !== "object" || entry === null) return false;
-	const { type, message } = entry as Record<string, unknown>;
-	if (type !== "message") return false;
-	const said = (message ?? {}) as { stopReason?: unknown };
-	return said.stopReason !== "aborted";
-}
-
-/**
- * Whether a line of the log open as `fd`, from `from` to `size`, is a
- * message. Its last line counts though nothing ends it: a line cut
- * short reads as no entry. Nothing where a line runs past
- * {@link MOST_OF_A_LINE}: it was never read, so it isn't known to be
- * none.
- */
-function messageFrom(
-	fd: number,
-	from: number,
-	size: number,
-	chunk: number,
-	most = MOST_OF_A_LINE,
-): boolean | undefined {
-	const held = Buffer.alloc(chunk);
-	let parts: Buffer[] = [];
-	let length = 0;
-	const isMessageHeld = () => isMessage(Buffer.concat(parts).toString("utf8"));
-	for (let at = from; at < size; ) {
-		const read = readSync(fd, held, 0, Math.min(chunk, size - at), at);
-		if (read === 0) break;
-		const had = held.subarray(0, read);
-		let start = 0;
-		for (
-			let end = had.indexOf(0x0a);
-			end !== -1;
-			end = had.indexOf(0x0a, start)
-		) {
-			parts.push(Buffer.from(had.subarray(start, end)));
-			if (isMessageHeld()) return true;
-			parts = [];
-			length = 0;
-			start = end + 1;
-		}
-		parts.push(Buffer.from(had.subarray(start)));
-		length += read - start;
-		if (length > most) return undefined;
-		at += read;
-	}
-	return isMessageHeld();
-}
-
-/** The most of a log read for its header: far past any pi writes. */
-const HEADER_LIMIT = 64 * 1024;
-
-/** Where the log open as `fd` goes on past its header's line, or nothing where that line isn't whole. */
-function pastHeader(fd: number): number | undefined {
-	const start = Buffer.alloc(HEADER_LIMIT);
-	const read = readSync(fd, start, 0, HEADER_LIMIT, 0);
-	const end = start.subarray(0, read).indexOf(0x0a);
-	return end === -1 ? undefined : end + 1;
-}
-
-/** Whether `count` bytes of the file open as `fd`, from `at`, were read into `into`. */
-function filled(fd: number, into: Buffer, count: number, at: number): boolean {
-	for (let had = 0; had < count; ) {
-		const read = readSync(fd, into, had, count - had, at + had);
-		if (read === 0) return false;
-		had += read;
-	}
-	return true;
 }
 
 /** What a log left where it was costs, and what puts it right. */

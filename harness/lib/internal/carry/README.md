@@ -233,7 +233,9 @@ a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
 `tree-mark.ts` for the mark a room's tree bears in its folder, naming
 the hypha it was made for, `tree-top.ts` for that tree's top laid so
 the node's account may stand in it,
-`arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
+`arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-held.ts`
+for what an older log holds that the one that came lacks, a rolled
+one asked by its entries' ids, `log-in-use.ts`,
 `tree-turns.ts` for the turns every arrival on a machine takes to
 make a tree, so their sum is bounded,
 `scratch-laid.ts` for the archive laid where its session lands,
