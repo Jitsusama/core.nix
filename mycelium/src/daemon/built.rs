@@ -65,7 +65,8 @@ pub struct Given {
 /// watch told of a change while its kind rests is given the resting
 /// build and the moment the rest is over, and asks again once it is,
 /// with the watches woken then, so no change is dropped and none
-/// waits longer than a window past the rest.
+/// waits longer than a window past the rest. A kind its daemon names
+/// as never resting is built as it always was ([`Built::unrested`]).
 ///
 /// The watches woken of any kind ask at one moment ([`Built::due`]), so
 /// the kinds they watch are built one after another there, each of what
@@ -83,20 +84,39 @@ pub struct Built {
     /// once one has been woken. Never held while a kind is built, so a
     /// watch reads it without waiting on a build.
     due: Mutex<Option<Instant>>,
+    /// The kinds that never rest longer than [`BETWEEN_SENDS`].
+    unrested: &'static [&'static str],
 }
 
 impl Built {
-    /// One whose `kinds` never rest longer than [`BETWEEN_SENDS`].
+    /// One whose `kinds` never rest longer than [`BETWEEN_SENDS`],
+    /// however costly their builds: the kinds a watcher waits on to
+    /// act, where a viewer only looks. A node's link ends send a line
+    /// its person typed only once their watch of its marks says the
+    /// line may leave, and a rest there is a wait he would feel.
     #[must_use]
-    pub fn unrested(_kinds: &'static [&'static str]) -> Self {
-        Self::default()
+    pub fn unrested(kinds: &'static [&'static str]) -> Self {
+        Self {
+            unrested: kinds,
+            ..Self::default()
+        }
     }
 
     /// Whether `kind` rests longer than [`BETWEEN_SENDS`] where its
     /// builds are costly.
     #[must_use]
-    pub fn rests(&self, _kind: &str) -> bool {
-        true
+    pub fn rests(&self, kind: &str) -> bool {
+        !self.unrested.contains(&kind)
+    }
+
+    /// How long `kind` rests after the newest of the builds that
+    /// `took` so.
+    fn rest_of(&self, kind: &str, took: Took) -> std::time::Duration {
+        if self.rests(kind) {
+            took.rests()
+        } else {
+            BETWEEN_SENDS
+        }
     }
 
     /// The moment a watch woken now asks at: the one the watches woken
@@ -156,7 +176,7 @@ impl Built {
                 let until = None;
                 return Some(Given { build, until });
             }
-            let until = last.at + last.took.rests();
+            let until = last.at + self.rest_of(kind, last.took);
             if now < until {
                 count.asked(kind);
                 let until = Some(until);
@@ -178,7 +198,7 @@ impl Built {
         };
         builds.insert(kind.to_owned(), last);
         count.made(kind, now.elapsed());
-        count.rests(kind, took.rests());
+        count.rests(kind, self.rest_of(kind, took));
         let until = None;
         Some(Given { build, until })
     }

@@ -1780,7 +1780,9 @@ last send, so a reader too slow for it is sent the latest rather than a
 backlog. Every watch of a kind shares one reading of its records, made
 no sooner after the reading before it than a second or 1,500 times the
 processor time the middle one of the kind's last three readings took,
-whichever is longer, and four seconds at the most. Once its kind's rest
+whichever is longer, and four seconds at the most; a kind a watcher
+waits on to act, as an end of a link waits on `leaves` to send a line,
+is read each second whatever its readings take. Once its kind's rest
 is over, a watch asks at the moment the daemon's watches next ask, a
 second later at the most. So while a kind changes steadily a change may
 reach a watch up to two seconds after it was made, or up to a second
