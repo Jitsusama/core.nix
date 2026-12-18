@@ -21,6 +21,10 @@
 //! summary is: "about $960 today", or while the screen is shared the quiet
 //! list's first side, which holds no amount. The summary that answers
 //! "spend" names its rows too, in order.
+//!
+//! Three rows are of no line: where the account rents machines, today's
+//! row is served as «Model Calls» with the machines' rent and the two
+//! summed after it (`split.rs`).
 
 use ready_rows::kept::Kept;
 use serde::Deserialize;
@@ -136,7 +140,11 @@ impl Served {
         for (place, of, summary) in places {
             let beside = vec![summary];
             let kept = self.places.entry(place).or_default();
-            kept.take(rows(place, &of, reports, words), beside);
+            let mut made = rows(place, &of, reports, words);
+            if place == PLACE {
+                crate::split::split(&mut made, whole);
+            }
+            kept.take(made, beside);
             told.extend(
                 kept.all()
                     .map(|record| (text(record, "key").to_owned(), record.clone())),

@@ -813,6 +813,9 @@ pub fn pass(
     steps.wrote(config, &shown);
     hub.publish(&collection, Some(&standing));
     hub.offer(&shown.actions);
+    // What the ask `turns` prices a turn by: a few models' ratios, the
+    // one thing a pass does for it.
+    hub.priced(&picture.ratios, picture.fed);
     steps.ended("written");
     // Telling is best effort: the shell has its figures whether or not a
     // notice could be given, as with no notification server yet at login.
@@ -1009,6 +1012,16 @@ fn doer(config: &Config, wake: Sender<Wake>) -> Doer {
     })
 }
 
+/// The hub of a watch that runs: one that does the shell's acts and
+/// reads a session's turns from the history when asked, neither of
+/// which a watch serving only what was written does.
+fn armed(config: &Config, wake: Sender<Wake>) -> Result<Arc<Hub>, String> {
+    let hub = hub(config)?;
+    hub.doing(doer(config, wake));
+    hub.reading(crate::turns_asked::reader(config));
+    Ok(hub)
+}
+
 fn hub(config: &Config) -> Result<Arc<Hub>, String> {
     let since = u64::try_from(jiff::Timestamp::now().as_millisecond()).unwrap_or_default();
     // A vocabulary that can't be read leaves each word its id, as the
@@ -1198,8 +1211,7 @@ pub fn run(config: &Config) -> Result<(), String> {
     // What a silence is counted from, handed from pass to pass.
     let mut lapse = Lapse::after_start(start.began.at, held);
     let (wake, inbox): (Sender<Wake>, Receiver<Wake>) = mpsc::channel();
-    let hub = hub(config)?;
-    hub.doing(doer(config, wake.clone()));
+    let hub = armed(config, wake.clone())?;
     listen(&config.socket(), wake.clone(), Arc::clone(&hub))?;
     let watches = watch(config.clone(), wake.clone());
     tick(wake.clone());
@@ -2735,6 +2747,10 @@ mod waits_tests;
 #[cfg(test)]
 #[path = "daemon_rent_tests.rs"]
 mod rent_tests;
+
+#[cfg(test)]
+#[path = "daemon_top_tests.rs"]
+mod top_tests;
 
 #[cfg(test)]
 #[path = "daemon_beats_tests.rs"]
