@@ -204,17 +204,67 @@ mod tests {
         // It asks him nothing, so nothing is said to need his answer.
         assert!(!heard[0].asks, "having been seen is asked of him");
         assert_eq!(heard[0].offers.told, [""; 0], "it says it needs him");
+        // One that takes his words beside that asks them of him,
+        // and they are given on its machine.
+        let worded = pointed(listed(&page(&seen), &json!("kestrel"), &Value::Null));
+        assert!(worded[0].asks, "his words are asked of him nowhere");
+        let told = worded[0].offers.told.first().map(String::as_str);
+        assert_eq!(told, Some(SAYS), "it doesn't say where");
     }
 
     #[test]
-    fn one_only_heard_of_that_comes_with_no_words_is_said_to_be_on_its_machine() {
-        let cell = Cell {
+    fn a_row_whose_session_says_nothing_it_asks_says_where_it_is_answered_and_no_more() {
+        let heard = [listed(&question(), &json!("kestrel"), &Value::Null)];
+        for blank in ["", " \n "] {
+            let row = super::asked(&heard, "s1", blank.to_owned());
+            assert_eq!(row, SAYS, "a row of {blank:?}");
+        }
+    }
+
+    /// The cell of the session listed in these cases, needing him.
+    fn heron() -> Cell {
+        Cell {
             address: "HERON1".to_owned(),
             name: "Sounding the Bar".to_owned(),
             session: "s1".to_owned(),
             standing: Standing::NeedsYou,
             quest: String::new(),
+        }
+    }
+
+    /// A node's answer that it holds one session, only heard of
+    /// here, with no words to join it.
+    const HEARD: &str = concat!(
+        r#"{"id":2,"records":[{"here":false,"machine":"kestrel","state":"idle","#,
+        r#""presence":{"relayedFrom":"kestrel"}}]}"#
+    );
+
+    #[test]
+    fn a_join_asked_of_the_node_says_one_only_heard_of_is_on_its_machine() {
+        // Each asks a node standing in that answers once: the join
+        // of one cell, and the join of one of several asked in a row.
+        let reach = |test: &str| {
+            let (folder, _asked) = crate::node::keyed::tests::node(test, Some(HEARD));
+            let socket = folder.0.join("node");
+            let node = crate::node::Node {
+                socket,
+                realm: None,
+            };
+            (folder, crate::reach::Reach { node, socket: None })
         };
+        let on = "HERON1's session is on kestrel";
+        let (_kept, alone) = reach("elsewhere-words");
+        let unopened = alone.words(&heron()).expect_err("nothing joins it");
+        assert_eq!(unopened.what, on, "the join of one cell");
+        let (_kept, several) = reach("elsewhere-joins");
+        let answered = several.joins(&heron()).expect("the node answered");
+        let unopened = answered.expect_err("nothing joins it");
+        assert_eq!(unopened.what, on, "the join of one of several");
+    }
+
+    #[test]
+    fn one_only_heard_of_that_comes_with_no_words_is_said_to_be_on_its_machine() {
+        let cell = heron();
         let joined = |session: &Value| joining(session, Asks::default(), &cell);
         let heard = json!({"here": false, "machine": "kestrel", "state": "idle",
             "presence": {"relayedFrom": "kestrel"}});

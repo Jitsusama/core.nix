@@ -344,7 +344,7 @@ pub(crate) mod tests {
     /// A node standing in at a socket of `test`'s own: it takes one
     /// connection, says what line it was asked and answers `line`,
     /// or hangs up where there is none.
-    fn node(test: &str, line: Option<&'static str>) -> (Folder, mpsc::Receiver<String>) {
+    pub(crate) fn node(test: &str, line: Option<&'static str>) -> (Folder, mpsc::Receiver<String>) {
         let folder = Folder::of(test);
         let listener = UnixListener::bind(folder.0.join("node")).expect("a socket is bound");
         let (tell, asked) = mpsc::channel();
