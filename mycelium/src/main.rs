@@ -166,7 +166,7 @@ mod laying;
 mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
 use mycelium::node::{glimpse::Daemon, stops_starts};
-use running::{DIDNT_RUN, Went, run_where_taken};
+use running::{DIDNT_RUN, Went, run_where_taken, sessions_machine};
 #[path = "main/keeper.rs"]
 mod keeper;
 use keeper::{Copies, Keeper, keeper_said};
@@ -8457,7 +8457,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        let ask = running::below(&machine, &asked.command, stranger);
+        let ask = running::below(&machine, &asked);
         return run_below(worker, &ask, ("mycelium", "took a run"));
     }
     let folder = said_within_home(asked.folder)?;
@@ -8699,24 +8699,6 @@ fn entries_answered(
                 ));
             }
         }
-    }
-}
-
-/// The machine `asked` names where it is a run a machine's session asks of the
-/// machine beside its own: one that needs that machine and nothing else,
-/// would rather and tolerates nothing, may not wait, says no time it
-/// lasts and names no folder, which is all a node takes of a run on
-/// its worker socket.
-fn sessions_machine(asked: &Running) -> Option<String> {
-    let work = &asked.work;
-    let plain = work.prefers.is_empty()
-        && work.tolerates.is_empty()
-        && !work.may_wait
-        && work.lasts.is_none()
-        && asked.folder.is_none();
-    match work.needs.as_slice() {
-        [Need::Machine(machine)] if plain => Some(machine.clone()),
-        _ => None,
     }
 }
 

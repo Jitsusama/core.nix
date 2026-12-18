@@ -7767,6 +7767,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
+    mod beside_cores;
     mod beside_one_node;
     mod carried_first;
     mod catch_up_left;
@@ -41912,15 +41913,12 @@ mod tests {
         };
         let mut preferring = packed(Some(GIVEN));
         preferring.work.prefers.push(crate::placement::Need::Cloud);
-        let mut tolerating = packed(Some(GIVEN));
-        tolerating.work.tolerates.push("disk-filling".to_owned());
         let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
                        beside this one: ask it from the machine that made skiff, if one did, \
                        whose runs it takes";
         let needs = "it needs more of a machine than that it is skiff: ask it again needing \
                      nothing else of one";
-        let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
-                       and tolerating nothing";
+        let prefers = "it prefers something of a machine: ask it again preferring nothing";
         let unnamed = format!("it names no hypha: {NO_MADE}tern asked skiff a run under no hypha");
         let no_id = format!(
             "the hypha it names is no hypha's id: {NO_MADE}tern asked skiff a run under what \
@@ -41957,7 +41955,6 @@ mod tests {
                 needs,
             ),
             (preferring, prefers),
-            (tolerating, prefers),
             (
                 Run {
                     folder: Some(PathBuf::from("work")),
@@ -42096,8 +42093,7 @@ mod tests {
             (needs_and_prefers, needs),
             (
                 prefers_and_folder,
-                "it prefers or tolerates something of a machine: ask it again preferring and \
-                 tolerating nothing",
+                "it prefers something of a machine: ask it again preferring nothing",
             ),
             (
                 folder_and_no_quest,

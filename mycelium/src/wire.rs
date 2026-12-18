@@ -104,7 +104,7 @@ pub use rests::{Rest, Rests};
 mod returned;
 pub use returned::{Returned, Unread};
 mod run;
-pub use run::Run;
+pub use run::{Cores, Run};
 mod saying;
 pub use saying::Saying;
 pub mod sessions_on;
