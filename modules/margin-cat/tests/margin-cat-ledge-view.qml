@@ -1394,9 +1394,10 @@ ShellRoot {
                 home = { x: 626, y: 336 };
                 tile = { id: 1, column: 2, row: 1, left: 396, top: 400, width: 344, height: 200 };
                 doing = rides({ x: 250, y: 136 });
-                after(40, () => {
+                // Longer than her seat may be unsettled, as niri's spring is.
+                after(90, () => {
                     doing = rides({ x: 438, y: 236 });
-                    after(40, () => {
+                    after(90, () => {
                         expect("afoot on her top as her window is put out with her on it: "
                             + "he rides it too, his run to her playing on, nothing fallen, "
                             + "and the ground he came round from is his no longer",
