@@ -1,0 +1,171 @@
+/**
+ * `pi-carry lands` as its node reads it: what it takes as an ask, the
+ * one line it answers and the code it ends with, which is all a node
+ * tells a machine that would refuse from one that can't say by.
+ */
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	ASKED_MOST,
+	landsAskedOf,
+} from "../../../../lib/internal/carry/lands.ts";
+import { landsHere } from "../../../../lib/internal/carry/lands-here.ts";
+import { QUEST, SESSION } from "./support/arriving.ts";
+import { exec, folder, removeAll } from "./support/machines.ts";
+
+const made: string[] = [];
+afterEach(() => removeAll(made));
+
+/** A tree as an ask names one. */
+const TREE = {
+	path: "~/src/app",
+	origin: "https://example.com/app.git",
+	branch: "topic",
+	head: "1".repeat(40),
+};
+
+/** Asks a machine with an empty home what it would refuse of `handed`. */
+async function asks(handed: string, shape: (home: string) => void = () => {}) {
+	const home = folder(made, "arriving");
+	shape(home);
+	const said: object[] = [];
+	const code = await landsHere({
+		exec,
+		home,
+		workspaces: folder(made, "scratch"),
+		hypha: QUEST,
+		session: SESSION,
+		handed,
+		say: (line) => said.push(line),
+		here: {
+			machine: "osprey",
+			trees: join(home, "trees"),
+			records: join(folder(made, "state"), "cut"),
+			room: undefined,
+			fenceFor: () => undefined,
+			runsHere: () => false,
+		},
+	});
+	return { code, said };
+}
+
+describe("pi-carry lands", () => {
+	it("ends 0 with an empty list where it would refuse nothing", async () => {
+		const { code, said } = await asks(
+			JSON.stringify({ from: "kestrel", trees: [TREE] }),
+		);
+
+		expect(code).toBe(0);
+		expect(said).toEqual([{ kind: "lands", refusals: [] }]);
+	});
+
+	it("ends 1 with a sentence for each tree it would refuse", async () => {
+		const { code, said } = await asks(
+			JSON.stringify({ from: "kestrel", trees: [TREE] }),
+			(home) => {
+				mkdirSync(join(home, "src", "app"), { recursive: true });
+				writeFileSync(join(home, "src", "app", "notes.txt"), "notes\n");
+			},
+		);
+
+		expect(code).toBe(1);
+		expect(said).toEqual([
+			{
+				kind: "lands",
+				refusals: [
+					"osprey: ~/src/app holds something that is no git tree of its own: carry to another machine.",
+				],
+			},
+		]);
+	});
+
+	it("ends 0 where it is asked of no tree", async () => {
+		const { code, said } = await asks(
+			JSON.stringify({ from: "kestrel", trees: [] }),
+		);
+
+		expect(code).toBe(0);
+		expect(said).toEqual([{ kind: "lands", refusals: [] }]);
+	});
+
+	it.each([
+		["nothing", ""],
+		["no JSON", "{"],
+		["a list", "[]"],
+		["no machine", JSON.stringify({ trees: [TREE] })],
+		["a machine no name could be", JSON.stringify({ from: "../x", trees: [] })],
+		["no trees", JSON.stringify({ from: "kestrel" })],
+		[
+			"a fence that is none",
+			JSON.stringify({ from: "kestrel", fence: "none", trees: [] }),
+		],
+		[
+			"a tree with no commit",
+			JSON.stringify({ from: "kestrel", trees: [{ ...TREE, head: "main" }] }),
+		],
+		[
+			"a tree with no place",
+			JSON.stringify({ from: "kestrel", trees: [{ ...TREE, path: "" }] }),
+		],
+		[
+			"a tree that says it is clean",
+			JSON.stringify({
+				from: "kestrel",
+				trees: [{ ...TREE, uncommitted: false }],
+			}),
+		],
+		[
+			"a tree naming a file beside a done file",
+			JSON.stringify({
+				from: "kestrel",
+				trees: [{ ...TREE, patch: "a.patch" }],
+			}),
+		],
+		[
+			"a tree that is no object",
+			JSON.stringify({ from: "kestrel", trees: [7] }),
+		],
+		[
+			"more than an ask may hold",
+			JSON.stringify({
+				from: "kestrel",
+				trees: [],
+				pad: "x".repeat(ASKED_MOST),
+			}),
+		],
+	])(
+		"ends 64, saying how to ask, where it is handed %s",
+		async (_what, handed) => {
+			const { code, said } = await asks(handed);
+
+			expect(code).toBe(64);
+			expect(said).toEqual([
+				{
+					kind: "failed",
+					why: expect.stringContaining(
+						"Hand it one JSON object on standard input",
+					),
+				},
+			]);
+		},
+	);
+
+	it("takes an ask's own words and nothing beside them", () => {
+		const asked = landsAskedOf(
+			JSON.stringify({
+				from: "kestrel",
+				fence: "strict",
+				more: "ignored",
+				trees: [{ ...TREE, uncommitted: true, own: true, more: "ignored" }],
+			}),
+		);
+
+		expect(asked).toEqual({
+			from: "kestrel",
+			fence: "strict",
+			trees: [{ ...TREE, uncommitted: true, own: true }],
+		});
+	});
+});
