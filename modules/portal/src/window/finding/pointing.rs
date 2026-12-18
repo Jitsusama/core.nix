@@ -72,7 +72,7 @@ use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
 use crate::looks::whole::Whole;
 use crate::looks::whole::told::{self, Once, Pressed, Steer, Steered};
 use crate::looks::{self, Kind, Look};
-use crate::node::Node;
+use crate::node::{Node, line};
 use crate::opener::Open;
 use crate::reach::Asked;
 
@@ -123,6 +123,9 @@ pub(in crate::window) struct Beheld {
     /// of its look's file is sent, on a thread that waits on the
     /// node in the window's place.
     pub(in crate::window) steers: Option<Sender<Steer>>,
+    /// Where a line of his for a session is sent (`:Say`), on a
+    /// thread that waits on the node in the window's place.
+    pub(in crate::window) says: Option<Sender<line::Say>>,
     /// Each page handed to the opener that hasn't ended, by its
     /// address and in the order handed, with what is kept of a
     /// look whose whole file is copied here.
@@ -148,8 +151,10 @@ impl Beheld {
     /// through `node` and has the window told how that went.
     pub(in crate::window) fn telling(tell: &Sender<Told>, node: &Node) -> Self {
         let heard = super::super::pointed(tell, Pointed::Unopened);
+        let typed = super::super::pointed(tell, Pointed::Typed);
         Self {
             steers: Some(told::steering(node.clone(), heard)),
+            says: Some(line::saying(node.clone(), typed)),
             ..Self::default()
         }
     }
@@ -515,6 +520,7 @@ impl<Out: Write> Window<Out> {
         };
         let opened = match pointed {
             Pointed::Page(opened) => opened,
+            Pointed::Typed(went) => return self.said_went(went),
             Pointed::Unopened(Steered { by, of, went }) => {
                 // One the node didn't take is told at his next press.
                 if let Err(why) = went {
