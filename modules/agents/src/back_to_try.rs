@@ -20,15 +20,43 @@
 //!   through and holds it again at the next, which is said as a return
 //!   each time: the line says what the daemon did, not that it was right.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use crate::carried::Lacks;
 
 /// The file, beside the daemon's reading, that keeps what is held off.
 pub const FILE: &str = "landings-held.json";
+
+/// The word the file keeps for what a held landing lacks.
+fn word(lacks: Lacks) -> &'static str {
+    match lacks {
+        Lacks::Install => "install",
+        Lacks::Reading => "reading",
+    }
+}
+
+/// What a held landing lacked, from the file's `word` for it.
+fn lacked(word: &str) -> Option<Lacks> {
+    match word {
+        "install" => Some(Lacks::Install),
+        "reading" => Some(Lacks::Reading),
+        _ => None,
+    }
+}
+
+/// What ended the wait of one that lacked `lacks`, as the journal says it.
+fn ended(lacks: Lacks) -> &'static str {
+    match lacks {
+        Lacks::Install => "its install held it",
+        Lacks::Reading => "what it waited on was read",
+    }
+}
 
 /// The landings last held off To Try though the system carried them,
 /// each by its key with what it lacked, and where that is kept.
@@ -40,27 +68,110 @@ pub struct Returns {
 
 impl Returns {
     /// What `path` keeps as held, to keep there what is held from now
-    /// on: nothing held where it isn't there or can't be read whole.
+    /// on: nothing held where it isn't there or can't be read whole,
+    /// which is said, since a return of one held before goes untold.
     pub fn kept_at(path: &Path) -> Self {
-        let _ = path;
-        Self::default()
+        // A file not there truly holds nothing: none is written until a
+        // landing is first held off. One there that can't be read is said.
+        let said = match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
+                .ok()
+                .and_then(|said| said["held"].as_object().cloned()),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => Some(Map::new()),
+            Err(_) => None,
+        };
+        if said.is_none() {
+            eprintln!(
+                "agents: {} can't be read, so no landing held off before is said to return",
+                path.display()
+            );
+        }
+        let held = said
+            .iter()
+            .flatten()
+            .filter_map(|(key, word)| Some((key.clone(), lacked(word.as_str()?)?)))
+            .collect();
+        Self {
+            held,
+            kept: Some(path.to_owned()),
+        }
     }
 
     /// The journal's line for each landing held before that `held`
     /// holds no more and that waits in To Try among `records`, and
     /// takes `held` as what is held now, keeping it where it changed.
     pub fn lines(&mut self, held: BTreeMap<String, Lacks>, records: &[Value]) -> Vec<String> {
-        let _ = (held, records, &self.kept);
-        Vec::new()
+        if self.held == held {
+            return Vec::new();
+        }
+        // A `try` record with no reading is one waiting in To Try; a
+        // record of another kind names no landing, so it is passed over.
+        let waiting: HashSet<&str> = records
+            .iter()
+            .filter(|record| record["try"]["read"].is_null())
+            .filter_map(|record| record["try"]["landing"].as_str())
+            .collect();
+        let lines = self
+            .held
+            .iter()
+            .filter(|(key, _)| !held.contains_key(*key) && waiting.contains(key.as_str()))
+            .map(|(key, lacks)| {
+                format!(
+                    "agents: a landing returned to To Try once {}: {key}",
+                    ended(*lacks)
+                )
+            })
+            .collect();
+        self.held = held;
+        if let Some(path) = &self.kept
+            && let Err(why) = self.write(path)
+        {
+            eprintln!("agents: can't keep {}: {why}", path.display());
+        }
+        lines
+    }
+
+    /// Writes what is held to `path` whole, renamed into place.
+    fn write(&self, path: &Path) -> io::Result<()> {
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let held: BTreeMap<&str, &str> = self
+            .held
+            .iter()
+            .map(|(key, lacks)| (key.as_str(), word(*lacks)))
+            .collect();
+        let writing = path.with_extension("json.new");
+        fs::write(&writing, json!({"held": held}).to_string())?;
+        fs::rename(&writing, path)
+    }
+
+    /// Has the daemon keep what it holds off beside its reading, the
+    /// file `landed`, taking up what a daemon before it kept there.
+    pub fn keep_beside(landed: &Path) {
+        *KEPT.lock().unwrap_or_else(PoisonError::into_inner) =
+            Self::kept_at(&landed.with_file_name(FILE));
+    }
+
+    /// Journals those lines for the daemon's own rows, against what it
+    /// last held off.
+    pub fn journal(held: BTreeMap<String, Lacks>, records: &[Value]) {
+        let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+        for line in kept.lines(held, records) {
+            eprintln!("{line}");
+        }
     }
 }
 
+/// What the daemon itself last held off: kept nowhere until its start
+/// says where ([`Returns::keep_beside`]), as in a test of its rows.
+static KEPT: Mutex<Returns> = Mutex::new(Returns {
+    held: BTreeMap::new(),
+    kept: None,
+});
+
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
-    use serde_json::json;
-
     use super::*;
 
     /// A landing's `try` record as landed.rs serves one, read at `read`.

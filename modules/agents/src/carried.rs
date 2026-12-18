@@ -315,8 +315,18 @@ impl Carried {
     /// What landing `one` is held off To Try for, where it is held and
     /// not only waiting for the system's switch.
     pub fn lacks(&self, one: &Value) -> Option<Lacks> {
-        let _ = (one, &self.core);
-        None
+        let (name, number) = numbered(one);
+        let number = number.filter(|_| name == "core.nix")?;
+        let in_core = || {
+            self.core
+                .as_ref()
+                .is_some_and(|core| core.contains(&number))
+        };
+        match self.stands(number) {
+            Stands::Untold => Some(Lacks::Reading),
+            Stands::Waits if in_core() => Some(Lacks::Install),
+            Stands::Waits | Stands::Carried => None,
+        }
     }
 
     /// One whose system and harness both carry exactly `merged` of

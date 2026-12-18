@@ -68,6 +68,7 @@ use std::sync::{Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use crate::approval;
+use crate::back_to_try::Returns;
 use crate::carried::{Carried, Lacks};
 use crate::clock;
 use crate::posted;
@@ -141,8 +142,17 @@ impl Reading {
     /// so a landing of no kind said before this daemon knew to read it
     /// as asking nothing stays where it rose, and no later start moves
     /// the turn. One it can't keep is journalled and turns again at the
-    /// next start, which leaves in To Try what was said between.
+    /// next start, which leaves in To Try what was said between. What
+    /// the daemon holds off To Try is kept beside `path` from here on
+    /// (`back_to_try.rs`).
     pub fn starting(path: &Path, shells: &Path, now: u128) -> Self {
+        Returns::keep_beside(path);
+        Self::turned(path, shells, now)
+    }
+
+    /// That reading, with its turn kept: the start's own, apart from
+    /// where the daemon keeps what it holds off.
+    fn turned(path: &Path, shells: &Path, now: u128) -> Self {
         let mut kept = Self::read(path).unwrap_or_else(|| Self::from_shell(shells));
         if kept.quiet_from.is_none() {
             kept.quiet_from = Some(i64::try_from(now).unwrap_or(i64::MAX));
@@ -791,10 +801,13 @@ fn tried(record: &Value) -> Option<Value> {
 /// tried before then fails (WCJQSG, 2026-11-13). Its `try` record goes
 /// too, so it isn't shown as coming either. What these rows then hold
 /// off To Try, by kind and for what couldn't be read, is journalled
-/// from here, where both counts are whole, as it changes.
+/// from here, where both counts are whole, as it changes; and so is
+/// each one that comes back to To Try once held off it though the
+/// system carried it (`back_to_try.rs`).
 pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) {
-    let (untold, _) = held_for_switch(records, carried);
+    let (untold, lacking) = held_for_switch(records, carried);
     HeldOff::journal(kept_quiet(records), untold);
+    Returns::journal(lacking, records);
 }
 
 /// Holds those landings back, and gives how many of them wait for what
@@ -807,9 +820,13 @@ fn held_for_switch(
 ) -> (usize, BTreeMap<String, Lacks>) {
     let mut waiting = HashSet::new();
     let mut untold = 0;
+    let mut lacking = BTreeMap::new();
     for record in records.iter_mut() {
         if record["landed"]["tries"] == true && !carried.carries(&record["landed"]) {
             untold += usize::from(carried.untold(&record["landed"]));
+            if let Some(lacks) = carried.lacks(&record["landed"]) {
+                lacking.insert(text(record, "key"), lacks);
+            }
             record["landed"]["tries"] = json!(false);
             waiting.insert(text(record, "key"));
         }
@@ -819,7 +836,7 @@ fn held_for_switch(
             .as_str()
             .is_none_or(|key| !waiting.contains(key))
     });
-    (untold, BTreeMap::new())
+    (untold, lacking)
 }
 
 /// How many landings in `records` are kept to Landed for their kind of
@@ -1435,7 +1452,7 @@ mod tests {
         let (path, shells) = (folder.join("landed.json"), folder.join("shells"));
         let before = json!({"read": {"s o#1 t": 5, "s o#2 t": null}, "withdrawn": {"s o#3 t": 6}});
         fs::write(&path, before.to_string()).expect("what was kept before the rule");
-        let first = Reading::starting(&path, &shells, 1_000);
+        let first = Reading::turned(&path, &shells, 1_000);
         assert_eq!(
             (first.quiet_from, first.at.len(), first.withdrawn.len()),
             (Some(1_000), 2, 1),
@@ -1443,7 +1460,7 @@ mod tests {
              read and what was withdrawn as kept"
         );
         assert_eq!(
-            Reading::starting(&path, &shells, 2_000),
+            Reading::turned(&path, &shells, 2_000),
             first,
             "a later start moved the turn, or lost what was kept"
         );
@@ -1456,7 +1473,7 @@ mod tests {
             "keeping a read of his lost the turn"
         );
         let fresh = folder.join("fresh").join("landed.json");
-        let started = Reading::starting(&fresh, &shells, 3_000);
+        let started = Reading::turned(&fresh, &shells, 3_000);
         assert_eq!(
             (started.quiet_from, Reading::read(&fresh)),
             (Some(3_000), Some(started.clone())),
