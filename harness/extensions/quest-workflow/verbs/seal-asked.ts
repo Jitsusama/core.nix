@@ -145,6 +145,7 @@ import {
 } from "../../../lib/core/internal/quest/record-audit.ts";
 import { saidSeal } from "../../../lib/core/quest/said.ts";
 import { sessionSlot } from "../../../lib/core/session/index.ts";
+import { behindTold, heldBehind } from "../../../lib/guardian/held-behind.ts";
 import {
 	dropWanted,
 	leftOnItsRow,
@@ -774,7 +775,12 @@ export function sealHeld(
 			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
 		);
 	}
-	const held = `The ${saidSeal(action)} is held on a row in their launcher, and you are told their answer at once: on their yes, ${saidSeal(action)} by the same call. Don't ask them another way.${fresh ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
+	const ahead = heldBehind(session, key);
+	const stands =
+		ahead > 0
+			? behindTold(ahead, `The ${saidSeal(action)}`)
+			: `The ${saidSeal(action)} is held on a row in their launcher`;
+	const held = `${stands}, and you are told their answer at once: on their yes, ${saidSeal(action)} by the same call. Don't ask them another way.${fresh ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
 	return refuse(
 		action === "conclude"
 			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`

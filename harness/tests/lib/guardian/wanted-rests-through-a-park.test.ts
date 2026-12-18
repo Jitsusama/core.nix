@@ -260,13 +260,13 @@ describe("a row held for the person's word, through a park of its session", () =
 	it("is named beside each other row of its session, under one want and by its own count", () => {
 		const { wants, standing } = rows();
 		holdsClose(wants);
-		const first = standing();
+		const first = nameOf(standing());
 		holdsMerge(wants);
-		const second = standing();
 
 		const named = parks();
 
-		expect(named).toEqual([nameOf(first), nameOf(second)]);
+		// The second waits behind the first, counted one past it.
+		expect(named).toEqual([first, { ...first, raised: first.raised + 1 }]);
 		expect(named[0]?.want, "two rows went by two wants").toBe(named[1]?.want);
 		expect(named[0]?.raised).not.toBe(named[1]?.raised);
 	});

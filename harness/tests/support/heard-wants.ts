@@ -84,9 +84,9 @@ export function hearWants(): WantEvent[] {
 
 /**
  * A process's wants, made at `at` and bound to a bus as the mesh
- * binds them: the row that stands for the person's word, and a pick
- * of the answer it, or `row`, offers as `label`, which answers
- * nothing where the row offers none such.
+ * binds them: the row that stands for the person's word, a pick of
+ * the answer it, or `row`, offers as `label`, which answers nothing
+ * where the row offers none such, and every want said, in order.
  */
 export function rowsAt(at: number) {
 	const heard: WantEvent[] = [];
@@ -107,7 +107,7 @@ export function rowsAt(at: number) {
 			row.ask?.raised,
 		);
 	};
-	return { wants, standing, pick };
+	return { wants, standing, pick, heard };
 }
 
 /** The want standing among `heard`, as last said; thrown where none does. */

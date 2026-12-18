@@ -279,11 +279,11 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 		holds(wants, "merge:a#1", "merging a#1", "Merge a#1");
 		holds(wants, "close:b#2", "closing b#2", "Close b#2");
 
-		pick("Close b#2");
+		pick("Merge a#1");
 
-		expect(yesTo(SESSION, "close:b#2", NOON + 2 * MINUTE)).toBeDefined();
-		expect(yesTo(SESSION, "merge:a#1", NOON + 2 * MINUTE)).toBeUndefined();
-		expect(standing()?.said).toBe("Held for your word: merging a#1");
+		expect(yesTo(SESSION, "merge:a#1", NOON + 2 * MINUTE)).toBeDefined();
+		expect(yesTo(SESSION, "close:b#2", NOON + 2 * MINUTE)).toBeUndefined();
+		expect(standing()?.said).toBe("Held for your word: closing b#2");
 	});
 
 	it("stands half an hour from the pick, not from when the act was held", () => {
@@ -395,17 +395,19 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 	});
 
 	it("answers to values of its own, so a yes read on one row lands on no other", () => {
-		const { wants, standing } = rows();
+		const { wants, standing, pick } = rows();
 		holds(wants, "merge:a#1", "merging a#1", "Merge a#1");
-		const beneath = standing()?.ask?.choices[0]?.value ?? "";
+		const before = standing()?.ask?.choices[0]?.value ?? "";
 		holds(wants, "close:b#2", "closing b#2", "Close b#2");
+		// The first is left, and the one held behind it comes up.
+		pick("Leave It");
 		const id = wantId("approval", standing()?.since ?? "");
 		const raised = standing()?.ask?.raised;
 
-		expect(standing()?.ask?.choices[0]?.value).not.toBe(beneath);
+		expect(standing()?.ask?.choices[0]?.value).not.toBe(before);
 		expect(
-			wants.answer?.(id, { value: beneath }, raised),
-			"the row on top took the yes of the one beneath",
+			wants.answer?.(id, { value: before }, raised),
+			"the row that came up took the yes of the one before it",
 		).toBe(false);
 		expect(
 			wants.answer?.(id, { value: "yes" }, raised),
@@ -548,7 +550,7 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 			holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
 			holds(wants, "close:b#2", "closing b#2", "Close b#2", false);
 
-			pick("Close b#2");
+			pick("Merge a#1");
 			expect(park(), "one row still stood").toHaveLength(1);
 			pick("Leave It");
 

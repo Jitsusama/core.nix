@@ -107,6 +107,10 @@
  * they were not shown: no typed yes is awaited for it
  * ({@link leftNotShown}).
  *
+ * Where a session holds several acts, the first held is the row
+ * the person sees and each later one waits behind it, in the order
+ * held, which is the order the holds are kept in (rows-in-order.ts).
+ *
  * Long because it is one record kept private to this file: what
  * raises a row, what answers it, what stands it again and what
  * takes it back each read and write the same holds, which a split
@@ -141,6 +145,7 @@ import {
 	touchKeptRows,
 	writeKeptRows,
 } from "./kept-rows.ts";
+import { moreOf, rowsInOrder, rowsToCome } from "./rows-in-order.ts";
 
 /** How long an act waits for their word before it is asked anew, in ms. */
 const HELD_FOR_MS = 12 * 60 * 60 * 1000;
@@ -446,7 +451,8 @@ export function tellHeldThrough(
  * says though another approval of this process began it first, as a
  * look laid on disk does where its extension starts before this
  * one: the park named the row by that start, and so does the answer
- * that woke the session.
+ * that woke the session. Raised while another row of its session
+ * stands, it waits behind that one (rows-in-order.ts).
  * Answers what reads its name beside what lowers it.
  */
 function raiseRow(
@@ -459,7 +465,7 @@ function raiseRow(
 	through = false,
 ): Pick<Held, "lower" | "named"> {
 	const now = row.now ?? Date.now;
-	const wants = row.wants ?? sessionWants();
+	const wants = rowsInOrder(row.wants ?? sessionWants(), session);
 	const state = wanted(session);
 	const id = idOf(session);
 	const teller = sessionCell<(text: string) => void>(TELLER, session);
@@ -541,22 +547,6 @@ function raiseRow(
 }
 
 /**
- * The count a row is said under again, or past, as `kept` says one,
- * and that it is raised `through` a start where `kept` says the
- * start its want was kept under.
- */
-function moreOf(
-	kept: Pick<KeptRow, "raised" | "began"> & { readonly past?: number },
-	through: boolean,
-) {
-	if (kept.past !== undefined) return { past: kept.past };
-	if (kept.raised === undefined) return undefined;
-	return through && kept.began !== undefined
-		? { raised: kept.raised, through: true as const }
-		: { raised: kept.raised };
-}
-
-/**
  * Keep the act `key`, said to the person as `what`, as held for
  * their word since `at`. Answers whether it is newly held, so the
  * caller tells them once: an act asked again while it waits is the
@@ -585,6 +575,8 @@ export function noteWanted(
 		return askedAnewBack(session, key, held, what, at, row);
 	}
 	held?.lower?.();
+	// Last of those held, as its row is last of those that stand.
+	state.held.delete(key);
 	state.held.set(key, {
 		what,
 		at,
@@ -665,6 +657,7 @@ function standChanged(
 		{ ...row, changed: true, ...(was.line ? { line: true as const } : {}) },
 		{ raised: name.raised, began: name.since },
 	);
+	state.held.delete(key);
 	state.held.set(key, {
 		what,
 		at,
@@ -728,6 +721,8 @@ function raiseKept(
 	const state = wanted(session);
 	if (before !== undefined) takeKeptRows(before, id);
 	const read = readKeptRows(id);
+	const has = (key: string) => state.held.get(key);
+	const raised = rowsToCome(row.wants ?? sessionWants(), session, read, has);
 	let unsaid = false;
 	for (const kept of read) {
 		const has = state.held.get(kept.key);
@@ -776,6 +771,7 @@ function raiseKept(
 			unsaid = true;
 		}
 	}
+	raised();
 	const stands = rowsOf(state);
 	if (!unsaid && !isDeepStrictEqual(stands, read)) writeKeptRows(id, stands);
 	// Nothing written: the file is still of a session that started now.
@@ -809,7 +805,8 @@ export function answerWanted(
 	if (ends) state.yeses.clear();
 	const took: string[] = [];
 	let answered = false;
-	for (const [key, held] of [...state.held]) {
+	// The last held first, so none behind is said as the one before it goes.
+	for (const [key, held] of [...state.held].reverse()) {
 		if (held.typed === false) continue;
 		const oneAsk = held.row?.asks !== undefined;
 		const inside = held.at > line.at - HELD_FOR_MS;
@@ -824,7 +821,7 @@ export function answerWanted(
 				at: line.at,
 				...(held.told === undefined ? {} : { asks: held.told }),
 			});
-			took.push(held.what);
+			took.unshift(held.what);
 			continue;
 		}
 		const left = oneAsk ? leftAs(held, true, line.text) : undefined;
@@ -839,7 +836,7 @@ export function answerWanted(
 		state.held.delete(key);
 		if (!takes) continue;
 		state.yeses.set(key, { line: line.text, at: line.at, ...shown });
-		took.push(held.what);
+		took.unshift(held.what);
 	}
 	if (answered) keepRows(idOf(session), state);
 	if (took.length > 0) {
@@ -994,6 +991,7 @@ export function backForTheirPress(
 		{ ...words, typed },
 		known,
 	);
+	state.held.delete(key);
 	state.held.set(key, {
 		what,
 		at: stands,
@@ -1220,7 +1218,7 @@ export function restRows(
 	const state = wanted(session);
 	say(asksOf(state, false));
 	let lowered = false;
-	for (const [key, held] of [...state.held]) {
+	for (const [key, held] of [...state.held].reverse()) {
 		if (held.lower === undefined) continue;
 		const { lower, named, ...unraised } = held;
 		const name = named?.();
@@ -1274,7 +1272,7 @@ export function rowsHoldPark(
  */
 export function forgetWanted(session: ExtensionContext): void {
 	const state = wanted(session);
-	for (const held of state.held.values()) held.lower?.();
+	for (const held of [...state.held.values()].reverse()) held.lower?.();
 	state.held.clear();
 	state.yeses.clear();
 	delete state.theirLine;

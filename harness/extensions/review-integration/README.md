@@ -591,6 +591,22 @@ they left on its row stays left, and only the calling
 session's own acts are in reach. Tried again, the act is held
 and asked anew.
 
+A session that holds several acts holds them in order. On
+18 December one held a rerun and then the merge that waits on
+it; the merge's row stood over the rerun's, so the person was
+asked the later act first, and the session said both stood on
+their list, where one showed. So the first act held stays the
+row they see, with its words, start and count as they were, and
+each later one waits behind it in the order held
+(`lib/guardian/rows-in-order.ts`). A row says after its own
+words how many wait behind it and that each follows as a row of
+its own once it is answered, and the refusal of an act put
+behind others says how many it waits behind
+(`lib/guardian/held-behind.ts`). A row that comes up is said
+under the count it was held under, and no sound is promised for
+it. A gate's own panel and a look that offers choices still
+go over a held row.
+
 The words of a start the person asked, where the session's node
 says so, are read as a line typed in its window is, dated when
 they asked, for an act that lands and posts nothing. A merge and

@@ -15,6 +15,9 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `shows-a-held-review.test.ts`: a review held for want of their
   say, shown to them on a row, and let go by their press to post
   the draft they were shown.
+- `a-held-act-waits-behind-the-first.test.ts`: an act held while
+  another of its session waits on the person is told how many it
+  waits behind, and promised no row that stands now.
 - `posts-only-by-a-node-apart.test.ts`: a say that lets a post go
   is read only from a node no command of the session's account
   could stand in for; at home what is listed may hold, never post,
