@@ -3268,11 +3268,14 @@ such trees stood on two cloud machines, each for one commit. Such a
 tree goes keep-first: its work is put aside as a commit under
 `refs/pi-aside/` in its checkout, as `release` puts an ended
 tree's, read back there and said in the journal and the sweep's log
-with the ref and the commit, the checkout noted so the taking of
-kept work deletes the ref thirty days on, and only then is the tree
-removed, told to be. Where the work can't be kept so, or a file of
-the tree or its index changed since its first listing, it stands as
-it was, and nothing is forced with work unkept. Every git of the
+with the ref and the commit, the checkout noted before that so the
+taking of kept work deletes the ref thirty days on. The tree is
+then looked at once more and only then removed: unforced where the
+keep holds no file of it, told to be where it does. Where its
+checkout can't be noted, the work can't be kept so, a file of the
+tree or its index changed since its first listing or since the
+keep, or git won't remove it, it stands with its index as it was,
+and nothing is forced with work unkept. Every git of the
 pass is told to take no hook or helper of the repository it runs in
 and isn't run where that names a program that can't be put aside
 (`lib/core/work/carried-own-git.ts`). It

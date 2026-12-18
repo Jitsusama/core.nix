@@ -20,8 +20,11 @@ what it answered of each tree (`tree-there.ts`).
 A tree a carry brought is judged and given back by `carried-here.ts`,
 at a hypha's end and by the machine's sweep alike; the sweep alone
 has a worktree's work that its remote lacks put aside in its
-checkout first, by `carried-kept.ts`, where a hypha's end leaves
-such a tree standing for its session to push; the git a hypha's
+checkout first, by `carried-kept.ts`, which also looks at the tree
+once more before it goes and puts its index back where it stands
+after all, where a hypha's end leaves such a tree standing for its
+session to push; both read where git keeps a tree from its files
+alone, by `git-folders.ts`; the git a hypha's
 end runs it by, inside its session's fence where one is laid, is made
 by `carried-git.ts`, apart, since a fence's start reads pi's shell and
 the sweep is a script that loads no pi.

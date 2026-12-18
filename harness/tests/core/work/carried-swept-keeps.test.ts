@@ -2,7 +2,8 @@
  * The machine's sweep of the trees a carry brought, where a tree
  * nobody holds has work its remote lacks: that work is put aside in
  * its checkout first, read back there and said, and only then does
- * the tree go; where it can't be kept so the tree stands as it was.
+ * the tree go, forced only where that keep holds a file of it; where
+ * it can't be kept so, or stands after all, the tree stands as it was.
  * No git of it starts a program the tree's checkout names.
  * What keeps a tree whatever keep is on offer is told in
  * `carried-swept-kept.test.ts`, the keep itself in
@@ -14,6 +15,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	rmSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -70,6 +72,13 @@ const keys = (logged: readonly Record<string, unknown>[]): string[] =>
 const linesOf = (told: readonly string[], path: string): string[] =>
 	told.filter((line) => line.includes(path));
 
+/** The words of the gits a pass ran so far that were told to force. */
+const forced = (): string[][] => ran.filter((args) => args.includes("--force"));
+
+/** What a status of the tree at `path` says, asked so that it writes no index. */
+const statusOf = (path: string): Promise<string> =>
+	git(path, "--no-optional-locks", "status", "--porcelain");
+
 /** A pass that first lists, at `first`, then the one a day on, each noting checkouts in `noted`. */
 async function listedThenADayOn(
 	first: number,
@@ -87,6 +96,8 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 			commitUnpushed,
 			"1 commit on it is on no remote",
 			"a whole thought",
+			// The keep holds no file of it, so git's own look stands.
+			0,
 		],
 		[
 			"a file never added",
@@ -95,6 +106,7 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 			},
 			"it holds uncommitted work",
 			"half a thought",
+			1,
 		],
 		[
 			"a file never added, where its checkout's settings hide such files from a status",
@@ -104,6 +116,7 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 			},
 			"it holds uncommitted work",
 			"half a thought",
+			1,
 		],
 		[
 			"a commit no remote holds and a file changed since it",
@@ -113,10 +126,11 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 			},
 			"it holds uncommitted work, and 1 commit on it is on no remote",
 			"and more of it",
+			1,
 		],
 	])(
 		"goes a day after its first listing, its work put aside in its checkout first, where it holds %s",
-		async (_what, make, holds, notes) => {
+		async (_what, make, holds, notes, forces) => {
 			const path = await carriedTree();
 			hyphae.naming.set(SESSION, [hypha("QEST-1")]);
 			await make(path);
@@ -125,9 +139,10 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 			const { listing, due } = await listedThenADayOn(afterNow(), noted);
 
 			expect(lineOf(listing.told, path)).toContain(
-				`listed now and left standing, since every session its records name ended, by the node's word; a pass a day after its first listing releases it, its work put aside first (${holds}) as a commit under refs/pi-aside/ in its checkout, kept 30 days, and then by \`git worktree remove --force\` there, its branch left there, where it reads the same then.`,
+				`listed now and left standing, since every session its records name ended, by the node's word; a pass a day after its first listing releases it, its work put aside first (${holds}) as a commit under refs/pi-aside/ in its checkout, kept 30 days, and then by \`git worktree remove\` there, forced only where that commit holds a file of it, its branch left there, where it reads the same then.`,
 			);
 			expect(standing(path)).toBe("gone");
+			expect(forced(), "the gits told to force").toHaveLength(forces);
 			expect(readdirSync(records), "its records").toEqual([]);
 			expect(keys(due.logged)).toEqual([
 				"carriedTreeAsked",
@@ -144,9 +159,10 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 				`: its ${said}`,
 			);
 			expect(gone).toMatch(/: released\.$/);
-			expect(noted, "the checkouts noted as holding kept work").toEqual([
-				checkout,
-			]);
+			expect(
+				noted,
+				"the checkouts noted as holding kept work, before the keep and once it holds",
+			).toEqual([checkout, checkout]);
 			const [[, journey = ""] = []] = due.journaled;
 			expect(journey).toContain(`Its ${said}`);
 			expect(journey).toContain(
@@ -162,7 +178,7 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 		const { told } = await pass(afterNow(), { listOnly: true });
 
 		expect(lineOf(told, path)).toContain(
-			"would be released, its work put aside first (1 commit on it is on no remote) as a commit under refs/pi-aside/ in its checkout, kept 30 days, and then by `git worktree remove --force` there, its branch left there, since every session its records name ended, by the node's word.",
+			"would be released, its work put aside first (1 commit on it is on no remote) as a commit under refs/pi-aside/ in its checkout, kept 30 days, and then by `git worktree remove` there, forced only where that commit holds a file of it, its branch left there, since every session its records name ended, by the node's word.",
 		);
 		expect(told.at(-1)).toContain("a pass would release 1");
 		expect(standing(join(path, "notes.txt"))).toBe("stands");
@@ -218,12 +234,28 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 			await git(path, "status", "--porcelain"),
 			"its work, as unstaged as it was",
 		).toBe("?? notes.txt");
-		expect(ran.flat(), "no git was told to force").not.toEqual(
-			expect.arrayContaining(["--force"]),
-		);
+		expect(forced(), "the gits told to force").toEqual([]);
 	});
 
-	it("stands with its record put back, its work kept and said, where git then won't remove it", async () => {
+	it("goes, the files gone from it kept as work nobody committed, where a removal stopped part way left it so", async () => {
+		const path = await carriedTree();
+		const [name = ""] = (await git(path, "ls-files")).split("\n");
+		rmSync(join(path, name));
+
+		const { listing } = await listedThenADayOn(afterNow());
+
+		expect(lineOf(listing.told, path)).toContain(
+			"its work put aside first (it holds uncommitted work)",
+		);
+		expect(standing(path)).toBe("gone");
+		const [ref = ""] = await asides();
+		expect(
+			(await git(checkout, "ls-tree", "-r", "--name-only", ref)).split("\n"),
+			"the files the keep holds",
+		).not.toContain(name);
+	});
+
+	it("stands as it was, its record put back, its work kept and said, where git then won't remove it, and goes a day on", async () => {
 		const path = await carriedTree();
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");
 		const exec = spawnExec({ timeoutMs: 60_000 });
@@ -245,7 +277,10 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 		const [kept = "", stays = ""] = linesOf(told, path);
 		expect(kept).toContain(`: its work is put aside as ${ref}, the commit `);
 		expect(stays).toContain(
-			"its work is kept, for 30 days, by the ref said before this, and stands staged in it",
+			"its work as it then was is kept, for 30 days, by the ref said before this, and its index is put back as it was",
+		);
+		expect(await statusOf(path), "its work, as unstaged as it was").toBe(
+			"?? notes.txt",
 		);
 		expect(keys(logged)).toEqual([
 			"carriedTreeAsked",
@@ -258,6 +293,45 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 			JSON.parse(readFileSync(join(records, record), "utf8")),
 			"its record, as it read before the take",
 		).toMatchObject({ sessions: [SESSION] });
+
+		await pass(first + 2 * LISTED_FIRST_MS);
+
+		expect(standing(path)).toBe("gone");
+		expect(await asides(), "a ref for each keep of it").toHaveLength(2);
+	});
+
+	it("stands, nothing forced, its work as the keep found it kept, where a file is written to it as its checkout reads the keep back", async () => {
+		const path = await carriedTree();
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const exec = spawnExec({ timeoutMs: 60_000 });
+		// Past the keep's own last look at the tree, and before the
+		// take's: nothing holds a tree still between the two.
+		const writtenLate: GiveBackGit = {
+			exec: async (command, args) => {
+				if (args.includes("merge-base")) {
+					writeFileSync(join(path, "late.txt"), "written as it was kept\n");
+				}
+				return exec(command, args);
+			},
+			fenced: false,
+		};
+		const first = afterNow();
+		await pass(first);
+
+		const { told } = await pass(first + LISTED_FIRST_MS, {
+			sight: { git: writtenLate },
+		});
+
+		expect(linesOf(told, path).at(-1)).toContain(
+			"stays, since a file of it was written as its work was put aside; its work as it then was is kept, for 30 days, by the ref said before this, and its index is put back as it was.",
+		);
+		expect(forced(), "the gits told to force").toEqual([]);
+		expect(await statusOf(path)).toBe("?? late.txt\n?? notes.txt");
+		const [ref = ""] = await asides();
+		expect(
+			(await git(checkout, "ls-tree", "-r", "--name-only", ref)).split("\n"),
+			"the files the keep holds",
+		).not.toContain("late.txt");
 	});
 
 	it("starts no hook written to its checkout after the take looked at its settings", async () => {
@@ -273,14 +347,14 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 		// index, unless told to take no hook from the repository.
 		const hookedLate: GiveBackGit = {
 			exec: async (command, args) => {
-				if (args.includes("add") && !existsSync(ranAt + ".laid")) {
+				if (args.includes("add") && !existsSync(`${ranAt}.laid`)) {
 					mkdirSync(hooks, { recursive: true });
 					writeFileSync(
 						join(hooks, "post-index-change"),
 						`#!/bin/sh\n: > '${ranAt}'\n`,
 						{ mode: 0o755 },
 					);
-					writeFileSync(ranAt + ".laid", "");
+					writeFileSync(`${ranAt}.laid`, "");
 				}
 				return exec(command, args);
 			},
@@ -295,7 +369,7 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 		expect(standing(ranAt), "what the hook leaves where it ran").toBe("gone");
 	});
 
-	it("goes all the same, said, where its checkout can't be noted as holding the ref", async () => {
+	it("stands, nothing put aside, where its checkout can't be noted as one that holds kept work", async () => {
 		const path = await carriedTree();
 		await commitUnpushed(path);
 		const first = afterNow();
@@ -308,10 +382,34 @@ describe("a carried tree nobody holds that has work its remote lacks", () => {
 
 		const { told } = await pass(first + LISTED_FIRST_MS, more);
 
+		expect(lineOf(told, path)).toContain(
+			"stays, since its checkout couldn't be noted as one that holds kept work, so nothing of it was put aside and it stands: the note of checkouts couldn't be written.",
+		);
+		expect(standing(join(path, "notes.txt"))).toBe("stands");
+		expect(await asides()).toEqual([]);
+	});
+
+	it("goes all the same, said, where its checkout can't be noted again once it holds the ref", async () => {
+		const path = await carriedTree();
+		await commitUnpushed(path);
+		const first = afterNow();
+		let asked = 0;
+		const more = {
+			asides: () => {
+				asked += 1;
+				if (asked === 2) {
+					throw new Error("the note of checkouts couldn't be written");
+				}
+			},
+		};
+		await pass(first, more);
+
+		const { told } = await pass(first + LISTED_FIRST_MS, more);
+
 		expect(standing(path)).toBe("gone");
 		expect(await asides()).toHaveLength(1);
 		expect(told.join("\n")).toContain(
-			`carried tree ${path}: ${checkout} couldn't be noted as holding that ref, so no sweep deletes it: the note of checkouts couldn't be written.`,
+			`carried tree ${path}: ${checkout} couldn't be noted again as holding that ref: the note of checkouts couldn't be written.`,
 		);
 	});
 });

@@ -213,18 +213,24 @@ describe("a worktree a carry brought, asked back", () => {
 	});
 });
 
-/** What a keep was told, and a keep-first that tells it, nothing changed since a moment on. */
+/**
+ * What a keep was told and the checkouts it noted first, and a
+ * keep-first that tells both, nothing changed since a moment on.
+ */
 function keeping(stillSince = Date.now() + 60_000) {
 	const told: KeptAside[] = [];
+	const noted: string[] = [];
 	return {
 		told,
+		noted,
 		more: {
 			linkedOnly: true,
 			keepFirst: {
 				why: "a case's sessions have ended",
 				stillSince,
 				now: Date.now(),
-				kept: (aside: KeptAside) => told.push(aside),
+				begins: (checkout: string) => void noted.push(checkout),
+				kept: (aside: KeptAside) => void told.push(aside),
 			},
 		},
 	};
@@ -236,27 +242,80 @@ const asides = async (): Promise<string[]> =>
 		.split("\n")
 		.filter((line) => line !== "");
 
-/** `RAN`, with each git whose words include all of `words` failing unrun. */
-const failing = (...words: string[]): GiveBackGit => {
+/** Whether a git's words are the ones a case means. */
+type Meant = (args: readonly string[]) => boolean;
+
+/** The gits whose words include all of `words`. */
+const saying =
+	(...words: string[]): Meant =>
+	(args) =>
+		words.every((word) => args.includes(word));
+
+/** `RAN`, with each git `meant` failing unrun. */
+const failing = (meant: Meant): GiveBackGit => {
 	const exec: Exec = async (command, args) =>
-		words.every((word) => args.includes(word))
+		meant(args)
 			? { code: 1, stdout: "", stderr: "a case has this git fail" }
 			: RAN.exec(command, args);
 	return { exec, fenced: false };
 };
+
+/** `RAN`, with `late` run once, as the first git `meant` is asked for. */
+const lateAt = (meant: Meant, late: () => Promise<void>): GiveBackGit => {
+	let done = false;
+	const exec: Exec = async (command, args) => {
+		if (!done && meant(args)) {
+			done = true;
+			await late();
+		}
+		return RAN.exec(command, args);
+	};
+	return { exec, fenced: false };
+};
+
+/** `inner`, and the gits it was asked for that were told to force. */
+function heard(inner: GiveBackGit = RAN): {
+	ran: GiveBackGit;
+	forced: () => string[][];
+} {
+	const words: string[][] = [];
+	return {
+		ran: {
+			exec: (command, args) => {
+				words.push(args);
+				return inner.exec(command, args);
+			},
+			fenced: false,
+		},
+		forced: () => words.filter((args) => args.includes("--force")),
+	};
+}
+
+/** What a status of the tree at `path` says, asked so that it writes no index. */
+const statusOf = (path: string): Promise<string> =>
+	git(path, "--no-optional-locks", "status", "--porcelain");
+
+/** A time well before any moment a case's tree must have lain still from. */
+const longAgo = (): Date => new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
 
 describe("a worktree a carry brought that holds work, asked back by a taker that keeps it first", () => {
 	it("goes once a commit no remote holds is kept by a ref in its checkout, read back there", async () => {
 		const path = await carriedWorktree();
 		await commitLeftBehind(path);
 		const unpushed = (await git(path, "rev-parse", "HEAD")).trim();
-		const { told, more } = keeping();
+		const { told, noted, more } = keeping();
+		const { ran, forced } = heard();
 
-		expect(await givenBack(path, RAN, records, more)).toBeUndefined();
+		expect(await givenBack(path, ran, records, more)).toBeUndefined();
 
 		expect(standing(path)).toBe("gone");
 		expect(readdirSync(records)).toEqual([]);
 		expect(told).toHaveLength(1);
+		expect(noted, "the checkouts noted before the keep").toEqual([origin]);
+		expect(
+			forced(),
+			"the gits told to force, the keep holding no file of it",
+		).toEqual([]);
 		const [kept] = told;
 		expect(kept?.checkout).toBe(origin);
 		expect(await asides()).toEqual([kept?.ref]);
@@ -275,10 +334,12 @@ describe("a worktree a carry brought that holds work, asked back by a taker that
 		writeFileSync(join(path, name), "written and never committed\n");
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");
 		const { told, more } = keeping();
+		const { ran, forced } = heard();
 
-		expect(await givenBack(path, RAN, records, more)).toBeUndefined();
+		expect(await givenBack(path, ran, records, more)).toBeUndefined();
 
 		expect(standing(path)).toBe("gone");
+		expect(forced(), "the gits told to force").toHaveLength(1);
 		const [kept] = told;
 		expect(kept?.files).toBe(2);
 		expect(await git(origin, "show", `${kept?.ref}:${name}`)).toBe(
@@ -304,14 +365,11 @@ describe("a worktree a carry brought that holds work, asked back by a taker that
 
 	it("stands as it was, no ref left, where a file of it changed since the moment it must have lain still from", async () => {
 		const path = await carriedWorktree();
-		const long = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+		const long = longAgo();
 		// Its index lay still, so the file alone is what changed.
 		utimesSync(join(await ownGitFolder(path), "index"), long, long);
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");
-		// Asked as the give-back asks it, writing no index.
-		const status = () =>
-			git(path, "--no-optional-locks", "status", "--porcelain");
-		const before = await status();
+		const before = await statusOf(path);
 		const { told, more } = keeping(Date.now() - 60_000);
 
 		expect(await givenBack(path, RAN, records, more)).toContain(
@@ -320,13 +378,13 @@ describe("a worktree a carry brought that holds work, asked back by a taker that
 
 		expect(told).toEqual([]);
 		expect(await asides()).toEqual([]);
-		expect(await status()).toBe(before);
+		expect(await statusOf(path)).toBe(before);
 		expect(readdirSync(records)).toHaveLength(1);
 	});
 
 	it("stands as it was where git's index of it changed since that moment", async () => {
 		const path = await carriedWorktree();
-		const long = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+		const long = longAgo();
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");
 		utimesSync(join(path, "notes.txt"), long, long);
 		const { told, more } = keeping(Date.now() - 60_000);
@@ -373,62 +431,193 @@ describe("a worktree a carry brought that holds work, asked back by a taker that
 		expect(standing(join(path, "notes.txt"))).toBe("stands");
 	});
 
-	it("stands with its work staged in it, unforced, where its checkout doesn't read the keep back", async () => {
+	it("stands, nothing put aside, where its checkout can't be noted as one that holds kept work", async () => {
 		const path = await carriedWorktree();
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");
 		const { told, more } = keeping();
+		const unnoted = {
+			...more,
+			keepFirst: {
+				...more.keepFirst,
+				begins: () => {
+					throw new Error("a case can't write the note");
+				},
+			},
+		};
 
-		expect(
-			await givenBack(path, failing("merge-base"), records, more),
-		).toContain("didn't read back there as the commit that holds it");
+		expect(await givenBack(path, RAN, records, unnoted)).toBe(
+			"its checkout couldn't be noted as one that holds kept work, so nothing of it was put aside and it stands: a case can't write the note",
+		);
 
 		expect(told).toEqual([]);
-		expect(standing(join(path, "notes.txt"))).toBe("stands");
-		expect(readdirSync(records)).toHaveLength(1);
+		expect(await asides()).toEqual([]);
+		expect(await statusOf(path)).toBe("?? notes.txt");
 	});
 
-	it("stands, its work kept and said, where git then won't remove it", async () => {
+	/** A tree holding a file never added, its index dated long ago: the tree, the index and that date. */
+	async function holdingNotes(): Promise<{
+		path: string;
+		index: string;
+		long: Date;
+	}> {
 		const path = await carriedWorktree();
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const own = await ownGitFolder(path);
+		const long = longAgo();
+		utimesSync(join(own, "index"), long, long);
+		return { path, index: join(own, "index"), long };
+	}
+
+	/** That the tree at `path` stands as it did before a keep of it: nothing staged, its index as it was. */
+	async function expectAsItWas(
+		path: string,
+		index: string,
+		long: Date,
+		status = "?? notes.txt",
+	): Promise<void> {
+		expect(await statusOf(path), "what a status of it says").toBe(status);
+		expect(
+			standing(`${index}.before-aside`),
+			"the copy of its index a keep leaves beside it",
+		).toBe("gone");
+		expect(statSync(index).mtimeMs, "the time of its index").toBe(
+			long.getTime(),
+		);
+		expect(readdirSync(records), "its records").toHaveLength(1);
+	}
+
+	it.each<[string, Meant]>([
+		["no commit above the one the tree stood at", saying("merge-base")],
+		[
+			"not the commit that holds its work, by the ref's own name",
+			(args) =>
+				args.some(
+					(word) =>
+						word.startsWith("refs/pi-aside/") && word.endsWith("^{commit}"),
+				),
+		],
+	])(
+		"stands as it was, the ref deleted, where its checkout reads the keep back as %s",
+		async (_what, meant) => {
+			const { path, index, long } = await holdingNotes();
+			const { told, more } = keeping();
+
+			expect(await givenBack(path, failing(meant), records, more)).toContain(
+				"didn't read back there as the commit that holds it, so it stands: that ref is deleted, and its index is put back as it was",
+			);
+
+			expect(told).toEqual([]);
+			expect(await asides()).toEqual([]);
+			await expectAsItWas(path, index, long);
+		},
+	);
+
+	it("stands as it was, its work kept and said, where git then won't remove it, and goes at a later ask", async () => {
+		const { path, index, long } = await holdingNotes();
 		const { told, more } = keeping();
 
 		const why = await givenBack(
 			path,
-			failing("worktree", "remove"),
+			failing(saying("worktree", "remove")),
 			records,
 			more,
 		);
 
 		expect(why).toContain("git wouldn't remove the worktree");
 		expect(why).toContain(
-			"its work is kept, for 30 days, by the ref said before this, and stands staged in it",
+			"; its work as it then was is kept, for 30 days, by the ref said before this, and its index is put back as it was",
 		);
 		expect(told).toHaveLength(1);
 		expect(await asides()).toEqual([told[0]?.ref]);
-		expect(standing(join(path, "notes.txt"))).toBe("stands");
-		expect(readdirSync(records)).toHaveLength(1);
+		await expectAsItWas(path, index, long);
+
+		expect(await givenBack(path, RAN, records, more)).toBeUndefined();
+
+		expect(standing(path)).toBe("gone");
+		expect(await asides(), "a ref for each keep of it").toHaveLength(2);
 	});
+
+	it.each<[string, (path: string) => Promise<void>, string, string]>([
+		[
+			"a file is written to it",
+			async (path) => {
+				writeFileSync(join(path, "late.txt"), "written as it was kept\n");
+			},
+			"a file of it was written as its work was put aside",
+			"?? late.txt\n?? notes.txt",
+		],
+		[
+			"a file the keep staged is written to again",
+			async (path) => {
+				writeFileSync(join(path, "notes.txt"), "and the rest of it\n");
+			},
+			"a file of it was written as its work was put aside",
+			"?? notes.txt",
+		],
+		[
+			"its index is written to",
+			async (path) => {
+				await git(path, "rm", "-q", "--cached", await trackedIn(path));
+			},
+			"its index changed as its work was put aside, or git couldn't compare it",
+			"?? notes.txt",
+		],
+		[
+			"its HEAD moves",
+			async (path) => {
+				// A commit of the tree its HEAD holds, so its index is as it was.
+				const late = await git(
+					path,
+					...AS,
+					"commit-tree",
+					"HEAD^{tree}",
+					"-p",
+					"HEAD",
+					"-m",
+					"late",
+				);
+				await git(path, "update-ref", "HEAD", late.trim());
+			},
+			"its HEAD moved as its work was put aside, or git couldn't say where it stands",
+			"?? notes.txt",
+		],
+	])(
+		"stands, nothing forced, where %s between the keep and the removal",
+		async (_what, late, moved, status) => {
+			const { path, index, long } = await holdingNotes();
+			const { told, more } = keeping();
+			// As the checkout reads the keep back: past the keep's own
+			// last look at the tree.
+			const { ran, forced } = heard(
+				lateAt(saying("merge-base"), () => late(path)),
+			);
+
+			const why = await givenBack(path, ran, records, more);
+
+			expect(why).toContain(
+				`${moved}; its work as it then was is kept, for 30 days, by the ref said before this, and its index is put back as it was`,
+			);
+			expect(forced()).toEqual([]);
+			expect(told).toHaveLength(1);
+			expect(
+				await git(origin, "show", `${told[0]?.ref}:notes.txt`),
+				"what the keep holds of it",
+			).toBe("half a thought");
+			await expectAsItWas(path, index, long, status);
+		},
+	);
 
 	it("removes a tree that holds nothing unforced, and keeps nothing", async () => {
 		const path = await carriedWorktree();
-		const { told, more } = keeping();
-		const words: string[][] = [];
-		const heard: GiveBackGit = {
-			exec: (command, args) => {
-				words.push(args);
-				return RAN.exec(command, args);
-			},
-			fenced: false,
-		};
+		const { told, noted, more } = keeping();
+		const { ran, forced } = heard();
 
-		expect(await givenBack(path, heard, records, more)).toBeUndefined();
+		expect(await givenBack(path, ran, records, more)).toBeUndefined();
 
 		expect(told).toEqual([]);
+		expect(noted).toEqual([]);
 		expect(await asides()).toEqual([]);
-		expect(
-			words.filter((args) => args.includes("--force")),
-			"the gits told to force",
-		).toEqual([]);
+		expect(forced(), "the gits told to force").toEqual([]);
 	});
 });
 

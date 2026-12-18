@@ -61,14 +61,18 @@
  * ended and nobody is left to push them: that work is put aside as
  * one commit under `refs/pi-aside/` in its checkout, read back there
  * above the commit the tree stood at, said in the pass's line and its
- * log with the ref and the commit, and the checkout noted for the
- * sweep's taking of kept work, which deletes such a ref thirty days
- * on (`sweep-put-aside.ts`, `carried-here.ts`). Only then is the
- * tree removed, told to be, since git reads it as changed. Where the
- * work can't be kept so, doesn't read back, or a file of the tree or
- * its index changed since its first listing, the tree stands as it
- * was and nothing is forced. It goes by no other road; its record is
- * forgotten once its folder is gone.
+ * log with the ref and the commit. Its checkout is noted before
+ * that, for the sweep's taking of kept work, which deletes such a
+ * ref thirty days on (`sweep-put-aside.ts`, `carried-here.ts`); a
+ * checkout that can't be noted has nothing put aside in it. The
+ * tree is then looked at once more and only then removed: unforced
+ * where the keep holds no file of it, and told to be where it does,
+ * since git reads such a tree as changed. Where the work can't be
+ * kept so, doesn't read back, a file of the tree or its index
+ * changed since its first listing or since the keep, or git won't
+ * remove it, the tree stands with its index as it was, nothing is
+ * forced, and a pass a day on keeps its work afresh. It goes by no
+ * other road; its record is forgotten once its folder is gone.
  * While that runs its records are marked going under this pass's own
  * lock, as the tree sweep marks a tree it removes (`memory.ts`), and
  * are marked only where none was asked for or written since the pass
@@ -78,7 +82,8 @@
  * judges every tree before it takes one and its words age meanwhile.
  * A tree git wouldn't remove has its records put back as they read
  * before the mark, and so has one whose pass was stopped as it
- * removed it, by the next pass: a mark left on a carry's record
+ * removed it, by the next pass, which also puts back the index a
+ * keep of its work had staged: a mark left on a carry's record
  * keeps its session from finding the tree, and nothing else ends one.
  *
  * It lists before it takes. Asked only to list, it says each tree,
@@ -106,14 +111,16 @@
  * none. A machine that was off past a tree's day takes it at its
  * first pass back. A session reopened after its tree went finds no
  * tree, and cuts or is carried one afresh. A git stopped as it
- * removed a tree leaves it with files gone, which every later pass
- * reads as uncommitted work and keeps. A process of another account
- * standing in a tree isn't seen (`busy-among.ts`); a room's sessions
- * and its sweep run as one account. A tree whose work was put aside
- * and that git then wouldn't remove stands with that work staged in
- * it, kept by its ref, and no later pass puts it aside again. More
- * untracked and ignored bytes than a keep takes, a submodule and a
- * repository within a tree keep it, said, for a hand to take.
+ * removed a tree leaves it with files gone, which a later pass reads
+ * as work nobody committed and puts aside as such before the rest
+ * goes; one left without its `.git` reads as no tree and stays. A
+ * process of another account standing in a tree isn't seen
+ * (`busy-among.ts`); a room's sessions and its sweep run as one
+ * account. A tree whose work was put aside and that then stood has
+ * that work kept again by the pass that takes it, each ref for its
+ * own days. More untracked and ignored bytes than a keep takes, a
+ * submodule and a repository within a tree keep it, said, for a
+ * hand to take.
  */
 
 import { existsSync } from "node:fs";
@@ -128,7 +135,9 @@ import {
 } from "../../internal/quest/workspace/carried-here.ts";
 import {
 	KEPT_DAYS,
+	type KeepFirst,
 	type KeptAside,
+	stoppedKeepUndone,
 } from "../../internal/quest/workspace/carried-kept.ts";
 import { treeRecordDir } from "../../internal/work-records.ts";
 import { oneLine } from "../../mesh/one-line.ts";
@@ -195,7 +204,9 @@ export interface CarriedAsking {
 	/**
 	 * Notes `checkout` as one whose repository holds a ref that keeps a
 	 * tree's work, so the sweep's taking of kept work reads it there
-	 * when the ref's days are up.
+	 * when the ref's days are up. Asked before a tree's work is put
+	 * aside there, where a throw keeps the tree with nothing put
+	 * aside, and again once it is.
 	 */
 	readonly asides?: (checkout: string) => void;
 	/** Where the list of trees first listed is kept; the work state folder by default. */
@@ -238,7 +249,7 @@ const KEEP_WHY =
 function goes({ holds }: Pick<Row, "holds">): string {
 	return holds === undefined
 		? "by `git worktree remove` in its checkout, unforced, its branch left there"
-		: `its work put aside first (${holds}) as a commit under refs/pi-aside/ in its checkout, kept ${KEPT_DAYS}, and then by \`git worktree remove --force\` there, its branch left there`;
+		: `its work put aside first (${holds}) as a commit under refs/pi-aside/ in its checkout, kept ${KEPT_DAYS}, and then by \`git worktree remove\` there, forced only where that commit holds a file of it, its branch left there`;
 }
 
 /** What keeps a tree's work, as a line says it after «its» or «Its». */
@@ -360,9 +371,10 @@ async function wordsAgain(
  * the machine going down. Such a mark keeps the record's sessions
  * off it, so the session's return doesn't find its tree by it, and
  * nothing else ends a mark on a carry's record. Where the folder
- * stands its records read again as they did before the mark, and the
- * tree is judged afresh; where it went, they are forgotten. Only
- * marks made under this pass's lock, by a process that runs no more.
+ * stands its records read again as they did before the mark, the
+ * index a keep of its work had staged is put back, and the tree is
+ * judged afresh; where it went, they are forgotten. Only marks made
+ * under this pass's lock, by a process that runs no more.
  */
 async function marksEnded(asking: CarriedAsking, dir: string): Promise<void> {
 	const { tell, log = () => undefined } = asking;
@@ -395,7 +407,15 @@ async function marksEnded(asking: CarriedAsking, dir: string): Promise<void> {
 					undefined,
 					stands,
 				);
-				log({ carriedTreeMarkEnded: path, stands, end });
+				// A pass stopped as it kept the tree's work left that work
+				// staged, which keeps every later keep of it off.
+				const unstaged = stands ? stoppedKeepUndone(path) : undefined;
+				log({
+					carriedTreeMarkEnded: path,
+					stands,
+					end,
+					...(unstaged === undefined ? {} : { unstaged }),
+				});
 				const left: Record<typeof end, string> = {
 					cleared:
 						"so its records read again as they did before it, and it is judged afresh",
@@ -405,7 +425,7 @@ async function marksEnded(asking: CarriedAsking, dir: string): Promise<void> {
 					unmarked: "and its records carry that mark no more",
 				};
 				tell(
-					`carried tree ${path}: a pass was stopped as it removed this tree, ${left[end]}.`,
+					`carried tree ${path}: a pass was stopped as it removed this tree, ${left[end]}${unstaged === undefined ? "" : `; ${unstaged}`}.`,
 				);
 			} catch (error) {
 				tell(
@@ -522,8 +542,8 @@ export async function carriedTreesPass(asking: CarriedAsking): Promise<void> {
  * or written after `since`, when the pass began: why it stays, or
  * nothing once it has gone. Work it holds that its remote lacks is
  * put aside first, where nothing of it changed since `first`, its
- * first listing, and `aside` is told what keeps it before the tree
- * is touched.
+ * first listing: `keep` notes its checkout before that, and is
+ * told what keeps it before the tree is touched.
  */
 async function released(
 	asking: CarriedAsking,
@@ -532,7 +552,7 @@ async function released(
 	lock: RemovalLock,
 	since: number,
 	first: number,
-	aside: (kept: KeptAside) => void,
+	keep: Pick<KeepFirst, "begins" | "kept">,
 ): Promise<string | undefined> {
 	const { dir, ran } = words;
 	const records = recordsIn(dir);
@@ -564,7 +584,7 @@ async function released(
 				why: KEEP_WHY,
 				stillSince: first,
 				now: words.sight.now?.() ?? Date.now(),
-				kept: aside,
+				...keep,
 			},
 		});
 		if (why !== undefined) why = own.said(why);
@@ -646,8 +666,9 @@ async function take(
 				try {
 					asking.asides?.(put.checkout);
 				} catch (error) {
+					// Noted before the keep too, so that note most likely stands.
 					tell(
-						`carried tree ${row.path}: ${put.checkout} couldn't be noted as holding that ref, so no sweep deletes it: ${oneLine(messageOf(error))}.`,
+						`carried tree ${row.path}: ${put.checkout} couldn't be noted again as holding that ref: ${oneLine(messageOf(error))}.`,
 					);
 				}
 			};
@@ -661,7 +682,8 @@ async function take(
 					// One never listed lay still since no moment, so none of
 					// its work is put aside and it stands.
 					listed.get(row.path) ?? Number.NEGATIVE_INFINITY,
-					keptAs,
+					// A throw of the note's keeps the tree, nothing put aside.
+					{ begins: (one) => asking.asides?.(one), kept: keptAs },
 				);
 			} catch (error) {
 				why = `it couldn't be judged or held for its removal: ${oneLine(messageOf(error))}`;

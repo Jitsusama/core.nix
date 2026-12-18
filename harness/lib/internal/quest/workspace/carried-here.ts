@@ -81,10 +81,15 @@
  * it. Its changes nobody committed, its files never added and the
  * commits its HEAD reaches are put aside first as one commit under
  * `refs/pi-aside/` in the repository it was cut from, read back
- * there before the tree is touched. Only then is it removed, and
- * told to be, since git reads it as changed, its work staged in it.
- * Where the work can't be kept so, or doesn't read back, the tree
- * stands as it was and nothing is forced. A commit only a ref git
+ * there before the tree is touched. The tree is then looked at once
+ * more, since nothing holds it still meanwhile: its HEAD where it
+ * stood, its index holding what the keep holds, no file unlike that
+ * index or never added. Only then is it removed, unforced where the
+ * keep holds no file of it, so git's own look stands, and told to
+ * be where it does, since git reads such a tree as changed, its
+ * work staged in it. Where the work can't be kept so, doesn't read
+ * back, the tree moved since or git won't remove it, the tree
+ * stands with its index as it was and nothing is forced. A commit only a ref git
  * keeps for the tree alone holds, a file git is told to assume
  * unchanged and anything under way are held by no such commit, so
  * they keep the tree as before. A hypha's end asks no keep: its
@@ -102,20 +107,12 @@
  * to. Only this machine's records are read, so a tree left on a
  * machine its session was carried on from stands there until that
  * machine's own hypha ends or its sweep finds it nobody's. A tree
- * whose work was put aside and that git then wouldn't remove stands
- * with that work staged in it and the copy of its index the keep
- * left beside it, which keeps every later keep of it off, said; a
- * hand's `git worktree remove --force` takes it, the work being kept.
+ * whose work was put aside and that then stood has that work kept
+ * twice once a later pass takes it, each ref for its own days.
  */
 
-import {
-	existsSync,
-	lstatSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-} from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import {
 	EXIT_ABORTED,
 	EXIT_TIMED_OUT,
@@ -127,11 +124,18 @@ import { oneLine } from "../../../mesh/one-line.ts";
 import { count, verb } from "../../../ui/count.ts";
 import { arrivedOf } from "../../carry/arrival-holds.ts";
 import { passedOver } from "../../carry/changes.ts";
+import { messageOf } from "../../carry/message.ts";
 import { standsAs } from "../../carry/stands-as.ts";
 import { removeTreeOff } from "../../files/remove-tree.ts";
 import { MOVED_ASIDE } from "../../room/lane-aside-keep.ts";
 import { CARRIED, treeRecordDir } from "../../work-records.ts";
-import { KEPT_DAYS, type KeepFirst, keptFirst } from "./carried-kept.ts";
+import {
+	type KeepFirst,
+	type Kept,
+	keptFirst,
+	movedSince,
+} from "./carried-kept.ts";
+import { gitFolders } from "./git-folders.ts";
 
 /** How long one git call may take as a carried tree is judged or removed. */
 export const GIVE_BACK_GIT_MS = 60_000;
@@ -278,8 +282,9 @@ export async function wouldFare(
  * check holds and `more` keeps nothing, by the git `ran` runs:
  * answers nothing once its folder is gone and its record forgotten,
  * and otherwise why it stands, changing nothing but where the removal
- * itself failed part way, or failed once the tree's work was put
- * aside, which leaves that work staged in it.
+ * itself failed part way. A tree that stands once its work was put
+ * aside has its index put back as it was, and the ref that keeps
+ * that work stays.
  */
 export async function givenBack(
 	path: string,
@@ -291,22 +296,29 @@ export async function givenBack(
 	if (typeof found === "string") return found;
 	const { own, said, git, by, holds } = found;
 	if (own && more.linkedOnly === true) return OWN_STANDS;
-	let forced = false;
+	let kept: Kept | undefined;
 	if (holds !== undefined && more.keepFirst !== undefined) {
-		const folders = gitFolders(path);
-		if (!folders || folders === "unread") {
-			return "its git folder couldn't be read to put its work aside";
-		}
-		const unkept = await keptFirst(path, folders, ran.exec, more.keepFirst);
-		if (unkept !== undefined) return unkept;
-		// Its work is staged whole and read back from its repository,
-		// so git is told to take the tree though it reads as changed.
-		forced = true;
+		const put = await keptFirst(path, ran.exec, more.keepFirst);
+		if (typeof put === "string") return put;
+		kept = put;
 	}
-	const why = await (own
-		? removedWhole(path, said, by)
-		: uncut(path, said, git, by, forced));
-	if (why !== undefined) return why;
+	// A keep that holds a file of the tree left it staged, so git
+	// reads the tree as changed and takes it only told to; one that
+	// holds commits alone left it clean, and git's own look stands.
+	const forced = kept !== undefined && kept.files > 0;
+	let why: string | undefined;
+	try {
+		// Nothing held the tree still as its work was kept: what was
+		// written to it meanwhile is in no keep, so it stands.
+		why = kept === undefined ? undefined : await movedSince(git, kept);
+		why ??= await (own
+			? removedWhole(path, said, by)
+			: uncut(path, said, git, by, forced));
+	} catch (error) {
+		if (kept === undefined) throw error;
+		why = `its removal failed: ${oneLine(messageOf(error))}`;
+	}
+	if (why !== undefined) return kept === undefined ? why : kept.stands(why);
 	createTreeMemory(dir).forget(path);
 	return undefined;
 }
@@ -528,59 +540,6 @@ const HOLDS_A_TREE =
 	"it holds a tree within it, whose own settings git would read as the seal reads this one";
 
 /**
- * The folders git keeps the tree at `path` in: its own, and the one
- * it shares with the checkout that cut it, which is its own where
- * none did. Nothing where no `.git` stands there, and `unread` where
- * one stands that is no folder and no plain file, or names no folder,
- * or where what names the shared folder is no plain file.
- */
-function gitFolders(
-	path: string,
-): { own: string; shared: string } | "unread" | undefined {
-	const dot = join(path, ".git");
-	let own = dot;
-	try {
-		if (!lstatSync(dot).isDirectory()) {
-			const said = plainly(dot);
-			const named = said ? /^gitdir: (.+)$/m.exec(said)?.[1] : undefined;
-			if (!named) return "unread";
-			own = resolve(path, named.trim());
-		}
-	} catch {
-		// Nothing git reads stands there.
-		return undefined;
-	}
-	const shared = plainly(join(own, "commondir"));
-	if (shared === false) return "unread";
-	// No such file: no checkout cut it, and its folder is its own.
-	return {
-		own,
-		shared: shared === undefined ? own : resolve(own, shared.trim()),
-	};
-}
-
-/**
- * What the plain file at `file` says: nothing where nothing stands
- * there, and `false` where what stands is no plain file or can't be
- * read. A link is never followed, lest another's folder be read, and
- * a pipe never opened, since its read waits for a writer.
- */
-function plainly(file: string): string | false | undefined {
-	try {
-		if (!lstatSync(file).isFile()) return false;
-	} catch {
-		// Nothing stands there.
-		return undefined;
-	}
-	try {
-		return readFileSync(file, "utf8");
-	} catch {
-		// It stands and couldn't be read.
-		return false;
-	}
-}
-
-/**
  * The hooks git runs with no commit, checkout, fetch or push asked of
  * it: as it writes the index a status has refreshed, and as it moves
  * a ref. A hook for a commit is run by none of a seal's reads.
@@ -693,10 +652,10 @@ async function removedWhole(
 /**
  * Removes the worktree at `path` from the checkout it was cut from,
  * leaving its branch there; answers why it stands, or nothing once
- * it is gone. Unforced, but where `forced` says its work was put
- * aside and read back first: git then reads the tree as changed, its
- * work staged in it, and takes it only told to. `by` names the git
- * that was asked.
+ * it is gone. Unforced, but where `forced` says a keep of its work
+ * holds a file of it: git then reads the tree as changed, that work
+ * staged in it, and takes it only told to. `by` names the git that
+ * was asked.
  */
 async function uncut(
 	path: string,
@@ -722,10 +681,7 @@ async function uncut(
 	if (gone.code === 0) return undefined;
 	// A run inside a fence says nothing of why it failed.
 	const words = oneLine(gone.stderr || gone.stdout);
-	const left = forced
-		? `; its work is kept, for ${KEPT_DAYS}, by the ref said before this, and stands staged in it`
-		: "";
-	const why = `${words ? `: ${words}` : ""}${left}`;
+	const why = words ? `: ${words}` : "";
 	// Git refuses before it touches a tree; one stopped had begun.
 	return gone.code === EXIT_TIMED_OUT || gone.code === EXIT_ABORTED
 		? `${by} was stopped as it removed the worktree, so files of it may be gone, and what a status says it holds from now on may be that removal's doing${why}`

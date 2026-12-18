@@ -165,18 +165,22 @@ lacks goes unforced. One that holds changes nobody committed, files
 never added or commits its HEAD reaches that no remote has goes
 keep-first, since no session is left to push them: that work is put
 aside as a commit under `refs/pi-aside/` in its checkout by the
-tree sweep's own keep (`sweep-put-aside.ts`), read back there and
-said with its ref before the tree is touched, and only then is the
-tree removed, told to be; where it can't be kept so, or a file of
-the tree changed since its first listing, the tree stands as it
-was. Each git of the pass is held to start no program the tree or
-its checkout names (`carried-own-git.ts`), since the pass runs
-outside every fence in trees a fenced session wrote. As a tree is
-about to go the node and the hyphae are asked of
-it again, and a record written since the pass began keeps it. One
-that stays has its records put back as they read before the mark,
-as has one whose pass was stopped as it removed it, by the next
-pass. It lists
+tree sweep's own keep (`sweep-put-aside.ts`), its checkout noted
+first as one that holds kept work, read back there and said with
+its ref before the tree is touched. The tree is then looked at once
+more and only then removed: unforced where the keep holds no file
+of it, told to be where it does. Where its checkout can't be
+noted, the work can't be kept so, a file of the tree changed since
+its first listing or since the keep, or git won't remove it, the
+tree stands with its index as it was, and a pass a day on keeps
+its work afresh. Each git of the pass is held to start no program
+the tree or its checkout names (`carried-own-git.ts`), since the
+pass runs outside every fence in trees a fenced session wrote. As a
+tree is about to go the node and the hyphae are asked of it again,
+and a record written since the pass began keeps it. One that stays
+has its records put back as they read before the mark, as has one
+whose pass was stopped as it removed it, with the index a keep of
+its work had staged, by the next pass. It lists
 before it takes. `listed-first.ts` keeps the list such a pass
 writes of what it would take, and holds each tree a day from its
 first listing; the pass over ended hyphae's trees keeps its own by
