@@ -187,6 +187,7 @@ export interface RetireWords {
 	readonly retire?: readonly string[] | undefined;
 	readonly session?: string | undefined;
 	readonly tree?: string | undefined;
+	readonly landed?: string | boolean | undefined;
 }
 
 /** Where a retiring reads; this machine's own where a test names none. */
@@ -223,9 +224,10 @@ export function retireAnswered(
 	if (positionals.length > 2 || retire.length !== 1) {
 		return wrongly(`Say one session to retire the park of: ${RETIRES}.`);
 	}
-	if (words.session !== undefined || words.tree !== undefined) {
+	const { session: named, tree, landed } = words;
+	if (named !== undefined || tree !== undefined || landed !== undefined) {
 		return wrongly(
-			`--retire names its session itself and takes no --session or --tree: ${RETIRES}.`,
+			`--retire names its session itself and takes no --session, --tree or --landed: ${RETIRES}.`,
 		);
 	}
 	if (session === undefined || !SESSION_ID.test(session)) {

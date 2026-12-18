@@ -31,16 +31,20 @@ const WHO: &str = "the machine's guard";
 /// count reads (`said::unreached`). A path on a mount served from
 /// elsewhere is refused before anything is asked of it, as
 /// `crate::pool::unserved` has it.
+///
+/// A count told to end, as `ended` says, is a walk's to keep in part
+/// (`crate::walked::until`): a count of a disk's trees is stopped by
+/// it, and keeps what it keeps where stopped.
 #[cfg(target_os = "linux")]
-pub fn of_any_kind(
+pub fn of_any_kind_until(
     path: &Path,
     declared: &BTreeMap<String, Class>,
     swaps: &[PathBuf],
     state: &Path,
-    stop: &dyn Fn() -> bool,
+    (stop, ended): (&dyn Fn() -> bool, &dyn Fn() -> bool),
 ) -> io::Result<Option<Counted>> {
     crate::pool::unserved(path)?;
-    let counted = super::disk(path, declared, swaps, state, stop);
+    let counted = super::disk(path, declared, swaps, state, &|| stop() || ended());
     let Err(error) = &counted else {
         return counted;
     };
@@ -54,7 +58,7 @@ pub fn of_any_kind(
     if crate::linux::is_btrfs(&rustix::fs::fstatfs(&on)?) {
         return Err(said::unreached());
     }
-    crate::walked::disk(&on, path, declared, swaps, state, WHO, stop)
+    crate::walked::disk(&on, path, declared, swaps, state, WHO, (stop, ended))
 }
 
 /// Counts the disk `path` is on by a walk of each class's roots there,
@@ -67,14 +71,15 @@ pub fn of_any_kind(
 /// read, so without waiting, where a pipe's open would wait for a
 /// writer; what is neither a file nor a folder is none to count a disk
 /// through. The thread that asks is left fetching nothing for good, as
-/// `crate::walked::disk` leaves it.
+/// `crate::walked::disk` leaves it. A count told to end, as `ended`
+/// says, keeps what it had read (`crate::walked::until`).
 #[cfg(target_os = "macos")]
-pub fn of_any_kind(
+pub fn of_any_kind_until(
     path: &Path,
     declared: &BTreeMap<String, Class>,
     swaps: &[PathBuf],
     state: &Path,
-    stop: &dyn Fn() -> bool,
+    (stop, ended): (&dyn Fn() -> bool, &dyn Fn() -> bool),
 ) -> io::Result<Option<Counted>> {
     use rustix::fs::FileType;
     let Some(on) = crate::pool::held_unlinked(path).map_err(|error| said::unfound(path, error))?
@@ -85,7 +90,24 @@ pub fn of_any_kind(
     if !matches!(kind, FileType::Directory | FileType::RegularFile) {
         return Err(said::neither(path));
     }
-    crate::walked::disk(&on, path, declared, swaps, state, WHO, stop)
+    crate::walked::disk(&on, path, declared, swaps, state, WHO, (stop, ended))
+}
+
+/// Counts the disk `path` is on as `of_any_kind_until` does, for a
+/// count nothing tells to end: none where `stop` said to stop before
+/// the count's end.
+///
+/// # Errors
+///
+/// As `of_any_kind_until`'s.
+pub fn of_any_kind(
+    path: &Path,
+    declared: &BTreeMap<String, Class>,
+    swaps: &[PathBuf],
+    state: &Path,
+    stop: &dyn Fn() -> bool,
+) -> io::Result<Option<Counted>> {
+    of_any_kind_until(path, declared, swaps, state, (stop, &|| false))
 }
 
 #[cfg(all(test, target_os = "linux"))]

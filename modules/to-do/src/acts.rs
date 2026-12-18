@@ -390,33 +390,39 @@ impl Acts {
     /// Makes `records` ready to tell and takes them as told: each to-do
     /// of `afar` marked as one said elsewhere ([`marked`]), each giving
     /// the ask that clears it or takes his word on it back, one whose
-    /// done is owed and late saying so, and all of them kept for the
-    /// acts to come.
+    /// done is owed and late, rests or awaits its session's word saying
+    /// so, and all of them kept for the acts to come.
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
         marked(records, afar);
         back::offered(records, afar);
         self.owners(records, afar);
         self.owing(records, afar);
+        self.rested(records, afar);
+        self.awaited(records, afar);
         self.turning(records);
         self.told(records, afar);
     }
 
     /// Marks each record whose done is owed its session and late with
     /// `owed`: since when he gave it, and on which machine that session
-    /// runs where the node says one, so its row says his done hasn't
-    /// reached its session. A done there sends it anew. One whose
-    /// session has ended is never marked: his done on it is owed the
-    /// session that has its hypha loaded (acts/passed.rs), which he
-    /// never pressed it for, so nothing of it comes back to him. One
-    /// borne on to a saying he never pressed (acts/borne.rs) is marked
-    /// as any is, though it stays his word and its row away: a done
-    /// that reached no session is never read as plain done.
+    /// runs where the node says one. The launcher reads that as his
+    /// done kept: its row stays away and History says it hasn't reached
+    /// its session (WaitingAfar.js), so only the saying his done stands
+    /// on, in the words it stands on, is marked. A done asked on that
+    /// record all the same sends it anew. One whose session has ended
+    /// is owed the session that has its hypha loaded (acts/passed.rs)
+    /// and is marked while one has, with no machine, the ended
+    /// session's not being where it goes; while none has, it rests and
+    /// says that. One borne on to a saying he never pressed
+    /// (acts/borne.rs) stands on that saying and is marked as any is:
+    /// a done that reached no session is never read as plain done.
     fn owing(&self, records: &mut [Value], afar: &Afar) {
         let late = self.late();
         if late.is_empty() {
             return;
         }
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+        let holds = self.holds.lock().unwrap_or_else(PoisonError::into_inner);
         for record in records {
             let key = record["key"]
                 .as_str()
@@ -424,16 +430,21 @@ impl Acts {
             let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
                 continue;
             };
-            if afar.get(key).is_some_and(|says| says.gone && says.of == of) {
+            let passed = |says: &&Sayer| !says.gone || !passed::unheld(&holds, key);
+            let Some(says) = afar.get(key).filter(|says| says.of == of).filter(passed) else {
                 continue;
-            }
+            };
             let at = (key.to_owned(), of.to_owned());
             let word = far.get(&at).filter(|word| word.field == "done");
-            let Some(word) = word.filter(|_| late.contains(&at)) else {
+            let answered = word.filter(|word| {
+                says.raised == word.raised && steady(&says.said) == steady(&word.said)
+            });
+            let Some(word) = answered.filter(|_| late.contains(&at)) else {
                 continue;
             };
             let mut owed = json!({"since": iso(i64::try_from(word.at).unwrap_or(0))});
-            if let Some(machine) = record["item"]["owner"]["machine"].as_str() {
+            let machine = record["item"]["owner"]["machine"].as_str();
+            if let Some(machine) = machine.filter(|_| !says.gone) {
                 owed["machine"] = json!(machine);
             }
             record["owed"] = owed;

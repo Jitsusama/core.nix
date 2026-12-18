@@ -18,7 +18,13 @@ apart from itself:
   sends the pick on to the session's machine as the person's own,
   the one line each other pick is refused in, and the words a pick
   for a machine out of reach is answered by. It lays no mark: the
-  log says each pick vouched.
+  log says each pick vouched. A clearing of an ask is passed on as
+  a pick is and no wider, only for an ask whose open panel takes
+  one: the steer sent on bears the surface the node of the machine
+  it was made on proved, another node's proof carried by the link
+  this node dialled by name, since its session takes a clearing
+  only on a mark that bears one, and the log says each clearing
+  vouched, turned back or passed nowhere by its own word.
 - `started.rs`: a start's mark, as a sprout lays it. The node lays
   it before it asks the start, for an asker it saw was the person's
   own login, by the sum of the first words the start hands its

@@ -758,9 +758,9 @@ would feed, read as the hand is made and kept nowhere: `prefix` each
 prefix one entry of its lend file says, `not_prefix` each prefix more
 than one says, and `cut` each machine nothing is passed on to: one
 cut off; one an entry names whole, which only its lender feeds; and
-`*` where every machine is cut off or the cuts can't be read. A look that
-finds them changed, as by a cut of another machine, hands at once, so
-a cut reaches every worker within a minute of it; until then a worker
+`*` where every machine is cut off or the cuts can't be read. A look
+that finds them changed, as by a cut of another machine, hands at once,
+so a cut reaches every worker within a minute of it; until then a worker
 passes on by what it was last told. A worker passes on only over a
 link its node keeps, to an end that takes hands and that something
 proved as a machine beside it as the link opened, as for a lend

@@ -19,6 +19,7 @@ import { createGitHistory } from "../../../lib/core/work/history.ts";
 import { reclaimTrees } from "../../../lib/core/work/reclaim.ts";
 import { orphanedTrees } from "../../../lib/core/work/tidy.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
+import { idleMachine } from "./support/idle-machine.ts";
 
 const exec: Exec = (command, args) =>
 	new Promise((done) =>
@@ -76,6 +77,8 @@ async function cloneWithTrees(): Promise<{
 /** The removals of a tree asked of git, among the commands `asked`. */
 const removals = (asked: string[][]): string[][] =>
 	asked.filter((args) => args.includes("remove"));
+
+idleMachine();
 
 describe("the main checkout, listed from a tree beside it", () => {
 	it("is marked as the one the others hang off, and no other is", async () => {

@@ -229,6 +229,7 @@ describe("--retire asked wrongly", () => {
 	it.each([
 		["with --session beside it", { session: SESSION }],
 		["with --tree beside it", { tree: "/some/tree" }],
+		["with --landed beside it", { landed: true }],
 		["twice", { retire: [SESSION, SESSION] }],
 		["with a word that is no session's id", { retire: ["--help"] }],
 	])("ends 64 %s and retires nothing", (_what, words) => {

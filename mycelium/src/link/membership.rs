@@ -324,6 +324,12 @@ pub struct Hello {
     /// ([`super::asks::older::cannot_carry`]).
     #[serde(default)]
     pub unattended: bool,
+    /// Whether it reads the word that a hypha it shares was renamed
+    /// ([`Say::Renamed`](crate::share::exchange::Say::Renamed)). An
+    /// end older than this can't read what the share then says, so
+    /// it is said none, nor either id of a hypha renamed.
+    #[serde(default)]
+    pub renames: bool,
     /// Whether it takes the sessions a worker's viewers show
     /// ([`Frame::Watched`](super::Frame::Watched)) and tells each
     /// with its `footer` while it is named; an end older than this
@@ -620,6 +626,7 @@ impl Membership for Realm {
             homes: true,
             lists: true,
             unattended: true,
+            renames: true,
             watched: true,
             watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,

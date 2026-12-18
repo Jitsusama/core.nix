@@ -123,8 +123,17 @@ impl Machine {
 
     /// [`Self::started`], asked in `folder`.
     fn started_in(&self, folder: &Path, words: &[&str], set: &[(&str, &str)]) -> Child {
+        self.asked_in(folder, words, set)
+            .spawn()
+            .expect("nix-offload runs")
+    }
+
+    /// What [`Self::started_in`] starts, for a case that starts it its
+    /// own way.
+    fn asked_in(&self, folder: &Path, words: &[&str], set: &[(&str, &str)]) -> Command {
         let said = fs::File::create(self.at("said")).expect("a file for what it says");
-        Command::new(env!("CARGO_BIN_EXE_nix-offload"))
+        let mut asked = Command::new(env!("CARGO_BIN_EXE_nix-offload"));
+        asked
             .args(["cargo", "--cargo"])
             .arg(self.at("cargo"))
             .arg("--")
@@ -144,9 +153,8 @@ impl Machine {
             .envs(set.iter().copied())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(said)
-            .spawn()
-            .expect("nix-offload runs")
+            .stderr(said);
+        asked
     }
 
     /// How a run `started` ended, within [`LONGEST`], and what it said,
@@ -612,6 +620,9 @@ fn a_build_its_caller_typed_for_here_runs_here_and_says_so() {
     says(&said, &["nix-offload: cargo test took "]);
 }
 
+#[path = "away/typed.rs"]
+mod typed;
+
 #[test]
 fn a_typed_build_is_counted_only_where_builds_are_sent_away() {
     // On a machine that never said so, cargo takes the process's place
@@ -655,12 +666,23 @@ fn a_machine_that_sends_no_build_away_compiles_a_named_test_where_it_is_asked() 
 #[test]
 fn the_processors_a_typed_build_took_are_its_own() {
     let machine = Machine::handing();
-    // A cargo that works two seconds, each look at the clock a process
-    // of its own, as a compiler is cargo's.
+    // A cargo whose one process, as a compiler is cargo's, counts until
+    // it has itself spent two seconds on a processor. It reads no clock:
+    // the shell says what it has spent into a file, since a shell asked
+    // in a substitution would say a new process's nothing. However long
+    // a busy machine takes over it, what was spent is what is counted.
     fs::write(
         machine.at("cargo"),
-        "#!/bin/sh\nend=$(($(date +%s) + 2))\n\
-         while [ \"$(date +%s)\" -lt \"$end\" ]; do :; done\n",
+        "#!/bin/sh\nspent=\"$(dirname \"$0\")/cargo-spent\"\n(\n\
+         whole=0\n\
+         while [ \"$whole\" -lt 2 ]; do\n\
+         i=0\n\
+         while [ \"$i\" -lt 20000 ]; do i=$((i + 1)); done\n\
+         times > \"$spent\"\n\
+         read -r user rest < \"$spent\"\n\
+         rest=${user#*m}\n\
+         whole=$((${user%%m*} * 60 + ${rest%%[!0-9]*}))\n\
+         done\n)\n",
     )
     .expect("a cargo that works");
     let (ran, said) = machine.cargo(&["build"], &[("NIX_OFFLOAD_CARGO", "here")]);

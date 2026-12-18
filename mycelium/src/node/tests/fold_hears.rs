@@ -114,7 +114,7 @@ async fn a_message_come_is_heard_by_the_fold_kept_and_the_day_is_not_read_again(
     let kept = shared.ties_named(&shared.who(), jiff::Timestamp::now().as_millisecond());
     let whole = folded_whole(&shared);
     assert_eq!(
-        kept.ties, whole,
+        *kept.ties, whole,
         "and it says what a fold of the day whole says"
     );
     let heard = |record: &daemon::Record| hub::heard(&record.value());
@@ -171,7 +171,7 @@ async fn a_message_sent_before_the_last_folded_has_the_day_folded_anew() {
     );
     let kept = shared.ties_named(&shared.who(), jiff::Timestamp::now().as_millisecond());
     assert_eq!(
-        kept.ties,
+        *kept.ties,
         folded_whole(&shared),
         "and the ties say what a fold of the day whole says"
     );

@@ -381,6 +381,42 @@ QtObject {
             [Afar.stands(put[item.far.key], turned),
                 backs(Afar.weighed(none, [], [turned], put))], [true, [null]]);
 
+        // His done as the daemon's record alone says it stands, for
+        // History (modules/to-do's acts.rs and acts/turned.rs): owed
+        // while it hasn't reached its session, whose to-do the daemon
+        // tells as waiting again; handed while that session has said
+        // nothing of it; and neither once it has. The row stays away
+        // through all three, by no clock (DM2UB0, 2026-12-18).
+        const gave = "2026-12-17T04:00:00.000Z";
+        const answered = more => servedOf([record("sign", {}, more)])[0];
+        const owes = answered({ state: "now", owed: { since: gave, machine: "cloud-1" } });
+        const his = { said: "done", at: at + 1000 };
+        expect("where his done stands is read from the record, and when he gave it",
+            [owes, answered({ state: "done", joel: his, awaiting: { since: gave } }),
+                answered({ state: "done", joel: his })].map(one => one.far.answered),
+            [{ at: at, stands: "owed" }, { at: at + 1000, stands: "handed" },
+                { at: at + 1000, stands: "" }]);
+        expect("a record that says no done of his, or one given at no time it can read, none",
+            [item, answered({ state: "done" }), answered({ state: "now", owed: { since: "once" } }),
+                answered({ state: "now", joel: his, awaiting: { since: gave } })]
+                .map(one => one.far.answered), [null, null, null, null]);
+        expect("one owed is his done still: its row is away whatever is kept here of his word,"
+            + " and the daemon, which sends it by itself, is asked nothing for it",
+            [owes.far.done, Afar.weighed(none, [], [owes], {}),
+                Afar.weighed(none, [], [owes], done), Afar.owed(done, [owes], {})],
+            [true, none, none, []]);
+        // One whose session has ended is told done though his done
+        // reached nobody: its record says it rests, or is owed the
+        // session that has its hypha loaded (acts/passed.rs).
+        const rests = { since: gave };
+        expect("a done that rests is read as resting, and one owed the hypha's holder as owed",
+            [answered({ state: "done", joel: his, resting: rests }),
+                answered({ state: "done", joel: his, resting: rests, awaiting: rests }),
+                answered({ state: "done", joel: his, owed: rests }),
+                answered({ state: "done", joel: his, resting: { since: "once" } })]
+                .map(one => [one.far.answered.stands, one.far.done]),
+            [["resting", true], ["resting", true], ["owed", true], ["", true]]);
+
         // A check its own session runs is a check in words, as the
         // daemon's own words say it (modules/to-do's worded.rs).
         expect("a far to-do waiting on its session's check waits on a check",

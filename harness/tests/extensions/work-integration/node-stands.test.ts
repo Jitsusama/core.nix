@@ -13,10 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	nodeSigns,
-	socketsToAsk,
-} from "../../../extensions/work-integration/node-stands.ts";
+import { nodeSigns } from "../../../extensions/work-integration/node-stands.ts";
 import type { ExecResult } from "../../../lib/core/exec/index.ts";
 import { arrivalRecordOf } from "../../../lib/internal/carry/arrival-record.ts";
 import {
@@ -28,6 +25,9 @@ let root: string;
 
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "node-stands-"));
+	// A session's environment names its realm, which the reader reads
+	// for itself; a case of an environment that names none hands its own.
+	vi.stubEnv("MYCELIUM_REALM", "home");
 });
 
 afterEach(() => {
@@ -325,7 +325,11 @@ describe("asking the node how sessions stand", () => {
 	});
 });
 
-describe("the socket each realm's node is asked at", () => {
+// A cloud machine's timed sweep of 18 December 2026 ran as the account
+// its sessions run as, with no realm and no runtime folder named, and
+// said «no node's socket stands on this machine» at each of 220 runs
+// beside a worker socket that stood.
+describe("a sweep whose environment names no realm and no runtime folder", () => {
 	/** A file standing in for a socket: only its standing there is read. */
 	function standing(path: string): string {
 		mkdirSync(dirname(path), { recursive: true });
@@ -333,35 +337,80 @@ describe("the socket each realm's node is asked at", () => {
 		return path;
 	}
 
-	it("asks at the worker socket the machine lays for a realm", () => {
-		const laid = join(root, "laid");
-		const worker = standing(join(laid, "home-worker.sock"));
-		const own = standing(join(root, "runtime", "home.sock"));
-
-		expect(socketsToAsk([own], laid)).toEqual([worker]);
-	});
-
-	it("asks at the node's own socket where the machine lays no worker socket", () => {
-		const own = standing(join(root, "runtime", "home.sock"));
-
-		expect(socketsToAsk([own], join(root, "never-made"))).toEqual([own]);
-	});
-
-	it("asks each realm at its own, and none for a realm with neither", () => {
+	it("asks the worker socket the machine laid, and tells the reader its realm", async () => {
 		const laid = join(root, "laid");
 		const worker = standing(join(laid, "work-worker.sock"));
-		const home = standing(join(root, "runtime", "home.sock"));
+		const { asked, exec } = reader(answering({ away: "carried" }));
 
-		expect(
-			socketsToAsk(
-				[
-					home,
-					join(root, "runtime", "work.sock"),
-					join(root, "runtime", "gone.sock"),
-				],
-				laid,
-			),
-		).toEqual([home, worker]);
+		const said = await nodeSigns({
+			exec,
+			records: "/state/work/cut",
+			reader: () => undefined,
+			workerFolder: laid,
+			// No realm is kept under this state folder either.
+			env: { XDG_STATE_HOME: join(root, "state") },
+		}).nodeStands();
+
+		expect(asked).toEqual([
+			[
+				"mycelium",
+				"claims",
+				"/state/work/cut",
+				"--socket",
+				worker,
+				"--realm=work",
+				"-o",
+				"json",
+			],
+		]);
+		expect(said.stands).toEqual(new Map([["away", "carried"]]));
+		expect(said.unread).toBeUndefined();
+	});
+
+	it("tells each of two realms' readers its own socket's realm", async () => {
+		const laid = join(root, "laid");
+		const home = standing(join(laid, "home-worker.sock"));
+		const work = standing(join(laid, "work-worker.sock"));
+		const { asked, exec } = reader(answering({}));
+
+		await nodeSigns({
+			exec,
+			records: "/state/work/cut",
+			reader: () => undefined,
+			workerFolder: laid,
+			env: { XDG_STATE_HOME: join(root, "state") },
+		}).nodeStands();
+
+		expect(asked.map((one) => one.slice(4, 6))).toEqual([
+			[home, "--realm=home"],
+			[work, "--realm=work"],
+		]);
+	});
+
+	it("leaves the realm to the reader where the environment names one", async () => {
+		const laid = join(root, "laid");
+		const worker = standing(join(laid, "work-worker.sock"));
+		const { asked, exec } = reader(answering({}));
+
+		await nodeSigns({
+			exec,
+			records: "/state/work/cut",
+			reader: () => undefined,
+			workerFolder: laid,
+			env: { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: join(root, "run") },
+		}).nodeStands();
+
+		expect(asked).toEqual([
+			[
+				"mycelium",
+				"claims",
+				"/state/work/cut",
+				"--socket",
+				worker,
+				"-o",
+				"json",
+			],
+		]);
 	});
 });
 

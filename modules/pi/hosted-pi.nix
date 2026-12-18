@@ -24,6 +24,7 @@ let
     ./host-patches/pi-host-draws-before-it-binds.patch
     ./host-patches/pi-host-extension-modules-keyed-shared.patch
     ./host-patches/pi-host-takes-a-mid-output-handoff.patch
+    ./host-patches/pi-host-lets-go-of-sessions-it-left.patch
   ];
 in
 pkgs.pi-coding-agent.overrideAttrs (old: {

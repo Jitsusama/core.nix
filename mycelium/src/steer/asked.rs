@@ -3,8 +3,8 @@
 //! person's surfaces asked, and that the person typed its words.
 //! And where it goes past the machine a link reaches: the machine
 //! its session lives on, which the node lays for its link's end as
-//! it lays who asked, and whether it is a pick, which alone goes
-//! that way.
+//! it lays who asked, and whether it is a pick or a clearing, which
+//! alone go that way.
 
 use serde_json::{Value, json};
 
@@ -58,6 +58,49 @@ const ONLY_WORDS: &str = "only words of the person's own are said as typed, and 
 /// Why a steer says typed one way alone.
 const ONE_WAY: &str = "a line the person typed says `\"typed\": true`, and nothing else is said \
                        of it: say that, or leave `typed` out";
+
+/// What a node passes on for a session living on another machine
+/// than its link reaches ([`Steer::passes`]): each is named in the
+/// refusals and the log by its own word, so a person who cleared an
+/// ask is never told of a pick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Passed {
+    /// A choice an ask or a look showed ([`Steer::picks`]).
+    Pick,
+    /// That an ask is cleared, with no yes and no no
+    /// ([`Steer::clears`]).
+    Clearing,
+}
+
+impl Passed {
+    /// What it is called: `pick` or `clearing`.
+    #[must_use]
+    pub const fn named(self) -> &'static str {
+        match self {
+            Self::Pick => "pick",
+            Self::Clearing => "clearing",
+        }
+    }
+
+    /// What the person is told to do to make it: `pick` or `clear`.
+    #[must_use]
+    pub const fn made_by(self) -> &'static str {
+        match self {
+            Self::Pick => "pick",
+            Self::Clearing => "clear",
+        }
+    }
+
+    /// The making of it, as a sentence says it under way: `picking`
+    /// or `clearing`.
+    #[must_use]
+    pub const fn making(self) -> &'static str {
+        match self {
+            Self::Pick => "picking",
+            Self::Clearing => "clearing",
+        }
+    }
+}
 
 /// What an end of a link knows of the end a steer came from.
 #[derive(Clone, Copy, Debug)]
@@ -151,6 +194,30 @@ impl Steer {
         let says = |field: &str| self.body.contains_key(field);
         let answers = self.body.get("act").and_then(Value::as_str) == Some("answer");
         answers && says("value") && !["other", "text", TYPED].into_iter().any(says)
+    }
+
+    /// Whether it is a clearing: an answer that says `cleared` in
+    /// place of a choice, with no words of anybody's beside it. It
+    /// grants nothing a choice or the person's words would, so a
+    /// node passes one on for another as it does a pick.
+    #[must_use]
+    pub fn clears(&self) -> bool {
+        let says = |field: &str| self.body.contains_key(field);
+        let answers = self.body.get("act").and_then(Value::as_str) == Some("answer");
+        let cleared = self.body.get("cleared") == Some(&Value::Bool(true));
+        answers && cleared && !["value", "other", "text", TYPED].into_iter().any(says)
+    }
+
+    /// What it is that a node passes on for another, where it is
+    /// either: a pick or a clearing, and nothing where it is words
+    /// or any other act.
+    #[must_use]
+    pub fn passes(&self) -> Option<Passed> {
+        if self.picks() {
+            Some(Passed::Pick)
+        } else {
+            self.clears().then_some(Passed::Clearing)
+        }
     }
 
     /// What its line bears of who asked it, as the node's mark of it

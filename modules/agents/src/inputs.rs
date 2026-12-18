@@ -20,6 +20,7 @@ use daemon_serve::watch::Held;
 use serde_json::Value;
 
 use crate::answered::{self, Answer, Waiting};
+use crate::arranged_from::{ArrangedFrom, Unmoved};
 use crate::arrangement::{self, Arrangement, Desk};
 use crate::carried::Carried;
 use crate::cell_spend;
@@ -339,6 +340,13 @@ pub struct Inputs {
     /// What the weighing spared reading of every session and owes yet
     /// (weighed.rs's `Spared`).
     pub spared: crate::weighed::Spared,
+    /// How many answers of the sessions moved one by more than how it
+    /// does (weighed.rs's `lightly`), brought one or took one away:
+    /// the sessions as the arrangement reads them (`arranged_from.rs`).
+    pub sessions_moved: u64,
+    /// The arrangement's last keep, where it changed nothing, and none
+    /// where it changed something or none was (`keep_places_moved`).
+    pub arranged: Option<Unmoved>,
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.
@@ -554,8 +562,51 @@ impl Inputs {
     /// then, or soon after a write that failed, so the file catches up
     /// though no window moves.
     pub fn keep_places(&mut self, path: &Path) -> Option<u64> {
+        self.places_kept(path).0
+    }
+
+    /// Keeps the places as [`Self::keep_places`] does, saying when
+    /// they're to be kept again, and whether what's kept reads otherwise
+    /// after it. They aren't worked out where that would change nothing:
+    /// nothing they're kept from has moved since a keep that changed
+    /// nothing (`arranged_from.rs`), no write is owed, and no closed mark
+    /// has run its course or is to be stamped anew.
+    pub fn keep_places_moved(&mut self, path: &Path) -> (Option<u64>, bool) {
+        let at = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
+        let from = self.arranged_from();
+        let stands = self
+            .arranged
+            .as_ref()
+            .is_some_and(|unmoved| unmoved.stands(&from));
+        if stands && self.unwritten.is_none() && !self.arrangement.owes(&self.boot, at) {
+            return (self.kept_again_at(at), false);
+        }
+        let was = (self.arrangement.clone(), self.unwritten.clone());
+        let (again, kitties) = self.places_kept(path);
+        let moved = was.0 != self.arrangement || was.1 != self.unwritten;
+        self.arranged = (!moved).then(|| Unmoved::of(from, kitties));
+        (again, moved)
+    }
+
+    /// What a keep of the places now would be kept from.
+    fn arranged_from(&self) -> ArrangedFrom {
+        ArrangedFrom {
+            boot: self.boot.clone(),
+            restoring: self.restoring().to_owned(),
+            windows: self.windows.taken(),
+            workspaces: self.workspaces.taken(),
+            screens: self.screens.taken(),
+            quests: self.quests.taken(),
+            sessions: self.sessions_moved,
+            portals: portals::open(&self.portals_open, &self.processes),
+        }
+    }
+
+    /// [`Self::keep_places`], and each kitty's process as it was read
+    /// for it: none where no window is listed to pair a session with.
+    fn places_kept(&mut self, path: &Path) -> (Option<u64>, windows::Kitties) {
         if self.boot.is_empty() {
-            return None;
+            return (None, windows::Kitties::new());
         }
         let at = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
         if self.windows.records().next().is_none() {
@@ -563,14 +614,15 @@ impl Inputs {
             if kept != self.arrangement || self.unwritten.is_some() {
                 self.write_places(kept, path, at);
             }
-            return self.kept_again_at(at);
+            return (self.kept_again_at(at), windows::Kitties::new());
         }
         let sessions: Vec<Session> = self
             .sessions
             .records()
             .map(|(_, one)| Session(one))
             .collect();
-        let paired = windows::records(&sessions, &self.windows, &HashSet::<&str>::new());
+        let (paired, kitties) =
+            windows::records_read(&sessions, &self.windows, &HashSet::<&str>::new());
         let screens = arrangement::screens(&self.screens);
         let desk = Desk {
             windows: &self.windows,
@@ -593,7 +645,7 @@ impl Inputs {
         if kept != self.arrangement || self.unwritten.is_some() {
             self.write_places(kept, path, at);
         }
-        self.kept_again_at(at)
+        (self.kept_again_at(at), kitties)
     }
 
     /// Writes `kept` to `path` at `at`, journalling as [`write_heard`]

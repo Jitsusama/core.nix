@@ -241,6 +241,7 @@ session's `seat`: prose and what is shown say machine and session.
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
 | its trees | what the work trees a cell's session holds take on disk, as its machine last measured them; a floor, said with a plus, where the measure was cut short | | `uses.trees` |
 | its log | the size of a cell's session log, as its machine's node says it | | `uses.log_bytes` |
+| a cell's traffic | what a cell's session sent and received, as its machine's firewall counted it since the session's first packet: out and in across the machine's edge, and apart what stayed on its machine, mostly its model calls through the machine's relay | | `uses.traffic`, `uses.traffic_unsaid` |
 | what holds disk | the parts that hold a machine's disk, as its machine last measured them: work trees, session logs, the store and the rest; each measured part a floor, said with a plus, where the measure was cut short | | a machine record's `disk_uses` |
 | health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
 | desk | a hypha the person names to be fed what is asked of him on changes no hypha here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
@@ -726,6 +727,7 @@ now, and keep or stop keeping a folder.
 | disk guard | the program that keeps each filesystem from filling: one for the machine, one for the account | | `disk-guard system`, `disk-guard user` |
 | freeze | the disk guard stopping a program that fills a filesystem, until there's room | frozen | `SIGSTOP` |
 | thaw | letting a frozen program carry on | | `disk-guard thaw` |
+| ease | the account's disk guard looking every fifteen seconds where it looks every five, while every filesystem it watches is far from its first band | back off, slow down | `stepping::Eases` |
 | filling | the disk guard's first band, under a quarter free, when it starts taking room back | pressure | `filling` |
 | nearly full | the disk guard's second band, under a tenth free, when it takes more | urgent | `nearly-full`, a config's `nearly_full` |
 | critically full | the disk guard's last band, under 4% free, when it may freeze what fills the disk | critical | `critically-full`, a config's `critically_full` |

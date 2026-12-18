@@ -2,7 +2,7 @@ use std::ffi::OsString;
 
 use terminal_kit::{Environment, Exit, Failure, run};
 
-use super::{Plan, plan, plan_typed, tab_handed_on};
+use super::{Plan, help_asked_of, plan, plan_typed, tab_handed_on};
 use crate::commands::help_for;
 use crate::testing::{core, words};
 
@@ -202,7 +202,9 @@ fn a_renamed_noun_or_action_runs_the_same_by_its_old_word() {
 
 #[test]
 fn the_networks_and_keys_are_radixs() {
-    assert_eq!(planned("radix lan show"), runs("net", "show"));
+    // The leaf, since net typed bare is to answer its help one day
+    // (docs/commands.md, Only a Leaf Acts), and each reader moves first.
+    assert_eq!(planned("radix lan show"), runs("net status", "show"));
     assert_eq!(
         planned("radix wifi sign-in"),
         runs("wifid-sign-in", "sign-in")
@@ -214,7 +216,7 @@ fn the_networks_and_keys_are_radixs() {
 fn a_noun_a_part_held_before_still_runs_through_it() {
     // lan, wifi and key were solum's until 2 December 2026, so a line
     // typed through solum then still runs.
-    assert_eq!(planned("solum lan show"), runs("net", "show"));
+    assert_eq!(planned("solum lan show"), runs("net status", "show"));
     assert_eq!(
         planned("solum wifi sign-in"),
         runs("wifid-sign-in", "sign-in")
@@ -573,4 +575,69 @@ fn tab_anywhere_but_past_a_command_that_completes_is_omni_s_to_answer() {
         tab_handed_on(&table, &help_for(&table, &asked), &line),
         None
     );
+}
+
+/// The command whose own help a line's help would draw, as its words.
+fn asked_of(line: &str) -> Option<String> {
+    help_asked_of(&core(), &words(line)).map(|runs| runs.join(" "))
+}
+
+#[test]
+fn help_at_a_leaf_as_text_names_the_command_to_ask() {
+    for (line, runs) in [
+        ("mycelium session list --help", "mycelium cells"),
+        ("mycelium session list -h", "mycelium cells"),
+        ("--help mycelium session list", "mycelium cells"),
+        ("mycelium -h session list", "mycelium cells"),
+        ("help mycelium session list", "mycelium cells"),
+        // A word it went by before, and a noun typed without its part.
+        ("cell list --help", "mycelium cells"),
+        ("mycelium hypha list --help", "mycelium hyphae list"),
+        // Colour and -v change how the help is drawn, not what it is.
+        (
+            "-v mycelium session list --help --color never",
+            "mycelium cells",
+        ),
+        // A noun that is a command whole, and a part's own action.
+        ("radix eero --help", "eero"),
+        ("help radix eero", "eero"),
+        ("vita memory -h", "health memory"),
+        // A route with words of its own is asked with them.
+        ("mycelium ask list --help", "launcher show now for-you"),
+    ] {
+        assert_eq!(asked_of(line).as_deref(), Some(runs), "omni {line}");
+    }
+}
+
+#[test]
+fn no_command_is_asked_where_help_isnt_a_leafs_or_isnt_text() {
+    for line in [
+        // A group's help lists the table's words, and status is omni's.
+        "",
+        "--help",
+        "help",
+        "mycelium --help",
+        "mycelium session --help",
+        "help mycelium session",
+        "status --help",
+        // A line that runs asks nothing of its command first.
+        "mycelium session list",
+        "mycelium session list --all",
+        // Help among the command's own words is the command's to answer.
+        "mycelium session list --all --help",
+        "mycelium session list -- --help",
+        "help mycelium session list --all",
+        // A record is the table's alone, so a script reads one answer
+        // on every machine, whatever commands it holds.
+        "mycelium session list --help --json",
+        "mycelium session list --help --format json",
+        "mycelium session list --help --format=jsonl",
+        "--json mycelium session list --help",
+        "--format json help mycelium session list",
+        // The version and a mistyped word are the kit's.
+        "--version mycelium session list",
+        "mycelium session lst --help",
+    ] {
+        assert_eq!(asked_of(line), None, "omni {line}");
+    }
 }

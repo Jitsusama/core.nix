@@ -108,6 +108,9 @@ than fewer, longer ones.
   with the rest of the sentence under it.
 - `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
   asks its node's own socket or the worker socket it was told.
+- `renaming.rs`: what `mycelium rename` takes, and how it asks the
+  node which machines and sessions there are before a hypha is
+  renamed.
 - `running.rs`: what `mycelium run` takes, a run asked at a
   commit (`--commit REPOSITORY@ID`), asked once of the one machine
   it names, a run fed its asker's input (`--input`), and a
@@ -122,8 +125,8 @@ than fewer, longer ones.
   what the node is asked to send for either, and a session's line
   asked of the worker socket where the process was told one.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take,
-  how a share gives its quest, and how long past its bound one
-  told to wait may take to answer.
+  how a share gives its quest, how an unshare stops one, and how
+  long past its bound a share told to wait may take to answer.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,

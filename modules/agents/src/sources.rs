@@ -405,16 +405,19 @@ impl Inputs {
     /// Says whether what's kept reads otherwise after it, which may move
     /// a row: windows come to rest where they were kept, or a write tried
     /// again that fails as it did, move none, and the rows were made
-    /// whole at each all the same.
+    /// whole at each all the same. The stillness is waited on after each
+    /// answer of the sessions that moved one, and the places are worked
+    /// out at its end only where what they're kept from moved
+    /// (inputs.rs's `keep_places_moved`).
     fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) -> bool {
         let mut moved = false;
         if still.due(now) {
-            let was = (self.arrangement.clone(), self.unwritten.clone());
-            if let Some(let_go) = self.keep_places(&paths.arrangement) {
+            let (again, kept) = self.keep_places_moved(&paths.arrangement);
+            if let Some(let_go) = again {
                 let ms = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
                 still.again(now + arrangement::again_in(let_go, ms));
             }
-            moved = was.0 != self.arrangement || was.1 != self.unwritten;
+            moved = kept;
         }
         if still.retried(now) {
             let was = self.kept_places_unwritten.clone();
@@ -509,7 +512,11 @@ impl Inputs {
                     // One that moves no session but by how it does is
                     // taken in with none read again, unless more was
                     // heard since they last were (weighed.rs's `Spared`).
-                    lightly = crate::weighed::lightly(&fields) && !self.spared.owed;
+                    let how = crate::weighed::lightly(&fields);
+                    // Counted for the places, which read none of how a
+                    // session does (arranged_from.rs).
+                    self.sessions_moved += u64::from(!how);
+                    lightly = how && !self.spared.owed;
                     (theirs, reread) = (true, reread || !lightly);
                     // The folds as laid before sessions say only that
                     // they work or listen, held against those laid
@@ -913,9 +920,15 @@ impl Inputs {
     /// heard in reach. An answer that says its records makes the list a
     /// reading of now, which Health's Cells waits for (health.rs).
     /// With it, whether one may have moved by more than the sessions'
-    /// fields: a landing seen, a shut session placed or the list read,
-    /// which the floor makes every record for (weighed.rs's `Moved`).
+    /// fields: a landing withdrawn kept, a shut session placed or the
+    /// list read, which the floor makes every record for (weighed.rs's
+    /// `Moved`). A landing seen is not one of those: the field that
+    /// says it is told at a pace (weighed.rs's `PACED`), and where no
+    /// field moved with it, every record is made as for any move no
+    /// field names.
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> (bool, bool) {
+        // Read whole, it's counted as moving them by more than how they do.
+        self.sessions_moved += 1;
         self.take_sessions(answer, paths, (ms, false))
     }
 
@@ -961,8 +974,8 @@ impl Inputs {
             .flatten()
             .filter_map(|said| self.sessions.get(said["key"].as_str()?));
         let withdrawn = self.withdrawn_by(named.map(Session), ms);
-        let beside = self.keep_withdrawn(&withdrawn, paths) || landed || placed || read;
-        (moved || beside, beside)
+        let beside = self.keep_withdrawn(&withdrawn, paths) || placed || read;
+        (moved || landed || beside, beside)
     }
 
     /// The landings `sessions` say they withdrew that aren't kept so
@@ -1363,7 +1376,15 @@ impl Inputs {
                 return self.behind_ignored(path);
             }
             let unread = self.left_unread.take().is_some();
-            Arrangement::read(path).is_some_and(|kept| took(&mut self.arrangement, kept)) || unread
+            let read =
+                Arrangement::read(path).is_some_and(|kept| took(&mut self.arrangement, kept));
+            // Read otherwise than memory held it, it's no longer as the
+            // last keep left it, so the next works the places out over it
+            // though nothing else a keep reads moved (arranged_from.rs).
+            if read {
+                self.arranged = None;
+            }
+            read || unread
         } else if path == paths.kept_places {
             // As with the arrangement: while their write has failed,
             // memory holds what the shell said last and the file doesn't,
@@ -2290,6 +2311,82 @@ pub(crate) mod tests {
             ),
             (false, false, true, false),
             "nothing due, a try failing as it did, a try that wrote them"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // The windows are waited on to be still after each answer of the
+    // sessions that moved one, and the places were worked out at the end
+    // of each wait, though most such answers say only how a session does,
+    // which no place reads (arranged_from.rs).
+    #[test]
+    fn sessions_saying_only_how_they_do_have_no_place_worked_out_again() {
+        let folder = std::env::temp_dir().join(format!("agents-rest-how-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join("agents")).expect("a folder");
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs {
+            boot: "this-one".into(),
+            ..Inputs::default()
+        };
+        let session = |moved: &dyn Fn(&mut Value)| {
+            let mut one = json!({"key": "session:o", "standing": "running", "here": true,
+                "state": "listening",
+                "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": 2,
+                    "app_id": "pi-session.2"},
+                "presence": {"addresses": ["O"], "session": "s-o", "footer": "3%"}});
+            moved(&mut one);
+            one
+        };
+        let window = json!({"key": "window:2", "id": 2, "pid": 4, "opened": "pi-session.2"});
+        let mut still = Still::default();
+        let start = Instant::now();
+        let mut after = 0;
+        // Whether what's `said` moved anything, and whether the places
+        // were worked out once the windows had been still after it. The
+        // arrangement is emptied behind the keep's back, which only a
+        // keep that works the places out fills again; one that does is
+        // kept once more, so a keep that changed nothing stands.
+        let mut heard = |inputs: &mut Inputs, said: Vec<Heard>| {
+            after += 10;
+            let at = start + Duration::from_secs(after);
+            let (moved, _) = inputs.heard_all(said, &mut still, &paths, (at, 0));
+            let was = std::mem::take(&mut inputs.arrangement);
+            let rested = (at + arrangement::STILL, 0);
+            let _ = inputs.heard_all(Vec::new(), &mut still, &paths, rested);
+            let worked = inputs.arrangement != Arrangement::default();
+            if worked {
+                still.moved(at);
+                let _ = inputs.heard_all(Vec::new(), &mut still, &paths, rested);
+            } else {
+                inputs.arrangement = was;
+            }
+            (moved, worked)
+        };
+        let first = vec![
+            Heard::Sessions(json!({"records": [session(&|_| {})]})),
+            Heard::Windows(json!({"records": [window]})),
+        ];
+        let changed = |moved: &dyn Fn(&mut Value)| {
+            vec![Heard::Sessions(json!({"changed": [session(moved)]}))]
+        };
+        let found = [
+            heard(&mut inputs, first),
+            heard(
+                &mut inputs,
+                changed(&|one| one["presence"]["footer"] = json!("4%")),
+            ),
+            heard(&mut inputs, changed(&|one| one["state"] = json!("working"))),
+            heard(
+                &mut inputs,
+                changed(&|one| one["standing"] = json!("parked")),
+            ),
+        ];
+        assert_eq!(
+            found,
+            [(true, true), (true, false), (true, false), (true, true)],
+            "heard first, its footer moved, it turned to work, it was parked: each moved, \
+             and the places were worked out for the first and the last"
         );
         let _ = fs::remove_dir_all(&folder);
     }
@@ -4708,6 +4805,65 @@ pub(crate) mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    // A landing a session held says is told at the watch's pace, as
+    // its step is (weighed.rs's `PACED`). Made whole for at once, it
+    // was what most often moved the rows by more than the sessions'
+    // fields at rest (journal, 2026-12-18). It is kept as it is heard
+    // all the same, so the whole making owed serves it.
+    #[test]
+    fn a_landing_seen_is_kept_as_heard_and_made_at_the_pace() {
+        let folder = std::env::temp_dir().join(format!("agents-seen-paced-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let now = i64::try_from(clock::now_ms()).expect("a time");
+        let said = |listed: &str, step: &str, landings: &[i64]| {
+            let landing = |one: &i64| {
+                json!({"ref": format!("o#{one}"), "what": "A change",
+                    "person": "Open Agents and try the new bar.", "at": now + one})
+            };
+            let landings: Vec<Value> = landings.iter().map(landing).collect();
+            Heard::Sessions(json!({listed: [{"key": "session:p", "standing": "running",
+                "here": false, "presence": {"addresses": ["P"], "session": "s-p",
+                "step": step, "landings": landings}}]}))
+        };
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let start = Instant::now();
+        // What a turn made `after` ms on, a watch next told `told_in` ms
+        // later: whether a making ran, whether the sessions moved by
+        // more than their fields, whether the move was left to the
+        // pace, and how many landings Landed reads.
+        let mut turn = |said: Option<Heard>, (after, told_in): (u64, u64)| {
+            floor.paced(Some(Duration::from_millis(told_in)));
+            let at = (start + Duration::from_millis(after), now);
+            let said = said.into_iter().collect();
+            let made = inputs.weighed(said, (&mut still, &mut floor), &paths, at);
+            let (records, _) = inputs.landed();
+            let landed = records.iter().filter(|one| one["kind"] == "landed");
+            let found = &inputs.weighing;
+            (made.is_some(), found.beside, found.left, landed.count())
+        };
+        let listed = turn(Some(said("records", "reading", &[-2_000])), (0, 10_000));
+        let seen = turn(
+            Some(said("changed", "writing", &[-1_000, -2_000])),
+            (2_000, 8_000),
+        );
+        let paced = turn(None, (9_500, 500));
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (listed, seen, paced),
+            (
+                (true, true, false, 1),
+                (false, false, true, 2),
+                (true, false, false, 2)
+            ),
+            "the sessions first listed are made for at once; a landing one of them \
+             says then, with a step, makes nothing, is left to the pace and is \
+             read by Landed all the same; and the whole making owed is made as \
+             the watch is next told"
+        );
+    }
+
     #[test]
     fn what_joel_reads_of_the_landings_is_kept() {
         let folder = std::env::temp_dir().join(format!("agents-landed-{}", std::process::id()));
@@ -4945,6 +5101,53 @@ pub(crate) mod tests {
         elsewhere.write(&paths.kept_places).expect("written");
         inputs.hear(Heard::Files(vec![paths.kept_places.clone()]), &paths);
         assert_eq!(inputs.kept_places, elsewhere, "heard as it lands");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // A keep is skipped while nothing it reads has moved since one that
+    // changed nothing (arranged_from.rs), which the file read back
+    // otherwise is no longer: the places stayed as another hand wrote
+    // them until a window moved.
+    #[test]
+    fn places_written_by_another_hand_are_worked_out_over_once_still() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-rest-elsewhere-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs {
+            boot: "this-one".into(),
+            ..Inputs::default()
+        };
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:o", "standing": "running", "here": true,
+             "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": 2,
+                "app_id": "pi-session.2"},
+             "presence": {"addresses": ["O"], "session": "s-o"}}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:2", "id": 2, "pid": 4, "opened": "pi-session.2"}
+        ]}));
+        let (mut still, start) = (Still::default(), Instant::now());
+        // Whether what's kept reads otherwise once windows that moved
+        // `after` seconds on have been still.
+        let mut moved = Vec::new();
+        let mut rested = |inputs: &mut Inputs, moved: &mut Vec<bool>, after: u64| {
+            still.moved(start + Duration::from_secs(after));
+            let still_at = start + Duration::from_secs(after) + arrangement::STILL;
+            moved.push(inputs.keep_when_still(&mut still, &paths, still_at));
+        };
+        rested(&mut inputs, &mut moved, 0);
+        rested(&mut inputs, &mut moved, 10);
+        let kept = inputs.arrangement.clone();
+        let elsewhere = Arrangement::of(&json!({"v": 1, "boots": {"this-one": {}}}));
+        elsewhere.write(&paths.arrangement).expect("written");
+        moved.push(inputs.hear(Heard::Files(vec![paths.arrangement.clone()]), &paths));
+        rested(&mut inputs, &mut moved, 20);
+        assert_eq!(
+            (moved, inputs.arrangement == kept, elsewhere == kept),
+            (vec![true, false, true, true], true, false),
+            "kept, at rest where kept, read as another hand wrote it, kept over that"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 
@@ -5397,7 +5600,10 @@ pub(crate) mod tests {
         // A job waited on long past its time among them, which marks
         // its cell stuck.
         let late = json!([{"job": "j7", "until": 1_000}]);
-        let others = [json!(7), json!(true), late, Value::Null];
+        // And a landing of now, which Landed keeps and reads.
+        let landing = json!([{"ref": "o#1", "what": "A change", "at": clock::now_ms(),
+            "person": "Open Agents and try the new bar."}]);
+        let others = [json!(7), json!(true), late, landing, Value::Null];
         let keys = ["a", "far", "lost", "park", "done"].map(|key| format!("session:{key}"));
         let fields = crate::weighed::PACED.iter().chain(&crate::weighed::STANDS);
         let (mut spared, mut unspared, mut differ) = (0, Vec::new(), Vec::new());

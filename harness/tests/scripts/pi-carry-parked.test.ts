@@ -230,7 +230,7 @@ describe("pi-carry asked wrongly with --parked or --hypha", () => {
 		[
 			"--retire with --session beside it",
 			["settle", QUEST, "--retire", SESSION, "--session", SESSION],
-			"--retire names its session itself and takes no --session or --tree: pi-carry settle <hypha> --retire <id>.",
+			"--retire names its session itself and takes no --session, --tree or --landed: pi-carry settle <hypha> --retire <id>.",
 		],
 		[
 			"--retire on an arrival",

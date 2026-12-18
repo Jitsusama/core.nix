@@ -21,14 +21,18 @@
  * carry, a scratch the done file says nothing of, a path that stayed
  * and is needed, a tree the carry left, a branch that stayed, a tree
  * the settle kept, and a settle that didn't end settled each say
- * why. So does a scratch that crossed with no sum held at both ends.
- * One that followed a pass sent ahead has such a sum: its done file
- * says what it held in all, by files, bytes and the SHA-256 of each
- * path with its size, and its landing says what it counted before
- * it placed a file (scratch-counted.ts); the scratch is whole there
- * where the two are the same, and the record keeps the count. Any
- * other that crossed has none, so of those only a scratch that held
- * nothing is whole.
+ * why, as does a carry no settle of the whole of it is known of. So
+ * does a scratch that crossed with nothing holding what its landing
+ * laid against what left. One that followed a pass sent ahead is
+ * held by a sum: its done file says what it held in all, by files,
+ * bytes and the SHA-256 of each path with its size, and its landing
+ * says what it counted before it placed a file (scratch-counted.ts);
+ * the scratch is whole there where the two are the same, and the
+ * record keeps the count. Any other is held by a letting-go of the
+ * scratch (settle-scratch.ts): the archive the landing took is this
+ * machine's own copy by bytes and sum, and then only an entry that
+ * still stays here, holding what that archive doesn't, says why.
+ * Where none was asked, only a scratch that held nothing is whole.
  *
  * What it doesn't say: the outs of commands still running as the
  * session left, and files in no tree and no scratch, which no carry
@@ -48,6 +52,7 @@ import type { Handover } from "./handover.ts";
 import { type OwnHandover, ownSaid } from "./left-own-handover.ts";
 import { countedIn, type Whole, wholeIn } from "./scratch-counted.ts";
 import { packedSaidIn, type StayedNamed } from "./scratch-goes.ts";
+import type { ArchiveSaid } from "./scratch-held.ts";
 import type { SettleLine } from "./settle.ts";
 import { unlinked } from "./stage.ts";
 import { type TreeLeft, treesLeftIn } from "./trees-left.ts";
@@ -70,6 +75,23 @@ const RECORD_LIMIT = 256 * 1024;
 export interface LandingHanded {
 	readonly on: string;
 	readonly arrival: unknown;
+}
+
+/**
+ * What a letting-go of the scratch a session left said
+ * (settle-scratch.ts), as its record reads it.
+ */
+export interface ScratchShed {
+	/** Why the whole scratch stays, where nothing of it was judged. */
+	readonly stays?: string | undefined;
+	/** Each entry right in it that was judged alone, and what became of it. */
+	readonly entries: readonly {
+		readonly path: string;
+		readonly did: string;
+		readonly why?: string | undefined;
+	}[];
+	/** The archive its landing took, where its word rests a letting-go. */
+	readonly taken?: ArchiveSaid | undefined;
 }
 
 /** How many files a scratch held, and their bytes, as one end says it. */
@@ -117,6 +139,11 @@ export interface LeftRecord {
 	 * and the SHA-256 of each path with its size.
 	 */
 	readonly counted?: Whole;
+	/**
+	 * The archive its landing held against the scratch it laid, and
+	 * took, where this machine's own copy is that one by bytes and sum.
+	 */
+	readonly taken?: ArchiveSaid;
 	/** What its packing left here that is needed. */
 	readonly stayed: StayedHere;
 	/** What its landing didn't lay, and is needed. */
@@ -151,8 +178,13 @@ export interface Recording {
 	readonly done: Handover;
 	/** What its landing said, where a word of it reached this machine. */
 	readonly landing?: LandingHanded | undefined;
-	/** Each line the settle of its carry said. */
-	readonly settled: readonly SettleLine[];
+	/**
+	 * Each line the settle of its whole carry said, or nothing where
+	 * none is known of.
+	 */
+	readonly settled?: readonly SettleLine[] | undefined;
+	/** What a letting-go of its scratch said, where one was asked. */
+	readonly shed?: ScratchShed | undefined;
 	/** What lies under its scratch's own `handover`, where it was looked at. */
 	readonly own?: OwnHandover | undefined;
 	/** This machine's clock, in milliseconds. */
@@ -293,12 +325,65 @@ function aheadLacks(ahead: unknown, there: unknown): string[] {
 			];
 }
 
+/** The entries a letting-go left here, by name, and how many more. */
+function entryLacks(shed: ScratchShed): string[] {
+	const stay = shed.entries.filter(
+		({ did }) => did !== "let go" && did !== "listed",
+	);
+	const lacks = stay
+		.slice(0, MOST_NAMED)
+		.map(
+			(one) =>
+				`${said(one.path, 200)} of its scratch stays here: ${said(one.why ?? "its letting-go said no why")}`,
+		);
+	if (stay.length > lacks.length) {
+		const more = stay.length - lacks.length;
+		lacks.push(
+			`${count(more, "more entry", "more entries")} of its scratch ${verb(more, "stays", "stay")} here.`,
+		);
+	}
+	return lacks;
+}
+
+/**
+ * Why a scratch that crossed isn't known whole where it landed: no
+ * letting-go was asked, so no sum holds the two ends together; one
+ * kept the scratch whole; or entries of it stay.
+ */
+function crossedLacks(
+	shed: ScratchShed | undefined,
+	went: Held | undefined,
+	came: Held | undefined,
+): string[] {
+	if (shed === undefined) {
+		const both =
+			went === undefined || came === undefined
+				? ""
+				: ` (${heldSaid(came)} there; ${heldSaid(went)} packed here)`;
+		return [
+			`No sum holds what its landing laid against what left${both}, so its scratch isn't known whole there.`,
+		];
+	}
+	if (shed.stays !== undefined) {
+		return [
+			`Its scratch isn't known whole where it landed: ${said(shed.stays)}`,
+		];
+	}
+	if (shed.taken === undefined) {
+		return [
+			"Its letting-go names no archive its landing took, so no sum holds what was laid against what left.",
+		];
+	}
+	return entryLacks(shed);
+}
+
 /** Why the scratch isn't known whole where it landed, from what both ends say of it. */
 function scratchLacks(
 	done: Handover,
 	landed: Landed,
 	stayed: StayedHere,
 	unlaid: StayedHere,
+	shed: ScratchShed | undefined,
 ): string[] {
 	if (!isRecord(done.scratch)) {
 		return ["Its done file says nothing of its hypha's scratch."];
@@ -336,18 +421,13 @@ function scratchLacks(
 		went?.files === 0 &&
 		done.scratch.file === undefined &&
 		done.scratch.parts === undefined;
-	if (!nothingWent) {
-		const came = heldIn(there);
-		const both =
-			went === undefined || came === undefined
-				? ""
-				: ` (${heldSaid(came)} there; ${heldSaid(went)} packed here)`;
-		lacks.push(
-			`No sum holds what its landing laid against what left${both}, so its scratch isn't known whole there.`,
-		);
-	}
-	return lacks;
+	if (nothingWent) return lacks;
+	return [...lacks, ...crossedLacks(shed, went, heldIn(there))];
 }
+
+/** Why no settle that is known of says its trees are let go. */
+const NO_SETTLE =
+	"No settle of its whole carry is known of on this machine, so its trees aren't known let go.";
 
 /** Why its trees aren't all elsewhere: those left, branches that stayed, those a settle kept. */
 function treeLacks(recording: Recording, left: LeftRecord["trees"]): string[] {
@@ -367,16 +447,18 @@ function treeLacks(recording: Recording, left: LeftRecord["trees"]): string[] {
 			`Branches of ${said(tree.path, 200)} stayed here: ${said(stayed)}`,
 		);
 	}
-	for (const line of recording.settled) {
+	const { settled } = recording;
+	if (settled === undefined) return [...lacks, NO_SETTLE];
+	for (const line of settled) {
 		if (line.kind === "tree" && line.did === "kept") {
 			lacks.push(
 				`The tree ${said(line.path, 200)} is kept here: ${said(line.why ?? "its settle said no why")}`,
 			);
 		}
 	}
-	const ended = recording.settled.at(-1);
+	const ended = settled.at(-1);
 	if (ended?.kind !== "settled") {
-		const whys = recording.settled.flatMap((line) =>
+		const whys = settled.flatMap((line) =>
 			line.kind === "failed" ? [line.why] : [],
 		);
 		lacks.push(
@@ -393,7 +475,7 @@ function treeLacks(recording: Recording, left: LeftRecord["trees"]): string[] {
  * rest. It is whole only where there is none.
  */
 export function recordOf(recording: Recording): LeftRecord {
-	const { done, own } = recording;
+	const { done, own, shed } = recording;
 	const landed = landedOf(done, recording.landing);
 	const stayed = stayedIn(done.scratch);
 	// The laying's own list: what its done file says the packing left
@@ -408,7 +490,7 @@ export function recordOf(recording: Recording): LeftRecord {
 	};
 	const all = [
 		...landed.lacks,
-		...scratchLacks(done, landed, stayed, unlaid),
+		...scratchLacks(done, landed, stayed, unlaid, shed),
 		...(own === undefined || own.entries === 0 ? [] : [ownSaid(own)]),
 		...treeLacks(recording, trees),
 	];
@@ -427,6 +509,10 @@ export function recordOf(recording: Recording): LeftRecord {
 		aheadLacks(ahead, landed.scratch).length === 0
 			? countedIn(landed.scratch).counted
 			: undefined;
+	const taken =
+		landed.lacks.length === 0 && shed?.stays === undefined
+			? shed?.taken
+			: undefined;
 	return {
 		session: done.session,
 		hypha: done.quest,
@@ -437,6 +523,15 @@ export function recordOf(recording: Recording): LeftRecord {
 		...(went === undefined ? {} : { went }),
 		...(came === undefined ? {} : { landed: came }),
 		...(counted === undefined ? {} : { counted }),
+		...(taken === undefined
+			? {}
+			: {
+					taken: {
+						file: said(taken.file, 200),
+						bytes: taken.bytes,
+						sha256: said(taken.sha256, 64),
+					},
+				}),
 		stayed,
 		unlaid,
 		...(own === undefined || own.entries === 0 ? {} : { own }),

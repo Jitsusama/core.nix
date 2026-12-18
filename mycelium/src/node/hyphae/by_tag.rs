@@ -20,6 +20,10 @@
 //! document by it ([`documented`]), which is all a session handed a
 //! plan may know. It says nothing of its hypha's id, so each record
 //! held is looked through for it, and only an ask by one pays.
+//!
+//! An id a hypha had before it was renamed finds it still: where the
+//! index holds none by an id and holds one by the id that one is
+//! given ([`crate::share::renamed::twin`]), that one is answered.
 
 use std::collections::BTreeMap;
 
@@ -51,14 +55,20 @@ fn documented(held: &BTreeMap<String, daemon::Record>, asked: &str) -> Holding {
 impl Hyphae {
     /// How the quest `asked` names stands in the index, as last
     /// looked at: by its id as [`Self::holding`] says, and where the
-    /// index holds none by that word and it is shaped as a tag, by
-    /// the one quest this node holds whose id ends in it, or why
-    /// none is answered by it ([`Holding::Many`]); and where it is
-    /// shaped as a document's id, by the one hypha whose record
-    /// names that document ([`documented`]).
+    /// index holds none by that word, by the id a hypha that had it
+    /// was renamed to, or, where it is shaped as a tag, by the one
+    /// quest this node holds whose id ends in it, or why none is
+    /// answered by it ([`Holding::Many`]); and where it is shaped
+    /// as a document's id, by the one hypha whose record names that
+    /// document ([`documented`]).
     pub(in crate::node) fn named(&self, asked: &str) -> Holding {
         let held = self.held();
         if let Some(record) = held.get(&daemon::key(KIND, asked)) {
+            return Holding::Held(record.clone());
+        }
+        let given = crate::share::renamed::twin(asked);
+        let given = given.and_then(|given| held.get(&daemon::key(KIND, &given)));
+        if let Some(record) = given {
             return Holding::Held(record.clone());
         }
         let left_out = self.kept.left_out();
