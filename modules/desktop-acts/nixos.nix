@@ -1,0 +1,68 @@
+# The acts a machine's node does on the desktop its account is signed in
+# at, for a session on any machine of the realm (README.md). A machine
+# names what each may take, as the hosts whose pages may be asked for, and
+# declares no act it names nothing for. Each does something before the person, so each is
+# held to a session they wrote to lately. One with no mycelium has no node
+# to do an act, so it declares none whatever it names.
+{
+  config,
+  lib,
+  options,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.jitsusama.desktop-acts;
+  niri = config.programs.niri.package;
+in
+{
+  options.jitsusama.desktop-acts = {
+    typedWithin = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 1800;
+      example = 600;
+      description = ''
+        How many seconds old the person's own line to the asking session
+        may be for any act here: each does something on the desktop they
+        sit at, so the machine's node runs one only for a session it saw
+        them write to no longer ago, and refuses every other. Half an
+        hour covers a session still working on what they last asked of
+        it.
+      '';
+    };
+    open-page.hosts = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "pages.example" ];
+      description = ''
+        The hosts whose pages a session of the realm may ask this machine's
+        node to open, in the browser of the desktop its account is signed
+        in at: the `open-page` act takes one https address on one of them.
+        The page opens as whoever is signed in to that browser and at an
+        address the asking session chose, so name only hosts where opening
+        a page does no more than show it. Left empty, the machine declares
+        no such act.
+      '';
+    };
+  };
+
+  # No act here says `reads`, `reaches` or `sees`: each runs the program
+  # behind a fence that hides the account's runtime folder, where the
+  # session's niri listens, so nothing would happen. niri answers at once
+  # or not at all, so none lasts long: what it starts is nothing the act
+  # waits on.
+  config = lib.optionalAttrs (options ? jitsusama.mycelium.acts) {
+    jitsusama.mycelium.acts = lib.mkMerge [
+      (lib.mkIf (cfg.open-page.hosts != [ ]) {
+        open-page = {
+          as = "account";
+          command = [ (lib.getExe (pkgs.callPackage ./open-page.nix { inherit niri; })) ];
+          takes.https = cfg.open-page.hosts;
+          inherit (cfg) typedWithin;
+          says = "opens a page in the browser of the desktop here";
+          lasts = 30;
+        };
+      })
+    ];
+  };
+}
