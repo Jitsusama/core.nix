@@ -7,6 +7,11 @@
 # cloud behind both, and is asked itself only where the API road is
 # left.
 #
+# Long because each start here is judged against the place, the lists
+# kept beside it and the cloud the verbs before it left, and a second
+# file would make that place and cloud over again with the same
+# helpers.
+#
 # - A start asks for one token, reads the VM, its boot disk and its
 #   boot's word by three GETs, asks the start by one POST and waits its
 #   operation out, for as long as the cloud says it still runs: no
@@ -229,8 +234,9 @@ MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${
 mkdir -p "${work}/node"
 {
   printf '#!%s\n' "${BASH}"
-  # shellcheck disable=SC2016 # the stand-in's own words, expanded as it runs.
-  printf '%s\n' 'printf "%s %s\n" "${*: -1}" "$(grep -c getGuestAttributes "${ASKED}")" >>"${ASKED}.node"'
+  cat <<'NODE'
+printf "%s %s\n" "${*: -1}" "$(grep -c getGuestAttributes "${ASKED}")" >>"${ASKED}.node"
+NODE
 } >"${work}/node/mycelium"
 chmod +x "${work}/node/mycelium"
 afresh
