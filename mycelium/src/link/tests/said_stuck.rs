@@ -467,7 +467,7 @@ pub(super) fn watched_node(
                     return;
                 }
                 let carry = serde_json::from_str::<crate::wire::Request>(&line);
-                let carries = matches!(carry, Ok(crate::wire::Request::Carry { .. }));
+                let carries = matches!(carry, Ok(crate::wire::Request::Carry(_)));
                 let reply: Reply = if carries {
                     Ok(Response::Carrying)
                 } else {

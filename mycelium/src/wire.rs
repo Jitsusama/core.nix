@@ -43,6 +43,8 @@ mod carried;
 pub use carried::{
     ScratchDid, Settle, SettleAsked, Settled, SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
 };
+mod carry;
+pub use carry::{Carry, Newer};
 mod carry_asked;
 pub use carry_asked::{ByAProgram, CarryAsked};
 mod chemosense;
@@ -754,151 +756,7 @@ pub enum Request {
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
-    Carry {
-        /// The machine the link reaches.
-        machine: String,
-        /// Whether the link carries a reopening, which one older than
-        /// reopenings can't read; a link that doesn't say carries none.
-        #[serde(default)]
-        reopens: bool,
-        /// Whether the link carries a quest's ask, which one older than
-        /// those can't read; a link that doesn't say is handed none.
-        #[serde(default)]
-        hyphae: bool,
-        /// Whether the link carries an ask of what a machine senses, which
-        /// one older than those can't read; a link that doesn't say is
-        /// handed none.
-        #[serde(default)]
-        senses: bool,
-        /// Whether the link carries a run, which one older than that
-        /// can't read; a link that doesn't say is handed none.
-        #[serde(default)]
-        runs: bool,
-        /// Whether the link carries a take of a build, which one older
-        /// than that can't read; a link that doesn't say is handed
-        /// none.
-        #[serde(default)]
-        takes: bool,
-        /// Whether the link carries an ask of how a machine's take
-        /// went, which one older than that can't read; a link that
-        /// doesn't say is handed none.
-        #[serde(default)]
-        stood: bool,
-        /// Whether the link carries an ask to lay or lift the mark
-        /// that keeps a machine on its build, which one older than
-        /// that can't read; a link that doesn't say is handed none.
-        #[serde(default)]
-        stays: bool,
-        /// Whether the link sends an ask of how a machine's take went
-        /// on only to an end something held to its name before it
-        /// said one, which a link from before that hold sent to any;
-        /// a link that doesn't say is handed none.
-        #[serde(default)]
-        held: bool,
-        /// Whether the link's end holds a take of mycelium that
-        /// names its machine to a machine beside this one, which one older
-        /// than that hold sends on whatever the machine is; a link that
-        /// doesn't say is handed none.
-        #[serde(default)]
-        beside: bool,
-        /// Whether the link's end asks such a take only of an end
-        /// that says it holds one (`brakes`), which one older than
-        /// that asks of any machine beside; a link that doesn't say is
-        /// handed none.
-        #[serde(default)]
-        braked: bool,
-        /// Whether the link's end was started with the word that
-        /// `machine` keeps copies of the quests shared with it, as
-        /// the line that let its key in says ([`crate::link`]); a
-        /// link that doesn't say was started without it. It is that
-        /// link's word alone, for as long as it carries.
-        #[serde(default)]
-        copies: bool,
-        /// Whether the link carries a node's ask whether an arrival
-        /// began no session ([`Request::Unbegun`]), which one older
-        /// than that can't read; a link that doesn't say is handed
-        /// none.
-        #[serde(default)]
-        unbegun: bool,
-        /// Whether the link carries a node's ask whether the machine
-        /// it reaches would let an arrival, before the carry tells
-        /// its session anything ([`Response::Weighed`]), which one
-        /// older than that can't read; a link that doesn't say is
-        /// handed none.
-        #[serde(default)]
-        weighs: bool,
-        /// Whether the link carries a node's ask how sessions stand
-        /// on the machine it reaches ([`Request::Stands`]), which
-        /// one older than that can't read; a link that doesn't say
-        /// is handed none.
-        #[serde(default)]
-        stands: bool,
-        /// Whether the link carries a node's ask what sessions use on
-        /// the machine it reaches; a link that doesn't say is handed none.
-        #[serde(default)]
-        uses: bool,
-        /// Whether the link carries a node's ask that a stop's record
-        /// be kept or dropped ([`Request::Stops`]), which one older
-        /// than that can't read; a link that doesn't say is handed
-        /// none.
-        #[serde(default)]
-        stops: bool,
-        /// Whether the link carries a node's ask of a machine's starts
-        /// ([`Request::StartsOf`]), which one older than that can't
-        /// read; a link that doesn't say is handed none.
-        #[serde(default)]
-        starts_of: bool,
-        /// Whether the link reads such an ask that names the machine
-        /// whose starts they are; one that doesn't say is handed none.
-        #[serde(default)]
-        starts_named: bool,
-        /// Whether the link carries a node's ask for a session's
-        /// entries ([`Request::Entries`]), which one older than that
-        /// can't read; a link that doesn't say is handed none.
-        #[serde(default)]
-        entries: bool,
-        /// Whether the link carries a run's input, a piece a line
-        /// ([`crate::run::fed`]), which one older than that can't
-        /// read; a link that doesn't say is handed no fed run.
-        #[serde(default)]
-        feeds: bool,
-        /// Whether the link carries a session's entries asked as a
-        /// session ([`Request::EntriesAs`]), which one older than
-        /// that would hand on as the person's; a link that doesn't
-        /// say is handed none.
-        #[serde(default)]
-        entries_as: bool,
-        /// Whether the link carries a chemosense asked of the machine
-        /// it reaches ([`Chemosense`]), which one older than that
-        /// can't read; a link that doesn't say is handed none.
-        #[serde(default)]
-        chemosense: bool,
-        /// Whether the link carries a node's ask to regrow a session
-        /// of the machine it reaches ([`RegrowFor`]), which one
-        /// older than that can't read; a link that doesn't say is
-        /// handed none.
-        #[serde(default)]
-        regrows: bool,
-        /// Whether the link reads the line its node writes it as
-        /// what its machine says of itself moves
-        /// (`link/carried/moved.rs`), which one older than that
-        /// reads as none of a node's and ends its connection on;
-        /// a link that doesn't say is written none.
-        #[serde(default)]
-        machine_moved: bool,
-        /// Whether the link carries a node's ask of the own sessions
-        /// of the machine it reaches ([`SessionsOn`]), which one
-        /// older than that can't read; a link that doesn't say is
-        /// handed none.
-        #[serde(default)]
-        sessions: bool,
-        /// Whether the link carries an ask that the machine it
-        /// reaches let go the trees a carry left there
-        /// ([`Settle`]), which one from before the ask can't read; a
-        /// link that doesn't say is handed none.
-        #[serde(default)]
-        settles: bool,
-    },
+    Carry(Carry),
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
     /// a link another machine dialled, which runs outside the node,
