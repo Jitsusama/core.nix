@@ -468,6 +468,21 @@ told to rerun anything; where it holds none, or nothing says the read
 within 15 seconds, the notice is said alone. Elsewhere it is said at
 once.
 
+A call that stood at an approval panel as the session was cut did not
+fail: its panel went down with the session, unanswered. Told only
+that it was cut mid-run, a session made the same call again 31
+seconds later, which asked the person anew while they were away. So
+the record names each approval that stood, by its guard, its title,
+the sum of its act and when it first stood ([`waited.ts`](waited.ts)),
+and the turn says them: that the call did not fail, and to make it
+again once where the act is still wanted, or, while the person is
+away, not to make it again until they are back. The session that
+returns also keeps when each act first stood, whether or not it is
+given a turn, so the gate that asks an act again says its first start
+beside the new one and the person's list ages the ask from there
+(`lib/internal/session/stood-before.ts`). A cut whose calls waited on
+nothing reads as it did.
+
 - A run stopped with Escape has settled before the session ends, so
   it is never read as cut off.
 - A log from before this ran can't tell a signal's abort from Escape,

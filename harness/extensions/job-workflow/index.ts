@@ -63,6 +63,8 @@ import {
 	leftDead,
 	resumeText,
 	type SignalSource,
+	takeUpWaited,
+	uncarried,
 	watchSignals,
 	watchStamps,
 } from "./cut-off.ts";
@@ -91,6 +93,7 @@ import { type ShownReports, shownReports } from "./shown.ts";
 import { stopCommands } from "./stopped-for-start.ts";
 import { registerJobsTool } from "./tool.ts";
 import { type TypedLine, typedLine } from "./typed-line.ts";
+import { withWaited } from "./waited.ts";
 
 /** The text of a user message, however pi carried it. */
 function textOf(message: unknown): string | undefined {
@@ -161,7 +164,7 @@ function recordCutOff(
 	const record = endedRecord(running, jobs, Date.now(), hosted() !== undefined);
 	if (record === undefined) return;
 	try {
-		pi.appendEntry(CUT_OFF_ENTRY, record);
+		pi.appendEntry(CUT_OFF_ENTRY, withWaited(record));
 	} catch {
 		// A session that can't be written as it ends is read on its return
 		// from where its log stops, as a killed one is.
@@ -333,7 +336,7 @@ function tellIfCarriedRunLost(
 	if (branch === undefined) return;
 	const went = carriedRunWent(branch, since);
 	if (went === "answered") return;
-	const told = { at: cut.at, running: cut.running, jobs: cut.jobs };
+	const told = uncarried(cut);
 	opened.outbox.post({
 		jobId: "cut-off",
 		label: "the machine ended this session",
@@ -597,6 +600,7 @@ export default function jobWorkflow(
 		const kept =
 			event.reason === "reload" ? takeKeptWait(sessionIdOf(ctx)) : undefined;
 		if (RETURNS.has(event.reason)) {
+			takeUpWaited(branchOf(ctx));
 			takeUpIfCarried(pi, session, ctx);
 			heldNotice = resumeIfCutOff(pi, session, ctx, ended);
 		}

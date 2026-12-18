@@ -11,6 +11,8 @@
  * Pi emits `session_shutdown` on every path a session ends by, and this
  * is the one handler that tells the panel registry. One is enough for
  * every copy of `lib/ui` in the process, since the registry is shared.
+ * The approvals standing are kept first, for the record a cut leaves
+ * of what its calls waited on (`lib/ui/panel/stood-at-end.ts`).
  *
  * It also binds the hop chord, which moves focus from the editor into the
  * topmost widget docked above it (a fleet's board, a round's). Pi consults
@@ -30,6 +32,10 @@ import {
 	watchKeys,
 } from "../../lib/ui/dock.ts";
 import { closeEveryPanel } from "../../lib/ui/panel/panel-registry.ts";
+import {
+	forgetStoodAtEnd,
+	keepStoodAtEnd,
+} from "../../lib/ui/panel/stood-at-end.ts";
 
 export default function panelLifecycle(pi: ExtensionAPI): void {
 	let unwatch: (() => void) | undefined;
@@ -40,10 +46,12 @@ export default function panelLifecycle(pi: ExtensionAPI): void {
 		// began; the window's input comes with no conversation around it.
 		const session = sessionKeyOf(ctx);
 		unwatch = watchKeys(ctx, () => withSession(session, settleUnanswered));
+		forgetStoodAtEnd();
 	});
 	pi.on("session_shutdown", () => {
 		unwatch?.();
 		unwatch = undefined;
+		keepStoodAtEnd();
 		closeEveryPanel();
 	});
 	// A replace is announced before its teardown stops the turn, and a gate
