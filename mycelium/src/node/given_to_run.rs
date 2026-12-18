@@ -131,7 +131,9 @@ pub struct Given {
     /// The file its machine's desktop keeps one word in, `here` or
     /// `away`, as the person is at the machine or not, if it is told
     /// of one: read each time it says its machine
-    /// ([`facts::Machine::here_mark`]).
+    /// ([`facts::Machine::here_mark`]), and each time an act held to
+    /// the person's line is asked, which runs for no line older than
+    /// an away word (`acted/typed_within.rs`).
     pub here_mark: Option<PathBuf>,
     /// The folder it keeps the lines of its holds in, if it is told
     /// of one; told of none, it keeps them beside its record of
