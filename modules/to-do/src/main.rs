@@ -40,7 +40,10 @@
 //! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
 //! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
 //! SYSTEMCTL] [--node NODE [--far FAR]] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
-//! [--words WORDS] [--caught CAUGHT [--reviews-at PLACE]]]`. CAUGHT is
+//! [--words WORDS] [--rose ROSE] [--caught CAUGHT [--reviews-at PLACE]]]`. ROSE is
+//! the file it keeps why each to-do rose in, and which it has listed, so
+//! a start of the daemon is no rising; without it they are held in
+//! memory alone (rose.rs). CAUGHT is
 //! the folder the mycelium's receptors keep their items in, read and
 //! never written; PLACE is where a change of the reviews receptor's
 //! opens, `https://` and a host's name, none told as opening without it.
@@ -96,6 +99,7 @@ mod laid;
 mod looked;
 mod owed;
 mod pace;
+mod rose;
 mod sends;
 mod session;
 mod settle;
@@ -197,6 +201,8 @@ struct Paths {
     reviews_at: Option<String>,
     /// The file the to-dos said on other machines are kept in.
     far: Option<PathBuf>,
+    /// The file why each to-do rose is kept in, for the shell.
+    rose: Option<PathBuf>,
 }
 
 struct Daemon {
@@ -272,6 +278,9 @@ struct Daemon {
     caught: caught::Caught,
     /// What the shell is told, where a socket is served.
     shared: Option<(Arc<Shared>, Arc<Acts>)>,
+    /// Why each to-do told rose, and which are listed (rose.rs), where
+    /// a socket is served.
+    rose: Option<Arc<rose::Rose>>,
     /// The words each to-do is said in for For You, where it's given them.
     words: Option<words::Words>,
     /// When the journal was last told how many of his dones rest
@@ -901,6 +910,14 @@ impl Daemon {
         // After the telling, which forgets each mark whose to-do stands
         // turned back no longer.
         self.far.turned(&acts.turned());
+        // Last of all, so why a to-do rose is read from its record as
+        // it is told, his word and each mark on it.
+        if let Some(rose) = &self.rose {
+            let at = u64::try_from(now_ms()).unwrap_or_default();
+            for line in rose.stamp(&mut records, at) {
+                eprintln!("{line}");
+            }
+        }
         shared.change(records, sources);
         // Once the to-dos are told, so what rests is as that telling
         // left it.
@@ -1184,12 +1201,15 @@ fn run(
     let shared = match sockets.socket {
         Some(socket) => {
             let acts = Acts::new(paths.settled.clone(), paths.looks.clone(), waking(&tell));
-            let shared = Shared::new(DOMAIN, acts.own());
+            let rose = rose::Rose::keeping(paths.rose.clone(), waking(&tell));
+            let shared = Shared::new(DOMAIN, rose.own(acts.own()));
             serve::accept(Arc::clone(&shared), serve::listen(&socket)?);
-            Some((shared, acts))
+            Some((shared, acts, rose))
         }
         None => None,
     };
+    let rose = shared.as_ref().map(|(_, _, rose)| Arc::clone(rose));
+    let shared = shared.map(|(shared, acts, _)| (shared, acts));
     let vocabulary = paths.words.as_deref().and_then(words::Words::in_file);
     let quiet = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&signals);
@@ -1263,6 +1283,7 @@ fn run(
         history: history::History::default(),
         caught: heard,
         shared,
+        rose,
         words: vocabulary,
         counted: None,
     };
@@ -1433,6 +1454,10 @@ fn help() -> Help {
         )
         .option("--words WORDS", "the launcher's words, with --socket")
         .option(
+            "--rose ROSE",
+            "the file it keeps why each to-do rose in, with --socket",
+        )
+        .option(
             "--caught CAUGHT",
             "the folder the receptors keep their items in, with --socket",
         )
@@ -1466,6 +1491,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let mut looks = None;
     let mut settled = None;
     let mut words = None;
+    let mut rose = None;
     let mut caught = None;
     let mut reviews_at = None;
     let mut follower = Some("update-to-main-follows".to_owned());
@@ -1495,6 +1521,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
             "--looks" => looks = rest.next().map(PathBuf::from),
             "--settled" => settled = rest.next().map(PathBuf::from),
             "--words" => words = rest.next().map(PathBuf::from),
+            "--rose" => rose = rest.next().map(PathBuf::from),
             "--caught" => caught = rest.next().map(PathBuf::from),
             "--reviews-at" => {
                 // Held here, so a row never opens at what is no page.
@@ -1530,6 +1557,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         looks: looks.filter(|_| socket.is_some()),
         settled: settled.filter(|_| socket.is_some()),
         words: words.filter(|_| socket.is_some()),
+        rose: rose.filter(|_| socket.is_some()),
         caught: caught.filter(|_| socket.is_some()),
         reviews_at: reviews_at.filter(|_| socket.is_some()),
         // What a session elsewhere said is heard only through a node.

@@ -1,0 +1,186 @@
+//! Why a to-do rose, over the daemon's socket: a to-do that stood as
+//! the daemon first kept its book bears no rising, one that comes after
+//! rose new, a rising said noticed is spent, his put-off taken back is
+//! a rising of its own, all of it stands through a start of the daemon,
+//! and the journal is told of each as it is listed and as it leaves.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::process::Stdio;
+
+use daemon_client::{Client, Daemon};
+use serde_json::{Value, json};
+
+mod started;
+mod watching;
+use started::{begun, command, written};
+use watching::{take, told};
+
+/// The daemon over `dir` in its run `run`, serving a socket of that
+/// run's with Joel's word and its book of risings kept in `dir`, and
+/// what it says to its journal added to `dir/journal`.
+fn served(dir: &Path, run: &str) -> Daemon {
+    let folder = dir.join(run);
+    fs::create_dir_all(&folder).unwrap();
+    let socket = folder.join("to-do.sock");
+    let journal = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("journal"))
+        .unwrap();
+    let mut command = command(dir, Path::new("none"));
+    command
+        .arg("--socket")
+        .arg(&socket)
+        .arg("--settled")
+        .arg(dir.join("settled.json"))
+        .arg("--rose")
+        .arg(dir.join("state/rose.json"))
+        .stderr(Stdio::from(journal));
+    Daemon::served(begun(&mut command), socket, folder)
+}
+
+/// The quest's file of to-dos holding each of `ids`, every one ready
+/// and the person's to say done.
+fn waiting(dir: &Path, ids: &[&str]) {
+    let items: Vec<Value> = ids
+        .iter()
+        .map(|id| {
+            json!({"id": id, "title": format!("Do {id}"), "ready": true,
+                "raisedAt": "2026-12-18T09:00:00Z",
+                "owner": {"sandbox": "none", "address": "SKIFF1"},
+                "doneWhen": {"by": "person"}})
+        })
+        .collect();
+    written(
+        &dir.join("waiting/QEST-10.json"),
+        &json!({"v": 2, "quest": "QEST-10", "items": items}).to_string(),
+    );
+}
+
+/// What the journal was told of to-dos listed and leaving, a line
+/// each, without the mark of how much it matters.
+fn journal(dir: &Path) -> Vec<String> {
+    let said = fs::read_to_string(dir.join("journal")).unwrap();
+    said.lines()
+        .filter(|line| line.contains("is listed") || line.contains("left the list"))
+        .map(|line| {
+            line.trim_start_matches(|mark| "<0123456789>".contains(mark))
+                .to_owned()
+        })
+        .collect()
+}
+
+/// A client watching the to-dos, and what it holds once `key` is told.
+fn watching_for(daemon: &Daemon, key: &str) -> (Client, BTreeMap<String, Value>) {
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(
+        &mut held,
+        &client.ask(&json!({"id": 1, "ask": "watch", "kind": "to-do"})),
+    );
+    told(&mut client, &mut held, |held| held.contains_key(key));
+    (client, held)
+}
+
+/// The answer to `ask`, asked under `id`, taking in each line the
+/// watch is told before it.
+fn answered(
+    client: &mut Client,
+    held: &mut BTreeMap<String, Value>,
+    id: u64,
+    ask: &Value,
+) -> Value {
+    let mut ask = ask.clone();
+    ask["id"] = json!(id);
+    client.ask_hearing(&ask, |said| take(held, said))
+}
+
+const STOOD: &str = "to-do:QEST-10:stood";
+const CAME: &str = "to-do:QEST-10:came";
+
+#[test]
+fn a_to_dos_record_says_why_it_rose_through_a_notice_a_put_off_and_a_start() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("waiting")).unwrap();
+    waiting(&dir, &["stood"]);
+    let daemon = served(&dir, "first");
+    let (mut client, mut held) = watching_for(&daemon, STOOD);
+    assert_eq!(
+        (&held[STOOD]["state"], held[STOOD].get("rose")),
+        (&json!("now"), None),
+        "one that stood as the daemon first kept its book is said to have risen"
+    );
+    waiting(&dir, &["stood", "came"]);
+    told(&mut client, &mut held, |held| held.contains_key(CAME));
+    let rose = held[CAME]["rose"].clone();
+    assert_eq!(
+        (
+            &rose["why"],
+            rose["at"].is_string(),
+            rose.get("spent"),
+            held[STOOD].get("rose")
+        ),
+        (&json!("new"), true, None, None),
+        "one that comes after rose new, unspent, and the row beside it rose for \
+         nothing: {rose}"
+    );
+    let noticed = json!({"ask": "noticed", "item": "QEST-10:came", "at": rose["at"]});
+    assert_eq!(
+        answered(&mut client, &mut held, 2, &noticed),
+        json!({"id": 2, "noticed": true}),
+        "a surface's word that it noticed that rising"
+    );
+    told(&mut client, &mut held, |held| {
+        held[CAME]["rose"]["spent"] == true
+    });
+    assert_eq!(
+        held[CAME]["rose"]["at"], rose["at"],
+        "spent, it is the same rising"
+    );
+    let put_off = json!({"ask": "act", "act": "notNow", "item": "QEST-10:came"});
+    answered(&mut client, &mut held, 3, &put_off);
+    told(&mut client, &mut held, |held| {
+        held[CAME]["state"] == "later"
+    });
+    assert_eq!(held[CAME].get("rose"), None, "put off, it says no rising");
+    let back = held[CAME]["back"]["ask"].clone();
+    answered(&mut client, &mut held, 4, &back);
+    told(&mut client, &mut held, |held| held[CAME]["state"] == "now");
+    let again = held[CAME]["rose"].clone();
+    assert_eq!(
+        (&again["why"], again.get("spent"), again["at"] == rose["at"]),
+        (&json!("back"), None, false),
+        "his put-off taken back is a rising of its own, unspent: {again}"
+    );
+    assert_eq!(
+        answered(&mut client, &mut held, 5, &noticed)["error"]["code"],
+        "changed",
+        "the first rising's token is refused of the second"
+    );
+    drop(client);
+    drop(daemon);
+    let daemon = served(&dir, "second");
+    let (mut client, mut held) = watching_for(&daemon, CAME);
+    assert_eq!(
+        (&held[CAME]["rose"], held[STOOD].get("rose")),
+        (&again, None),
+        "a start of the daemon is no rising: each row says what it said before it"
+    );
+    waiting(&dir, &["stood"]);
+    told(&mut client, &mut held, |held| !held.contains_key(CAME));
+    assert_eq!(
+        journal(&dir),
+        [
+            "the to-do stood of QEST-10, said by the session SKIFF1 on this machine, \
+             is listed",
+            "the to-do came of QEST-10, said by the session SKIFF1 on this machine, \
+             is listed",
+            "the to-do came of QEST-10 left the list: the session SKIFF1, which said it, \
+             has it in this machine's folder of to-dos no longer",
+        ],
+        "the journal is told of each as it is listed and as it leaves, once, through \
+         the start"
+    );
+}
