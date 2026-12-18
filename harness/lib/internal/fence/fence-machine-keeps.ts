@@ -94,7 +94,11 @@
  * paths to its commands, which no test here runs.
  *
  * A place that hands no keeps of its own is read the machine's, so no
- * caller laying a fence can forget them.
+ * caller laying a fence can forget them. With the file's go the stores
+ * of scratches the sandbox reads as no root of its own, each a folder
+ * kept whole (`../sandbox/scratches-root.ts`): on a cloud room every
+ * hypha's scratch lies in the node's cache, and a command whose caller
+ * named another store, or none, writes nothing there for it.
  */
 
 import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
@@ -107,6 +111,7 @@ import {
 	grantPlace,
 	rootOnlyJson,
 } from "../sandbox/machine-grants.ts";
+import { scratchesKeptWhole } from "../sandbox/scratches-root.ts";
 import type { Disk } from "./fence-disk.ts";
 import { GIT_CODE } from "./fence-git-code.ts";
 import {
@@ -383,15 +388,20 @@ export function madeFirst(keeps: MachineKeeps): MachineKeeps {
 /**
  * What is kept for a command at `place`: the keeps handed with it, or
  * the machine's file's as `read` reads it, their missing code made
- * first.
+ * first, and with them, kept whole, each store of scratches the
+ * sandbox reads as no root of its own (`scratches`).
  */
 export function keepsFor(
 	place: KeepsPlace,
 	read: KeepsReader = machineKeeps,
+	scratches: () => readonly string[] = scratchesKeptWhole,
 ): MachineKeeps {
-	return (
-		place.keeps ?? madeFirst(read(grantPlace(place.home, place.runtimeDir)))
-	);
+	if (place.keeps) return place.keeps;
+	const keeps = madeFirst(read(grantPlace(place.home, place.runtimeDir)));
+	const stores = scratches();
+	return stores.length === 0
+		? keeps
+		: { ...keeps, folders: [...keeps.folders, ...stores] };
 }
 
 /** Every path kept from a command at `place`, there yet or not. */

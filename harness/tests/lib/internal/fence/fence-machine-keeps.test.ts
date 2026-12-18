@@ -432,6 +432,25 @@ describe("a folder kept whole that isn't there", () => {
 		expect(lstatSync(views).isDirectory(), "a folder stands").toBe(true);
 	});
 
+	// A cloud room keeps every hypha's scratch in its node's cache, and
+	// a command whose caller named another store writes nothing there.
+	it("is kept beside each store of scratches the sandbox reads as no root of its own", () => {
+		const views = join(base, "views");
+		const store = join(base, "node-cache", "quest-workspace");
+		const file = () => ({ ...NO_KEEPS, folders: [views] });
+		expect(
+			keepsFor({ home: "/home/worker" }, file, () => [store]).folders,
+		).toEqual([views, store]);
+		expect(
+			keepsFor({ home: "/home/worker" }, file, () => []).folders,
+			"where the sandbox reads them all as its root",
+		).toEqual([views]);
+		expect(
+			keepsFor({ home: "/home/worker", keeps: NO_KEEPS }, file, () => [store]),
+			"keeps handed with the place stand alone",
+		).toBe(NO_KEEPS);
+	});
+
 	// A link above it may lead anywhere, so nothing is made through one.
 	it("makes none where the folder that holds it is a link", () => {
 		mkdirSync(join(base, "real"));

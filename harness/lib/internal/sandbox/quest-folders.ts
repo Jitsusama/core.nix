@@ -2,7 +2,9 @@
  * The folders a session's quest keeps on this machine, as the sandbox
  * binds them: its scratch, beside it its shared folder, its temporary
  * folder where those lie apart from the scratches, and the folders a
- * fenced command's direnv trusts an `.envrc` in.
+ * fenced command's direnv trusts an `.envrc` in. Where the scratches
+ * lie is the sandbox's own reading (`scratches-root.ts`), which rests
+ * on no variable a caller may leave out.
  */
 
 import { lstatSync, mkdirSync } from "node:fs";
@@ -17,12 +19,9 @@ import {
 } from "node:path";
 import { TEMP_LINK_PREFIX } from "../fence/fence-quest-temp.ts";
 import { ABOVE } from "../quest/workspace/above.ts";
-import {
-	questSharesRoot,
-	questTempsRoot,
-	questWorkspacesRoot,
-} from "../quest/workspace/workspace-root.ts";
+import { questSharesRoot } from "../quest/workspace/workspace-root.ts";
 import { cutTreeDir } from "../work-records.ts";
+import { scratchesRoot, tempsRoot } from "./scratches-root.ts";
 import { real } from "./tree-git.ts";
 
 /** The folder beside the quests' scratches where carries stage (stage.ts). */
@@ -42,8 +41,8 @@ export const CARRY_STAGING = ".carrying";
  * written where it led.
  */
 export function makeScratches(
-	root: string = questWorkspacesRoot(),
-	temps: string | undefined = questTempsRoot(),
+	root: string = scratchesRoot(),
+	temps: string | undefined = tempsRoot(),
 ): void {
 	try {
 		mkdirSync(root, { recursive: true });
@@ -79,8 +78,8 @@ export function makeScratches(
  */
 export function questScratch(
 	temporary: string | undefined,
-	root: string = questWorkspacesRoot(),
-	temps: string | undefined = questTempsRoot(),
+	root: string = scratchesRoot(),
+	temps: string | undefined = tempsRoot(),
 ): { root: string; own?: string } {
 	const top = real(root);
 	const roots = [top, resolve(root), ...(temps ? [resolve(temps)] : [])];
@@ -135,7 +134,7 @@ export function questShare(
  */
 export function questTemp(
 	scratch: { own?: string },
-	root: string | undefined = questTempsRoot(),
+	root: string | undefined = tempsRoot(),
 ): { root: string; own?: string } | undefined {
 	if (!root) return undefined;
 	const top = join(real(dirname(root)), basename(root));
@@ -189,5 +188,5 @@ export function makeShares(
  * shared folders, which a cell on another machine writes in.
  */
 export function direnvTrusts(): string[] {
-	return [real(cutTreeDir()), real(questWorkspacesRoot())];
+	return [real(cutTreeDir()), real(scratchesRoot())];
 }

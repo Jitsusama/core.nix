@@ -43,7 +43,7 @@ import { join } from "node:path";
 import { realmSegments } from "./machine/realm.ts";
 
 /** Brand string used to scope paths to this pi package. */
-const PACKAGE_DIR = "agentic-harness.pi";
+export const PACKAGE_DIR = "agentic-harness.pi";
 
 /** Per-XDG-kind environment variables and default suffixes. */
 const XDG_TABLE = {

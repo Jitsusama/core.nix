@@ -493,7 +493,11 @@ would miss what another binds over it.
   and logs stay as they were, single files, and folders kept whole;
   an entry the fence can't keep is left out and said while the rest
   stand, a store's missing code is made empty before a command could
-  make it, and a place that hands no keeps is read the machine's. A
+  make it, and a place that hands no keeps is read the machine's,
+  with each store of hyphae's scratches the sandbox reads as no root
+  of its own kept whole beside them (`../sandbox/scratches-root.ts`),
+  so a command writes no scratch on a cloud room whose store its
+  caller left unnamed or named otherwise. A
   folder kept whole is for one whose names are themselves trusted,
   as a folder of links to the programs an account runs, where a link
   can't be named as a file and a file not there yet binds nothing:

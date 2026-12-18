@@ -31,12 +31,9 @@
  */
 
 import { join, sep } from "node:path";
-import {
-	questSharesRoot,
-	questTempsRoot,
-	questWorkspacesRoot,
-} from "../quest/workspace/workspace-root.ts";
+import { questSharesRoot } from "../quest/workspace/workspace-root.ts";
 import { workDir } from "../room/place.ts";
+import { scratchesRoot, tempsRoot } from "../sandbox/scratches-root.ts";
 import type { HiddenPlace } from "../workplace/hidden.ts";
 import { FENCE_FOLDER, READ_ONLY } from "./fence-read-only.ts";
 
@@ -73,7 +70,7 @@ export interface BroadRow {
  * one folder.
  */
 export function fencesOwn(home: string): readonly OwnPlace[] {
-	const temps = questTempsRoot();
+	const temps = tempsRoot();
 	return [
 		...READ_ONLY.map((entry) => ({
 			at: join(home, entry),
@@ -84,7 +81,7 @@ export function fencesOwn(home: string): readonly OwnPlace[] {
 			what: "where the fence keeps its commands' own state",
 		},
 		{
-			at: questWorkspacesRoot(),
+			at: scratchesRoot(),
 			what: "where the hyphae's scratch folders lie",
 			set: "PI_QUEST_WORKSPACES or XDG_CACHE_HOME",
 		},

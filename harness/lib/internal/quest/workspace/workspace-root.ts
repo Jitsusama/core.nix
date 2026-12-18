@@ -11,11 +11,16 @@
 import { resolve } from "node:path";
 import { cacheDir } from "../../paths.ts";
 
+/** The name the workspaces' folder has in a cache folder. */
+export const WORKSPACES_FOLDER = "quest-workspace";
+
 /**
  * Where quests' workspaces live: the folder `PI_QUEST_WORKSPACES`
  * names, as a cloud room names the store its node writes a given
  * quest's scratch in, or the cache folder's, honouring
- * `XDG_CACHE_HOME`.
+ * `XDG_CACHE_HOME`. A sandbox reads it otherwise
+ * (`../../sandbox/scratches-root.ts`): what it keeps from a command
+ * rests on no variable its caller may leave out.
  */
 export function questWorkspacesRoot(): string {
 	return process.env.PI_QUEST_WORKSPACES || cacheWorkspacesRoot();
@@ -27,7 +32,7 @@ export function questWorkspacesRoot(): string {
  * where `PI_QUEST_WORKSPACES` names one.
  */
 export function cacheWorkspacesRoot(): string {
-	return cacheDir("quest-workspace");
+	return cacheDir(WORKSPACES_FOLDER);
 }
 
 /**
@@ -35,8 +40,9 @@ export function cacheWorkspacesRoot(): string {
  * scratches, a folder of the cache's own beside the workspaces, or
  * nothing where each is its scratch's own `tmp/`.
  *
- * They lie apart wherever `PI_QUEST_WORKSPACES` names another store for
- * the scratches, as a cloud room names the one its node writes. That
+ * They lie apart wherever the scratches' root, `root`, is another store
+ * than the cache's own, as `PI_QUEST_WORKSPACES` names the one a cloud
+ * room's node writes. That
  * store is its node's group's to write, and passes the group on to all
  * made in it, so the node can pack a scratch at a carry; a temporary
  * folder is never shared, and a program that asks who else may write
@@ -45,9 +51,10 @@ export function cacheWorkspacesRoot(): string {
  * and passed on the desktop, where the scratches are the cache's own
  * and nothing moves.
  */
-export function questTempsRoot(): string | undefined {
-	const named = process.env.PI_QUEST_WORKSPACES;
-	if (!named || resolve(named) === resolve(cacheWorkspacesRoot())) return;
+export function questTempsRoot(
+	root: string = questWorkspacesRoot(),
+): string | undefined {
+	if (resolve(root) === resolve(cacheWorkspacesRoot())) return undefined;
 	return questTempsApart();
 }
 
