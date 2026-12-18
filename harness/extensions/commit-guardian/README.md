@@ -19,7 +19,8 @@ Before that, three guards read the commit:
   section: patterns for the lines of its message and the lines it
   adds, and for the paths it adds or changes, and weighed rules,
   which refuse a line where the value their pattern takes is as
-  mixed as a key is, as a guard's secret scan judges one. A match
+  mixed as a key is and holds none of the words the rule lets a
+  made-up value pass by, as a guard's secret scan judges one. A match
   refuses the commit, naming the rule and the line or path, since
   after a push
   it is mended only by rewording commits already signed. A commit

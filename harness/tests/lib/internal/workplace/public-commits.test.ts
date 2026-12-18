@@ -61,6 +61,26 @@ describe("the list a machine's config tells for commits bound for a public remot
 
 		expect(value?.weighed[0]?.text.flags).toBe("g");
 		expect(value?.weighed[0]?.unless).toBeUndefined();
+		expect(value?.weighed[0]?.unlessHolds).toEqual([]);
+	});
+
+	it("holds the words a weighed rule lets a value pass by, in lower case", () => {
+		const weighed = [
+			{ ...WEIGHED_LIST.weighed[0], unlessHolds: ["Sample", "made-up"] },
+		];
+
+		const { value } = settledList({ ...MADE_UP_LIST, weighed });
+
+		expect(value?.weighed[0]?.unlessHolds).toEqual(["sample", "made-up"]);
+	});
+
+	it("holds as many such words as a scan's own list runs to", () => {
+		const unlessHolds = Array.from({ length: 4096 }, (_, at) => `word${at}`);
+		const weighed = [{ ...WEIGHED_LIST.weighed[0], unlessHolds }];
+
+		const { value } = settledList({ ...MADE_UP_LIST, weighed });
+
+		expect(value?.weighed[0]?.unlessHolds).toHaveLength(4096);
 	});
 
 	// A harness from before the weighed list reads a rule's pattern
@@ -93,6 +113,12 @@ describe("the list a machine's config tells for commits bound for a public remot
 			[{ ...rule, unless: "u".repeat(501) }],
 			[{ ...rule, anyCase: "yes" }],
 			[{ ...rule, path: "\\.pem$" }],
+			[{ ...rule, unlessHolds: "sample" }],
+			[{ ...rule, unlessHolds: [7] }],
+			[{ ...rule, unlessHolds: [""] }],
+			[{ ...rule, unlessHolds: ["w".repeat(65)] }],
+			[{ ...rule, unlessHolds: Array(4097).fill("sample") }],
+			[{ ...rule, unless_holds: ["sample"] }],
 			Array.from({ length: 65 }, (_, at) => ({ ...rule, rule: `r${at}` })),
 		]) {
 			const list = { ...MADE_UP_LIST, weighed };
@@ -102,7 +128,11 @@ describe("the list a machine's config tells for commits bound for a public remot
 		}
 		// A rule of `refuse` that names a floor or what passes was meant
 		// to weigh: read as a pattern alone it would refuse every line.
-		for (const more of [{ entropy: 3.5 }, { unless: "^a+$" }]) {
+		for (const more of [
+			{ entropy: 3.5 },
+			{ unless: "^a+$" },
+			{ unlessHolds: ["sample"] },
+		]) {
 			const refuse = [{ rule: "keyed", text: "key=(\\w+)", ...more }];
 			expect(settledList({ ...MADE_UP_LIST, refuse }), "refuse").toEqual({
 				unread: "shape",
@@ -169,6 +199,7 @@ describe("the list a machine's config tells for commits bound for a public remot
 		expect(why).toContain("weighed");
 		expect(why).toContain("entropy");
 		expect(why).toContain("unless");
+		expect(why).toContain("unlessHolds");
 	});
 
 	it("is none for the suite's own home folder, which its setup makes empty", () => {

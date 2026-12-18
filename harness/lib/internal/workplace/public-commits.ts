@@ -48,12 +48,16 @@
  * Shannon bits a character over the group's characters, a number over
  * 0 and at most 8. A match none of whose groups took part passes, and
  * so does one whose group `unless` matches, a pattern run over the
- * group alone, in the rule's case. A line is weighed alone, so a
+ * group alone, in the rule's case, or whose group holds one of
+ * `unlessHolds`, a list of words told apart by no case: a scan keeps
+ * such a list, of the words a made-up value holds and a key doesn't,
+ * over a thousand long, and a rule without it refuses the lines the
+ * scan lets by. A line is weighed alone, so a
  * value on the line after its word is not, and a match that passes
  * takes the characters it matched from the one after it: a pattern is
  * written to take one value. A weighed rule names no `path`, and a
- * rule of `refuse` no `entropy` or `unless`: either is a list out of
- * shape. The rules sit in a list
+ * rule of `refuse` no `entropy`, `unless` or `unlessHolds`: either is
+ * a list out of shape. The rules sit in a list
  * of their own, and not as keys of a rule of `refuse`, because a
  * harness from before this list reads a rule's pattern alone and
  * would refuse every line it took; such a harness passes `weighed`
@@ -109,6 +113,8 @@ export interface WeighedCommitRule {
 	readonly entropy: number;
 	/** Run over the group alone: one it matches passes. */
 	readonly unless?: RegExp;
+	/** Words in lower case: a group holding one, in any case, passes. */
+	readonly unlessHolds: readonly string[];
 }
 
 /** What a machine tells of commits bound for a public remote. */
@@ -132,6 +138,12 @@ const MOST_PATTERN = 500;
 /** The most bits a character a floor may ask: a byte's worth. */
 const MOST_ENTROPY = 8;
 
+/** How many words a weighed rule lets a value pass by, at most. */
+const MOST_WORDS = 4096;
+
+/** How long such a word may be. */
+const MOST_WORD = 64;
+
 /** A remote: a host in lower case, then its path's parts. */
 const REMOTE =
 	/^(?=.{1,200}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?:\/[A-Za-z0-9._-]+)+\/?$/u;
@@ -140,13 +152,20 @@ const REMOTE =
 const RULE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/u;
 
 /** The shape in words, as every sentence about it says. */
-const PUBLIC_COMMITS_RULE = `an object holding remotes, a list of at most ${MOST_REMOTES} remotes, each a host in lower case and a path with no scheme or user, a ".git" at its end dropped, one ending in "/" naming every repository under it, and refuse, a list of at most ${MOST_RULES} rules, no two of one name, each holding rule, a name of at most 40 lower-case letters, digits and hyphens, and text, path or both, each a JavaScript regular expression of at most ${MOST_PATTERN} characters, and, where its case is not to tell, anyCase set true; and, where a value is to be weighed, weighed, a list of at most ${MOST_RULES} rules named as no other rule of either list is, each holding rule, text, such an expression with a capture group, entropy, a number over 0 and at most ${MOST_ENTROPY}, and, where some values pass, unless, such an expression, with anyCase as the others, and no path, as a rule of refuse holds no entropy and no unless`;
+const PUBLIC_COMMITS_RULE = `an object holding remotes, a list of at most ${MOST_REMOTES} remotes, each a host in lower case and a path with no scheme or user, a ".git" at its end dropped, one ending in "/" naming every repository under it, and refuse, a list of at most ${MOST_RULES} rules, no two of one name, each holding rule, a name of at most 40 lower-case letters, digits and hyphens, and text, path or both, each a JavaScript regular expression of at most ${MOST_PATTERN} characters, and, where its case is not to tell, anyCase set true; and, where a value is to be weighed, weighed, a list of at most ${MOST_RULES} rules named as no other rule of either list is, each holding rule, text, such an expression with a capture group, entropy, a number over 0 and at most ${MOST_ENTROPY}, and, where some values pass, unless, such an expression, and unlessHolds, a list of at most ${MOST_WORDS} words of at most ${MOST_WORD} characters, with anyCase as the others, and no path, as a rule of refuse holds no entropy, unless or unlessHolds`;
 
 /** The keys a rule holds. */
 const RULE_KEYS = ["rule", "text", "path", "anyCase"];
 
 /** The keys a weighed rule holds. */
-const WEIGHED_KEYS = ["rule", "text", "entropy", "unless", "anyCase"];
+const WEIGHED_KEYS = [
+	"rule",
+	"text",
+	"entropy",
+	"unless",
+	"unlessHolds",
+	"anyCase",
+];
 
 /** Whether an object names one of `keys` spelt another way. */
 function slipped(value: Record<string, unknown>, keys: string[]): boolean {
@@ -179,7 +198,9 @@ function ruleIn(row: unknown): PublicCommitRule | undefined {
 	if (!isRecord(row) || slipped(row, RULE_KEYS)) return undefined;
 	// A rule that names a floor or what passes was meant to weigh, and
 	// read by its pattern alone would refuse every line the pattern took.
-	if ("entropy" in row || "unless" in row) return undefined;
+	if ("entropy" in row || "unless" in row || "unlessHolds" in row) {
+		return undefined;
+	}
 	const { rule, text, path, anyCase } = row;
 	if (typeof rule !== "string" || !RULE_NAME.test(rule)) return undefined;
 	if (anyCase !== undefined && typeof anyCase !== "boolean") return undefined;
@@ -204,14 +225,27 @@ function groupsIn(pattern: RegExp): number {
 	return (empty?.length ?? 1) - 1;
 }
 
+/** Whether `value` is the words a weighed rule lets a value pass by. */
+function isWords(value: unknown): value is string[] {
+	return (
+		Array.isArray(value) &&
+		value.length <= MOST_WORDS &&
+		value.every(
+			(word) =>
+				typeof word === "string" && word !== "" && word.length <= MOST_WORD,
+		)
+	);
+}
+
 /** One weighed rule as written, or nothing where it isn't in the shape read. */
 function weighedIn(row: unknown): WeighedCommitRule | undefined {
 	if (!isRecord(row) || slipped(row, WEIGHED_KEYS)) return undefined;
 	// No path is weighed, so a rule naming one would read as if it did.
 	if ("path" in row) return undefined;
-	const { rule, text, entropy, unless, anyCase } = row;
+	const { rule, text, entropy, unless, unlessHolds = [], anyCase } = row;
 	if (typeof rule !== "string" || !RULE_NAME.test(rule)) return undefined;
 	if (anyCase !== undefined && typeof anyCase !== "boolean") return undefined;
+	if (!isWords(unlessHolds)) return undefined;
 	if (typeof entropy !== "number") return undefined;
 	if (!(entropy > 0 && entropy <= MOST_ENTROPY)) return undefined;
 	const reads = compiled(text, anyCase === true, true);
@@ -219,7 +253,13 @@ function weighedIn(row: unknown): WeighedCommitRule | undefined {
 	const passes =
 		unless === undefined ? undefined : compiled(unless, anyCase === true);
 	if (unless !== undefined && passes === undefined) return undefined;
-	return { rule, text: reads, entropy, ...(passes ? { unless: passes } : {}) };
+	return {
+		rule,
+		text: reads,
+		entropy,
+		...(passes ? { unless: passes } : {}),
+		unlessHolds: unlessHolds.map((word) => word.toLowerCase()),
+	};
 }
 
 /** `publicCommits` as `section` tells it, untold where it names none. */

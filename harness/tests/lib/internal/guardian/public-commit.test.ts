@@ -623,6 +623,19 @@ describe("a commit bound for a public remote, read against a weighed rule", () =
 		);
 	});
 
+	it("is made where the value holds a word the rule lets pass, in any case, and refused where it holds none", async () => {
+		const weighed = [
+			{ ...WEIGHED_LIST.weighed[0], unlessHolds: ["sample", "made-up"] },
+		];
+
+		expect(
+			await saidBy(weighed, `token = "SAMPLE-${mixed}"\n`),
+		).toBeUndefined();
+		expect(await saidBy(weighed, `token = "simple-${mixed}"\n`)).toContain(
+			"- notes.md line 1, by the rule keyed-value\n",
+		);
+	});
+
 	it("is made where the group took no part in the match", async () => {
 		const told = settledList({
 			...MADE_UP_LIST,
