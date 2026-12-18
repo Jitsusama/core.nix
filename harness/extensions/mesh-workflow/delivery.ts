@@ -314,7 +314,7 @@ const PROGRAM_ASKS = "A program's question:";
  * names that id and nobody (tools/no-answer.ts).
  */
 function programAsks(message: Message, { label, machine }: Program): string {
-	return `${PROGRAM_ASKS} ${machine}'s node said [${shortId(message)}] for its program ${label}, which is no session, so no address reaches it and it reads an answer only by that id. Answer it now, before anything else, with mesh_send, re set to that id and to left out; then carry on with what you were doing, or stop there if you were doing nothing.`;
+	return `${PROGRAM_ASKS} ${machine}'s node said [${shortId(message)}] for its program ${label}, which is no session, so no address reaches it and it reads an answer only by that id. Answer it now, before anything else, with mesh_send, briefly, re set to that id, leaving to out; then carry on with what you were doing, or stop there if you were doing nothing.`;
 }
 
 /**

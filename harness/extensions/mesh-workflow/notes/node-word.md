@@ -117,8 +117,10 @@ question asked and answered, and nothing the node's own word has.
 
 A session reads such a line so:
 
-- Wherever its sender is named, it is the program and its machine,
-  as the node's name spells that: `the program cadence on kestrel`.
+- Wherever its sender is named, it is the program and its machine:
+  `the program cadence on kestrel`. The machine is named as a
+  session reads it elsewhere, each `_` of the node's name turned
+  back to the `-` the node wrote it for.
 - Its question starts the turn of the cell it is put to and is owed
   an answer, asked again and counted as waiting, as a peer's is.
   Its fyi or finding starts none.

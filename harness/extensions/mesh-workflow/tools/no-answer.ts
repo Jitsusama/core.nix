@@ -88,7 +88,7 @@ export function answerHome(
 	if (program === undefined) return homeOf(asked.from);
 	const { label, machine } = program;
 	notes.push(
-		`It answers a line ${machine}'s node said for its program ${label}, which no address reaches, so it went to your own address alone: it is carried to ${machine} by the id it answers, where the program reads it.`,
+		`It answers a line ${machine}'s node said for its program ${label}, which no address reaches, so it went to your own address alone: it is carried to ${machine} by the id it answers, where the program can read it.`,
 	);
 	return homeOf(own);
 }

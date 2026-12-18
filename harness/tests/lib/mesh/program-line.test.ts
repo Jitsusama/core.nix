@@ -53,13 +53,18 @@ describe("a line a node said for a program", () => {
 		expect(programOf(line)).toEqual({ label: "cadence", machine: "kestrel" });
 	});
 
-	it("names its machine as the node's name spells it", () => {
-		const line = read({ from: "Mycelium@kestrel_two", program: "run-placer" });
+	// A node writes each `-` of its machine's name as `_` in its own.
+	it("names its machine as a session reads it elsewhere, each dash a dash", () => {
+		const line = read({
+			from: "Mycelium@kestrel_two_1796",
+			program: "run-placer",
+		});
 
 		expect(programOf(line)).toEqual({
 			label: "run-placer",
-			machine: "kestrel_two",
+			machine: "kestrel-two-1796",
 		});
+		expect(sender(line)).toBe("the program run-placer on kestrel-two-1796");
 	});
 
 	it("is said as the program's and its machine's wherever its sender is named", () => {

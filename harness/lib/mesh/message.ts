@@ -131,9 +131,16 @@ export interface Message {
 /** What a program's label is: 1 to 32 of `a` to `z`, `0` to `9` and `-`, as a node takes one. */
 const PROGRAM_LABEL = /^[a-z0-9-]{1,32}$/u;
 
-/** The program a machine's node said a line for: its label, and the machine as the node's name spells it. */
+/** The program a machine's node said a line for. */
 export interface Program {
 	readonly label: string;
+	/**
+	 * Its machine, by the name a session reads everywhere else: a node
+	 * writes each `-` of its machine's name as `_` in its own, so each
+	 * `_` there is turned back, the way `namesNodeOf` (node-word.ts)
+	 * holds the two spellings to be one name. A message carries its
+	 * machine nowhere else.
+	 */
 	readonly machine: string;
 }
 
@@ -150,7 +157,7 @@ export interface Program {
 export function programOf(
 	message: Pick<Message, "from" | "program">,
 ): Program | undefined {
-	const machine = nodeOf(message.from);
+	const machine = nodeOf(message.from)?.replace(/_/gu, "-");
 	const label = message.program;
 	return machine !== undefined &&
 		typeof label === "string" &&

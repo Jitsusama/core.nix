@@ -51,7 +51,7 @@ const NO_ANSWER =
 
 /** What a delivery says under the question `asked`, which kestrel's node said for cadence. */
 const programAsks = (asked: Message) =>
-	`A program's question: kestrel's node said [${shortId(asked)}] for its program cadence, which is no session, so no address reaches it and it reads an answer only by that id. Answer it now, before anything else, with mesh_send, re set to that id and to left out; then carry on with what you were doing, or stop there if you were doing nothing.`;
+	`A program's question: kestrel's node said [${shortId(asked)}] for its program cadence, which is no session, so no address reaches it and it reads an answer only by that id. Answer it now, before anything else, with mesh_send, briefly, re set to that id, leaving to out; then carry on with what you were doing, or stop there if you were doing nothing.`;
 
 /**
  * A line laid in the mesh's folder whole, as a node's link lays one,
@@ -267,7 +267,7 @@ describe("an answer to a program's question that names the question and nobody",
 				"@7M6JKG",
 			]);
 			expect(said.text).toContain(
-				"It answers a line kestrel's node said for its program cadence, which no address reaches, so it went to your own address alone: it is carried to kestrel by the id it answers, where the program reads it.",
+				"It answers a line kestrel's node said for its program cadence, which no address reaches, so it went to your own address alone: it is carried to kestrel by the id it answers, where the program can read it.",
 			);
 		},
 	);
