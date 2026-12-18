@@ -30,6 +30,24 @@
  * for, else of a hypha that names one of its sessions; with neither
  * kept on this machine the folder stays, said in the list.
  *
+ * A folder that holds more than a capture keeps is set aside whole
+ * in the room's work folder, beside where folders are moved before
+ * their capture, with its note, and goes by that note once its quiet
+ * days have passed (`lib/internal/room/lane-aside.ts`). A living
+ * session gets one back by running the sweeper with
+ * `--session-folders-back=NAME` in a command that can write the
+ * room's work folder: its `PI_SESSION_ID` says who asks,
+ * the node is asked whether that session lives, by the same bar as a
+ * word that lets a folder go, and the folder is moved back under the
+ * pass's lock. Who asked is kept in a file beside the list and read
+ * as a session of the folder from then on, so the folder stays while
+ * the asker lives and goes the same road once it has ended. On a
+ * cloud room a fenced command of the account writes that folder, as
+ * a run on one showed on 18 December 2026, so a fenced session there
+ * asks by itself, and the note and the mark are proof against
+ * accident only, never against a session of that account; where a
+ * fence keeps the folder read-only, the ask is made outside it.
+ *
  * A pass that takes holds a lock in the room's work folder, so a
  * second run at once does nothing; one asked only to list holds none
  * and moves nothing, what a pass cut short left included. A folder a
@@ -68,12 +86,21 @@ import {
 	whyRealmsUnlisted,
 } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import {
 	type RecordsRead,
 	readRecordsSeen,
 } from "../../../lib/internal/quest/sessions/records-seen.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
+import { isRecord } from "../../../lib/internal/record.ts";
 import { laneShaped } from "../../../lib/internal/room/lane.ts";
+import {
+	asideGoes,
+	GOES_MARK,
+	givenBack,
+	QUIET_FOR_MS,
+} from "../../../lib/internal/room/lane-aside.ts";
+import { looseOnly } from "../../../lib/internal/room/lane-aside-work.ts";
 import { laneGoes } from "../../../lib/internal/room/lane-goes.ts";
 import type {
 	HarnessSaid,
@@ -81,7 +108,6 @@ import type {
 } from "../../../lib/internal/room/lanes-listed.ts";
 import {
 	asideSettled,
-	GOES_MARK,
 	type LanesPassAsk,
 	lanesLine,
 	lanesPass,
@@ -93,6 +119,7 @@ import {
 	recordedTrees,
 	treeRecordDir,
 } from "../../../lib/internal/work-records.ts";
+import { writeWhole } from "../../../lib/internal/write-whole.ts";
 import { oneLine } from "../../../lib/mesh/one-line.ts";
 import { storesOf, whyQuestsUnread } from "../claims.ts";
 import { questsRootNow } from "../config.ts";
@@ -107,6 +134,15 @@ const LIST_ONLY = `${LANES_FLAG}=list`;
 
 /** The folder, in the room's work folder, that a folder is moved into before it is taken. */
 const ASIDE = ".lanes-ended";
+
+/** The argument that asks the sweeper to give a folder set aside back, its name after it. */
+const BACK_FLAG = `${LANES_FLAG}-back=`;
+
+/** The folder, beside that one, that a folder holding more than a capture keeps is set aside in. */
+const OVER_ASIDE = ".lanes-aside";
+
+/** The file that keeps which sessions asked for which folders back, beside the list. */
+const ASKED_BACK = "sweep-lanes-back.json";
 
 /** The list's file, beside the sweep's log. */
 const LIST = "sweep-lanes.txt";
@@ -177,6 +213,8 @@ export interface NamedSight {
 	readonly records?: () => Promise<RecordsRead> | RecordsRead;
 	/** The folder this realm keeps its hyphae's records in. */
 	readonly questsRoot?: () => Promise<string>;
+	/** The sessions that asked for each folder back, or why they can't be read. */
+	readonly askedBack?: () => ReadonlyMap<string, readonly string[]> | string;
 }
 
 /** What this machine's records say of sessions and the folders they began in. */
@@ -187,6 +225,32 @@ export interface Named {
 	readonly records: Map<string, string>;
 	/** The hyphae that name each session. */
 	readonly hyphaeOf: Map<string, { id: string; sealed: boolean }[]>;
+}
+
+/**
+ * The sessions that asked for each folder back, as the file at
+ * `path` keeps them: none where no file is there, and why where one
+ * is there that doesn't read, since it may name a living session of
+ * any folder.
+ */
+export function askedBackAt(path: string): Map<string, string[]> | string {
+	let kept: unknown;
+	try {
+		kept = JSON.parse(readFileSync(path, "utf8"));
+	} catch (error) {
+		if (isRecord(error) && error.code === "ENOENT") return new Map();
+		kept = undefined;
+	}
+	const unread = `the file of who asked for a folder back, ${path}, doesn't read, and it may name a living session of any folder; mending it lifts this`;
+	if (!isRecord(kept)) return unread;
+	const asked = new Map<string, string[]>();
+	for (const [folder, ids] of Object.entries(kept)) {
+		if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
+			return unread;
+		}
+		asked.set(folder, ids);
+	}
+	return asked;
 }
 
 /** The eight characters a session's id, or a lane's name, ends in. */
@@ -221,6 +285,10 @@ export async function sessionsNamed(
 	const questsRoot = await (sight.questsRoot ?? questsRootNow)();
 	const unseen = whyQuestsUnread(questsRoot);
 	if (unseen !== undefined) return unseen;
+	const back = (
+		sight.askedBack ?? (() => askedBackAt(join(stateDir("work"), ASKED_BACK)))
+	)();
+	if (typeof back === "string") return back;
 	const ids = new Map<string, Set<string>>();
 	const began = (folder: string | undefined, id: string) => {
 		if (folder === undefined || !folders.includes(folder)) return;
@@ -257,6 +325,8 @@ export async function sessionsNamed(
 	for (const folder of folders) {
 		const tail = tailOf(basename(folder));
 		for (const id of known) if (tailOf(id) === tail) began(folder, id);
+		// Whoever was given it back is its session from then on.
+		for (const id of back.get(folder) ?? []) began(folder, id);
 	}
 	for (const [folder, of] of ids) {
 		named.beganIn.set(
@@ -356,10 +426,18 @@ function removeMarked(aside: string, name: string): void {
 	rmSync(mark, { force: true });
 }
 
+/** When a folder set aside goes, as the line that it was set aside says it. */
+const GOES_ONCE = `once this machine's sweep has counted ${QUIET_FOR_MS / (24 * 60 * 60 * 1000)} days, one a calendar day at most and none while the machine doesn't run, in which a pass of its found nothing standing in it and no living session asked for it back; it stays aside past them where a repository in it holds a commit no remote's branch it views holds, a stash or an uncommitted change`;
+
+/** How a living session asks for the folder `name` back, in a sentence. */
+const backSaid = (name: string): string =>
+	`A living session gets it back whole where it stood by running the sweeper of the harness that machine runs, \`scripts/pi-sweep.ts ${BACK_FLAG}${name}\`, on that machine in a command that can write the room's work folder, its own PI_SESSION_ID saying who asks; the folder then stays while that session lives.`;
+
 /** A pass over `trees` as this machine reads itself. */
 function askHere(
 	room: NonNullable<ReturnType<typeof roomShared>>,
 	aside: string,
+	over: string,
 	asking: LanesSweptAsking,
 ): LanesPassAsk {
 	const { env } = asking;
@@ -407,6 +485,21 @@ function askHere(
 		busy: (folders) => busyAmong(folders),
 		standsIn: stoodIn,
 		measured: sizing(),
+		asides: {
+			place: over,
+			goes: (row) =>
+				asideGoes(
+					{
+						place: over,
+						standsIn: stoodIn,
+						work: (folder) => looseOnly(exec, folder),
+						journal: appendJourneyByPath,
+						remove: removeMarked,
+						now: Date.now,
+					},
+					row,
+				),
+		},
 		take: async (lane) => {
 			const unread = heldUnread();
 			if (unread !== undefined) {
@@ -430,6 +523,13 @@ function askHere(
 				held: () => recordedTrees(),
 				remove: removeMarked,
 				staysUnsaid: true,
+				overAside: {
+					place: over,
+					goes: GOES_ONCE,
+					back: backSaid,
+					...(lane.bytes === undefined ? {} : { bytes: lane.bytes }),
+					...(lane.more === true ? { more: true } : {}),
+				},
 			});
 		},
 		// A pass asked only to list says nothing to any session either.
@@ -499,7 +599,7 @@ export async function lanesPassLines(
 		}
 		const work = roomWork(roomLayout());
 		const aside = join(work, ASIDE);
-		const ask = askHere(room, aside, asking);
+		const ask = askHere(room, aside, join(work, OVER_ASIDE), asking);
 		if (asking.listOnly) {
 			lines.push(lanesLine(await lanesPass(ask)));
 			return lines;
@@ -511,6 +611,153 @@ export async function lanesPassLines(
 		);
 	}
 	return lines;
+}
+
+/**
+ * What a run of the sweeper asked with `args` for something of the
+ * session folders alone makes in a sweep's place, answering its
+ * exit: a folder given back, the pass, or the pass only listing.
+ * Nothing where they ask for a sweep.
+ */
+export function lanesAlone(
+	args: readonly string[],
+	asking: (listOnly: boolean) => LanesSweptAsking,
+	tell: (line: string) => void,
+): Promise<number> | undefined {
+	const back = laneBackAsked(args);
+	if (back !== undefined) return laneBackTold(asking(false), back, tell);
+	const alone = lanesAsked(args);
+	return alone === undefined
+		? undefined
+		: lanesTold(asking(alone.listOnly), tell);
+}
+
+/** The name of the folder `args` ask the sweeper to give back, or nothing where they ask for none. */
+export function laneBackAsked(args: readonly string[]): string | undefined {
+	return args.find((one) => one.startsWith(BACK_FLAG))?.slice(BACK_FLAG.length);
+}
+
+/** What giving a folder back reads of its machine. */
+export interface LaneBackAsking {
+	/** The room's work folder, where the pass's lock and the folders set aside lie. */
+	readonly work: string;
+	/** The room's folder of trees. */
+	readonly trees: string;
+	/** The file that keeps which sessions asked for which folders back. */
+	readonly backAt: string;
+	/** The folder's name, as it stood under the trees. */
+	readonly name: string;
+	/** The session asking. */
+	readonly asker: string;
+	/** How the node says the sessions asked of stand, or why its word isn't read. */
+	readonly node: LanesPassAsk["node"];
+	readonly journal?: (record: string, line: string) => boolean;
+}
+
+/**
+ * Gives the folder `name` back to where its note says it stood, for
+ * a session the node says runs or is parked, under the lock a pass
+ * holds; who asked is kept first, so the next pass reads the asker
+ * as the folder's session. Answers whether it was given back and the
+ * line that says so, or why not. It never rejects.
+ */
+export async function laneBack(
+	asking: LaneBackAsking,
+): Promise<{ readonly given: boolean; readonly line: string }> {
+	const { work, trees, backAt, name, asker } = asking;
+	const not = (why: string) => ({
+		given: false,
+		line: `session folders: ${name} wasn't given back: ${why}`,
+	});
+	let held: ReturnType<typeof removalLock>;
+	try {
+		mkdirSync(work, { recursive: true });
+		held = removalLock(join(work, PASS_LOCK));
+	} catch (error) {
+		return not(
+			`this command can't write ${work} (${oneLine(messageOf(error))}); a command that can write it gives the folder back`,
+		);
+	}
+	if (held === undefined) {
+		return not(
+			`a pass over ${trees} runs now, and it may be moving that folder; asking again once it ends gives it back`,
+		);
+	}
+	try {
+		const stood = join(trees, name);
+		const back = await givenBack({
+			place: join(work, OVER_ASIDE),
+			trees,
+			name,
+			asker,
+			lives: async (session) => {
+				if (session === "") return "PI_SESSION_ID names none";
+				const said = await asking.node([session]);
+				if (typeof said === "string") return said;
+				const stands = said.get(session);
+				if (stands === "runs" || stands === "parked") return undefined;
+				return stands === "ended" || stands === "carried"
+					? `the node says it ${stands === "ended" ? "ended here" : "was carried to another machine"}`
+					: "the node doesn't say it runs or is parked";
+			},
+			asked: (session) => {
+				// A file that doesn't read may name living sessions of other
+				// folders: written anew it would forget them, so it refuses.
+				const kept = askedBackAt(backAt);
+				if (typeof kept === "string") throw new Error(kept);
+				const ids = new Set([...(kept.get(stood) ?? []), session]);
+				writeWhole(
+					backAt,
+					`${JSON.stringify(Object.fromEntries([...kept, [stood, [...ids]]]))}\n`,
+					{ durable: true },
+				);
+			},
+			journal: asking.journal ?? appendJourneyByPath,
+		});
+		if ("why" in back) return not(back.why);
+		return {
+			given: true,
+			line: `session folders: ${back.back} is given back whole to session ${asker}, from where it was set aside on ${back.note.movedAt}; it stays while that session lives`,
+		};
+	} catch (error) {
+		return not(oneLine(messageOf(error)));
+	} finally {
+		held.end();
+	}
+}
+
+/**
+ * Gives the folder `name` back on this machine for the session `env`
+ * names, telling the line that says what came of it, and answers its
+ * runner's exit: 0 where it was given back, else 1.
+ */
+async function laneBackTold(
+	asking: LanesSweptAsking,
+	name: string,
+	tell: (line: string) => void,
+): Promise<number> {
+	const { env } = asking;
+	const room = roomShared();
+	if (room === undefined) {
+		tell(
+			`session folders: ${name} wasn't given back: this machine is no cloud machine, and no folder is set aside on it`,
+		);
+		return 1;
+	}
+	const { given, line } = await laneBack({
+		work: roomWork(roomLayout()),
+		trees: room.trees,
+		backAt: join(stateDir("work"), ASKED_BACK),
+		name,
+		asker: env.PI_SESSION_ID ?? "",
+		node: (ids) =>
+			nodeSays(
+				{ env, ...(asking.frees === undefined ? {} : { frees: asking.frees }) },
+				ids,
+			),
+	});
+	tell(line);
+	return given ? 0 : 1;
 }
 
 /**

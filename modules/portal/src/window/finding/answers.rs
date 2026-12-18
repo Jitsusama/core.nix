@@ -55,6 +55,7 @@ impl<Out: Write> Window<Out> {
                 }
             }
             Answered::Waited(wants, since, shows) => self.waited(wants, since, shows),
+            Answered::Kept(kept) => self.answers_kept(kept),
             Answered::Lines(sessions) => self.gathered(sessions),
             Answered::States(sessions) => {
                 self.hears_its_run(sessions.as_deref());

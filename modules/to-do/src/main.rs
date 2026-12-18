@@ -26,7 +26,8 @@
 //! shell watching three folders; each look done with as For You's
 //! History lists it, a row ready to draw (history.rs); and each thing
 //! the mycelium's receptors caught and still keep, as a review asked
-//! of him (caught.rs).
+//! of him (caught.rs). No ask is taken from that socket before the
+//! first telling, so a watch never holds less than what stands.
 //!
 //! A session on another machine writes no file here, so what it has
 //! waiting on him it says in its presence, which the mycelium node
@@ -118,6 +119,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::{self, BufRead, BufReader};
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -281,6 +283,11 @@ struct Daemon {
     caught: caught::Caught,
     /// What the shell is told, where a socket is served.
     shared: Option<(Arc<Shared>, Arc<Acts>)>,
+    /// The shell's socket, until the first telling: no connection is
+    /// taken from it before the records stand, so a watch opened as
+    /// the daemon starts waits for them and is never answered with
+    /// none held, which a surface would take for every to-do rising.
+    listening: Option<UnixListener>,
     /// Why each to-do told rose, and which are listed (rose.rs), where
     /// a socket is served.
     rose: Option<Arc<rose::Rose>>,
@@ -922,6 +929,9 @@ impl Daemon {
             }
         }
         shared.change(records, sources);
+        if let Some(listener) = self.listening.take() {
+            serve::accept(Arc::clone(shared), listener);
+        }
         // Once the to-dos are told, so what rests is as that telling
         // left it.
         let at = now();
@@ -1180,19 +1190,20 @@ fn waking(tell: &Sender<Woken>) -> acts::Wake {
     Box::new(move || drop(said.send(Woken::Said)))
 }
 
-/// Serves the shell at `socket`: what it is told, what answers his
-/// word on it, and why each to-do rose, which answers a rising
-/// noticed before every other ask of the daemon's own.
-fn serving(
-    socket: &Path,
-    paths: &Paths,
-    tell: &Sender<Woken>,
-) -> io::Result<(Arc<Shared>, Arc<Acts>, Arc<rose::Rose>)> {
+/// What serves the shell: what it is told, what answers his word on
+/// it, why each to-do rose, and the socket it asks at.
+type Served = (Arc<Shared>, Arc<Acts>, Arc<rose::Rose>, UnixListener);
+
+/// What serves the shell at `socket`: what it is told, what answers
+/// his word on it, and why each to-do rose, which answers a rising
+/// noticed before every other ask of the daemon's own. The socket is
+/// held and nothing is taken from it yet: the first telling does that
+/// ([`Daemon::tell_shell`]).
+fn serving(socket: &Path, paths: &Paths, tell: &Sender<Woken>) -> io::Result<Served> {
     let acts = Acts::new(paths.settled.clone(), paths.looks.clone(), waking(tell));
     let rose = rose::Rose::keeping(paths.rose.clone(), waking(tell));
     let shared = Shared::new(DOMAIN, rose.own(acts.own()));
-    serve::accept(Arc::clone(&shared), serve::listen(socket)?);
-    Ok((shared, acts, rose))
+    Ok((shared, acts, rose, serve::listen(socket)?))
 }
 
 fn run(
@@ -1228,8 +1239,9 @@ fn run(
         Some(socket) => Some(serving(socket, &paths, &tell)?),
         None => None,
     };
-    let rose = served.as_ref().map(|(_, _, rose)| Arc::clone(rose));
-    let shared = served.map(|(shared, acts, _)| (shared, acts));
+    let rose = served.as_ref().map(|served| Arc::clone(&served.2));
+    let served = served.map(|(shared, acts, _, held)| ((shared, acts), held));
+    let (shared, listening) = served.unzip();
     let vocabulary = paths.words.as_deref().and_then(words::Words::in_file);
     let quiet = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&signals);
@@ -1303,6 +1315,7 @@ fn run(
         history: history::History::default(),
         caught: heard,
         shared,
+        listening,
         rose,
         words: vocabulary,
         counted: None,

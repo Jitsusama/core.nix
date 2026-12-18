@@ -55,8 +55,9 @@
 //   remembered as said, and rises with no notice of its own (VV0WMB,
 //   2026-12-17); where the ask had no bell here, as one that stood
 //   before the shell began, the to-do rings once as it rises. One its
-//   session raises anew under the same id is a new hold, and is said
-//   anew (WaitingOnYou.qml's hush and unsaid).
+//   session raises anew under the same id while its row stands rings
+//   nothing more (WaitingRises.js), and held back again for an ask he
+//   has had, that ask is its one notice again (WaitingOnYou.qml's hush).
 //
 // What an act's ask carries as `said` is sent back as given and never
 // read here (modules/to-do's README): a saying is told by the item's own
@@ -71,7 +72,7 @@
 const TO_DO = "to-do:";
 
 // How long his word on one that is told no longer is kept, should its
-// record come back: a week, as what was said as a notice is.
+// record come back: a week.
 const KEPT_FOR = 7 * 24 * 3600 * 1000;
 
 // The most letters an address has (modules/to-do's far.rs): one longer,
@@ -226,10 +227,9 @@ function unworded(words, key) {
 // Everything that waits, the folder's own as Waiting.js sorted them
 // (`home`) with those said on other machines (`afar`) among them, in the
 // order he does them. `asked` is every item the folder holds, whose keys
-// are the folder's. One his word (`words`) holds on is as his word says,
-// done or put off; any other is as the daemon tells it, one he cleared
-// gone unless he put it off since, and one that waits again under a
-// word of his that holds no longer says so (`back`).
+// are the folder's. One his word (`words`) holds on is as it says, done
+// or put off; any other is as the daemon tells it, one he cleared gone
+// unless he put it off since, and one back under a word spent says so (`back`).
 function weighed(home, asked, afar, words) {
     const folders = {};
     for (const one of asked) {

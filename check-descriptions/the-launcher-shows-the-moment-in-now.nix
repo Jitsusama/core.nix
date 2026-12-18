@@ -58,6 +58,8 @@
   back, the to-do's clear and its taking back asked of the to-do daemon, the look's file
   written cleared only as the launcher closes, where a look listed no longer and the
   moment of a row out no longer are named no more, a row holding rows keeping no moment,
+  a kind's row held as its last entry left offered holding nothing so its step is left,
+  under Now's own rows and in a For You found by its name, where Now says it changed,
   one saved for later and cleared there leaving Later for
   History where a link to it walks, and a to-do the daemon gives no clear for, or whose
   clear it refuses, saying so on the foot; and s saves an entry for later as d ends one, an ask out of Needs You and

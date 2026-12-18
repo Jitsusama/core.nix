@@ -110,6 +110,15 @@ function asked(address, thing, shown) {
         + `(${SessionLines.wantSaid(kind, shown)})`;
 }
 
+// A panel's remainder (WantRaisings.bareAfter). Time since the first
+// bell decision, held or rung, is for the journal alone.
+function bareSaid(address, thing, shown, bare) {
+    const seconds = Math.max(0, Math.floor((Date.now() - bare.at) / 1000));
+    return SessionLines.unrungFor(address, thing.wants, shown)
+        + `the same ask said again, which came to the bell ${seconds} s before, `
+        + `row ${Viewers.wordsSaid(bare.row, shown)}`;
+}
+
 // An ask a later start of its session said again under another sum
 // than the one that went by the bell of its want (`went`, sumWent's),
 // said beside the line that no bell rang for it, with both sums.

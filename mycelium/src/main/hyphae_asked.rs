@@ -204,8 +204,9 @@ fn set<'a>(
 /// every one, under its heads, the one changed last at its end; where
 /// the node holds more, how many and how to ask on; the quests a
 /// worker's node read from other machines in a table of their own,
-/// each row opening with its machine; and in a closing line how many
-/// were left out and how they are listed. Each word is what a pipe's
+/// each row opening with its machine; in a line how many were left
+/// out and how they are listed; and last what the node counted of
+/// views read from a copy ([`hyphae::copies`]). Each word is what a pipe's
 /// row says ([`hyphae::rows`]), but a status and a priority, said as
 /// the hypha tool says them. None where no person reads stdout, or
 /// the page lists no quest, which one sentence says to either reader.
@@ -247,6 +248,7 @@ fn for_a_person(page: &Value, all: bool) -> Option<String> {
         );
         blocks.push(person.voice(&said));
     }
+    blocks.extend(hyphae::copies(page).map(|copies| person.voice(&copies)));
     Some(joined(blocks))
 }
 

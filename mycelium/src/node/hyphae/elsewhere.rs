@@ -25,6 +25,13 @@
 //! round that found none is remembered under the tag, which a tag
 //! and each id that ends in it come to, so the two buy one round
 //! in that time between them and not one each.
+//!
+//! And it counts the open views it read from a copy while the
+//! machine it hangs from gave no answer, by the machine whose copy
+//! each was, and those it refused for want of one, by why
+//! ([`Copies`]): so a session reads from the node's own list, with no
+//! trial, what it did while that machine was out of reach. The
+//! counts are kept in memory alone too, from when the node began.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -148,6 +155,72 @@ impl Unheld {
 
     /// What is remembered, whatever a thread that held it came to.
     fn kept(&self) -> MutexGuard<'_, BTreeMap<String, Instant>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Why a view was refused for want of a copy, the machine its node
+/// hangs from having given no answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::node) enum NoCopy {
+    /// A machine beside that was asked said to ask again.
+    AskAgain,
+    /// None was asked: a round that found none to hold the quest
+    /// ended within the last [`UNHELD_FOR`].
+    AskedLately,
+    /// None was asked: no link here reaches a machine to ask, or
+    /// this machine's record of the quest couldn't be looked at.
+    NoneAsked,
+    /// Each machine beside that was asked held none of the quest.
+    NoneHeld,
+}
+
+impl NoCopy {
+    /// The word the list says it by.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::AskAgain => "askAgain",
+            Self::AskedLately => "askedLately",
+            Self::NoneAsked => "noneAsked",
+            Self::NoneHeld => "noneHeld",
+        }
+    }
+}
+
+/// How many open views this node read from a copy, by the machine
+/// whose copy each was, and how many it refused for want of one, by
+/// why, since it began. A machine is named as this node's own link
+/// names it, or as this machine is named, so there are no more
+/// names than the node has had links.
+#[derive(Default)]
+pub(in crate::node) struct Copies(Mutex<(BTreeMap<String, u64>, BTreeMap<NoCopy, u64>)>);
+
+impl Copies {
+    /// Counts a view read from the copy `from` holds.
+    pub(in crate::node) fn read(&self, from: &str) {
+        *self.kept().0.entry(from.to_owned()).or_default() += 1;
+    }
+
+    /// Counts a view refused for want of a copy, and `why`.
+    pub(in crate::node) fn refused(&self, why: NoCopy) {
+        *self.kept().1.entry(why).or_default() += 1;
+    }
+
+    /// The counts as the list says them, `{"read", "refused"}`, each
+    /// count by its machine or its why; none where nothing is counted.
+    pub(in crate::node) fn said(&self) -> Option<Value> {
+        let kept = self.kept();
+        if kept.0.is_empty() && kept.1.is_empty() {
+            return None;
+        }
+        let refused: BTreeMap<&str, u64> = (kept.1.iter())
+            .map(|(why, refused)| (why.said(), *refused))
+            .collect();
+        Some(json!({"read": kept.0, "refused": refused}))
+    }
+
+    /// What is counted, whatever a thread that held it came to.
+    fn kept(&self) -> MutexGuard<'_, (BTreeMap<String, u64>, BTreeMap<NoCopy, u64>)> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

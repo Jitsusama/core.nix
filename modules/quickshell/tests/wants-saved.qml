@@ -9,8 +9,7 @@ import "WantsLeft.js" as WantsLeft
 import "WantsSaved.js" as WantsSaved
 
 QtObject {
-    // A case that throws ends the run as a failure, where qml would
-    // otherwise stay up until the check's time ran out.
+    // As wants-left.qml's: a case that throws fails the run at once.
     Component.onCompleted: {
         try {
             run();

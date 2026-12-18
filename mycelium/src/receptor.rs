@@ -40,7 +40,7 @@ use tokio::sync::{Notify, mpsc};
 pub mod fed;
 mod placed;
 
-pub(crate) use placed::placed;
+pub(crate) use placed::{placed, placed_kept};
 
 /// The kind of a receptor's records in the daemon interface.
 pub const KIND: &str = "receptor";

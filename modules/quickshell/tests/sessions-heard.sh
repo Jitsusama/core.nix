@@ -104,9 +104,10 @@ heard "the want bell held while his screen is locked" 2 \
 # after an answer of his the agents daemon let go, which did too.
 # And once for one of a want that never went by the bell, whose sum
 # did under another, which came while his screen was locked.
-heard "the want bell held for an ask for his yes while his screen is locked" 4 \
+# And a panel that then loses its choices as the session takes it back.
+heard "the want bell held for an ask for his yes while his screen is locked" 5 \
   "sessions: held the want bell for LIVE01 (approval), since his screen is locked"
-heard "a sound held by the lock, the six above and no other" 6 \
+heard "a sound held by the lock, the seven above and no other" 7 \
   ", since his screen is locked"
 # Once, free to ring otherwise, where the calls program said a call is on.
 heard "the want bell held while a call is on" 1 \
@@ -174,7 +175,8 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # session turned back in its turn. And one he then saves for later and
 # brings back, which rings no second time, as one the daemon alone held
 # saved rings none when he brings it back.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and 42 more" 46 \
+# And a panel and a bare approval a millisecond after its start.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and 44 more" 48 \
   "sessions: rang the want bell for LIVE01 (approval)"
 # Each ask he brings back is said to leave Later by his bringing it, the
 # address and the time its session's record handed quoted whole.
@@ -304,7 +306,12 @@ heard "a pain of the bell's own, the two above and no other" 2 "sessions: own pa
 # the bell, which is asked beside the names.
 heard "no bell rung for two asks of another session he put off, each once" 2 \
   "sessions: rang no want bell for LIVE01 (approval), since he put its ask off"
-heard "a bell not rung, the twenty-six above and no other" 26 "sessions: rang no want bell for "
+heard "a panel taken back after a bell rung or held is heard only once" 2 \
+  "sessions: rang no want bell for LIVE01 (approval), the same ask said again, which came to \
+the bell"
+heard "both bare approvals name the row and how long ago it came to the bell" 2 \
+  ' s before, row "LIVE01 approval@'
+heard "a bell not rung, the twenty-eight above and no other" 28 "sessions: rang no want bell for "
 # An answer of his that its session took nothing of says what came of
 # it as its ask is weighed: the bell asked once for six, one of them
 # held behind the lock and one a second answer to an ask that rang for
@@ -425,9 +432,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the sixty-two bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 64 "sessions: as it rang "
-heard "no window having the keys as it rang" 61 "sessions: as it rang no window had the keys"
+# Under the sixty-five bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 66 "sessions: as it rang "
+heard "no window having the keys as it rang" 63 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \

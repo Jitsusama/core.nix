@@ -145,7 +145,34 @@ In place of words ([Steer](steer.md)), a steer may carry an
   answer a cell or the machine signed, and the session gives one
   to no ask should it ever be handed one, since an ask takes an
   answer as the person's: the window says it as one for a
-  question no longer asked, and its talk is said failed. A want
+  question no longer asked, and its talk is said failed. In
+  place of `value` and `other` it may say `cleared`, only as
+  `true`: the person cleared the ask from their list, giving no
+  yes and no no (`lib/internal/session/given.ts`). It is no
+  answer, so no ask reads it as a pick or as words. An ask
+  whose open panel takes one says `clears` in its `ask`, and
+  the clearing, which must name the `raised` it read, takes
+  the panel down: the ask tool's call returns that the person
+  cleared it, and a guard's gate refuses its call and reports
+  it unanswered, by no road that says they answered, so a
+  clearing never grants. One said beside a `value` or an
+  `other` says two things and is no steer. It is taken only
+  where the node vouched it was given at a window of the
+  person's own, as a gate's pick is, a question's too; any
+  other fails its talk saying nothing was cleared and it still
+  waits
+  (`peer/steer-cleared.ts`), as does one for an ask that says no
+  `clears`: a gate kept to its window, several questions at
+  once, a look that still waits, a row held for their word, a
+  reply that ends on an ask. A pick or a second clearing that
+  lands behind a clearing came for an ask that was over. A
+  session reloaded onto this copy keeps the wants of the copy
+  before it, whose rows say no `clears` and which take no
+  clearing, until it starts again. A steer that says none of
+  the three is no steer and is set aside, as one a node from
+  before the word let through with the key dropped would be,
+  and a harness from before it sets a clearing aside the same
+  way, so its ask stands. A want
   keeps its id
   as asks are raised over one another, so each ask says which
   raising it is (`raised`, a count, in `ask`), and an answer

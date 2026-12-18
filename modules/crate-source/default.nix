@@ -11,18 +11,23 @@
 # folder named whole as every file under it, its checks.nix among them, and
 # a manifest as that one file. The cut is the same store path the lines it
 # replaces made, since a fileset's source is named by what it holds.
+#
+# A crate that reads no other by path, and was cut from its own folder,
+# names that folder as `root`: its source is then the folder alone, as it
+# was, and its package names no `sourceRoot`.
 lib:
 {
   manifest,
   also ? [ ],
   beside ? [ ],
+  root ? ../.,
 }:
 let
   # The folder a manifest lies in, and a path in it.
   within = crate: name: dirOf crate + "/${name}";
 in
 lib.fileset.toSource {
-  root = ../.;
+  inherit root;
   fileset = lib.fileset.unions (
     [
       manifest
