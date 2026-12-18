@@ -1,6 +1,6 @@
 //! An arrival weighed before its carry: what skiff's end answers
-//! tern, a room beside it, that asks whether an arrival would be let
-//! before tern's node tells its seat anything.
+//! tern, a machine beside it, that asks whether an arrival would be let
+//! before tern's node tells its session anything.
 //!
 //! On 10 December 2026 a seat was told a carry to a room that could
 //! start none of it, and ended where it ran with nothing started.

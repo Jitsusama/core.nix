@@ -4,7 +4,7 @@
 //! On a machine that cuts trees a start carrying a zone goes within
 //! words that cut a tree and enter it before its command runs
 //! ([`super::cut`]), so its session runs in the tree's zone while
-//! its hold's folder is where its launcher began, on a room the
+//! its hold's folder is where its launcher began, on an agents' machine the
 //! worker's home. A line kept that folder alone, so a boot's return
 //! began pi's resume there: pi found the session's log under another
 //! folder and asked, of a terminal nobody was at, whether to fork

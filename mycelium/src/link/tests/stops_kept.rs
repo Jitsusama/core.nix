@@ -1,7 +1,7 @@
 //! A stop's record asked kept or dropped over a link: the end of a
-//! room's link hands the ask to its node only for the machine that
-//! made the room, over a key a hand pinned, and says apart every way
-//! it ends that whoever asked acts on.
+//! machine's link hands the ask to its node only for the machine that made
+//! it, over a key a hand pinned, and says apart every way it ends that
+//! whoever asked acts on.
 //!
 //! A lead's line, 10 December 2026: a stop the person said where they
 //! work reached no room. The machine they work at asks a room's node

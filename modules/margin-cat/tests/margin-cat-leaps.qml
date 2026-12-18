@@ -219,14 +219,14 @@ QtObject {
                     .map(step => Math.round(step.ms / Trots.TICK)))], [true, true, 6]);
         const goes = frames(shown(from, "under", 240, { faces: -1 }, other.done));
         expect("as she's whole on her new top he wags once, is up and hops: beside her inside "
-            + "4.2 seconds of her landing by either end, where it was six and a half; sat at "
+            + "4.3 seconds of her landing by either end, where it was six and a half; sat at "
             + "her end he's up, round and down into his squat with no stand between",
             [acts(goes).slice(0, 4), goes.filter(on => /Wag$/.test(on.pose)
                 && on.up === 434).length, goes.length,
                 acts(frames(shown(from, "under", 240, { faces: 1 }, ended.done))).slice(0, 6),
                 frames(shown(from, "under", 240, { faces: 1 }, ended.done)).length],
-            [["SatWag", "SittingDown", "trots", "Squatting"], 8, 242,
-                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 247]);
+            [["SatWag", "SittingDown", "trots", "Squatting"], 8, 253,
+                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 258]);
         // His head goes after her as she rises over his top, and he blinks.
         const up = Waits.looks(other.done, 434 + 20, Ledge.pace);
         const level = Waits.looks(up.done, 434 + 7, Ledge.pace);

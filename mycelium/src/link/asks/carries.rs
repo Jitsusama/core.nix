@@ -392,18 +392,17 @@ impl<S: Store> End<S> {
     /// machine for the rest of the hour after its link dropped,
     /// once, as it could over the link that dropped.
     ///
-    /// What holds the room to its name is this node's own make: such
-    /// a carry is asked of a worker only where a make of this node's
-    /// booked its name, so its dial held the hello to that name
-    /// before the machine linked ([`Self::asks_no_carry_back`]), and
-    /// this reads it again. That dial proves no name as a key does,
-    /// and it is what this machine asks its rooms everything else by.
+    /// What holds the machine to its name is this node's own make: such a
+    /// carry is asked of a worker only where a make of this node's booked
+    /// its name, so its dial held the hello to that name before the machine
+    /// linked ([`Self::asks_no_carry_back`]), and this reads it again. That
+    /// dial proves no name as a key does, and it is what this machine asks
+    /// its machines everything else by.
     ///
     /// Every other start of a worker's stays refused as it was: an
-    /// agent on a room starts nothing on the machine that made it,
-    /// and this lets only what the person asked here. Which of the
-    /// sessions listed arrives is the room's word, as what its
-    /// handover holds is.
+    /// agent on a machine starts nothing on the machine that made it, and
+    /// this lets only what the person asked here. Which of the sessions
+    /// listed arrives is the machine's word, as what its handover holds is.
     ///
     /// [`CarryingBack::lets`]: crate::link::asks::asked_back::CarryingBack::lets
     pub(in crate::link) fn carried_back(&self, start: &Start) -> bool {
@@ -754,8 +753,8 @@ impl<S: Store> End<S> {
     ///
     /// This end can't tell how the other reached it, so a machine
     /// made for the person that declares itself a worker is refused
-    /// as a room is by a maker that doesn't say `homes`, though that
-    /// machine's end would start its sessions. One that declares
+    /// as an agents' machine is by a maker that doesn't say `homes`, though
+    /// that machine's end would start its sessions. One that declares
     /// itself no worker is refused
     /// nothing here, and neither is a carry to any other machine, nor
     /// one asked by an end this one doesn't vouch for: each is judged

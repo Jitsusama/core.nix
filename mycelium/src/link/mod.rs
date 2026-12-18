@@ -52592,7 +52592,7 @@ mod tests {
     }
 
     // Two hundred go between two keeps, however many presences are
-    // said between them: thirteen seats back within a minute are
+    // said between them: thirteen sessions back within a minute are
     // thirteen such passes.
     //
     // A keep the link came to late says the line past two hundred
