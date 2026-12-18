@@ -5309,8 +5309,8 @@ The lines are:
     time over a link, since the other end chooses how often it
     asks: `HERE answers one ask of the moves it holds at a time
     over a link, and one is with its node; ask again`. The node has
-    thirty seconds, then `HERE's node took an ask of the moves it
-    holds and answered nothing in 30 s, so none is said; ask
+    thirty seconds, past which `HERE's node took an ask of the moves
+    it holds and answered nothing in 30 s, so none is said; ask
     again`; an answer of more than 131,072 bytes as JSON is passed
     on to nobody, `HERE's answer of the moves it holds is past what
     a link answers in one line, so none of it is said; ask of fewer

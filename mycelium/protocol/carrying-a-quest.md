@@ -1623,7 +1623,7 @@ whose folders hold none of them. So there, wherever it names no folder
 with `--state`, the command asks the machine's node at the worker
 socket it is told (The Worker Socket): `{"Moves": {"hours"}}`, the
 one line of a connection of its own. That node asks the machine that
-made it, over the link that reaches it now (A Link, `Moves`), and
+made it, over the link that reaches it (A Link, `Moves`), and
 that machine's node reads its own folders as the command does there
 and writes the lines itself, so a worker machine prints what the same
 command prints on the machine that made it. The answer is `{"Ok":
@@ -1631,8 +1631,8 @@ command prints on the machine that made it. The answer is `{"Ok":
 `by` the machine whose node read them, `line` the one line, left out
 where there were no moves, and `moves` a line a move, the oldest
 first. It says 256 moves at most, the newest, and `left_out` how many
-older ones it leaves out, which the one line still counts. The command
-prints `line` and then each of `moves` as its output and nothing
+older ones it leaves out, which the one line counts too. The command
+prints `line` and after it each of `moves` as its output and nothing
 else there; of moves left out it says on its error stream `mycelium:
 BY left the N oldest moves of these hours out of the lines above,
 which its one line counts; ask for fewer hours to read each`.
@@ -1676,7 +1676,7 @@ which made HERE,` and goes on `runs a node from before this ask`,
 where that machine's node or a link to it doesn't know the ask;
 `wasn't reached`, where no link reaches it or the link dropped before
 it answered, the link's own word of which following; or `was asked
-and answered nothing in 30 s`; then `so these are the moves HERE's
+and answered nothing in 30 s`; after that `so these are the moves HERE's
 own node holds and no other machine's`. Where the node can't tell
 which machine made it, the sentence opens `HERE reads no machine as
 the one that made it`. The machine that made a worker machine is the

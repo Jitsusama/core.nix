@@ -4183,7 +4183,7 @@ refused, ``HERE's worker socket takes an ask of the hour's moves from
 a session, and this one says the machine it comes from, which only a
 link's end says; ask again leaving `from` out``; so is one whose
 `hours` are none from 1 to 336, and one that says any other word.
-The node then asks the machine that made it, and answers what that
+The node asks the machine that made it, and answers what that
 machine said, with `by` as that machine's name, only where it holds
 no more than 256 moves, no line past 8,192 bytes and no control
 character; anything else it answered reaches no session, `MAKER,
