@@ -431,10 +431,15 @@ shipped and tested.
   a reload and a move keep it; a hypha germinated before the
   session ran this is read as another's. Its sprout's start reads
   its seed's link as words alone, so it joins no hypha holding the
-  link and marks its own with none, and a start that finds a hypha
-  by its folder loads it only where the session germinated it
-  (`lib/internal/quest/rehearsal-apart.ts`). Once the session is no
-  rehearsal none of this refuses anything.
+  link and marks its own with none. A hypha it holds all the same
+  and did not germinate is put down, as `retract` puts one down, so
+  it reads at no tip but its own and another may extend the one it
+  left: one its start loaded by its folder, its log or its record,
+  and one it took up before its node said what it is, put down as
+  its next run starts, which tells it once what was put down and
+  why (`lib/internal/quest/rehearsal-apart.ts`,
+  `wiring/session.ts`). Once the session is no rehearsal none of
+  this refuses anything.
 - **Terminal spawn**: `inoculate`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and

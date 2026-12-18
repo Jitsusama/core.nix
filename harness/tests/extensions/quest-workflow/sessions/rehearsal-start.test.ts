@@ -1,22 +1,28 @@
 /**
- * A rehearsal's start takes up no hypha that stood before it: its
- * sprout joins none by its seed's link, and a start that finds a
- * hypha by its folder loads it only where the session's own log says
- * the session germinated it.
+ * A rehearsal holds no hypha that stood before it: its sprout joins
+ * none by its seed's link, a hypha its start loaded by its folder,
+ * its log or its record is put down unless the session's own log
+ * says the session germinated it, and one loaded before its node
+ * said so is put down as its next run starts, which tells it why.
  */
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BudgetKeeper } from "../../../../extensions/quest-workflow/budget.ts";
 import {
 	pendingWords,
+	persist,
 	resolveStartup,
 } from "../../../../extensions/quest-workflow/lifecycle.ts";
 import { startSprouted } from "../../../../extensions/quest-workflow/sessions/sprout-start.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import { leftStandingAtStart } from "../../../../extensions/quest-workflow/wiring/session.ts";
+import {
+	followSessionLife,
+	putDownStanding,
+} from "../../../../extensions/quest-workflow/wiring/session.ts";
 import { aliasAdd } from "../../../../lib/core/quest/verbs/alias.ts";
 import {
 	forgetRehearsal,
@@ -28,7 +34,7 @@ import {
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
 import { type FakePi, fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard, succeeded } from "../_helpers.ts";
+import { createEnvGuard, journeyOf, succeeded } from "../_helpers.ts";
 
 const SEED = "QUEST_WORKFLOW_SPROUT";
 const PROSE = "QUEST_WORKFLOW_FIRST_TEXT";
@@ -43,13 +49,19 @@ const stateOf = () => createQuestState({ questsRoot: join(tmpRoot, "quests") });
 
 /** A session's context at `cwd`, reading back what `pi` logged. */
 function ctxOf(pi: FakePi, sessionId: string, cwd = tmpRoot) {
+	const entries = () =>
+		pi.recorded.entries.map((entry) => ({ type: "custom", ...entry }));
 	return {
 		cwd,
+		hasUI: false,
+		isIdle: () => true,
+		ui: new Proxy({}, { get: () => () => undefined }),
 		sessionManager: {
 			getSessionId: () => sessionId,
+			getSessionFile: () => undefined,
 			isPersisted: () => true,
-			getEntries: () =>
-				pi.recorded.entries.map((entry) => ({ type: "custom", ...entry })),
+			getEntries: entries,
+			getBranch: entries,
 		},
 	} as unknown as Parameters<typeof handle>[2];
 }
@@ -84,7 +96,49 @@ async function sprout(seed: Record<string, unknown>) {
 	const ctx = ctxOf(pi, "sess-sprout");
 	resolveStartup(state, pi, ctx);
 	await startSprouted(state, pi, ctx);
-	return { state, words: pendingWords(ctx).hints?.firstWords ?? "" };
+	const words = pendingWords(ctx).hints?.firstWords ?? "";
+	return { state, pi, ctx, words };
+}
+
+/** The text of the README of the hypha in `dir`. */
+const readmeOf = (dir: string) => readFileSync(join(dir, "README.md"), "utf8");
+
+/**
+ * A session that took up the hypha `id` while no node had said it was
+ * a rehearsal: its pi, whose log names the hypha, and its context.
+ */
+async function tookUp(id: string, sessionId: string) {
+	const pi = fakePi();
+	const ctx = ctxOf(pi, sessionId);
+	const state = stateOf();
+	succeeded(await handle(state, pi, ctx, { action: "load", id }));
+	// As the tool does once a call has answered.
+	persist(state, pi, ctx);
+	return { pi, ctx };
+}
+
+/**
+ * The session's life as the workflow follows it over a fresh state:
+ * its start, and what the start of a run says to it.
+ */
+function life(pi: FakePi, ctx: Parameters<typeof handle>[2]) {
+	const state = createQuestState({
+		questsRoot: join(tmpRoot, "quests"),
+		autoloadFromCwd: false,
+	});
+	const budgets = { keep: async () => undefined, forget: () => undefined };
+	followSessionLife(pi, state, budgets as unknown as BudgetKeeper, undefined);
+	const [start] = pi.recorded.handlers.get("session_start") ?? [];
+	const [run] = pi.recorded.handlers.get("before_agent_start") ?? [];
+	if (!start || !run) throw new Error("the workflow follows no start or run");
+	const told = async (): Promise<string | undefined> => {
+		const said = (await run({ type: "before_agent_start" }, ctx)) as
+			| { message?: { content?: string } }
+			| undefined;
+		return said?.message?.content;
+	};
+	const starts = () => start({ type: "session_start", reason: "startup" }, ctx);
+	return { state, starts, told };
 }
 
 beforeEach(() => {
@@ -156,8 +210,42 @@ describe("a sprout's start whose seed carries a link a live hypha holds", () => 
 	});
 });
 
-describe("a start that finds a hypha by the folder it stands in", () => {
-	it("leaves one that stood before it down in a rehearsal", async () => {
+describe("the word learnt after a start that joined a hypha by its seed's link", () => {
+	it("puts the hypha down, its record changed only in that the session left it", async () => {
+		const live = await standing("The Pull's Own Work");
+		const ref = parseRef(LINK);
+		if (!ref) throw new Error(`no ref type reads ${LINK}`);
+		aliasAdd(stateOf(), {
+			action: "alias-add",
+			id: live.id,
+			ref: `${ref.type}:${ref.value}`,
+		});
+		const { state, pi, ctx } = await sprout({
+			words: "review it",
+			link: LINK,
+			id: "L1",
+		});
+		expect(state.questId, "the start joined the link's hypha").toBe(live.id);
+		const was = readmeOf(live.dir);
+		const journey = journeyOf(live.dir);
+		await rehearsing();
+
+		const left = putDownStanding(state, pi, ctx);
+
+		expect(left).toBe(live.id);
+		expect(state.questId).toBeNull();
+		expect(readmeOf(live.dir)).toBe(
+			was.replace(
+				/(- id: sess-sprout\n(?:.*\n)*?\s+status: )active/u,
+				"$1detached",
+			),
+		);
+		expect(journeyOf(live.dir)).toBe(journey);
+	});
+});
+
+describe("a hypha a rehearsal's start loaded", () => {
+	it("is put down where it stood before the session and its folder found it", async () => {
 		const live = await standing("The Standing Work");
 		await rehearsing();
 		const pi = fakePi();
@@ -165,13 +253,59 @@ describe("a start that finds a hypha by the folder it stands in", () => {
 		const ctx = ctxOf(pi, "sess-folder", live.dir);
 
 		const { source } = resolveStartup(state, pi, ctx);
-		const left = leftStandingAtStart(state, ctx, source);
+		const left = putDownStanding(state, pi, ctx);
 
+		expect(source).toBe("cwd");
 		expect(left).toBe(live.id);
 		expect(state.questId).toBeNull();
 	});
 
-	it("loads one its own log says it germinated", async () => {
+	it("is put down where it stood before the session and its log names it", async () => {
+		const live = await standing("The Standing Work");
+		const { pi, ctx } = await tookUp(live.id, "sess-log");
+		await rehearsing();
+		const state = stateOf();
+
+		const { source } = resolveStartup(state, pi, ctx);
+		const left = putDownStanding(state, pi, ctx);
+
+		expect(source).toBe("persisted");
+		expect(left).toBe(live.id);
+		expect(state.questId).toBeNull();
+	});
+
+	it("is put down where it stood before the session and its record names it", async () => {
+		const live = await standing("The Standing Work");
+		await tookUp(live.id, "sess-record");
+		await rehearsing();
+		// A log that names no hypha: only the hypha's record lists the session.
+		const pi = fakePi();
+		const ctx = ctxOf(pi, "sess-record");
+		const state = stateOf();
+
+		const { source } = resolveStartup(state, pi, ctx);
+		const left = putDownStanding(state, pi, ctx);
+
+		expect(source).toBe("record");
+		expect(left).toBe(live.id);
+		expect(state.questId).toBeNull();
+	});
+
+	it("stays down at the session's later starts", async () => {
+		const live = await standing("The Standing Work");
+		const { pi, ctx } = await tookUp(live.id, "sess-again");
+		await rehearsing();
+		const first = stateOf();
+		resolveStartup(first, pi, ctx);
+		putDownStanding(first, pi, ctx);
+		const state = stateOf();
+
+		resolveStartup(state, pi, ctx);
+
+		expect(state.questId).toBeNull();
+	});
+
+	it("is kept where its own log says it germinated it", async () => {
 		const pi = fakePi();
 		const first = stateOf();
 		// Under another session's name, so no record lists the one that
@@ -187,23 +321,72 @@ describe("a start that finds a hypha by the folder it stands in", () => {
 		const state = stateOf();
 		const ctx = ctxOf(pi, "sess-folder", dirname(path));
 
-		const { source } = resolveStartup(state, pi, ctx);
-		const left = leftStandingAtStart(state, ctx, source);
+		resolveStartup(state, pi, ctx);
+		const left = putDownStanding(state, pi, ctx);
 
 		expect(left).toBeUndefined();
 		expect(state.questId).toBe(id);
 	});
 
-	it("loads any hypha where the session is no rehearsal", async () => {
+	it("is kept, whoever germinated it, where the session is no rehearsal", async () => {
 		const live = await standing("The Standing Work");
 		const pi = fakePi();
 		const state = stateOf();
 		const ctx = ctxOf(pi, "sess-folder", live.dir);
 
-		const { source } = resolveStartup(state, pi, ctx);
-		const left = leftStandingAtStart(state, ctx, source);
+		resolveStartup(state, pi, ctx);
+		const left = putDownStanding(state, pi, ctx);
 
 		expect(left).toBeUndefined();
+		expect(state.questId).toBe(live.id);
+	});
+});
+
+describe("a rehearsal's session, as the workflow follows its life", () => {
+	it("starts on no hypha where its log names one it did not germinate, and its first run is told why, once", async () => {
+		const live = await standing("The Standing Work");
+		const { pi, ctx } = await tookUp(live.id, "sess-life");
+		await rehearsing();
+		const { state, starts, told } = life(pi, ctx);
+
+		await starts();
+
+		expect(state.questId).toBeNull();
+		const said = await told();
+		expect(said).toContain("started as a rehearsal");
+		expect(said).toContain(`${live.id.split("-").at(-1)} is put down`);
+		expect(said).toContain("`hypha germinate`");
+		expect(await told(), "it was told a second time").toBeUndefined();
+	});
+
+	it("is put down from a hypha its start took up before its node said so, as its next run starts", async () => {
+		const live = await standing("The Standing Work");
+		const { pi, ctx } = await tookUp(live.id, "sess-late");
+		const { state, starts, told } = life(pi, ctx);
+		await starts();
+		expect(state.questId, "the start took the hypha up").toBe(live.id);
+		expect(await told(), "a run was told with no rehearsal").toBeUndefined();
+		const journey = journeyOf(live.dir);
+		await rehearsing();
+
+		const said = await told();
+
+		expect(state.questId).toBeNull();
+		expect(said).toContain(`${live.id.split("-").at(-1)} is put down`);
+		expect(journeyOf(live.dir)).toBe(journey);
+		expect(readmeOf(live.dir)).toMatch(
+			/id: sess-late\n(?:.*\n)*?\s+status: detached/u,
+		);
+	});
+
+	it("is told nothing, and keeps its hypha, where it is no rehearsal", async () => {
+		const live = await standing("The Standing Work");
+		const { pi, ctx } = await tookUp(live.id, "sess-plain");
+		const { state, starts, told } = life(pi, ctx);
+
+		await starts();
+
+		expect(await told()).toBeUndefined();
 		expect(state.questId).toBe(live.id);
 	});
 });

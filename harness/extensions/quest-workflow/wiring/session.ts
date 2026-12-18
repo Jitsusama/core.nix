@@ -22,7 +22,11 @@ import {
 } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { keepLayoutFaults } from "../../../lib/internal/quest/discovery/layout-faults.ts";
 import { setJournalSession } from "../../../lib/internal/quest/fields/structural-journal.ts";
-import { standsApart } from "../../../lib/internal/quest/rehearsal-apart.ts";
+import {
+	PUT_DOWN_TOLD,
+	putDownSaid,
+	standsApart,
+} from "../../../lib/internal/quest/rehearsal-apart.ts";
 import {
 	forgetDoing,
 	keepDoingSaid,
@@ -59,7 +63,6 @@ import {
 	resolveStartup,
 	type StartupResolution,
 	sayFirstWords,
-	unloadQuest,
 } from "../lifecycle.ts";
 import { recentSessionHints } from "../lookup.ts";
 import { sayPeersOnStartup } from "../peers.ts";
@@ -83,6 +86,7 @@ import { retireUntouchedAtQuit } from "../sessions/seeded-hypha-end.ts";
 import { shareOnceStarted } from "../sessions/shared-at-start.ts";
 import { hushReplayedSprout, startSprouted } from "../sessions/sprout-start.ts";
 import type { QuestState } from "../state.ts";
+import { unload } from "../verbs/lifecycle.ts";
 import {
 	currentSessionId,
 	isPersistedSession,
@@ -92,25 +96,32 @@ import { keepQuestWeights } from "../weights.ts";
 import { updateScoreboard } from "./scoreboard.ts";
 
 /**
- * Put down the quest a start found by the folder it stands in, where
+ * Put down the quest this session has loaded, or waits to load, where
  * the session is a rehearsal and its log says it germinated neither
  * that quest nor one above it (lib/internal/quest/rehearsal-apart.ts):
- * a rehearsal's asks reach no person, so it takes up no work that
- * stood before it. Answers the quest left down, or nothing where the
- * start keeps what it found. Nothing is recorded on the quest yet, so
- * nothing of it changes; the session starts on none, and is told why
- * by the refusal of whatever it then asks of that quest.
+ * a rehearsal's asks reach no person, so it holds no work that stood
+ * before it, and a quest it sat on no other session could take up.
+ * Whatever found the quest, a start by its folder, its log or its
+ * record, or a load made before the node had said what the session
+ * is. It is put down as a `retract` puts it down: the session is read
+ * at its tip no longer and its later starts leave it, and nothing else
+ * of the quest changes. Answers the quest put down, or nothing where
+ * the session keeps what it has.
  */
-export function leftStandingAtStart(
+export function putDownStanding(
 	state: QuestState,
+	pi: ExtensionAPI,
 	ctx: ExtensionContext,
-	source: StartupResolution["source"],
 ): string | undefined {
-	const found = state.questId;
-	if (source !== "cwd" || !found) return undefined;
-	if (!standsApart(state.questsRoot, found, logOf(ctx))) return undefined;
-	unloadQuest(state);
-	return found;
+	const held = state.questId ?? state.pendingQuest?.questId;
+	if (!held || !standsApart(state.questsRoot, held, logOf(ctx))) {
+		return undefined;
+	}
+	unload(state, ctx);
+	// The log says it was left, so the session's later starts leave it.
+	persist(state, pi, ctx);
+	if (pi.events) saySessionQuest(pi.events, state.questId);
+	return held;
 }
 
 /**
@@ -209,6 +220,8 @@ export function followSessionLife(
 	// A session parking quits to give back its memory, and its record
 	// says it parked, so a boot that ends while it sleeps offers it back.
 	let parking: string | undefined;
+	// A quest a rehearsal was put down from, until its next run is told.
+	let putDown: string | undefined;
 
 	// The start's every discovery after its first reads that walk, plus
 	// its own writes (withDiscoveryHeld), rather than signing the tree again.
@@ -261,7 +274,7 @@ export function followSessionLife(
 			// loaded quest and focused document), then the cwd for a
 			// fresh session launched inside a quest or its tree.
 			const { source } = resolveStartup(state, pi, ctx, hints, behind);
-			leftStandingAtStart(state, ctx, source);
+			putDown = putDownStanding(state, pi, ctx) ?? putDown;
 			if (state.questId !== had) {
 				refreshQuests(state.questsRoot, [state.questId]);
 			}
@@ -345,6 +358,8 @@ export function followSessionLife(
 		if (!sprouting) return;
 		try {
 			await startSprouted(state, pi, ctx);
+			// One an earlier start of the same sprout joined, and this rejoined.
+			putDown = putDownStanding(state, pi, ctx) ?? putDown;
 		} finally {
 			// Whatever the sprout came to, the start finishes: a throw there
 			// still leaves its words said, its session tracked and kept.
@@ -356,6 +371,24 @@ export function followSessionLife(
 
 	// pi asks for resources once every extension's session_start has
 	// finished, so the first request carries the tool set they settled.
+	// A rehearsal learns what it is as it starts or, where its node
+	// answered late, before a run (extensions/away-workflow/rehearsal.ts,
+	// loaded before this): a quest it holds by then that is not its own
+	// is put down here, and the run is told once what was and why.
+	pi.on("before_agent_start", (_event, ctx) => {
+		const left = putDownStanding(state, pi, ctx) ?? putDown;
+		putDown = undefined;
+		if (!left) return undefined;
+		updateScoreboard(state, ctx);
+		return {
+			message: {
+				customType: PUT_DOWN_TOLD,
+				content: putDownSaid(left),
+				display: true,
+			},
+		};
+	});
+
 	pi.on("resources_discover", () => {
 		const say = firstWords;
 		firstWords = undefined;

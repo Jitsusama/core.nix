@@ -42,5 +42,6 @@ what a yes to a close held for the person's word would be a yes to,
 and what refuses the close in a rehearsal, where nobody is asked.
 `rehearsal-apart.ts` holds a rehearsal to the hyphae its session
 germinated: what refuses an act of the tool on any other, how its
-sprout reads a seed's link, and the log entry that keeps what a
+sprout reads a seed's link, whether a hypha it has loaded is put
+down and what it is told then, and the log entry that keeps what a
 session germinated.

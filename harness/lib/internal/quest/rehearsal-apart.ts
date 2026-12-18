@@ -22,9 +22,12 @@
  *   words alone, so the start finds no hypha by it, joins none and
  *   marks none with it, and germinates its own; a later start of that
  *   link's work then finds no rehearsal's hypha holding it.
- * - A start that finds a hypha by the folder it stands in
- *   ({@link standsApart}), which loads it only where the session
- *   germinated it.
+ * - A hypha the session has loaded all the same ({@link standsApart}):
+ *   one its start found by its folder, its log or its record, or one
+ *   it took up before its node had said what it is. The workflow puts
+ *   it down, as a `retract` does, and tells the session why
+ *   ({@link putDownSaid}), so the session reads at no hypha's tip but
+ *   its own and another may extend the one it left.
  *
  * What a session germinated is kept in its own log, an entry a hypha
  * ({@link keepGerminated}), by every session and whatever its node
@@ -51,6 +54,9 @@ import { type SproutSeed, sproutSeedFrom } from "./sessions/sprout-seed.ts";
  * the hypha is made: its data `{ id }`, the hypha's long id.
  */
 export const GERMINATED_ENTRY = "hypha-germinated";
+
+/** The message that tells a rehearsal which hypha it was put down from. */
+export const PUT_DOWN_TOLD = "rehearsal-put-down";
 
 /**
  * Keep in a session's `log` that it germinated the hypha `id`. A log
@@ -279,6 +285,15 @@ function apartSaid(act: string, id: string, loaded: boolean): string {
 		? ` This session extends ${tag} from before its node said so: \`hypha retract\` puts it down.`
 		: "";
 	return `Nothing changed: \`${act}\` would take up or change ${tag}, a hypha this session did not germinate and no ramus under one it did, and a rehearsal changes none but its own: ${WHY}. ${WAY_ON}${down} \`hypha show\` still reads ${tag}, and what it needs goes as a finding to the cell that extends it, or with none to need (mesh_send to: need, about: what it is about).`;
+}
+
+/**
+ * What a rehearsal is told once the hypha `id`, which it had loaded
+ * and did not germinate, is put down.
+ */
+export function putDownSaid(id: string): string {
+	const tag = saidId(id);
+	return `This session's node says it was started as a rehearsal, whose asks reach no person, so work it held could wait on a person who is never asked: ${tag} is put down, a hypha this session did not germinate and no ramus under one it did, so another session may extend it, and nothing else of that hypha changed. ${WAY_ON} \`hypha show\` still reads ${tag}, and what it needs goes as a finding to the cell that extends it, or with none to need (mesh_send to: need, about: what it is about).`;
 }
 
 /** What refuses `act`, which changes hyphae its call does not name. */
