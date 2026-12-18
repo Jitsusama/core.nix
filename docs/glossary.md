@@ -722,6 +722,7 @@ now, and keep or stop keeping a folder.
 | disk guard | the program that keeps each filesystem from filling: one for the machine, one for the account | | `disk-guard system`, `disk-guard user` |
 | freeze | the disk guard stopping a program that fills a filesystem, until there's room | frozen | `SIGSTOP` |
 | thaw | letting a frozen program carry on | | `disk-guard thaw` |
+| ease | the account's disk guard looking every fifteen seconds where it looks every five, while every filesystem it watches is far from its first band | back off, slow down | `stepping::Eases` |
 | filling | the disk guard's first band, under a quarter free, when it starts taking room back | pressure | `filling` |
 | nearly full | the disk guard's second band, under a tenth free, when it takes more | urgent | `nearly-full`, a config's `nearly_full` |
 | critically full | the disk guard's last band, under 4% free, when it may freeze what fills the disk | critical | `critically-full`, a config's `critically_full` |

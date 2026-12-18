@@ -30,7 +30,8 @@ pub const UNSURE: f64 = 60.0;
 /// How long the account that said a call is on must say none is, at
 /// every look, before the call is over. calls-heard started again
 /// mid-call, as it is whenever PipeWire is, says `off` until it has
-/// listened two seconds, and the guard looks every five: an `off` that
+/// listened two seconds, and the guard looks every five, a writers'
+/// hold keeping it from easing (`stepping.rs`): an `off` that
 /// ended a call at once let a pass go in the middle of one.
 pub const OFF_SETTLES: f64 = 15.0;
 

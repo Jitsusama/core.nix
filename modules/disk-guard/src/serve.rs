@@ -336,7 +336,7 @@ impl Unheard {
 /// not fail next time, and a guard that stopped would guard nothing.
 pub fn steps(
     guard: &mut Guard,
-    mut every: impl crate::stepping::Paces,
+    mut every: impl crate::stepping::Waits,
     mut wait: impl FnMut(Duration) -> bool,
     desk: &mut dyn Desk,
     err: &mut dyn Write,
@@ -396,7 +396,11 @@ pub fn steps(
         }
         // What the step built and dropped isn't kept while it waits.
         crate::sys::give_back();
-        if wait(every.after(stepped.ok().and(told_by.as_ref()))) {
+        // A disk nothing has measured yet is in no status, so a step
+        // that left one is as one that failed to what says the wait.
+        let left = stepped.ok().and(told_by.as_ref());
+        let left = left.filter(|status| status.filesystems.len() == guard.watches());
+        if wait(every.after(left)) {
             // The journal shows how long after systemd's stop signal the
             // guard took it, which a step can hold up.
             let _ = writeln!(err, "disk-guard: stopping");

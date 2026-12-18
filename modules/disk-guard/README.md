@@ -72,18 +72,34 @@ name.
   measures (`backing.rs`). One that doesn't discard frees only itself.
 - **Steps.** A guard steps every five seconds: it measures each disk
   and decides by what it reads. An account's guard eases to a step
-  every fifteen while every disk it watches reads a tenth of the disk
-  or more clear of its first band, healthy, measured and with no pass
-  running, and is back at five the step one reads nearer than that or
-  a hundredth of the disk less free than the read before, as after a
-  step that failed and the first to read a disk (`src/stepping.rs`).
-  A disk falling slower than that takes over two minutes to its band
-  from there and is stepped every five seconds for the last tenth of
-  the way. Stepping every five seconds on disks nowhere near a band
-  cost one laptop's account 19.4 s of processor an hour (18 December
-  2026). It never waits longer than fifteen, the machine's guard
-  doesn't ease, and a notice put away on the desktop or a change of
-  power is so heeded up to fifteen seconds on where it was five.
+  every fifteen while every disk it watches reads healthy, measured
+  and a tenth of the disk or more clear of its first band, and is
+  back at five the step one reads nearer than that or has fallen as
+  fast as a hundredth of the disk in fifteen seconds since the read
+  before, a third of that over a wait of five; as it is after a step
+  that failed, one that left a disk it watches unmeasured and the
+  first to read a disk (`src/stepping.rs`). A disk falling slower
+  than that takes over two minutes to its band from there and is
+  stepped every five seconds for the last tenth of the way. Stepping
+  every five seconds on disks nowhere near a band cost one laptop's
+  account 19.4 s of processor an hour (18 December 2026). It never
+  waits longer than fifteen, and the machine's guard doesn't ease,
+  which answers a disk both watch no sooner: the reach and the
+  freeze are the account's, so a writer that takes a tenth of a small
+  disk inside one wait is answered up to ten seconds later than it
+  was. The room is of free bytes alone: a Btrfs disk short of room
+  for its metadata is read as critically full that much later too.
+  What was reasoned from looks five seconds apart keeps them: a guard
+  doesn't ease under a writers' hold, so a call's end settles over
+  as many looks as it did, nor after a step that itself took five
+  seconds or more, so two looks at the power are never further apart
+  than a guard's that doesn't ease and the charger's going is doubted
+  as it was. What an eased guard heeds up to ten seconds later than
+  it did is what a step reads from outside: a clear asked for, which
+  starts at the guard's next step, a writers' mark or a call
+  beginning, a notice put away on the desktop or refused by it, and
+  the charger's coming or going, which is taken at the second look
+  that reads it, up to thirty seconds on where it was ten.
 - **Order.** Below healthy a pass takes, in turn: waste (orphaned targets,
   oversized logs, Nix's leftover build directories, and what a killed git
   left staged in a repository no git works on now), Nix generations and
@@ -4071,9 +4087,9 @@ name.
   another account's file says ends none. It ends once its file has
   said `off` at every look for fifteen seconds: calls-heard started
   again says so for its first two, mid-call too, and the guard looks
-  every five; a look at which the file says nothing starts the count
-  again, as a follower started twice says `off` twice with nothing
-  between. Each account's call is timed by itself, and one on
+  every five, a hold keeping it from easing («Steps»); a look at
+  which the file says nothing starts the count again, as a follower
+  started twice says `off` twice with nothing between. Each account's call is timed by itself, and one on
   past four hours holds nothing more until it has ended once, so a
   file that says `on` for good, which on a machine's guard any account
   can keep, holds the tidying four hours and ends no hold another

@@ -123,8 +123,7 @@ pub(super) fn daemon(
     // is ever offered, and under the daemon's hold on its state.
     crate::keeps::declare(&places.state, &config.keep, super::wall()).map_err(failed)?;
     clear_what_was_left(scope, &places);
-    // Only the account's guard eases its steps on disks far from a band.
-    let pace = crate::stepping::Eases::when(scope == Scope::User, &config.bands);
+    let every = crate::stepping::Eases::of(&config);
     let mut guard = Guard::new(config, &places).map_err(failed)?;
     guard.beat_always().map_err(failed)?;
     // A stop waits, blocked, until a step ends, and a survey's walks once
@@ -162,7 +161,7 @@ pub(super) fn daemon(
             }
         }
     }
-    steps(&mut guard, pace, &mut wait, &mut desk, err);
+    steps(&mut guard, every, &mut wait, &mut desk, err);
     Ok(())
 }
 

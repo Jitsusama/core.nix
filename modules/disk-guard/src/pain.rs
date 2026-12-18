@@ -56,7 +56,8 @@ pub const WORDS: &str = "A disk past its bound";
 /// The longest the command may run before it is ended. A node that
 /// started, loaded the script and refused its words took 0.13 s on an
 /// idle machine; ten seconds allows for a node read back from the
-/// drive while memory is short, and is two of the guard's steps.
+/// drive while memory is short, and is two of the guard's steps
+/// of five seconds.
 pub const WITHIN: Duration = Duration::from_secs(10);
 
 /// The word node is given before the script, as the harness's own lines
