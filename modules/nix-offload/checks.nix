@@ -146,7 +146,10 @@ onLinux {
             unless = [ ];
             says = "";
           }
-        && builtins.fromJSON (said { holdsSessions = named; }) == named
+        &&
+          builtins.fromJSON (said {
+            holdsSessions = named;
+          }) == named
       );
 
   # With `lines` set, root's Nix reads its builders only from the folder

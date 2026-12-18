@@ -18,6 +18,9 @@ const SAYS: &str = "push the head and lay it by the run road";
 const TURNED_AWAY: &str = "nix-offload: this machine holds sessions, so no changed-checks run is \
                            evaluated on it: push the head and lay it by the run road\n";
 
+/// A run as it's asked: its words, and what its caller sets for it.
+type Asked<'a> = (&'a [&'a str], &'a [(&'a str, &'a str)]);
+
 /// A run that only names what it would build, as `merge-net needs` asks.
 const NAMES: [&str; 3] = ["--name-only", "--system", "x86_64-linux"];
 
@@ -35,7 +38,7 @@ fn a_machine_that_holds_sessions_evaluates_no_changed_run_and_says_where_it_goes
 
     // A gate, a run that only names, and one kept to this machine, which
     // would wait an hour for a turn: none waits and none is evaluated.
-    let asked: [(&[&str], &[(&str, &str)]); 3] = [
+    let asked: [Asked<'_>; 3] = [
         (&GATE_KEPT, &[]),
         (&NAMES, &[]),
         (&GATE_KEPT, &[WAITS_HERE]),

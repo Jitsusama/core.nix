@@ -1385,25 +1385,29 @@ fn fallback_for<'a>(fallbacks: &[(&PathBuf, &'a PathBuf)], dir: &Path) -> Option
         .map(|(_, to)| to.as_path())
 }
 
+/// What this `there` takes, said a word a line, so a caller can tell it
+/// from an older one, which refuses the flag with 64.
+fn says_what_it_takes() {
+    println!("{}", there::TAKES.join("\n"));
+    // Not a thing it takes but where what it takes runs, which
+    // changed-checks reads so a run turned away here isn't told that
+    // `--here` runs it on this machine, outside its four turns.
+    if builds_itself() {
+        println!("{}", there::BUILDS_ITSELF);
+    }
+    // Nor a thing it takes: where it evaluates no changed-checks run at
+    // all, so changed-checks runs none there for `--here`.
+    if holds_sessions().is_some() {
+        println!("{}", there::HOLDS_SESSIONS);
+    }
+}
+
 fn there(arguments: &[String]) -> Result<(), Failure> {
     if let Some(failure) = marked(arguments) {
         return Err(failure);
     }
-    // What this `there` takes, a word each, so a caller can tell it from
-    // an older one, which refuses the flag with 64.
     if arguments == ["--takes"] {
-        println!("{}", there::TAKES.join("\n"));
-        // Not a thing it takes but where what it takes runs, which
-        // changed-checks reads so a run turned away here isn't told that
-        // `--here` runs it on this machine, outside its four turns.
-        if builds_itself() {
-            println!("{}", there::BUILDS_ITSELF);
-        }
-        // Nor a thing it takes: where it evaluates no changed-checks
-        // run at all, so changed-checks runs none there for `--here`.
-        if holds_sessions().is_some() {
-            println!("{}", there::HOLDS_SESSIONS);
-        }
+        says_what_it_takes();
         return Ok(());
     }
     let (waiting, arguments) = waiting_for(arguments);
