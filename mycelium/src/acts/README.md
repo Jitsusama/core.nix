@@ -8,6 +8,11 @@ What `../acts.rs` keeps apart from itself:
   the node started and when each act last ended, and the refusal of
   an ask made sooner, which says what it counts from, when that was
   and the second to ask it again at. Its cases are in the file.
+- `beside.rs`: whether a machine beside the one that declares an
+  act may ask it where no person works (`beside`), and what refuses
+  one whose row doesn't say so: what mends it, whose that is and who
+  is told. Its cases are in `../acts.rs` and with the node's, in
+  `../node/tests/acted/beside.rs`.
 - `going.rs`: the acts running on a machine now, each by its name
   with who asked it, and when each last ended: what takes one as
   running or refuses it, since one of its name runs or ended too

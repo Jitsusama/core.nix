@@ -42,8 +42,10 @@
 //! none of: a hypha ties what a run brings to a place the two
 //! machines share, and an act brings of its asker's only the one
 //! word its row says it takes, judged by this machine as for any
-//! asker. It is counted among that machine's runs and held to their bounds, and the log says so
-//! as it begins. Where a person works nothing of this is read.
+//! asker. It runs only where its row says a machine beside may ask
+//! it ([`crate::acts::beside`]). It is counted among that machine's
+//! runs and held to their bounds, and the log says so as it begins.
+//! Where a person works nothing of this is read.
 //!
 //! An act whose row says it hands a file has that file sent to the
 //! machine that asked, by the bulk road ([`handed`]). An act whose
@@ -331,7 +333,8 @@ impl<S: Store> Shared<S> {
     ///
     /// # Errors
     ///
-    /// Where this machine declares no such act, its row lets it run
+    /// Where this machine declares no such act, its row lets no
+    /// machine beside ask it and one did, its row lets it run
     /// for another hypha or for a session the person wrote to and
     /// this is none, refuses the word or the input, its line let as
     /// many run as its row says, or one of that name runs now or
@@ -350,6 +353,12 @@ impl<S: Store> Shared<S> {
         let declarers = &self.runs.declarers;
         let declared = acts::asked(&self.declared, name, declarers, &self.machine)
             .inspect_err(|why| refused(why))?;
+        // Counted as a machine beside's, so its row says whether
+        // such a machine may ask it at all.
+        if let Some(beside) = asking.beside.as_ref() {
+            acts::beside::lets(&self.machine, name, declared.beside, &beside.from)
+                .inspect_err(|why| refused(why))?;
+        }
         (self.lets_its_hypha(&declared, name, (cell.as_deref(), by), started))
             .inspect_err(|why| refused(why))?;
         let dialled = asking.lent.is_some();

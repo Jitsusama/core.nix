@@ -39,7 +39,7 @@ use serde::Deserialize;
 use super::{Act, TELLS, apart, most_a_line, named, typed_within};
 
 /// The keys a row may hold, each one an [`Act`] reads.
-const KEYS: [&str; 8] = [
+const KEYS: [&str; 9] = [
     "runs",
     "does",
     "apart_s",
@@ -48,7 +48,20 @@ const KEYS: [&str; 8] = [
     "hands",
     "typed_within_s",
     "most_a_line",
+    "beside",
 ];
+
+/// [`KEYS`] as a line says them, each as JSON says it, so what a
+/// row is read by and what a refusal and the log say it may hold
+/// are one list.
+fn keys_said() -> String {
+    let quoted: Vec<String> = KEYS.iter().map(|key| format!("\"{key}\"")).collect();
+    quoted
+        .split_last()
+        .map_or_else(String::new, |(last, rest)| {
+            format!("{} and {last}", rest.join(", "))
+        })
+}
 
 /// The one key of a machine's declaration this reads, beside all a
 /// [`crate::declared::Declared`] holds, which it leaves unread.
@@ -117,9 +130,8 @@ impl Cause {
     fn why(&self) -> String {
         match self {
             Self::Key(key) => format!(
-                "its row holds the key {key}, and a row holds \"runs\", \"does\", \
-                 \"apart_s\", \"hyphae\", \"takes\", \"hands\", \"typed_within_s\" and \
-                 \"most_a_line\" and no other"
+                "its row holds the key {key}, and a row holds {} and no other",
+                keys_said()
             ),
             Self::Apart(held) => format!(
                 "its \"apart_s\" holds {held}, and the seconds its runs are held apart are \

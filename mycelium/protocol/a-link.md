@@ -7570,8 +7570,10 @@ Three seams shape a link:
   this one, prefers anything of one, or declares a fence runs
   nothing, and none is mended to fit. An act marked `proven` is
   held to the same but for the quest, since it names none. Where no
-  person works it is taken by that mark as a run is: it runs the
-  words this machine declares for the name and, of its asker's,
+  person works it is taken by that mark as a run is, and only where
+  its row says a machine beside may ask it (`"beside": true`, [The
+  Socket](the-socket.md#the-socket)): it runs the words this
+  machine declares for the name and, of its asker's,
   only the one word its row says it takes, judged by this machine
   as for any asker, and enters no scratch. A name this machine declares
   nothing for is refused in the words any asker of that name reads.

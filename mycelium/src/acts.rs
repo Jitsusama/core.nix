@@ -31,6 +31,7 @@
 //! reads it.
 
 mod apart;
+pub mod beside;
 mod going;
 pub mod handed;
 #[cfg(test)]
@@ -158,14 +159,19 @@ pub struct Act {
     /// with no `typed_within_s`, the row is no act ([`declared`]).
     #[serde(default, deserialize_with = "most_a_line::declared")]
     pub most_a_line: Option<NonZeroU32>,
+    /// Whether a machine beside the one that declares it may ask it
+    /// where no person works ([`beside`]): written as `true`; left
+    /// out, it runs for no such machine.
+    #[serde(default)]
+    pub beside: bool,
 }
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
 /// each `{"runs": [words], "does": "a line", "apart_s": seconds,
 /// "hyphae": [ids], "takes": {"https": [hosts]}, "hands": true,
-/// "typed_within_s": seconds, "most_a_line": runs}`, the last seven
-/// left out where it names none. They are taken only from a file no
-/// account but `declarers` can change, as a fence's launcher is
+/// "typed_within_s": seconds, "most_a_line": runs, "beside": true}`,
+/// the last eight left out where it names none. They are taken only
+/// from a file no account but `declarers` can change, as a fence's launcher is
 /// ([`crate::declared::launcher`]), and no program they name is looked
 /// at. A row whose name is none ([`named`]), that isn't in this shape,
 /// as one whose `apart_s` is no whole number above none or that holds

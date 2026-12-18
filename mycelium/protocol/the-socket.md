@@ -13955,10 +13955,10 @@ A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
 seconds, "hyphae": [ids], "takes": {"https": [hosts], "input":
 bytes}, "hands": true, "typed_within_s": seconds, "most_a_line":
-runs}}`, a name being one to 64 small
+runs, "beside": true}}`, a name being one to 64 small
 letters, digits and dashes, `does`, `apart_s`, `hyphae`, `takes`,
-`hands`, `typed_within_s` and `most_a_line` each left out where the
-machine names
+`hands`, `typed_within_s`, `most_a_line` and `beside` each left out
+where the machine names
 none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
@@ -13982,7 +13982,7 @@ whose `most_a_line` is anything but such a number, or that says
 act run as often as it is asked, and so is
 one that holds any
 key but `runs`, `does`, `apart_s`, `hyphae`, `takes`, `hands`,
-`typed_within_s` and `most_a_line`: a key read
+`typed_within_s`, `most_a_line` and `beside`: a key read
 past is
 one of them misspelt as soon as it is anything, and an act run unheld is worse
 than an act not run. The node's log says each of those five, once for
@@ -14004,7 +14004,7 @@ that line`, and as `the
 act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
 "runs", "does", "apart_s", "hyphae", "takes", "hands",
-"typed_within_s" and "most_a_line" and no other`, the
+"typed_within_s", "most_a_line" and "beside" and no other`, the
 first such key as
 they sort, said before its `apart_s` where both are so, its
 `apart_s` before its `typed_within_s`, and that before its
@@ -14033,8 +14033,10 @@ and who it judged asks, and of nothing else a run said beside its
 act. The
 declaration is the grant: whoever a run is taken from may ask any
 act a machine declares, in any fence, as often as it likes but for
-the seconds a machine holds an act's runs apart and the hyphae it
-declares an act for (each below), and reads all the act writes. `asker` is the address of the cell
+the seconds a machine holds an act's runs apart, the hyphae it
+declares an act for and, where no person works, whether its row
+lets a machine beside ask it (each below), and reads all the act
+writes. `asker` is the address of the cell
 asking, as the node asked proved its session by the kernel and pi's
 records, never by what the asking command names; where it proves
 none it says none. One asking at a socket has it cleared, unless
@@ -14336,6 +14338,27 @@ against a node that says otherwise of its session, so no act is
 declared whose harm depends on who asked. A node from before the
 key leaves a row that says it out, above, so a row says it only
 once every node that reads it runs such a build.
+
+An act whose row says `"beside": true` may be asked by a machine
+beside the one that declares it, where no person works there. Such
+a node runs an act its link's end let a machine beside ask ([A
+Link](a-link.md#a-link), a sibling's run) only where the row says
+so. That machine is proved by its link and by nothing of its
+sessions, any of which asks in its name, so the declaration alone
+is no grant to it: an act that sets its machine aside from new
+work, or spends for it, is not every such session's to ask. A row
+that leaves the key out, or says `false`, is refused, with nothing
+run, kept or counted, as `<machine> runs its act <name> for no
+machine beside it, and <the machine that asked> is one, so nothing
+is run`, with what mends it, its row saying `"beside": true`, whose
+that is and the telling. It is judged on the machine that declares
+the act, as the act is about to run and ahead of its hyphae and its
+word. A row whose `beside` is no `true` or `false` is no act, as
+any row out of shape. Where a person works the key is not read: a
+link's end is judged the person's there, and an act it hands on
+runs as any does. A node from before the key leaves a row that
+says it out, above, so a row says it only once the node that reads
+it runs such a build.
 
 An act whose row says `"hands": true` hands its asker a file. An
 act answers in what it writes, a line of a link at a time, so what
