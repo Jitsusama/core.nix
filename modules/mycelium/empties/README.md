@@ -168,7 +168,11 @@ asked with no gift, which the machine left makes on its own word, and the
 session is read back by the list alone and counted so, since no arrival's
 file comes of a quest shared no longer. One not read on the landing
 machine stops the run at 1 as any carry not read back does. A giving that
-fails for any other reason passes its session over.
+fails for any other reason passes its session over. The machine left sends
+one machine only as many hyphae on its own word as a machine takes on one
+machine's, by its own record of carries, and its node refuses the carry of
+one more before the session is told: that session is counted as one the
+node refused and stays, until the run is asked with another landing machine.
 
 ## What Bars a Release
 

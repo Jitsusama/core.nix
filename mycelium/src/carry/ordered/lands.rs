@@ -12,11 +12,12 @@
 //! session of a hypha lands on by that count ([`lands_on`]): nothing
 //! else names one for a carry that rides this machine's word.
 //!
-//! The count never falls while the record stands. The other machine
-//! holds a hypha on this one's word after the session it came for has
-//! settled there, and nothing tells this machine when it lets one go,
-//! so a machine that sent one machine as many as that machine takes
-//! sends its next hypha to another.
+//! While the record stands the count falls only as the machine that
+//! made this one says a machine was given a hypha counted. The other
+//! machine holds a hypha on this one's word after the session it came
+//! for has settled there, and nothing tells this machine when it lets
+//! one go, so a machine that sent one machine as many as that machine
+//! takes sends its next hypha to another.
 
 use std::collections::{BTreeMap, BTreeSet};
 
