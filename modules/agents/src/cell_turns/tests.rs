@@ -169,7 +169,7 @@ fn a_cache_is_cold_where_nothing_was_read_and_something_written() {
             with(7, 5).cold(false),
         ],
         [true, false, false, false],
-        "but on the session's first kept turn, which had nothing to read"
+        "but on a first turn, which had nothing to read"
     );
     let mut plan = with(0, 0);
     plan.dollars = 0.0;
@@ -177,7 +177,7 @@ fn a_cache_is_cold_where_nothing_was_read_and_something_written() {
     let mut free = plan.clone();
     free.estimated = true;
     assert_eq!(
-        (plan.planned(), free.planned(), with(0, 0).planned()),
+        (plan.nought(), free.nought(), with(0, 0).nought()),
         (true, false, false),
         "a plan's turn is nothing and not estimated"
     );
@@ -216,21 +216,26 @@ fn opening_a_place_keeps_a_page_in_hand_until_the_newest_comes() {
         (None, None),
         "nothing of it is read of another session at the address, or of another cell"
     );
-    // Shown again: the page stands while the newest is asked, and
-    // through a refusal.
+    // Shown again: the page stands while the newest is asked.
     kept.opens("TIDE01", "s-tide01");
-    assert_eq!(kept.read("TIDE01", "s-tide01"), Some(first.clone()));
-    kept.took("TIDE01", "s-tide01", Answer::Unsaid(Unsaid::Silent));
     assert_eq!(
         kept.read("TIDE01", "s-tide01"),
         Some(first),
-        "the figures in hand aren't hidden behind a mark"
+        "the page in hand stands while the newest is asked for"
     );
+    kept.took("TIDE01", "s-tide01", Answer::Unsaid(Unsaid::Silent));
+    assert_eq!(
+        kept.read("TIDE01", "s-tide01"),
+        Some(Read::Unsaid(Unsaid::Silent)),
+        "a newest page the watch didn't give says why: the page from before would read \
+         as the newest"
+    );
+    kept.opens("TIDE01", "s-tide01");
     kept.took("TIDE01", "s-tide01", Answer::read(&reply(&[400], false)));
     assert_eq!(
         kept.read("TIDE01", "s-tide01"),
         Some(Read::Page(page(&[400], false), None)),
-        "and give way to the newest as it comes"
+        "and gives way to the newest as it comes"
     );
     // Another cell's place: the one held is let go.
     kept.opens("REEF01", "s-reef01");
@@ -268,6 +273,67 @@ fn opening_a_place_keeps_a_page_in_hand_until_the_newest_comes() {
         "let go as the launcher shuts, once"
     );
     assert!(!kept.moved(), "letting go of nothing moves nothing");
+}
+
+#[test]
+fn the_place_made_says_whose_turns_are_asked_for_and_wakes_the_asking_as_that_changes() {
+    let kept = Kept::default();
+    let (stirs, stirred) = std::sync::mpsc::sync_channel(1);
+    kept.stirred_by(stirs);
+    assert_eq!(
+        (kept.wanted("TIDE01"), stirred.try_recv().ok()),
+        (None, None),
+        "no place made, no session is asked for"
+    );
+    kept.wants("TIDE01", "s-tide01");
+    assert_eq!(
+        (
+            kept.wanted("TIDE01"),
+            kept.wanted("REEF01"),
+            stirred.try_recv().ok()
+        ),
+        (Some("s-tide01".to_owned()), None, Some(())),
+        "a place made names its cell's session, and wakes the asking"
+    );
+    kept.wants("TIDE01", "s-tide01");
+    assert_eq!(
+        stirred.try_recv().ok(),
+        None,
+        "made again of the same session it wakes nothing: no making asks"
+    );
+    kept.answered("TIDE01", "s-tide01", Answer::read(&reply(&[300], false)));
+    kept.wants("TIDE01", "s-newer");
+    assert_eq!(
+        (
+            kept.wanted("TIDE01"),
+            stirred.try_recv().ok(),
+            kept.holds("TIDE01", "s-tide01"),
+            kept.holds("TIDE01", "s-newer")
+        ),
+        (Some("s-newer".to_owned()), Some(()), true, false),
+        "a session that takes the address wakes the asking, which holds nothing of it"
+    );
+}
+
+#[test]
+fn an_answer_past_what_the_watch_could_give_is_no_answer() {
+    let most: Vec<i64> = (0..256).collect();
+    let past: Vec<i64> = (0..257).collect();
+    assert_eq!(
+        (
+            matches!(Answer::read(&reply(&most, false)), Answer::Page(_)),
+            Answer::read(&reply(&past, false))
+        ),
+        (true, Answer::Unsaid(Unsaid::Misshapen)),
+        "more turns than the watch answers any ask with is misshapen"
+    );
+    let mut long = reply(&[300], false);
+    long["turns"][0]["model"] = Value::from("m".repeat(257));
+    assert_eq!(
+        Answer::read(&long),
+        Answer::Unsaid(Unsaid::Misshapen),
+        "and so is a turn whose model is longer than any model's name"
+    );
 }
 
 #[test]

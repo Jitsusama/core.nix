@@ -9,7 +9,8 @@
 //! row is pressed (`asked`), never by a clock and never for a place
 //! only watched: the shell watches a place ahead of the step into it,
 //! as the selection rests on its row. What was read stands until the
-//! place is shown anew.
+//! place is shown anew, and is asked for the session the place was
+//! last made of, so what is asked and what is read are one session's.
 //!
 //! It is this machine's alone. The watch answers on its local socket
 //! and nothing of a turn enters a file it writes, so nothing here is
@@ -21,7 +22,8 @@
 //! set beside what the session spent.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::mpsc::SyncSender;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use serde_json::Value;
 
@@ -42,6 +44,16 @@ pub const ASK: &str = "turns";
 /// most. The watch never splits the turns of one millisecond, so a
 /// page may hold more by them.
 pub const PAGE: usize = 48;
+
+/// The most turns an answer may hold and be read: the most the watch
+/// answers any ask with, and room for those of one millisecond past
+/// it. The watch is this machine's own, but what it says is drawn, so
+/// an answer past any it could give is no answer.
+const MOST: usize = 256;
+
+/// The longest a turn's model, kind or budget may be and be read, in
+/// bytes: each is drawn on a row.
+const LONGEST: usize = 256;
 
 /// The tokens of one turn, as its log counts them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,7 +112,10 @@ impl Turn {
     /// another shape: a turn read in part would say a figure the watch
     /// never gave.
     fn read(said: &Value) -> Option<Self> {
-        let text = |field: &str| said[field].as_str().map(str::to_owned);
+        let text = |field: &str| {
+            let text = said[field].as_str().filter(|text| text.len() <= LONGEST);
+            text.map(str::to_owned)
+        };
         let count = |field: &str| said["tokens"][field].as_u64();
         Some(Self {
             at: said["at"].as_i64()?,
@@ -120,18 +135,20 @@ impl Turn {
 
     /// Whether its cache had gone cold: it read nothing from the cache
     /// and wrote to it, which is where a session pays again for what
-    /// it already held. `first` is whether it is the session's first
-    /// kept turn, which had nothing to read.
+    /// it already held. `first` is whether it is the first turn on
+    /// its model the watch keeps of the session, which had nothing to
+    /// read.
     #[must_use]
     pub fn cold(&self, first: bool) -> bool {
         !first && self.tokens.cache_read == 0 && self.tokens.cache_write > 0
     }
 
-    /// Whether it drew on a plan, whose turns cost nothing past the
-    /// plan's price: the watch says such a turn as nothing, and not
-    /// estimated.
+    /// Whether the watch says it as nothing, and not estimated: a
+    /// plan's turn, which costs nothing past the plan's price, or one
+    /// on a key whose list price is nothing. Its budget tells the two
+    /// apart (`place`).
     #[must_use]
-    pub fn planned(&self) -> bool {
+    pub fn nought(&self) -> bool {
         self.dollars == 0.0 && !self.estimated
     }
 }
@@ -157,9 +174,11 @@ impl Page {
     /// The page `said` holds, or none where it isn't the contract's
     /// shape whole.
     fn read(said: &Value) -> Option<Self> {
-        let turns = said["turns"].as_array()?.iter().map(Turn::read);
+        let turns = said["turns"].as_array()?;
+        let turns = turns.iter().take(MOST + 1).map(Turn::read);
+        let turns = turns.collect::<Option<Vec<_>>>()?;
         Some(Self {
-            turns: turns.collect::<Option<_>>()?,
+            turns: Some(turns).filter(|turns| turns.len() <= MOST)?,
             more: said["more"].as_bool()?,
             over: Over::read(&said["over"])?,
         })
@@ -282,6 +301,12 @@ pub struct Kept {
     held: Mutex<Option<Held>>,
     /// Whether what is held moved since the loop last made the places.
     moved: AtomicBool,
+    /// The cell whose place was last made, by its address and pi's id
+    /// for its session: whose turns the asking asks for as that place
+    /// is shown, so it asks for the session the place reads.
+    wanted: Mutex<Option<(String, String)>>,
+    /// Wakes the asking, once there is one.
+    stirs: OnceLock<SyncSender<()>>,
 }
 
 impl Kept {
@@ -308,6 +333,49 @@ impl Kept {
         held.map(|held| held.read.clone())
     }
 
+    /// The place of the cell at `address` is being made, of the session
+    /// pi calls `session`. The asking is woken where that is another
+    /// cell or session than the place last made was of: a session that
+    /// took the address while its turns are shown is asked for then,
+    /// its place otherwise saying for good that the watch is being
+    /// asked.
+    pub fn wants(&self, address: &str, session: &str) {
+        let mut wanted = self.wanted.lock().unwrap_or_else(PoisonError::into_inner);
+        let same = wanted.as_ref();
+        if same.is_some_and(|(cell, id)| cell == address && id == session) {
+            return;
+        }
+        *wanted = Some((address.to_owned(), session.to_owned()));
+        drop(wanted);
+        if let Some(stirs) = self.stirs.get() {
+            // Full means it is woken already, and gone that it ended.
+            let _ = stirs.try_send(());
+        }
+    }
+
+    /// Pi's id for the session the place of the cell at `address` was
+    /// made of; none where the place last made was another cell's, or
+    /// none was made yet.
+    fn wanted(&self, address: &str) -> Option<String> {
+        let wanted = self.wanted.lock().unwrap_or_else(PoisonError::into_inner);
+        let wanted = wanted.as_ref().filter(|(cell, _)| cell == address);
+        wanted.map(|(_, session)| session.clone())
+    }
+
+    /// Has `stirs` wake the asking as the place comes to want another
+    /// cell or session. Said once; said again it changes nothing.
+    fn stirred_by(&self, stirs: SyncSender<()>) {
+        let _ = self.stirs.set(stirs);
+    }
+
+    /// Whether anything is held of the cell at `address` whose session
+    /// pi calls `session`: a page, why there is none, or an ask out.
+    fn holds(&self, address: &str, session: &str) -> bool {
+        self.held()
+            .as_ref()
+            .is_some_and(|held| held.is(address, session))
+    }
+
     /// The place of the cell at `address` came to be shown, so its
     /// session's newest page is asked for. A page already held of it
     /// stands until the answer comes, with no ask for an earlier one
@@ -330,18 +398,18 @@ impl Kept {
 
     /// Keeps `answer`, the newest page of the cell at `address` as the
     /// watch said it, where that cell's is still the one held. A
-    /// refusal leaves a page already held standing: the figures in
-    /// hand aren't hidden behind a mark.
+    /// refusal takes the place of a page held from before: that page,
+    /// which may be an earlier one, would read as the newest with
+    /// nothing to say it isn't.
     fn took(&self, address: &str, session: &str, answer: Answer) {
         let mut held = self.held();
         let Some(held) = held.as_mut().filter(|held| held.is(address, session)) else {
             return;
         };
-        held.read = match (answer, &held.read) {
-            (Answer::Page(page), _) => Read::Page(page, None),
-            (Answer::NoSession, _) => Read::NoSession,
-            (Answer::Unsaid(_), Read::Page(page, _)) => Read::Page(page.clone(), None),
-            (Answer::Unsaid(why), _) => Read::Unsaid(why),
+        held.read = match answer {
+            Answer::Page(page) => Read::Page(page, None),
+            Answer::NoSession => Read::NoSession,
+            Answer::Unsaid(why) => Read::Unsaid(why),
         };
         self.moves();
     }
@@ -402,8 +470,16 @@ impl Kept {
     /// the cell at `address` whose session is `session`: for a case.
     #[cfg(test)]
     pub fn holding(&self, address: &str, session: &str, reply: &Value) {
+        self.answered(address, session, Answer::read(reply));
+    }
+
+    /// The same turns, holding `answer` of the cell at `address` whose
+    /// session is `session`, and owing no making for it: for a case.
+    #[cfg(test)]
+    pub(crate) fn answered(&self, address: &str, session: &str, answer: Answer) {
         self.opens(address, session);
-        self.took(address, session, Answer::read(reply));
+        self.took(address, session, answer);
+        let _ = self.moved();
     }
 }
 

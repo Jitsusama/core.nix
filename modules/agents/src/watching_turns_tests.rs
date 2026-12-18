@@ -28,6 +28,8 @@ const NEWEST: [i64; 2] = [300, 200];
 struct Stood {
     wired: Wired,
     inputs: Arc<RwLock<Inputs>>,
+    /// The socket of the watch standing in, taken away with the case.
+    socket: std::path::PathBuf,
     /// Each ask the watch standing in was sent.
     asks: Receiver<Value>,
     /// One for each time the asking woke the loop.
@@ -55,10 +57,11 @@ impl Stood {
             let _ = stirs.send(());
         };
         let view = wired.places.asks.in_view();
-        view.pricing(Some(socket), kept, stir);
+        view.pricing(Some(socket.clone()), kept, stir);
         Self {
             wired,
             inputs,
+            socket,
             asks,
             woken,
         }
@@ -105,11 +108,19 @@ impl Stood {
         let inputs = read(&self.inputs);
         self.wired.places.serve_moved(&self.wired.shared, &inputs)
     }
+
+    /// Takes the loop's turns until nothing is owed a making: a watch
+    /// begun owes one, which a case of what the turns alone owe takes
+    /// first.
+    fn rests(&mut self) {
+        while self.turned() {}
+    }
 }
 
 impl Drop for Stood {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.wired.folder);
+        let _ = std::fs::remove_file(&self.socket);
     }
 }
 
@@ -147,6 +158,17 @@ fn the_spend_watch_is_asked_a_cells_turns_only_as_the_launcher_shows_them() {
         "and asks the spend watch nothing: he may only be passing its row"
     );
 
+    // Said shown on a connection that watches nothing of it, by a
+    // shell that has let its watch go or by anything else: no watch
+    // holds the place, so nothing is believed shown.
+    let mut other = stood.asker();
+    let _taken = other(json!({"id": "in", "ask": "shown", "place": "cell/SKIF01/turns"}));
+    assert!(
+        stood.unasked(),
+        "a place said shown that no watch holds asks the watch nothing"
+    );
+    stood.rests();
+
     let _taken = ask(json!({"id": "in", "ask": "shown", "place": PLACE}));
     assert_eq!(
         stood.asked(),
@@ -170,6 +192,21 @@ fn the_spend_watch_is_asked_a_cells_turns_only_as_the_launcher_shows_them() {
     assert!(
         !stood.turned() && stood.unasked(),
         "a making asks the watch nothing, and nothing more is owed"
+    );
+
+    let _taken = ask(json!({"id": "out", "ask": "shown"}));
+    stood
+        .woken
+        .recv_timeout(PATIENCE)
+        .expect("the loop is woken as what was held is let go");
+    assert!(
+        stood.turned(),
+        "the launcher shut, what was held is let go, which owes a making"
+    );
+    assert_eq!(
+        (stood.listed(), stood.unasked()),
+        (vec!["row:cell/TIDE01/turns:over".to_owned()], true),
+        "and the place is back to its one row of the mark, the watch asked nothing"
     );
 }
 

@@ -4,6 +4,7 @@
 
 use serde_json::{Value, json};
 
+use super::super::{Answer, PAGE, Unsaid};
 use super::brief;
 use crate::contract;
 use crate::inputs::Inputs;
@@ -166,6 +167,34 @@ fn under_five_turns_only_the_count_is_said() {
         (None, None),
         "and its drawer says neither"
     );
+    // A session wholly on a plan: the watch says each turn as nothing,
+    // and so their median and 95th.
+    let planned = answered(|answer| {
+        answer["over"] = json!({"since": 1_797_244_200_000_i64, "count": 9,
+            "median": 0.0, "p95": 0.0});
+    });
+    let over = &drawn(&planned)[0];
+    assert_eq!(
+        (
+            side(over),
+            fact(over, "Median"),
+            fact(over, "95th Percentile")
+        ),
+        (vec!["9 since {time}"], None, None),
+        "a 95th of nothing is a plan's nought and no amount, so only the count is said"
+    );
+    let mostly = answered(|answer| {
+        answer["over"] = json!({"since": 1_797_244_200_000_i64, "count": 9,
+            "median": 0.0, "p95": 0.4});
+    });
+    assert_eq!(
+        side(&drawn(&mostly)[0]),
+        [
+            "9 since {time}",
+            "under a cent \u{b7} about $0.40 at the 95th"
+        ],
+        "where some turn came to something both are said, a median of nothing as under a cent"
+    );
     let none = answered(|answer| {
         answer["turns"] = json!([]);
         answer["more"] = json!(false);
@@ -180,7 +209,7 @@ fn under_five_turns_only_the_count_is_said() {
 }
 
 #[test]
-fn a_cold_cache_is_marked_but_on_the_first_kept_turn() {
+fn a_cold_cache_is_marked_but_on_the_first_turn_kept_on_its_model() {
     let rows = drawn(&contract::inputs());
     let cold: Vec<&str> = rows
         .iter()
@@ -219,6 +248,28 @@ fn a_cold_cache_is_marked_but_on_the_first_kept_turn() {
         "the session's first kept turn had nothing to read, so it is no cache gone cold, \
          and with none older there is no Earlier"
     );
+    // A side call on another model, logged ahead of the first answer:
+    // a cache is a model's own, so that answer still had none to read.
+    let ahead = answered(|answer| {
+        let (cold, titles) = (answer["turns"][1].clone(), answer["turns"][2].clone());
+        answer["turns"] = json!([cold, titles]);
+        answer["more"] = json!(false);
+    });
+    assert_eq!(
+        side(&drawn(&ahead)[1]),
+        ["about $0.97", "opus-4-7"],
+        "the first answer is no cache gone cold for a side call on another model before it"
+    );
+    // With an older turn on its own model kept, it had a cache to read.
+    let after = answered(|answer| {
+        let (warm, cold) = (answer["turns"][0].clone(), answer["turns"][1].clone());
+        answer["turns"] = json!([cold, warm]);
+        answer["more"] = json!(false);
+    });
+    assert!(
+        side(&drawn(&after)[1]).contains(&"cache cold"),
+        "a turn after another on its model went cold, on the watch's last page too"
+    );
     // And the last of a page that older ones follow is not the first.
     let more = answered(|answer| {
         let cold = answer["turns"][1].clone();
@@ -227,6 +278,36 @@ fn a_cold_cache_is_marked_but_on_the_first_kept_turn() {
     assert!(
         side(&rows_of(&more, PLACE)[2]).contains(&"cache cold"),
         "a page's last turn is the first kept only where the watch keeps none older"
+    );
+}
+
+#[test]
+fn a_turn_said_as_nothing_on_a_budget_that_is_no_plan_is_under_a_cent() {
+    // The watch says a turn on a key as nothing, and not estimated,
+    // where its list price is nothing and nothing has billed.
+    let free = |answer: &mut Value| {
+        answer["turns"][0]["dollars"] = json!(0.0);
+        answer["turns"][0]["estimated"] = json!(false);
+    };
+    let metered = contract::inputs_but(|realm| {
+        realm["budgets"]["budgets"][0]["kind"] = json!("plan");
+        realm["budgets"]["budgets"][1]["kind"] = json!("cap");
+        free(&mut realm["turns"]["answer"]);
+    });
+    let rows = drawn(&metered);
+    assert_eq!(
+        (side(&rows[1]), side(&rows[6])),
+        (
+            vec!["under a cent", "opus-4-7"],
+            vec!["Your plan", "opus-4-7"]
+        ),
+        "a budget its file says is no plan is never said as a plan's turn, and a plan's is"
+    );
+    let unsaid = answered(free);
+    assert_eq!(
+        side(&drawn(&unsaid)[1]),
+        ["Your AI proxy token", "opus-4-7"],
+        "where the file says no kind the turn says its budget, and never nothing alone"
     );
 }
 
@@ -343,6 +424,30 @@ fn turns_that_cant_be_said_say_the_mark_and_why() {
         );
         contract::page_caused(&inputs, PLACE);
     }
+    // Each way the ask itself can fail, which no line of the watch's
+    // says.
+    let failed = [
+        (
+            Unsaid::Unreached,
+            "the spend watch can't be reached on this machine",
+        ),
+        (
+            Unsaid::Silent,
+            "the spend watch took the ask and didn't answer",
+        ),
+    ];
+    for (unsaid, why) in failed {
+        let inputs = contract::inputs();
+        let answer = Answer::Unsaid(unsaid);
+        inputs.turns.answered("TIDE01", "s-tide01", answer);
+        let rows = drawn(&inputs);
+        assert_eq!(
+            (rows.len(), side(&rows[0]), fact(&rows[0], "Model Calls")),
+            (1, vec![MARK], Some(why)),
+            "{unsaid:?} says the mark, with why in its drawer"
+        );
+        contract::page_caused(&inputs, PLACE);
+    }
     // Nothing held of the cell: its place is watched ahead of the step
     // into it, and asked only as it is shown.
     let unasked = contract::inputs_but(|realm| {
@@ -390,6 +495,20 @@ fn a_session_the_watch_holds_no_log_of_says_so_in_words() {
             Some("the spend watch holds no log of this cell")
         ),
         "a cell on this machine says only that the watch holds no log of it"
+    );
+    // A cell whose presence says no session id: the watch keeps its
+    // logs by that id, so it holds none, and is asked for nothing.
+    let nameless = contract::inputs_but(|realm| {
+        let presence = realm["session"]["s-skif01"]["presence"].as_object_mut();
+        presence.expect("a presence").remove("session");
+    });
+    let (stirs, stirred) = std::sync::mpsc::sync_channel(1);
+    nameless.turns.stirred_by(stirs);
+    let rows = rows_of(&nameless, "cell/SKIF01/turns");
+    assert_eq!(
+        (side(&rows[0]), stirred.try_recv().ok()),
+        (vec!["not counted"], None),
+        "a cell that says no session id is not counted, and never said to be being asked"
     );
 }
 
@@ -444,13 +563,15 @@ fn earlier_asks_the_page_before_the_last_turn_and_says_how_its_ask_stands() {
 #[test]
 fn a_full_page_is_fifty_rows() {
     let full = answered(|answer| {
-        let turns = (0..48_i64).map(|nth| turn(1_797_249_480_000 - nth * 60_000, 0.05));
+        let asked = i64::try_from(PAGE).expect("a page's size");
+        let turns = (0..asked).map(|nth| turn(1_797_249_480_000 - nth * 60_000, 0.05));
         answer["turns"] = turns.collect();
     });
     assert_eq!(
         drawn(&full).len(),
         50,
-        "what they are over, the 48 turns a page asks for, and Earlier"
+        "what they are over, the turns a page asks the watch for and Earlier are the \
+         fifty rows a list holds at the most"
     );
 }
 

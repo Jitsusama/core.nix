@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::super::{Kept, Read, Unsaid};
-use super::{Asker, Reads, Seen};
+use super::{Asker, Seen};
 
 /// How long a case waits on the asking's thread before it fails.
 const WAIT: Duration = Duration::from_secs(10);
@@ -58,11 +58,12 @@ pub(crate) fn watch(
                 continue;
             }
             let ask: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
-            let said = answer(&ask);
-            if asked.send(ask).is_err() {
+            // Told before it is answered, so a case may hold an answer
+            // back while it reads what the ask left.
+            if asked.send(ask.clone()).is_err() {
                 return;
             }
-            if let Some(said) = said {
+            if let Some(said) = answer(&ask) {
                 let _ = writeln!(stream, "{said}");
             }
         }
@@ -71,12 +72,13 @@ pub(crate) fn watch(
 }
 
 /// An asking under a case's hand: what the launcher is said to show,
-/// which session the cell is found by, and what it kept.
+/// and what it kept.
 struct Case {
     asker: Asker,
     kept: Arc<Kept>,
     seen: Arc<Mutex<Seen>>,
-    session: Arc<Mutex<Option<String>>>,
+    /// The stand-in watch's socket, taken away with the case.
+    socket: Option<PathBuf>,
     /// One for each time the asking read what is shown.
     looked: Receiver<()>,
     /// One for each time it woke the loop.
@@ -85,35 +87,45 @@ struct Case {
 
 impl Case {
     /// Starts the asking of the watch at `socket`, the launcher shut
-    /// and the cell found by its session.
+    /// and the cell's place made of its session.
     fn of(socket: Option<PathBuf>) -> Self {
+        let case = Self::unmade(socket);
+        case.kept.wants(CELL, SESSION);
+        case.settles();
+        case
+    }
+
+    /// Starts the asking of the watch at `socket`, the launcher shut
+    /// and no place made yet.
+    fn unmade(socket: Option<PathBuf>) -> Self {
         let kept = Arc::new(Kept::default());
         let seen = Arc::new(Mutex::new(Seen::Nothing));
-        let session = Arc::new(Mutex::new(Some(SESSION.to_owned())));
         let (looks, looked) = mpsc::channel();
         let (stirs, woke) = mpsc::channel();
-        let (shown, found) = (Arc::clone(&seen), Arc::clone(&session));
-        let reads = Reads {
-            seen: Box::new(move || {
-                let _ = looks.send(());
-                shown.lock().unwrap_or_else(PoisonError::into_inner).clone()
-            }),
-            session: Box::new(move |address| {
-                let found = found.lock().unwrap_or_else(PoisonError::into_inner);
-                found.clone().filter(|_| address == CELL)
-            }),
+        let shown = Arc::clone(&seen);
+        let reads = move || {
+            let _ = looks.send(());
+            shown.lock().unwrap_or_else(PoisonError::into_inner).clone()
         };
         let stir = move || {
             let _ = stirs.send(());
         };
         Self {
-            asker: Asker::start(socket, Arc::clone(&kept), reads, stir),
+            asker: Asker::start(socket.clone(), Arc::clone(&kept), reads, stir),
             kept,
             seen,
-            session,
+            socket,
             looked,
             woke,
         }
+    }
+
+    /// The cell's place is made of the session pi calls `session`,
+    /// another than it was last made of, as a making of it says, and
+    /// the asking that woke has looked.
+    fn made_of(&self, session: &str) {
+        self.kept.wants(CELL, session);
+        self.settles();
     }
 
     /// Waits until the asking has taken up the look it was last given
@@ -153,6 +165,14 @@ impl Case {
     /// How many times the loop was woken since this was last asked.
     fn woken(&self) -> usize {
         self.woke.try_iter().count()
+    }
+}
+
+impl Drop for Case {
+    fn drop(&mut self) {
+        if let Some(socket) = &self.socket {
+            let _ = std::fs::remove_file(socket);
+        }
     }
 }
 
@@ -281,7 +301,7 @@ fn a_watch_that_cant_be_asked_or_doesnt_answer_says_which() {
         "a watch that takes the ask and says nothing is silent"
     );
     let refusal = json!({"id": 1, "error": {"code": "not-answering", "message": "no pass"}});
-    let (socket, _asks) = watch("refusing", move |_| Some(refusal.clone()));
+    let (socket, refusals) = watch("refusing", move |_| Some(refusal.clone()));
     let refused = Case::of(Some(socket));
     refused.shows_turns();
     assert_eq!(
@@ -289,10 +309,15 @@ fn a_watch_that_cant_be_asked_or_doesnt_answer_says_which() {
         Some(Read::Unsaid(Unsaid::NotAnswering)),
         "and one that refuses is read by its code"
     );
-    // Not asked again while still shown, though it gave no page: only
-    // stepping in anew asks again.
+    let _ = refusals.try_iter().count();
     refused.shows_turns();
-    refused.shows(Seen::Other);
+    refused.shows_turns();
+    assert_eq!(
+        (refusals.try_recv().ok(), refused.read()),
+        (None, Some(Read::Unsaid(Unsaid::NotAnswering))),
+        "a place that got no page is not asked again while it stays shown, however \
+         often it is looked at"
+    );
     let (socket, asks) = watch("recovered", |_| Some(page(&[300], false)));
     let recovered = Case::of(Some(socket));
     recovered.shows_turns();
@@ -306,31 +331,125 @@ fn a_watch_that_cant_be_asked_or_doesnt_answer_says_which() {
 }
 
 #[test]
-fn a_cell_not_found_is_asked_nothing_and_looked_for_again() {
-    let (socket, asks) = watch("unfound", |_| Some(page(&[300], false)));
+fn a_newest_page_the_watch_wont_give_takes_the_place_of_the_one_in_hand() {
+    let refusal = json!({"id": 1, "error": {"code": "not-done", "message": "unread"}});
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let (socket, _asks) = watch("stale", move |_| {
+        let nth = asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(if nth == 0 {
+            page(&[300, 200], true)
+        } else {
+            refusal.clone()
+        })
+    });
     let case = Case::of(Some(socket));
-    let found = |session: Option<&str>| {
-        let mut held = case.session.lock().unwrap_or_else(PoisonError::into_inner);
-        *held = session.map(str::to_owned);
-    };
-    found(None);
+    case.shows_turns();
+    assert_eq!(
+        ats(case.read()),
+        [300, 200],
+        "the first step in reads a page"
+    );
+    case.shows(Seen::Other);
+    case.shows_turns();
+    assert_eq!(
+        case.read(),
+        Some(Read::Unsaid(Unsaid::NotDone)),
+        "stepped in to again, a newest page refused says why, and the page from before \
+         is not left reading as the newest"
+    );
+}
+
+#[test]
+fn a_place_left_while_its_ask_is_out_keeps_nothing_of_the_answer() {
+    let (release, held) = mpsc::channel::<()>();
+    let held = Mutex::new(held);
+    let (socket, asks) = watch("left", move |_| {
+        let held = held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.recv_timeout(WAIT)
+            .expect("the case lets the answer go");
+        Some(page(&[300], false))
+    });
+    let case = Case::of(Some(socket));
+    *case.seen.lock().unwrap_or_else(PoisonError::into_inner) = Seen::Turns(CELL.to_owned());
+    case.asker.look();
+    asks.recv_timeout(WAIT).expect("the watch is asked");
+    assert_eq!(
+        case.read(),
+        Some(Read::Unsaid(Unsaid::Asking)),
+        "while its ask is out the place says so"
+    );
+    // He shuts the launcher and opens another cell's turns meanwhile:
+    // the asking, held by its one ask, has looked at neither yet.
+    case.kept.opens("REEF01", "s-reef01");
+    release.send(()).expect("the watch answers");
+    case.shows(Seen::Other);
+    assert_eq!(
+        (
+            case.read(),
+            case.kept.read("REEF01", "s-reef01"),
+            asks.try_recv().ok()
+        ),
+        (None, Some(Read::Unsaid(Unsaid::Asking)), None),
+        "an answer that comes for a cell no longer the one held is dropped, and asks \
+         nothing more"
+    );
+}
+
+#[test]
+fn the_watch_is_asked_for_the_session_the_place_is_made_of() {
+    let (socket, asks) = watch("made-of", |_| Some(page(&[300], false)));
+    let case = Case::unmade(Some(socket));
     case.shows_turns();
     assert_eq!(
         (asks.try_recv().ok(), case.read(), case.woken()),
         (None, None, 0),
-        "a place whose cell the realm doesn't hold yet asks the watch nothing"
+        "a place shown that no making has made yet asks the watch nothing"
     );
-    found(Some(SESSION));
-    case.shows_turns();
+    case.made_of(SESSION);
     assert_eq!(
-        (asks.try_iter().count(), ats(case.read())),
-        (1, vec![300]),
-        "and is asked as the cell is found, the place still shown"
+        (
+            asks.try_recv().map(|ask| ask["session"].clone()).ok(),
+            ats(case.read())
+        ),
+        (Some(json!(SESSION)), vec![300]),
+        "and is asked as it is made, the place still shown, with no look from the shell"
+    );
+    case.made_of("s-newer");
+    assert_eq!(
+        (
+            asks.try_recv().map(|ask| ask["session"].clone()).ok(),
+            case.read(),
+            ats(case.kept.read(CELL, "s-newer"))
+        ),
+        (Some(json!("s-newer")), None, vec![300]),
+        "a session that takes the address while its turns are shown is asked for, and \
+         nothing is left saying the watch is being asked"
     );
     case.shows(Seen::Turns("REEF01".to_owned()));
     assert_eq!(
+        asks.try_recv().ok(),
+        None,
+        "another cell's place, which no making has made, asks nothing"
+    );
+    case.shows_turns();
+    assert_eq!(
+        asks.try_iter().count(),
+        1,
+        "and stepping back from it to the first cell's asks that one's newest again"
+    );
+}
+
+#[test]
+fn earlier_pressed_while_its_place_isnt_shown_asks_nothing() {
+    let (socket, asks) = watch("unshown", |_| Some(page(&[300, 200], true)));
+    let case = Case::of(Some(socket));
+    case.shows_turns();
+    let _ = asks.try_iter().count();
+    case.shows(Seen::Other);
+    case.presses(200);
+    assert_eq!(
         (asks.try_recv().ok(), ats(case.read())),
-        (None, vec![300]),
-        "another cell's place, which nothing here finds, asks nothing"
+        (None, vec![300, 200]),
+        "Earlier is a row of the place shown: pressed from elsewhere it asks nothing"
     );
 }

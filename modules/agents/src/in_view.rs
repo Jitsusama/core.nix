@@ -51,7 +51,7 @@ use daemon_serve::serve::Shared;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
-use crate::cell_turns::asked::{self as turns_asked, Asker, Seen};
+use crate::cell_turns::asked::{Asker, Seen};
 use crate::cell_turns::{self, Kept};
 use crate::holds::PACE;
 use crate::inputs::Inputs;
@@ -59,7 +59,7 @@ use crate::ready::{self, Ready};
 use crate::session::{Lives, Session};
 use crate::uses;
 use crate::uses_far::{self, Shown};
-use crate::{cell_page, clock, lens, watching};
+use crate::{cell_page, lens, watching};
 
 /// The shell's ask: the place the launcher shows and the drawer out.
 pub const ASK: &str = "shown";
@@ -306,23 +306,6 @@ impl Reads {
             place,
         }
     }
-
-    /// Pi's id for the session of the cell at `address`, found as its
-    /// page finds the cell it reads its spend by: the realm's cell that
-    /// goes by that address as its own. None where there is none, or it
-    /// says no id.
-    fn session(&self, address: &str) -> Option<String> {
-        let inputs = watching::read(&self.inputs);
-        let now = clock::now_ms();
-        let ms = i64::try_from(now).unwrap_or(i64::MAX);
-        let id = inputs.knowing(now, |known| {
-            let realm = crate::realm::Realm::of(&inputs, known, ms);
-            let cell = realm.cell(address);
-            let cell = cell.filter(|cell| cell.session.address() == address);
-            cell.map(|cell| cell.session.id().to_owned())
-        });
-        id.filter(|id| !id.is_empty())
-    }
 }
 
 /// What the shell said and what the keys are read from, shared with
@@ -453,18 +436,11 @@ impl InView {
         kept: Arc<Kept>,
         wake: impl Fn() + Send + 'static,
     ) {
-        let (seen, session) = (Arc::clone(&self.held), Arc::clone(&self.held));
-        let found = move |address: &str| {
-            let reads = session.reads.get()?;
-            reads.session(address)
-        };
-        let reads = turns_asked::Reads {
-            seen: Box::new(move || seen.seen()),
-            session: Box::new(found),
-        };
+        let held = Arc::clone(&self.held);
+        let seen = move || held.seen();
         let _ = self
             .turns
-            .get_or_init(|| Asker::start(socket, kept, reads, wake));
+            .get_or_init(|| Asker::start(socket, kept, seen, wake));
     }
 
     /// Earlier was pressed on the turns of the cell at `address`,

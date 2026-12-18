@@ -7,17 +7,17 @@
 //! the 95th in a hundred. Then a row a turn, newest first, named for
 //! what it was (an answer, a rebuild, a side call), saying when, about
 //! what it came to, and its model in few words, with the rest in its
-//! drawer. A turn that
-//! read nothing from the cache and wrote to it says its cache had gone
-//! cold, unless it is the session's first kept turn. Last, where the
-//! watch keeps older ones, Earlier, whose Return asks the page before.
+//! drawer. A turn that read nothing from the cache and wrote to it
+//! says its cache had gone cold, unless it is the first the watch
+//! keeps on its model. Last, where the watch keeps older ones,
+//! Earlier, whose Return asks the page before.
 //!
 //! The one rule of the page's figures holds here too: the unread mark
 //! only of turns that exist and can't be said, with why in the row's
 //! drawer, and words where none exists, a session the watch holds no
-//! log of. No amount is said while the screen is shared: the watch's
-//! ask has no quiet form, so each is left out here, and when, which
-//! model and how many tokens stay.
+//! log of or a cell that says no session id. No amount is said while
+//! the screen is shared: the watch's ask has no quiet form, so each is
+//! left out here, and when, which model and how many tokens stay.
 
 use ready_rows::money::{dollars, grouped, maybe_about};
 use ready_rows::time::{self, Form};
@@ -90,17 +90,25 @@ impl Turns<'_> {
         }
     }
 
+    /// What spend-watch's budgets say of the one the watch names
+    /// `name`, where they are read and hold it.
+    fn declared(&self, name: &str) -> Option<&Value> {
+        let all = self.budgets?["budgets"].as_array()?;
+        all.iter().find(|one| one["name"] == name)
+    }
+
     /// A budget as he calls it: its label where spend-watch's budgets
     /// are read and name it, else the name the watch gave.
     fn budget<'a>(&'a self, name: &'a str) -> &'a str {
-        let all = self
-            .budgets
-            .and_then(|budgets| budgets["budgets"].as_array());
-        let named = all.and_then(|all| all.iter().find(|one| one["name"] == name));
-        named
-            .and_then(|one| one["label"].as_str())
-            .filter(|label| !label.is_empty())
-            .unwrap_or(name)
+        let label = self.declared(name).and_then(|one| one["label"].as_str());
+        label.filter(|label| !label.is_empty()).unwrap_or(name)
+    }
+
+    /// Whether the budget the watch names `name` is known to be no
+    /// plan: its budgets say its kind, and another.
+    fn metered(&self, name: &str) -> bool {
+        let kind = self.declared(name).and_then(|one| one["kind"].as_str());
+        kind.is_some_and(|kind| kind != "plan")
     }
 
     /// An amount as an estimate, "about $0.08", or that it is under a
@@ -113,10 +121,13 @@ impl Turns<'_> {
         }
     }
 
-    /// What a turn is said to have cost: its plan's name where it drew
-    /// on one, never nothing alone, and else an estimate.
+    /// What a turn is said to have come to: an estimate, or where the
+    /// watch says it as nothing, its budget's name, never nothing
+    /// alone. The watch says a plan's turn so, and also one on a key
+    /// whose list price is nothing: that one, where its budget is
+    /// known to be no plan, is under a cent like any other.
     fn amount(&self, turn: &Turn) -> String {
-        if turn.planned() {
+        if turn.nought() && !self.metered(&turn.budget) {
             self.budget(&turn.budget).to_owned()
         } else {
             self.about(turn.dollars)
@@ -164,10 +175,12 @@ impl Turns<'_> {
     }
 
     /// That row of a page read: how many turns are kept and since
-    /// when, then what one costs at the median and at the 95th where
-    /// the watch says them and the screen isn't shared. Its drawer
-    /// says each apart, and that no turn's amount adds up to what the
-    /// cell spent.
+    /// when, then what one comes to at the median and at the 95th
+    /// where the watch says them and the screen isn't shared. Neither
+    /// is said where the 95th is nothing: nearly every turn drew on a
+    /// plan, and its nought is no amount to say. Its drawer says each
+    /// apart, and that no turn's amount adds up to what the cell
+    /// spent.
     fn read(&self, over: &Over) -> Value {
         let count = grouped(over.count);
         let name = self.name("");
@@ -183,7 +196,9 @@ impl Turns<'_> {
         let mut facts = vec![json!({"name": name, "said": since, "at": over.since,
             "as": Form::Moment.name()})];
         let mut copied = vec![count];
-        if let (false, Some(median), Some(high)) = (self.sharing, over.median, over.p95) {
+        let amounts = over.median.zip(over.p95);
+        let amounts = amounts.filter(|(_, high)| !self.sharing && *high > 0.0);
+        if let Some((median, high)) = amounts {
             let (usual, high) = (self.about(median), self.about(high));
             let both = [("usual", usual.as_str()), ("high", high.as_str())];
             let said = self.spoken.say("agents:spend/aTurn", &both);
@@ -216,7 +231,7 @@ impl Turns<'_> {
     }
 
     /// One turn's row, keyed by `id`; `first` is whether it is the
-    /// session's first kept turn.
+    /// first turn on its model that the watch keeps of the session.
     fn turn(&self, id: &str, turn: &Turn, first: bool) -> Value {
         let name = self.kind(turn);
         let cold = turn.cold(first);
@@ -290,7 +305,6 @@ impl Turns<'_> {
     /// them it is, from 2.
     fn page(&self, page: &Page, asked: Option<Unsaid>) -> Vec<Value> {
         let mut rows = vec![self.read(&page.over)];
-        let last = page.turns.len().saturating_sub(1);
         let mut same = (i64::MIN, 0_u32);
         for (index, turn) in page.turns.iter().enumerate() {
             same = if same.0 == turn.at {
@@ -302,8 +316,13 @@ impl Turns<'_> {
                 1 => format!("turn:{}", turn.at),
                 nth => format!("turn:{}:{nth}", turn.at),
             };
-            // The oldest the watch keeps is the last of its last page.
-            let first = !page.more && index == last;
+            // A cache is a model's own, so the first turn on a model
+            // had none to read, whatever ran on another before it: a
+            // side call logged ahead of a session's first answer
+            // leaves that answer its first. Only the watch's last page
+            // shows which that is.
+            let older = &page.turns[index + 1..];
+            let first = !page.more && older.iter().all(|one| one.model != turn.model);
             rows.push(self.turn(&id, turn, first));
         }
         rows.extend(page.before().map(|before| self.earlier(before, asked)));
@@ -326,7 +345,15 @@ pub fn made(realm: &Realm, cell: &Cell) -> Made {
         budgets: inputs.budgets.as_ref(),
         sharing: inputs.sharing,
     };
-    let read = inputs.turns.read(address, cell.session.id());
+    let session = cell.session.id();
+    // A cell that says no session id has no log the watch could hold,
+    // and is asked for nothing.
+    let read = if session.is_empty() {
+        Some(Read::NoSession)
+    } else {
+        inputs.turns.wants(address, session);
+        inputs.turns.read(address, session)
+    };
     let rows = match read.unwrap_or(Read::Unsaid(Unsaid::Asking)) {
         Read::Unsaid(why) => vec![turns.waits(why)],
         Read::NoSession => vec![turns.uncounted(cell)],

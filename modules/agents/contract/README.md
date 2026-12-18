@@ -763,7 +763,8 @@ The asks Cells answers, each on the daemon's socket:
   of milliseconds served. Answered `{"turns": "TIDE01"}` at once, the
   rows following by the place's watch; an `address` of no address's
   shape, or a `before` that is no whole number, is `not-an-ask` and
-  asks nothing.
+  asks nothing. The spend watch is asked only where that cell's turns
+  are the place shown and `before` is its page's.
 - `{"ask": "went", "address": "TIDE01"}` is the shell saying he went to
   that cell, which only it knows, since Go To is its own doing. The
   daemon keeps Lately from it, from each Talk and answer it sends and
@@ -1600,8 +1601,10 @@ the time itself, `{"as", "at"}`.
 `cell/<ADDRESS>/turns` lists what the spend watch keeps of the cell's
 session call by call: its ask `turns` (spend-watch's contract, A
 Session's Turns), which this daemon puts to the watch's local socket on
-its own machine (`--spend-socket`) by pi's id for the session, found as
-the cell's page finds it. What the watch calls a turn is a model call
+its own machine (`--spend-socket`) by pi's id for the session the
+place was last made of, so what is asked for and what the place reads
+are one session's: a session that takes the address while its turns
+are shown is asked for as the place is made of it. What the watch calls a turn is a model call
 (the glossary), and the rows say so. The place has no headline.
 
 - **Asked as it is shown, never by a clock.** The watch prices every
@@ -1633,14 +1636,22 @@ the cell's page finds it. What the watch calls a turn is a model call
   and the tokens In, Out, Read From Cache and Written To Cache.
 - **An amount is never nothing.** A turn that drew on a plan, which the
   watch says as `0.0` and not estimated, says the plan by his name for
-  it, "Your plan"; one under half a cent says "under a cent". Every
-  other is "about", being an estimate from that turn alone. No two are
-  summed, and no sum of them is set beside what the session spent.
+  it, "Your plan"; one under half a cent says "under a cent". The watch
+  says a turn on a key whose list price is nothing the same way, so a
+  turn said so on a budget whose `kind` in spend-watch's budgets is
+  another than `plan` is "under a cent", and one whose budget says no
+  kind says the budget. Every other is "about", being an estimate from
+  that turn alone. No two are summed, and no sum of them is set beside
+  what the session spent. Where the 95th is nothing, nearly every turn
+  having drawn on a plan, `over` says the count alone.
 - **A cache gone cold.** A turn that read nothing from the cache and
   wrote to it says "cache cold" in its `side`, in `warning`, and in its
-  drawer under Cache how many tokens it wrote again. The session's
-  first kept turn, the last of a page with none older, had nothing to
-  read and is not marked.
+  drawer under Cache how many tokens it wrote again. The first turn
+  the watch keeps on a model had no cache to read and is not marked: a
+  turn of a page with none older (`more` false) that no older turn of
+  the page shares its model with, so a side call on another model
+  logged ahead of a session's first answer leaves that answer
+  unmarked.
 - `row:cell/<ADDRESS>/turns:earlier`, an `act` named "Earlier"
   (`verb:agent:earlier`), last, only where the watch keeps older turns
   (`more`). Its act carries `{"ask": {"ask": "turns", "address",
@@ -1657,10 +1668,15 @@ the cell's page finds it. What the watch calls a turn is a model call
   answer in ten seconds; it has priced no pass yet (`not-answering`);
   it couldn't read its history (`not-done`); it is older than the ask
   (`unknown-ask`); it refused by another code; its answer couldn't be
-  read, any field of it missing or of another shape. A page in hand
-  stands through any of these.
+  read, any field of it missing or of another shape, or holding more
+  than 256 turns or a model, kind or budget past 256 bytes. A page in
+  hand stands while the newest is asked for and gives way to any of
+  these: it may be an earlier page, and would read as the newest. Each
+  but the first says why in the journal too, with the watch's own
+  refusal. The place is asked again only as it is stepped in to again.
 - **Where none exists**, a session the watch holds no log of
-  (`no-session`), the row says "not counted" and its drawer that the
+  (`no-session`) or a cell whose presence says no session id, which is
+  asked for nothing, the row says "not counted" and its drawer that the
   spend watch holds no log of this cell, naming the cell's machine
   where that is another: the watch here answers of the logs it was
   brought, and the one there isn't asked from here. Never "…", and
