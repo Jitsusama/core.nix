@@ -409,6 +409,12 @@ grep -q "	mycelium@${place}	mycelium	bulk	--realm	work$" <<<"${bulk_call}" ||
 : >"${ASKED}"
 "${provider}" link --realm work "${place}" </dev/null || fail "a link over a master failed"
 ! grep -q "^ssh-master	" "${ASKED}" || fail "a link started a master where one answered"
+# Nor asks Compute Engine whether its VM is stopped or gone: a master
+# that answers rides a path to the place that stands, and each such ask
+# was a gcloud of its own, about 1.7 of a link's 2.5 CPU seconds at
+# home, where a node starts a hundred links an hour (GEC99M 7b46bfcd).
+! grep -q "^compute	instances	describe	${place}	" "${ASKED}" ||
+  fail "a link over a master asked Compute Engine of its VM"
 # It rides it once a word asked through it comes back from the place,
 # here mycelium's refusal of a join of no session, the one word its key
 # answers that runs nothing, and ends no master that answered. The word
