@@ -132,8 +132,8 @@ function walked(shown, drawing, unseen, counted) {
         across,
         passed: counted?.passed ?? []
     };
-    const line = `cat: a ${counted?.what ?? "walk"} presented ${said.frames} of its ${began} frames `
-        + "a median "        + `${said.median} ms `
+    const line = `cat: a ${counted?.what ?? "walk"} presented ${said.frames} of its ${began} `
+        + `frames a median ${said.median} ms `
         + `apart, the p99 ${said.p99} ms, the slowest ${said.slowest} ms, each drawn in `
         + `${said.typical} ms typically and within ${said.drawn} ms, ${unseen} never shown, `
         + `stepped ${said.stepped} times`
