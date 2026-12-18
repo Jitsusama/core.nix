@@ -275,3 +275,51 @@ pub(in crate::link) fn living_through(
         .filter_map(|presence| presence.body["quest"].as_str().map(str::to_owned))
         .collect()
 }
+
+/// Stands in for the hyphae this machine itself holds a session of,
+/// and names none.
+#[cfg(test)]
+fn standing_here(_presences: &[store::Presence]) -> BTreeSet<String> {
+    BTreeSet::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::*;
+
+    /// A session's presence as a store holds it: of `quest`, on
+    /// this machine or on `elsewhere`, living or not.
+    fn presence(
+        session: &str,
+        quest: &str,
+        elsewhere: Option<&str>,
+        lives: bool,
+    ) -> store::Presence {
+        store::Presence {
+            session: session.to_owned(),
+            body: Arc::new(json!({"session": session, "quest": quest})),
+            elsewhere: elsewhere.map(str::to_owned),
+            lives,
+            unreachable_since: None,
+        }
+    }
+
+    #[test]
+    fn the_hyphae_this_machine_holds_a_session_of_are_those_of_its_own_that_stand() {
+        let presences = [
+            presence("skif01", "QEST-SKIFFS", None, true),
+            presence("kest01", "QEST-KESTRELS", Some("kestrel"), true),
+            presence("skif02", "QEST-ENDED", None, false),
+        ];
+        assert_eq!(
+            standing_here(&presences),
+            BTreeSet::from(["QEST-SKIFFS".to_owned()]),
+            "wanted this machine's own session that stands, and neither another \
+             machine's nor one of its own that lives no more"
+        );
+    }
+}

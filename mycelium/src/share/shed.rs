@@ -25,7 +25,7 @@
 
 #[cfg(test)]
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -343,6 +343,11 @@ impl Sheds {
         }
     }
 
+    /// Stands in for the word of which hyphae this machine holds a
+    /// session of, and does nothing with it.
+    #[cfg(test)]
+    pub(crate) fn held_here(self: &Arc<Self>, _hyphae: &BTreeSet<String>) {}
+
     /// Says `line` in the log, the first time alone.
     fn unrun_said(&self, line: &str) {
         if !self.unrun.swap(true, Ordering::Relaxed) {
@@ -544,6 +549,55 @@ mod tests {
             (asked, said.len()),
             ([Next::Done, Next::Done], 1),
             "wanted one line for both asks, and got {said:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_scratch_that_stayed_under_a_session_held_here_is_asked_of_again_as_it_goes() {
+        const OTHER: &str = "QEST-20261126-SKIFF2";
+        let dir = tempfile::tempdir().expect("a folder");
+        let scratches = dir.path().join("scratch");
+        for id in [ID, OTHER] {
+            fs::create_dir_all(scratches.join(id)).expect("the scratch is made");
+        }
+        let held = dir.path().join("held");
+        fs::write(&held, "").expect("the mark is written");
+        // It answers that the scratch stays while the mark lies
+        // there, and that it is gone once the mark is.
+        let body = format!(
+            "did=gone; [ -e {} ] && did=stays\n\
+             echo \"{{\\\"kind\\\":\\\"scratch\\\",\\\"path\\\":\\\"{}/$2\\\",\
+             \\\"did\\\":\\\"$did\\\",\\\"why\\\":\\\"a session is here\\\"}}\"\nexit 0",
+            held.display(),
+            scratches.display()
+        );
+        let sheds = Sheds::new(stand_in(dir.path(), &body));
+        sheds.held_here(&BTreeSet::from([ID.to_owned()]));
+        let last = [
+            sheds.asked(ID, &scratches.join(ID), ASKED_AT_MOST),
+            sheds.asked(OTHER, &scratches.join(OTHER), ASKED_AT_MOST),
+        ];
+        fs::remove_file(&held).expect("the mark is taken away");
+        sheds.held_here(&BTreeSet::new());
+        sheds.rests();
+        let given = fs::read_to_string(dir.path().join("given")).expect("the asks are read");
+        let stays = |id: &str, then: &str| {
+            format!(
+                "{id}'s scratch at {} stays, though the account this machine's sessions run \
+                 as was asked 5 times to take it away, and {then}: a session is here",
+                scratches.join(id).display()
+            )
+        };
+        let again = "is asked again once no session of the hypha is held here";
+        assert_eq!(
+            (last, given, said()),
+            (
+                [Next::Done, Next::Done],
+                format!("shed {ID}\nshed {OTHER}\nshed {ID}\n"),
+                vec![stays(ID, again), stays(OTHER, "is asked no more")]
+            ),
+            "wanted the scratch that stayed while a session of its hypha was held here asked \
+             of once more as that session went, and the other asked of no more"
         );
     }
 

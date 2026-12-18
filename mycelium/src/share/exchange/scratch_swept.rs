@@ -11,6 +11,11 @@ use super::super::shed;
 use super::{Exchange, SWEEP_AGAIN};
 
 impl Exchange {
+    /// Stands in for the word of which hyphae this machine holds a
+    /// session of, and does nothing with it.
+    #[cfg(test)]
+    pub fn held_here(&self, _hyphae: &std::collections::BTreeSet<String>) {}
+
     /// Takes ended quest `id`'s scratch away on this machine, as
     /// concluding it did where it ended, saying whether it is gone, but
     /// for this machine's own copies moved aside in it before it was
