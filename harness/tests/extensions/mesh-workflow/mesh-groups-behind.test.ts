@@ -97,6 +97,25 @@ describe("what mesh_groups lists last, of who is behind its session", () => {
 		expect(asked, "asks of its node").toBe(0);
 	});
 
+	// Carried to another machine, a session runs in a hold nobody asked.
+	it("says a person is, by the word its log kept of an earlier start, with no node asked", async () => {
+		const { last, asked } = await listed(
+			[
+				{
+					type: "custom",
+					customType: "session-start-behind",
+					data: { at: AT, words: HASH, from: "tern", surface: "launcher" },
+				},
+			],
+			kept(),
+		);
+
+		expect(last).toBe(
+			`Person behind: yes. This session's log keeps the word of the node of tern, which said they asked this session's start, from their launcher.${WORTH}`,
+		);
+		expect(asked, "asks of its node").toBe(0);
+	});
+
 	it("says a person is, by its node's word that they asked its start", async () => {
 		const { last } = await listed(
 			[],

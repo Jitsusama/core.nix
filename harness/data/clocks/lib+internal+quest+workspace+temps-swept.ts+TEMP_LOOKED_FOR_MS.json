@@ -1,0 +1,7 @@
+{
+	"name": "TEMP_LOOKED_FOR_MS",
+	"where": "lib/internal/quest/workspace/temps-swept.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long the sweep's pass may read through one sealed hypha's temporary folder for what was written last, before the folder stays that pass. The time an ask's taking of an ended hypha's scratch may look through it (ENDED_LOOKED_FOR_MS), which reads some millions of entries; the pass runs in the sweeper's own process, so a look this long holds no session up."
+}

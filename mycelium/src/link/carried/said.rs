@@ -103,6 +103,9 @@ impl Carries {
         {
             return Err(crate::link::settle::landed::link_from_before(machine));
         }
+        if matches!(carried.0, Carried::Moves { .. }) && !self.0.contains(&Newer::Moves) {
+            return Err(crate::moves::asked::link_from_before(machine));
+        }
         let (kind, unread) = match &carried.0 {
             // A node that declares itself a worker lets by a take
             // that names a machine beside it, and says so, for the
@@ -149,6 +152,7 @@ impl Carries {
             | Carried::Settle { .. }
             | Carried::LayAhead(_)
             | Carried::SettleLanded(_)
+            | Carried::Moves { .. }
             | Carried::Steer { .. }
             | Carried::Update
             | Carried::Carry { .. }
@@ -200,7 +204,7 @@ mod tests {
 
     /// The word a link says each kind under, in the order it writes
     /// them after its machine.
-    const WORDS: [(&str, Newer); 30] = [
+    const WORDS: [(&str, Newer); 31] = [
         ("reopens", Newer::Reopening),
         ("hyphae", Newer::Hypha),
         ("senses", Newer::Senses),
@@ -231,6 +235,7 @@ mod tests {
         ("carries_starts", Newer::CarriesStarts),
         ("lays_ahead", Newer::LaysAhead),
         ("settles_landed", Newer::SettlesLanded),
+        ("moves", Newer::Moves),
     ];
 
     /// The line of a link that reaches osprey and carries nothing, as
@@ -245,7 +250,7 @@ mod tests {
         r#""entries_as":false,"chemosense":false,"regrows":false,"#,
         r#""machine_moved":false,"sessions":false,"settles":false,"#,
         r#""joins_back":false,"carries_starts":false,"lays_ahead":false,"#,
-        r#""settles_landed":false}}"#,
+        r#""settles_landed":false,"moves":false}}"#,
     );
 
     /// The line of a link that reaches osprey, each word of [`WORDS`] in

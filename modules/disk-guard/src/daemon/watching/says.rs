@@ -5,10 +5,24 @@ use super::super::outage::{Told, lasted};
 use super::super::unmeasured::Missing;
 use super::super::{Moment, Watched};
 use crate::WARNING_LEVEL;
+use crate::band::Band;
 use crate::clock::Tick;
 use std::path::PathBuf;
 
 impl Watched {
+    /// Says that its pass goes though the writers' hold stands, as one
+    /// on a disk nearly full or worse does.
+    pub(in crate::daemon) fn says_it_goes_held(&self) {
+        let full = match self.band {
+            Band::CriticallyFull => "critically",
+            _ => "nearly",
+        };
+        say!(
+            "disk-guard: {} is {full} full, so its pass goes though the writers' hold stands",
+            self.path.display()
+        );
+    }
+
     /// Says of the folders on it at `tick` that one can't be looked
     /// up, `unfound` naming the first with why, as that begins and a
     /// day on, and once none has failed for a minute, which a folder

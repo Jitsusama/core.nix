@@ -2973,12 +2973,12 @@ impl Folders {
         self.owners.stand(&ends);
         watching();
         let mut stamps = once::Once::default();
-        let (reading, crossing) = (Arc::clone(&self.reading), Arc::clone(&self.leased));
+        let (store, crossing) = (self.clone(), Arc::clone(&self.leased));
         let together = Arc::clone(&self.together);
-        let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
+        let mut watcher = moved::watcher(move |event: notify::Result<notify::Event>| {
             // Before any change is told, so no link told reads presence,
             // or the leases held, as they stood before it.
-            hears(&reading, &presence, &copies, &event);
+            hears(&store, &presence, &copies, &event);
             moves(&crossing.moved, &leases, &event);
             lists(&listing, &messages, &event);
             // What moved in the claims together, as another's store

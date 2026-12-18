@@ -278,6 +278,39 @@ export async function wouldFare(
 }
 
 /**
+ * Why the carried tree at `path` would stand were it asked back by
+ * the git `ran` runs, or nothing where the header's every check
+ * holds. It changes nothing. With `whole`, a repository of its own
+ * is asked what keeps one from going whole as well, as a hypha's
+ * sealing asks before it removes one.
+ */
+export async function wouldStand(
+	path: string,
+	ran: GiveBackGit,
+	dir: string = treeRecordDir(),
+	whole = false,
+): Promise<string | undefined> {
+	const found = await judged(path, ran, dir);
+	if (typeof found === "string") return found;
+	return whole && found.own ? keptWhole(found.said, found.by) : undefined;
+}
+
+/**
+ * What would be lost with the tree at `path`, carried here or not,
+ * as the git `ran` runs reads it by the header's rules, changing
+ * nothing: why a giving back would leave it, but for what its record
+ * says, or nothing where it holds no work. A preview of a hypha's
+ * end says it of each tree.
+ */
+export async function workHeld(
+	path: string,
+	ran: GiveBackGit,
+): Promise<string | undefined> {
+	const found = await judged(path, ran, undefined);
+	return typeof found === "string" ? found : undefined;
+}
+
+/**
  * Gives the carried tree at `path` back, where the header's every
  * check holds and `more` keeps nothing, by the git `ran` runs:
  * answers nothing once its folder is gone and its record forgotten,
@@ -325,25 +358,27 @@ export async function givenBack(
 
 /**
  * The header's checks of the carried tree at `path`, by the git `ran`
- * runs: why it stands, or how it goes. Where `keeps` says a keep is
- * on offer, a worktree's work that one would hold whole is no reason
- * to stand, and is answered as what it holds.
+ * runs: why it stands, or how it goes. With no `dir` its record is
+ * not asked after, as of a tree no carry brought. Where `keeps`
+ * says a keep is on offer, a worktree's work that one would hold
+ * whole is no reason to stand, and is answered as what it holds.
  */
 async function judged(
 	path: string,
 	ran: GiveBackGit,
-	dir: string,
+	dir: string | undefined,
 	keeps = false,
 ): Promise<Going | string> {
 	const { exec, fenced } = ran;
 	const by = fenced ? "git, run inside this session's fence," : "git";
-	const records = carried(dir).filter((tree) => tree.path === path);
+	const records =
+		dir === undefined ? [] : carried(dir).filter((tree) => tree.path === path);
 	const stands = standsAs(path);
 	const made = records.some((tree) => {
 		const { stood } = arrivedOf(tree);
 		return stood !== undefined && stood === stands;
 	});
-	if (!made) {
+	if (dir !== undefined && !made) {
 		return "its record doesn't say an arrival made the folder that stands there";
 	}
 	if (!fenced) {
@@ -353,7 +388,19 @@ async function judged(
 	// A fenced command may have written the tree's settings: the monitor
 	// they name is never run, and the rest only inside that fence.
 	const git = (...args: string[]) =>
-		exec("git", ["-C", path, "-c", "core.fsmonitor=false", ...args]);
+		exec("git", [
+			// The folder first: the sweep's git is run only where its
+			// words open by naming the repository it runs in.
+			"-C",
+			path,
+			// A read takes no lock a session at work in the tree waits on,
+			// and writes no index, whose own time a keep reads for whether
+			// the tree lay still.
+			"--no-optional-locks",
+			"-c",
+			"core.fsmonitor=false",
+			...args,
+		]);
 	const said = async (...args: string[]) => {
 		const result = await git(...args);
 		return result.code === 0 ? result.stdout.trim() : undefined;
@@ -367,10 +414,7 @@ async function judged(
 	// Never-added files and a tree within it are asked for outright:
 	// a setting of the checkout's or the person's own can hide either
 	// from a status, and from git's own look before it removes a tree.
-	// It writes no index: a keep reads the index's own time for whether
-	// the tree lay still, and a status that refreshed it would move it.
 	const changed = await said(
-		"--no-optional-locks",
 		"status",
 		"--porcelain",
 		"--untracked-files=normal",
@@ -630,6 +674,23 @@ async function removedWhole(
 	said: Said,
 	by: string,
 ): Promise<string | undefined> {
+	const kept = await keptWhole(said, by);
+	if (kept !== undefined) return kept;
+	try {
+		await removeTreeOff(path);
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `it couldn't be removed whole, and what is left of it holds nothing unpushed: ${oneLine(why)}`;
+	}
+	return undefined;
+}
+
+/**
+ * Why a repository that holds no work is still kept whole: it holds a
+ * stash, or another worktree is cut from it, or git couldn't say.
+ * Nothing where it may go. `by` names the git that was asked.
+ */
+async function keptWhole(said: Said, by: string): Promise<string | undefined> {
 	const stash = await said("stash", "list");
 	if (stash === undefined) return `${by} couldn't say whether it holds a stash`;
 	if (stash !== "") return "it holds a stash";
@@ -639,12 +700,6 @@ async function removedWhole(
 	}
 	if (trees.split("\n").filter((l) => l.startsWith("worktree ")).length > 1) {
 		return "another worktree is cut from it";
-	}
-	try {
-		await removeTreeOff(path);
-	} catch (error) {
-		const why = error instanceof Error ? error.message : String(error);
-		return `it couldn't be removed whole, and what is left of it holds nothing unpushed: ${oneLine(why)}`;
 	}
 	return undefined;
 }

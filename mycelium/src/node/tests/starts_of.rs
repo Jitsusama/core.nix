@@ -10,6 +10,10 @@
 //! An agents' machine has no such login, so agents on a machine went on
 //! starting sessions there whatever the person had said where they work.
 
+// The moves a node holds, asked by the end of its link with a
+// machine it made.
+mod moves_for;
+
 use super::carried::{asks_to_carry, carried, handed, heard, said};
 use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::stops_asked::{NOT_SHOWN, home, home_asked_by};

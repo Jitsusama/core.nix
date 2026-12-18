@@ -92,6 +92,12 @@ folder for each thing asked.
   stands fifteen seconds for every link the node keeps in its own
   process; a link that opens, and one its node doesn't keep,
   measures for itself.
+- `moves.rs`: the moves a machine holds, asked of it by a machine
+  it made, both halves. A worker's end asks the machine that made
+  it and waits thirty seconds on the answer; that machine's end
+  hands the ask to its node only over the link it dialled to a
+  machine it made, proved, for 1 to 336 hours, and passes back one
+  answer within what a link carries in a line.
 - `older.rs`: what an end is too old to be asked, by what it said
   in its hello, and the one ask no end is asked whatever it said:
   an end for an ended starter's orchestrator, with the words such

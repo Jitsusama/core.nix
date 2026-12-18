@@ -208,6 +208,10 @@ key, a refusal's code and a walk's rows are quoted with reports off as on
 (`ActsSaid.js`), and bare only where the launcher's own word stands for
 none, as `row` and `no answer`.
 
+The journal names the rows For You's head counts (`launcher/README.md`).
+A change to what the head counts changes `Now.qml`'s `headRows` with it; a
+row is named by its id, address or key, never by a word of it.
+
 ## Checking
 
 A case goes in the first of these that can show it, cheapest first:
