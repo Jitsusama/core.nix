@@ -194,58 +194,75 @@ impl<S: Store> Shared<S> {
     /// ([`super::starts::Starts::ended_from`]); none while the book
     /// keeps none. A book keeps an end only of a start no session
     /// named, so one that reads here had no session to join.
-    fn ended_there(&self, started: &Started) -> Option<Ended> {
+    pub(super) fn ended_there(&self, started: &Started) -> Option<Ended> {
         let kept = self.starts.started(&started.held, &started.machine)?;
         kept.ended
     }
 
-    /// Why no session of the start `started` was present within
-    /// `patience`, and what came of it: how its program ended, where it
-    /// ended here, with the last line it drew where its asker may be
-    /// told one ([`Self::last_line`]); how and how long after it was
-    /// held its hold ended, where it started on another machine and
-    /// the book of starts keeps that ([`Self::ended_there`]), with no
+    /// What came of the start `started`, waited on for `patience`,
+    /// where the hold it began ended before a session of it was
+    /// present and how reads: how its program ended, where it ended
+    /// here, with the last line it drew where its asker may be told
+    /// one ([`Self::last_line`]); how and how long after it was held
+    /// its hold ended, where it started on another machine and the
+    /// book of starts keeps that ([`Self::ended_there`]), with no
     /// line, which no link carries, and no words that join or end a
-    /// hold that is gone; otherwise ended as a fork's is. One whose
-    /// program ended first, as `ended_first` says, is left to let go.
+    /// hold that is gone. None where no such end reads. It ends
+    /// nothing, so a lane a worker's session sprouted is told by it
+    /// too, in the words a person's sprout is.
+    pub(super) async fn ended_early(
+        &self,
+        started: &Started,
+        patience: Duration,
+    ) -> Option<Unproved> {
+        let shown = format!("it started on {} as {}", started.machine, started.held);
+        if started.machine == self.machine {
+            let (ended, whole) = self.kept_whole(&started.held).await?;
+            return Some(Unproved {
+                why: format!(
+                    "{shown}, which {} at {} before a session of it was present",
+                    ended.how(),
+                    ended.at
+                ),
+                early: true,
+                line: whole
+                    .then(|| self.last_line(started, patience, &ended))
+                    .flatten(),
+            });
+        }
+        let ended = self.ended_there(started)?;
+        Some(Unproved {
+            why: format!(
+                "{shown}, which {} there {} ms after it was held, before a session of it was \
+                 present",
+                how(ended),
+                ended.after_ms
+            ),
+            early: true,
+            line: None,
+        })
+    }
+
+    /// Why no session of the start `started` was present within
+    /// `patience`, and what came of it: how its hold ended, where it
+    /// ended first and that reads ([`Self::ended_early`]); otherwise
+    /// ended as a fork's is. One whose program ended first, as
+    /// `ended_first` says, is left to let go.
     async fn never_present(
         &self,
         started: &Started,
         patience: Duration,
         ended_first: bool,
     ) -> Unproved {
+        if let Some(early) = self.ended_early(started, patience).await {
+            return early;
+        }
         let shown = format!("it started on {} as {}", started.machine, started.held);
-        if started.machine == self.machine {
-            if let Some((ended, whole)) = self.kept_whole(&started.held).await {
-                return Unproved {
-                    why: format!(
-                        "{shown}, which {} at {} before a session of it was present",
-                        ended.how(),
-                        ended.at
-                    ),
-                    early: true,
-                    line: whole
-                        .then(|| self.last_line(started, patience, &ended))
-                        .flatten(),
-                };
-            }
-            if ended_first {
-                return Unproved::late(format!(
-                    "{shown}, whose program ended before a session of it was present, \
-                     though how it ended can't be read"
-                ));
-            }
-        } else if let Some(ended) = self.ended_there(started) {
-            return Unproved {
-                why: format!(
-                    "{shown}, which {} there {} ms after it was held, before a session of it \
-                     was present",
-                    how(ended),
-                    ended.after_ms
-                ),
-                early: true,
-                line: None,
-            };
+        if started.machine == self.machine && ended_first {
+            return Unproved::late(format!(
+                "{shown}, whose program ended before a session of it was present, though how \
+                 it ended can't be read"
+            ));
         }
         let ended = self.ended_fork(started).await;
         let how = if started.machine == self.machine {

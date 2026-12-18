@@ -1,9 +1,9 @@
 /**
- * World's push gate's own line of walks, as the queue reads it, so a walk
+ * A heavy checkout's push gate's own line of walks, as the queue reads it, so a walk
  * waiting there holds none of the places walks wait for here.
  *
  * Run as an agent's `git`, the gate has every fetch, pull, gc and repack
- * of a repository that borrows World's objects wait for its one turn,
+ * of a repository that borrows a heavy checkout's objects wait for its one turn,
  * through a ticket in `world-walk-queue` in the runtime folder
  * (world-push-gate's queue.rs): named `class.placed.pid` while it waits,
  * renamed `held.` and that once it holds the turn. A walk given its place

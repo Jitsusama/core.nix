@@ -67,7 +67,7 @@ export const WORLD_PUSH_TURN: Turn = {
 	saying: "this one waits its turn",
 	goes: ["its turn came after", "this one goes on", "this push goes on"],
 	longestMs: 35 * 60 * 1000,
-	keeper: "World's push gate",
+	keeper: "a heavy checkout's push gate",
 };
 
 /**

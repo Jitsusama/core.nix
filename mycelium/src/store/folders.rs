@@ -132,7 +132,7 @@ const KEPT: &str = ".asking";
 
 /// What the name of a file holding the carries a machine's node told of
 /// ends with, after the machine's name.
-const TOLD: &str = ".carries";
+pub const TOLD: &str = ".carries";
 
 /// The field naming the machine a session runs on, written only on the
 /// presence of a session elsewhere.

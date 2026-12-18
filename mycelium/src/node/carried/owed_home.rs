@@ -6,17 +6,20 @@
 //! The node of a machine nothing made owes none, reads no record a
 //! second time and lays nothing. A made machine's reads its record
 //! of carries whole once more a look, and for each carry owed, the
-//! newest so many, the handover its session left by.
+//! newest so many, the handover its session left by, and once a
+//! look its own timings, for what each carry took (`timed.rs`).
 
 use std::collections::HashSet;
 
 use serde_json::Value;
 
 use super::super::Shared;
+use super::timed;
 use crate::carry::kept::owed_home::{self, Beside};
 use crate::carry::{kept, ordered};
 use crate::share::exchange::Places;
 use crate::store::Store;
+use crate::timings::Carry;
 
 /// How the log's line opens, said once until they read, where what
 /// is owed the machine that made this one can't be worked out.
@@ -25,27 +28,35 @@ const UNOWED: &str = "the carries owed the machine that made this one can't be";
 impl<S: Store> Shared<S> {
     /// This node's own carries shown at `since`, each as it tells
     /// its links of it ([`kept::told`]) with when it was ordered,
-    /// newest first. Before it answers it lays apart those it owes
-    /// the machine that made it ([`Self::lay_owed_home`]), which are
-    /// none of these.
+    /// newest first, and with what it took where this machine was
+    /// made by another and its timings say ([`timed::timed`]).
+    /// Before it answers it lays apart those it owes the machine
+    /// that made it ([`Self::lay_owed_home`]), which are none of
+    /// these.
     pub(in crate::node) fn own_carries_told(
         &self,
         since: jiff::Timestamp,
     ) -> Vec<(jiff::Timestamp, Value)> {
         let here = self.carries_here(since);
+        let took = self.carries_timed(since);
         if let Some(shares) = self.shares.as_deref() {
-            self.lay_owed_home(shares, &here, since);
+            self.lay_owed_home(shares, (&here, &took), since);
         }
         here.iter()
-            .map(|carry| (carry.at, self.told_as_seen(carry)))
+            .map(|carry| (carry.at, self.told_as_seen(carry, &took)))
             .collect()
     }
 
     /// `carry` as this node tells of it: with whether its session
-    /// refused, saying why, and whether it left, by its handover.
-    fn told_as_seen(&self, carry: &kept::Kept) -> Value {
+    /// refused, saying why, whether it left, by its handover, and
+    /// what it took, where a line of `took` is its own.
+    fn told_as_seen(&self, carry: &kept::Kept, took: &[Carry]) -> Value {
         let seen = self.handed(carry);
-        kept::told(carry, seen.refused.as_deref(), seen.left)
+        let mut told = kept::told(carry, seen.refused.as_deref(), seen.left);
+        if let (Some(took), Some(told)) = (timed::timed(took, carry), told.as_object_mut()) {
+            told.insert(timed::TIMED.to_owned(), took);
+        }
+        told
     }
 
     /// Lays, for the end that tells the machine that made this one,
@@ -59,8 +70,15 @@ impl<S: Store> Shared<S> {
     /// one that made it owes nothing. Where the record of which
     /// made it, the carries or what was laid can't be read, or what
     /// is owed can't be laid, the log says so once and what was
-    /// laid stands.
-    fn lay_owed_home(&self, shares: &Places, shown: &[kept::Kept], since: jiff::Timestamp) {
+    /// laid stands. Each is told as one shown is, by the same lines
+    /// of `took`, so one that left its day between two looks is the
+    /// same line in both.
+    fn lay_owed_home(
+        &self,
+        shares: &Places,
+        (shown, took): (&[kept::Kept], &[Carry]),
+        since: jiff::Timestamp,
+    ) {
         let unread = |error: &std::io::Error| {
             let line = format!("{UNOWED} told it at this look: {error}");
             if self.unreadable.first_of(UNOWED, &line) {
@@ -79,7 +97,8 @@ impl<S: Store> Shared<S> {
         let shown: HashSet<&str> = shown.iter().map(|carry| carry.id.as_str()).collect();
         let owed = |one: &&Beside| !shown.contains(one.carry.id.as_str()) && one.owed(since);
         let owed = beside.iter().filter(owed).take(owed_home::MOST_OWED);
-        let owed: Vec<Value> = owed.map(|one| self.told_as_seen(&one.carry)).collect();
+        let owed = owed.map(|one| self.told_as_seen(&one.carry, took));
+        let owed: Vec<Value> = owed.collect();
         let left: Vec<Value> = owed.into_iter().filter(owed_home::left).collect();
         match owed_home::keep_owed(&shares.state, &left) {
             Ok(()) => self.unreadable.read_again(UNOWED),

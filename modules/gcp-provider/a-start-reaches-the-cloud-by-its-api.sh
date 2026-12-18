@@ -42,7 +42,7 @@
 #   is gcloud's, before the count or at the recount, a line in `stops`
 #   saying why and the line of how long the cloud took to hear saying
 #   `list fresh by gcloud`, and the start still goes by the API. A make counts by a fresh
-#   list of gcloud's always.
+#   list always.
 # - Where no token is said, what is said is no token, of too few
 #   letters or of one no token holds, the API takes it for none, or the
 #   reads are answered 503 or not at all, the start goes by gcloud as
@@ -565,8 +565,9 @@ counted_by_gcloud_for "the cloud's API answered 503 of the VMs in ${zone}" 'API_
 # here, as a filter the cloud read otherwise would give.
 counted_by_gcloud_for "the cloud's API listed the VMs here without ${place}, which it read" LIST_EMPTY=1
 
-# A make counts by a fresh list always, gcloud's: a kept one is a
-# start's alone to read.
+# A make counts by a fresh list always, asked of the API by itself:
+# a kept one is a start's alone to read
+# (a-make-reads-the-cloud-by-its-api.sh).
 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} before a make"
 if MYCELIUM_ASKER=${owner} "${provider}" start "${second}" 2>/dev/null; then
   fail "it started ${second} past the most"
@@ -577,8 +578,8 @@ afresh
 if MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" --lasting 600 >/dev/null 2>&1; then
   fail "it made a place past the most"
 fi
-listed_by_gcloud || fail "a make at the most counted by a kept list, not a fresh one of gcloud's"
-! grep -q '^curl	' "${ASKED}" || fail "a make asked the cloud's API"
+grep -qxF -- "${list_read}" "${ASKED}" || fail "a make at the most counted by a kept list, not a fresh one"
+! listed_by_gcloud || fail "a make at the most asked gcloud for the list the API gave it"
 rm -rf "${places}"/made-gcp-machine-full-*
 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
 MYCELIUM_ASKER=${owner} "${provider}" release "${second}" >/dev/null || fail "it didn't release ${second}"

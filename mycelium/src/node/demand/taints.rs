@@ -58,10 +58,10 @@ fn parted(words: &str) -> (&str, &str) {
 /// taints: a line `MACHINE KEY WHY` each, WHY optional, which keeps work
 /// off MACHINE unless it tolerates KEY. Each refuses outright (`never`)
 /// but a line whose third word is [`PREFERS_NOT`], its WHY what follows
-/// that word: its taint only prefers not, so MACHINE is refused nothing
-/// and is chosen after the others. Either narrows where work goes; the
-/// file can't widen it. Blank lines and lines starting `#` are passed
-/// over, as is a line naming a machine alone.
+/// that word: its taint only prefers not, so MACHINE refuses no work
+/// and is chosen after the others. Neither widens where work goes.
+/// Blank lines and lines starting `#` are passed over, as is a line
+/// naming a machine alone.
 #[must_use]
 pub fn taints_said(said: &str) -> Tainted {
     let mut tainted = Tainted::new();

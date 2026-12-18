@@ -248,6 +248,14 @@ describe("a line that answers nothing by naming", () => {
 describe("finding the one recent message a short id names", () => {
 	const ids = [question.id, "1796400000002-OTHER1-7-cccc3333"];
 
+	it("finds a message whose id names its hearers by the eight hex digits it ends on", () => {
+		const named = "1796400000000-ASKER1-7-ASKED1teeee5555";
+		const find = namedAmong(() => [question.id, named]);
+
+		expect(find("eeee5555")).toBe(named);
+		expect(find("ASKED1teeee5555")).toBeUndefined();
+	});
+
 	it("lists once for every id asked within the second", () => {
 		let now = 5000;
 		let listed = 0;

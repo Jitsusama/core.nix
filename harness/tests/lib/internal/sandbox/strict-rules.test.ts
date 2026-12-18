@@ -375,7 +375,7 @@ describe("the strict profile", () => {
 			);
 			expect(
 				hooksRules({ cwd, write: commit }),
-				"as World's nodes grant them",
+				"as Wharf's nodes grant them",
 			).toEqual(["--rox"]);
 		});
 
@@ -494,7 +494,7 @@ describe("the strict profile on a machine that grants more", () => {
 });
 
 describe("the strict profile above a repository", () => {
-	// A World node starts its lanes in /wharf, beside wharf.git, and
+	// A Wharf node starts its lanes in /wharf, beside wharf.git, and
 	// grants /wharf write whatever folder a lane starts in. Landlock only
 	// adds, so a folder granted whole grants the git folder in it.
 	let world: string;
@@ -574,11 +574,11 @@ describe("the strict profile above a repository", () => {
 		);
 	});
 
-	// Every session the machine starts takes the same grant, a World node's
-	// (World's build refuses /wharf itself), so none of them can plant a
+	// Every session the machine starts takes the same grant, a Wharf node's
+	// (Wharf's build refuses /wharf itself), so none of them can plant a
 	// hook in wharf.git; withholding the hooks would stop every lane's
 	// commit hooks on a node.
-	it("runs the repository's hooks under a World node's grants", () => {
+	it("runs the repository's hooks under a Wharf node's grants", () => {
 		const repository = join(world, "wharf.git");
 		const rules = strictRules({
 			home,

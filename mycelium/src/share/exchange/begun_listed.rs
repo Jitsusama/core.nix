@@ -16,6 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use super::super::moved::{Marks, recalled};
 use super::{Places, TAKEN_UP, is_quest, may_be_machine};
 
 /// A fault met looking at the workers' marks, kept to be said again:
@@ -141,9 +142,15 @@ fn absent(error: &io::Error) -> bool {
 /// a name that isn't there, or that hangs from what is no folder, is
 /// no mark. A fault says what couldn't be looked at as it lies under
 /// `state`: the mark where its folder can be looked into, and else
-/// the folder.
+/// the folder. A look is answered of a mark it found standing
+/// from what its table remembers ([`recalled`]), and of no other.
 fn marked(state: &Path, folder: &Path, id: &str) -> io::Result<bool> {
     let mark = folder.join(id);
+    let stands = || fs::metadata(&mark).is_ok().then_some(());
+    let kept = |marks: &Marks| marks.began(&mark);
+    if recalled(state, kept, stands, |marks, ()| marks.keep_began(&mark)).is_some() {
+        return Ok(true);
+    }
     match fs::metadata(&mark) {
         Ok(_) => Ok(true),
         Err(error) if absent(&error) => Ok(false),

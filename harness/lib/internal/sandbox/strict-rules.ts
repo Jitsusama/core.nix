@@ -466,7 +466,7 @@ function standingGitFolder(cwd: string, home: string): string | undefined {
  * can't. Only a plain folder, not a link, of this account's or root's
  * that no other may write, and that no path `written` is, holds or lies
  * in, so no strict command can plant a hook there. A write in the
- * repository beside it plants none: World's nodes grant its objects,
+ * repository beside it plants none: a cloud machine grants its objects,
  * refs, logs and trees' folders so a commit can be made, and moving
  * the hooks folder aside would take a write of the repository itself.
  * Nothing otherwise.

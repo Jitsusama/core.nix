@@ -89,6 +89,64 @@ describe("a session's landings", () => {
 		expect(unsaid?.text).not.toContain("For the person");
 	});
 
+	// On one machine, 00:00 to 06:45 UTC on 18 December, 129 sessions
+	// wrote 330 landing lines by hand beside 361 of these notes, to say
+	// the commit, what undoes it and what is known wrong. The note says
+	// all three, so the landing is said once.
+	it("says what it landed as, what undoes it and what is known wrong with it", async () => {
+		const { emit } = await startSession();
+		const page = "https://github.com/Jitsusama/agentic-harness.pi/pull/924";
+
+		emit(
+			SESSION_LANDED,
+			landing("agentic-harness.pi#924", {
+				what: "Count the Widgets by Hand",
+				nothingForPerson: true,
+				commit: "a7ba8cf6a4d2c0ffee11",
+				undo: "git revert -m 1 a7ba8cf6a4d2c0ffee11",
+				wrong: "no machine ran it; a killed counter loses its count",
+				url: page,
+			}),
+		);
+
+		const [told] = sentOut();
+		expect(told?.text).toBe(
+			`${told?.from} landed agentic-harness.pi#924, Count the Widgets by Hand. For the person: nothing. Merged as a7ba8cf6a4d2. Undo: git revert -m 1 a7ba8cf6a4d2c0ffee11. Known wrong: no machine ran it; a killed counter loses its count. ${page} Said by the mesh; feedback to ${told?.from}.`,
+		);
+	});
+
+	it("says none is known wrong where the merge said so, and nothing of it where the merge said nothing", async () => {
+		const { emit } = await startSession();
+
+		emit(SESSION_LANDED, landing("agentic-harness.pi#925", { wrong: "none" }));
+		emit(SESSION_LANDED, landing("agentic-harness.pi#926"));
+
+		const [said, unsaid] = sentOut();
+		expect(said?.text).toContain(" Known wrong: none. ");
+		expect(unsaid?.text).not.toContain("Known wrong");
+	});
+
+	// Nobody gave a found merge its words, and what the harness worked
+	// out of it is the finder's guess at another's change.
+	it("says none of the three of a merge it found", async () => {
+		const { emit } = await startSession();
+
+		emit(
+			SESSION_LANDED,
+			landing("agentic-harness.pi#927", {
+				untold: true,
+				commit: "a7ba8cf6a4d2c0ffee11",
+				undo: "git revert -m 1 a7ba8cf6a4d2c0ffee11",
+				wrong: "no machine ran it",
+			}),
+		);
+
+		const [told] = sentOut();
+		expect(told?.text).not.toContain("Merged as");
+		expect(told?.text).not.toContain("Undo:");
+		expect(told?.text).not.toContain("Known wrong");
+	});
+
 	it("tells nobody of a plan item ticked", async () => {
 		const { emit } = await startSession();
 

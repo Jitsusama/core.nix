@@ -33,7 +33,9 @@
  * crosses folders (`tests/**`) covers `tests/package` by its words,
  * and the run leaves that folder out whatever a line names. A file
  * with such an ending that no test imports is passed by this and
- * judged by no test. And the list is main's copy while this rule is
+ * judged by no test: in the source, another rule names each one that
+ * holds code (a-test-reaches-every-source-file-with-code.test.ts).
+ * And the list is main's copy while this rule is
  * the head's until it lands, so a change to both is read by whoever
  * reads the change: the gate's desk turns back a head that moves the
  * list without its keeper's yes.

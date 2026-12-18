@@ -30,7 +30,8 @@ add a level every import then names.
 - `steerer.ts`: the person's words and acts from outside the window,
   through the steer inboxes.
 - `no-turn.ts`: a steer's words that ask no turn, handed over with
-  none, and each said heard once a model call has read it.
+  none, kept for the start after a process that ended holding them,
+  and each said heard once a model call has read it.
 - `fill-prompt.ts`: a steer's fill, the person's words put in the
   prompt unsent.
 - `steer-counts.ts`: what the session's log counts of an answer
@@ -46,6 +47,9 @@ add a level every import then names.
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
+- `elsewhere.ts`: what a landing is to the other peers here: a
+  file its name gives to nobody here, passed by unread, and the
+  parked peer a message carried in wakes.
 - `vouched.ts`: what the machine's node vouches for of the messages
   heard, settled before any is routed: a receptor's signal, the
   node's own question, and a line that a session elsewhere holds

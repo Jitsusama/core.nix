@@ -13,9 +13,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::super::{Shared, no_repository, shown_by, write};
+use super::super::super::{Shared, no_repository, write};
 use super::super::{Reply, Said, own, reads};
-use super::Sprouting;
+use super::{Sprouting, ended_first};
 use crate::declared::Kind;
 use crate::facts::{Attended, Machine};
 use crate::hold::end::{Asker, Ending};
@@ -752,7 +752,9 @@ const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 /// many and a link that may be down, and a node that merely can't see a
 /// lane must never end one that may live. An ask again under its name joins
 /// the start and waits again, and the cell ends it by the end the refusal
-/// names ([`ended`]).
+/// names ([`ended`]). One whose hold this node's book of starts comes to
+/// keep the end of first is refused then, saying how it ended and, where
+/// it was `named`, that its name stays held ([`ended_first`]).
 ///
 /// The answer says the address that session is present as, where the
 /// sessions listed show one alone in the lane's hold, busy or idle,
@@ -771,13 +773,16 @@ pub(super) async fn present<S: Store>(
     shared: &Shared<S>,
     address: &str,
     mut started: Started,
+    named: bool,
 ) -> Result<Started, String> {
-    let shown = shared
-        .present_within(&shown_by(&started), PRESENT_WITHIN)
-        .await;
+    let shown = ended_first::present_before(shared, &started, PRESENT_WITHIN).await;
     if let Some(shown) = shown {
         started.address = shared.its_own(&started, shown);
         return Ok(started);
+    }
+    let waited = (PRESENT_WITHIN, named);
+    if let Some(why) = ended_first::refused(shared, address, &started, waited).await {
+        return Err(why);
     }
     let (on, held) = (&started.machine, &started.held);
     let shown = format!(
