@@ -649,8 +649,8 @@
 # held 110 higher, at 52293, the one file
 # tests/vm/network/slice-tally-vm-test.py and no more, so the room main
 # had stays what it was.
-# Such a count rests too while the kernel says the machine's work waits
-# on its disks. That the unit, under all it is denied, reads the
+# A machine's count of its disks rests too while the kernel says the
+# machine's work waits on its disks. That the unit, under all it is denied, reads the
 # kernel's word of that where a count looks for it, stays starting
 # through the rest and ends well with both disks kept anew once the
 # word says less is the kernel's and systemd's doing as the lock's is.
