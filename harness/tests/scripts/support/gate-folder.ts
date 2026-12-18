@@ -12,6 +12,7 @@
 
 import {
 	copyFileSync,
+	cpSync,
 	readdirSync,
 	readFileSync,
 	writeFileSync,
@@ -64,6 +65,33 @@ export function scriptsAtTop(from = SCRIPTS): string {
 		removeAll(kept);
 	});
 	return scriptsReading(kept, "", from);
+}
+
+/**
+ * The scripts in `from` with the line of `script` that `held` matches
+ * written as `line`: `from` itself where that is the line it holds,
+ * and otherwise a copy of the whole folder with the line written in,
+ * made once for the test file that asks and gone when its tests end.
+ * For a word that is the scripts' own, as one that puts a lane back,
+ * so a test of what a gate does at each word runs whichever way the
+ * word stands.
+ */
+export function scriptsHolding(
+	script: string,
+	held: RegExp,
+	line: string,
+	from: string,
+): string {
+	const text = readFileSync(join(from, script), "utf8");
+	if (held.exec(text)?.[0] === line) return from;
+	const kept: string[] = [];
+	afterAll(() => {
+		removeAll(kept);
+	});
+	const copy = folder(kept, "scripts");
+	cpSync(from, copy, { recursive: true });
+	writeFileSync(join(copy, script), text.replace(held, line));
+	return copy;
 }
 
 /**
