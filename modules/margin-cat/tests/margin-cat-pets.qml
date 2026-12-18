@@ -96,6 +96,14 @@ QtObject {
         expect("his bag is whole where it lies and whole past his head on his back",
             [side.length > 60, side.filter(name => lost(name, top(name) < 20 ? 25 : 0) > 0)],
             [true, []]);
+        // Stood behind it he was a head on a box, no leg of his seen. A foreleg stands
+        // on the ledge before the bag's near edge, his chest over its lip, and none is
+        // up on it (Joel, 2026-12-14 16:52Z, of two paws up on a letter: "it looks
+        // weird"), which the bag whole where it lies holds.
+        const planted = name => /[#=+']/.test(Drawings.poses[name][square - 2].slice(0, 12));
+        expect("where his bag lies a paw of his is on the ledge before it",
+            [side.filter(name => top(name) === 20).length,
+                side.filter(name => top(name) === 20 && !planted(name))], [16, []]);
     }
 
     // The puppy sat is one dog (Joel, 2026-12-17 23:10Z: "the puppy currently has way less

@@ -1963,7 +1963,11 @@ in
   # Taking his bag up and setting it down, between the bag laid on the ledge and his sit
   # with it on (puppyPostingSat). He stands over where it lies, his column 12 on its near
   # edge, and it's on his near side, every pixel of it before him: in A his head is low
-  # past its near end and his back and tail show over its top. Under him it was a sliver
+  # past its near end and his back and tail show over its top. His near foreleg stands on
+  # the ledge before its near edge (columns 7 to 11), braced forward from his chest where
+  # his head is up (B), so he's a dog stood half behind his bag, reaching into it, and
+  # not a head on a box; no paw is up on it (Joel, 2026-12-14 16:52Z, of two paws up on
+  # a letter: "it looks weird"). Under him it was a sliver
   # past his rump, and so a smaller bag than the one he'd laid (the same words of
   # Joel's as the trot's). It goes on by way of his sit, so it's never hidden
   # behind him and then on his back in one drawing (Joel, 2026-12-17 23:10Z: "way less
