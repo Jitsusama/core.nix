@@ -275,7 +275,7 @@ describe("resolveReference", () => {
 
 		it("names the checkout no provider knows as its host's", () => {
 			forge();
-			const result = resolveReference("12", { probe: inWorld });
+			const result = resolveReference("12", { probe: inWharf });
 			expect(!result.resolved && result.message).toContain(
 				"no provider knows the one at /Users/j/quay/trees/root/src as its host's",
 			);

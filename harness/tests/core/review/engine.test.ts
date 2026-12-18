@@ -187,10 +187,10 @@ describe("resolving a reference", () => {
 		await expect(refused).rejects.not.toThrow(/review\.references/);
 		await expect(refused).rejects.toThrow(/owner\/repo#123/);
 		// A shape of the person's own still needs its mapping, git or no git.
-		const shape = engine.resolve("what is this", "/src/world");
+		const shape = engine.resolve("what is this", "/src/wharf");
 		await expect(shape).rejects.toThrow(/review\.references/);
 		await expect(shape).rejects.toThrow(
-			"because git wouldn't run there: /src/world is a repository the sandbox doesn't keep read-only",
+			"because git wouldn't run there: /src/wharf is a repository the sandbox doesn't keep read-only",
 		);
 	});
 
