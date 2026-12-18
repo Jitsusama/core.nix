@@ -32,7 +32,7 @@ pub(super) fn a_sprouts(more: &Value) -> Vec<String> {
     for (word, value) in more.as_object().into_iter().flatten() {
         seed[word] = value.clone();
     }
-    crate::sprout::command("make tea", Some(&seed.to_string()))
+    sprout::command("make tea", Some(&seed.to_string()))
 }
 
 /// `fenced`, declaring no fence, running `command` and saying its
@@ -78,7 +78,7 @@ async fn a_relayed_sprout_that_makes_its_own_hypha_is_booked_as_a_rehearsal() {
 // and the same start without the word begins as it ever did.
 #[tokio::test]
 async fn a_relayed_start_that_makes_no_hypha_of_its_own_is_refused_as_a_rehearsal() {
-    let seedless = crate::sprout::command("make tea", None);
+    let seedless = sprout::command("make tea", None);
     let cases = [
         (
             a_sprouts(&json!({"quest": QUEST})),
