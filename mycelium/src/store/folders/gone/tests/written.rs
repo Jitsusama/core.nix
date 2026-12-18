@@ -349,23 +349,34 @@ fn waited_for(inode: u64) -> bool {
 /// Lets `lane-new` go on a thread of its own while this one holds the
 /// turn on tern's file in `claims`, runs `meanwhile` once the let-go
 /// waits its turn, or has ended where it takes none, then gives the
-/// turn up and waits for the let-go to end.
+/// turn up and waits for the let-go to end. The let-go's end is heard
+/// as its thread drops what it would send on, so each look waits on
+/// that end and not on a clock of its own; the case is given up after
+/// a minute of looks, since a let-go the kernel never lists as waiting
+/// would hold it for good.
 #[cfg(target_os = "linux")]
 fn let_go_as_another_writes(store: &Folders, claims: &Path, meanwhile: impl FnOnce()) {
     use rustix::fs::FlockOperation;
+    use std::sync::mpsc::{self, RecvTimeoutError};
+    use std::time::Duration;
+    const LOOK: Duration = Duration::from_millis(10);
+    const LOOKS: u32 = 6000;
     let held = fs::File::open(terns(claims)).expect("the file is opened");
     rustix::fs::flock(&held, FlockOperation::LockExclusive).expect("held as its writer holds it");
     let inode = held.metadata().expect("its stat").ino();
     let apart = store.clone();
-    let letting = std::thread::spawn(move || let_go(&apart, "lane-new"));
-    let began = std::time::Instant::now();
-    while !letting.is_finished() && !waited_for(inode) {
-        assert!(
-            began.elapsed() < std::time::Duration::from_secs(60),
-            "the session let go neither ended nor was seen to wait for its file"
-        );
-        std::thread::yield_now();
-    }
+    let (ending, ends) = mpsc::channel::<()>();
+    let letting = std::thread::spawn(move || {
+        let_go(&apart, "lane-new");
+        drop(ending);
+    });
+    let seen = (0..LOOKS).any(|_| {
+        waited_for(inode) || !matches!(ends.recv_timeout(LOOK), Err(RecvTimeoutError::Timeout))
+    });
+    assert!(
+        seen,
+        "the session let go neither ended nor was seen to wait for its file"
+    );
     meanwhile();
     drop(held);
     letting.join().expect("the session is let go");
