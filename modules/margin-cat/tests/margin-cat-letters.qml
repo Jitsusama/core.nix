@@ -725,9 +725,10 @@ QtObject {
         expect("drawn where she sat before, the ledge keeps the column it lay on, not her new one",
             [Letters.bears(home, home, "hers", "kept"), Letters.bears(home, moved, "hers", "kept"),
                 Letters.bears(home, null, "hers", "kept")], ["hers", "kept", "kept"]);
-        expect("he's still packing as she sits, so it waits to be laid beside her",
-            Letters.lays({ laid: null, drawn: home, up: true },
-                doing({ home: moved, place: moved })), { laid: moved, drawn: home, here: false });
+        expect("he's still packing as she sits, so it waits to be laid by her, that turn and on",
+            [null, moved].map(laid => Letters.lays({ laid, drawn: home, up: true },
+                doing({ home: moved, place: moved }))),
+            [null, moved].map(() => ({ laid: moved, drawn: home, here: false })));
         expect("and it's laid beside her new seat once he has gone from the old",
             Letters.lays({ laid: moved, drawn: home, up: false },
                 doing({ home: moved, place: moved })), { laid: moved, drawn: moved, here: true });
