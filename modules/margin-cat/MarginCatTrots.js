@@ -134,8 +134,7 @@ function banded(runs, within) {
     return [NEAR + EASE, runs, runs + SLOWS, runs + SLOWS + run,
         runs + SLOWS + run + QUICKENS];
 }
-function band(off, runs) {
-    const reach = banded(runs);
+function band(off, reach) {
     const found = reach.findIndex(to => off < to);
     return found < 0 ? reach.length : found;
 }
@@ -283,10 +282,11 @@ function between(from, to, hurries, how) {
     const eased = NEAR + EASE;
     const runs = { out: Math.max(HURRIES, hurries?.out ?? 0),
         back: Math.max(HURRIES, hurries?.back ?? 0) };
+    const reach = { out: banded(runs.out), back: banded(runs.back) };
     let meets = Math.floor(span / 2);
     if (hurries && span > 2 * eased) {
         meets = eased;
-        while (meets < span - eased && band(meets, runs.out) < band(span - meets, runs.back)) {
+        while (meets < span - eased && band(meets, reach.out) < band(span - meets, reach.back)) {
             meets += 1;
         }
     }
@@ -294,10 +294,10 @@ function between(from, to, hurries, how) {
     // After her, its trot is her walk's pace however short the way.
     const over = Math.max(0, (hurries ? 2 * FAR : Math.min(span, 2 * FAR)) - 2 * eased);
     const back = far(middle, to, { stops: true, over, glass, rounds: how.rounds,
-        hurries: hurries ? { from: runs.back, most: Math.max(1, band(meets, runs.out)),
+        hurries: hurries ? { from: runs.back, most: Math.max(1, band(meets, reach.out)),
             pace: hurries.pace } : undefined });
     const out = far(from, middle, { stops: false, over, glass, turned: how.turned,
-        hurries: hurries ? { from: runs.out, most: Math.max(1, band(span - meets, runs.back)),
+        hurries: hurries ? { from: runs.out, most: Math.max(1, band(span - meets, reach.back)),
             pace: hurries.pace } : undefined });
     const one = shown(out, true) + shown(back, false) <= MEETS;
     const last = out[out.length - 1];

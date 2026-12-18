@@ -1,19 +1,15 @@
-// How the margin's puppy goes after her to another window (Joel,
-// 2026-12-15: "i also think he should have like a mailbag and follow
-// after the kitty when I move windows and shit like that"), so it reads
-// as following and not as leaving and coming back: it packs the moment
-// she sets off, in a hurry, the pile raked into the bag with one forepaw;
-// it springs from where the bag was, and it drops beside her a beat
-// after she sits, the pile laid out again as he saw it (Rounds.brings).
-// The pile was gone twelve or thirteen seconds on a change of windows:
-// it packed and stood until she was off its top, trotted out by an end
-// of it, and came in by an end of her next only once she sat. Where her
-// way is all along level tops it doesn't spring: it runs after her in
-// sight and jumps the gaps she jumped (heads(), runs(); Joel, 2026-12-16:
-// "the puppy, when moving across windows, needs to jump like the kitty
-// instead of disappearing and reappearing"). And the forepaw's sweeps,
-// of which that rake is one. MarginCatPosts.js plans with these.
-// Imported as Follows.
+// How the margin's puppy goes after her to another window (Joel, 2026-12-15: "i also think
+// he should have like a mailbag and follow after the kitty when I move windows and shit
+// like that"), so it reads as following and not as leaving and coming back: it packs the
+// moment she sets off, in a hurry, the pile raked into the bag with one forepaw; it springs
+// from where the bag was, and it drops beside her a beat after she sits, the pile laid out
+// again as he saw it (Rounds.brings). The pile was gone twelve or thirteen seconds on a
+// change of windows: it packed and stood until she was off its top, trotted out by an end
+// of it, and came in by an end of her next only once she sat. Where her way is all along
+// level tops it doesn't spring: it runs after her in sight and jumps the gaps she jumped
+// (heads(), runs(); Joel, 2026-12-16: "the puppy, when moving across windows, needs to
+// jump like the kitty instead of disappearing and reappearing"). And the forepaw's sweeps,
+// of which that rake is one. MarginCatPosts.js plans with these. Imported as Follows.
 .pragma library
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
@@ -55,12 +51,13 @@ const JUMPS = {
         jaws: { soars: 0, rises: 0, tucks: 0, reaches: 1, stoops: 1 } }
 };
 const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6, clear: 11, low: 120 };
-// How much further off her than the bag's place it keeps as it runs
-// after her, by what it's told of her way, so it's never seen bearing
-// down on her; and to how many pixels it's found where its gallop to
-// close on her comes down to its trot.
+// How much further off her than the bag's place it keeps as it runs after her, by what
+// it's told of her way, so it's never seen bearing down on her; to how many pixels it's
+// found where its gallop to close on her comes down to its trot; and how many frames
+// lacks() says for a way that comes too near her.
 const CLEAR = 16;
 const CLOSES = 4;
+const NEAR = 4;
 
 // Letters slide while the puppy does what the script already has it doing
 // from step `from` on: the pile as it lies in each of `piles`, a frame
@@ -104,15 +101,13 @@ function spills(places, gap) {
         .map(place => Math.max(place, Letters.UNDER - Mail.PUSH * (at + 1))));
 }
 
-// It sweeps letters with a forepaw, stood at the bag, the letter it
-// keeps in its jaws or none, so the letters that came and went by
-// themselves have a paw on them (Joel, 2026-12-16: "natural flow of what
-// it does"). Sweeping the pile in, as it lies in each of `piles`, a
-// frame each, it reaches and draws back, twice for a long way, and they
-// go from the first. Sweeping them `out` (Posts.slips) it's the same
-// backwards: its paw drawn back as they start under the bag's lip, then
-// reached, and they go before it to where they lie, its paw on them to
-// the last frame. They used to be flicked out and slide on by themselves
+// It sweeps letters with a forepaw, stood at the bag, the letter it keeps in its jaws or
+// none, so the letters that came and went by themselves have a paw on them (Joel,
+// 2026-12-16: "natural flow of what it does"). Sweeping the pile in, as it lies in each of
+// `piles`, a frame each, it reaches and draws back, twice for a long way, and they go from
+// the first. Sweeping them `out` (Posts.slips) it's the same backwards: its paw drawn back
+// as they start under the bag's lip, then reached, and they go before it to where they lie,
+// its paw on them to the last frame. They used to be flicked out and slide on by themselves
 // as it turned to go and sit, or spill out while it sat and wagged.
 function sweeps(to, piles, out) {
     const [reaches, draws] = Mail.DRAWN.sweeps;
@@ -133,22 +128,19 @@ function rakes(to) {
     sweeps(to, spills(to.now.lie).slice(0, -1).reverse().concat([[]]), false);
 }
 
-// Whether it can go after her by the air: there's room over her top
-// under the screen's for its drawing to be whole out of sight, and her
-// top reaches the bag's place, where it springs and lands. Where not,
-// it goes and comes by her tops' ends, as it does for new mail
+// Whether it can go after her by the air: there's room over her top under the screen's for
+// its drawing to be whole out of sight, and her top reaches the bag's place, where it
+// springs and lands. Where not, it goes and comes by her tops' ends, as for new mail
 // (Rounds.way).
 function aloft(to) {
     return (to.screen?.top ?? 0) > 0 && to.ends > Mail.OVER;
 }
 
-// She has set off for another window, and it packs to go after her, a
-// pile he has `seen` that many of: up off its seat and to the bag at
-// its trot, a pixel a frame, where beside the pile it steps at half that
-// (Trots.near; she's off, and it hurries), one rake of its forepaw for
-// the pile, and the bag on with no stand after: it springs from there
-// (Rounds.goes), no turn and no wag first. The letter it holds out goes
-// with it in its jaws.
+// She has set off for another window, and it packs to go after her, a pile he has `seen`
+// that many of: up off its seat and to the bag at its trot, a pixel a frame, where beside
+// the pile it steps at half that (Trots.near; she's off, and it hurries), one rake of its
+// forepaw for the pile, and the bag on with no stand after: it springs from there
+// (Rounds.goes), no turn and no wag first. The letter it holds out goes with it in its jaws.
 function packs(to, seen) {
     const up = [[Mail.DRAWN.settles, Mail.SETTLES], [Mail.DRAWN.squats, Mail.STANDS],
         [Mail.DRAWN.stands, Mail.STANDS]];
@@ -188,18 +180,16 @@ function lands(to, waited) {
     Rounds.unloads(to);
 }
 
-// Whether it can run after her in sight, stood with its bag on as the
-// `puppy` is on the ledge that `lies`, to her seat to be, the ledge laid
-// `at` it (as Letters.laid takes it) over the `tops` her way crosses,
-// each a tile's { left, top, width }: her way is all along level tops
-// and over the gaps between, each top wide enough to land on, it stands
-// whole on one, and her next top has room for it and the pile on the
-// side it comes from, since it never passes her. It gives the `side`
-// the pile lies on next, the `puppy` as it's counted from her seat there
-// without a step (Letters.along), drawn `past` her top's end, and the
-// `gaps` it jumps on its way, each from where the nearer top ends to
-// where the further begins, in its pixels out from her middle; null
-// where it can't, and it goes after her by the air (aloft()).
+// Whether it can run after her in sight, stood with its bag on as the `puppy` is on the
+// ledge that `lies`, to her seat to be, the ledge laid `at` it (as Letters.laid takes it)
+// over the `tops` her way crosses, each a tile's { left, top, width }: her way is all along
+// level tops and over the gaps between, each top wide enough to land on, it stands whole on
+// one, and her next top has room for it and the pile on the side it comes from, since it
+// never passes her. It gives the `side` the pile lies on next, the `puppy` as it's counted
+// from her seat there without a step (Letters.along), drawn `past` her top's end, and the
+// `gaps` it jumps on its way, each from where the nearer top ends to where the further
+// begins, in its pixels out from her middle; null where it can't, and it goes after her by
+// the air (aloft()).
 function heads(lies, at, puppy, tops) {
     if (!lies || !puppy || !at.seat || !tops) {
         return null;
@@ -342,7 +332,7 @@ function lacks(way, wait, her) {
         frames += step.ms / her.tick;
         const ahead = her.sits > 0 ? her.out * Math.max(0, 1 - frames / her.sits) : 0;
         if (frames < her.sits && step.x - ahead < Mail.OVER + CLEAR) {
-            return 4;
+            return NEAR;
         }
     }
     return Math.max(0, Math.ceil(her.sits + BEAT - frames));
@@ -368,17 +358,16 @@ function trails(way, wait, her) {
     return true;
 }
 
-// Packed and stood with its bag on, it runs after her in sight, along
-// the tops she crossed and over each gap in a jump where she jumped it
-// (jumps()), to the bag's place by her seat, where it halts, its hail,
-// and the script may stop (Joel, 2026-12-16: "the puppy, when moving
-// across windows, needs to jump like the kitty instead of disappearing
-// and reappearing"). The `chase` says the `gaps` (heads()), how far out
-// `her` middle is now, the ms `left` till she sits and whether it has just
-// `landed`, when it's up out of its landing with no crouch. Turned to her
-// first where it faced away, it watches her go and sets off so that it's never nearer her
-// than the bag's place and never before her (lacks()); it runs first to close where she's
-// further ahead than HEEL and then trails her at her `pace` (Trots.hers, trails(); E6N55C,
+// Packed and stood with its bag on, it runs after her in sight, along the tops she crossed
+// and over each gap in a jump where she jumped it (jumps()), to the bag's place by her
+// seat, where it halts, its hail, and the script may stop (Joel, 2026-12-16: "the puppy,
+// when moving across windows, needs to jump like the kitty instead of disappearing and
+// reappearing"). The `chase` says the `gaps` (heads()), how far out `her` middle is now,
+// the ms `left` till she sits and whether it has just `landed`, when it's up out of its
+// landing with no crouch. Turned to her first where it faced away, it watches her go and
+// sets off so that it's never nearer her than the bag's place and never before her
+// (lacks()); it runs first to close where she's further ahead than HEEL and then trails
+// her at her `pace` (Trots.hers, trails(); E6N55C,
 // 2026-12-18: "a dog that hurries to catch her up and then falls in behind her", where it
 // kept whatever gap its pack left, a second late), and once she has sat it gallops to
 // HURRIES short of its stop (Trots.between), no pile lying there yet: of the two it takes
@@ -407,10 +396,11 @@ function runs(to, chase) {
             Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
         return paces(from, her, hurried);
     };
-    // Through a step where it sets off at once (Joel, 2026-12-16: "natural
-    // flow of what it does"); with her to watch first, about where it stands.
+    // Through a step where it sets off at once (Joel, 2026-12-16: "natural flow of what it
+    // does"); with her to watch first, about where it stands, where it has a turn to make.
     const swung = sets(Mail.TURNED.away);
-    const { wait, way } = Math.round(swung.wait) > 0 ? sets(Mail.TURNED.spot) : swung;
+    const spins = stood.puppy.faces > 0 && Math.round(swung.wait) > 0;
+    const { wait, way } = spins ? sets(Mail.TURNED.spot) : swung;
     Rests.watches(to, Math.round(wait));
     for (const step of to.steps.slice(begun)) {
         step.stands.puppy.past = 1;
@@ -424,16 +414,21 @@ function runs(to, chase) {
     to.steps[to.steps.length - 1].rest = true;
 }
 
-// Its way after `her` to the bag's place `from` that far out, and the
-// frames it waits first, by the rules of runs(): `hurried` gives the
-// way that trots at her pace for so far `out` from its start and
-// gallops to so far `back` from its stop.
-function paces(from, her, hurried) {
+// Its way after `her` to the bag's place `from` that far out, and the frames it waits
+// first, by the rules of runs(): `tried` gives the way that trots at her pace for so far
+// `out` from its start and gallops to so far `back` from its stop, each made once however
+// often it's asked for.
+function paces(from, her, tried) {
+    const made = {};
+    const hurried = (out, back) => {
+        const which = `${out} ${back}`;
+        made[which] = made[which] ?? tried(out, back);
+        return made[which];
+    };
     const trot = hurried(from, 0);
-    // Set off that many frames from now: at its trot till she sits and
-    // its gallop then, or, where she's far enough ahead, at its gallop
-    // first, down to its trot the least way back from its stop that
-    // keeps her pace behind her (trails()).
+    // Set off that many frames from now: at its trot till she sits and its gallop then, or,
+    // where she's far enough ahead, at its gallop first, down to its trot the least way back
+    // from its stop that keeps her pace behind her (trails()).
     const planned = after => {
         const late = hurried(after >= her.sits ? 0
             : from - Trots.read(trot, (her.sits - after) * her.tick).x, 0);
@@ -454,11 +449,17 @@ function paces(from, her, hurried) {
         const soon = hurried(0, most);
         return Trots.lasts(soon) < Trots.lasts(late) ? soon : late;
     };
+    // Too near her yet, it waits NEAR frames more at a time till it isn't: how many, found
+    // by halving (Rests.fewest), not one by one, each a search of ways. A walk of hers of
+    // 24 s held the thread that hears Joel's keys nine seconds (0AC8C136, 2026-12-18).
+    const near = at => at < her.sits && lacks(planned(at), at, her) === NEAR;
     let wait = 0;
     let way = planned(wait);
     for (let more = lacks(way, wait, her); more > 0 && wait < her.sits;
         more = lacks(way, wait, her)) {
-        wait += more;
+        const waited = wait;
+        wait += more === NEAR ? NEAR * Rests.fewest(n => !near(waited + NEAR * n),
+            Math.ceil((her.sits - waited) / NEAR)) : more;
         way = planned(wait);
     }
     return { wait, way };
