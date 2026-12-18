@@ -12,7 +12,8 @@
 //! `replies`, how many it has; or `slack/WORKSPACE/mentions/USER`, what
 //! waits on the person signed in, by their id, with `waiting`, how many
 //! messages wait on them now, `latest`, the stamp of the newest that has
-//! waited in a channel since the daemon started, which only ever rises, and
+//! waited in a channel since the daemon started, or that a search found
+//! mentioning them in one, a thread's reply too, which only ever rises, and
 //! `where`, the id of the channel that one is in (`waits.rs`). WORKSPACE is
 //! the one word the machine gives the workspace signed in to
 //! (`SLACK_SENSE_WORKSPACE`, home.nix); a unit of any other, of any other
@@ -77,10 +78,14 @@
 //! rounds long rests once a conversation of several units. What
 //! waits on the person is counted from what the round already read,
 //! and costs Slack one ask of what a conversation is, a round at most,
-//! for the newest message waiting where that isn't known yet. With
-//! nothing wanted, Slack is asked nothing. It only ever reads:
-//! `conversations.history`, `conversations.replies` and
-//! `conversations.info`.
+//! for the newest message waiting where that isn't known yet. Where
+//! a cell senses what waits, Slack is also searched for the person's
+//! mentions, every other round and beyond the units a round reads, so
+//! one in a thread's reply is told, which no history gives; both asks
+//! are made in `mentioned.rs`.
+//! With nothing wanted, Slack is asked nothing. It only ever reads:
+//! `conversations.history`, `conversations.replies`,
+//! `conversations.info` and `search.messages`.
 //!
 //! A node that refuses a line of what was found still took the others,
 //! and one that answers nothing fails to say what is wanted first, so a
@@ -96,6 +101,7 @@
 //! every unit of it, shows failing on the node's networks.
 
 mod direct;
+mod mentioned;
 mod round;
 mod sorts;
 mod unit;
@@ -116,10 +122,11 @@ use crate::unreads::Said;
 use crate::unreads::State;
 use crate::{Account, Slack, refuses_the_sign_in};
 
+pub use mentioned::{Mention, mentions};
 pub use round::Round;
 pub use sorts::{RESTS_UNSAID, Sorts, Stop};
 pub use unit::{Listed, Sort, Wanted, is_id, is_stamp, newest, sort_of, thread, wanted};
-pub use waits::{HELD_ROUNDS, Waits};
+pub use waits::{FOUND_BEFORE, HELD_ROUNDS, Waits};
 
 /// The source, as its units open.
 pub const SOURCE: &str = "slack";
@@ -259,6 +266,9 @@ pub struct Sense {
     /// Whether what is read with is lent to the machine, so a unit of a
     /// direct message is read for its cell (`direct.rs`).
     lent: bool,
+    /// The asking rounds yet before Slack is next searched for the
+    /// person's mentions (`mentioned.rs`).
+    search_in: u32,
 }
 
 impl Sense {
@@ -301,6 +311,7 @@ impl Sense {
             waits: Waits::default(),
             told: Told::default(),
             lent: false,
+            search_in: 0,
         })
     }
 
@@ -360,7 +371,9 @@ impl Sense {
             .collect();
         self.sorts.keep(|id| {
             let named = |(_, wanted): &(Unit, Wanted)| wanted.conversation() == Some(id);
-            shaped.iter().any(named) || said.messages.iter().any(|message| message.channel == id)
+            shaped.iter().any(named)
+                || said.messages.iter().any(|message| message.channel == id)
+                || self.waits.names(id)
         });
         let read = self.read_for_cells(&shaped, listed);
         let mentions = read.iter().find(|(_, wanted)| *wanted == Wanted::Mentions);
@@ -370,8 +383,10 @@ impl Sense {
         let quiet = slack.quiet().is_some();
         let asking = !quiet && self.resting == 0;
         // Whether Slack is left alone this round though a unit wants it.
+        let searches = mentions.as_ref().is_some_and(|unit| self.searches(unit));
         let mut stopped = !asking
             && (read.iter().any(|(_, wanted)| wanted.asks())
+                || searches
                 || mentions.is_some() && self.unsorted(said, listed).is_some());
         let mut handed = Vec::new();
         for (unit, wanted) in self.due(&read, quiet) {
@@ -387,6 +402,11 @@ impl Sense {
             }
         }
         if let Some(unit) = mentions {
+            // Searched before what waits is told, so a mention found in
+            // a thread's reply is told in the round that found it.
+            if asking && !stopped {
+                stopped = !self.searched(slack, account, &unit, notes);
+            }
             // Asked after the units, so one's answer is never asked for
             // again here.
             if asking
@@ -449,35 +469,6 @@ impl Sense {
             || wanted
                 .conversation()
                 .is_some_and(|id| self.sorts.counted_at_rest(id))
-    }
-
-    /// The conversation Slack is to be asked the sort of so the newest
-    /// message waiting on the person can be told ([`Waits::unsorted`]).
-    fn unsorted(&self, said: &Said, listed: &Listed) -> Option<String> {
-        let sorts = &self.sorts;
-        let unsorted = self
-            .waits
-            .unsorted(said, |id| sorts.of(id, listed), |id| sorts.rests(id));
-        unsorted.map(str::to_owned)
-    }
-
-    /// Asks Slack what sort the conversation `id` is, for what waits on
-    /// the person, and answers whether the round goes on: a stop rests
-    /// the asking and is held against `id`, as a unit's is.
-    fn sorted(
-        &mut self,
-        slack: &Slack,
-        account: &Account,
-        id: &str,
-        notes: &mut dyn Write,
-    ) -> bool {
-        if self.sorts.asked(slack, account, id) == Err(Short::Stop) {
-            self.sorts.stopped(id, None, false);
-            self.stops(notes);
-            return false;
-        }
-        self.answers(notes);
-        true
     }
 
     /// Whether the sign-in is of the workspace read for cells, said once

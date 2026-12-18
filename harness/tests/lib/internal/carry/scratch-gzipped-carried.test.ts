@@ -139,7 +139,7 @@ describe("a scratch's archive, leaving for a machine that says its arrival unzip
 			file: CROSSED,
 			files: 1,
 			bytes: 4,
-			stayed: HIDDEN.stayed,
+			...HIDDEN,
 			stayedNeeded: 1,
 		});
 		expect(done.sizes[CROSSED], "its own bytes are said").toBe(

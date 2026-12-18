@@ -72,7 +72,7 @@
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
-//! - `cell_spend`: what spend-watch says one cell spent, for its page and its row.
+//! - `cell_spend`: what one cell spent, the watch's word or its own floor, for its page and row.
 //! - `started_by`: who started a cell, as the node reads it, for its page.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.

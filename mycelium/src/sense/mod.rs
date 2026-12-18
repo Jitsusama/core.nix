@@ -15,9 +15,15 @@
 //! The unit is everything at and beneath its path. `on` names the fields
 //! whose change it wants word of, any change where it names none; every
 //! other term names a field and the values it may hold, and each term
-//! must hold. So a sense is a subset of a coarser unit, said without the
-//! receptor reading anything more: what one cell wants of a repository's
-//! changes and another of one change are cut from the same reading.
+//! must hold. A value may be a range, `LEAST..MOST` with either end
+//! left out, which a field that holds a count or a time is held to
+//! ([`range`]). `into` names fields that each have a term of their own:
+//! a sense with it is told a reading only where one of them came into
+//! what its term names with that reading, so once as a count crosses
+//! into a range and not at each move within it. So a sense is a subset
+//! of a coarser unit, said without the receptor reading anything more:
+//! what one cell wants of a repository's changes and another of one
+//! change are cut from the same reading.
 //!
 //! A cell says its senses in its own presence, each a standing want of
 //! kind [`KIND`] in the presence's `wanting` list, as a secret ask is,
@@ -51,6 +57,7 @@ pub mod changes;
 mod cover;
 pub mod kept;
 mod open;
+mod range;
 mod said;
 pub mod sources;
 mod wanted;
@@ -76,6 +83,10 @@ pub const LONGEST: usize = 256;
 
 /// The term naming the fields whose change is wanted.
 pub const ON: &str = "on";
+
+/// The term naming the fields one of which must have come into what
+/// its own term names.
+pub const INTO: &str = "into";
 
 /// The most sayings of what was found a node's worker socket answers
 /// on one connection: twice what a node holds, at the most lines a
@@ -112,7 +123,7 @@ const DEEPEST: usize = 8;
 /// The longest one part of a path, or one value of a term, may be.
 const LONGEST_PART: usize = 100;
 
-/// The most terms a sense may hold, `on` among them.
+/// The most terms a sense may hold, `on` and `into` among them.
 const MOST_TERMS: usize = 8;
 
 /// The most values one term may name.
@@ -246,6 +257,42 @@ pub struct Event {
     /// What each field holds now: one value, or several where a field
     /// is a list.
     pub fields: BTreeMap<String, Vec<String>>,
+    /// What each field that changed held before, where it held
+    /// anything ([`before`]).
+    pub before: BTreeMap<String, Vec<String>>,
+}
+
+impl Event {
+    /// The event of a reading that said `said` of `unit`, which held
+    /// `was` before it: what the unit holds now and which fields
+    /// changed ([`changes::read`]), and what each of those held
+    /// before ([`before`]).
+    #[must_use]
+    pub fn read(unit: &Unit, was: Option<&changes::Fields>, said: &changes::Fields) -> Self {
+        let (fields, changed) = changes::read(was, said);
+        Self {
+            unit: Some(unit.clone()),
+            before: before(was, &changed),
+            changed,
+            fields,
+        }
+    }
+}
+
+/// What each of `changed` held in `was`, what a unit held before a
+/// reading, where it held anything: what an [`Event`] of that reading
+/// says its fields held before.
+#[must_use]
+pub fn before(was: Option<&changes::Fields>, changed: &BTreeSet<String>) -> changes::Fields {
+    let held = |field: &String| Some((field.clone(), was?.get(field)?.clone()));
+    changed.iter().filter_map(held).collect()
+}
+
+/// Whether the field `field` of `source` holds names, a stranger's
+/// words each held as a value is: a value of its term is the name it
+/// spells, and never a range.
+fn names(source: &str, field: &str) -> bool {
+    (source == changes::SOURCE && field == changes::FAILED) || kept::names(source, field)
 }
 
 /// What a cell wants to be told: a unit, and the terms narrowing it.
@@ -255,7 +302,11 @@ pub struct Sense {
     said: String,
     unit: Unit,
     on: BTreeSet<String>,
+    into: BTreeSet<String>,
     terms: BTreeMap<String, BTreeSet<String>>,
+    /// The ranges each term's values say, where its field holds no
+    /// names and they say any.
+    ranges: BTreeMap<String, Vec<range::Range>>,
 }
 
 impl Sense {
@@ -267,8 +318,9 @@ impl Sense {
     /// When it is longer than [`LONGEST`], its unit is none, or a term
     /// isn't a key of lowercase letters, `=`, and 1 to 8 values of a
     /// part's letters, `:`, `/`, `(` and `)`, none opening with `-`;
-    /// when `on` names what no key could be, a key is named twice, or
-    /// there are more than 8 terms.
+    /// when `on` or `into` names what no key could be, `into` names a
+    /// field with no term of its own, a key is named twice, or there
+    /// are more than 8 terms.
     pub fn parse(said: &str) -> Result<Self, String> {
         if said.len() > LONGEST {
             return Err(format!(
@@ -291,9 +343,9 @@ impl Sense {
                      letters, digits and '._-:/()', none opening with '-'"
                 ));
             }
-            if key == ON && !values.iter().all(|field| is_key(field)) {
+            if [ON, INTO].contains(&key) && !values.iter().all(|field| is_key(field)) {
                 return Err(format!(
-                    "the term {ON} names fields, each 1 to {LONGEST_SOURCE} lowercase letters"
+                    "the term {key} names fields, each 1 to {LONGEST_SOURCE} lowercase letters"
                 ));
             }
             let values: BTreeSet<String> = values.into_iter().map(str::to_owned).collect();
@@ -305,11 +357,29 @@ impl Sense {
             }
         }
         let on = terms.remove(ON).unwrap_or_default();
+        let into = terms.remove(INTO).unwrap_or_default();
+        if !into.iter().all(|field| terms.contains_key(field)) {
+            return Err(format!(
+                "the term {INTO} names fields that each have a term of their own"
+            ));
+        }
+        let said_by = |values: &BTreeSet<String>| -> Vec<range::Range> {
+            let ranges = values.iter().filter_map(|value| range::Range::said(value));
+            ranges.collect()
+        };
+        let ranges = terms
+            .iter()
+            .filter(|(field, _)| !names(unit.source(), field))
+            .map(|(field, values)| (field.clone(), said_by(values)))
+            .filter(|(_, ranges)| !ranges.is_empty())
+            .collect();
         Ok(Self {
             said: said.to_owned(),
             unit,
             on,
+            into,
             terms,
+            ranges,
         })
     }
 
@@ -326,7 +396,7 @@ impl Sense {
     }
 
     /// The fields its terms name: each `on` names, and each a term of
-    /// its own says what it may hold.
+    /// its own says what it may hold, those `into` names among them.
     pub fn fields(&self) -> impl Iterator<Item = &str> {
         self.on.iter().chain(self.terms.keys()).map(String::as_str)
     }
@@ -346,20 +416,43 @@ impl Sense {
 
     /// Whether `event` is one this sense is told: of its unit or one
     /// beneath it, changing a field it names with `on` where it names
-    /// any, and every other term's field holding one of its values.
+    /// any, every other term's field holding one of its values or a
+    /// value within a range it says, and, where it names any with
+    /// `into`, one of those having changed from holding nothing, or
+    /// what its term doesn't name.
     #[must_use]
     pub fn takes(&self, event: &Event) -> bool {
+        let came = |field: &String| {
+            event.changed.contains(field) && !self.holds(field, event.before.get(field))
+        };
         event
             .unit
             .as_ref()
             .is_some_and(|unit| self.unit.holds(unit))
             && (self.on.is_empty() || !self.on.is_disjoint(&event.changed))
-            && self.terms.iter().all(|(key, values)| {
-                event
-                    .fields
-                    .get(key)
-                    .is_some_and(|held| held.iter().any(|value| values.contains(value)))
-            })
+            && self
+                .terms
+                .keys()
+                .all(|field| self.holds(field, event.fields.get(field)))
+            && (self.into.is_empty() || self.into.iter().any(came))
+    }
+
+    /// Whether `held`, what the field `field` holds, is what its term
+    /// names: any one value of it a value the term names, or within
+    /// a range the term says.
+    fn holds(&self, field: &str, held: Option<&Vec<String>>) -> bool {
+        let named = |value: &String| {
+            self.terms
+                .get(field)
+                .is_some_and(|values| values.contains(value))
+        };
+        let ranged = |value: &String| {
+            let ranges = self.ranges.get(field).into_iter().flatten();
+            ranges.into_iter().any(|range| range.holds(value))
+        };
+        held.into_iter()
+            .flatten()
+            .any(|value| named(value) || ranged(value))
     }
 }
 
@@ -383,6 +476,38 @@ pub struct Refused {
     /// `why` holds what its cell alone may read; none where any reader
     /// of the refusal may read `why`.
     pub named: Option<String>,
+    /// Whether the sense is sound and one its source could answer, its
+    /// unit shut to its cell as things stand: judged again at each
+    /// gathering, it is taken once the unit is open. Not where the
+    /// sense itself is refused, which stands while it is said so.
+    pub shut: bool,
+}
+
+impl Refused {
+    /// The sense `id` itself refused for `why`, which any reader may
+    /// read: malformed, past its cell's most or one its source can
+    /// never answer.
+    #[must_use]
+    pub fn of_the_sense(id: String, why: String) -> Self {
+        Self {
+            id,
+            why,
+            named: None,
+            shut: false,
+        }
+    }
+
+    /// The sound sense `id` refused since its unit is shut to its cell,
+    /// for `why` as its cell reads it and `named` as any other may.
+    #[must_use]
+    pub fn of_a_shut_unit(id: String, why: String, named: Option<String>) -> Self {
+        Self {
+            id,
+            why,
+            named,
+            shut: true,
+        }
+    }
 }
 
 /// What one cell's presence says it senses.
@@ -427,11 +552,7 @@ pub fn asked(presence: &Value) -> Asked {
                 id: id.to_owned(),
                 sense,
             }),
-            Err(why) => said.refused.push(Refused {
-                id: id.to_owned(),
-                why,
-                named: None,
-            }),
+            Err(why) => said.refused.push(Refused::of_the_sense(id.to_owned(), why)),
         }
     }
     said

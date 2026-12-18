@@ -76,6 +76,7 @@ import {
 	type Stayed,
 	type StayedNames,
 	type StayedSaid,
+	type StayedWeighed,
 	saidOf,
 	WHY,
 	whyNotLaid,
@@ -110,10 +111,10 @@ export interface ScratchLaid extends StayedSaid {
 	readonly bytes: number;
 	/**
 	 * What its done file says stayed where the scratch was packed, on
-	 * the machine it left ({@link withPacked}); `stayedNeeded` then
-	 * counts the needed of both.
+	 * the machine it left ({@link withPacked}), with what it weighed
+	 * of them; `stayedNeeded` then counts the needed of both.
 	 */
-	readonly packed?: StayedNames;
+	readonly packed?: StayedNames & StayedWeighed;
 	/** Set where what wasn't laid lies in parts that stay here. */
 	readonly partsHere?: true;
 }

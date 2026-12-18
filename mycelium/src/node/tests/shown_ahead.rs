@@ -364,6 +364,7 @@ fn retitled(session: &str, title: &str) -> link::Frame {
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     }
 }
 

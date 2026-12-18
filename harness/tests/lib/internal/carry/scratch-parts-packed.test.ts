@@ -273,9 +273,11 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 					path: "labs/locked.bin",
 					why: "it couldn't be read (EACCES)",
 					needed: true,
+					bytes: 3000,
 				},
 			],
 			stayedNeeded: 1,
+			stayedNeededBytes: 3000,
 		});
 		const parts = partsOf(went?.said);
 		expect(parts.map((one) => one.sha256)).toEqual(

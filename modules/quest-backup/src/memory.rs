@@ -91,12 +91,23 @@ fn run_dump(connection: &Connection, dump: &str) -> Result<()> {
 
 /// The memory facts as SQL text.
 pub fn dump_memory(database: &Path) -> Result<Vec<u8>> {
+    Ok(dump_of(&memory_statements(database)?))
+}
+
+/// The statements the memory facts' dump is made of, in its order: a fact
+/// is one of them, so a dump can be read a fact at a time (scanned.rs).
+pub fn memory_statements(database: &Path) -> Result<Vec<String>> {
+    dump_statements(&reading(database)?)
+}
+
+/// The dump these statements make: each, and a line break after it.
+pub fn dump_of(statements: &[String]) -> Vec<u8> {
     let mut dump = String::new();
-    for statement in dump_statements(&reading(database)?)? {
-        dump.push_str(&statement);
+    for statement in statements {
+        dump.push_str(statement);
         dump.push('\n');
     }
-    Ok(dump.into_bytes())
+    dump.into_bytes()
 }
 
 /// Quoted as an identifier.
