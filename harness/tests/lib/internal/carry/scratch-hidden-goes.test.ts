@@ -296,10 +296,7 @@ describe("a hidden name that stays wherever it lies", () => {
 		["lab/.env.local", "lab/.env.local"],
 		["lab/.env-staging", "lab/.env-staging"],
 		["lab/.ENV.production", "lab/.ENV.production"],
-		["lab/.envrc", "lab/.envrc"],
 		["lab/.netrc", "lab/.netrc"],
-		["lab/.npmrc", "lab/.npmrc"],
-		["lab/.yarnrc.yml", "lab/.yarnrc.yml"],
 		["lab/.pypirc", "lab/.pypirc"],
 		["lab/.git-credentials", "lab/.git-credentials"],
 		["lab/.pgpass", "lab/.pgpass"],
@@ -394,14 +391,20 @@ describe("a hidden name that stays wherever it lies", () => {
 		"lab/.env.sample",
 		"lab/.ENV.Template",
 		"lab/.environment",
-	])("%s, which a tree holds to show an environment's shape, goes and is laid", async (file) => {
-		const at = places();
-		wrote(at.scratch, file, "NAME=\n");
+		"lab/.npmrc",
+		"lab/.yarnrc.yml",
+		"lab/.envrc",
+	])(
+		"%s, which a tree keeps as its own and holds no sign-in by its name, goes and is laid",
+		async (file) => {
+			const at = places();
+			wrote(at.scratch, file, "NAME=\n");
 
-		expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
-		const { laid } = laidElsewhere(at);
-		expect(laid).toMatchObject({ laid: true, files: 1, stayed: [] });
-	});
+			expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
+			const { laid } = laidElsewhere(at);
+			expect(laid).toMatchObject({ laid: true, files: 1, stayed: [] });
+		},
+	);
 
 	it("stays as git's own where a walk meets it spelled another way, with all it holds", async () => {
 		const at = places();
