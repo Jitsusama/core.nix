@@ -97,7 +97,7 @@ class Heard:
                 continue
             try:
                 at = placed(report[len(SITS) :])
-            except (ValueError, json.JSONDecodeError):
+            except ValueError, json.JSONDecodeError:
                 continue
             if at is not None:
                 self.last = at
@@ -284,7 +284,9 @@ def test_she_goes_two_columns_over_with_a_letter_in_its_jaws(shell: Shell) -> No
         heard = Heard(shell)
         first = kept["first"]
         shell.as_account(f"niri msg action focus-window --id {first['id']}")
-        burst(shell, heard, "d-after-her-letter-in-jaws", rests(first, 2, offers=True), 40 + 40 * SLOW)
+        burst(
+            shell, heard, "d-after-her-letter-in-jaws", rests(first, 2, offers=True), 40 + 40 * SLOW
+        )
         still(shell, heard, "b4-held-out-on-the-first-top")
         ask_waited(shell, False)
         waited(heard, rests(first, 2, offers=False), 30 + 20 * SLOW, "both letters lie, none held")
@@ -408,7 +410,12 @@ def test_columns_of_mixed_widths_cut_a_top(shell: Shell) -> None:
         time.sleep(0.5)
         shell.as_account("niri msg action consume-or-expel-window-right")
         time.sleep(1 + SLOW)
-        for window, width in ((lower, "50%"), (third, "66.667%"), (second, "50%"), (first, "33.333%")):
+        for window, width in (
+            (lower, "50%"),
+            (third, "66.667%"),
+            (second, "50%"),
+            (first, "33.333%"),
+        ):
             keys_to(shell, window)
             time.sleep(0.5)
             shell.as_account(f"niri msg action set-column-width '{width}'")
@@ -710,6 +717,58 @@ def test_his_ground_changes_under_him(shell: Shell) -> None:
     scene("his ground changes frame-by-frame", play)
 
 
+def high(window: Json, letters: int) -> Callable[[Json | None], bool]:
+    """Test she rests on that window over the stack's lower row with the pile laid."""
+    rested = rests(window, letters)
+
+    def up(at: Json | None) -> bool:
+        return bool(at and at["y"] < 200 and rested(at))  # noqa: PLR2004
+
+    return up
+
+
+def test_her_window_rides_out_of_its_stack(shell: Shell) -> None:
+    """Slowed only: her window put out of its stack and taken back, the row laid; then closed."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        shell.as_account(f"niri msg output winit scale {SCALE}")
+        time.sleep(3)
+        upper = shell.opened("the upper row")
+        shell.as_account("niri msg action set-column-width '50%'")
+        time.sleep(1)
+        lower = shell.opened("the ridden row")
+        shell.as_account("niri msg action set-column-width '50%'")
+        time.sleep(1)
+        shell.as_account("niri msg action consume-or-expel-window-left")
+        say_letters(shell, 2)
+        waited(heard, lies(2, 300), 60 + 60 * SLOW, "two letters lie on the lower row")
+        time.sleep(2)
+        note("r windows: " + shell.as_account("niri msg --json windows").strip())
+        shell.as_account("niri msg action consume-or-expel-window-right")
+        burst(shell, heard, "r1-put-out-of-its-stack", high(lower, 2), 20 + 20 * SLOW)
+        time.sleep(2)
+        shell.as_account("niri msg action consume-or-expel-window-left")
+        burst(shell, heard, "r2-taken-back-into-the-stack", lies(2, 300), 30 + 30 * SLOW)
+        time.sleep(2)
+        shell.close(upper)
+        waited(heard, high(lower, 2), 60 + 60 * SLOW, "two letters lie on her lone window")
+        time.sleep(2)
+        shaken: list[bool] = []
+        landed = lies(2, 700)
+
+        def settled(at: Json | None) -> bool:
+            if at and at["ledge"]["beat"] == "shakes":
+                shaken.append(True)
+            return bool(shaken) and landed(at)
+
+        shell.close(lower)
+        burst(shell, heard, "r3-her-lone-window-closed-they-fall-and-shake", settled, 480)
+        say_letters(shell, "held")
+
+    scene("her window rides frame-by-frame", play)
+
+
 def test_it_lies_down_in_time(shell: Shell) -> None:
     """At the theme's own pace only: she sits on the upper row until it lies down by the pile."""
 
@@ -750,7 +809,9 @@ def test_the_pictures_are_cut_and_weighed(shell: Shell) -> None:
         strips.mkdir(exist_ok=True)
         whole: set[tuple[str, str]] = set()
         lows = {
-            name: max((at["y"] for told, _, at in moves if told == name and at is not None), default=0)
+            name: max(
+                (at["y"] for told, _, at in moves if told == name and at is not None), default=0
+            )
             for name in {told for told, _, _ in moves}
         }
         for told, name, at in moves:
@@ -759,7 +820,14 @@ def test_the_pictures_are_cut_and_weighed(shell: Shell) -> None:
                 continue
             tall = max(STRIP, int((lows[told] + 32 + 64) * SCALE))
             cut = subprocess.run(
-                ["magick", str(taken), "-crop", f"0x{tall}+0+0", "+repage", str(strips / taken.name)],
+                [
+                    "magick",
+                    str(taken),
+                    "-crop",
+                    f"0x{tall}+0+0",
+                    "+repage",
+                    str(strips / taken.name),
+                ],
                 capture_output=True,
                 text=True,
                 check=False,
@@ -772,7 +840,9 @@ def test_the_pictures_are_cut_and_weighed(shell: Shell) -> None:
             whole.add(drawing)
             taken.unlink()
         weight = sum(each.stat().st_size for each in OUT.rglob("*.png"))
-        note(f"{len(list(OUT.rglob('*.png')))} pictures, {weight} bytes, {len(whole)} of moves kept whole")
+        note(
+            f"{len(list(OUT.rglob('*.png')))} pictures, {weight} bytes, {len(whole)} of moves kept whole"
+        )
         if weight > BUDGET:
             for told, name, _ in moves:
                 (OUT / f"{name}.png").unlink(missing_ok=True)
