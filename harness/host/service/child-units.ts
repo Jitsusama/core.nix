@@ -20,7 +20,7 @@
  * when it is watched, so routes go by that, never by the slot. A warm
  * spare's slot (spare.ts) is a fresh one too, its file `{"spare": true}`
  * until a take names what it resumes, with SLOT.warm or SLOT.taken
- * beside it.
+ * beside it, and SLOT.left once it leaves untaken.
  */
 
 import { execFile } from "node:child_process";
@@ -249,6 +249,7 @@ export async function clearSlot(slot: Slot): Promise<void> {
 	const marks = spareMarks(slot.file);
 	await rm(marks.warm, { force: true });
 	await rm(marks.taken, { force: true });
+	await rm(marks.left, { force: true });
 	await rm(slot.socket, { force: true });
 	await removeTreeOff(slot.folder);
 }

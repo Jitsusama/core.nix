@@ -71,6 +71,7 @@ Usage:
   pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
+  pi-carry trees-ahead HYPHA --session ID --from MACHINE
   pi-carry left [--session ID]
   pi-carry brings FOLDER
   pi-carry reads FOLDER [BEGAN]
@@ -101,6 +102,15 @@ Forms:
            carry brought in, for a room's launcher to enter
   takes    print what this pi-carry's arrival takes here, the line
            a room's declaration holds for machines sessions leave
+  trees-ahead  cut the trees a session's ahead file names, on
+           the machine it will land on, before any carry of it
+           is ordered, asked by that machine's launcher beside
+           the pass that lays its scratch: each stands on no
+           branch at a commit its remote holds, for its arrival
+           to take up. One named no more is taken away, as all
+           are where no file stands. Its one line counts those
+           cut, standing, left to their arrival, taken and kept,
+           and it exits 0 whatever came of each tree
   left     say of each session this machine holds, or of one,
            whether a carry took it from here, for whoever would
            stop the machine: carrying while its carry is staged,

@@ -5,7 +5,9 @@
  * kinds of work a session is started for, the table that names each
  * kind's models, and what a kind runs on on a machine. And said by a
  * session that hands work on: the kinds it names, the role each
- * folds to, and the kind a start's seed hands its session.
+ * folds to, and the kind a start's seed hands its session. And moved
+ * up once where a session's work drifts into building: what its log
+ * says of the move, and the kind a compaction named for it.
  */
 
 export {
@@ -18,6 +20,22 @@ export {
 	type RoleAssignment,
 } from "./derive.ts";
 export {
+	DRIFT_ENTRY,
+	isKindNamed,
+	KIND_NAMED,
+	type KindNamed,
+	MOVE_UP_ENV,
+	MOVED_UP_TO,
+	type MovedOnDrift,
+	modelsSetIn,
+	movedTo,
+	movesUpFrom,
+	moveUpOff,
+	moveUpSwitch,
+	sayKindNamed,
+	wasMovedUp,
+} from "./drift.ts";
+export {
 	handKind,
 	isKindHanded,
 	KIND_HANDED,
@@ -28,6 +46,7 @@ export {
 export {
 	isWorkKind,
 	KIND_SAYS,
+	KINDS_MEAN,
 	roleOfKind,
 	WORK_KINDS,
 	type WorkKind,

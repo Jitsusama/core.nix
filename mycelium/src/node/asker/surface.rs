@@ -13,7 +13,10 @@
 //! the unit a machine declares is that label, and the asker is
 //! proved the process launchd itself started under it
 //! ([`launchds_job`]), which a process another left behind can't
-//! be, though launchd is given it and it runs the same program.
+//! be, though launchd is given it and it runs the same program;
+//! and the one launchd itself says it runs as that label, which a
+//! job begun under another label can't be, whatever label was laid
+//! in its memory.
 //!
 //! One word of a sprout's is proved by less: `command`, which the
 //! `mycelium sprout` command says where the person asks and no
@@ -32,7 +35,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::unit::job;
+use super::unit::{job, launchd};
 use super::{Processes, persons, unit};
 use crate::declared::{Declared, NotKnown, ProvesSurfaces};
 use crate::wire::{By, Sprout};
@@ -343,10 +346,12 @@ const LABEL_LONGEST: usize = 255;
 /// kernel keeps no control groups and tells what [`job`] reads, its
 /// tools under `root`: it runs the declared program; its own memory
 /// holds the declared label, read only once the program is proved,
-/// since a process writes its own; and launchd itself started it,
-/// which no process another left behind can say. All three are told
-/// of one process, the kernel's own number for it read again after
-/// them. Else why it isn't.
+/// since a process writes its own; launchd itself started it, which
+/// no process another left behind can say; and launchd itself names
+/// it as the process it runs as that label, which no job begun
+/// under another can say. All four are told of one process, the
+/// kernel's own number for it read again after them. Else why it
+/// isn't.
 fn launchds_job(root: &Path, pid: i32, proves: &ProvesSurfaces) -> Result<(), String> {
     let declared = &proves.unit;
     let told = job::told(root, pid).ok_or(UNTOLD)?;
@@ -388,6 +393,21 @@ fn launchds_job(root: &Path, pid: i32, proves: &ProvesSurfaces) -> Result<(), St
                  asker"
                     .to_owned(),
             );
+        }
+    }
+    match launchd::runs(root, declared) {
+        Some(runs) if runs == pid => {}
+        Some(_) => {
+            return Err(format!(
+                "its asker holds launchd's label {declared}, which this machine declares as \
+                 proving its surfaces, but launchd runs another process as that label"
+            ));
+        }
+        None => {
+            return Err(format!(
+                "launchd names no process that it runs as {declared}, which this machine \
+                 declares as proving its surfaces"
+            ));
         }
     }
     let again = job::told(root, pid).map(|again| again.unique);

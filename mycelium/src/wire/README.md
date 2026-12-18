@@ -147,6 +147,11 @@ What `../wire.rs` keeps apart from itself for its length:
   what a program's label may be.
 - `sensed_within.rs`: what a cell asks to be told once a record of
   its own has moved, or once its wait has passed.
+
+- `secret.rs`: a secret's value on its way to the one command the
+  person approved for it, and the bounds it is held to.
+- `senseable.rs`: the ask for what may be sensed on a machine, and
+  the session that asks it, where one does.
 - `sessions_on.rs`: a machine's own sessions as its node says them
   to another machine's, each cut to who it is, how it stands, kinds
   and instants, the word said in place of what no reader takes, the

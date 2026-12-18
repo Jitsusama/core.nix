@@ -42,7 +42,8 @@ add a level every import then names.
   their words written to an ask that gave way.
 - `steer-kept-told.ts`: what the session is told where an ask of
   its own took an answer kept before it could be handed on, and no
-  line of the person's came with it.
+  line of the person's came with it, unless the take's own line said
+  it.
 - `again.ts`: an ask from outside that the session begin again,
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging

@@ -292,6 +292,7 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "carry/kept.rs",
     "carry/sleep.rs",
     "carry/through.rs",
+    "hold/uses/trees.rs",
     "link/mod.rs",
     "link/presence/heard/moving.rs",
     "main.rs",

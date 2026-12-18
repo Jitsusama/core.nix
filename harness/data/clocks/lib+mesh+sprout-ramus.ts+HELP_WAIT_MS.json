@@ -1,0 +1,7 @@
+{
+	"name": "HELP_WAIT_MS",
+	"where": "lib/mesh/sprout-ramus.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How long mycelium is given to print what a sprout takes, asked before mesh_sprout germinates a ramus for a piece, so a machine whose mycelium is from before a hypha could be given germinates none only to regress it. It reads no socket for it and answers in milliseconds; five seconds allows for a loaded machine. Shorter, and a slow start would be read as a mycelium that prints nothing, which only costs the germinate this check saves; longer, and a mycelium that hangs would hold every titled call that long before the piece starts at all."
+}

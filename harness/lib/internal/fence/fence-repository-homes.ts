@@ -43,6 +43,11 @@
  * both doubt as before: a pi installed in a home lets its own fenced
  * commands write there, which only the doubt tells every other pi.
  *
+ * A process the test runner started writes a record only in the run's
+ * temp folder, and says so where it wrote none: a test that reads the
+ * account's own home folder is no pi the person runs, and what it
+ * found says nothing of the machine's homes (`keptFromTestRun`).
+ *
  * Not closed: a fenced command already running when a home is first
  * named, or one from a session on code before named homes, never had
  * it bound, and the record can't tell. Name a home before starting the
@@ -66,6 +71,7 @@ import {
 	unlinkSync,
 	writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { thisMachine } from "../machine/machine.ts";
@@ -341,6 +347,42 @@ function recorded(home: string, top: string): string | null | undefined {
 	}
 }
 
+/** What the test runner sets in each process of a run, and those they start. */
+const TEST_RUN = "VITEST";
+
+/** The temp folder a run was given, as the one place it is. */
+function runsTemp(): string {
+	try {
+		return realpathSync(tmpdir());
+	} catch {
+		// A temp folder pi can't follow is taken as it is spelled.
+		return tmpdir();
+	}
+}
+
+/**
+ * Whether `record` is kept from this process, saying so once: the test
+ * runner started it, and the record lies outside the run's temp folder,
+ * as the machine's own does. A test run from a hypha's tree, cut under
+ * its repository in a named home, read the account's own home folder,
+ * refused the home for where its install lay and wrote that it found
+ * no folder there: no tree could be cut from that checkout until the
+ * record was moved aside by hand. With no record written the run
+ * trusts no repository in that home, and every other process reads the
+ * record as it stood.
+ */
+function keptFromTestRun(record: string): boolean {
+	if (!process.env[TEST_RUN]) return false;
+	const temp = runsTemp();
+	if (within(record, temp)) return false;
+	const words = `On ${thisMachine()}, pi wrote no record of a repository home at ${record}: the test runner started this process, and the record lies outside the run's temp folder, ${temp}, so it may be the machine's own. Give the test a home folder in that temp folder, as tests/setup/xdg-sandbox.ts gives every test of the suite, and run it again.`;
+	if (!SAID.has(words)) {
+		SAID.add(words);
+		process.emitWarning(words);
+	}
+	return true;
+}
+
 /**
  * Write down `seen` as the folder `top` first was, unless a record is
  * there already, which then stands: whole or not at all, since another
@@ -348,6 +390,7 @@ function recorded(home: string, top: string): string | null | undefined {
  */
 function recordFirst(home: string, top: string, seen: string | null): void {
 	const record = recordOf(home, top);
+	if (keptFromTestRun(record)) return;
 	const draft = `${record}.${process.pid}.${Date.now()}`;
 	try {
 		mkdirSync(dirname(record), { recursive: true });
@@ -377,6 +420,7 @@ function recordFirst(home: string, top: string, seen: string | null): void {
  */
 function recordOver(home: string, top: string, seen: string | null): void {
 	const record = recordOf(home, top);
+	if (keptFromTestRun(record)) return;
 	const draft = `${record}.${process.pid}.${Date.now()}`;
 	try {
 		writeFileSync(
@@ -448,7 +492,10 @@ interface Read {
 
 const READ = new Map<string, Read>();
 
-/** What has been said of a refused home, so each is said once a process. */
+/**
+ * What has been said of a refused home, or of a record a test run was
+ * kept from, so each is said once a process.
+ */
 const SAID = new Set<string>();
 
 /** The home folder as one place, however it is spelled. */

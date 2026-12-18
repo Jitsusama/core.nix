@@ -9,6 +9,7 @@ use std::fs;
 use std::path::Path;
 
 pub(in crate::node) mod job;
+pub(in crate::node::asker) mod launchd;
 
 /// How the names of the units the machine runs its agents in begin,
 /// below the person's service manager's own unit: pi's hosts, the

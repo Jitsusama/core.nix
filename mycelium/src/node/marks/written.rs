@@ -4,15 +4,17 @@
 //! were the person's; this answers only how lately they wrote to a
 //! session at all, so it keeps one time for each address and no sum.
 //!
-//! A time is laid in two places and no other, each at what this
-//! node saw itself. Where a session's own pi said a line typed at
+//! A time is laid in three places and no other, each at what this
+//! node saw itself or took from a process it proved. Where a session's own pi said a line typed at
 //! the node's own socket and the node read that session's commands
 //! as fenced away from its pi (`own.rs`): unfenced, a command could
 //! have been the pi. And where the node told a session a steer it
 //! took at its own socket, saw the person's own login say, proved
 //! the surface of and laid `typed` on, once that steer was written
 //! into an inbox here or answered as told by the link that took it
-//! ([`Shared::steer_told`]). A steer the node tells on the word of a
+//! ([`Shared::steer_told`]). And where the program this machine
+//! declares as handing the person's keys on said that keys went to
+//! a cell this node lists (`keyed.rs`). A steer the node tells on the word of a
 //! link's end is a carry, which never bears `typed`, so no time is
 //! laid on another node's word; a line typed at a worker socket is
 //! marked unfenced always, so none is laid there either.

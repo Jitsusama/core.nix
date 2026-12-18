@@ -52,3 +52,7 @@ What `../ledger.rs` keeps in files of their own:
   its README's state and every other file's of its record, what a
   quest shared again starts each from, and which machine an ended
   quest shared again is shared for.
+- `looked.rs`: a ledger as a link's look is answered it without
+  the disk, the copy this process keeps as read, while the table
+  of what moved under the state has heard nothing of that ledger
+  move since the disk was found to hold it so.

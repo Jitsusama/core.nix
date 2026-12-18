@@ -101,7 +101,7 @@ import {
 	tickFacts,
 } from "../internal/process-ticks.ts";
 import { isParked } from "../internal/session/park.ts";
-import { type AskNode, askNode } from "./node.ts";
+import { type AskNode, askNode, type NodeSessions } from "./node.ts";
 import type { Presence } from "./presence.ts";
 
 /** Whether a session's parked marker stands. */
@@ -253,6 +253,24 @@ export interface Census {
 	readonly resuming: readonly Presence[];
 }
 
+/**
+ * Whether a session another machine holds is still on the mesh, by
+ * what the node said it holds; unknown where no node answered.
+ */
+function livenessElsewhere(
+	presence: Presence,
+	held: NodeSessions | undefined,
+): Liveness {
+	if (held === undefined) return "unknown";
+	const state = held.get(presence.session);
+	if (state === "ended" && presence.state === "parked") return "present";
+	return state === "busy" || state === "idle"
+		? "present"
+		: state === "unreachable"
+			? "unknown"
+			: "gone";
+}
+
 /** Whether this peer is still on the mesh. */
 export async function livenessOf(
 	presence: Presence,
@@ -262,15 +280,7 @@ export async function livenessOf(
 	held: HeldAsk = heldOnce(facts),
 ): Promise<Liveness> {
 	if (presence.machine !== undefined) {
-		const held = await node();
-		if (held === undefined) return "unknown";
-		const state = held.get(presence.session);
-		if (state === "ended" && presence.state === "parked") return "present";
-		return state === "busy" || state === "idle"
-			? "present"
-			: state === "unreachable"
-				? "unknown"
-				: "gone";
+		return livenessElsewhere(presence, await node());
 	}
 	const owner =
 		presence.owner && presence.hosted
@@ -305,6 +315,11 @@ export async function livenessOf(
  * one pi held name it by different times. The node is asked once too,
  * and only when a session elsewhere is listed. Hosted presences are
  * judged independently: one process may hold several open conversations.
+ *
+ * A session elsewhere is judged by the node's one answer with nothing
+ * made to wait on for it: every look of every session judges every
+ * presence, and on a machine of 501 presences, 472 of them said by a
+ * node, a wait for each was five promises a presence a look.
  */
 export async function census(
 	everyone: readonly Presence[],
@@ -331,17 +346,24 @@ export async function census(
 		const key = holder(one);
 		return key !== undefined && one.at < (latest.get(key) ?? "");
 	};
-	const judged = await Promise.all(
-		everyone.map(
-			async (one) =>
-				[
-					one,
-					left(one)
-						? "gone"
-						: await livenessOf(one, once, nodeOnce, parked, heldHere),
-				] as const,
-		),
-	);
+	const far = (one: Presence) => !left(one) && one.machine !== undefined;
+	const nodeHeld = everyone.some(far) ? await nodeOnce() : undefined;
+	const judged: [Presence, Liveness][] = [];
+	const here: Promise<void>[] = [];
+	for (const one of everyone) {
+		if (left(one)) judged.push([one, "gone"]);
+		else if (far(one)) judged.push([one, livenessElsewhere(one, nodeHeld)]);
+		else {
+			// Its place kept, and filled once the machine has answered.
+			const at = judged.push([one, "unknown"]) - 1;
+			here.push(
+				livenessOf(one, once, nodeOnce, parked, heldHere).then((found) => {
+					judged[at] = [one, found];
+				}),
+			);
+		}
+	}
+	await Promise.all(here);
 	const settled = supersedeResuming(judged);
 	return {
 		present: settled.filter(([, at]) => at !== "gone").map(([one]) => one),

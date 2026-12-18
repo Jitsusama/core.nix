@@ -11,7 +11,7 @@
   once only a window given up on or the harness's sessions keep the walk, each session once by
   the id it was asked by, whichever list queued it, and told again as a list joins a tally
   already told of one gone; and the builders of its lines say words from outside, a hand-over's
-  folder, quest, id or env and a decider's last words, quoted with no line end, control,
+  folder, hypha, id or env and a decider's last words, quoted with no line end, control,
   direction or shaping mark, zero-width mark, joiner, filler, format mark, selector anywhere but
   first behind a unit from U+2000 on or a sign, or mark of plane 14 left whole, an id bare
   only where it's a plain word no longer than what's shown, a value that's no text as its JSON,

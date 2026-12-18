@@ -13,21 +13,14 @@
 rustPlatform.buildRustPackage rec {
   pname = "tuple-call";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./tests
+  src = import ../../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./tests ];
+    beside = [
       ../../daemon-client/Cargo.toml
-      ../../daemon-client/src
       ../../daemon-serve/Cargo.toml
-      ../../daemon-serve/src
       ../../terminal-kit/Cargo.toml
-      ../../terminal-kit/src
       ../../test-pace/Cargo.toml
-      ../../test-pace/src
     ];
   };
   sourceRoot = "${src.name}/tuple/call";

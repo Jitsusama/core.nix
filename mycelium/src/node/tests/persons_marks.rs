@@ -20,7 +20,7 @@ mod passed;
 mod started;
 mod steered;
 mod typed;
-mod words;
+pub(super) mod words;
 
 /// What `node` answers `ask`, read as its own socket reads a line a
 /// client wrote, and as the line that client reads back.

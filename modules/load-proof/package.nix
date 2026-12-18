@@ -13,15 +13,9 @@
   symlinkJoin,
 }:
 let
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
-    ];
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [ ../terminal-kit/Cargo.toml ];
   };
   cargoDeps = rustPlatform.importCargoLock { lockFile = ./Cargo.lock; };
   # A run's builds compile load-proof's own source with these, and fill

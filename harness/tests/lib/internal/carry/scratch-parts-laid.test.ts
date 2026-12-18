@@ -73,7 +73,7 @@ function partsIn(from: string, parts: readonly (readonly RawEntry[])[]) {
 	});
 }
 
-/** Lays `parts` from where `at` says they lie. */
+/** Lays `parts` from where `at` says they lie, on a disk that syncs. */
 const laid = (
 	at: Landing,
 	parts: readonly Part[],
@@ -84,6 +84,7 @@ const laid = (
 		...at,
 		parts,
 		now: NOW,
+		synced: () => true,
 		...(bounds && { bounds }),
 		...(record && { record }),
 	});

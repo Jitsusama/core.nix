@@ -20,20 +20,13 @@
 let
   openvino-genai = callPackage ./openvino-genai.nix { };
   parakeet = callPackage ./parakeet.nix { };
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [
       ../calls/Cargo.toml
-      ../calls/src
       ../daemon-serve/Cargo.toml
-      ../daemon-serve/src
       ../receptor-say/Cargo.toml
-      ../receptor-say/src
       ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
     ];
   };
 in

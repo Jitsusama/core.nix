@@ -17,11 +17,8 @@ import {
 	keepRoles,
 } from "../../../extensions/spend-workflow/roles.ts";
 import { openDb } from "../../../lib/core/internal/sqlite/db.ts";
-import {
-	openTurnStore,
-	type TurnStore,
-} from "../../../lib/core/observability/index.ts";
-import { numberLedger } from "../../../lib/core/observability/ledger/index.ts";
+import type { TurnStore } from "../../../lib/core/observability/index.ts";
+import { ledgerIn, spentBy } from "../../core/observability/ledger/shaped.ts";
 import { loadedSpendTool } from "./loaded-tool.ts";
 
 /** A log's header, naming the log it continues where it continues one. */
@@ -120,10 +117,7 @@ describe.each(["first", "numbered"] as const)(
 
 		beforeEach(async () => {
 			ledger = join(dir, "ledger.db");
-			const made = await openTurnStore(ledger);
-			await made.close();
-			if (shape === "numbered") await numberLedger(ledger);
-			store = await openTurnStore(ledger);
+			store = await ledgerIn(ledger, shape);
 		});
 
 		afterEach(async () => {
@@ -133,12 +127,7 @@ describe.each(["first", "numbered"] as const)(
 		const pass = () =>
 			indexSessionLogs(store, join(dir, "watermarks.json"), root);
 
-		const byRole = async () =>
-			(await store.costBy("role")).map(({ key, cost, turns }) => [
-				key,
-				cost,
-				turns,
-			]);
+		const byRole = () => spentBy(store, "role");
 
 		it("keeps the role each log's head says, and says no role for a session started on a model", async () => {
 			log("found.jsonl", FOUND);
