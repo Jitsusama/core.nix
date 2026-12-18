@@ -256,10 +256,11 @@ QtObject {
             return drawn.concat(["SatWag", "SatLooking"]).map(pose => jaws(all, pose));
         };
         expect("with a letter in his jaws he sits holding it, the letter in his jaws in each "
-            + "drawing: a row lower and two pixels on, sat, whichever way he's turned",
+            + "drawing: a row lower and six pixels on, sat, four of them out past his jaws so "
+            + "his chest shows between letter and bag, whichever way he's turned",
             [held({ faces: -1 }), held({ faces: 1, her: 120 })],
-            [[[18, 10], [20, 9], [19, 8], [19, 8], [18, 7]],
-                [[18, 10], [20, 9], [19, 8], [19, 8], [18, 7]]]);
+            [[[18, 10], [20, 7], [19, 4], [19, 4], [18, 3]],
+                [[18, 10], [20, 7], [19, 4], [19, 4], [18, 3]]]);
     }
 
     // Down and up a stack: the hop back off the end.

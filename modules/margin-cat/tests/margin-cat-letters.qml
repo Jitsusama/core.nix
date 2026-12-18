@@ -407,14 +407,14 @@ QtObject {
             Ledge.want(0, false), Ledge.pace);
         expect("he turns through a step, never on the spot with a creep after: away from her "
             + "a pixel, a pixel and none short of a pivot's three, his trot whole from there, "
-            + "a pixel a frame out to his seat and two a drawing with a letter; "
+            + "a pixel a frame out to his seat, with a letter too; "
             + "round to her two, two and one on, and down; with a letter in his jaws and "
             + "with his bag on the same",
             [turns(Ledge.plan(Mail.bare(), 3, false), Mail.DRAWN.faced),
                 turns(Ledge.plan(Mail.bare(), 1, true), Mail.DRAWN.fronts),
                 turns(leaving, Mail.DRAWN.abouts)],
             [[[[0, -1, -1, -1, -1, 0], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],
-                [[[0, -1, -1, -1, 0, 2], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],
+                [[[0, -1, -1, -1, -1, 0], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],
                 [[[0, -1, -1, -1, 0, 2], [4, 5, 4]]]]);
         expect("the theme's slowdown stretches every drawing's hold",
             Posts.shows(Mail.bare(), Ledge.want(2, false), { slowdown: 2, ends: 140 }).ends,
@@ -437,8 +437,16 @@ QtObject {
         expect("he fetches the pile's outermost letter, takes it up, and sits up holding it out",
             [Ledge.beats(waiting), waiting.done.lie, waiting.done.held, waiting.done.offers,
                 waiting.done.puppy],
-            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 63, y: -2, over: true }, true,
-                { pose: Mail.DRAWN.sits, x: 74, faces: -1, set: "offering" }]);
+            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 71, y: -2, over: true }, true,
+                { pose: Mail.DRAWN.sits, x: 82, faces: -1, set: "offering" }]);
+        const tight = Posts.shows(sat3, Ledge.want(3, true),
+            { slowdown: 1, ends: Letters.REACH + 7, back: 300 }).done;
+        expect("he sits eight further out to hold it out, so the letter is two clear pixels "
+            + "off the lying bag; on a top with no room for that he holds it out from his "
+            + "seat, over the bag's end",
+            [waiting.done.held.x + Letters.INK.left - Letters.BAG - Letters.BAG_INK.right - 1,
+                tight.puppy, tight.held.x],
+            [2, { pose: Mail.DRAWN.sits, x: 74, faces: -1, set: "offering" }, 63]);
         const carried = Ledge.posed(Ledge.drawn(waiting).filter(on => on.beat === "sits"));
         const veer = Mail.DRAWN.veers.letter;
         expect("with it in his jaws he turns three quarters round, square on for one drawing, "
@@ -452,7 +460,7 @@ QtObject {
             [Letters.said(Object.assign({ beat: "" }, waiting.done), row, 3),
                 Letters.said(Object.assign({ beat: "sits" }, sat3), row, 3)],
             [{ asked: 3, letters: 3, drawn: 3, side: 1, at: [614, 619],
-                puppy: { pose: Mail.DRAWN.sits, x: 674, up: 1, offers: true }, beat: "" },
+                puppy: { pose: Mail.DRAWN.sits, x: 682, up: 1, offers: true }, beat: "" },
                 { asked: 3, letters: 3, drawn: 3, side: 1, at: [614, 619, 624],
                     puppy: { pose: "puppyOffering", x: 674, up: 1, offers: false },
                     beat: "sits" }]);
@@ -572,7 +580,7 @@ QtObject {
                 [[waiting.done, 4, true], [waiting.done, 3, true], [sat3, 4, false],
                     [stopped.done, 5, true]].map(([from, count, waited]) =>
                     Posts.fetches(from, Ledge.want(count, waited))), Posts.FETCHES],
-            [[[Mail.OVER, "afoot"], [Letters.SEAT, "offering"]],
+            [[[Mail.OVER, "afoot"], [Letters.SEAT + 8, "offering"]],
                 ["sweeps", "sits", "offers"], [14, 19, 24, 29], [true, false, false, false],
                 10000]);
         // What he does at rest, sat or holding one out, margin-cat-rests.qml holds.

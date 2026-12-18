@@ -20,7 +20,8 @@
 // its head a little before where it was stood, and its place doesn't
 // move. Its `jaws` in each are how many pixels further out before it
 // and how many rows lower the letter is than as it stands
-// (Mail.CARRIED), read off those drawings.
+// (Mail.CARRIED), read off those drawings and four more out, so its
+// chest and a foreleg show between letter and bag (E6N55C, 2026-12-18).
 const SAT = {
     bag: { downs: "puppyPostingSittingDown", sits: "puppyPostingSat",
         wags: "puppyPostingSatWag", looks: "puppyPostingSatLooking",
@@ -28,8 +29,8 @@ const SAT = {
     both: { downs: "puppyBearingSittingDown", sits: "puppyBearingSat",
         wags: "puppyBearingSatWag", looks: "puppyBearingSatLooking",
         lids: "puppyBearingSatLidded", shuts: "puppyBearingSatShut" },
-    jaws: { downs: [1, 2], sits: [2, 1], wags: [2, 1], looks: [3, 0], lids: [2, 1],
-        shuts: [2, 1] }
+    jaws: { downs: [3, 2], sits: [6, 1], wags: [6, 1], looks: [7, 0], lids: [6, 1],
+        shuts: [6, 1] }
 };
 // Its wait: it sits where her plan has that many ms left as it comes
 // to its end, and stands for less, since a dog doesn't sit for a

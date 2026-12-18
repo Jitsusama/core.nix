@@ -215,13 +215,22 @@ it is on or off him"). Worn, it rides across the puppy's back, eight
 rows over its back's line and four lapping (2026-12-16 19:24Z: "the bag
 on his back doesn't look great");
 it comes down the puppy's near side as its head goes down, and
-lies over the puppy and the letter in its jaws from then on, and over
-the pile (`MarginCatRow.qml`, held by the view's case), so the lying bag
-is seen whole wherever the puppy stands and a letter tugged out comes
-from under its lip. A letter in its jaws is drawn
-over the puppy, whole: under it the end at its chest was hidden, up to
-a fifth of its ink, and it read as a smaller letter than the laid ones
-(Joel, 2026-12-16 16:33Z). The puppy stands over the bag's
+lies over the puppy from then on, and over the pile (`MarginCatRow.qml`,
+held by the view's case), so the lying bag is seen whole wherever the
+puppy stands and a letter tugged out comes from under its lip. Two
+things are drawn before the bag. One is its head, the 20 columns of it,
+in the drawings it crouches back and noses a letter in with: its head is
+over the bag's place there, and under the bag all that showed of the
+nudge was its tail (Joel, 2026-12-14: "i like the puppy nudging the
+lteters in"); its body stays behind the bag, so nothing changes side.
+The other is a letter in its jaws, drawn
+over the puppy and the bag, whole: under the puppy the end at its chest
+was hidden, up to a fifth of its ink, and it read as a smaller letter
+than the laid ones (Joel, 2026-12-16 16:33Z). Sat holding a letter out
+it sits eight pixels further out than at ease (`Posts.OFFERS`), so the
+letter is two clear pixels off the bag; on a top with less than 110
+pixels out from her middle it holds it out from its seat, the letter
+over the bag's last six columns. The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
 in and comes out, its head down at the bag's mouth: it tugs a letter out
 from under the lip to the ground under its nose, two pixels a frame.
@@ -518,8 +527,9 @@ her as her square rises 20 pixels over its top and level under 8
 (`Waits.looks`), it blinks at most of its rests, and it wags once as
 she's whole on her new top, which is its "now", gets up and goes
 (`Waits.hails`, `Leaps.goes`). It sits tall before its pack, and a
-letter in its jaws goes with them, a row lower and two pixels on as
-it sits (`Waits.SAT`'s `jaws`, typed from the drawings). Every hold
+letter in its jaws goes with them, a row lower and six pixels on as
+it sits, four of them out past its jaws so its chest and a foreleg show
+between letter and bag (`Waits.SAT`'s `jaws`). Every hold
 of its wait is one the script may stop at, and the want's key changes
 as her square is whole on her new top, so it's away within a tenth of
 a second. Where she turns back to a seat on the top it waits on, the
