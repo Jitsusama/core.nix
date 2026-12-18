@@ -24,7 +24,7 @@
 //!
 //! Asking each directory its count at every walk was itself a sixth of
 //! what the sorter asked the kernel once the rest was cut. So each
-//! directory is watched (`src/stirs.rs`), and one the kernel has said
+//! directory is watched (`src/census/stirs.rs`), and one the kernel has said
 //! nothing of since it was listed stands as listed, unasked; one it says
 //! stirred is listed again whatever it counts. A directory that can't be
 //! watched is asked its count at every walk, as all were, and so is every
@@ -60,8 +60,10 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+mod stirs;
+
 use crate::kept;
-use crate::stirs::Stirs;
+use stirs::Stirs;
 
 /// How many walks of a cgroup go by before every directory under it is
 /// listed again whatever its link count and whatever the kernel said of

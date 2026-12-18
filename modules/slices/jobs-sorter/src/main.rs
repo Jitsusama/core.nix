@@ -163,7 +163,6 @@ mod real_time;
 mod revive;
 mod sessions;
 mod stirred;
-mod stirs;
 mod strays;
 mod swap_in;
 mod tiers;
