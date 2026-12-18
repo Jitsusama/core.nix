@@ -107,7 +107,24 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 interface HostSays {
 	readonly pulls?: (head: string) => unknown[];
 	readonly trunk?: string;
+	/** Whether the pull stands in a merge queue, or is set to merge itself. */
+	readonly queued?: boolean;
+	readonly mergesItself?: boolean;
 }
+
+/** What the host says of how a pull is to merge, as its graph answers. */
+const mergingSaid = (says: HostSays) => ({
+	data: {
+		repository: {
+			pullRequest: {
+				isInMergeQueue: says.queued ?? false,
+				autoMergeRequest: says.mergesItself
+					? { enabledAt: "2026-12-17T10:00:00Z" }
+					: null,
+			},
+		},
+	},
+});
 
 /** The home side's exec: git for real, `gh` answered from the host. */
 function atHome(says: HostSays): Exec {
@@ -122,8 +139,9 @@ function atHome(says: HostSays): Exec {
 				head: { ref: BRANCH, sha: head, repo: { full_name: "Harbour/quay" } },
 			},
 		];
-		const answered =
-			route === "user"
+		const answered = args.includes("graphql")
+			? mergingSaid(says)
+			: route === "user"
 				? { login: "Ada" }
 				: route.endsWith("/pulls")
 					? (says.pulls?.(head) ?? own)
@@ -311,6 +329,16 @@ describe("a push the person's own machine makes for a refused one", () => {
 			{ trunk: BRANCH },
 			"ada/fix is the default branch of harbour/quay",
 		],
+		[
+			"the pull is set to merge itself",
+			{ mergesItself: true },
+			"the host says pull 7 of harbour/quay is set to merge itself, so a push to it could reach the default branch with no new read",
+		],
+		[
+			"the pull stands in a merge queue",
+			{ queued: true },
+			"the host says pull 7 of harbour/quay stands in a merge queue, so a push to it could reach the default branch with no new read",
+		],
 	])("pushes nothing where %s", async (_what, says, why) => {
 		const one = await hostHead();
 		await commit("fix.txt", "two\n");
@@ -375,6 +403,21 @@ describe("what the program at home reads before it asks the host", () => {
 		["a host in capitals", [...HOSTS, PAGE.replace("github", "GitHub")]],
 	])("reads nothing for %s", (_what, words) => {
 		expect(pushAsked(words)).toMatchObject({ ok: false });
+	});
+
+	it("holds the page to the repositories its row names, where it names any", () => {
+		const listed = (...repos: string[]) =>
+			pushAsked([...HOSTS, ...repos.flatMap((repo) => ["--repo", repo]), PAGE]);
+
+		expect(listed("wharf/pier", "Harbour/Quay")).toMatchObject({ ok: true });
+		expect(listed("harbour/*")).toMatchObject({ ok: true });
+		expect(listed("wharf/*", "harbour/pier")).toEqual({
+			ok: false,
+			why: "harbour/quay is not on this machine's list of repositories a branch is pushed to for another machine",
+		});
+		expect(listed("harbour"), "a repository named by half").toMatchObject({
+			ok: false,
+		});
 	});
 
 	it("refuses a host its row does not list", () => {
