@@ -118,8 +118,8 @@ export interface TakesBack {
  * what it does take back is answered with, for the session's log.
  *
  * Where the question is `held`, as through a run no line of their
- * person's began while they are away (question-stands.ts), `Done:`
- * and `Waiting:` say nothing of it: such a line takes it back only
+ * person's began, away or here (question-stands.ts), `Done:` and
+ * `Waiting:` say nothing of it: such a line takes it back only
  * where it says `no longer asked`, which is as narrow as the mark.
  */
 export function takeBackOnNothingLeft(
