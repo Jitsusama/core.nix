@@ -63,7 +63,7 @@
 let
   # google's own package, whose google-senses the reader runs.
   google = pkgs.callPackage ./package.nix { };
-  inherit (config.jitsusama.google) receptorAccount senseAccount;
+  inherit (config.jitsusama.google) receptorAccount senseAccount summarySenders;
   # What differs between the sources read here: a unit's shapes after the
   # account's word and a unit's fields, what the reader's units say they
   # read, and what follows the reader's own word `read` in the word
@@ -154,7 +154,12 @@ let
       says = false;
       # The one account the program reads, as the daemon's receptors say
       # only that one.
-      environment = [ "MYCELIUM_ACCOUNT=${receptorAccount}" ];
+      environment = [
+        "MYCELIUM_ACCOUNT=${receptorAccount}"
+      ]
+      # Who sends a meeting's notes, for the mail's reader alone, and
+      # only where the machine names any.
+      ++ lib.optional (source == "mail" && summarySenders != [ ]) "MYCELIUM_SUMMARY_SENDERS=${lib.concatStringsSep "," summarySenders}";
     };
   # What the switch says of the units opened and what reads them.
   warnings =
@@ -198,9 +203,11 @@ in
       already holds of each: a meeting's times, how it stands, how many
       are on it and Joel's answer, never its title, a person, its place
       or a word of it; and of mail how many pieces want him, when the
-      newest came and which conversation it is of, never who sent it,
-      its subject or a word of it. None by default, and with none nothing
-      is read for a cell.
+      newest came and which conversation it is of, the whole of it or
+      one sort of it (what a writer sent him, a mailing list's, a
+      program's, a meeting's notes), never who sent it, its subject or a
+      word of it. None by default, and with none nothing is read for a
+      cell.
 
       Every reading is of the person's own calendar or mail, so a unit
       `jitsusama.mycelium.senses` opens is a reading granted to the cells
@@ -209,6 +216,24 @@ in
       word is said with no realm or no account. A node reads its table as
       it starts, and no change of the machine starts one again, so the
       word holds from the node's next start.
+    '';
+  };
+
+  options.jitsusama.google.summarySenders = lib.mkOption {
+    # An address with no comma or space, since the reader is handed
+    # them with a comma between each.
+    type = lib.types.listOf (lib.types.strMatching "[^,[:space:]]+@[^,[:space:]]+");
+    default = [ ];
+    example = [ "notes@meetings.example" ];
+    description = ''
+      The addresses a meeting's notes are sent to this account from
+      after it, as a calling service mails them. Mail from one is sensed
+      as `mail/WORD/inbox/summary`, whatever its headers say, so a cell
+      that works on what was said in meetings is told of that mail and
+      no other. None by default: which service writes the notes is the
+      machine's to say, and with none that part of the inbox is always
+      empty. The addresses are handed to the mail's reader alone and
+      are never a field of a sense.
     '';
   };
 
