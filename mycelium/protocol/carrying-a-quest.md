@@ -2654,7 +2654,10 @@ The node writes down each carry it counts as left unwhole, a line
 of `left-unwhole.jsonl` beside `carried-whole.jsonl`: `carry` and
 `session` as `settles.jsonl` says them, `at`, when it was first
 counted, and `back_at`, when its session was seen back on this
-machine, where it was. A line leaves by no age: it goes where a
+machine, where it was. A copy of the session that rests here in a
+hold claimed for its carry (A Session at Rest Is Packed Where It
+Lies) is the carry's own to end and no session seen back, so it
+makes no mark. A line leaves by no age: it goes where a
 settling of its carry says whole and where a newer carry of its
 session is kept. A line marked `back_at` stays, its carry out of
 the count, and loses the mark where its session is seen running

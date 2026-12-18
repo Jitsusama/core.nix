@@ -258,10 +258,23 @@ impl<S: Store> Shared<S> {
     /// The sessions this machine's own book holds as running, or
     /// parked to run again, each by the id its pi names it by: its
     /// own presences read from its store, and never what another
-    /// machine's node told of where a session runs.
+    /// machine's node told of where a session runs. A session whose
+    /// hold here is claimed for its carry is left out: that copy is
+    /// the carry's own to end, and no session that stands here
+    /// (28458c52).
     pub(super) fn stand_here(&self) -> HashSet<String> {
         let named = |one: &store::Presence| pi_id(&one.body, &one.session).to_owned();
-        self.standing().iter().map(named).collect()
+        let claimed = self.carries_claimed();
+        // A carry is named by its session, a colon and when it was
+        // ordered.
+        let left = |id: &String| {
+            let its = |carry: &String| {
+                (carry.strip_prefix(id.as_str())).is_some_and(|at| at.starts_with(':'))
+            };
+            claimed.iter().any(its)
+        };
+        let standing = self.standing();
+        standing.iter().map(named).filter(|id| !left(id)).collect()
     }
 }
 
