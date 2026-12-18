@@ -1999,12 +1999,20 @@ def test_a_lens_takes_filter_and_sort_and_says_what_it_was_asked_for(shell: Shel
     held = ["agents", "Cells", "Quiet"]
     # Two more of the quiet, each begun an hour before the last, so an order by age is one
     # order and no other: the session the suite laid as it began is the newest of the three.
+    # Each says when it went quiet too, which the suite's own doesn't, so the lens's own
+    # order is one order as well, and neither of age's: the later quiet first, and last the
+    # one that says no time. Cells that say none stand as the node lists them, and three
+    # such stood in one order and then another under one filter (a run of 2026-12-18). The
+    # lens as first stepped into is read for its cells alone: its rows are held still from
+    # the step a case before made, so the two laid since stand after the one it knew.
     hour = 3_600_000
     aged = (("MIDDLE", "Middling Quest", 1), ("ELDEST", "Eldest Quest", 2))
     for address, title, ago in aged:
-        began = {**owner(), "startedAt": int(time.time() * 1000) - ago * hour}
-        lay(address, title, {"busy": False, "state": "listening", "owner": began})
+        at = int(time.time() * 1000) - ago * hour
+        quiet = {"busy": False, "state": "listening", "changed": at}
+        lay(address, title, {**quiet, "owner": {**owner(), "startedAt": at}})
     newest = [name, "Middling Quest", "Eldest Quest"]
+    own = ["Middling Quest", "Eldest Quest", name]
 
     def asked(line: str, leads: str, cells: int = 3, *, ahead: bool = False) -> list[str]:
         """Run `line` on the : line and give the rows once `leads` leads `cells` cells.
@@ -2035,10 +2043,8 @@ def test_a_lens_takes_filter_and_sort_and_says_what_it_was_asked_for(shell: Shel
         shell.down_to("Quiet")
         shell.step_in()
         shell.launcher_until(
-            lambda shown: shown["held"] == held and all(one in shown["rows"] for one in newest)
+            lambda shown: shown["held"] == held and sorted(shown["rows"]) == sorted(own)
         )
-        plain = shell.showing()["rows"]
-        assert sorted(plain) == sorted(newest), f"the quiet are the three laid: {plain}"
         ordered = asked("sort age", "newest first")
         assert ordered[1:] == newest, f"the newest leads, under what was asked: {ordered}"
         turned = asked("sort!", "oldest first", ahead=True)
@@ -2049,14 +2055,14 @@ def test_a_lens_takes_filter_and_sort_and_says_what_it_was_asked_for(shell: Shel
         kept = asked("filter quiet", "quiet \u00b7 oldest first", ahead=True)
         assert kept[1:] == newest[::-1], f"the quiet, filtered to the quiet, as ordered: {kept}"
         unordered = asked("sort", "quiet")
-        assert unordered[1:] == plain, f"its own order put back, the filter kept: {unordered}"
+        assert unordered[1:] == own, f"its own order put back, the filter kept: {unordered}"
         shell.normal()
         shell.send_chars(":filter")
         shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "filter")
         shell.send_key("ret")
         shell.launcher_until(
             lambda shown: (
-                shown["held"] == held and shown["command"] is None and shown["rows"] == plain
+                shown["held"] == held and shown["command"] is None and shown["rows"] == own
             )
         )
         shell.normal()
@@ -2067,7 +2073,7 @@ def test_a_lens_takes_filter_and_sort_and_says_what_it_was_asked_for(shell: Shel
             lambda shown: (
                 shown["commandSaid"] == "E475: Invalid argument: weight"
                 and shown["held"] == held
-                and shown["rows"] == plain
+                and shown["rows"] == own
             )
         )
     finally:

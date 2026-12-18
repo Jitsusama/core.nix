@@ -39,7 +39,7 @@
 //! does of them, Forget It and Not Now, each row asks.
 //!
 //! Any lens takes a filter and an order, named after its holder
-//! (`lens/<holder>/filter/<words>/sort/<order>`, lens_asked.rs): the
+//! (`lens/<holder>/filter/<words>/sort/<order>`, `lens_asked.rs`): the
 //! cells its holder holds that are on everything the words name, in
 //! the order asked, which shows its first twelve whatever they do, as
 //! a lens of a figure does, each row saying the figure it is ordered

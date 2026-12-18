@@ -809,8 +809,6 @@
         "sortTurnTurned": "longest since a turn first",
         "begun": "begun {time} ago",
         "lastTurn": "last turn {time} ago",
-        "filterTitle": "Show Only Some Cells",
-        "sortTitle": "Order the Cells",
         "sortUnread": "the lens isn't read yet, so the orders it takes aren't known"
       }
     },

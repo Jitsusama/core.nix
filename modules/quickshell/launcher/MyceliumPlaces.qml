@@ -809,6 +809,8 @@ Scope {
         const whole = Lens.asked(lens.base, lens.filter, lens.order);
         const head = watched[whole]?.held?.[`head:${whole}`]?.head ?? null;
         const said = Words.of("agents:cells").said ?? {};
+        // What each command does, named beside the line's own commands, as For You's is.
+        const titles = Words.field.command ?? {};
         const launcher = maker.launcher;
         const asks = (filter, order) => {
             if (Lens.asked(lens.base, filter, order) === whole)
@@ -822,7 +824,7 @@ Scope {
         return [{
                 command: "filter",
                 short: "filt",
-                title: String(said.filterTitle ?? ""),
+                title: String(titles.filterCells ?? ""),
                 bang: false,
                 args: arg => {
                     const typed = Lens.keptBy(arg);
@@ -833,7 +835,7 @@ Scope {
             }, {
                 command: "sort",
                 short: "sor",
-                title: String(said.sortTitle ?? ""),
+                title: String(titles.sortCells ?? ""),
                 bang: true,
                 args: sorts,
                 run: call => {
