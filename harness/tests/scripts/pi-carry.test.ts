@@ -297,6 +297,16 @@ describe("pi-carry", () => {
 							}),
 				},
 				{ kind: "settled", session: SESSION, let: 0 },
+				// This machine's record of how the session left, said last: no
+				// machine has said home that it landed, so it is not whole.
+				{
+					kind: "record",
+					session: SESSION,
+					whole: false,
+					lacks: expect.arrayContaining([
+						"No word of its landing has reached this machine.",
+					]),
+				},
 			],
 		});
 		expect(
