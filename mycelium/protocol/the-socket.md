@@ -12421,14 +12421,22 @@ last line first, `{"Failed": why}`, since the node's process ends
 with its stop and the connection with it: `<machine>'s node is
 stopping, so it says no more of this run and stops it. What came so
 far is all that was told: run it again once the node answers`, the
-machine the one whose node stops. An ask of a run laid before is
-written instead that the run goes on as it was laid, and to ask of
-its end again; a laying not yet answered its one line, which may be
-laid or not, that it is stopped unless it was laid, and both ways
-on. A run not yet answered `"Running"` is refused in the same
+machine the one whose node stops. An ask of a run laid before, to
+end it or not, is written instead that the stop ends nothing of the
+run, and to ask again. A laying not yet answered its one line, which
+may be laid or not and whose name that line alone says, is written
+that it is stopped unless it was laid, and to lay it again under the
+same `--word`, which lays no second; with none it may run twice.
+A run not yet answered `"Running"` is refused in the same
 words, an `Err`, and placed no further.
-The stop waits for those lines to be written, five seconds at
-the most, past which a client that reads nothing is written none;
+The stop is weighed ahead of what the run says next: what the run
+had said and its client was not yet written is let go, but for a
+run whose own end is among it, which is written as it ended.
+The stop says so as it begins, takes no more clients, ends its links,
+writes its ledgers and puts away what it saw of machines out of
+reach, and then waits for those lines to be written, until five
+seconds from its word at the most, past which a
+client that reads nothing is written none;
 a node killed outright writes none either, and its client reads
 only the end of its connection. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
@@ -12457,9 +12465,14 @@ and `"stranger": true` only of a stranger's run, on each machine
 that took it as one,
 then `{"run", "at", "ended"}`, the last `Ran`
 or `{"Stopped": why}`, its `why` `its asker let go` where the asker
-did and `its node stopped` where the node's own stop ended the run.
-A node of a build from before it kept the second, and one killed
-outright, writes no last line for a run its end cut, so a run that
+did and `its node stopped` where the node's own stop ended the run,
+as the machine whose node stopped keeps it: a machine further along,
+which hears only that its reader went, keeps `its asker let go` for
+the same end, and a reader that lets go once its node's stop has
+begun is kept as `its node stopped`.
+A node of a build from before it kept the second, one killed
+outright, and one whose stop outwaited a client that read nothing,
+write no last line for a run its end cut, so a run that
 runs no more and has none is read as cut the same way.
 A word of `"command"`
 past 512 bytes, such as a lent job's script, is kept as its first 512

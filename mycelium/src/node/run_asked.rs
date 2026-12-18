@@ -76,7 +76,8 @@ pub(super) async fn hand_on_run<S: Store>(
 /// and then what it says as it goes, each line written before the
 /// next is taken, or why it doesn't run. An asker that hangs up, or
 /// says anything more on `lines`, stops it; so does the node's stop,
-/// as `stops` hears it, which its asker is told as the run's end.
+/// as `stops` hears it, which is weighed ahead of what the run says
+/// next and told its asker as the run's end ([`last`]).
 pub(super) async fn told(
     running: Result<(String, mpsc::Receiver<Ran>), String>,
     mut lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
@@ -99,20 +100,48 @@ pub(super) async fn told(
     }
     loop {
         tokio::select! {
+            // In this order: a run that keeps talking holds no stop
+            // from its asker.
+            biased;
+            () = stops.stop() => {
+                last(said, &mut writing, stops.why()).await;
+                return;
+            }
+            // Dropping what it says stops the run.
+            _ = lines.next_line() => return,
             ran = said.recv() => {
-                let ran = ran.unwrap_or_else(|| Ran::Failed("the run ended without saying how".to_owned()));
+                let ran = ran.unwrap_or_else(|| {
+                    Ran::Failed("the run ended without saying how".to_owned())
+                });
                 let ends = ran.ends();
                 if write(&mut writing, &ran).await.is_err() || ends {
                     return;
                 }
             }
-            // Dropping what it says stops the run.
-            _ = lines.next_line() => return,
-            // An asker that hung up hears nothing either way.
-            () = stops.stop() => {
-                let _ = write(&mut writing, &Ran::Failed(stops.why())).await;
-                return;
-            }
+        }
+    }
+}
+
+/// Writes a run's asker the last it reads of it, as `why` stops the
+/// run: what the run said to its own end where `said` holds that
+/// already, since a run that ended by itself is told as it ended,
+/// and otherwise `why`, with what it said and nobody was written
+/// let go. `said` is let go, which stops the run, before anything
+/// is written; an asker that hung up hears nothing either way.
+async fn last(mut said: mpsc::Receiver<Ran>, writing: &mut OwnedWriteHalf, why: String) {
+    let mut held = Vec::new();
+    for _ in 0..said.len() {
+        let Ok(ran) = said.try_recv() else { break };
+        held.push(ran);
+    }
+    drop(said);
+    if !held.iter().any(Ran::ends) {
+        held = vec![Ran::Failed(why)];
+    }
+    for ran in held {
+        let ends = ran.ends();
+        if write(writing, &ran).await.is_err() || ends {
+            return;
         }
     }
 }
@@ -342,8 +371,9 @@ async fn hand_on_fed<S: Store>(
 }
 
 /// Writes what a run says, from `said`, to its asker until it says
-/// how it ended or its asker is gone; `stopped` lets `said` go, which
-/// stops the run, and tells its asker why.
+/// how it ended or its asker is gone; `stopped`, weighed ahead of
+/// what the run says next, lets `said` go, which stops the run, and
+/// tells its asker why ([`last`]).
 async fn tell(
     mut said: mpsc::Receiver<Ran>,
     mut writing: OwnedWriteHalf,
@@ -351,6 +381,15 @@ async fn tell(
 ) {
     loop {
         tokio::select! {
+            // In this order: a run that keeps talking holds no stop
+            // from its asker.
+            biased;
+            why = &mut stopped => {
+                if let Ok(why) = why {
+                    last(said, &mut writing, why).await;
+                }
+                return;
+            }
             ran = said.recv() => {
                 let ran = ran.unwrap_or_else(|| {
                     Ran::Failed("the run ended without saying how".to_owned())
@@ -359,13 +398,6 @@ async fn tell(
                 if write(&mut writing, &ran).await.is_err() || ends {
                     return;
                 }
-            }
-            why = &mut stopped => {
-                drop(said);
-                if let Ok(why) = why {
-                    let _ = write(&mut writing, &Ran::Failed(why)).await;
-                }
-                return;
             }
         }
     }

@@ -2897,8 +2897,7 @@ where
             }
         }
     };
-    // Each run's asker is told the node stops while its socket is held.
-    shared.stopped.tell_runs().await;
+    let told = shared.stopped.tell_runs();
     // A link stopped mid-step can't say its sessions are out of reach, so
     // once every one has stopped and given up its claim, the node says so
     // for them.
@@ -2937,13 +2936,14 @@ where
     // What this run saw of each machine out of reach is put away, so the
     // time the node is down isn't counted as seen at its next start.
     store::stop_seeing_out_of_reach(&store, began, jiff::Timestamp::now().as_millisecond())?;
-    drop(socket);
-    drop(workers);
+    let let_go = letting_go.elapsed();
+    told.await;
+    drop((socket, workers));
     // A stop's time is the service manager's to bound, so each is said.
     said!(
         "stopped: its links ended in {} ms, and what they carried was let go in {} ms more",
         ended.as_millis(),
-        letting_go.elapsed().as_millis(),
+        let_go.as_millis(),
     );
     result
 }
