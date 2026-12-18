@@ -4748,6 +4748,8 @@ struct Doorway {
     /// What was read of each process under the door at the last look
     /// (src/known.rs).
     known: known::Known,
+    /// The command lines the door reads at every look, kept open.
+    words: known::Words,
 }
 
 /// How the ceiling's own reads went at the last look.
@@ -4778,6 +4780,7 @@ impl Doorway {
             unspared: false,
             ceiling_read: CeilingRead::Whole,
             known: known::Known::default(),
+            words: known::Words::default(),
         }
     }
 }
@@ -5149,16 +5152,15 @@ fn watch_door(
         calling: doorway.calls.as_mut().is_some_and(|calls| calls.on(now)),
         stalled: stalled.unwrap_or(0.0),
     };
+    let words = &mut doorway.words;
     let read = doorway.known.look(
         census.under(&cgroup).iter().cloned(),
         uptime,
         doorway.door.evaluators(),
         |pid| Some(parse_stat(&kept::text(format!("/proc/{pid}/stat"))?)?.start),
-        |pid| {
-            let words = kept::bytes(format!("/proc/{pid}/cmdline"))?;
-            Some(String::from_utf8_lossy(&words).replace('\0', " "))
-        },
+        |pid| words.of(Path::new("/proc"), pid),
     );
+    words.keep_read_again(&read, uptime);
     // A table that can't be read names no lock waited on, so a held start
     // waits for its room as any other does.
     let locks = || fs::read_to_string("/proc/locks").unwrap_or_default();
