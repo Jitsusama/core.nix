@@ -142,8 +142,20 @@ pub fn closed_at(slug: &str, branch: &str, tip: &str) -> Result<Option<u64>, Str
 /// pull request closed stands at another commit and is a change under
 /// way, and one with an open pull request may merge yet.
 fn closed_in(listed: &str, owner: &str, tip: &str) -> Result<Option<u64>, String> {
-    let _ = (listed_of(listed)?, owner, tip);
-    Ok(None)
+    let mut closed = None;
+    for pull in listed_of(listed)? {
+        if pull["headRepositoryOwner"]["login"].as_str() != Some(owner) {
+            continue;
+        }
+        match field(pull["state"].as_str(), "state")? {
+            "OPEN" => return Ok(None),
+            "CLOSED" if pull["headRefOid"].as_str() == Some(tip) => {
+                closed = Some(field(pull["number"].as_u64(), "number")?);
+            }
+            _ => {}
+        }
+    }
+    Ok(closed)
 }
 
 /// GitHub's answer `listed` as the list it is, or why it isn't one.

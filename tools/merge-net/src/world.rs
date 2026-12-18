@@ -559,50 +559,32 @@ impl Real {
         body: &str,
         change: &dyn Fn() -> Result<(), String>,
     ) -> Result<Merged, String> {
+        let log = self
+            .state
+            .join("logs")
+            .join(format!("land-{}.log", branch.replace('/', "-")));
+        // Before the checkout is held, which the sweep needs nothing of:
+        // what it couldn't end is said in the log and stops no land.
+        let slug = self.slug();
+        let ended = self.swept(branch, &|branch, tip| {
+            crate::pulls::closed_at(&slug, branch, tip)
+        });
+        for line in ended {
+            // `file` and not `append_line`, which writes on a log that is
+            // there: this is the first a land says, and may make the log.
+            if let Ok(mut said) = file(&log) {
+                let _ = writeln!(said, "merge-net: {line}");
+            }
+        }
         let moving = self.moving();
         let followed = self.followed();
         self.git(&["fetch", "--quiet", "origin", &self.branch])?;
         let cut_from = self.git(&["rev-parse", &followed])?;
         let sha = self.cut(branch, &cut_from, message, change)?;
         self.git(&["push", "--quiet", "--force", "-u", "origin", branch])?;
-        let log = self
-            .state
-            .join("logs")
-            .join(format!("land-{}.log", branch.replace('/', "-")));
-        // The log is written on after the rounds before, so only what this
-        // run says is read for whether it checked anything.
-        let before = fs::metadata(&log).map_or(0, |meta| meta.len());
-        let checked = self
-            .starts("changed-checks", &self.checkout)?
-            .args(["--base", &cut_from, FIRST])
-            .stdout(file(&log)?)
-            .stderr(file(&log)?)
-            .status()
-            .map_err(|error| format!("running changed-checks: {error}"))?;
-        if let Some(why) = unchecked(checked.code(), lines_since(&log, before), &log) {
-            return Err(why);
-        }
-        if !checked.success() {
-            // This run's failures alone: a round tried again writes after
-            // the one before, whose failures would stand in for one of
-            // this round's that names no check, and land it.
-            let failed = unbuilt(lines_since(&log, before));
-            let new: Vec<&String> = failed
-                .iter()
-                .filter(|check| !self.fails_at(&cut_from, check))
-                .collect();
-            if failed.is_empty() || !new.is_empty() {
-                return Err(format!("its checks failed, {}", log.display()));
-            }
-            append_line(
-                &log,
-                &format!(
-                    "merge-net: {} fail before this change too, so it lands",
-                    failed.join(" ")
-                ),
-            );
-        }
-        let (main, sha) = self.onto_newest(branch, &cut_from, sha, message, change)?;
+        let (main, sha) = self
+            .checked(branch, &log, &cut_from, sha, message, change)
+            .map_err(|why| self.given_up(branch, why))?;
         drop(moving);
         // The one commit the net's own yes is written on: this land cut
         // it, checked it and pushed it, and none comes from elsewhere.
@@ -613,6 +595,55 @@ impl Real {
         };
         self.pull(title, body, &made)
     }
+
+    /// `branch`, pushed at `sha`, as `land` merges it: its changed checks
+    /// passing on it, said in `log`, then main's newest head merged into
+    /// it and pushed; main's head then, and the commit that left the
+    /// branch at.
+    fn checked(
+        &self,
+        branch: &str,
+        log: &Path,
+        cut_from: &str,
+        sha: String,
+        message: &str,
+        change: &dyn Fn() -> Result<(), String>,
+    ) -> Result<(String, String), String> {
+        // The log is written on after the rounds before, so only what this
+        // run says is read for whether it checked anything.
+        let before = fs::metadata(log).map_or(0, |meta| meta.len());
+        let checked = self
+            .starts("changed-checks", &self.checkout)?
+            .args(["--base", cut_from, FIRST])
+            .stdout(file(log)?)
+            .stderr(file(log)?)
+            .status()
+            .map_err(|error| format!("running changed-checks: {error}"))?;
+        if let Some(why) = unchecked(checked.code(), lines_since(log, before), log) {
+            return Err(why);
+        }
+        if !checked.success() {
+            // This run's failures alone: a round tried again writes after
+            // the one before, whose failures would stand in for one of
+            // this round's that names no check, and land it.
+            let failed = unbuilt(lines_since(log, before));
+            let new: Vec<&String> = failed
+                .iter()
+                .filter(|check| !self.fails_at(cut_from, check))
+                .collect();
+            if failed.is_empty() || !new.is_empty() {
+                return Err(format!("its checks failed, {}", log.display()));
+            }
+            append_line(
+                log,
+                &format!(
+                    "merge-net: {} fail before this change too, so it lands",
+                    failed.join(" ")
+                ),
+            );
+        }
+        self.onto_newest(branch, cut_from, sha, message, change)
+    }
 }
 
 /// The branches of the net's own that origin holds: what `land` pushes,
@@ -620,25 +651,82 @@ impl Real {
 const OWN_BRANCHES: &str = "refs/heads/merge-net/*";
 
 impl Real {
-    /// What a land that ends at `why`, with `branch` pushed and no change
-    /// of its own left open, says once the branch is taken from origin.
-    /// Nothing else ends a branch that never merges: on 18 December 25 of
-    /// the net's stood on origin, the oldest three weeks old.
+    /// What a land that ends at `why`, with `branch` pushed and nothing to
+    /// merge from it, says once the branch is taken from origin, which
+    /// closes a change an earlier try left open on it, as GitHub does for
+    /// a branch that goes. Nothing else ends a branch that never merges:
+    /// on 18 December 25 of the net's stood on origin, the oldest three
+    /// weeks old.
     fn given_up(&self, branch: &str, why: String) -> String {
-        let _ = branch;
-        why
+        let gone = format!(":refs/heads/{branch}");
+        match self.git(&["push", "--quiet", "origin", &gone]) {
+            Ok(_) => format!(
+                "{why}; the net took {branch} from origin, since nothing lands from it, \
+                 and cuts it again at its next try"
+            ),
+            Err(kept) => {
+                format!("{why}; {branch} stays on origin, since git wouldn't take it away: {kept}")
+            }
+        }
     }
 
     /// Take from origin each branch of the net's own, but the one about
     /// to land, whose change `closed` says closed unmerged with the
     /// branch's commit as its head, and give what was done, a line each.
+    /// A branch is taken only as it stood when `closed` was asked, so one
+    /// pushed to meanwhile stays; one with no change at all stays too,
+    /// since a land between its push and its change looks no other way.
     fn swept(
         &self,
         but: &str,
         closed: &dyn Fn(&str, &str) -> Result<Option<u64>, String>,
     ) -> Vec<String> {
-        let _ = (but, closed, OWN_BRANCHES);
-        Vec::new()
+        let held = match self.git(&["ls-remote", "origin", OWN_BRANCHES]) {
+            Ok(held) => held,
+            Err(why) => {
+                return vec![format!(
+                    "origin didn't list the net's own branches, so none was ended: {why}"
+                )];
+            }
+        };
+        let mut said = Vec::new();
+        for line in held.lines() {
+            let Some((tip, name)) = line.split_once('\t') else {
+                continue;
+            };
+            let Some(branch) = name.strip_prefix("refs/heads/") else {
+                continue;
+            };
+            if branch == but {
+                continue;
+            }
+            let pr = match closed(branch, tip) {
+                Ok(Some(pr)) => pr,
+                Ok(None) => continue,
+                Err(why) => {
+                    said.push(format!(
+                        "{branch} stays on origin: GitHub didn't say whether its change \
+                         closed ({why})"
+                    ));
+                    continue;
+                }
+            };
+            let lease = format!("--force-with-lease={branch}:{tip}");
+            let gone = format!(":{name}");
+            said.push(
+                match self.git(&["push", "--quiet", &lease, "origin", &gone]) {
+                    Ok(_) => format!(
+                        "took {branch} from origin: its change #{pr} closed unmerged, and \
+                     nothing was pushed to it since"
+                    ),
+                    Err(why) => format!(
+                        "{branch} stays on origin, though its change #{pr} closed unmerged: git \
+                     wouldn't take it away, as where it was pushed to since ({why})"
+                    ),
+                },
+            );
+        }
+        said
     }
 }
 
@@ -671,7 +759,7 @@ impl Real {
                 pr_named(&link).ok_or_else(|| format!("gh made a PR it didn't name: {link}"))?
             }
             Err(why) => {
-                let pr = open_already(&why).ok_or(why)?;
+                let pr = open_already(&why).ok_or_else(|| self.given_up(branch, why))?;
                 // What the open PR says is of an earlier try; this one's
                 // body says what lands now, and failing to say it stops
                 // nothing.
