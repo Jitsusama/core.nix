@@ -129,10 +129,9 @@ one that does, on x86_64-linux alone: it builds the few checks
 reading the tree's text, no more of the flake than its checks' names, or
 the text of a locked input, which is fetched once after its lock moves,
 in seconds where the store holds code-health and minutes where it
-doesn't. For a head under `mycelium/` whose files main has moved since, where
-the ask holds `MERGED_TREE_LINTS_HERE`, as a ready the run road lays does, it lints
-the merged tree here as well, with clippy as main's check asks it, in that tree's
-own shell, for fifteen minutes at most (`docs/net.md`).
+doesn't. Where the ask holds `MERGED_TREE_LINTS_HERE`, it also lints the merged tree
+of a head under `mycelium/` whose files main has moved, with clippy as
+main's check asks it, in that tree's own shell, for fifteen minutes at most (`docs/net.md`).
 The checks' build is stopped at fifteen minutes, or at thirty seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at
 once, and a head whose
