@@ -13,7 +13,6 @@ use super::ends_with::lane;
 use super::sprouted_own::{lanes, told};
 use super::*;
 use crate::hold::end::Asker;
-use crate::store::Store as _;
 
 /// The session the machines' fixture stands in the lane's hold on
 /// tern.
@@ -166,9 +165,9 @@ async fn a_cell_is_told_a_lane_a_carry_moved_where_it_stands_with_its_address() 
 /// which a case holds to be a time.
 fn end_asked_in(told: &Value) -> Value {
     let asked = told.pointer("/Ok/SproutedOwn/lanes/0/end_asked");
-    let read = asked.and_then(Value::as_str).map(str::parse::<jiff::Timestamp>);
+    let read = asked.and_then(Value::as_str).map(str::parse);
     assert!(
-        matches!(read, Some(Ok(_))),
+        matches!(read, Some(Ok::<jiff::Timestamp, _>(_))),
         "wanted the lane told with when its end was asked, a time: {told}"
     );
     asked.cloned().unwrap_or_default()
@@ -262,6 +261,23 @@ async fn a_lane_begun_again_where_it_began_and_ended_there_is_told_no_more() {
         told(&skiff).await,
         lanes(&json!([])),
         "ended where it began, in whatever hold, it is told to its cell no more"
+    );
+}
+
+// A lane begun again on the machine it began on stands there in a
+// hold its starter's book names nothing of, and that machine's node
+// alone follows it from the id asked. This node follows it nowhere,
+// so it is told as the book names it, with no address.
+#[tokio::test]
+async fn a_lane_begun_again_where_it_began_is_told_as_its_book_names_it_with_no_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _terns) = sprouted_on_tern(dir.path()).await;
+    heard_in(&skiff, LANE, "tern", "0d0d0d0d");
+
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([{"machine": "tern", "held": "7e7e7e7e"}])),
+        "on the machine it began on, by the id its sprout was answered, with no address"
     );
 }
 
