@@ -301,7 +301,12 @@ describe("a hypha a session holds", () => {
 			held,
 		);
 		expect(await decideWith(["--holder"], env), "asked only who").toEqual(held);
-		// The session that asks never holds a hypha against itself.
+	});
+
+	it("never names the session that asks as the one holding its hypha", async () => {
+		recorded("sess-there");
+		const held = { code: 0, out: `held - ${HERE} sess-there live\n` };
+
 		expect(
 			await decideWith(["--holder"], { ...env, PI_MESH_SESSION: "sess-there" }),
 			"asked by the holder itself",
