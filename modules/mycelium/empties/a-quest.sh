@@ -111,8 +111,9 @@ asked_enough() {
 
 # Keeps that each of those asked together was asked at a second, in
 # the file a run counts its askings from. How a session's last asking
-# ended is what the end counts it by, and what comes of this asking
-# is said though the one before came to the same.
+# ended is what the end counts it by and keeps it for another landing
+# machine by, and what comes of this asking is said though the one
+# before came to the same.
 asked_at() {
 	local n id
 	mkdir -p "$state"
@@ -120,7 +121,7 @@ asked_at() {
 		id=${group[n]}
 		printf '%s\t%s\t%s\t%s\n' "$1" "$id" "${group_at[n]}" "$to" >>"$state/asked.tsv"
 		asked_of["$id"]=asked
-		unset "told[${group_at[n]}]"
+		unset "told[${group_at[n]}]" "full_of[$id]"
 	done
 	askings=$((askings + 1))
 }

@@ -12,6 +12,8 @@ shopt -s inherit_errexit
 # What it was asked, which a-machine.sh sets before it reads this.
 : "${from:?a-machine.sh reads this once it knows the machine left}"
 : "${to:?a-machine.sh reads this once it knows the landing machine}"
+: "${state:?a-machine.sh reads this once it knows where it keeps what it asked}"
+: "${dry:?a-machine.sh reads this once it knows whether it asks}" "${tab?}"
 
 # What a run counts as it goes: the sessions moved, those of them read
 # back by an arrival's file, those passed over and each left with its
@@ -28,6 +30,12 @@ rounds=0 askings=0 absent=0
 # `refused` by the session itself, `denied` by the node, and `asked`
 # else.
 declare -A seen=() asked_of=()
+# Of those whose carry the node refused, by their id, each whose last
+# asking it refused since the machine left sent the landing machine
+# as many hyphae on its own word as a machine takes on one machine's
+# (gives.sh): its address, its quest and the refusal's words, a tab
+# between. Another landing machine may take such a session.
+declare -A full_of=()
 # Of those read back by a file: how many brought their scratch, of how
 # many the file said nothing of one, of how many the archive was
 # still to land, and the paths that stayed behind.
@@ -59,10 +67,41 @@ gone_since() {
 			"since or the list dropped it; $to's own record of the session says which"
 }
 
+# Keeps each session the landing machine took no more of as a row of
+# `another-landing.tsv` under the state folder: when, the machine
+# left, the landing machine, the session's address, its quest and 240
+# characters of the refusal, a tab between, in the order of their
+# addresses. The file is this run's word alone, for whatever asked
+# the run to read which sessions to ask onto another landing machine:
+# it is written whole, to a file made beside it and renamed, and a
+# run that leaves no such session takes an earlier run's away. A dry
+# run asked nothing, and leaves the file as it is.
+keeps_for_another() {
+	local id at made one address quest why kept="$state/another-landing.tsv"
+	((dry == 0)) || return 0
+	if ((${#full_of[@]} == 0)); then
+		rm -f "$kept"
+		return 0
+	fi
+	at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	mkdir -p "$state"
+	made=$(mktemp "$state/another-landing.XXXXXX")
+	for id in "${!full_of[@]}"; do
+		IFS=$tab read -r address quest why <<<"${full_of[$id]}"
+		printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$at" "$from" "$to" "$address" "$quest" "${why:0:240}"
+	done | LC_ALL=C sort >"$made"
+	mv "$made" "$kept"
+	one="${#full_of[@]} sessions stay"
+	((${#full_of[@]} != 1)) || one="1 session stays"
+	say "$from carries no more to $to on its own word: $one, each a row of $kept," \
+		"until $from is emptied to another landing machine"
+}
+
 # The run's last lines, and its end: what moved, what still stands on
-# the machine left where that is read, and each session left. An
-# order that still stands is taken back first (carries.sh), so no
-# session leaves for a run that ended.
+# the machine left where that is read, each session left, and those
+# another landing machine may take (`keeps_for_another`). An order
+# that still stands is taken back first (carries.sh), so no session
+# leaves for a run that ended.
 closes() {
 	local remain one all total still="" tried=0 refused=0 denied=0
 	takes_back
@@ -139,6 +178,7 @@ closes() {
 	for one in "${left[@]+"${left[@]}"}"; do
 		say "left: $one"
 	done
+	keeps_for_another
 	say "no machine was stopped or unmarked, and no tree on $from was looked at:" \
 		"a tree of no living session may hold work that was never pushed"
 	if ((stopped == 1)); then
