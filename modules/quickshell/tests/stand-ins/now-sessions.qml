@@ -176,8 +176,8 @@ Singleton {
             });
         }
     }
-    // The names Agents' row held, handed over to be carried into the
-    // record of asks cleared: kept as handed, and those that are no
+    // The names Agents' row held, handed over to be carried into Later
+    // as saved: kept as handed, and those that are no
     // session's ask given back, as Sessions.qml's wantsCarry does.
     property var carried: []
     function wantsCarry(names) {

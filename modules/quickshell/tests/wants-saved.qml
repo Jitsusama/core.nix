@@ -106,6 +106,76 @@ QtObject {
             'launcher: an ask of "SKIFF" saved for later at "" is back, asking something new');
     }
 
+    // What he took out of For You by dd on Agents' row, while that row's
+    // dd took out what it held, is carried into Later as saved, so
+    // nothing returns because dd there is refused now, none is out of
+    // his sight, and no session is told of a clearing he never made as
+    // one (DM2UB0's ruling, 2026-12-18). Each stands for what its name
+    // stood for then, and takes the name and sum of the ask it stands
+    // for once that is served; a name that is no session's ask is left
+    // to that row's record.
+    function agentsRowIsCarriedIntoLater(expect) {
+        const since = "2026-12-18T07:00:00.000Z";
+        const dAt = Date.parse("2026-12-18T08:00:00Z");
+        const sums = ["00000000000000a1", "00000000000000b2"];
+        const names = [`cleared ${dAt} want:SKIFF:question:${since}`,
+            `visited want:REEF:blocked:${since}`, `want:BUOY:approval:${since}`,
+            "item:Sign In", "look:x ~0123456789ab"];
+        const carried = WantsSaved.carriedIn({}, names);
+        const half = 43200000;
+        expect("each ask the row held is carried in as saved, from his d, and owed no "
+            + "telling, and what is no ask is not",
+            [carried.many, names.map(name => WantsSaved.isAsk(name)),
+                Object.keys(carried.record), carried.record.SKIFF, carried.record.REEF.row,
+                carried.record.BUOY.row, WantsSaved.owed(carried.record),
+                WantsSaved.count(carried.record)],
+            [3, [true, true, true, false, false], ["SKIFF", "REEF", "BUOY"],
+                { known: `carried want:SKIFF:question:${since}`, kind: "question", at: dAt,
+                    row: { until: dAt + half } },
+                { since: since }, { until: Date.parse(since) + half }, [], 3]);
+        const read = WantsLeft.read(JSON.stringify(carried.record), dAt + 1);
+        const asks = (address, kind, raised, sum) => ({ known: `${address} ${kind}@${raised}`,
+            wants: kind, since: raised, sum: sum, rings: true, address: address, also: [] });
+        const within = asks("SKIFF", "question", "2026-12-18T19:59:00.000Z", sums[0]);
+        const past = asks("SKIFF", "question", "2026-12-18T20:01:00.000Z", sums[0]);
+        const stood = held => WantsLeft.isLeft(read, held.address, held, held);
+        expect("one carried stands for an ask of its kind raised within what its row "
+            + "stood for, one he had been to since for the ask of that very start, and "
+            + "none for another kind",
+            [stood(within), stood(past), stood(asks("SKIFF", "blocked", since, sums[0])),
+                stood(asks("REEF", "blocked", since, sums[0])),
+                stood(asks("REEF", "blocked", "2026-12-18T07:30:00.000Z", sums[0]))],
+            [true, false, false, true, false]);
+        const named = WantsLeft.standing(read, { SKIFF: within });
+        const later = asks("SKIFF", "question", "2026-12-25T07:00:00.000Z", sums[0]);
+        expect("served, the ask it stands for gives it its name and sum, saved when his "
+            + "d was, none cleared and owed no telling, so from then only what it asks "
+            + "changing brings it back; one whose session asks something it never stood "
+            + "for is let go",
+            [named.SKIFF.known, named.SKIFF.sum, WantsSaved.savedAt(named, "SKIFF",
+                within.known), "cleared" in named.SKIFF, WantsSaved.owed(named),
+                "row" in named.SKIFF, WantsLeft.isLeft(named, "SKIFF", later, later),
+                WantsLeft.isLeft(named, "SKIFF", Object.assign({}, later, { sum: sums[1] }),
+                    later), "SKIFF" in WantsLeft.standing(read, { SKIFF: past }),
+                "REEF" in WantsLeft.standing(read, { SKIFF: within })],
+            [within.known, sums[0], dAt, false, [], false, true, false, false, true]);
+        const beside = WantsLeft.left({}, "SKIFF", asks("SKIFF", "question", since, sums[0]),
+            dAt);
+        const stray = WantsSaved.carriedIn(beside, ["want:", "want:SKIFF", "want::question:x",
+            "cleared x", "visited item:a", 7]);
+        expect("what else is kept of its session stays beside it, and names anyone wrote "
+            + "that name no session or no kind of ask carry nothing",
+            [WantsSaved.carriedIn(beside, names).record.SKIFF.length, stray.many,
+                JSON.stringify(stray.record) === JSON.stringify(beside)],
+            [2, 0, true]);
+        expect("the journal says how many were carried in from Agents' row",
+            [WantsSaved.carriedSaid(3), WantsSaved.carriedSaid(1)],
+            ["launcher: 3 asks taken out earlier by dd on Agents' row are carried into "
+                + "Later as saved",
+                "launcher: 1 ask taken out earlier by dd on Agents' row is carried into "
+                + "Later as saved"]);
+    }
+
     function run() {
         const failures = [];
         const expect = (name, got, want) => {
@@ -113,6 +183,7 @@ QtObject {
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
         savedIsOwedItsTelling(expect);
+        agentsRowIsCarriedIntoLater(expect);
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);

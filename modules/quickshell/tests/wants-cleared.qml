@@ -51,13 +51,13 @@ QtObject {
             [true, false, [{ address: "SKIFF", known: first.known, at: at, told: false }],
                 [{ address: "SKIFF", known: first.known, at: at, told: false }], [], 0, true]);
         const saved = WantsSaved.told(WantsSaved.owing(put, "SKIFF", first.known),
-            "SKIFF", first.known);
+            "SKIFF", first.known, false);
         expect("one he had saved and its session was told of is cleared from there, and "
             + "owed this telling too",
             [WantsSaved.count(saved), WantsCleared.owed(WantsCleared.clearing(saved, "SKIFF",
                 first.known)).length, WantsSaved.count(WantsCleared.clearing(saved, "SKIFF",
                 first.known))], [1, 1, 0]);
-        const told = WantsSaved.told(cleared, "SKIFF", first.known);
+        const told = WantsSaved.told(cleared, "SKIFF", first.known, true);
         const read = WantsLeft.read(JSON.stringify(cleared), at + 1);
         expect("told, it is owed no more and is cleared still; and that it is cleared, and "
             + "owed, is kept through a reading of the file and a pass over what stands",
@@ -66,6 +66,15 @@ QtObject {
                     record(first))?.cleared,
                 WantsCleared.owed(WantsLeft.standing(read, { SKIFF: record(first) }))],
             [[], 1, WantsCleared.owed(cleared), true, WantsCleared.owed(cleared)]);
+        // A telling marks told only the entry it was sent of: a saving's,
+        // answered late, marks no clearing told that was never sent, and
+        // a clearing's none he has since taken back and saved.
+        const savedOwed = WantsSaved.owing(put, "SKIFF", first.known);
+        expect("a saving's telling marks no clearing told, nor a clearing's a saving",
+            [WantsCleared.owed(WantsSaved.told(cleared, "SKIFF", first.known, false)),
+                WantsSaved.owed(WantsSaved.told(savedOwed, "SKIFF", first.known, true)),
+                WantsSaved.owed(WantsSaved.told(savedOwed, "SKIFF", first.known, false))],
+            [WantsCleared.owed(cleared), WantsSaved.owed(savedOwed), []]);
         const lists = { awake: ["SKIFF", "REEF"], parked: ["BUOY"], unreached: ["REEF"] };
         expect("a session awake in reach is told; one out of reach, parked or listed no "
             + "more is not, and each is said by why",
@@ -100,6 +109,28 @@ QtObject {
             [WantsLeft.ringing(record(changed), cleared).length, held(changed),
                 WantsLeft.standing(cleared, { SKIFF: record(changed) })],
             [1, null, {}]);
+        // A clear stands in History, where nothing brings it back, so it
+        // is read the way that hides least: where only one of the two
+        // says a sum, the ask under another name is a new one. And it is
+        // kept while its session asks only things of another kind, so
+        // the same asked again after stays out, where it rang unchanged.
+        const unsummed = WantsCleared.clearing(WantsLeft.left({}, "SKIFF",
+            question(1, undefined), at), "SKIFF", first.known);
+        const call = { known: "SKIFF approval@1", wants: "approval", sum: sums[1],
+            since: "2026-12-18T08:00:00.000Z", said: "May I?", rings: true, putOff: false };
+        const through = WantsLeft.standing(cleared, { SKIFF: record(call) });
+        expect("a clear kept with no sum holds no ask under another name that says one, "
+            + "nor one kept with a sum an ask that says none, where a save holds both; "
+            + "and a clear is kept while its session asks only something of another "
+            + "kind, so the same asked after is the one he cleared still",
+            [WantsLeft.isLeft(unsummed, "SKIFF", anew, record(anew)),
+                held(question(2, undefined)),
+                WantsLeft.isLeft(WantsLeft.left({}, "SKIFF", question(1, undefined), at),
+                    "SKIFF", anew, record(anew)),
+                through, WantsLeft.heldBy(through, "SKIFF", anew, record(anew))?.cleared,
+                WantsLeft.standing(WantsLeft.left({}, "SKIFF", first, at),
+                    { SKIFF: record(call) })],
+            [false, null, true, cleared, true, {}]);
         const due = WantsLeft.again(cleared, { SKIFF: record(anew) }, {});
         expect("the daemon is asked to hold what stands for it, said as a clearing, which "
             + "it holds by its hour and saves for no later",
@@ -140,63 +171,6 @@ QtObject {
             [502, 501, true, false, true, true]);
     }
 
-    // What he took out of For You by dd on Agents' row, while that row's
-    // dd took out what it held, is carried into the record as cleared,
-    // so nothing returns because dd there is refused now. Each stands
-    // for what its name stood for then, and takes the name and sum of
-    // the ask it stands for once that is served; a name that is no
-    // session's ask is left to that row's record.
-    function agentsRowIsCarriedIn(expect) {
-        const since = "2026-12-18T07:00:00.000Z";
-        const dAt = Date.parse("2026-12-18T08:00:00Z");
-        const names = [`cleared ${dAt} want:SKIFF:question:${since}`,
-            `visited want:REEF:blocked:${since}`, `want:BUOY:approval:${since}`,
-            "item:Sign In", "look:x ~0123456789ab"];
-        const carried = WantsCleared.carriedIn({}, names);
-        const half = 43200000;
-        expect("each ask the row held is carried in as cleared and owed its telling, and "
-            + "what is no ask is not",
-            [carried.count, names.map(name => WantsCleared.isAsk(name)),
-                Object.keys(carried.record), carried.record.SKIFF, carried.record.REEF.row,
-                carried.record.BUOY.row, WantsCleared.owed(carried.record).length],
-            [3, [true, true, true, false, false], ["SKIFF", "REEF", "BUOY"],
-                { known: `carried want:SKIFF:question:${since}`, kind: "question", at: dAt,
-                    cleared: true, told: false, row: { until: dAt + half } },
-                { since: since }, { until: Date.parse(since) + half }, 3]);
-        const read = WantsLeft.read(JSON.stringify(carried.record), dAt + 1);
-        const asks = (address, kind, raised, sum) => ({ known: `${address} ${kind}@${raised}`,
-            wants: kind, since: raised, sum: sum, rings: true, address: address, also: [] });
-        const within = asks("SKIFF", "question", "2026-12-18T19:59:00.000Z", sums[0]);
-        const past = asks("SKIFF", "question", "2026-12-18T20:01:00.000Z", sums[0]);
-        const stood = held => WantsLeft.isLeft(read, held.address, held, held);
-        expect("one carried stands for an ask of its kind raised within what its row "
-            + "stood for, one he had been to since for the ask of that very start, and "
-            + "none for another kind",
-            [stood(within), stood(past), stood(asks("SKIFF", "blocked", since, sums[0])),
-                stood(asks("REEF", "blocked", since, sums[0])),
-                stood(asks("REEF", "blocked", "2026-12-18T07:30:00.000Z", sums[0]))],
-            [true, false, false, true, false]);
-        const named = WantsLeft.standing(read, { SKIFF: within });
-        const later = asks("SKIFF", "question", "2026-12-25T07:00:00.000Z", sums[0]);
-        expect("served, the ask it stands for gives it its name and sum, cleared and owed "
-            + "still, so from then only what it asks changing brings it back; one whose "
-            + "session asks something it never stood for is let go",
-            [named.SKIFF.known, named.SKIFF.sum, named.SKIFF.cleared, named.SKIFF.told,
-                "row" in named.SKIFF, WantsLeft.isLeft(named, "SKIFF", later, later),
-                WantsLeft.isLeft(named, "SKIFF", Object.assign({}, later, { sum: sums[1] }),
-                    later), "SKIFF" in WantsLeft.standing(read, { SKIFF: past }),
-                "REEF" in WantsLeft.standing(read, { SKIFF: within })],
-            [within.known, sums[0], true, false, false, true, false, false, true]);
-        const beside = WantsLeft.left({}, "SKIFF", question(1, sums[0]), dAt);
-        expect("what else is kept of its session stays beside it, and names anyone wrote "
-            + "that are no ask's carry nothing",
-            [WantsCleared.carriedIn(beside, names).record.SKIFF.length,
-                WantsCleared.carriedIn(beside, ["want:", "cleared x", 7]).count === 1,
-                WantsCleared.carriedIn(beside, ["item:a"]).record === beside
-                    || WantsCleared.carriedIn(beside, ["item:a"]).count],
-            [2, true, 0]);
-    }
-
     // The journal says each step of one ask he cleared, quoting what its
     // session's record handed it.
     function journalSaysEachStep(expect) {
@@ -215,16 +189,9 @@ QtObject {
                 "its machine is out of reach, so it is told once it is back",
                 "its session took no telling, so it is owed one still"]
                 .map(how => `${of}cleared: ${how}`));
-        expect("and its coming back to what needs him, asking something new, and how many "
-            + "were carried in from Agents' row",
-            [WantsCleared.backSaid(one), WantsCleared.carriedSaid(3),
-                WantsCleared.carriedSaid(1)],
-            ['launcher: an ask of "SK\\"IFF" cleared at "2026-12-18T07:05:00.000Z" is back, '
-                + "asking something new",
-                "launcher: 3 asks taken out earlier by dd on Agents' row are carried into "
-                + "the record of asks cleared",
-                "launcher: 1 ask taken out earlier by dd on Agents' row is carried into "
-                + "the record of asks cleared"]);
+        expect("and its coming back to what needs him, asking something new",
+            WantsCleared.backSaid(one), 'launcher: an ask of "SK\\"IFF" cleared at '
+                + '"2026-12-18T07:05:00.000Z" is back, asking something new');
     }
 
     function run() {
@@ -236,7 +203,6 @@ QtObject {
         clearedIsKeptAndOwedItsTelling(expect);
         clearedStaysOutUntilWhatItAsksChanges(expect);
         clearedIsNeverLetGoForRoom(expect);
-        agentsRowIsCarriedIn(expect);
         journalSaysEachStep(expect);
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);

@@ -6945,6 +6945,18 @@ ShellRoot {
         const pageClears = pageLaid === null ? [] : [pageLaid.unended ?? "",
             pageLaid.verbs().filter(act => act.cleared === true)
                 .map(act => [act.name, act.act, act.tells])];
+        // What it clears is the look's own want, by the name its session asks it under;
+        // and one raised so that neither only shows nor offers a choice is the yes it
+        // was raised as, which dd clears none of.
+        Sessions.clearsAsked = [];
+        for (const act of (pageLaid?.verbs() ?? []).filter(one => one.cleared === true))
+            act.run();
+        const pageAsked = Sessions.clearsAsked;
+        Sessions.clearsAsked = [];
+        const pageBare = pageShown === null ? null
+            : now.lookRow(Object.assign({}, pageShown, { shows: false }), Date.now());
+        const pageHeld = pageBare === null ? [] : [pageBare.unended,
+            pageBare.verbs().filter(act => act.cleared === true).length];
         // Its machine out of reach and no word of its session moved, it is heard out of
         // reach all the same: read then, that he saw it is kept and nothing is sent, where
         // heard as it stood in reach its "seen" went out to a machine no link reached.
@@ -7120,6 +7132,9 @@ ShellRoot {
             + "its session told as the launcher closes", pageClears,
             ["", [["Clear It", "ending", "cleared \u00b7 its session is told as this closes "
                 + "\u00b7 u brings it back"]]]);
+        root.same("what it clears is that look's own want, and one that neither only shows "
+            + "nor offers a choice is cleared by no dd, its window alone answering it",
+            [pageAsked, pageHeld], [["WANTB WANTB approval@2"], ["guard", 0]]);
         root.same("and its machine back, its session is told it was seen, once, by the look's "
             + "own ask", pageBack, [["WANTB", `approval@${besideAt}`, "seen", "A Page"]]);
         Sessions.running = [];
@@ -8368,14 +8383,22 @@ ShellRoot {
         agents.answered = agents.answered.slice(0, farFrom);
         theLauncher.said = farFoot;
         agents.wants = { WANTF: { relayedFrom: "kestrel", answers: null } };
+        Sessions.knowns = { WANTF: "WANTF approval@1" };
         const farWindow = forYou().find(one => one.key === "on:waiting:want:WANTF");
         const blockedF = Sessions.wanting;
         Sessions.wanting = [Object.assign({}, blockedF[0], { presence: Object.assign({},
             blockedF[0].presence, { wants: { kind: "blocked", since: since,
                 said: "Waiting on the tide" } }) })];
         const farBlocked = forYou().find(one => one.key === "on:waiting:want:WANTF");
+        // dd clears neither, nothing said from here reaching its machine, and each row
+        // says so; the same one ended blocked on this machine is cleared.
+        const clearing = row => [row?.unended, row?.unendedVerb,
+            (row?.operands() ?? []).some(one => one.cleared === true)];
+        const farClears = [clearing(farWindow), clearing(farBlocked)];
         agents.wants = {};
         const nearBlocked = forYou().find(one => one.key === "on:waiting:want:WANTF");
+        farClears.push(clearing(nearBlocked));
+        Sessions.knowns = {};
         Sessions.wanting = blockedF;
         agents.wants = answersHeld;
         const namesOf = row => (row?.verbs() ?? []).map(one => one.name);
@@ -8393,6 +8416,10 @@ ShellRoot {
                 ["needs your answer \u00b7 in its window", "go to", ["Go To", "Save It for Later"]],
                 [true, "go to", ["Go To", "Save It for Later"]],
                 ["Deal With It", "talk", "Go To", "Save It for Later"]]);
+        root.same("dd on an ask of a session this machine only hears of clears nothing, "
+            + "asked there or ended blocked, its row saying a clear can't reach its "
+            + "machine yet; the one ended blocked here is cleared", farClears,
+            [["stub", "go to", false], ["stub", "go to", false], [undefined, undefined, true]]);
         // A yes asked with no answers served, as a guard's panel asks it, is settled in its
         // session's window alone, which takes no answer from outside it: the row says so,
         // its Return goes there, and it holds no Deal With It, which laid a line under a
@@ -9139,7 +9166,7 @@ ShellRoot {
     // is cleared by itself and its session told (O3RDTN's design,
     // 2026-12-18). The asks its record kept, from when its d took out
     // what it held, are handed over as the shell starts to be carried
-    // into the record of asks cleared, and what else it kept stays out.
+    // into Later as saved, and what else it kept stays out.
     function rowsHoldingRowsGoOut(forYou, toDo, lookAt) {
         const asks = (address, since) => ({ address: address, title: `Session ${address}`,
             presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",
@@ -9202,7 +9229,7 @@ ShellRoot {
         now.heldCarried();
         carried.push(agentsKey in now.givenGone, says().slice(0, 3));
         root.same("the asks Agents' record kept are handed over to be carried into those "
-            + "cleared and leave it, a to-do it kept staying out; a record of asks alone is "
+            + "saved and leave it, a to-do it kept staying out; a record of asks alone is "
             + "kept no more", carried,
             [[heldNames], ["item:Sign In"], [3, 3, 3], false, [4, 4, 4]]);
         WaitingOnYou.sessionOf = sessionsWere;
@@ -9665,6 +9692,15 @@ ShellRoot {
             [[true, false, false, 1, "1"], [false, false, true, 0, "0"], "Clear It", true,
                 "muted", true, "cleared \u00b7 its session is told as this closes \u00b7 u "
                     + "brings it back", ["WANTM WANTM question@1"]]);
+        // In History it is kept: dd there cleared it again, its session told twice.
+        const again = one => one.cleared === true || one.command === "snooze";
+        same("its entry in History gives dd nothing to end and ss nothing to save, in what "
+            + "they take or inside it, and dd there says History keeps it",
+            [ending(kept), Later.saveOf(kept, acts(kept)), acts(kept).filter(again).length,
+                kept.verbs().filter(again).length,
+                Clears.said([now.waiting, { key: "on:waiting:history" }], [kept], () => false,
+                    words)],
+            [null, null, 0, 0, "History keeps this \u00b7 \u21b5 open"]);
         // Open still, nothing is told; u takes the clearing back, and the
         // launcher closing then has nothing to tell.
         now.clearsTells();
@@ -9701,14 +9737,27 @@ ShellRoot {
         parked.run();
         theLauncher.open = false;
         const restingTold = Sessions.steeredUnasked.length;
+        // Awake again, it is among those Now reads as owed and awake, and that
+        // reading moving is what tells it (onClearsOwedChanged), with no close of the
+        // launcher: the telling it queues is run here by hand, a queued call running
+        // only once every case has.
+        let moved = 0;
+        const counts = () => {
+            moved += 1;
+        };
+        now.clearsOwedChanged.connect(counts);
+        const owedResting = now.clearsOwed;
         Sessions.parked = [];
         Sessions.running = [asking];
+        now.clearsOwedChanged.disconnect(counts);
+        const owedAwake = now.clearsOwed;
         now.clearsTells();
         same("one whose session is parked says it is told once it's back, sends it nothing "
-            + "while it rests, and tells it as it is awake again",
-            [parked.tells, restingTold, Sessions.steeredUnasked.map(one => one.address)],
+            + "while it rests, and is read as owed and awake once it is, which tells it",
+            [parked.tells, restingTold, owedResting, owedAwake, moved,
+                Sessions.steeredUnasked.map(one => one.address)],
             ["cleared \u00b7 its session is told once it's back \u00b7 u brings it back", 0,
-                ["WANTM"]]);
+                "", "WANTM", 1, ["WANTM"]]);
         // One he saved for later is cleared from Later as from Needs You.
         Sessions.cleared = [];
         Sessions.wanting = [asking];
@@ -9722,6 +9771,38 @@ ShellRoot {
         same("dd on one he saved for later clears it from there, and u puts it back in Later",
             [saved, fromLater?.name, clearedThere, stands()],
             [[false, true, false, 0, "0"], "Clear It", [false, false, true, 0, "0"], saved]);
+        // A question its session's ask tool holds in a panel is said as any question
+        // is, and holds its run open: the machine's line of a clearing would wait
+        // behind it unread. So one asked in the run its session is on is cleared by
+        // no dd, and one that stood before that run, a reply's, is.
+        Sessions.saved = [];
+        const running = began => Object.assign({}, asking, { presence: Object.assign({},
+            asking.presence, { busy: true, since: began }) });
+        const trail = [now.waiting, { key: "on:waitingOnYou:menu:needs" }];
+        const refused = row => [row?.unended, ending(row),
+            Clears.said(trail, [row], () => false, words)];
+        Sessions.running = [running("2026-11-17T06:59:00Z")];
+        Sessions.wanting = Sessions.running;
+        const panel = refused(inNeeds());
+        Sessions.ridesFor = { WANTM: 20 };
+        const riding = refused(inNeeds());
+        Sessions.ridesFor = {};
+        Later.saveOf(inNeeds(), acts(inNeeds())).run();
+        const keptLater = refused(inLater());
+        Sessions.saved = [];
+        Sessions.running = [running("2026-11-17T07:01:00Z")];
+        Sessions.wanting = Sessions.running;
+        const reply = [inNeeds()?.unended, ending(inNeeds())?.name];
+        same("a question a panel holds in its session's window, asked in the run it is on, "
+            + "is cleared by no dd: its row says only its window answers it, names no Return "
+            + "while it rides its machine's redial, and in Later says it is kept already and "
+            + "that ss brings it back; one that stood before that run is cleared",
+            [panel, riding, keptLater, reply],
+            [["guard", null, "only its window answers this \u00b7 \u21b5 go to \u00b7 ss saves "
+                + "it for later"],
+                ["guard", null, "only its window answers this \u00b7 ss saves it for later"],
+                ["saved", null, "it's already kept for later \u00b7 ss brings it back"],
+                [undefined, "Clear It"]]);
         Sessions.saves = false;
         Sessions.savedClock = () => 0;
         Sessions.saved = [];

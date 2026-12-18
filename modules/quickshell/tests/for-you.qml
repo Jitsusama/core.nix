@@ -1,8 +1,8 @@
 // How For You weighs what needs Joel, run in Qt's own JavaScript engine, the
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
 // modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouClears.js, ForYouDrawers.js,
-// ForYouGone.js, ForYouKeys.js, ForYouLater.js,
-// LookForm.js, Looks.js, NotPresenting.js and Order.js beside this file and runs
+// ForYouGone.js, ForYouLater.js, LookForm.js, Looks.js, MeshAddress.js, NotPresenting.js,
+// Order.js and Raised.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
 // counts most, then what's due, what he can do now, its kind and how long it
@@ -351,7 +351,7 @@ QtObject {
             kept: "History keeps this", act: "from its own line", saved: "kept for later",
             unclearedSave: "no way to clear this \u00b7 ss saves it",
             unclearedOpen: "no way to clear this \u00b7 open",
-            question: "a clear can't close it \u00b7 \u21b5 {verb}" } };
+            question: "a clear can't close it \u00b7 \u21b5 {verb} \u00b7 ss saves it" } };
         const says = (trail, taken) => Clears.said(trail, taken, row => row === entry, words);
         expect("d on a menu, a History entry and an act's row each says why it clears nothing",
             [says([forYou], [menu]), says([forYou, history], [{ key: "on:waiting:done:x" }]),
@@ -376,13 +376,36 @@ QtObject {
             [{ kind: "question" }, { kind: "blocked" }, { kind: "approval", shows: true },
                 { kind: "question", answers: true }, { kind: "approval" }, { kind: "secret" },
                 { kind: "question", far: true },
-                { kind: "approval", far: true, answers: true }].map(Clears.askRefusal),
-            ["", "", "", "question", "guard", "guard", "stub", "stub"]);
-        expect("a refusal that names the way on says the word its row's Return goes by",
+                { kind: "approval", far: true, answers: true },
+                { kind: "question", panel: true }].map(Clears.askRefusal),
+            ["", "", "", "question", "guard", "guard", "stub", "stub", "guard"]);
+        // A question is a panel's while its session is mid-run and it
+        // began in that run, or the run says no beginning; one that
+        // stood before the run is a reply's, and so is any once the
+        // run is over. No other kind is weighed so.
+        const ran = { busy: true, since: "2026-12-18T10:00:00Z" };
+        expect("a question asked in the run its session is on is held by a panel; one that "
+            + "stood before that run, or whose session runs nothing, is not, nor a block",
+            [Clears.heldByPanel(ran, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "question", "2026-12-18T10:00:00Z"),
+                Clears.heldByPanel({ busy: true }, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "question", undefined),
+                Clears.heldByPanel(ran, "question", "2026-12-18T09:59:59Z"),
+                Clears.heldByPanel({ busy: false, since: ran.since }, "question",
+                    "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(undefined, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "blocked", "2026-12-18T10:00:05Z")],
+            [true, true, true, true, false, false, false, false]);
+        expect("a refusal that names the way on says the word its row's Return goes by, and "
+            + "names no Return where its row has none",
             [says([forYou, menu], [{ unended: "question", unendedVerb: "go to" }]),
-                says([forYou, menu], [{ unended: "question", unendedVerb: "in" }])],
-            ["a clear can't close it \u00b7 \u21b5 go to",
-                "a clear can't close it \u00b7 \u21b5 in"]);
+                says([forYou, menu], [{ unended: "question", unendedVerb: "in" }]),
+                says([forYou, menu], [{ unended: "question", unendedVerb: "" }]),
+                says([forYou, menu], [{ unended: "question" }])],
+            ["a clear can't close it \u00b7 \u21b5 go to \u00b7 ss saves it",
+                "a clear can't close it \u00b7 \u21b5 in \u00b7 ss saves it",
+                "a clear can't close it \u00b7 ss saves it",
+                "a clear can't close it \u00b7 ss saves it"]);
         const done = { cleared: "{count} cleared", clearedOne: "cleared",
             clearedSome: "{count} cleared, {passed} not" };
         const clear = { cleared: true };

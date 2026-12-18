@@ -678,6 +678,54 @@ QtObject {
             [stands.SKIFF?.sum, held(stands, call(8, {}))], [NOW, true]);
     }
 
+    // One kept saying neither a mark nor a sum is held to its name
+    // alone, so nothing its session asked under that name after could
+    // show it had changed, and a thing he must do stood unseen. It
+    // takes the daemon's sum of the ask under its own name, and that
+    // ask's kind where it says none, as that ask is first heard with
+    // a sum, whether or not it offers answers (DM2UB0's terms,
+    // 2026-12-18): by that name it is held to be the ask already. From
+    // then what it asks changing brings it back, and the same asked
+    // under another name is it still.
+    function unweighedTakesTheSumFirstHeard(expect) {
+        const [SUM, OTHER] = ["00000000000000a1", "00000000000000b2"];
+        const question = (name, sum) => ({ known: `SKIFF question@${name}`,
+            wants: "question", since: "2026-12-18T07:00:00.000Z", said: "Which?",
+            whole: "Which tide, of the two?", sum: sum, rings: true, putOff: false });
+        const record = first => Object.assign({ key: "want:agents:SKIFF", kind: "want",
+            address: "SKIFF", also: [] }, first);
+        const held = (was, now) => WantsLeft.isLeft(was, "SKIFF", now, record(now));
+        const first = question("one", SUM);
+        const putAt = Date.parse("2026-12-18T07:05:00Z");
+        const unweighed = { SKIFF: { known: first.known, kind: "question", at: putAt,
+            told: true, cleared: true } };
+        const bare = { SKIFF: first.known };
+        const heard = WantsLeft.standing(unweighed, { SKIFF: record(first) });
+        const named = WantsLeft.standing(bare, { SKIFF: record(first) });
+        expect("one kept saying neither a mark nor a sum takes the sum of the ask under its "
+            + "own name as that is first heard with one, though it offers no answers, and "
+            + "keeps what it says of a clearing; one kept as a name alone takes that ask's "
+            + "kind too; a pass after changes nothing; and neither takes anything from an "
+            + "ask that says no sum, nor from one under another name",
+            [heard.SKIFF, named.SKIFF,
+                WantsLeft.standing(heard, { SKIFF: record(first) }).SKIFF === heard.SKIFF,
+                WantsLeft.standing(unweighed, { SKIFF: record(question("one", undefined)) }),
+                WantsLeft.standing(bare, { SKIFF: record(question("two", SUM)) })],
+            [{ known: first.known, kind: "question", at: putAt, told: true, cleared: true,
+                sum: SUM }, { known: first.known, kind: "question", at: 0, sum: SUM }, true,
+                unweighed, {}]);
+        const changed = Object.assign(question("one", OTHER), { said: "Which boat?" });
+        expect("from then the ask under its name that sums otherwise is a new ask, which "
+            + "rings and lets the one kept go, and the same asked under another name is "
+            + "it still; before the sum was taken, the one that sums otherwise was held "
+            + "to be it",
+            [held(heard, changed), WantsLeft.ringing(record(changed), heard).length,
+                WantsLeft.standing(heard, { SKIFF: record(changed) }),
+                held(heard, question("two", SUM)), held(named, question("two", SUM)),
+                held(named, question("two", OTHER)), held(unweighed, changed)],
+            [false, 1, {}, true, true, false, true]);
+    }
+
     function run() {
         const failures = [];
         const expect = (name, got, want) => {
@@ -692,6 +740,7 @@ QtObject {
         putOffAsksOnlyOfWhatIsShown(expect);
         putOffIsShownByTheDaemonsSum(expect);
         putOffHoldsUnderTheSumAnAskHad(expect);
+        unweighedTakesTheSumFirstHeard(expect);
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);
