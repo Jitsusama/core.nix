@@ -89,3 +89,41 @@ fn a_machine_none_made_opens_for_a_hands_key_no_session_joined_over_ssh_and_keep
         "the one joined over SSH is kept for the machine's own person, and no other"
     );
 }
+
+// One name's key, by what its line says: a way's key is the word of
+// whichever machine passed the way on, and a copy keeper is a machine
+// lent to keep copies, so neither is a hand's word of a machine.
+#[test]
+fn a_machine_none_made_opens_for_a_name_by_a_hands_line_and_by_no_ways_or_copy_keepers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, asked, runs) = lending(dir.path());
+
+    for copies in [false, true] {
+        let mut machine = mycelium(dir.path(), &socket);
+        machine.args(["ssh", "--from", "kestrel"]);
+        if copies {
+            machine.arg("--keeps-copies");
+        } else {
+            machine.env("MYCELIUM_FROM_A_WAY", "osprey");
+        }
+        let (ran, said) = served(&mut machine, TERNS);
+        assert_eq!(ran.status.code(), Some(1), "copies {copies}: {said}");
+        assert_eq!(
+            said,
+            unread_as_maker("kestrel"),
+            "copies {copies}: told what any key not the maker's is"
+        );
+    }
+    assert!(
+        asked_only_what_it_keeps(&asked),
+        "no session is read for either: {asked:?}"
+    );
+    assert!(!runs.exists(), "and nothing is run for either");
+
+    let (ran, said) = asking(dir.path(), &socket, "kestrel", TERNS);
+    assert_eq!(
+        ran.status.code(),
+        Some(7),
+        "the same name by a line that says neither is opened it: {said}"
+    );
+}
