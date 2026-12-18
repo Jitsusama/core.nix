@@ -694,3 +694,34 @@ fn a_sense_with_into_takes_a_reading_of_a_field_that_held_nothing_before() {
         "and one it doesn't isn't"
     );
 }
+
+// A check, a quest and a window's title go by whatever name their
+// writer gave them, and a name may be spelt as a range is.
+#[test]
+fn a_name_spelt_as_a_range_is_the_name_it_spells() {
+    const CELL: &str = "cells/tern/skiff/AAAAAA";
+    let check = sense(&format!("{CHANGE} failed=1..5"));
+    assert_eq!(kept::node_answers(&check), Some(Ok(())));
+    let failed = |name: &'static str| event(CHANGE, &["failed"], &[("failed", &[name])]);
+    assert!(check.takes(&failed("1..5")), "the check so named");
+    assert!(!check.takes(&failed("3")), "and none named within it");
+
+    let cell = sense(&format!("{CELL} title=2026-12-04T12:00:00Z.. quest=..7"));
+    assert_eq!(kept::node_answers(&cell), Some(Ok(())));
+    let named = |title: &'static str, quest: &'static str| {
+        let fields: [(&str, &[&str]); 2] = [("title", &[title]), ("quest", &[quest])];
+        event(CELL, &["title"], &fields)
+    };
+    assert!(
+        cell.takes(&named("2026-12-04T12:00:00Z..", "..7")),
+        "the title and the quest so named"
+    );
+    assert!(
+        !cell.takes(&named("2026-12-05T00:00:00Z", "..7")),
+        "and no title that is a later time"
+    );
+    assert!(
+        !cell.takes(&named("2026-12-04T12:00:00Z..", "5")),
+        "nor a quest that is a lesser count"
+    );
+}
