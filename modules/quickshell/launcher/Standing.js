@@ -147,7 +147,8 @@ function fittedFrom(facts, fits, from, yields = { gone: 0, may: false }) {
 // measures them, Return first and drawn last: short of room, the
 // key drawn furthest from Return gives way first, as Ctrl+] in does
 // (VKCF3Z, 2026-11-05), and never Return nor the key just before it,
-// Space ?, the way to every key. Drawn whatever their room, visual's keys
+// Space ?, the way to every key, but on an entry of For You, where
+// Space ? goes before its d and s do (entryFitted). Drawn whatever their room, visual's keys
 // ran over "1 new" and "2 chosen" on a full list at 2. Where keys are
 // drawn so nothing slides and give way by need, as on the find, the words
 // `yielding` names go first, in its order, wherever they're drawn, and
@@ -244,9 +245,9 @@ function savingKey(key, word) {
 // meant: the colon is typed from anywhere and Space ? lists it. A save
 // (savingKey) outlasts the colon as well and gives way just before
 // such a d, ss being the one way to save an entry for later
-// (2026-12-18, Joel: "no indication of something for later"). A look's
-// foot at 1.5, 413 across, has no room for it beside - up and that d,
-// and Space ? names it there.
+// (2026-12-18, Joel: "no indication of something for later"). Off an
+// entry of For You, where a foot has no room for it beside - up and
+// that d, Space ? names it.
 //
 // On an entry of For You, `entry` naming the words of - up and Space ?
 // (`up`, `keys`), those two give way as well, after the colon and

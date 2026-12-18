@@ -1539,8 +1539,18 @@ alone; then each shrinks to its mark alone by collapse rank, the
 volume first, so every fact still shows it's there, and a mark never
 gives way: the marks have first claim on the foot, and the keys make room
 for them, the arrows said by their marks alone (Joel, 2026-10-28: "i
-want icons to be able to be there as much as possible"). The date, with
-no mark, goes where it would shrink, and the time never goes. Each
+want icons to be able to be there as much as possible"). One thing
+comes before a mark: on an entry of For You, Return with its word, dd
+clear and ss later, since a foot that names no way to clear an entry or
+to save it leaves him guessing what his keys do (2026-12-18: "not all
+things react to a dd"). Every other key gives way to the marks first,
+Space ? the last of them; only where those three still lack room beside
+every mark and the time do marks go, to those three alone, the lowest
+collapse rank first and the time last, each staying gone until the
+launcher closes, and no other key ever takes a mark's room. The margin
+draws the same pieces, so what leaves the foot is still on screen. The
+date, with no mark, goes where it would shrink, and but for that the
+time never goes. Each
 keeps the room it has needed since the launcher opened, so one that
 reads shorter, the battery going from 100% to 99%, moves nothing after
 it. The volume and the date shrink first since they're not what Joel looks there for, and
@@ -3568,7 +3578,8 @@ doubled, and once in visual, which takes its rows on one press: Return
 at the right end, as Joel chose, and Space ? just before it, so the way to
 the keys is always on screen. Short of room, once the facts read their
 least, the keys drawn furthest from Return give way first, never Return
-nor Space ?: in visual the command line, then d, then y. A key that comes
+nor Space ?, but on an entry of For You, where Space ? goes before its
+dd and ss do: in visual the command line, then d, then y. A key that comes
 and goes with the row is drawn furthest from Return, so nothing else moves
 when it does, and which gives way follows need rather than place: on the
 find the completion first, then next time, and never Tab in, which is
@@ -3583,8 +3594,17 @@ out is what its rows stand there for beside opening them. At 1440 by
 Space ? keys · ↵ open" and never named the d (2026-12-07), a day after
 Joel called its rows "not removable". The ss that saves a row for later
 outlasts the colon as well and gives way just before that d
-(2026-12-18). At 1.5 a look's foot, 413 across, has no room for it
-beside - up and dd clear, and Space ? names it. On held
+(2026-12-18). On an entry of For You need sets the whole order, since
+a thing is read only by a key whose foot said it would be: Tab in and
+yy copy go first, then the colon, then - up, then Space ?, then ss, then
+dd, and Return never, and where Return, dd and ss still lack room the
+marks give way to them, as the glance says above. At 1.5 a look's foot
+read "open · - up · dd clear · Space ? keys" and named no way to save
+it, and at 2 it named neither dd nor ss; now it reads "open, seen · dd
+clear · ss later" at both, Space ? beside them at 1.5. Return's word on
+an entry is its verb and one word of what comes of it, "open, seen",
+"open, read", "go to it, read", no more, each letter there being room
+a mark would have had; the whole sentence is Space ?'s. On held
 notices d stays too, and the position gives way whole before any of them.
 Return's place holds the widest verb among the rows it may name: on the
 find those the text typed now lists, measured again at each letter or
@@ -4104,6 +4124,31 @@ What each studio round settled, newest first, with the reason.
   each says why on the foot. The foot names the keys as his fingers
   press them at rest, "dd clear" and "ss later", and singly while a
   count or a selection is pending.
+
+- **A thing is read only by a key whose foot said it would be**
+  (2026-12-18, Joel: "interactions with different types are very
+  different ... some just hovering over them marks them as read. it is
+  all still quite chaotic"). On an entry of For You the foot keeps
+  Return with its verb and one word of what comes of it, then dd
+  clear, then ss later, whatever the scale: a look reads "open, seen",
+  a notice "open, read" or "go to it, read" as its Return does, a cell
+  he started and left "go to it, read", and in Later ss reads "back".
+  Where Return only goes somewhere and ends nothing, it says only
+  where: an ask "open", an answer that reached nobody "go to it". Two
+  markings made with no key of his are gone. A step into Desktop's or
+  Slack's list marks no notice seen: one there is read by Return on
+  it, by dd on it or where it lives. The margin's Show Them, and
+  Super+N where the machine is set to the list, is a key of his named
+  for what it does, so it ends their waiting itself, "show, seen" on
+  its foot, and reads none: the margin's count falls and the list's
+  doesn't, and one that comes after waits anew. An answer shown under
+  a Talk's field is heard by Return on it, picked there, under
+  "heard"; shown and left alone, however long, it stays unheard on its
+  session's row. Known, and left: opening the Notifications place
+  still counts every waiting notice as seen, no foot saying so, since
+  with the step cut it is one of the few roads that end their
+  waiting; and an answer shown under Disk's talk can't be picked
+  there, so it is heard from its session's row.
 
 - **Two of Slack's own titles are known for what they are**
   (2026-12-18). No sound changes by it. Of 675 Slack notices kept

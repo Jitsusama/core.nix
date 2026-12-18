@@ -12,5 +12,6 @@ each case asked. It also holds the run of every place in turn, which says a
 place whose cases throw by its file and the line it threw at and runs the
 places after it. `throws.js` is no place of the launcher's: its cases hand
 that run places that throw. Nor is `foot.js`: its cases are core's, of the
-keys the foot keeps when it's short of room, in a file of their own so
-`core.js` stays within the 500 lines a file may run to.
+keys the foot keeps when it's short of room and of the marks that give way
+to an entry's Return, dd and ss, in a file of their own so `core.js` stays
+within the 500 lines a file may run to.

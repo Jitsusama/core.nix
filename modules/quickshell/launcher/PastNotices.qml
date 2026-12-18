@@ -173,10 +173,11 @@ Provider {
         }
         // Unread, the act its Return does reads it as well, every act on a
         // notice marking it read (the daemon's row.rs), so the foot at rest
-        // says so with the act's word, "open, read", or "mark read" where
-        // there is nothing to open (Launcher.qml's returnSaid): a notice is
-        // read only by a key whose foot said it would be. One that steps in
-        // among its acts reads nothing, and says nothing more.
+        // says so with the act's word, "open, read" or "go to it, read"
+        // (Launcher.qml's returnSaid): a notice is read only by a key whose
+        // foot said it would be. One with nothing to open or go to shows its
+        // details or steps in among its acts, which reads nothing, and its
+        // act has no such word.
         const reads = held.read === true || one.verb === "more" ? ""
             : String((Words.of((row.acts ?? [])[0]?.key ?? "").said ?? {}).reads ?? "");
         if (reads !== "")
