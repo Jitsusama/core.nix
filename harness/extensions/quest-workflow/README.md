@@ -375,7 +375,8 @@ shipped and tested.
 - **One live session at a tip**: `extend` and `inoculate` refuse to
   put a second live session on a hypha, and say to germinate a ramus
   for a piece of its work, or on a room to start it with
-  `mesh_sprout` (`sessions/one-at-the-tip.ts`). A session
+  `mesh_sprout` (`sessions/one-at-the-tip.ts`, judged by
+  `sessions/at-the-tip.ts`). A session
   counts where its record reads live here or a cell present on the
   mesh, on any machine, says it extends the hypha; a handover, a
   record nothing can probe and an `inoculate` that only reaches the
@@ -639,6 +640,26 @@ shipped and tested.
   person types first. On `hosted <host> <session>` the launcher opens its viewer at
   once (`mycelium --realm <realm> attach --host <host> --session
   <session>`). Otherwise it opens the window as ever.
+- **A start on a hypha a session holds**: a hypha has one live
+  session, so a second start on it would be refused where that
+  session stands. The same `--start` therefore says first who holds
+  the hypha, whatever `startHost` is: its only line is `held
+  <address> <machine> <session> <live|parked>` and it exits 0, with
+  nothing opened and no host asked, for the launcher to go to that
+  session, waking it where it is parked. The fields are split by
+  single spaces; the address and the machine are `-` where unknown,
+  and the machine is another's where the session's presence says
+  so. `scripts/spawn-decide.ts --holder` asks only that, before a
+  start this machine decides nothing of, as one on another machine:
+  the same line and exit 0, or nothing and exit 3 where no session
+  holds it or no hypha is named. Who holds it is the judge's of one
+  live session at a tip (`sessions/at-the-tip.ts`), so an ended
+  session, a presence that can't be told and a session asking of
+  itself hold nothing, and a presence that lags misses its session
+  until it is written. The judge is loaded only where the hypha's
+  record names a session still attached or a presence file says
+  the hypha and no end (`starts/held-start.ts`); any other start
+  goes on at once, as it did.
 - **Resume in a host**: `/quest-resume <id>` switches pi to a
   session attached to the loaded hypha. A hosted conversation can't
   switch its log, which its host owns, so there it asks the realm's
