@@ -28,6 +28,7 @@ import {
 	folder,
 	removeAll,
 } from "./support/machines.ts";
+import { questHere as resting } from "./support/resting.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -69,19 +70,9 @@ function sessionFile(id: string, messages = 0): string {
 	return file;
 }
 
-function questHere(over: Partial<QuestHere>): QuestHere {
-	return {
-		quest: QUEST,
-		resting: [],
-		hosted: [],
-		unseen: [],
-		sessions: new Set(),
-		held: [],
-		trees: [],
-		above: [],
-		...over,
-	};
-}
+/** This suite's quest as it rests here: nothing of it, but for `over`. */
+const questHere = (over: Partial<QuestHere>): QuestHere =>
+	resting({ quest: QUEST, ...over });
 
 /**
  * Carries the rest on a clock that moves only as git bundles, keeping

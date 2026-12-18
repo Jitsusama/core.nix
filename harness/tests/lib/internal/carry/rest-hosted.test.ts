@@ -1,7 +1,10 @@
 /**
  * What `pi-carry` leaves of a quest for a host on this machine: a
  * session a host's roster keeps that no pi runs, and, while a roster
- * can't be read, each session resting here, with the trees it holds.
+ * can't be read, each session resting here, with the trees it holds;
+ * and what it leaves where it can't see, a session whose pi is counted
+ * in a pid namespace the carry wasn't asked from, as another cloud
+ * room's is.
  */
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -9,6 +12,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { readHandover } from "../../../../lib/internal/carry/handover.ts";
+import { UNSEEN_WHY } from "../../../../lib/internal/carry/rest.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { commit, exec, folder, removeAll } from "./support/machines.ts";
 import {
@@ -461,5 +465,55 @@ describe("carrying what a hypha's steered sessions left, beside a host", () => {
 			kind: "done",
 			files: [join(into, `${QUEST}.done.json`)],
 		});
+	});
+});
+
+// 09ALWV, 18 December: from one cloud room a live pi in another read as
+// gone, and its session would have been carried from under it.
+describe("carrying what a hypha's steered sessions left, beside a pi it can't see", () => {
+	const apart = (trees: Record<string, string>) =>
+		questHere({
+			unseen: ["s-unseen"],
+			sessions: new Set(["s-unseen"]),
+			held: [{ path: trees.apart ?? "", sessions: ["s-unseen"] }],
+			trees: [trees.listed ?? "", trees.apart ?? ""],
+		});
+
+	it("leaves a session whose pi it can't see, and the trees it holds, where they are", async () => {
+		const { home, trees, into } = await homeWith("apart", "listed");
+		await worked(trees.apart ?? "");
+
+		const { whole, said } = await carry(home, into, apart(trees));
+
+		expect(whole, "a session it can't see keeps the carry open").toBe(false);
+		expect(said.filter((line) => line.kind === "tree")).toEqual([
+			{
+				kind: "tree",
+				under: "s-unseen",
+				path: trees.apart,
+				did: "refused",
+				why: "its session s-unseen stays here, since whether its pi runs can't be told from the pid namespace asked from; the failed line says what ends that",
+			},
+			{ kind: "tree", under: QUEST, path: trees.listed, did: "carried" },
+		]);
+		expect(failedWhy(said)).toBe(
+			`one thing was refused, so the carry isn't whole: session s-unseen stays here: ${UNSEEN_WHY}`,
+		);
+		expect(
+			existsSync(join(into, "s-unseen.done.json")),
+			"a session that may run is written no done file",
+		).toBe(false);
+	});
+
+	it("leaves nothing of one whose own done file says it carried itself", async () => {
+		const { home, trees, into } = await homeWith("apart", "listed");
+		mkdirSync(into, { recursive: true });
+		const went = { session: "s-unseen", quest: QUEST, cwd: "~", trees: [] };
+		writeFileSync(join(into, "s-unseen.done.json"), JSON.stringify(went));
+
+		const { whole, said } = await carry(home, into, apart(trees));
+
+		expect(whole, "a session that went holds nothing back").toBe(true);
+		expect(failedWhy(said), "nothing is refused").toBe("");
 	});
 });
