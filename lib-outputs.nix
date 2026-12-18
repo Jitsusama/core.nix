@@ -194,7 +194,10 @@
   # in core's shell (modules/nix-offload/cargo.sh says what it does, and
   # a person's cargo is as it was). With pkgs' cargo alone, an agent's
   # build in that repository compiled where it was asked, whatever the
-  # machine said of sending its builds away.
+  # machine said of sending its builds away. The cargo it stands ahead
+  # of is pkgs' own: a shell whose cargo is another, a toolchain's say,
+  # names it with `(core.lib.cargoForAgents pkgs).override { cargo = it; }`,
+  # or a person's cargo and an agent's light one would be pkgs' there.
   cargoForAgents = pkgs: pkgs.callPackage ./modules/nix-offload/cargo.nix { };
 
   # How a repository built on core runs git's own clean-up from a unit

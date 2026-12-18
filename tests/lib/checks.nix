@@ -55,6 +55,8 @@ in
       clockBuilt = pkgs.callPackage ../../modules/quickshell/key-times/package.nix { };
       lint = self.lib.qmllintCounted pkgs;
       lintBuilt = pkgs.callPackage ./qmllint-counted.nix { };
+      agents = self.lib.cargoForAgents pkgs;
+      agentsBuilt = pkgs.callPackage ../../modules/nix-offload/cargo.nix { };
       # Each file the flake gives for its text, by where it lies in core
       # and a line its reader looks for, so a file that moves or loses
       # the line fails here and not in a machine's check.
@@ -155,6 +157,8 @@ in
           builtins.attrNames shell == builtins.attrNames shellLies;
         "lib.qmllintCounted of a package set is tests/lib's package, its command qmllint-counted" =
           lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
+        "lib.cargoForAgents of a package set is modules/nix-offload's cargo, its command cargo" =
+          agents.drvPath == agentsBuilt.drvPath && hasSuffix "/bin/cargo" (getExe agents);
         "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
           heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
         "lib.carryBrings gives five texts: says, ends, folder, leaves and presence" =
