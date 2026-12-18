@@ -305,10 +305,38 @@ fn ruled(left: &Left, copies: &[String]) -> Result<bool, String> {
 fn refusal(commit: &str, why: &str) -> String {
     format!(
         "{} moves {JUDGED}, which merges on its writers' gate passed at the head, and \
-         {why}; run main's copy of {PROGRAM} at {commit}, with no tip, on a machine \
-         lent for builds, and once the folder it left is carried back here ask again as \
-         `{FOLDER}=THAT-FOLDER merge-net ready {commit}`",
-        short(commit)
+         {why}; {}",
+        short(commit),
+        made(commit)
+    )
+}
+
+/// How a pass of `commit` is made and brought here.
+fn made(commit: &str) -> String {
+    format!(
+        "run main's copy of {PROGRAM} at {commit}, with no tip, on a machine lent for \
+         builds, and once the folder it left is carried back here ask again as \
+         `{FOLDER}=THAT-FOLDER merge-net ready {commit}`"
+    )
+}
+
+/// What a head no folder is named for is told. Nothing was read, so
+/// its pass may lie in a folder on another machine: a head the gate
+/// has passed is asked of again where it is merged once main moves a
+/// file of its own, and on 18 December such a head was told to run
+/// the gate, where an ask beside its pass would have answered in
+/// minutes. So the way that runs nothing is said first: an ask where
+/// that folder is read.
+fn unread(commit: &str) -> String {
+    format!(
+        "{} moves {JUDGED}, which merges on its writers' gate passed at the head, and \
+         {FOLDER} names no folder here to read that pass from; where the gate has passed \
+         at {commit} on another machine, run nothing again: ask ready where the folder \
+         that run left is read, as on a machine lent for builds at the newer main (where \
+         a road's rdy-lay.sh is laid it lays that ask, and its header says its words); \
+         where it hasn't, {}",
+        short(commit),
+        made(commit)
     )
 }
 
@@ -331,10 +359,7 @@ pub fn judged(
         // 17 December a seat about to merge asked again with no
         // folder named, and its refusal took the yes from heads the
         // gate had passed, minutes after each was said.
-        return Err(super::stands::unjudged(refusal(
-            commit,
-            &format!("{FOLDER} names no folder here to read that pass from"),
-        )));
+        return Err(super::stands::unjudged(unread(commit)));
     };
     let shown = super::plainly(&folder.display().to_string());
     let left = left_in(folder, commit);
