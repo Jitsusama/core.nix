@@ -7,15 +7,12 @@
 
 import {
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -30,6 +27,7 @@ import type {
 	GrantDisk,
 	GrantStat,
 } from "../../../../lib/internal/sandbox/machine-grants.ts";
+import { madeHome } from "./support/fenced-home.ts";
 
 const ROOTS_FILE: GrantStat = { uid: 0, mode: 0o100644, kind: "file" };
 const ROOTS_FOLDER: GrantStat = { uid: 0, mode: 0o40755, kind: "folder" };
@@ -259,7 +257,7 @@ describe("a kept git folder's missing code", () => {
 	let base: string;
 	let store: string;
 	beforeEach(() => {
-		base = realpathSync(mkdtempSync(join(tmpdir(), "keeps-")));
+		base = madeHome("keeps-");
 		store = join(base, "store.git");
 		mkdirSync(store);
 		writeFileSync(join(store, "config"), "[core]\n\tbare = true\n");

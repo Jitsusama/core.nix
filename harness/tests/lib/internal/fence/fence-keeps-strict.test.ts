@@ -6,15 +6,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import {
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -23,6 +15,7 @@ import {
 	strictRules,
 } from "../../../../lib/internal/sandbox/strict-rules.ts";
 import { offARoom } from "../../../support/room-disk.ts";
+import { madeHome } from "./support/fenced-home.ts";
 
 /** A landrun on `PATH` that this kernel lets lay Landlock's rules, or nothing. */
 function workingLandrun(): string | undefined {
@@ -51,7 +44,7 @@ describe("what a machine keeps, under the strict profile", () => {
 
 	beforeEach(() => {
 		offARoom();
-		top = realpathSync(mkdtempSync(join(tmpdir(), "strict-keeps-")));
+		top = madeHome("strict-keeps-");
 		store = join(top, "store.git");
 		trees = join(top, "trees");
 		settings = join(trees, ".settings", "gitconfig");
