@@ -34,6 +34,7 @@ let
         labels = "made=up";
         checkout = "/made/checkout";
         git = "/made/git";
+        walkerPrefix = "made-gcp-machine-";
       }
       // settings
     );
@@ -69,6 +70,7 @@ onLinux {
           labels = null;
           checkout = null;
           git = null;
+          walkerPrefix = null;
         }
         && lib.all actsRefuse [
           { carryBucket = "made-images"; }
@@ -81,6 +83,11 @@ onLinux {
           { carryBucket = "gs://made-carry"; }
           { checkout = "made/checkout"; }
           { git = "git"; }
+          { walkerPrefix = "made gcp machine"; }
+          {
+            git = null;
+            walkerPrefix = "made-gcp-machine-";
+          }
         ]
       );
 }

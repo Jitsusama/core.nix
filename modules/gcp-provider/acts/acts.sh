@@ -63,6 +63,10 @@ if [[ -n "${GCP_PROVIDER_ACT_GIT?package.nix names the git make runs, or says no
 else
   unset GCP_IMAGE_GIT
 fi
+# What names a machine make's git may read main on, or none, where an
+# ask naming one is refused. Only the ask hands that git a machine.
+walker_prefix=${GCP_PROVIDER_ACT_WALKER_PREFIX?package.nix names the walkers prefix, or none}
+unset GCP_PROVIDER_ACT_WALKER
 export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 CLOUDSDK_CORE_PROJECT=${project}
 # Every call acts as the agents' account, gcp-image's make among them,
 # which names no account of its own.
@@ -204,13 +208,19 @@ made=${state_folder}/made.jsonl
 images=${state_folder}/images.jsonl
 
 image_make() {
-  read_ask '["name","sha256","md5","landed"]'
+  read_ask '["name","sha256","md5","landed","walker"]'
   needs_gcp_image
   [[ -n "${checkout}" && -n "${family}" && -n "${labels}" ]] ||
     refuse "this machine names no checkout, family or labels, so it makes no image"
-  local name folder landed line
+  local name folder landed line walker
   name=$(image_named)
   landed=$(field landed '[0-9a-f]{40}' "a whole commit in small hex")
+  if jq -e 'has("walker")' <<<"${asked}" >/dev/null; then
+    [[ -n "${walker_prefix}" ]] || refuse "this machine's make walks main on no machine an ask names"
+    walker=$(field walker "${image_name}" "a machine's name")
+    [[ "${walker}" == "${walker_prefix}"* ]] || refuse "walker is no machine of this project"
+    export GCP_PROVIDER_ACT_WALKER=${walker}
+  fi
   folder=$(hashes)
   mkdir -p "${state_folder}"
   "${gcp_image}" make --hashes "${folder}" --bucket "${images_bucket}" --project "${project}" \

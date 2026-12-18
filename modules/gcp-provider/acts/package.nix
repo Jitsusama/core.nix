@@ -40,6 +40,11 @@
   # GCP_IMAGE_GIT names it, for a machine that reads main elsewhere
   # than a checkout it fetches; or null, for the git on the path.
   git ? null,
+  # What names every machine that git may read main on open with, for a
+  # git that reads it on a machine of the provider's: an ask then names
+  # one (`walker`), handed to git as GCP_PROVIDER_ACT_WALKER. Null, an
+  # ask naming one is refused.
+  walkerPrefix ? null,
 }:
 let
   imageShapes = import ../../gcp-image/shapes.nix;
@@ -64,6 +69,7 @@ let
     GCP_PROVIDER_ACT_LABELS = orNone labels;
     GCP_PROVIDER_ACT_CHECKOUT = orNone checkout;
     GCP_PROVIDER_ACT_GIT = orNone git;
+    GCP_PROVIDER_ACT_WALKER_PREFIX = orNone walkerPrefix;
   };
   # Each in single quotes, as the provider's package.nix says its own, since
   # runtimeEnv writes a word with dashes bare and shellcheck fails it.
@@ -106,6 +112,9 @@ assert lib.assertMsg (checkout == null || shaped wholePath checkout) (
 );
 assert lib.assertMsg (git == null || shaped wholePath git) (
   refused "git" git "null or a program by its whole path"
+);
+assert lib.assertMsg (walkerPrefix == null || (git != null && imageShapes.isPrefix walkerPrefix)) (
+  refused "walkerPrefix" walkerPrefix "null, or a machine name's opening beside a git"
 );
 writeShellApplication {
   name = "gcp-provider-act";

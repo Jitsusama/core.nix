@@ -75,6 +75,7 @@ chmod +x "${work}/bin/gcloud"
 cat >"${STAND_IN_GCP_IMAGE}" <<'EOF'
 printf 'gcp-image-words %s\n' "$*" >>"${ASKED}"
 printf 'gcp-image-git %s\n' "${GCP_IMAGE_GIT-unset}" >>"${ASKED}"
+printf 'gcp-image-walker %s\n' "${GCP_PROVIDER_ACT_WALKER-unset}" >>"${ASKED}"
 verb=$1
 shift
 hashes='' log='' landed='' name=''
@@ -178,6 +179,20 @@ make_ask="{\"name\":\"${name}\",\"sha256\":\"${sha}\",\"md5\":\"${md5}\",\"lande
 # The machine's git, never one its asker's surroundings name.
 grep -qx 'gcp-image-git /made/git' "${ASKED}" ||
   fail "image-make didn't hand gcp-image the machine's git: $(grep gcp-image-git "${ASKED}")"
+grep -qx 'gcp-image-walker unset' "${ASKED}" ||
+  fail "an image-make that named no machine to walk main on handed its git one"
+# A machine of the machine's own prefix to walk main on is handed to
+# its git; any other name is refused before gcp-image is asked.
+: >"${ASKED}"
+walked_ask="{\"name\":\"made-gcp-machine-node-walked\",\"sha256\":\"${sha}\",\"md5\":\"${md5}\",\"landed\":\"${landed}\""
+[[ $(ask image-make "${walked_ask},\"walker\":\"made-gcp-machine-room1\"}") == 0 ]] ||
+  fail "an image-make naming a machine to walk main on failed: $(<"${told}")"
+grep -qx 'gcp-image-walker made-gcp-machine-room1' "${ASKED}" ||
+  fail "image-make didn't hand its git the machine to walk main on"
+refused image-make "${walked_ask},\"walker\":\"someone-elses-room\"}" someone-elses-room
+refused image-make "${walked_ask},\"walker\":\"made-gcp-machine-a b\"}" 'a b'
+refused image-make "${walked_ask},\"walker\":\"made-gcp-machine-\$(id)\"}" "\$(id)"
+asked_nothing "a refused walker"
 [[ $(sha256sum "${state}/images.jsonl" | cut -d' ' -f1) == "${list_before}" ]] ||
   fail "image-make changed the list makes boot by"
 refused image-make "{\"name\":\"${name}\",\"sha256\":\"${sha}\",\"md5\":\"${md5}\",\"landed\":\"main\"}" main
