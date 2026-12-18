@@ -2233,7 +2233,8 @@ means to empty, eight at the most and left out where there is
 none. A node that hears it gives a machine named there the taint
 `cordoned`, `prefer_not`, as it weighs the others of its realm,
 only where that machine's own record says under `made_by` that the
-sayer made it, a link spoke of the sayer since the hearing node
+sayer made it or names the sayer under `emptied_by` (below), a
+link spoke of the sayer since the hearing node
 began, and that node saw the sayer's `looked` change inside 180 s;
 so the word of a node that looks no more lapses three minutes on.
 It gives none to a machine that declares nothing, nor a second to
@@ -2784,8 +2785,20 @@ before the key. A node asks by naming the machine under `empties`
 of its `stops_and_starts` (above), and the machine's node takes one that
 says there that it is armed, that a link spoke of since the node
 began, and that is the machine it reads as its maker or one whose
-record says under `made_by` that the same maker made it; a machine
-that reads no maker takes none. It keeps the one it took while
+record says under `made_by` that the same maker made it and that
+a file of root's on this machine names; a machine that reads no
+maker takes none and reads no file. The file is
+`/etc/mycelium/emptied-by`: the line `emptied-by`, then a
+machine's name a line, eight at the most, the last line ended or
+not. It is taken only where root owns it and its folder and no
+other may write either, never through a link, and never by a node
+that runs as root; where there is no file none is named, and one
+that reads any other way is taken for none of its names. It is
+read with each
+reading below, so laying it, changing it or taking it away holds
+from the next, and the node's log says which machines it names,
+or why it isn't taken, at the first reading and as that changes.
+It keeps the one it took while
 that one names it still and its `looked` was seen to change
 inside 180 s. Otherwise it takes none while a node that asks is
 met and not yet seen to change, and then the first it hears: one
@@ -2797,11 +2810,14 @@ go by it. A node begins to move the machine's sessions only at a
 look where the machine's record, measured inside 90 s, names that
 node. No node stops a machine whose record names another. And the
 machine's node refuses a `"CarryAsked"` from any machine but the
-one named, one said with `withdrawn` aside. The name holds nodes
-back and grants none of them anything: a node that names a
-machine it will not empty keeps that machine up and moves
-nothing. A word that could be no machine's name reads as absent
-and costs a record only the word.
+one named, one said with `withdrawn` aside. The name grants one
+thing: a program on the machine named has its carry of this
+machine's sessions taken (`"CarryAsked"`, below), which is why
+root on the machine itself says whom it may name. A node so
+named that will not empty the machine keeps it up and moves
+nothing. A record put back as ready over a new link names none
+until its node says it again. A word that could be no machine's
+name reads as absent and costs a record only the word.
 
 Its `made_by` names the machine that made it, as its node reads that
 for itself: from the record laid as the machine was made, on a
@@ -4515,7 +4531,8 @@ tolerating `cordoned` ranks it as any machine and stays where it was
 asked.
 The mark is advice to placement and no guard. A machine says it of
 itself among what it declares, its maker's marks give it on the
-node that holds them and no other, or its maker's node says that
+node that holds them and no other, or its maker's node, or the
+node it names as its emptier, says that
 it cordons it (`cordons` of `stops_and_starts`, above) and each
 node that believes that word gives it; so two nodes may order one
 machine differently, and the machine's own node, which reads no
@@ -4523,7 +4540,8 @@ such word of itself, orders it as any. It holds nothing against a
 machine that misreports its kit, reach or room; and whoever may
 write what a machine declares of itself, the marks its maker's
 node holds for it, or the record of the machine it names as its
-maker, turns new work from that machine while others fit, and
+maker or as its emptier, turns new work from that machine while
+others fit, and
 eased sessions from it whether others fit or not. A maker's mark
 has no
 time of its own to lapse at. One a make's line gives is held while
@@ -9763,13 +9781,19 @@ ending comes back, and then the ask fails, saying so; the machine's
 `"CarryAsked"` asks that every session of `quest` standing on this
 machine be carried together to `to`, a worker machine beside it, for
 a program on
-the machine that made this one: the unit `unit` on `from`, for the
+the machine that made this one, or on the machine whose node this
+one names as its emptier: the unit `unit` on `from`, for the
 reason `why`. This machine's own end of its link with that machine
 says it (A Link, `Carry` said with `asked`), and the node believes
 it as it believes `"Stays"` below: of an asker that hands on its
 maker's word, and only where it reads `from` for itself as the
-machine that made it. Any other asker is refused in words that
-name nothing it chose, and nothing is read of the session. Of such
+machine that made it, or where `from` is the machine its record
+names under `emptied_by` (above) and it reads its maker for
+itself. Any other asker is refused in words that name nothing it
+chose, ``MACHINE carries a session for a program only on the word
+of its maker or of an emptier its record names, and this asker
+isn't believed to hand on either's word: ask on one of those
+machines``, and nothing is read of the session. Of such
 an asker the log says at most what the node read of the machine
 it named, where the node takes the asker to hand on a link's word
 and doesn't read that machine as the one that made it: once for
@@ -9785,10 +9809,19 @@ ask again once MACHINE's own record names no emptier``, and the
 log says
 so once for each machine named. A machine that names none takes
 its maker's, and an order taken back (below) is taken
-from its maker whichever node is named, since it moves nothing.
-So a machine that names a node other than its maker has no
-program's carry taken at all: the first asker is not the one
-named, and the one named doesn't hand on its maker's word.
+from its maker whichever node is named, and from the node named,
+since it moves nothing; a node the machine names no more takes
+none back.
+Which machine is named is read again once the carry has its
+turn, so one asked as the name changes is refused as it then
+reads. An emptier that is not this machine's maker gives no
+machine a hypha: its asking is kept as no word that `to` was
+given `quest`, and where the hypha goes on its session is
+carried only to a machine the maker said was given it, ``MACHINE
+carries ADDRESS at its emptier's asking only to a machine its
+maker said was given QUEST, and "TO" isn't one: carry it to one
+that is, or ask on its maker``. The session is told, and the
+carry kept, naming the emptier's machine as `from`.
 
 The unit's name is 128 bytes at most. The reason the session is told
 and the carry kept by is `asked by UNIT on FROM: WHY`, held whole
