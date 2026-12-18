@@ -181,6 +181,30 @@ fn a_row_its_heard_session_drops_or_replaces_and_one_answered_are_no_pain() {
     );
 }
 
+/// The node took his answer while the row's session was heard, and
+/// that session then went unheard and came back without the row: it
+/// leaves by the road of a row no session brought back, and is one
+/// he answered all the same.
+#[test]
+fn a_row_the_person_answered_whose_session_then_came_back_without_it_is_no_pain() {
+    let mut kept = Kept::default();
+    let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Without, NOON);
+    kept.took("SKIFF", &format!("question@{AT}"), None);
+    let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+    let _ = served(&mut kept, &[], Heard::Without, NOON + 2);
+    let lines = kept.heard(&[], |_| Heard::Without, NOON + 2 + BACK_FOR_MS);
+    assert_eq!(
+        lines,
+        [left("answered by the person and taken")],
+        "the lines of the ask leaving"
+    );
+    assert_eq!(
+        pains(&mut kept, lines),
+        [],
+        "a row the person answered, its session back without it, was said as a pain"
+    );
+}
+
 #[test]
 fn a_row_let_go_unanswered_past_the_most_kept_is_a_pain() {
     let mut kept = Kept::default();
