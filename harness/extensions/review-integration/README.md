@@ -808,7 +808,9 @@ and still at that commit, and its author is on that machine's
 `review.posting.authors` list, within the entry's repositories
 and paths and, for an entry with `whenAsked`, while the host
 says the person is asked to review it; or the person's
-arrangement with the author says post. Their bidding to be
+arrangement with the author says post. A row that names
+repositories (`--repo OWNER/NAME`, or `OWNER/*`) holds the review,
+and the branch update, to them, as it holds the push. Their bidding to be
 shown a review first, or declining one, holds it. One review
 goes on a change at a head by this road, and where this road
 approved a change, a later approval or request for changes is
@@ -819,6 +821,18 @@ there. What is posted is a line in that machine's own record
 written before the post: where the line can't be written nothing
 is posted, and where the host then takes no review the line is
 taken back.
+
+Run in a fence, that program is given no socket of the node's to
+read the person's biddings and arrangements from. The act's row
+then names a reader its node runs before the fence, once for each
+(`scripts/pi-review-said-at-node.ts bidding` and `arrangement`, with
+`--realm NAME` where the machine holds more than one), and lays
+what each prints as a read-only file the program finds in
+`PI_REVIEW_BIDDINGS` and `PI_REVIEW_ARRANGEMENTS`
+(`lib/mesh/biddings-told.ts`). Both are named or neither: with one,
+or a file that doesn't read, nothing is posted. The reader ends
+without a line where no node lists the kind, so no post is made on
+a guess of what the person said.
 
 A review that is not posted leaves the draft whole, and its
 refusal says the machine, the cause and a way on. One held

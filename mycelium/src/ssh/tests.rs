@@ -147,6 +147,7 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
             id: "7bf12940".to_owned(),
         },
         Asked::Bulk,
+        Asked::AttachBack("0123456789abcdef".to_owned()),
     ];
     assert_eq!(
         asked.iter().map(Asked::name).collect::<Vec<_>>(),
@@ -541,5 +542,102 @@ fn an_attach_of_a_held_session_ends_in_no_other_words() {
             "{hosted:?} isn't a link, an attach or a bulk stream, all a link key may ask"
         )),
         "and a conversation a pi host holds is asked with none"
+    );
+}
+
+// A window on a machine whose link another machine dialled is joined
+// back: the dialler pipes a stream to the hold, by its link key where
+// the hold is on a machine it dials. That ask names a hold by its id
+// alone, shaped as one, and ends there.
+#[test]
+fn a_piped_attach_names_a_hold_by_its_id_alone() {
+    let piped = asked(
+        Some("mycelium --realm work attach --piped 7bf12940"),
+        "work",
+    );
+    assert_eq!(
+        piped,
+        Ok(Asked::AttachPiped("7bf12940".to_owned())),
+        "joining a held session through a pipe"
+    );
+    assert_eq!(
+        piped.map(|ask| ask.name()),
+        Ok("attach"),
+        "which is an attach, to a key's line that lists its asks"
+    );
+    assert_eq!(
+        asked(Some("mycelium --realm work attach --piped self"), "work"),
+        Err("\"self\" is shaped as no hold's id".to_owned()),
+        "a word that is no holder's id picks no hold"
+    );
+    for wrong in [
+        "attach --piped",
+        "attach --piped 7bf12940 --viewers status-line",
+        "attach --piped 7bf12940 7bf12941",
+        "attach --piped --on tern 7bf12940",
+        "attach --on tern --piped 7bf12940",
+        "holds 7bf12940 attach --piped",
+    ] {
+        let original = format!("mycelium --realm work {wrong}");
+        assert!(
+            asked(Some(&original), "work").is_err(),
+            "{wrong:?} is no ask a key may make"
+        );
+    }
+    assert_eq!(
+        asked(
+            Some("mycelium --realm home attach --piped 7bf12940"),
+            "work"
+        ),
+        Err("a link key of realm work can't ask in realm home".to_owned()),
+        "and it reaches no other realm's holds"
+    );
+}
+
+// The other half of a window joined back: the dialler runs, by its
+// link key on the window's machine, the command that carries a stream
+// to the window. That ask names a window by its token alone.
+#[test]
+fn a_join_dialled_back_names_its_window_by_a_token_alone() {
+    let back = asked(
+        Some("mycelium --realm work attach --back 0123456789abcdef"),
+        "work",
+    );
+    assert_eq!(
+        back,
+        Ok(Asked::AttachBack("0123456789abcdef".to_owned())),
+        "joining back the window that waits by a token"
+    );
+    assert_eq!(
+        back.map(|ask| ask.name()),
+        Ok("attach-back"),
+        "an ask of its own, which a build from before lists nowhere"
+    );
+    assert_eq!(
+        asked(Some("mycelium --realm work attach --back 7bf12940"), "work"),
+        Err("\"7bf12940\" is shaped as no window's token".to_owned()),
+        "a hold's id is no token"
+    );
+    for wrong in [
+        "attach --back",
+        "attach --back 0123456789abcdef 7bf12940",
+        "attach --back 0123456789abcdef --viewers status-line",
+        "attach --piped --back 0123456789abcdef",
+        "attach --back ../0123456789abcdef",
+        "attach --back 0123456789ABCDEF",
+    ] {
+        let original = format!("mycelium --realm work {wrong}");
+        assert!(
+            asked(Some(&original), "work").is_err(),
+            "{wrong:?} is no ask a key may make"
+        );
+    }
+    assert_eq!(
+        asked(
+            Some("mycelium --realm home attach --back 0123456789abcdef"),
+            "work"
+        ),
+        Err("a link key of realm work can't ask in realm home".to_owned()),
+        "and it reaches no other realm's windows"
     );
 }

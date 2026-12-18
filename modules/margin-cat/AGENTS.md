@@ -1020,7 +1020,7 @@ comes up a pixel or two at a time, a wash draws the paw down from her ear (`wash
 `washing`) with a lick to wet it, and a bat is a swipe down one side of her, up by her
 cheek, through the middle (`battingMid`) and out low. A swat at the pointer toward her
 tail is her right fore paw (`battingRight`). A play in place keeps one pace throughout,
-drawn once for the whole of it, where each drawing's time was drawn apart.
+drawn once for the whole of it.
 
 After a fall she "shook it off" turned to him, frozen a third of a second in the drawing
 she washes in. She shakes on her feet now, in profile as she landed (`MarginCatFalls.js`'s
@@ -1029,8 +1029,8 @@ her eyes shut, her head and ears tossed one way and her tail the other, the fur 
 back up in tufts (`shakingA`, `shakingB`), and she walks on from there.
 
 The butterfly at rest was a wide low oval with two feelers: a beetle. It perches side on,
-its wings shut upright over its back; flying, it shows four wings and their notch. Since
-16 Dec its body and feelers are teal, where the outline's dark hid them.
+wings shut upright; flying, it shows four wings and their notch. Its body and feelers are
+teal since 16 Dec.
 
 Her leap over a gap was a dart: over in 160 ms at most whatever it rose, a third of it in
 each of three drawings, across ground she walks at a fifth of that pace. It is a thrown
@@ -1606,6 +1606,7 @@ or off him."
 - Held by `margin-cat-pets.qml`: "sat, his every sit is one height and no smaller than he stands"
 - Held by `margin-cat-pets.qml`: "falling, he is one size legs out and legs down"
 - Held by `margin-cat-pets.qml`: "shaking a fall off, his head tosses a column each way"
+- Held by `margin-cat-pets.qml`: "winding up to go, his head stays, his back sinks two rows"
 - Owed since 2026-12-17: timing, his holds on her beat; animation quality, his set-off,
   his halt, his bag carried in sight.
 

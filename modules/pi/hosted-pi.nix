@@ -23,6 +23,7 @@ let
     ./host-patches/pi-host-names-handlers-that-hold.patch
     ./host-patches/pi-host-draws-before-it-binds.patch
     ./host-patches/pi-host-extension-modules-keyed-shared.patch
+    ./host-patches/pi-host-takes-a-mid-output-handoff.patch
   ];
 in
 pkgs.pi-coding-agent.overrideAttrs (old: {

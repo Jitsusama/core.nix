@@ -21,6 +21,9 @@ which its node lays where the machine carried to declares
 too is the fetch, by which the end that asked lands and the end it
 reached sends. Nothing asks a node to fetch, and no ask at its
 socket does: no session moves yet toward a machine that only dials.
+And one file more crosses here that is no session's part: the file
+an act hands its asker, which the node that ran the act sends ([A
+File an Act Hands](#a-file-an-act-hands)).
 
 ### The Ask
 
@@ -79,10 +82,13 @@ most. The sender says:
 
 - `{"part": {"quest", "session", "file", "bytes", "sha256", "sum"}}`:
   a part begins, or goes on. `quest` and `session` are their ids;
-  `file` is the part's bare name, `<session>.scratch.<n>.tar`, `n`
-  from 1 to 9999 with no leading zero; `bytes` is how many bytes it
-  holds and `sha256` their sum in lower-case hex; `sum` is how many
-  bytes all the session's parts hold together.
+  for a file an act handed, which is no session's, `session` holds
+  the name the act handed it by. `file` is the part's bare name,
+  `<session>.scratch.<n>.tar`, `n` from 1 to 9999 with no leading
+  zero, or a handed file's `<name>.handed`; `bytes` is how many
+  bytes it holds and `sha256` their sum in lower-case hex; `sum` is
+  how many bytes all the session's parts hold together, and a handed
+  file's own `bytes`, since it is all there is.
 - `{"chunk": {"at", "bytes", "sha256"}}`, and after its newline that
   many raw bytes: the part's bytes from `at`, 4 MiB (4194304) at the
   most, with their own sum.
@@ -193,8 +199,8 @@ lock in its node's own folder that goes with the process.
 A part staged or laid that nothing wrote to for a day is taken away
 as the next stream from its machine opens: what a carry that failed
 before its session started left behind. Only a file named as a part
-is, staged or laid, goes; whatever else lies in that folder is a
-session's own.
+is, or as a handed file is, staged or laid, goes; whatever else lies
+in that folder is a session's own.
 
 ### The Sending End
 
@@ -382,6 +388,60 @@ goes as the next stream from the sender opens (Staging and Going On),
 and a part laid is the arriving session's harness's from the moment
 it unpacks it.
 
+### A File an Act Hands
+
+An act answers in what it writes, which crosses a link a line at a
+time, so it answers in no file of any size. An act whose row says
+`hands` (The Socket) leaves one file in the folder its run is given,
+and the node that ran it sends that file by this road to the machine
+that asked the act: a repository's bundle, for a session on a
+machine its host won't serve.
+
+The file is no carry's, so no done file names it, no mark says where
+it goes and no ask at a socket sends it. The node that ran the act
+says where it goes, and nothing else does: the machine whose own
+link brought the ask, and the hypha the node holds of the asking
+session there. It crosses as one part, `<name>.handed`, `<name>` the
+plain name its act handed it by, read from the folder the run left
+it in and from no scratch.
+
+The landing end takes a handed file only where a session of that
+hypha wrote that it awaits it. The word is a plain file,
+`<scratch>/<quest>/awaited/<machine>/<name>`, `<machine>` the
+machine the file is awaited from, as its key proves it: one line,
+the most bytes the session takes, in plain digits. A session writes
+it before it asks the act, since it names the file first. Each piece
+of that path is opened by its bare name through no link, as a part's
+is, and the landing end makes nothing there. A file nobody awaits
+from that machine is refused in one sentence whatever is amiss with
+the word, and one of more bytes than was said in its own. So a pinned
+key lays
+no file on a machine that a session of that hypha there didn't say
+it awaits, and no more of one than it said. The file lies at
+`<scratch>/<quest>/bulk/<machine>/<name>.handed`, staged, hashed and
+moved in as a part is, held to the disk's two lines as a session's
+first part is, and is the awaiting session's to check against what its
+act answered and to take away, with the word it wrote; one nothing
+wrote to for a day goes as a part does.
+
+The node takes a handed file as a send among those it has in hand:
+one stream at a time to a machine, behind any asked before it, 64 in
+hand at the most, counted among its machine's `holds` until it is
+over. A file handed by a name that is still in hand for the same
+hypha and machine is refused, since each run of an act leaves a file
+of its own and the one crossing is not the one its asker's run
+wrote; once that send is over, landed or not, the next of the name
+is sent anew. `BulkFared` says how it fares to whoever asks by its
+hypha, its file as `session` and its machine. What the landing end
+refuses once the stream runs is kept there and said to nobody else:
+the session that awaits the file sees only that it doesn't come, and
+asks the act again. The run's folder, with the file, goes once the
+send is over; a node started again holds no such send, and the act
+is asked again.
+
+A landing end from before this takes no handed file: it refuses its
+part as one no done file names.
+
 ### The Refusals
 
 Each opens with the machine that refuses, ends on what mends it, and
@@ -393,6 +453,8 @@ two machines twice, each cut to 23.
 |---|---|
 | A line that is no line of a stream, or none in its place | `HERE reads no line of a bulk stream in that: a part or a chunk, one line of JSON under 1024 bytes; send a part's line first` |
 | A part no done file held names so | `HERE holds no done file from FROM naming FILE with those bytes and sums; carry again once its handover has crossed` |
+| A handed file no session awaits from its machine | `HERE takes no FILE from FROM: no session of that hypha awaits it; say it is awaited, in the hypha's scratch, and ask the act again` |
+| A handed file of more bytes than it is awaited at | `HERE takes no FILE: it holds BYTES bytes and is awaited at MOST at the most; await more and ask the act again` |
 | A fetch of parts no carry marked as going to its asker | `HERE holds no done file of its own naming parts of SESSION for a carry going to FROM; carry it to FROM from HERE and fetch again` |
 | A session's first part, by the disk | `HERE's disk is N% used, and SUM bytes of parts and one part more would take it past 63%; free NEED bytes there or carry to another machine` |
 | Any part, by the disk | `HERE's disk would pass 70% used by laying FILE: it is N% used with LEFT bytes to come; free space there and send again from what is staged` |
@@ -436,6 +498,7 @@ with its machine and stays under the same 240 characters.
 | An ask that names what is no plain name | ``HERE's node reads no send in that: `quest`, `session` and `to` are each a plain name of 64 bytes at most; ask again with the three as the carry names them`` |
 | A send no carry's mark names the machine for | `HERE sends no part of SESSION to TO: no carry of it here is marked as going there; carry it there, which marks it, and ask again` |
 | A send past the most in hand | `HERE's node has 64 sends in hand, the most it takes at once; ask again once one of them is over` |
+| A file an act handed by a name still in hand for that hypha and machine | `HERE's node sends FILE to TO for that hypha already, so this one isn't sent; ask the act again once that send is over` |
 | A send that can't be counted among the machine's holds | `HERE couldn't count a send among what it holds (WHY), so it sends nothing that could be stopped under; see that folder's owner, group and mode on HERE and ask again` |
 | How a send fared that this run of the node never took | `HERE's node holds no send of SESSION to TO: none was asked since it started; ask the send again, which goes on from what is staged` |
 | A send asked of a node that shares no hyphae | `HERE's node shares no hyphae, so it keeps no scratch to send parts of; carry from a machine whose node shares them` |

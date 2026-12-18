@@ -2,7 +2,9 @@
 //! its tests run, as one does where main's checks can't be compared or
 //! main can't be fetched, blames no merge and holds nothing: it says a
 //! line in the net's log and is tried again two minutes on, for as long
-//! as it fails. So does a round whose tests no builder takes. No round
+//! as it fails. A round whose tests no builder takes ends and hands
+//! them to the next (`handed.rs`); the next may find no builder
+//! either, so it is counted here with those that don't end. No round
 //! watches main meanwhile, and since 7 December a merge waits for no
 //! round and for no one but its writer, so what guards main is this net
 //! alone. Cadence says the net lags only once its head is three hours
@@ -66,7 +68,7 @@ pub fn heard(state: &State, round: &Result<Round, String>, times: (u64, u64)) ->
         Ok(Round::Unfinished(head)) => (
             60,
             format!(
-                "{} isn't done: a test wasn't sent, so it runs again",
+                "no builder took a test at {}, so the next round runs it at its own head",
                 short(head)
             ),
         ),
@@ -291,7 +293,10 @@ mod tests {
         );
         assert_eq!(
             said(&state)
-                .matches(" 0123456789ab isn't done: a test wasn't sent, so it runs again")
+                .matches(
+                    " no builder took a test at 0123456789ab, so the next round runs it at \
+                     its own head"
+                )
                 .count(),
             1,
             "a round whose test wasn't sent isn't said"
@@ -311,7 +316,8 @@ mod tests {
                 && told[0]["since"] == 10000
                 && told[0]["rounds"] == 2
                 && told[0]["why"]
-                    == "0123456789ab isn't done: a test wasn't sent, so it runs again",
+                    == "no builder took a test at 0123456789ab, so the next round runs it at \
+                        its own head",
             "two rounds in a row that didn't end, a hold between them, weren't told at \
              the last head looked at: {told:?}"
         );

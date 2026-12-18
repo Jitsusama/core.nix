@@ -1,6 +1,6 @@
 //! An arrival weighed before its carry: whether this end would let
-//! it, said to the room that would ask it, with nothing marked,
-//! handed on or started.
+//! it, said to the machine that would ask it, with nothing marked, handed
+//! on or started.
 //!
 //! On 10 December 2026 a seat on one room was carried to a room
 //! beside it whose launcher took no arrival: the seat was told, ended
@@ -20,7 +20,7 @@
 //! made when it comes, that this machine's node will then place its
 //! start, or that the launcher the start runs through makes it a
 //! session. The first two are judged again as the arrival is asked;
-//! the last the room declares of itself, which the asking node reads
+//! the last the machine declares of itself, which the asking node reads
 //! before it asks here.
 
 use super::{End, Unlet};
