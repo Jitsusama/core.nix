@@ -68,6 +68,11 @@ watch() {
 # name from what the test program is handed, and becomes the test
 # program with the home changed. With no setpriv it keeps that and
 # runs nothing. A Mac has no such bar, and the home alone changes.
+# The kernel's word is a line of /proc/self/status, read up to five
+# times: on 18 December 2026 one program of 142 on a loaded machine
+# read none, was kept as `unread`, and the step was red as if it
+# ran unbarred, every test green. A program that needed a second
+# read keeps how many it took in a line of its own.
 runner() {
   mkdir -p "$1" || return 1
   {
@@ -78,9 +83,13 @@ bar=none
 if [[ ${1-} == --barred ]]; then
   shift
   bar=unread
-  while read -r key value _; do
-    [[ ${key} != NoNewPrivs: ]] || bar=${value}
-  done < /proc/self/status
+  for reads in 1 2 3 4 5; do
+    while read -r key value _; do
+      [[ ${key} != NoNewPrivs: ]] || bar=${value}
+    done < /proc/self/status
+    [[ ${bar} == unread ]] || break
+  done
+  ((reads == 1)) || echo "read ${reads} times ${1##*/}" >> "${stood}"
 elif [[ ${OSTYPE} == linux* ]]; then
   if ! command -v setpriv > /dev/null; then
     echo "lacks setpriv" >> "${stood}"
@@ -114,7 +123,8 @@ RUNNER
 # The step's line in the log says how many programs ran so, and the
 # step is red by a line that opens `BUILT IS RED` where the home
 # stands on this machine, where no setpriv was found, where a
-# program ran unbarred, or where fewer ran so than said a result:
+# program could not read whether it was barred, where one ran
+# unbarred, or where fewer ran so than said a result:
 # a cargo that took its runner by another name ran them as they were.
 # A result said after `running 0 tests` is counted as no program's:
 # rustdoc says one where the doc tests hold no test, and runs none.
@@ -184,7 +194,16 @@ tests() {
         "util-linux, which has it: make the head again on main, or lay util-linux on ${here}," \
         "and ask this run again." >> "${L}"
       code=1
-    elif [[ ${OSTYPE} == linux* ]] && grep -v '^ran barred 1 ' "${stood}" > /dev/null 2>&1; then
+    elif [[ ${OSTYPE} == linux* ]] && grep -q '^ran barred unread ' "${stood}" 2> /dev/null; then
+      echo "BUILT IS RED: a test program of the step ${name} ran under setpriv --no-new-privs" \
+        "and read no NoNewPrivs line in /proc/self/status in five reads, so whether the" \
+        "kernel barred it from gaining privileges, as a build of the tests under nix bars" \
+        "each, is not known. That is ${here}'s and no fault of the head: ask this run again." \
+        "What each program stood as is kept in ${stood}: say it, with that file and the" \
+        "machine's load, to whoever keeps main's merge rules." >> "${L}"
+      code=1
+    elif [[ ${OSTYPE} == linux* ]] &&
+      grep -Eq '^ran barred ([^1]|1[^ ])' "${stood}" 2> /dev/null; then
       echo "BUILT IS RED: a test program of the step ${name} ran under setpriv --no-new-privs" \
         "and the kernel said it was not barred from gaining privileges, as a build of the" \
         "tests under nix bars each, so a case green here judges nothing of such a build. What" \
