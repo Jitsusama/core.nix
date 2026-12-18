@@ -282,5 +282,26 @@ QtObject {
                 Math.round(thud.ends / Trots.TICK), thud.done.puppy.pose, thud.done.held.y,
                 thud.done.lie],
             [1, "puppySettlingLanding", 0, 7, Mail.DRAWN.sits, -2, [14, 19]]);
+        // As she shakes a fall off (MarginCatFalls.js's SHAKES), so does it.
+        const shaken = from => Grounds.thuds(from, { slowdown: 1, ends: 400 }).steps.slice(1)
+            .map(step => [step.beat, step.stands.puppy.pose.replace("puppy", ""),
+                Math.round(step.ms / Trots.TICK), step.stands.puppy.x, step.stands.lie]);
+        const free = stood(Mail.posed(Mail.DRAWN.settles, 76, "sat"), null);
+        const turned = stood(Mail.posed(Mail.DRAWN.turned, 76, "sat"), null);
+        expect("sat with its jaws free it shakes the fall off once landed, six turns of two "
+            + "drawings over her 320 ms, where it sat and the pile as it lay; facing out, the "
+            + "pair drawn so; stood, lying or with its bag on, it has no shake",
+            [shaken(free), shaken(turned).map(turn => turn[1]),
+                Grounds.thuds(free, { slowdown: 1, ends: 400 }).done.puppy.pose,
+                shaken(stood(Mail.posed(Mail.DRAWN.lies, 76, "lying"), null)),
+                shaken(stood(Mail.posed("puppyPostingB", 46, "laden"), null))],
+            [[["shakes", "SettlingShakingA", 3, 76, [14, 19]],
+                ["shakes", "SettlingShakingB", 3, 76, [14, 19]],
+                ["shakes", "SettlingShakingA", 4, 76, [14, 19]],
+                ["shakes", "SettlingShakingB", 3, 76, [14, 19]],
+                ["shakes", "SettlingShakingA", 3, 76, [14, 19]],
+                ["shakes", "SettlingShakingB", 3, 76, [14, 19]]],
+            ["WaitingShakingA", "WaitingShakingB", "WaitingShakingA", "WaitingShakingB",
+                "WaitingShakingA", "WaitingShakingB"], Mail.DRAWN.settles, [], []]);
     }
 }

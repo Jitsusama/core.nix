@@ -1101,13 +1101,16 @@ ShellRoot {
                     until("landed on the floor with her", () => rests(2)
                         && ledge.fall === null && ledge.drawnAt.y === 536, () => {
                         expect("she sits on the floor: the row landed with her, he down on "
-                            + "his haunches and then sat as he was, the pile as it lay, "
-                            + "nothing packed as she landed",
+                            + "his haunches, shaking it off and then sat as he was, the pile "
+                            + "as it lay, nothing packed as she landed",
                             [ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], blank,
                                 flew(), seen.some(on => /Landing$/.test(on.pose)),
-                                seen.every(on => on.beat === "falls" || on.beat === "lands"
-                                    || on.beat === "")],
-                            [{ x: 250, y: 536 }, lay, 0, false, true, true]);
+                                seen.filter(on => on.beat === "shakes").every(on =>
+                                    /^puppySettlingShaking[AB]$/.test(on.pose)),
+                                seen.some(on => on.beat === "shakes"),
+                                seen.every(on => ["falls", "lands", "shakes", ""]
+                                    .includes(on.beat))],
+                            [{ x: 250, y: 536 }, lay, 0, false, true, true, true, true]);
                         drops();
                     });
                 });

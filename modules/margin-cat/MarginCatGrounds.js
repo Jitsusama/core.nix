@@ -233,11 +233,17 @@ function falls(fall, at) {
 // from the screen's top, legs out and then down for the ground.
 const BARE = {
     sat: { drops: ["puppySettlingFalling", "puppySettlingFalling"],
-        lands: "puppySettlingLanding", down: 2 },
+        lands: "puppySettlingLanding", down: 2,
+        shakes: ["puppySettlingShakingA", "puppySettlingShakingB"] },
     out: { drops: ["puppyWaitingFalling", "puppyWaitingFalling"],
-        lands: "puppyWaitingLanding", down: 2 },
+        lands: "puppyWaitingLanding", down: 2,
+        shakes: ["puppyWaitingShakingA", "puppyWaitingShakingB"] },
     low: { drops: ["puppyDroppingA", "puppyDroppingB"], lands: "puppyLanding", down: 0 }
 };
+
+// Its shake after a fall, the six turns of her own over 320 ms
+// (MarginCatFalls.js's SHAKES) in whole frames.
+const SHAKES = [3, 3, 4, 3, 3, 3];
 
 // How near the ground its legs come down for it, in the screen's pixels.
 const NEARS = 48;
@@ -277,7 +283,11 @@ function aloft(stood, left) {
 
 // Its landing as a showing (Posts.shows), from how the ledge `stood`
 // when its ground went: the squash, held as any landing of its is, and
-// then as it was, so what's wanted next is planned from there.
+// then as it was, so what's wanted next is planned from there. Sat,
+// its jaws free, it shakes the fall off first as she does hers, once
+// and only here (Joel, 2026-12-17: "way less care and attention than
+// the kitty"): the two drawings of its shake turn about, its body and
+// feet the landed drawing's own, so nothing by it moves.
 function thuds(stood, at) {
     const to = Mail.script(stood, at);
     const kind = poses(stood);
@@ -285,6 +295,10 @@ function thuds(stood, at) {
         puppy: Object.assign({}, stood.puppy, { pose: kind.lands }),
         held: stood.held && Object.assign({}, stood.held, { y: stood.held.y + kind.down })
     });
+    if (kind.shakes && stood.held === null) {
+        SHAKES.forEach((held, turn) => Mail.show(to, held, "shakes",
+            { puppy: Object.assign({}, stood.puppy, { pose: kind.shakes[turn % 2] }) }));
+    }
     return { steps: to.steps, ends: to.steps.reduce((ms, step) => ms + step.ms, 0),
         done: Mail.copied(stood) };
 }

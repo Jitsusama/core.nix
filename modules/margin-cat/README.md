@@ -533,7 +533,10 @@ and judges nothing until they're heard:
   places to one another and go down beside her, at her height however
   she comes down and at her fall's weight left to themselves, the puppy
   in its seated fall, and land where she does, it down on its
-  haunches seven frames and then as it was. A lying letter so moves
+  haunches seven frames, shaking the fall off over her 320 ms where
+  it's sat with its jaws free (six turns of two drawings, its body
+  and feet still, `Grounds.thuds`; stood, lying, packed or holding a
+  letter out it has no shake), and then as it was. A lying letter so moves
   with its ground gone, all of the row at one speed, and no other way
   but by the puppy. Where she leaves the row's side on her way down it
   falls on by itself to the top or the floor under her seat. The fall
