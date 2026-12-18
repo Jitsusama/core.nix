@@ -364,7 +364,7 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 			// wasn't laid.
 			if (told.at !== undefined) {
 				const steers = looking.steers ?? steerRoot(looking.env ?? process.env);
-				awaitedSteersBack(steers, session, told.at);
+				await awaitedSteersBack(steers, session, told.at);
 			}
 			return {
 				customType: told.at === undefined ? LAYING_TOLD : LAID_LATE_TOLD,

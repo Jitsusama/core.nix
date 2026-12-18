@@ -121,8 +121,9 @@ export type ArrivalLine =
 			/**
 			 * The session's older logs in pi's store, each by the name it was
 			 * put aside under, so `pi --session` opens only the one placed
-			 * (older-logs.ts); absent where it had none, and where the arrival
-			 * isn't whole, which puts none aside.
+			 * (older-logs.ts), and the one this was placed over where it was
+			 * rolled from it; absent where it had none, and those in other
+			 * folders where the arrival isn't whole, which puts none aside.
 			 */
 			readonly aside?: readonly string[];
 			/**
@@ -469,6 +470,8 @@ async function placeArrived(
 	// kept under another name before it is written over.
 	let before: string | undefined;
 	let stood: string | undefined;
+	// One whose every message the log that came was rolled from.
+	let held: string | undefined;
 	try {
 		// pi finds a session in the folder it derives from where it runs, as
 		// its real path, though the node's shell enters `cwd` through any
@@ -481,6 +484,9 @@ async function placeArrived(
 			(path, coming) => {
 				before = keptBefore(path, coming, arriving.clock.now(), {
 					asked: arriving.session,
+					aside: (to) => {
+						held = to;
+					},
 				});
 				stood = path;
 			},
@@ -490,10 +496,11 @@ async function placeArrived(
 		// Nothing was placed, so the log kept under a second name for it
 		// is left as it was found; one that can't be is said, with where
 		// it lies.
+		const second = before ?? held;
 		const lies =
-			before === undefined || stood === undefined
+			second === undefined || stood === undefined
 				? undefined
-				: putBackBefore(before, stood);
+				: putBackBefore(second, stood);
 		say({
 			kind: "failed",
 			why: `${sessionFile} couldn't be placed: ${messageOf(error)}${lies === undefined ? "" : ` The log that stood there was kept under another name first and couldn't be left as it was (${lies.why}), so it lies at ${lies.at}.`}`,
@@ -523,13 +530,14 @@ async function placeArrived(
 	const older = whole
 		? await olderAside(arriving, handover, placed)
 		: NONE_OLDER;
+	const aside = held === undefined ? older.aside : [...older.aside, held];
 	// The node starts pi itself, so it, not this environment, sets the
 	// fence the session arrives under (KP0L6A [35567865]).
 	say({
 		kind: "sessions",
 		sessions: [{ id: handover.session, cwd }],
 		...(handover.fence === undefined ? {} : { fence: handover.fence }),
-		...(older.aside.length === 0 ? {} : { aside: older.aside }),
+		...(aside.length === 0 ? {} : { aside }),
 		...(older.kept.length === 0 ? {} : { notAside: older.kept }),
 		...(older.unseen.length === 0 ? {} : { unseen: older.unseen }),
 		...(before === undefined ? {} : { before }),

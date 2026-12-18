@@ -261,6 +261,12 @@ export interface KeepingBefore {
 	 * would otherwise have that session's log replaced on its word.
 	 */
 	readonly asked?: string;
+	/**
+	 * Hears the name a log judged held was put aside under: it steers
+	 * nobody, and whoever placed the log names it as its other logs put
+	 * aside are, and leaves it as it was where the placing fails.
+	 */
+	readonly aside?: (to: string) => void;
 }
 
 /**
@@ -278,7 +284,7 @@ export interface KeepingBefore {
  * aside as an older log is, under the name one of those takes, and
  * nothing is answered: it holds no turn in no other copy, so no
  * record names it as kept first and the session is told nothing of
- * it. It still lies there whole, since the log that came holds less
+ * it. Its name is said to `aside` alone. It still lies there whole, since the log that came holds less
  * than it and that whole log may not have landed.
  *
  * It keeps its first name as well, until the log that comes is
@@ -300,7 +306,7 @@ export function keptBefore(
 	path: string,
 	coming: string,
 	now: number,
-	{ compared, longest, name = linkSync, asked }: KeepingBefore = {},
+	{ compared, longest, name = linkSync, asked, aside }: KeepingBefore = {},
 ): string | undefined {
 	if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return undefined;
 	const comes = headerId(coming);
@@ -323,6 +329,7 @@ export function keptBefore(
 		const to = freeName(`${path}${as}${stampOf(now)}`);
 		try {
 			name(path, to);
+			if (held) aside?.(to);
 			return held ? undefined : to;
 		} catch (error) {
 			// Another arrival took that name since the look: the next free

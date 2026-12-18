@@ -32,11 +32,17 @@
  *
  * It reads the older log from its end, a few lines for most, and
  * the log that came once, for those few ids as bytes. Only a line
- * that holds one is read as an entry.
+ * that holds one is read as an entry. No more than
+ * {@link MOST_SOUGHT} entries after the last message are looked
+ * for, and no line of either log past
+ * {@link MOST_OF_A_LINE} is held: a log past either reads as holding
+ * a message still, or as never held against the other.
  *
  * What it doesn't do: tell an older log whose last message lies
- * before the entries a rolled log kept and before its parent's last,
- * as where the session ran long and compacted again since. Its
+ * before the entries a rolled log kept and before its parent's last.
+ * That is every return after the session compacted where it went,
+ * which a working stay of any length brings: this reaches the quick
+ * move there and back, not the long stay. Its
  * messages are in the parent, which crosses after the log and may
  * not have landed: such a log reads as holding a message still. And
  * the ids are a log's own word, which a fenced command can write
@@ -110,7 +116,8 @@ export function beyond(
 		if (message === undefined) return undefined;
 		if (!message) return "entries";
 		const last = fromLastMessage(its.fd, line, its.size, chunk, longest);
-		return last !== undefined && holdsOne(came, last) ? "held" : "a message";
+		if (last === undefined) return "a message";
+		return holdsOne(came, last, longest) ? "held" : "a message";
 	} catch {
 		// One that can't be read isn't known to hold nothing more.
 		return undefined;
@@ -258,11 +265,19 @@ function* linesBack(
 }
 
 /**
+ * The most entries after a log's last message that are looked for:
+ * a closing pi writes a few, and each one's id is looked for in
+ * every line of the log that came.
+ */
+const MOST_SOUGHT = 64;
+
+/**
  * The ids of the last message in the log open as `fd`, between `from`
  * and `size`, and of each entry after it, the last first: the
  * entries one of which the log that came must hold for all before
  * them to have been its session's. Nothing where a line couldn't be
- * read for its length, and none where no message is found.
+ * read for its length or more than {@link MOST_SOUGHT} entries
+ * follow the message, and none where no message is found.
  */
 function fromLastMessage(
 	fd: number,
@@ -277,6 +292,8 @@ function fromLastMessage(
 		const { id } = entryOf(line) ?? {};
 		if (typeof id === "string" && id !== "") ids.push(id);
 		if (isMessage(line)) return ids;
+		// More since than are looked for: not known to be held.
+		if (ids.length > MOST_SOUGHT) return undefined;
 	}
 	return [];
 }
@@ -285,12 +302,17 @@ function fromLastMessage(
  * Whether the log at `came` holds an entry whose id is one of `ids`,
  * or the record of a roll that names one as the last entry its
  * parent holds. Each of its lines is looked through as bytes, and
- * only one that holds an id is read as an entry.
+ * only one that holds an id is read as an entry. Throws where a line
+ * of it runs past `most`.
  */
-function holdsOne(came: string, ids: readonly string[]): boolean {
+function holdsOne(
+	came: string,
+	ids: readonly string[],
+	most = MOST_OF_A_LINE,
+): boolean {
 	const sought = ids.map((id) => Buffer.from(JSON.stringify(id)));
 	if (sought.length === 0) return false;
-	for (const { line } of linesOf(came)) {
+	for (const { line } of linesOf(came, most)) {
 		if (!sought.some((id) => line.includes(id))) continue;
 		const entry = entryOf(line.toString("utf8")) ?? {};
 		if (typeof entry.id === "string" && ids.includes(entry.id)) return true;

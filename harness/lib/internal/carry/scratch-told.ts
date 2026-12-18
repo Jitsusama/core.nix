@@ -41,9 +41,7 @@
  * that wasn't there yet is, by the session's own pi
  * (scratch-late.ts), or try an archive that didn't hold up again;
  * tell a session no pi ran as it was carried what its packing left,
- * which only its arrival's record says, or one whose scratch is
- * laid late, whose note is written from a reading of the record
- * that holds none of it; say whether the machine it came from still
+ * which only its arrival's record says; say whether the machine it came from still
  * stands; or remember that it told, so a whole arrival started
  * again tells again.
  */
@@ -52,8 +50,14 @@ import { FROM_MACHINE, sessionAddress } from "../../mesh/address.ts";
 import { cutWhole, oneLine, plainQuotes } from "../../mesh/one-line.ts";
 import { giveSteer } from "../../mesh/steer.ts";
 import { count } from "../../ui/count.ts";
+import { scratchSaid } from "./arrival-record.ts";
 import { PI_CARRY } from "./ordered.ts";
-import { isPastEntries, type StayedNamed, WHY } from "./scratch-goes.ts";
+import {
+	isPastEntries,
+	packedSaidIn,
+	type StayedNamed,
+	WHY,
+} from "./scratch-goes.ts";
 import { ARCHIVE_ABSENT, type ScratchLaid } from "./scratch-laid.ts";
 import { PARTS_AWAITED } from "./scratch-late-parts.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
@@ -195,11 +199,56 @@ function leftSaid(laid: ScratchLaid, from: string): string[] {
 
 /**
  * How a steer names what lays `session`'s scratch once it has landed:
- * said by the one steer that awaits it, which is told from every
- * other by these words (scratch-steer-back.ts).
+ * said by the one steer that awaits it.
  */
-export function laysLater(session: string): string {
+function laysLater(session: string): string {
 	return `\`pi-carry lays --session ${session}\` lays`;
+}
+
+/** How a steer of a scratch that came short opens, whichever way it did. */
+const OPENS = "This session's carry ";
+
+/**
+ * Whether `text` is the steer that awaits `session`'s scratch, as
+ * {@link scratchLacksSaid} writes it: it opens as that steer does
+ * and names the command that lays the scratch later. Its opening is
+ * the harness's own words, so a name a fenced command wrote, said
+ * inside another steer with its backticks kept, makes none of that
+ * one (scratch-steer-back.ts).
+ */
+export function awaitsLaying(text: string, session: string): boolean {
+	return text.startsWith(OPENS) && text.includes(laysLater(session));
+}
+
+/**
+ * A scratch as an arrival's record says one was laid, with what it
+ * says the packing left where it was packed, its needed counted
+ * with those the laying left: a late laying writes both (`withPacked`
+ * in scratch-laid.ts), and a telling made from the record says what
+ * stayed on the machine left only where it reads both.
+ */
+export function scratchSaidWhole(scratch: unknown): ScratchLaid | undefined {
+	const laid = scratchSaid(scratch);
+	if (laid === undefined) return undefined;
+	const said = packedSaidIn((scratch as { packed?: unknown }).packed);
+	if (said === undefined) return laid;
+	const { stayedNeeded, ...packed } = said;
+	return { ...laid, stayedNeeded: laid.stayedNeeded + stayedNeeded, packed };
+}
+
+/**
+ * What `session` is told `laid` lacks, as {@link scratchLacksSaid}
+ * says it, or none where {@link scratchLacks} says it lacks nothing.
+ */
+export function lacksSaid(
+	session: string,
+	laid: ScratchLaid,
+	from: string,
+	record?: string,
+): string[] {
+	return scratchLacks(laid)
+		? [scratchLacksSaid(session, laid, from, record)]
+		: [];
 }
 
 /**
@@ -256,8 +305,8 @@ export function scratchLacksSaid(
 		"in the arrival's words, where a name is the archive's own and nothing checked it";
 	const here = [
 		laid.laid
-			? `This session's carry brought its hypha's scratch to this machine but for some of it. These stay as they stand on this machine, not written over by what its carry brought, ${unchecked}: ${named}${uncounted}`
-			: `This session's carry didn't lay its hypha's scratch whole on this machine, so files it kept there may be missing. What wasn't laid, ${unchecked}: ${named}${uncounted}`,
+			? `${OPENS}brought its hypha's scratch to this machine but for some of it. These stay as they stand on this machine, not written over by what its carry brought, ${unchecked}: ${named}${uncounted}`
+			: `${OPENS}didn't lay its hypha's scratch whole on this machine, so files it kept there may be missing. What wasn't laid, ${unchecked}: ${named}${uncounted}`,
 		`${later}, and ${from} holds what wasn't laid only while that machine stands. Where one of them matters to the work, say so to whoever carried this session or to its person before that machine is stopped.`,
 	];
 	const parts = [

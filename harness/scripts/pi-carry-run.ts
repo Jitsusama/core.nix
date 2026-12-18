@@ -39,7 +39,8 @@
  * `before` the log the one that came was placed over, where that one
  * held a message it doesn't, or couldn't be held against it, and so
  * was kept under another name first, or where it lies if the log that
- * came then couldn't be placed and it couldn't be left as it was. One
+ * came then couldn't be placed and it couldn't be left as it was;
+ * where the one that came was rolled from it, `aside` names it. One
  * no session is steered of is carried on in the arrival's record
  * under `untold`, from each arrival to the next, and written there
  * before any steer is, so an arrival that ends between the two has

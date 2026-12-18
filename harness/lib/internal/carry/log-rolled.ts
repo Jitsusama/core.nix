@@ -496,9 +496,14 @@ function recordsParent(line: string, parent: string): boolean {
 	);
 }
 
-/** Each whole line of the log at `file`, with the byte it starts at. */
+/**
+ * Each whole line of the log at `file`, with the byte it starts at.
+ * Throws where one runs past `most` bytes, for a reader that holds a
+ * log a fenced command may have written.
+ */
 export function* linesOf(
 	file: string,
+	most = Number.POSITIVE_INFINITY,
 ): Generator<{ readonly at: number; readonly line: Buffer }> {
 	const fd = openSync(file, "r");
 	try {
@@ -511,10 +516,13 @@ export function* linesOf(
 			held = Buffer.concat([held, buffer.subarray(0, read)]);
 			for (;;) {
 				const end = held.indexOf(NEWLINE);
-				if (end === -1) break;
+				if (end === -1 || end > most) break;
 				yield { at, line: held.subarray(0, end) };
 				at += end + 1;
 				held = held.subarray(end + 1);
+			}
+			if (held.length > most) {
+				throw new Error(`a line of ${file} runs past ${most} bytes`);
 			}
 		}
 	} finally {
