@@ -60,8 +60,8 @@ opening it shows. In this order:
 - each line the person said these last days to a session on a quest no live cell holds
   now, which may be an ask nobody carries;
 - each open quest its owner put down, by the words kept of it, counted apart;
-- each quest that ended leaving lines a kept word settles, with that word, so it can be
-  weighed;
+- each quest that ended leaving lines a kept word settles, with that word, or lines its
+  seal put to cells a message still reaches, with those cells, so it can be weighed;
 - each quest still marked open that leaves no line open and has no live cell on it, or on
   any quest under it: nothing in its record says whether it is done or was dropped.
 
@@ -74,8 +74,9 @@ the pass ran, how many items in how many quests no cell holds, live or dormant, 
 them are of quests marked apical or vegetative, the same of quests whose cell is dormant, how
 many lines were said to a quest nobody holds, how many quests the list left unread, and what
 is counted apart: `held_by_word` counts every hypha held only by a cell kept as carrying it,
-and `held_by_tie` those of them a tie holds. It is laid after the record, so one
-that is there says a record was written.
+and `held_by_tie` those of them a tie holds, and `put_at_seal` counts the ended hyphae
+settled by their seal alone. It is laid after the record, so one that is there says a record
+was written.
 
 `--words` names a file of what was said of a quest by whoever answers for it, which no file
 of the quest's own holds: `{"quests": {ID: {"as": HOW, "said": WORDS, "cell": ADDRESS}}}`.
@@ -89,8 +90,11 @@ named, so a word that holds it can be weighed. `rests` lists an open quest as pu
 counted apart and listed last with the word: a taker carries those lines in a plan of its
 own quest, where they are weighed as that quest's, so `taken` with no `cell` settles them,
 and with one it settles them while every cell named is live. Any other word, as `named`, is
-shown beside its quest and settles nothing. The file is whatever a session wrote, so it is
-read as data alone, and a word shaped otherwise is left out and counted.
+shown beside its quest and settles nothing. An ended quest no such word settles is settled
+by its own seal where the list says the seal `put` its lines to cells and a message reaches
+every one of them, live or dormant; one of them gone, the lines are nobody's again. The
+file is whatever a session wrote, so it is read as data alone, and a word shaped otherwise
+is left out and counted.
 
 The list's folder is one another machine has a hand in. Every file is read through no link,
 as a plain file under a bound, and each part against the size and SHA-256 its index names,
@@ -133,6 +137,7 @@ from record_list import (
     marked,
     open_lines,
     plain,
+    put_to,
     seated,
     tied,
     words,
@@ -259,8 +264,22 @@ def judged(
     return on
 
 
+def sealed_to(quest: Json, answers: set[str]) -> str:
+    """Say the cells a hypha's seal put its lines to, where a message reaches every one."""
+    to, message = put_to(quest)
+    if not to or not answers.issuperset(to):
+        return ""
+    names = " and ".join(filter(None, (", ".join(to[:-1]), to[-1])))
+    return f"put to {names} at its seal" + (f" ({message})" if message else "")
+
+
 def ended(found: Record, left: list[Json], cells: list[Cell], said: dict[str, Json]) -> None:
-    """Put each quest that ended with lines left under whether anyone has spoken for them."""
+    """Put each quest that ended with lines left under whether anyone has spoken for them.
+
+    A word kept of it speaks first. Where none settles its lines, its seal may: the hypha
+    tool puts what a hypha leaves unticked to the cell that asked for it and to those that
+    hold it, and those cells hold the lines while a message reaches every one of them.
+    """
     answers = reached(cells)
     for quest in left:
         if not open_lines(quest):
@@ -269,7 +288,10 @@ def ended(found: Record, left: list[Json], cells: list[Cell], said: dict[str, Js
         # A taker named holds the lines only while a message reaches it, live or dormant.
         gone = word.get("as") == "taken" and "cell" in word and not carried(word, answers)
         settles = word.get("as") in SETTLES and not gone
-        (found.settled if settles else found.left).append(quest)
+        put = "" if settles else sealed_to(quest, answers)
+        if put:
+            found.put[quest["id"]] = put
+        (found.settled if settles or put else found.left).append(quest)
 
 
 def unheld_asks(found: Record, lines: list[Json] | None, on: dict[str, list[Cell]]) -> None:
@@ -336,7 +358,11 @@ def counts(found: Record, kept: Listed, now: dt.datetime) -> Json:
         "held_by_word": pair(found.worded),
         "held_by_tie": pair([quest for quest in found.worded if quest["id"] in found.tied]),
         "apart": {"put_down": pair(found.rests), "kept_home": pair(found.home)},
-        "ended_with_lines_left": {"no_owner": pair(found.left), "settled": pair(found.settled)},
+        "ended_with_lines_left": {
+            "no_owner": pair(found.left),
+            "settled": pair(found.settled),
+            "put_at_seal": pair([quest for quest in found.settled if quest["id"] in found.put]),
+        },
         "marked_open_with_nobody_and_nothing_left": len(found.quiet),
         "sessions": found.sessions,
     }
