@@ -7974,6 +7974,16 @@ ShellRoot {
         expect("and counts them among the to-dos done, each saying when",
             now.resolvedCount === 3 && plain.startsWith(`${said} `) && plain.length > said.length + 1,
             JSON.stringify([now.resolvedCount, plain]));
+        // One the folder holds too, as a session carried to another
+        // machine leaves it, is the folder's: one row for one to-do.
+        WaitingOnYou.asked = [toDo("Taken")];
+        WaitingOnYou.settled = { done: { "Taken": at - 4 * 60000 } };
+        const both = now.historyRows().filter(row => row.key === "on:waiting:done:Taken");
+        expect("a far to-do the folder holds too has the folder's done row alone",
+            both.length === 1 && now.resolvedCount === 3,
+            JSON.stringify([both.length, now.resolvedCount]));
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
         WaitingOnYou.afarDone = [];
     }
 
