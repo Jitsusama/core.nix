@@ -678,7 +678,7 @@ def test_her_window_is_taken_as_she_plays(shell: Shell) -> None:
         heard = Heard(shell)
         shell.as_account(f"niri msg output winit scale {SCALE}")
         time.sleep(3)
-        shell.opened("the strolled row's neighbour")
+        shell.opened("beside the strolled row")
         shell.as_account("niri msg action set-column-width '33.333%'")
         time.sleep(1)
         taken = shell.opened("the strolled row")
