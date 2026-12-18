@@ -2857,11 +2857,11 @@ fn sensed(socket: &Path, asked: SensedAsked, unasked: Option<&str>) -> io::Resul
     // it: one that answered at once would read as nothing having
     // moved, and a caller that waits again would ask on and on.
     let request = match asked.wait {
-        Some(within) => Request::SensedWithin {
+        Some(within) => Request::SensedWithin(mycelium::wire::SensedWithin {
             cell,
             after,
             within,
-        },
+        }),
         None => Request::Sensed { cell, after },
     };
     let reply = match answered(&mut client, &request) {
