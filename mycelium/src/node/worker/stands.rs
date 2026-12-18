@@ -83,7 +83,7 @@ pub(super) fn kept_for(wake: &str) -> PathBuf {
 /// Whether the presence `body` is one to keep for the parked hold
 /// `wake` wakes: its session's last word was that it parked, not that
 /// it ended, and the node named that hold as what wakes it.
-pub(super) fn says_parked(body: &Value, wake: &str) -> bool {
+pub(in crate::node) fn says_parked(body: &Value, wake: &str) -> bool {
     parked(body)
         && body.get("ended").is_none_or(Value::is_null)
         && body.get("wake").and_then(Value::as_str) == Some(wake)
