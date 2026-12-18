@@ -77,6 +77,8 @@ use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
 use sharing::{Gift, Sharing, Unsharing};
+#[path = "main/sprout_gives.rs"]
+mod sprout_gives;
 #[path = "main/sprouting.rs"]
 mod sprouting;
 use sprouting::Sprouting;

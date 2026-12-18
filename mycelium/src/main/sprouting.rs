@@ -32,7 +32,6 @@ pub(super) struct TypedHere {
 }
 
 #[derive(clap::Args)]
-#[expect(clippy::struct_excessive_bools, reason = "each is a flag, said apart")]
 pub(super) struct Sprouting {
     /// The machine it starts on; if none, placement chooses.
     ///
@@ -184,15 +183,8 @@ pub(super) struct Sprouting {
     /// command says so.
     #[arg(long, value_name = "ID")]
     pub(super) quest: Option<String>,
-    /// Gives the machine its session starts on the hypha --quest names.
-    ///
-    /// Gives the machine its session starts on the hypha --quest
-    /// names, to write, before anything starts there: a ramus of the
-    /// hypha its asker works, and no other. Where it can't be given,
-    /// nothing is started. A node older than the option starts
-    /// nothing for it, and this command says so.
-    #[arg(long, requires = "quest")]
-    pub(super) give: bool,
+    #[command(flatten)]
+    pub(super) given: super::sprout_gives::Given,
     /// The id its session makes its hypha under.
     ///
     /// The id its session makes its hypha under, where none is made
@@ -277,7 +269,7 @@ impl Sprouting {
             typed: typed_as_fits(self.typed.as_deref()),
             behind: self.behind,
             quest: self.quest.clone(),
-            give: self.give,
+            give: self.given.give,
             unattended: self.unattended.into(),
             once: None,
             surface: self.asker.is_none().then(|| Sprout::COMMAND.to_owned()),
@@ -324,26 +316,17 @@ fn refused_before_fence(answer: &Answer) -> bool {
     matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
 }
 
-/// What `mycelium sprout --give` says where the node it asked, at
-/// either socket, is from before a sprout asked that its quest be
-/// given: nothing began, and the same ask without the word would
-/// start a session where its quest isn't held.
-const BEFORE_GIVE: &str = "the node here is older than --give, so nothing was started: \
-                           `mycelium sprout -- WORDS`, with no --quest and no --give, starts \
-                           a lane that makes a hypha of its own";
-
 /// What refuses a sprout a worker socket was asked as `ask`, where
 /// `answer` says its node is from before a word it said, each as
 /// an ask it can't read, naming that key: that its quest be given
-/// ([`BEFORE_GIVE`]), that nobody attends it, or what it tolerates.
+/// ([`super::sprout_gives`]), that nobody attends it, or what it
+/// tolerates.
 pub(super) fn below_before(
     ask: &serde_json::Value,
     answer: &serde_json::Value,
 ) -> Option<io::Error> {
-    let unread = format!("{NO_SUCH_ASK}: unknown field `give`");
-    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
-    if ask["Sprout"].get("give").is_some() && refused.is_some_and(|why| why.starts_with(&unread)) {
-        return Some(io::Error::other(BEFORE_GIVE));
+    if let Some(before) = super::sprout_gives::below_before(ask, answer) {
+        return Some(before);
     }
     if below_before_unattended(ask, answer) {
         return Some(before_unattended());
@@ -535,9 +518,8 @@ fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json::Value) ->
 /// nothing. Each is asked only of a sprout that said the word, but
 /// the quest, whose refusal only such a sprout meets.
 pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Error> {
-    let no_give = "not a request: unknown field `give`";
-    if matches!(answer, Answer::Err(why) if asked.give && why.starts_with(no_give)) {
-        return Some(io::Error::other(BEFORE_GIVE));
+    if let Some(before) = asked.given.before(answer) {
+        return Some(before);
     }
     if super::refused_before_quest(answer) {
         return Some(io::Error::other(super::BEFORE_QUEST));
@@ -629,7 +611,7 @@ pub(super) fn named_too(
     if let Some(under) = &asked.quest_as {
         more.insert("quest_as".to_owned(), under.as_str().into());
     }
-    if asked.give {
+    if asked.given.give {
         more.insert("give".to_owned(), true.into());
     }
     if asked.unattended {
