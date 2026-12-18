@@ -814,6 +814,8 @@ impl<'a> Page<'_, 'a> {
     /// the machine stands. Its name is said at the row's right, as every
     /// other part of the page says its value: a note is drawn on the
     /// chosen row alone, so said there the row said nothing at rest.
+    /// It is said as its node calls it (called.rs), while its `thing`,
+    /// its place and what the row holds keep its whole name.
     fn machine(&self) -> Vec<Value> {
         let words = self.words();
         let name = self.session().machine();
@@ -827,7 +829,7 @@ impl<'a> Page<'_, 'a> {
             "name": words.names.word("machine"),
             "depth": 0,
             "thing": format!("machine:{name}"),
-            "side": [{"said": name, "keep": 1}],
+            "side": [{"said": self.realm.called(name), "keep": 1}],
             "glyph": words.part_glyphs.word("machines"),
             "hue": "machine",
             "acts": [cells_place::step(&ready::named(&["machine", name])),
@@ -1316,6 +1318,7 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     let needs = |quest: &str| inputs.needs(quest);
     let today = clock::date_of(realm.now_ms);
     let quiet = |id: &str| realm.quiet(id);
+    let called = |name: &str| realm.called(name).to_owned();
     let known = drawer::Known {
         needs: &needs,
         spend: inputs.spend.as_ref(),
@@ -1324,6 +1327,7 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
         today: &today,
         now_ms: realm.now_ms,
         quiet: &quiet,
+        called: &called,
     };
     let mut whole = drawer::drawer(cell.session, false, words, &known);
     // What he asked and its answer lead, as today's rows have them.
@@ -1375,9 +1379,11 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
         Some(fold) => fold.extend(used),
         None => drawn["nerd"] = json!(used),
     }
-    // The eyebrow is the word he calls the cell by, then where it runs:
-    // its address alone where no machine is known.
-    let (address, machine) = (cell.session.address(), cell.session.machine());
+    // The eyebrow is the word he calls the cell by, then where it runs,
+    // as its machine is said everywhere (called.rs): its address alone
+    // where no machine is known.
+    let address = cell.session.address();
+    let machine = realm.called(cell.session.machine());
     let eyebrow = [address, machine].map(|said| json!({"said": said}));
     let eyebrow = eyebrow.iter().filter(|part| part["said"] != "");
     drawn["eyebrow"] = json!(Tally::said(&eyebrow.cloned().collect::<Vec<_>>()));

@@ -5203,7 +5203,7 @@
   {
     "drawer": {
       "body": "counts the kelp beds each tide",
-      "eyebrow": "KELP01 · tern",
+      "eyebrow": "KELP01 · petrel",
       "eyebrowNames": true,
       "facts": [
         {
@@ -5233,7 +5233,7 @@
         },
         {
           "name": "Machine",
-          "said": "tern"
+          "said": "petrel"
         }
       ],
       "nerd": [
@@ -6605,10 +6605,11 @@
       "key": "row:machines:machine:tern",
       "place": "machines",
       "kind": "machine",
-      "name": "tern",
+      "name": "petrel",
       "order": 5120,
       "depth": 0,
       "thing": "machine:tern",
+      "keywords": "tern",
       "note": [
         {
           "said": "made by a provider · 96 cores"
@@ -8283,7 +8284,7 @@
       "key": "row:footprint:processors:machine:tern",
       "place": "footprint",
       "kind": "figure",
-      "name": "tern",
+      "name": "petrel",
       "order": 4096,
       "depth": 1,
       "side": [
@@ -11715,7 +11716,7 @@
       "key": "row:carried:s-kelp01:2026-12-14T09:30:00.000Z",
       "kind": "carry",
       "name": "Kelp Count",
-      "note": "carried to tern by Tide Tables · tern has the room",
+      "note": "carried to petrel by Tide Tables · tern has the room",
       "order": 2048,
       "place": "carried",
       "side": [

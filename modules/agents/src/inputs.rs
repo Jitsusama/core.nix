@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::answered::{self, Answer, Waiting};
 use crate::arranged_from::{ArrangedFrom, Unmoved};
 use crate::arrangement::{self, Arrangement, Desk};
+use crate::called::Called;
 use crate::carried::Carried;
 use crate::cell_spend;
 use crate::cells;
@@ -728,6 +729,15 @@ impl Inputs {
             .find_map(|(_, one)| one["machine"].as_str().filter(|name| !name.is_empty()))
     }
 
+    /// What each machine the node lists is said as (called.rs): read
+    /// of every machine at once, since a name is short only where it
+    /// names one of them.
+    pub fn called(&self) -> Called {
+        let machines = self.measured.machines.records();
+        let machines: Vec<&Value> = machines.map(|(_, machine)| machine).collect();
+        Called::among(&machines)
+    }
+
     /// Every session there is to reopen, by the sessions running or
     /// parked here now, each worded as its row says it, with Sessions to
     /// Reopen's own record last while any is. One pi's host runs
@@ -781,10 +791,13 @@ impl Inputs {
         let returns = crate::returning::said(self.sessions.records().map(|(_, one)| one));
         crate::returning::passed_said(&returns.let_go(&mut offered));
         let there = |folder: &str| std::path::Path::new(folder).is_dir();
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let wording = reopen::Wording {
             words: &self.words,
             home: &self.home,
             there: &there,
+            called: &called,
         };
         let place = reopen::worded(&mut offered, &wording);
         returns.laid(&mut offered, &self.words.to_reopen);
@@ -841,7 +854,10 @@ impl Inputs {
                 .as_str()
                 .or_else(move || presence["quest"].as_str())
         };
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let shown = recent::Shown {
+            called: &called,
             addresses: live.iter().map(|one| one.address()).chain(listed).collect(),
             quests: live
                 .iter()
@@ -1038,7 +1054,9 @@ impl Inputs {
         );
         landed::waiting_for_switch(&mut records, &self.carried);
         let titles = self.quest_titles();
-        landed::drawn(&mut records, &self.words, &titles, &self.carried);
+        let machines = self.called();
+        let called = |name: &str| machines.said(name).to_owned();
+        landed::drawn(&mut records, (&self.words, &called), &titles, &self.carried);
         if !self.fed_back.is_empty() {
             let talks: HashMap<String, Talk> = self
                 .talks
@@ -1437,6 +1455,10 @@ impl Inputs {
         let by_lead = shape::by_lead(self.teams.records().map(|(_, team)| team));
         let shaped = |id: &str| by_lead.get(id).copied();
         let put_off = |one: Session| self.off(one, now_ms);
+        // Read of the machines when a row first says one, since most
+        // rows are of this machine and say none.
+        let names = OnceCell::new();
+        let called = |name: &str| (names.get_or_init(|| self.called()).said(name)).to_owned();
         let known = Known {
             joel_can: &joel_can,
             jobs: &jobs,
@@ -1450,6 +1472,7 @@ impl Inputs {
             put_off: &put_off,
             map: self.map.as_deref(),
             home: self.home(),
+            called: &called,
         };
         read(&known)
     }
@@ -1509,6 +1532,9 @@ impl Inputs {
         let trusted = OnceCell::new();
         let quiet =
             |id: &str| (trusted.get_or_init(|| cell_spend::quiet_of(self, now_ms))).contains(id);
+        // Read of the machines when a drawer first says one.
+        let machines = OnceCell::new();
+        let said_as = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let drawn = drawer::Known {
             needs: &needs,
             spend: self.spend.as_ref(),
@@ -1517,6 +1543,7 @@ impl Inputs {
             today: &today,
             now_ms,
             quiet: &quiet,
+            called: &said_as,
         };
         let called = |name: &str| session::called(sessions, name);
         sessions

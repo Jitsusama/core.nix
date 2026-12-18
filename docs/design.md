@@ -1833,6 +1833,17 @@ works the same way everywhere.
   where it asks, answered where it is; else Go To, which raises its own
   window on this desk, else has the ostiole he used last show it, else
   opens one. The Void's Return opens the talk line.
+- **A machine goes by the name he says.** A machine a provider made is
+  named for its place there, thirty letters and digits nobody reads.
+  Its node says what it is called, and that is what Agents says
+  wherever it names the machine: its row, a cell's Machine, a page's
+  headline, a drawer's title and eyebrow, a note, a line of Health or
+  Footprint. A machine whose node says no such name goes by its whole
+  one. The whole name is a fact of the machine and not its label: it
+  stays in the machine's drawer, is what its page's Name copies, and
+  typing it still finds the machine and the cells on it. Two machines
+  called alike each go by their whole name, since two rows that read
+  the same are one row he can't tell apart.
 - **A cell's row says what is wrong first.** One past 80% of its context
   says how full first ("84% full · moving · $4.20"), its mark in the
   warning's hue, the

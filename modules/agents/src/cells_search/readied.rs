@@ -7,9 +7,10 @@
 //! nothing took (a profile of a running daemon, 2026-12-17), so no
 //! letter's answer came within the 8 ms its list waits and every letter
 //! was listed twice. A cell's texts are made of its own record, the
-//! short name the harness lists it by and its quest's title. Kept by
-//! the record's key, they are made again only once that record moved
-//! (daemon-serve's `Held::moved_at`) or either name reads otherwise; a
+//! short name the harness lists it by, its quest's title and the name
+//! its machine is said as. Kept by the record's key, they are made
+//! again only once that record moved (daemon-serve's
+//! `Held::moved_at`) or any of those names reads otherwise; a
 //! closed orchestrator's, once its name does. What is found, and in
 //! what order, is as a search keeping nothing finds it.
 
@@ -29,6 +30,8 @@ struct Ready {
     short: String,
     /// Its quest's title, which a title kept here may stand in for.
     title: String,
+    /// What its machine was said as, which its node may rename.
+    called: String,
     /// What it is found by, the nearest to its name first.
     by: [Item; 3],
     /// The last ask that read it, so one of a cell long gone is let go.
@@ -88,10 +91,11 @@ impl Readied {
         for cell in cells {
             let session = cell.session;
             let short = shorts.get(session.address()).copied().unwrap_or("");
+            let called = realm.called(session.machine());
             let key = session.0.get("key").and_then(Value::as_str);
             let Some((key, moved)) = key.and_then(|key| Some((key, held.moved_at(key)?))) else {
                 // One no watch holds by a key is made ready each time.
-                let by = found_by(cell, short).map(|text| Item::of(&text));
+                let by = found_by(cell, (short, called)).map(|text| Item::of(&text));
                 #[cfg(test)]
                 {
                     self.made += 1;
@@ -103,14 +107,18 @@ impl Readied {
             };
             let title = session.quest_title();
             let stands = self.cells.get(key).is_some_and(|ready| {
-                ready.moved == moved && ready.short == short && ready.title == title
+                ready.moved == moved
+                    && ready.short == short
+                    && ready.title == title
+                    && ready.called == called
             });
             if !stands {
                 let ready = Ready {
                     moved,
                     short: short.to_owned(),
                     title: title.into_owned(),
-                    by: found_by(cell, short).map(|text| Item::of(&text)),
+                    called: called.to_owned(),
+                    by: found_by(cell, (short, called)).map(|text| Item::of(&text)),
                     asked: self.asks,
                 };
                 self.cells.insert(key.to_owned(), ready);

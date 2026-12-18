@@ -47,8 +47,10 @@ pub use self::readied::Readied;
 pub const FOUND_MOST: usize = 50;
 
 /// What a cell is found by, the nearest to its name first; `short` is
-/// the short name the harness lists it by, or "".
-fn found_by(cell: &Cell, short: &str) -> [String; 3] {
+/// the short name the harness lists it by, or "", and `called` what its
+/// machine is said as (called.rs), which finds it as its machine's whole
+/// name does.
+fn found_by(cell: &Cell, (short, called): (&str, &str)) -> [String; 3] {
     let session = cell.session;
     let presence = session.presence();
     let (title, folder) = session.named();
@@ -63,13 +65,15 @@ fn found_by(cell: &Cell, short: &str) -> [String; 3] {
     let works = presence
         .and_then(|presence| presence["worksOn"].as_str())
         .unwrap_or("");
+    let machine = session.machine();
+    let called = Some(called).filter(|called| *called != machine);
     [
         format!("{title} {short}"),
         format!(
-            "{} {} {folder} {} {}",
+            "{} {} {folder} {} {machine} {}",
             addresses.join(" "),
             session.quest(),
-            session.machine(),
+            called.unwrap_or(""),
             repositories.join(" ")
         ),
         format!("{} {works}", mission::purpose(session)),
@@ -343,7 +347,12 @@ mod tests {
             "one named for the lamp, once, before one whose address says it"
         );
         assert_eq!(finds("slip").0, ["DORY01"], "by what it works on");
-        assert_eq!(finds("tern").0, ["KELP01"], "by its machine");
+        assert_eq!(finds("tern").0, ["KELP01"], "by its machine's whole name");
+        assert_eq!(
+            finds("petrel").0,
+            ["KELP01"],
+            "and by what that machine's node calls it, which its rows say"
+        );
         assert_eq!(
             finds("oldc").0,
             ["OLDC01"],

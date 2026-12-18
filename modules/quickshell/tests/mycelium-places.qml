@@ -1750,7 +1750,8 @@ ShellRoot {
         theLauncher.selected = null;
         theLauncher.held = [{ row: { key: "collection:agents" } }, { row: into }];
         const rows = places.rowsOf("machines");
-        const tern = named(rows, "tern");
+        // tern's row is named as its node calls it, petrel; its key keeps the whole name.
+        const tern = named(rows, "petrel");
         Expect.same("a step into a place watched ahead finds its rows held as it's taken, says"
             + " so, and leaves no place watched ahead",
             [rows.length, places.moved, stepsInto("machines"), places.ahead,
@@ -1790,7 +1791,7 @@ ShellRoot {
     property real steppedAt: 0
     property var heldBefore: ({})
     function counted() {
-        if (named(places.rowsOf("machines"), "tern")?.side !== "4")
+        if (named(places.rowsOf("machines"), "petrel")?.side !== "4")
             return;
         // Its headline is served as it's held, and each record held is kept to compare.
         const held = places.watched.machines.held;
@@ -1840,7 +1841,7 @@ ShellRoot {
     function unreadLate() {
         if (places.moved === root.movedAtStep)
             return;
-        const tern = named(places.rowsOf("machines"), "tern");
+        const tern = named(places.rowsOf("machines"), "petrel");
         Expect.same("a row gone unread long after a watch's answer that changed no row says"
             + " its mark at once",
             [tern?.side, Showing.stillRead([], [tern]),
