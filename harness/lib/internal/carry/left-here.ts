@@ -193,7 +193,7 @@ function notLeftSo(
 	);
 	return named
 		? undefined
-		: "the done file of the session's last leaving of this machine names no tree there on that branch at the commit it stands at with nothing left uncommitted";
+		: "the done file of the session's last leaving of this machine names no tree there that is on that branch, at the commit it stands at, with nothing uncommitted";
 }
 
 /**
@@ -248,10 +248,17 @@ function checkoutOf(path: string, home: string): string {
 		: path;
 }
 
-/** The ref an arrival before this one kept `local` under, where one stands. */
+/**
+ * The ref an arrival before this one kept `local` under on the day
+ * `day`, as a ref's name carries one, where one stands. The sweep
+ * counts a ref's days from the stamp in its name, so one of an
+ * earlier day would leave the commit only the days it has left: that
+ * one stands as it is, and a ref of this day is made beside it.
+ */
 async function keptBefore(
 	git: ViewGit,
 	local: string,
+	day: string,
 ): Promise<string | undefined> {
 	const listed = await git.said(
 		"for-each-ref",
@@ -260,7 +267,9 @@ async function keptBefore(
 		"--format=%(refname)",
 		"refs/pi-aside/",
 	);
-	return listed?.split("\n").find((ref) => LEFT.test(ref));
+	return listed
+		?.split("\n")
+		.find((ref) => LEFT.test(ref) && ref.startsWith(`refs/pi-aside/${day}T`));
 }
 
 /**
@@ -305,9 +314,9 @@ export function givesWay(
 				// the sweep's reading of this repository is lost.
 			}
 		}
-		const before = await keptBefore(git, local);
-		const ref =
-			before ?? `refs/pi-aside/${stampOf(now())}-left-${local.slice(0, 12)}`;
+		const stamp = stampOf(now());
+		const before = await keptBefore(git, local, stamp.slice(0, 8));
+		const ref = before ?? `refs/pi-aside/${stamp}-left-${local.slice(0, 12)}`;
 		// Made only where nothing stands at the name, and read back:
 		// the branch moves only once its commit is held there.
 		const made =
@@ -360,7 +369,7 @@ export function tellGaveWay(
 			: "";
 	const days = count(SWEEP_NUMBERS.keptWorkDays, "day");
 	return giveSteer(root, sessionAddress(session), {
-		text: `This machine still held ${count(gave.length, "tree")} of this session's on the branch and at the commit the session left with when it was carried from here, and the branch it came back with lacks commits of that one. Each branch here was moved to what came back, and the commit it stood at is kept under a ref in its repository, which may hold the only copy of those commits. ${gave.slice(0, MOST_TOLD).join(" ")}${rest} The sweep of kept work takes such a ref after ${days} where it reads that repository, and a tree given back whole at its hypha's end takes its ref with it sooner. \`git log\` of a ref reads what it holds, and \`git branch\` with a name and the ref keeps it.`,
+		text: `This machine held ${count(gave.length, "tree")} of this session's on the branch and at the commit the session left with when it was carried from here, and the branch it came back with lacks commits of that one. Each branch here was moved to what came back, and the commit it stood at is kept under a ref in its repository, which may hold the only copy of those commits. ${gave.slice(0, MOST_TOLD).join(" ")}${rest} The sweep of kept work takes such a ref after ${days} where it reads that repository, and a tree given back whole at its hypha's end takes its ref with it sooner. \`git log\` of a ref reads what it holds, and \`git branch\` with a name and the ref keeps it.`,
 		from: FROM_MACHINE,
 		by: PI_CARRY,
 		at: new Date().toISOString(),

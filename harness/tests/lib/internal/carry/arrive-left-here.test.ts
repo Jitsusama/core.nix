@@ -363,7 +363,7 @@ describe("a session carried back to a machine it left", () => {
 
 		expect(trees).toMatchObject([
 			stays(
-				/names no tree there that is on that branch, at the commit it stands at, with nothing uncommitted/,
+				/the done file .* names no tree there that is on that branch, at the commit it stands at, with nothing uncommitted/,
 			),
 		]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(madeHere);
