@@ -17,26 +17,34 @@
  * their sums, how each comes back and the day before which nothing
  * takes the keep.
  *
- * Only a folder whose every repository passed the door and was kept
- * whole, or holds nothing to keep, counts as holding loose files
- * alone. Where any part can't be kept or read back, what was written
+ * Every repository is held to the door before any git reads one of
+ * them, since a git reading an outer repository walks the folders an
+ * inner one lies in. Only a folder whose every repository passed the
+ * door and was kept whole, or holds nothing to keep, counts as
+ * holding loose files alone. Where any part can't be kept or read back, what was written
  * of the keep is removed and the folder stays aside, said with why.
  * What lies outside any repository goes unkept, counted for the line
  * that says so.
  *
  * A keep is made afresh each time it is asked for, so it holds the
- * repositories as they are then. Where the folder's note names a
- * keep made before that reads back by its sums and names the same
- * repositories at the same heads, stashes and changes, the fresh one
- * is removed and the one before stands: a folder is kept at the
- * first pass that finds it unkept and again before it goes, and
- * holds one keep where nothing in it moved.
+ * repositories as they are then. Where a keep made before of the
+ * same folder, the one its note names or any other that holds a
+ * note of its own, reads back by its sums and names the same
+ * repositories at the same heads, commits, stashes, changes and
+ * files moved aside, the fresh one is removed and the one before
+ * stands: a folder is kept at the first pass that finds it unkept
+ * and again before it goes, and holds one keep where nothing in it
+ * moved. A keep with no note of its own is one a pass cut short
+ * left: it is removed before the next is made.
  *
  * Known wrong: nothing takes a keep yet, so each stands past its
  * days until a head that does; a repository whose branches a tree
  * elsewhere shares is asked for all of them where the folder holds
- * the store itself; and a keep before, left where the fresh one
- * differs, stands beside it.
+ * the store itself; a keep before, left where the fresh one
+ * differs, stands beside it; the fresh keep is written whole before
+ * it is held to the one before, so a disk with no room for a second
+ * copy keeps a folder aside whose keep already stands; and a keep
+ * that can't be made is tried again whole at every pass.
  */
 
 import {
@@ -54,14 +62,18 @@ import { tidyTree } from "../files/remove-tree.ts";
 import { isRecord } from "../record.ts";
 import { WRITING, writeWhole } from "../write-whole.ts";
 import { liesAt } from "./lane.ts";
-import { doorOf } from "./lane-aside-door.ts";
+import { type DoorOpen, doorOf } from "./lane-aside-door.ts";
 import {
-	fileUnlike,
 	KEPT_FOR_MS,
-	type KeptFile,
 	type KeptRepository,
 	repositoryKept,
 } from "./lane-aside-keep.ts";
+import {
+	fileUnlike,
+	folderUnlike,
+	type KeptFile,
+	type KeptFolder,
+} from "./lane-aside-sums.ts";
 import { innerOf } from "./lane-capture.ts";
 
 /** The note a keep holds of what it keeps, beside its files. */
@@ -128,17 +140,18 @@ export interface WorkAsking {
 	readonly inNone: Exec;
 	/** The place keeps are made in, on the disk the folders set aside lie on. */
 	readonly kept: string;
-	/** Why that disk has no room for a keep now, or nothing. */
-	readonly room?: () => string | undefined;
+	/** Why that disk has no room for `more` bytes of a keep now, or nothing. */
+	readonly room?: (more: number) => string | undefined;
 	readonly now?: () => number;
 }
 
 /** How a keep comes back, as its note says it. */
 const BACK = [
 	"Each of repositories lay at its path within the folder; its origin, where it names one, is where a clone of it comes from.",
-	"Its bundle holds every commit no remote's branch it viewed held. In a clone of its origin, or a repository made anew, `git fetch <bundle> 'refs/*:refs/kept/*'` brings each head it lists, and `git bundle unbundle <bundle>` brings every entry of its stash too, each by the commit stashes names, the newest first: `git stash apply <commit>` applies one.",
+	"Its bundle holds every commit no remote's branch it viewed held, of every ref of its own: its branches, tags, head and stash, and whatever else lay under refs, as the copies a history guard keeps under refs/kept-aside and a branch that gave way under refs/pi-aside. It builds on each commit needs names, which a remote's branch held when the repository last fetched: a clone of its origin that holds every one takes it, as does a repository made anew where needs names none, and where the remote has since let one go the bundle comes back only into a repository that still holds it. There, `git fetch <bundle> 'refs/*:refs/kept/*'` brings each head it lists, and `git bundle unbundle <bundle>` brings every entry of its stash too, each by the commit stashes names, the newest first: `git stash apply <commit>` applies one.",
+	"The folder its moved names holds the never-added files a history guard moved out of a forced clean's way, laid out as they lay in the repository's git folder under kept-aside, one folder a run: copy back what is wanted.",
 	"Its patch holds its uncommitted changes, files never added included, against its head, or against nothing where it had no commit: `git apply --index <patch>` at that head.",
-	"Not kept: the files git ignores, what lay outside any repository, and of a tree linked to a store elsewhere the store's own branches, tags and stash, which stay in the store.",
+	"Not kept: the files git ignores, what lay outside any repository, what else lay in a repository's git folder beside its refs and objects (its hooks, its settings, a rebase halted in it), and of a tree linked to a store elsewhere the store's own branches, tags and stash, which stay in the store.",
 ];
 
 /** What the line that a folder goes says of `work`. */
@@ -199,8 +212,15 @@ function workOf(repositories: unknown): string | undefined {
 			one.path,
 			one.head,
 			one.heads,
+			// What the bundle holds turns on the remotes' branches as much
+			// as on the heads: one let go since makes it hold more.
+			one.commits,
+			one.needs,
+
+			isRecord(one.bundle),
 			one.stashes,
 			isRecord(one.patch) ? one.patch.sha256 : undefined,
+			isRecord(one.moved) ? one.moved.sha256 : undefined,
 		]),
 	);
 }
@@ -220,6 +240,54 @@ function filesOf(repositories: unknown): KeptFile[] {
 					: [],
 			),
 		);
+}
+
+/** The folders of files moved aside a keep's note names of its `repositories`. */
+function movedOf(repositories: unknown): KeptFolder[] {
+	if (!Array.isArray(repositories)) return [];
+	return repositories.filter(isRecord).flatMap(({ moved }) =>
+		isRecord(moved) &&
+		typeof moved.folder === "string" &&
+		typeof moved.sha256 === "string" &&
+		typeof moved.files === "number" &&
+		typeof moved.bytes === "number"
+			? [
+					{
+						folder: moved.folder,
+						sha256: moved.sha256,
+						files: moved.files,
+						bytes: moved.bytes,
+					},
+				]
+			: [],
+	);
+}
+
+/** The bytes a keep holds of its `repositories`, in its files and its folders. */
+const heldBytes = (repositories: unknown): number =>
+	[...filesOf(repositories), ...movedOf(repositories)].reduce(
+		(sum, one) => sum + one.bytes,
+		0,
+	);
+
+/**
+ * The keeps made before `made` in `place`, the folder's own among
+ * the keeps, newest first: each that holds a note of its own. One
+ * that holds none is what a pass cut short left, and is removed.
+ */
+function keepsBefore(place: string, made: string): string[] {
+	if (!liesAt(place)) return [];
+	const before: string[] = [];
+	for (const entry of readdirSync(place, { withFileTypes: true })) {
+		const at = join(place, entry.name);
+		if (at === made || !entry.isDirectory()) continue;
+		if (liesAt(join(at, KEEP_NOTE))) {
+			before.push(at);
+		} else {
+			tidyTree(at);
+		}
+	}
+	return before.sort().reverse();
 }
 
 /**
@@ -243,14 +311,18 @@ function sameBefore(
 		if (work === undefined || work !== workOf(fresh.repositories)) {
 			return undefined;
 		}
-		const files = filesOf(kept.repositories);
-		if (files.some((file) => fileUnlike(before, file) !== undefined)) {
-			return undefined;
-		}
+		const unlike =
+			filesOf(kept.repositories).some(
+				(file) => fileUnlike(before, file) !== undefined,
+			) ||
+			movedOf(kept.repositories).some(
+				(moved) => folderUnlike(before, moved) !== undefined,
+			);
+		if (unlike) return undefined;
 		return {
 			at: before,
 			held: fresh.repositories.length,
-			bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+			bytes: heldBytes(kept.repositories),
 			noneBefore: kept.noneBefore,
 		};
 	} catch {
@@ -272,25 +344,41 @@ async function keepInto(
 	into: string,
 ): Promise<WorkKeep | undefined | string> {
 	const repositories: KeptRepository[] = [];
-	for (const [at, rel] of clones.entries()) {
+	const doors: DoorOpen[] = [];
+	for (const rel of clones) {
 		const lies = rel === "." ? folder : join(folder, rel);
-		const door = await doorOf(asking.inNone, lies, [
-			join(note.stood, rel, ".git"),
-			join(lies, ".git"),
-		]);
+		const door = await doorOf(
+			asking.inNone,
+			lies,
+			[join(note.stood, rel, ".git"), join(lies, ".git")],
+			note.stood,
+		);
 		if ("shut" in door) {
 			return `no git of the sweep reads the repository at ${lies}: ${door.shut}`;
 		}
+		doors.push(door);
+	}
+	for (const [at, rel] of clones.entries()) {
+		const door = doors[at];
+		if (door === undefined) continue;
 		const kept = await repositoryKept(
-			{ exec: asking.exec, inNone: asking.inNone, folder, into },
+			{
+				exec: asking.exec,
+				inNone: asking.inNone,
+				folder,
+				into,
+				room: asking.room,
+			},
 			rel,
 			door,
 			`repository-${at + 1}`,
 			innerOf(rel, clones),
 		);
-		if (kept !== undefined && "why" in kept) return kept.why;
-		if (kept !== undefined) repositories.push(kept);
-		const full = asking.room?.();
+		if (kept === undefined) continue;
+		if ("why" in kept) return kept.why;
+		repositories.push(kept);
+		// What was written may itself have filled the disk past its line.
+		const full = asking.room?.(0);
 		if (full !== undefined) return full;
 	}
 	if (repositories.length === 0) return undefined;
@@ -306,14 +394,14 @@ async function keepInto(
 		repositories,
 		back: BACK,
 	};
-	try {
-		// The folder a patch is written through, empty once each is in place.
-		rmdirSync(join(into, WRITING));
-	} catch {
-		// None was made, as with no patch: nothing to tidy.
-	}
 	const text = `${JSON.stringify(keep, null, 2)}\n`;
 	writeWhole(join(into, KEEP_NOTE), text, { durable: true });
+	try {
+		// The folder a patch and the note are written through, empty once each is in place.
+		rmdirSync(join(into, WRITING));
+	} catch {
+		// Something of another write lies in it still: it stays, and harms nothing.
+	}
 	return readFileSync(join(into, KEEP_NOTE), "utf8") === text
 		? keep
 		: "the keep's note didn't read back as it was written";
@@ -342,14 +430,13 @@ export async function workKept(
 	try {
 		const { clones, ...loose } = looked(folder);
 		if (clones.length === 0) return loose;
-		const full = asking.room?.();
-		if (full !== undefined) return full;
 		const stamp = new Date((asking.now ?? Date.now)())
 			.toISOString()
 			.replace(/[-:.]/g, "");
 		const made = join(asking.kept, basename(folder), stamp);
 		if (liesAt(made))
 			return `something lies already at ${made}, where its keep is made`;
+		const earlier = keepsBefore(dirname(made), made);
 		mkdirSync(made, { recursive: true });
 		into = made;
 		const keep = await keepInto(asking, folder, note, clones, made);
@@ -364,18 +451,19 @@ export async function workKept(
 			}
 			return loose;
 		}
-		const before = sameBefore(note.kept?.at, keep);
-		if (before !== undefined) {
+		// The one the note names first, then any other, the newest first.
+		for (const one of new Set([note.kept?.at, ...earlier])) {
+			const before = sameBefore(one, keep);
+			if (before === undefined) continue;
 			tidyTree(made);
 			return { ...loose, keep: before };
 		}
-		const files = filesOf(keep.repositories);
 		return {
 			...loose,
 			keep: {
 				at: made,
 				held: keep.repositories.length,
-				bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+				bytes: heldBytes(keep.repositories),
 				noneBefore: keep.noneBefore,
 			},
 		};

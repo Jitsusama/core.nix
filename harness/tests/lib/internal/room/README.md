@@ -36,14 +36,21 @@ machine reads it, and where its sessions keep the work tool's trees.
 - **`lane-aside-door.test.ts`**: the door before a git reads a
   repository in a folder set aside: open for a clone and a linked
   tree as git makes them, shut by an extension that moves its refs,
-  a commondir, a store that doesn't name the tree back and a reading
-  that fails.
+  a commondir, settings that have git read another folder's files, a
+  store that doesn't name the tree back or moved aside with it, and
+  a reading that fails.
+- **`lane-aside-disk.test.ts`**: the room a disk has for what a keep
+  would write: there under nine tenths full, counted as `df` does.
 - **`lane-aside-work.test.ts`**: the git work of a folder set aside
-  kept before it may go, with real git: a commit, every entry of a
-  stash, an uncommitted change and a repository with no commit kept
-  and brought back in a fresh clone, a linked tree kept of its head
-  alone, one keep where nothing moved, and the folder kept aside,
-  nothing left of the keep, where the door is shut or a git fails.
+  kept before it may go, with real git: a commit under any ref of
+  its own, every entry of a stash, an uncommitted change, an edit no
+  status shows, files a history guard moved aside and a repository
+  with no commit kept and brought back in a fresh clone, a linked
+  tree kept of its head and its own refs alone, one keep where
+  nothing moved, none left that a pass cut short, and the folder
+  kept aside, nothing left of the keep, where the door is shut, a
+  git fails, a bundle is cut or written over, or the disk has no
+  room for what a keep would write.
 - **`lane-aside.test.ts`**: a folder set aside whole with its note:
   waiting until its machine's passes have counted seven quiet days,
   never due by its own age or by the clock alone, taken only by its note, its days begun again where
@@ -56,7 +63,10 @@ machine reads it, and where its sessions keep the work tool's trees.
 - **`lanes-pass.test.ts`**: the sweep's pass over a room's lanes:
   every one listed, an ended session's taken after its capture, a
   living session's left and said to it once, one not known left
-  however old, one that holds more than a capture keeps set aside,
-  listed, its git work kept at the first pass that finds none kept,
-  and taken once its quiet days have passed, and what a pass cut
-  short left, settled.
+  however old, and what a pass cut short left, settled.
+- **`lanes-pass-aside.test.ts`**: at that pass, a folder that holds
+  more than a capture keeps: set aside, listed, its git work kept at
+  the first pass that finds none kept, taken once its quiet days
+  have passed and never at the pass that first asked for its git
+  work, and counted where that work can't be kept.
+- **`support/`**: the room and the pass those two share.

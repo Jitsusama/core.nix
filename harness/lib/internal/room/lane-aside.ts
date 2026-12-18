@@ -62,13 +62,14 @@ import {
 	readdirSync,
 	readFileSync,
 	renameSync,
+	rmdirSync,
 	rmSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { oneLine } from "../../mesh/one-line.ts";
 import { messageOf } from "../carry/message.ts";
 import { isRecord } from "../record.ts";
-import { writeWhole } from "../write-whole.ts";
+import { WRITING, writeWhole } from "../write-whole.ts";
 import { laneShaped } from "./lane.ts";
 import { KEPT_FOR_MS } from "./lane-aside-keep.ts";
 import { type AsideWork, KEEP_NOTE, looseSaid } from "./lane-aside-work.ts";
@@ -450,6 +451,9 @@ export interface AsideGoing extends AsideKeeping {
 	readonly quietMs?: number;
 }
 
+/** How the line of a folder whose git work couldn't be kept opens, in the list and for the pass's count. */
+export const UNKEPT_CAME = "kept aside: its git work isn't kept";
+
 /** What came of keeping the git work of a folder set aside. */
 export interface AsideKept {
 	/** The folder's row as its note has it now, with what came of the keep. */
@@ -488,7 +492,7 @@ export async function asideKept(
 	const stays = (why: string): AsideKept => ({
 		row: {
 			...row,
-			came: `kept aside: its git work isn't kept: ${why}; it holds ${heldSaid(note)}`,
+			came: `${UNKEPT_CAME}: ${why}; it holds ${heldSaid(note)}`,
 		},
 	});
 	try {
@@ -512,7 +516,7 @@ export async function asideKept(
 		noteKept(keeping.place, row.name, { ...note, kept });
 		const now = { ...row, note: { ...note, kept } };
 		if (keep === undefined) return { row: now, work };
-		const line = `The git work in the folder ${note.stood} on ${note.machine}, which a spawn made for session ${note.session} and this machine's sweep set aside whole at ${row.at}, is kept whole at ${keep.at} and read back: ${keep.held} of its ${work.repositories} repositories held work no remote has, each one's commits no remote's branch it views holds and its stash as a bundle git verified, and its uncommitted changes, files never added included, as a patch, ${keep.bytes} bytes in all. ${join(keep.at, KEEP_NOTE)} names each with how it comes back. Nothing takes the keep before ${keep.noneBefore}.`;
+		const line = `The git work in the folder ${note.stood} on ${note.machine}, which a spawn made for session ${note.session} and this machine's sweep set aside whole at ${row.at}, is kept whole at ${keep.at} and read back: ${keep.held} of its ${work.repositories} repositories held work no remote has, each one's commits no remote's branch it views holds, of every ref of its own and its stash, as a bundle whose pack git read whole, its uncommitted changes, files never added included, as a patch git read back, and the files a history guard moved aside in it as files, ${keep.bytes} bytes in all. ${join(keep.at, KEEP_NOTE)} names each with how it comes back. Nothing takes the keep before ${keep.noneBefore}.`;
 		const said = recordHere(note.record) && keeping.journal(note.record, line);
 		return {
 			row: {
@@ -589,18 +593,27 @@ export async function asideGoes(
 		const noneBefore = new Date(now + KEPT_FOR_MS).toISOString();
 		const keep =
 			work.keep === undefined ? undefined : { ...work.keep, noneBefore };
+		const told = { ...work, ...(keep === undefined ? {} : { keep }) };
+		const line = `The folder ${note.stood} on ${note.machine}, which a spawn made for session ${note.session} and this machine's sweep moved aside whole to ${fresh.at} on ${note.movedAt} since ${note.why}, is taken whole now: ${fresh.says}, and nobody asked for it back. ${looseSaid(told)} Nothing else of it is kept.`;
+		if (recordHere(note.record) && !going.journal(note.record, line)) {
+			return kept("its hypha's Journey didn't take the line that it goes");
+		}
 		if (keep !== undefined) {
+			// The keep is told only once the line that its folder goes is
+			// taken, and before the folder is removed, so that a removal cut
+			// short still has it and a folder that stays has none.
 			const went = { folder: fresh.at, went: new Date(now).toISOString() };
 			writeWhole(
 				join(keep.at, WENT_NOTE),
 				`${JSON.stringify({ ...went, noneBefore }, null, 2)}\n`,
 				{ durable: true },
 			);
-		}
-		const told = { ...work, ...(keep === undefined ? {} : { keep }) };
-		const line = `The folder ${note.stood} on ${note.machine}, which a spawn made for session ${note.session} and this machine's sweep moved aside whole to ${fresh.at} on ${note.movedAt} since ${note.why}, is taken whole now: ${fresh.says}, and nobody asked for it back. ${looseSaid(told)} Nothing else of it is kept.`;
-		if (recordHere(note.record) && !going.journal(note.record, line)) {
-			return kept("its hypha's Journey didn't take the line that it goes");
+			try {
+				// The folder that note was written through, empty now.
+				rmdirSync(join(keep.at, WRITING));
+			} catch {
+				// Something of another write lies in it still: it stays.
+			}
 		}
 		going.remove(place, fresh.name);
 		rmSync(noteAt(place, fresh.name), { force: true });

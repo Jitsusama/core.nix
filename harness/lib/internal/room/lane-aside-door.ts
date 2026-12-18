@@ -15,15 +15,35 @@
  * So the repository is read as git would read it, by its files
  * alone, and its settings by git's own reading of the one file, in
  * no repository: `git config --file <its config> --no-includes
- * --null --get-regexp` of the format's version and everything under
- * `extensions`. The door opens only where that ends well, names at
- * least one, and each is among {@link LET_BY}; nothing here parses
- * the file. For a linked tree the file is its store's, since that is
- * the one git reads for the tree, its `commondir` must say exactly
- * `../..`, and its entry in the store must name the tree back, where
- * it stood or where it lies now. A reading that fails, a link where
- * git writes a file or a folder, and anything else keep it shut, and
- * a folder with a shut repository in it stays aside.
+ * --null --get-regexp` of the format's version, everything under
+ * `extensions`, and `core.worktree` and `core.bare`. The door opens
+ * only where that ends well, names a format, and each format and
+ * extension is among {@link LET_BY}; nothing here parses the file.
+ * For a linked tree the file is its store's, since that is the one
+ * git reads for the tree, its `commondir` must say exactly `../..`,
+ * and its entry in the store must name the tree back, where it stood
+ * or where it lies now. A reading that fails, a link where git
+ * writes a file or a folder, and anything else keep it shut, and a
+ * folder with a shut repository in it stays aside.
+ *
+ * `core.worktree` has git read another folder's files as the
+ * repository's own: a status of such a repository lists that
+ * folder's changes and none of its own (run on git 2.56, 18 December
+ * 2026), so its own would go unkept and unsaid. The door opens only
+ * where it is unset or names the repository's own folder, as a
+ * submodule's does, and where `core.bare` agrees with the files:
+ * unset or true for a repository with no files of its own, unset or
+ * false for any other. Under `extensions.worktreeConfig` git reads
+ * both from the tree's own `config.worktree` too, over the store's,
+ * and applies them to a linked tree, which it otherwise holds to
+ * neither; so that file is asked the same way where it stands, and
+ * must name no format or extension.
+ *
+ * A tree linked to a store that lies in the same folder names that
+ * store by the path the folder stood at, which the move aside ended:
+ * no git reads the tree where it lies now, and none will until the
+ * folder is given back. The door says so apart, since a folder with
+ * one never goes by its days.
  *
  * Known wrong: the settings are read once, before the repository's
  * gits, so one written between that reading and a git is not seen.
@@ -32,8 +52,8 @@
  * a session that keeps writing one over its own work.
  */
 
-import { lstatSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { readPlain } from "../../core/work/plain-file.ts";
 import { oneLine } from "../../mesh/one-line.ts";
@@ -55,8 +75,21 @@ const LET_BY: Readonly<Record<string, readonly string[]>> = {
 	"extensions.preciousobjects": ["true"],
 };
 
-/** The names git is asked for: the format's version and everything under extensions. */
-const ASKED = "^(core\\.repositoryformatversion|extensions\\..*)$";
+/** The setting that names the folder git reads a repository's files in. */
+const WORKTREE = "core.worktree";
+
+/** The setting that says a repository has no files of its own. */
+const BARE = "core.bare";
+
+/** The setting under which git reads a tree's own settings file too. */
+const TREES_OWN = "extensions.worktreeconfig";
+
+/**
+ * The names git is asked for: the format's version, everything under
+ * extensions, and where it reads the repository's files.
+ */
+const ASKED =
+	"^(core\\.repositoryformatversion|core\\.worktree|core\\.bare|extensions\\..*)$";
 
 /** What a linked tree's `commondir` says, as git writes it. */
 const TO_STORE = "../..";
@@ -89,7 +122,11 @@ const lineAt = (path: string): string | undefined =>
  * `commondir` lead to, the tree named back by its entry there among
  * `named`; or why it can't be told.
  */
-function readAs(at: string, named: readonly string[]): Door {
+function readAs(
+	at: string,
+	named: readonly string[],
+	stood: string | undefined,
+): Door {
 	const dotGit = join(at, ".git");
 	const seen = seenAt(dotGit);
 	if (seen?.isSymbolicLink()) return { shut: "its .git is a link" };
@@ -109,6 +146,18 @@ function readAs(at: string, named: readonly string[]): Door {
 	}
 	const gitDir = seen.isFile() ? ledTo(at) : undefined;
 	if (gitDir === undefined || !seenAt(gitDir)?.isDirectory()) {
+		const spelled = seen.isFile()
+			? /^gitdir: (.+)$/.exec(lineAt(dotGit) ?? "")?.[1]
+			: undefined;
+		if (
+			stood !== undefined &&
+			spelled?.startsWith(`${stood}/`) === true &&
+			seenAt(spelled) === undefined
+		) {
+			return {
+				shut: `it is a tree linked to a store that lay in the same folder, and its .git names that store where the folder stood (${oneLine(spelled)}), so no git reads it where it lies now and no pass after this one will: only giving the folder back has it read again`,
+			};
+		}
 		return {
 			shut: "its .git is no file as git writes one, or leads to no git folder",
 		};
@@ -136,53 +185,130 @@ function readAs(at: string, named: readonly string[]): Door {
 }
 
 /**
+ * What git's own reading of the settings file at `config` says of
+ * the names {@link ASKED}, each a name and its value, asked through
+ * `inNone`; or why it couldn't be read. A file that names none ends
+ * git 1 with nothing said.
+ */
+async function settingsAt(
+	inNone: Exec,
+	config: string,
+): Promise<readonly (readonly [string, string])[] | { readonly shut: string }> {
+	if (seenAt(config)?.isFile() !== true) {
+		return { shut: `its settings at ${config} are no plain file` };
+	}
+	const said = await inNone("git", [
+		"config",
+		"--file",
+		config,
+		"--no-includes",
+		"--null",
+		"--get-regexp",
+		ASKED,
+	]);
+	const none = said.code === 1 && `${said.stdout}${said.stderr}` === "";
+	if (said.code !== 0 && !none) {
+		return {
+			shut: `git couldn't read its settings at ${config} (${oneLine(said.stderr) || `git exited ${said.code}`})`,
+		};
+	}
+	return said.stdout
+		.split("\0")
+		.slice(0, -1)
+		.map((entry): readonly [string, string] => {
+			const [name = "", ...rest] = entry.split("\n");
+			return [name, rest.join("\n")];
+		});
+}
+
+/**
+ * Why the folder git reads the files of the repository `read` in
+ * isn't its own at `at`, by what its settings say of `core.worktree`
+ * and `core.bare`, or nothing. Git takes a `core.worktree` that is
+ * no whole path from the repository's git folder.
+ */
+function filesElsewhere(
+	at: string,
+	read: DoorOpen,
+	said: ReadonlyMap<string, string>,
+): string | undefined {
+	const bare = said.get(BARE);
+	if (bare !== undefined && bare !== "true" && bare !== "false") {
+		return `its settings say ${oneLine(`${BARE} ${bare}`)}, which is neither true nor false`;
+	}
+	if (bare !== undefined && (bare === "true") !== read.bare) {
+		return `its settings say ${BARE} ${bare}, and its files say otherwise`;
+	}
+	const tree = said.get(WORKTREE);
+	if (tree === undefined) return undefined;
+	const named = isAbsolute(tree) ? tree : resolve(read.gitDir, tree);
+	if (
+		read.bare ||
+		seenAt(named) === undefined ||
+		realpathSync(named) !== realpathSync(at)
+	) {
+		return `its settings say ${oneLine(`${WORKTREE} ${tree}`)}, which has git read another folder's files as its own`;
+	}
+	return undefined;
+}
+
+/**
  * Whether a git of the sweep may read the repository at `at`, and
  * how git reads it: where its files lead ({@link readAs}) and what
- * git's own reading of its settings file says of its format and
- * extensions, asked through `inNone`, which runs git in no
- * repository. `named` are the `.git` paths a linked tree's entry in
- * its store may name. It never throws.
+ * git's own reading of its settings file says of its format, its
+ * extensions and where its files lie, asked through `inNone`, which
+ * runs git in no repository. `named` are the `.git` paths a linked
+ * tree's entry in its store may name, and `stood` the folder the
+ * folder set aside stood at. It never throws.
  */
 export async function doorOf(
 	inNone: Exec,
 	at: string,
 	named: readonly string[],
+	stood?: string,
 ): Promise<Door> {
 	try {
-		const read = readAs(at, named);
+		const read = readAs(at, named, stood);
 		if ("shut" in read) return read;
 		const config = join(read.store, "config");
-		if (seenAt(config)?.isFile() !== true) {
-			return { shut: `its settings at ${config} are no plain file` };
-		}
-		const said = await inNone("git", [
-			"config",
-			"--file",
-			config,
-			"--no-includes",
-			"--null",
-			"--get-regexp",
-			ASKED,
-		]);
-		const entries = said.stdout.split("\0").slice(0, -1);
-		if (said.code !== 0 || entries.length === 0) {
-			return {
-				shut: `git's reading of its settings at ${config} named no format (${oneLine(said.stderr) || `git exited ${said.code}`})`,
-			};
-		}
-		for (const entry of entries) {
-			const [name = "", ...rest] = entry.split("\n");
-			const value = rest.join("\n");
+		const entries = await settingsAt(inNone, config);
+		if ("shut" in entries) return entries;
+		const said = new Map<string, string>();
+		for (const [name, value] of entries) {
+			const files = name === WORKTREE || name === BARE;
 			if (
-				!Object.hasOwn(LET_BY, name) ||
-				LET_BY[name]?.includes(value) !== true
+				!files &&
+				(!Object.hasOwn(LET_BY, name) || LET_BY[name]?.includes(value) !== true)
 			) {
 				return {
 					shut: `its settings at ${config} say ${oneLine(`${name} ${value}`)}, under which no git of the sweep reads a repository`,
 				};
 			}
+			said.set(name, value);
 		}
-		return read;
+		if (!said.has("core.repositoryformatversion")) {
+			return {
+				shut: `git's reading of its settings at ${config} named no format`,
+			};
+		}
+		const own = join(read.gitDir, "config.worktree");
+		const treesOwn = said.has(TREES_OWN);
+		if (treesOwn && seenAt(own) !== undefined) {
+			const more = await settingsAt(inNone, own);
+			if ("shut" in more) return more;
+			for (const [name, value] of more) {
+				if (name !== WORKTREE && name !== BARE) {
+					return {
+						shut: `its tree's own settings at ${own} say ${oneLine(`${name} ${value}`)}, which only a store's settings may name`,
+					};
+				}
+				said.set(name, value);
+			}
+		}
+		// Git holds a linked tree to neither setting unless it reads the tree's own.
+		const elsewhere =
+			read.linked && !treesOwn ? undefined : filesElsewhere(at, read, said);
+		return elsewhere === undefined ? read : { shut: elsewhere };
 	} catch (error) {
 		return {
 			shut: `how git reads it couldn't be told (${oneLine(messageOf(error))})`,

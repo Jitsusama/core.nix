@@ -11,63 +11,99 @@
  * no bound on its commits, on the disk the folder lies on, where
  * nothing takes it for {@link KEPT_FOR_MS}:
  *
- * - every commit no remote's branch it views holds, of each local
- *   branch, each tag, its head and each entry of its stash, as one
- *   bundle: git verifies it, its heads are listed and held to the
- *   repository's own, and those heads must reach every such commit;
+ * - every commit no remote's branch it views holds, of every ref of
+ *   its own (`--all`: its branches and tags, its head and its stash,
+ *   and whatever else lies under `refs`, as the copies a history
+ *   guard keeps under `refs/kept-aside`, a branch that gave way
+ *   under `refs/pi-aside`, its notes, and the head of each tree
+ *   linked to it) and of each older entry of its stash, as one
+ *   bundle. Its heads are listed and held to the repository's own,
+ *   those heads must reach every such commit, and its pack is read
+ *   whole by git, into a folder of the keep's that is removed
+ *   after: `git bundle verify` reads a bundle's heading alone and
+ *   passes one cut in half or written over (run on git 2.56, 18
+ *   December 2026), where `git bundle unbundle` reads every object;
  * - its uncommitted changes, files never added included, as a patch
  *   against its head (`../carry/changes.ts`), or against the empty
  *   tree where it has no commit: git reads the patch back in no
- *   repository, and the file is kept by its sum.
+ *   repository, and the file is kept by its sum;
+ * - the never-added files a history guard moved out of a forced
+ *   clean's way, into {@link MOVED_ASIDE} in its git folder where no
+ *   status reads them, copied as they lay and read back by one sum
+ *   (`lane-aside-sums.ts`).
  *
- * A tree linked to a store that lies elsewhere holds only its head
- * and its files: the store's branches, tags and stash stay in the
- * store, so its head's commits are bundled and nothing else of the
- * store's. A head on no branch is kept the same way, since the entry
- * that names it goes when the store next prunes its gone trees.
+ * A tree linked to a store that lies elsewhere holds only its head,
+ * the refs git keeps for the one tree (`refs/worktree`,
+ * `refs/bisect`, `refs/rewritten`) and its files: the store's
+ * branches, tags and stash stay in the store, so those are bundled
+ * and nothing else of the store's. A head on no branch is kept the
+ * same way, since the entry that names it goes when the store next
+ * prunes its gone trees.
  *
  * Each git answers before its word is read: one that ends other than
  * well, or other than a plain no where it is asked yes or no, fails
  * the keep and says why, and the folder stays aside.
  *
- * Known wrong: the files git ignores are not kept; the entries of a
+ * Known wrong: the files git ignores are not kept; a bundle builds
+ * on the commits a remote's branch held when the repository last
+ * fetched, which the note names, so where the remote has let one go
+ * since, the bundle comes back only into a repository that still
+ * holds it; the bound on a patch is held to the sizes of the files
+ * as they lie, so one line changed in a tracked file past it keeps
+ * the folder aside; the entries of a
  * stash older than its newest are in the bundle by their commits,
  * which the note names, and are listed by no head, so only the
- * bundle's own check reads them back; a repository whose changed
- * and never-added files hold more than {@link PATCH_MOST} bytes is
- * not kept, since a patch of them is read whole into memory, and its
- * folder stays aside; a tree's own refs under `refs/worktree` and a
- * rebase halted in it are not kept; taking the changes writes their
- * files into the repository's own object store, a linked tree's
- * store included; and on a cloud room the room's git reads no
+ * read of the bundle's pack reads them back; a repository whose
+ * changed and never-added files hold more than {@link PATCH_MOST}
+ * bytes is not kept, since a patch of them is read whole into
+ * memory, and its folder stays aside, as does one whose files moved
+ * aside hold more; a rebase halted in it is not kept, nor the refs
+ * git keeps for one tree alone of a tree linked to a store in the
+ * same folder, whose head the store's own bundle holds; taking the
+ * changes writes their files into the repository's own object
+ * store, a linked tree's store included; and on a cloud room the
+ * room's git reads no
  * repository that has no files of its own (`../carry/room-git.ts`),
  * so a folder holding one stays aside there.
  */
 
-import { createHash } from "node:crypto";
-import { closeSync, fsyncSync, lstatSync, openSync, readSync } from "node:fs";
+import { closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { oneLine } from "../../mesh/one-line.ts";
 import { patchChanges } from "../carry/changes.ts";
+import { tidyTree } from "../files/remove-tree.ts";
 import type { DoorOpen } from "./lane-aside-door.ts";
+import {
+	folderKept,
+	type KeptFile,
+	type KeptFolder,
+	keptFile,
+} from "./lane-aside-sums.ts";
 import { gitSaid } from "./lane-capture.ts";
 
 /** How long nothing takes a keep, from the later of its making and its folder's going. */
 export const KEPT_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** The most bytes a repository's changed and never-added files may hold to be kept as a patch. */
+/**
+ * The most bytes a repository's changed and never-added files may
+ * hold to be kept as a patch, and the most its files moved aside may
+ * hold to be kept as files.
+ */
 export const PATCH_MOST = 256 * 1024 * 1024;
+
+/** The folder of a repository's git folder a history guard moves never-added files into. */
+export const MOVED_ASIDE = "kept-aside";
+
+/** The refs git keeps for one tree alone, which a tree linked to a store elsewhere holds itself. */
+const ONE_TREES = [
+	"--glob=refs/worktree/",
+	"--glob=refs/bisect/",
+	"--glob=refs/rewritten/",
+];
 
 /** The tree git knows with nothing in it, which a repository with no commit is told against. */
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-
-/** A file of a keep, by its name there, its sum and its bytes. */
-export interface KeptFile {
-	readonly file: string;
-	readonly sha256: string;
-	readonly bytes: number;
-}
 
 /** What a keep holds of one repository, as its note says it. */
 export interface KeptRepository {
@@ -85,6 +121,12 @@ export interface KeptRepository {
 	readonly commits: number;
 	/** Each head its bundle lists, as git says it: the commit, then the name. */
 	readonly heads: readonly string[];
+	/**
+	 * Each commit its bundle builds on and doesn't hold: one a remote's
+	 * branch held when the repository last fetched. A repository takes
+	 * the bundle only where it holds every one.
+	 */
+	readonly needs: readonly string[];
 	/** Each entry of its stash by its commit, the newest first, all in the bundle. */
 	readonly stashes: readonly string[];
 	readonly bundle?: KeptFile;
@@ -93,6 +135,8 @@ export interface KeptRepository {
 		readonly paths: number;
 		readonly against: string;
 	};
+	/** The never-added files a history guard moved aside in its git folder, copied as they lay. */
+	readonly moved?: KeptFolder;
 }
 
 /** Why a repository's work couldn't be kept whole. */
@@ -110,35 +154,38 @@ export interface Keeping {
 	readonly folder: string;
 	/** The folder the keep is written into. */
 	readonly into: string;
+	/** Why the disk the keep lies on has no room for `more` bytes now, or nothing. */
+	readonly room?: ((more: number) => string | undefined) | undefined;
 }
 
-/** The sum and bytes of the file `name` in `into`, read back from the disk and flushed to it. */
-function keptFile(into: string, name: string): KeptFile {
-	const hash = createHash("sha256");
-	const part = Buffer.alloc(1024 * 1024);
-	const fd = openSync(join(into, name), "r");
-	let bytes = 0;
+/** The most of a bundle that is read for its heading: a line for each ref and each commit it needs. */
+const HEADING_MOST = 64 * 1024 * 1024;
+
+/**
+ * The commits the bundle at `file` builds on and doesn't hold, as
+ * its heading names them: each line that opens with `-`, before the
+ * empty line its pack follows. It throws where no heading ends.
+ */
+function needsOf(file: string): string[] {
+	const fd = openSync(file, "r");
 	try {
-		fsyncSync(fd);
+		const part = Buffer.alloc(64 * 1024);
+		let heading = "";
 		for (let read = readSync(fd, part); read > 0; read = readSync(fd, part)) {
-			hash.update(part.subarray(0, read));
-			bytes += read;
+			heading += part.subarray(0, read).toString("latin1");
+			const end = heading.indexOf("\n\n");
+			if (end >= 0) {
+				return heading
+					.slice(0, end)
+					.split("\n")
+					.filter((line) => line.startsWith("-"))
+					.map((line) => line.slice(1).split(" ")[0] ?? "");
+			}
+			if (heading.length > HEADING_MOST) break;
 		}
+		throw new Error(`the bundle at ${file} has no heading that ends`);
 	} finally {
 		closeSync(fd);
-	}
-	return { file: name, sha256: hash.digest("hex"), bytes };
-}
-
-/** Why the file `kept` names in `at` is not the one its keep wrote, or nothing. */
-export function fileUnlike(at: string, kept: KeptFile): string | undefined {
-	try {
-		const now = keptFile(at, kept.file);
-		return now.sha256 === kept.sha256 && now.bytes === kept.bytes
-			? undefined
-			: `${join(at, kept.file)} is no longer the ${kept.bytes} bytes its keep wrote`;
-	} catch (error) {
-		return `${join(at, kept.file)} doesn't read back (${oneLine(String(error))})`;
 	}
 }
 
@@ -164,8 +211,9 @@ function changedBytes(at: string, listed: string): number {
 /**
  * Keeps what the repository at `rel` of the folder holds that no
  * remote has, as `name` in the keep's folder: its commits as a
- * bundle and its changes as a patch, leaving out each repository
- * `inner` names within it, each read back. Answers what was kept,
+ * bundle, its changes as a patch, leaving out each repository
+ * `inner` names within it, and its files moved aside as files, each
+ * read back. Answers what was kept,
  * nothing where it holds no such work, or why it couldn't be kept
  * whole. `door` is how git reads it, asked first
  * (`lane-aside-door.ts`).
@@ -177,7 +225,7 @@ export async function repositoryKept(
 	name: string,
 	inner: readonly string[],
 ): Promise<KeptRepository | undefined | Unkept> {
-	const { exec, inNone, into } = asked;
+	const { exec, inNone, into, room } = asked;
 	const at = rel === "." ? asked.folder : join(asked.folder, rel);
 	const git = (...args: string[]) => exec("git", ["-C", at, ...args]);
 	const failed = (what: string, ran: ExecResult): Unkept => ({
@@ -229,26 +277,43 @@ export async function repositoryKept(
 		);
 	}
 	const tips = [
-		...(door.linked ? [] : ["--branches", "--tags"]),
+		...(door.linked ? ONE_TREES : ["--all"]),
 		...(head === undefined ? [] : ["HEAD"]),
-		...(stash === undefined ? [] : ["refs/stash"]),
 	];
 	const unheld = [...tips, ...stashes.slice(1), "--not", "--remotes"];
-	let commits = 0;
-	if (tips.length > 0) {
-		const counted = await git("rev-list", "--count", ...unheld);
-		if (counted.code !== 0 || !/^\d+$/.test(counted.stdout.trim())) {
-			return failed(
-				"couldn't have its commits no remote holds counted",
-				counted,
-			);
-		}
-		commits = Number(counted.stdout);
+	const counted = await git("rev-list", "--count", ...unheld);
+	if (counted.code !== 0 || !/^\d+$/.test(counted.stdout.trim())) {
+		return failed("couldn't have its commits no remote holds counted", counted);
+	}
+	const commits = Number(counted.stdout);
+	// What can refuse the keep cheaply is asked before anything is written.
+	const changed = door.bare
+		? undefined
+		: await git("status", "--porcelain", "-z", "--untracked-files=all");
+	if (changed !== undefined && changed.code !== 0) {
+		return failed("couldn't be asked for its uncommitted changes", changed);
+	}
+	const changedHold =
+		changed === undefined ? 0 : changedBytes(at, changed.stdout);
+	if (changedHold > PATCH_MOST) {
+		return {
+			why: `the repository at ${at} holds ${changedHold} bytes in files changed or never added, more than the ${PATCH_MOST} a keep takes as a patch`,
+		};
 	}
 	let bundle: KeptFile | undefined;
 	let heads: string[] = [];
+	let needs: string[] = [];
 	if (commits > 0) {
 		const file = `${name}.bundle`;
+		const weighed = await git("rev-list", "--disk-usage", ...unheld);
+		if (weighed.code !== 0 || !/^\d+$/.test(weighed.stdout.trim())) {
+			return failed(
+				"couldn't have its commits no remote holds weighed",
+				weighed,
+			);
+		}
+		const full = room?.(Number(weighed.stdout));
+		if (full !== undefined) return { why: full };
 		const made = await git("bundle", "create", join(into, file), ...unheld);
 		if (made.code !== 0) return failed("couldn't be bundled", made);
 		const read = await git("bundle", "verify", join(into, file));
@@ -285,22 +350,43 @@ export async function repositoryKept(
 				beyond,
 			);
 		}
+		// The pack is read whole into a folder of the keep's own, the
+		// repository's objects beside it for what the pack builds on, so
+		// that nothing is written into the repository.
+		const readInto = join(into, `${name}.read`);
+		mkdirSync(readInto);
+		const whole = await exec("env", [
+			`GIT_OBJECT_DIRECTORY=${readInto}`,
+			`GIT_ALTERNATE_OBJECT_DIRECTORIES=${join(door.store, "objects")}`,
+			"git",
+			"-C",
+			at,
+			"bundle",
+			"unbundle",
+			join(into, file),
+		]);
+		const left = tidyTree(readInto);
+		if (whole.code !== 0) {
+			return failed(
+				"was bundled, but git doesn't read the bundle's pack whole",
+				whole,
+			);
+		}
+		if (left !== undefined) {
+			return {
+				why: `the folder the bundle of the repository at ${at} was read back into couldn't be removed (${oneLine(left)})`,
+			};
+		}
+		needs = needsOf(join(into, file));
 		bundle = keptFile(into, file);
 	}
 	let patch: KeptRepository["patch"];
-	const changed = door.bare
-		? undefined
-		: await git("status", "--porcelain", "-z", "--untracked-files=all");
-	if (changed !== undefined && changed.code !== 0) {
-		return failed("couldn't be asked for its uncommitted changes", changed);
-	}
-	if (changed !== undefined && changed.stdout !== "") {
-		const bytes = changedBytes(at, changed.stdout);
-		if (bytes > PATCH_MOST) {
-			return {
-				why: `the repository at ${at} holds ${bytes} bytes in files changed or never added, more than the ${PATCH_MOST} a keep takes as a patch`,
-			};
-		}
+	// The changes are taken whatever the status said: an edit to a file
+	// the index says to assume unchanged shows in none, and the taking
+	// looks once more at each (`../carry/changes.ts`).
+	if (changed !== undefined) {
+		const full = changedHold === 0 ? undefined : room?.(changedHold);
+		if (full !== undefined) return { why: full };
 		const against = head === undefined ? EMPTY_TREE : "HEAD";
 		const patched = await patchChanges(exec, at, into, name, inner, against);
 		if (patched.kind === "refused") {
@@ -309,6 +395,12 @@ export async function repositoryKept(
 			};
 		}
 		if (patched.kind === "patched") {
+			const size = lstatSync(join(into, patched.patch)).size;
+			if (size > PATCH_MOST) {
+				return {
+					why: `the repository at ${at} gave its changes as a patch of ${size} bytes, more than the ${PATCH_MOST} git is given to read back`,
+				};
+			}
 			const read = await inNone("git", [
 				"apply",
 				"--numstat",
@@ -329,7 +421,19 @@ export async function repositoryKept(
 			};
 		}
 	}
-	if (bundle === undefined && patch === undefined) return undefined;
+	const aside = join(door.gitDir, MOVED_ASIDE);
+	const moved =
+		lstatSync(aside, { throwIfNoEntry: false }) === undefined
+			? undefined
+			: folderKept(aside, into, `${name}.${MOVED_ASIDE}`, PATCH_MOST, room);
+	if (moved !== undefined && "why" in moved) {
+		return {
+			why: `the repository at ${at} holds files a history guard moved aside that couldn't be kept: ${moved.why}`,
+		};
+	}
+	if (bundle === undefined && patch === undefined && moved === undefined) {
+		return undefined;
+	}
 	return {
 		path: rel,
 		...(door.linked ? { store: door.store } : {}),
@@ -338,8 +442,10 @@ export async function repositoryKept(
 		...(origin === undefined ? {} : { origin }),
 		commits,
 		heads,
+		needs,
 		stashes,
 		...(bundle === undefined ? {} : { bundle }),
 		...(patch === undefined ? {} : { patch }),
+		...(moved === undefined ? {} : { moved }),
 	};
 }

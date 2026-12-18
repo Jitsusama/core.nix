@@ -58,26 +58,35 @@ reached are a place's, told in its machines' config.
   aside is held to before any git of the sweep reads it: read as git
   would by its files, and its settings by git's own reading of the
   one file in no repository, open only where they say nothing that
-  moves its refs, and for a linked tree only where its store names
-  it back.
+  moves its refs or has git read another folder's files as its own,
+  and for a linked tree only where its store names it back.
+- **`lane-aside-disk.ts`**: the room a disk has for what a keep is
+  about to write: none from nine tenths full, counted as `df` does.
+- **`lane-aside-sums.ts`**: the sums a keep's files are read back
+  by: one file by its own, and a folder of files copied as they lay
+  by one sum over them all.
 - **`lane-aside-keep.ts`**: the work one repository of such a folder
-  holds that no remote has, kept and read back: its commits and
-  every entry of its stash as a bundle git verifies, its uncommitted
-  changes as a patch kept by its sum, and of a tree linked to a
-  store elsewhere its head and its files alone.
+  holds that no remote has, kept and read back: the commits of every
+  ref of its own and every entry of its stash as a bundle whose pack
+  git reads whole, its uncommitted changes as a patch kept by its
+  sum, the never-added files a history guard moved aside in its git
+  folder as files, and of a tree linked to a store elsewhere its
+  head, its own refs and its files alone.
 - **`lane-aside-work.ts`**: the git work of a folder set aside,
   kept whole before the folder may go: every repository in it found,
   however deep, held to the door and kept in a folder of the sweep's
   own on the same disk with a note of what it holds and how it comes
-  back, one keep where nothing moved since the last; the folder kept
-  aside where any part can't be kept; and the files outside any
-  repository that go unkept, counted.
+  back, one keep where nothing moved since the last and none left
+  that a pass cut short; the folder kept aside where any part can't
+  be kept; and the files outside any repository that go unkept,
+  counted.
 - **`lane-aside.ts`**: an ended session's folder that holds more
   than a capture keeps, set aside whole on its own disk with a note
   of where it stood and whose it was: its git work kept at the first
   pass that finds none kept, said in its note and its hypha's
   Journey, taken only by that note once its seven quiet days have
-  passed and that work is kept afresh, its days begun again where
+  passed and that work is kept afresh, never at the pass that first
+  asked for it, its days begun again where
   something stands in it, and given back to where it stood for a
   living session that asks.
 - **`lanes-listed.ts`**: how a lane's folder is judged from what

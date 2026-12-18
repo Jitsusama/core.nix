@@ -34,12 +34,10 @@
  * in the room's work folder, beside where folders are moved before
  * their capture, with its note, and goes by that note once its quiet
  * days have passed (`lib/internal/room/lane-aside.ts`). The work its
- * repositories hold that no remote has is kept first, whole and read
- * back, in a third folder beside those two, on the same disk and
- * only while that disk is under {@link KEPT_UNDER} full: each
- * repository is read by a git in no repository before any git reads
- * it (`lib/internal/room/lane-aside-door.ts`), and its gits run with
- * its own settings put aside, as a capture's do. A living
+ * repositories hold that no remote has is kept first, in a third
+ * folder beside those two, while the disk has room (`lane-aside-disk.ts`
+ * there), each repository held to the door before any git reads it
+ * (`lane-aside-door.ts`), its own settings put aside. A living
  * session gets one back by running the sweeper with
  * `--session-folders-back=NAME` in a command that can write the
  * room's work folder: its `PI_SESSION_ID` says who asks,
@@ -70,7 +68,6 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
-	statfsSync,
 	writeFileSync,
 } from "node:fs";
 import { userInfo } from "node:os";
@@ -110,6 +107,7 @@ import {
 	givenBack,
 	QUIET_FOR_MS,
 } from "../../../lib/internal/room/lane-aside.ts";
+import { noRoomAt } from "../../../lib/internal/room/lane-aside-disk.ts";
 import { workKept } from "../../../lib/internal/room/lane-aside-work.ts";
 import { laneGoes } from "../../../lib/internal/room/lane-goes.ts";
 import type {
@@ -154,9 +152,6 @@ const OVER_ASIDE = ".lanes-aside";
 /** The folder, beside those two, that the git work of a folder set aside is kept in. */
 const KEPT = ".lanes-kept";
 
-/** How full the disk the keeps lie on may be for a keep to be made, or to stand once made. */
-const KEPT_UNDER = 0.8;
-
 /** The file that keeps which sessions asked for which folders back, beside the list. */
 const ASKED_BACK = "sweep-lanes-back.json";
 
@@ -166,7 +161,7 @@ const LIST = "sweep-lanes.txt";
 /** The file that keeps which sessions were told of which folders, beside the list. */
 const TOLD = "sweep-lanes-told.json";
 
-/** How long one git of a capture may take. */
+/** How long one git of a capture may take, and one git of a keep may read and write nothing. */
 const GIT_PATIENCE_MS = 120_000;
 
 /** How long one folder's bytes are counted for, and all of them together. */
@@ -442,28 +437,6 @@ function removeMarked(aside: string, name: string): void {
 	rmSync(mark, { force: true });
 }
 
-/**
- * Why the disk `place` lies on has no room for a keep now, or
- * nothing: a keep is written beside what it keeps, so it is made,
- * and left standing, only under {@link KEPT_UNDER} full. A disk that
- * can't be asked has none.
- */
-export function noRoomAt(
-	place: string,
-	disk: (path: string) => { blocks: number; bfree: number } = statfsSync,
-): string | undefined {
-	try {
-		mkdirSync(place, { recursive: true });
-		const { blocks, bfree } = disk(place);
-		const full = blocks > 0 ? (blocks - bfree) / blocks : 1;
-		return full < KEPT_UNDER
-			? undefined
-			: `the disk ${place} lies on is ${Math.floor(full * 100)}% full, and a keep is made only under ${KEPT_UNDER * 100}%`;
-	} catch (error) {
-		return `how full the disk ${place} lies on is couldn't be asked (${oneLine(messageOf(error))})`;
-	}
-}
-
 /** When a folder set aside goes, as the line that it was set aside says it. */
 const GOES_ONCE = `once this machine's sweep has counted ${QUIET_FOR_MS / (24 * 60 * 60 * 1000)} days, one a calendar day at most and none while the machine doesn't run, in which a pass of its found nothing standing in it and no living session asked for it back, and has kept whole, on the same disk, what each repository in it holds that no remote has (its commits and stash as a bundle, its uncommitted changes as a patch); it stays aside past them where that can't be kept or read back`;
 
@@ -487,16 +460,25 @@ function askHere(
 		gitInEnglish(spawnExec(english), spawnExec({ timeoutMs: GIT_PATIENCE_MS })),
 		room,
 	);
+	// A keep has no bound on its commits, where a capture's bundle has
+	// one, so the clock of a keep's git bounds a stall and not the run.
+	const working = { ...english, whileWorking: true };
 	const keeping: AsideKeeping = {
 		place: over,
 		work: (folder, note) =>
 			workKept(
 				{
-					exec,
+					exec: ownSettingsAsideOnRoom(
+						gitInEnglish(
+							spawnExec(working),
+							spawnExec({ timeoutMs: GIT_PATIENCE_MS, whileWorking: true }),
+						),
+						room,
+					),
 					// The door's git reads a settings file by its path, in no repository.
-					inNone: spawnExec({ ...english, cwd: "/" }),
+					inNone: spawnExec({ ...working, cwd: "/" }),
 					kept: join(work, KEPT),
-					room: () => noRoomAt(join(work, KEPT)),
+					room: (more) => noRoomAt(join(work, KEPT), more),
 				},
 				folder,
 				note,

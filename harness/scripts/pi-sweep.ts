@@ -98,10 +98,9 @@
  * machine, it lists the folders a start made sessions under the
  * trees, takes an ended session's that nobody stands in after its
  * capture, sets one aside whole with a note where it holds more than
- * a capture keeps, keeps whole the git work of those set aside,
- * takes those whose quiet days have passed once that work is kept,
- * and tells a living session of its own once
- * (extensions/quest-workflow/sessions/lanes-swept.ts).
+ * a capture keeps, keeps whole the git work of those set aside, takes
+ * them once it's kept and their quiet days have passed, and tells a living
+ * session of its own once (extensions/quest-workflow/sessions/lanes-swept.ts).
  *
  * Node runs it as it stands, stripping the types:
  *

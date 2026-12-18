@@ -76,6 +76,7 @@ import {
 	notesAloneCleared,
 	quietAgain,
 	quietDayCounted,
+	UNKEPT_CAME,
 } from "./lane-aside.ts";
 import type { LaneWent } from "./lane-goes.ts";
 import {
@@ -530,7 +531,10 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			continue;
 		}
 		// Its git work is kept as soon as a pass finds it with none kept,
-		// well before its days have passed.
+		// well before its days have passed. Where they already have, it
+		// still doesn't go at the pass that first keeps it: the line that
+		// says where its work is kept stands a pass before the folder goes.
+		let keptNow = false;
 		if (
 			ask.asides.keeps !== undefined &&
 			row.is !== "going" &&
@@ -543,6 +547,7 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			);
 			row = kept.row;
 			asides[at] = row;
+			keptNow = true;
 			if (kept.work === undefined) asideUnkept += 1;
 			if (kept.fresh) {
 				asideKept += 1;
@@ -561,6 +566,13 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			row.came === undefined ? counted : { ...counted, came: row.came };
 		// One whose work this pass couldn't keep is asked again by the next.
 		if (counted.is === "waits" || row.came?.startsWith("kept aside")) continue;
+		if (keptNow) {
+			asides[at] = {
+				...counted,
+				came: `${row.came === undefined ? "" : `${row.came}; `}its quiet days have passed, and it goes at a pass after this one, the first to ask for its git work`,
+			};
+			continue;
+		}
 		const went = await ask.asides.goes(counted).catch(
 			(error: unknown): AsideWent => ({
 				went: false,
@@ -568,6 +580,7 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			}),
 		);
 		asides[at] = { ...counted, came: went.came };
+		if (went.came.startsWith(UNKEPT_CAME)) asideUnkept += 1;
 		if (went.went) {
 			asideGone += 1;
 			asideGoneBytes += row.note?.bytes ?? 0;

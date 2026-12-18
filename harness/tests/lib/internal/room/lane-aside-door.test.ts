@@ -3,12 +3,14 @@
  * git of the sweep reads it: open for a clone and a linked tree as
  * git makes them, shut where its settings, by git's own reading in
  * no repository, say an extension that moves its refs, where a
- * commondir does, where a tree's store doesn't name it back, and
- * where the reading fails.
+ * commondir does, where they have git read another folder's files as
+ * its own, where a tree's store doesn't name it back or moved aside
+ * with it, and where the reading fails.
  */
 
 import {
 	appendFileSync,
+	mkdirSync,
 	renameSync,
 	rmSync,
 	symlinkSync,
@@ -79,7 +81,7 @@ describe("the door of a repository in a folder set aside", () => {
 				"--no-includes",
 				"--null",
 				"--get-regexp",
-				"^(core\\.repositoryformatversion|extensions\\..*)$",
+				"^(core\\.repositoryformatversion|core\\.worktree|core\\.bare|extensions\\..*)$",
 			],
 		]);
 	});
@@ -143,11 +145,65 @@ describe("the door of a repository in a folder set aside", () => {
 		const unread = await doorOf(inNone, at, []);
 
 		expect(none).toEqual({
-			shut: expect.stringContaining("named no format (git exited 1)"),
+			shut: `git's reading of its settings at ${join(at, ".git", "config")} named no format`,
 		});
 		expect(unread).toEqual({
-			shut: expect.stringContaining("named no format (fatal: bad config"),
+			shut: expect.stringContaining(
+				`git couldn't read its settings at ${join(at, ".git", "config")} (fatal: bad config`,
+			),
 		});
+	});
+
+	it("is shut where the settings have git read another folder's files as the repository's own", async () => {
+		const at = await clone();
+		const other = folder(made, "elsewhere");
+		await git(at, "config", "core.worktree", other);
+
+		expect(await doorOf(inNone, at, [])).toEqual({
+			shut: `its settings say core.worktree ${other}, which has git read another folder's files as its own`,
+		});
+	});
+
+	it("opens where the settings name the repository's own folder for its files, as a submodule's do", async () => {
+		const at = await clone();
+		appendFileSync(join(at, ".git", "config"), "[core]\n\tworktree = ..\n");
+
+		expect(await doorOf(inNone, at, [])).toMatchObject({ bare: false });
+	});
+
+	it.each([
+		["no files of its own where it has them", "true", false],
+		["files of its own where it has none", "false", true],
+		["neither, in a word git didn't write", "yes", false],
+	])("is shut where the settings say it has %s", async (_what, said, bare) => {
+		const at = bare ? await bareOrigin(made) : await clone();
+		await git(at, "config", "core.bare", said);
+
+		expect(await doorOf(inNone, at, [])).toEqual({
+			shut: expect.stringContaining(`its settings say core.bare ${said}`),
+		});
+	});
+
+	it("is shut where the tree's own settings, read under worktreeConfig, name another folder or an extension", async () => {
+		const at = await clone();
+		const own = join(at, ".git", "config.worktree");
+		const other = folder(made, "elsewhere");
+		writeFileSync(own, `[core]\n\tworktree = ${other}\n`);
+		const unread = await doorOf(inNone, at, []);
+		await git(at, "config", "extensions.worktreeConfig", "true");
+		const elsewhere = await doorOf(inNone, at, []);
+		writeFileSync(own, "[extensions]\n\trefStorage = files\n");
+		const extended = await doorOf(inNone, at, []);
+		writeFileSync(own, "[core]\n\tsparseCheckout = true\n");
+
+		expect(unread).toMatchObject({ bare: false });
+		expect(elsewhere).toEqual({
+			shut: expect.stringContaining(`its settings say core.worktree ${other}`),
+		});
+		expect(extended).toEqual({
+			shut: `its tree's own settings at ${own} say extensions.refstorage files, which only a store's settings may name`,
+		});
+		expect(await doorOf(inNone, at, [])).toMatchObject({ bare: false });
 	});
 
 	it("is shut where the settings are no plain file, or its .git is a link", async () => {
@@ -205,6 +261,46 @@ describe("the door of a tree linked to a store elsewhere", () => {
 			shut: expect.stringContaining(
 				`its settings at ${join(store, ".git", "config")} say extensions.refstorage files:///tmp/other.git`,
 			),
+		});
+	});
+
+	it("holds the tree to the store's word on where its files lie only under worktreeConfig, as git does", async () => {
+		const { store, stood, at } = await linked();
+		const other = folder(made, "elsewhere");
+		await git(store, "config", "core.worktree", other);
+		const unheld = await doorOf(inNone, at, [join(stood, ".git")]);
+		await git(store, "config", "extensions.worktreeConfig", "true");
+
+		expect(unheld).toMatchObject({ linked: true });
+		expect(await doorOf(inNone, at, [join(stood, ".git")])).toEqual({
+			shut: expect.stringContaining(`its settings say core.worktree ${other}`),
+		});
+	});
+
+	it("is shut, said apart, where the store lay in the same folder and moved aside with the tree", async () => {
+		const lanes = folder(made, "lanes");
+		const stood = join(lanes, "stood");
+		const store = await cloneAt(await bareOrigin(made), join(stood, "app"));
+		await git(
+			store,
+			"worktree",
+			"add",
+			"-q",
+			"-b",
+			"topic",
+			join(stood, "src"),
+		);
+		mkdirSync(join(lanes, "aside"));
+		renameSync(stood, join(lanes, "aside", "folder"));
+		const at = join(lanes, "aside", "folder", "src");
+
+		expect(
+			await doorOf(inNone, at, [join(stood, "src", ".git")], stood),
+		).toEqual({
+			shut: `it is a tree linked to a store that lay in the same folder, and its .git names that store where the folder stood (${join(stood, "app", ".git", "worktrees", "src")}), so no git reads it where it lies now and no pass after this one will: only giving the folder back has it read again`,
+		});
+		expect(await doorOf(inNone, at, [join(stood, "src", ".git")])).toEqual({
+			shut: "its .git is no file as git writes one, or leads to no git folder",
 		});
 	});
 

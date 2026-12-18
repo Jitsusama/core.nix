@@ -304,13 +304,18 @@ describe("a folder set aside that a pass comes to take", () => {
 		expect(lies(at.at)).toBe("there");
 	});
 
-	it("stays where its hypha's Journey doesn't take the line that it goes", async () => {
+	it("stays where its hypha's Journey doesn't take the line that it goes, its keep not told that it went", async () => {
 		const at = room();
 		const now = MOVED + QUIET_FOR_MS;
-		const { ask } = going(at, now, { journal: () => false });
+		const keep = keepIn(at);
+		const { ask } = going(at, now, {
+			journal: () => false,
+			work: async () => ({ files: 1, bytes: 27, repositories: 3, keep }),
+		});
 
 		const went = await asideGoes(ask, rowAt(at, now));
 
+		expect(lies(join(keep.at, WENT_NOTE))).toBe("gone");
 		expect(went).toEqual({
 			went: false,
 			came: "kept aside: its hypha's Journey didn't take the line that it goes",
@@ -346,7 +351,7 @@ describe("the git work of a folder set aside, kept by a pass", () => {
 			kept: noted,
 		});
 		expect(lines).toEqual([
-			`The git work in the folder ${at.stood} on kestrel, which a spawn made for session ${SESSION} and this machine's sweep set aside whole at ${at.at}, is kept whole at ${keep.at} and read back: 2 of its 3 repositories held work no remote has, each one's commits no remote's branch it views holds and its stash as a bundle git verified, and its uncommitted changes, files never added included, as a patch, 512 bytes in all. ${join(keep.at, "keep.json")} names each with how it comes back. Nothing takes the keep before ${keep.noneBefore}.`,
+			`The git work in the folder ${at.stood} on kestrel, which a spawn made for session ${SESSION} and this machine's sweep set aside whole at ${at.at}, is kept whole at ${keep.at} and read back: 2 of its 3 repositories held work no remote has, each one's commits no remote's branch it views holds, of every ref of its own and its stash, as a bundle whose pack git read whole, its uncommitted changes, files never added included, as a patch git read back, and the files a history guard moved aside in it as files, 512 bytes in all. ${join(keep.at, "keep.json")} names each with how it comes back. Nothing takes the keep before ${keep.noneBefore}.`,
 		]);
 		expect(lies(at.at)).toBe("there");
 	});

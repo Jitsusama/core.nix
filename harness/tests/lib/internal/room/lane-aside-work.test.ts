@@ -1,21 +1,30 @@
 /**
  * The git work of a folder set aside, kept whole before the folder
  * may go: every repository in it found, however deep, held to the
- * door before any git reads it, and what it holds that no remote has
- * kept as a bundle and a patch that come back in a fresh clone; what
- * goes unkept counted; and the folder kept aside, nothing left of a
- * keep begun, where a repository can't be read, kept or read back.
+ * door before any git reads one, and what it holds that no remote
+ * has kept as a bundle of every ref of its own, a patch and the
+ * files a history guard moved aside, which come back in a fresh
+ * clone; what goes unkept counted; and the folder kept aside, nothing
+ * left of a keep begun, where a repository can't be read, kept or
+ * read back, or the disk has no room for what a keep would write.
  */
 
+import { randomBytes } from "node:crypto";
 import {
 	appendFileSync,
+	closeSync,
 	existsSync,
 	mkdirSync,
+	openSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
 	renameSync,
+	statSync,
+	symlinkSync,
 	truncateSync,
 	writeFileSync,
+	writeSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -107,6 +116,18 @@ describe("a folder set aside whose repositories hold nothing no remote has", () 
 		expect(keepsIn(kept)).toEqual([]);
 	});
 
+	it("is kept of nothing whatever the disk says, since no file of a keep is written", async () => {
+		const { at, asking, kept } = await aside();
+		const room = () => "the disk it lies on is 95% full";
+
+		expect(await workKept({ ...asking, room }, at, NOTE)).toEqual({
+			files: 2,
+			bytes: 8,
+			repositories: 1,
+		});
+		expect(keepsIn(kept)).toEqual([]);
+	});
+
 	it("stays aside where it can't be looked through", async () => {
 		const { at, asking } = await aside();
 
@@ -120,10 +141,18 @@ describe("the work a repository in a folder set aside holds that no remote has",
 	it("is kept as a bundle git verifies where it is a commit, in a folder named for the folder and the time, and comes back by it", async () => {
 		const { at, origin, clone, asking, kept, rel } = await aside();
 		const head = await commit(clone, "work.txt", "only here\n");
+		const packs = () => readdirSync(join(clone, ".git", "objects", "pack"));
+		const before = packs();
 
 		const work = await workKept(asking, at, NOTE);
 
 		const keep = keepOf(work);
+		// Its pack was read whole in a folder of the keep's, removed after.
+		expect(packs()).toEqual(before);
+		expect(readdirSync(keep.at).sort()).toEqual([
+			"keep.json",
+			"repository-1.bundle",
+		]);
 		expect(work).toMatchObject({
 			files: 2,
 			bytes: 8,
@@ -147,6 +176,7 @@ describe("the work a repository in a folder set aside holds that no remote has",
 					origin,
 					commits: 1,
 					heads: [`${head} refs/heads/main`, `${head} HEAD`],
+					needs: [await git(clone, "rev-parse", "origin/main")],
 					stashes: [],
 					bundle: { file: "repository-1.bundle" },
 				},
@@ -164,6 +194,70 @@ describe("the work a repository in a folder set aside holds that no remote has",
 			"refs/heads/*:refs/kept/*",
 		);
 		expect(await git(back, "rev-parse", "refs/kept/main")).toBe(head);
+	});
+
+	it("is kept of a commit only a ref of its own outside its branches and tags holds, as a history guard's under refs/kept-aside", async () => {
+		const { at, origin, clone, asking } = await aside();
+		const head = await commit(clone, "work.txt", "thrown away since\n");
+		await git(clone, "update-ref", "refs/kept-aside/20261218/work", head);
+		await git(clone, "reset", "-q", "--hard", "origin/main");
+
+		const keep = keepOf(await workKept(asking, at, NOTE));
+
+		expect(keep.repositories[0]).toMatchObject({
+			commits: 1,
+			heads: [`${head} refs/kept-aside/20261218/work`],
+		});
+		const back = await fresh(origin);
+		await git(
+			back,
+			"fetch",
+			"-q",
+			join(keep.at, "repository-1.bundle"),
+			"refs/*:refs/kept/*",
+		);
+		expect(
+			await git(back, "rev-parse", "refs/kept/kept-aside/20261218/work"),
+		).toBe(head);
+	});
+
+	it("is kept of an edit to a file its index says to assume unchanged, which no status shows", async () => {
+		const { at, clone, asking } = await aside();
+		await git(clone, "update-index", "--assume-unchanged", "README.md");
+		writeFileSync(join(clone, "README.md"), "changed where no status looks\n");
+		expect(await git(clone, "status", "--porcelain")).toBe("");
+
+		const keep = keepOf(await workKept(asking, at, NOTE));
+
+		expect(keep.repositories[0]).toMatchObject({ patch: { paths: 1 } });
+		expect(readFileSync(join(keep.at, "repository-1.patch"), "utf8")).toContain(
+			"+changed where no status looks",
+		);
+	});
+
+	it("is kept of the never-added files a history guard moved aside in its git folder, as files read back by one sum", async () => {
+		const { at, clone, asking } = await aside();
+		const run = join(clone, ".git", "kept-aside", "20261218T120000Z", "notes");
+		mkdirSync(run, { recursive: true });
+		writeFileSync(join(run, "draft.md"), "cleaned away\n");
+		symlinkSync("draft.md", join(run, "latest"));
+
+		const work = await workKept(asking, at, NOTE);
+
+		const keep = keepOf(work);
+		expect(keep.repositories[0]).toMatchObject({
+			commits: 0,
+			moved: { folder: "repository-1.kept-aside", files: 1, bytes: 13 },
+		});
+		expect(typeof work === "object" && work.keep?.bytes).toBe(13);
+		const copy = join(
+			keep.at,
+			"repository-1.kept-aside",
+			"20261218T120000Z",
+			"notes",
+		);
+		expect(readFileSync(join(copy, "draft.md"), "utf8")).toBe("cleaned away\n");
+		expect(readlinkSync(join(copy, "latest"))).toBe("draft.md");
 	});
 
 	it("is kept as a patch git reads back where it is an uncommitted change or a file never added, and comes back by it", async () => {
@@ -310,6 +404,20 @@ describe("a tree in a folder set aside that is linked to a store elsewhere", () 
 		expect(keep.repositories[0]?.branch).toBeUndefined();
 	});
 
+	it("is kept of the refs git keeps for the one tree, which no head of the store's lists", async () => {
+		const { stood, at, tree, asking } = await linked();
+		const own = await commit(tree, "work.txt", "held by the tree's own ref\n");
+		await git(tree, "update-ref", "refs/worktree/kept", own);
+		await git(tree, "checkout", "-q", "--detach", "main");
+
+		const keep = keepOf(await workKept(asking, at, { ...NOTE, stood }));
+
+		expect(keep.repositories[0]).toMatchObject({
+			commits: 1,
+			heads: [`${own} refs/worktree/kept`],
+		});
+	});
+
 	it("keeps the folder aside, no git reading the tree, where the store doesn't name the tree back", async () => {
 		const { at, tree, asking } = await linked();
 		const read: string[][] = [];
@@ -349,6 +457,59 @@ describe("a folder set aside whose git work can't be kept whole", () => {
 		expect(read).toEqual([]);
 		expect(keepsIn(kept)).toEqual([]);
 	});
+
+	it("stays aside, no git reading any repository, where the door is shut to one that comes after another", async () => {
+		const { at, origin, asking } = await aside();
+		const later = await cloneAt(origin, join(at, "z", "clone"));
+		await git(later, "config", "core.worktree", at);
+		const read: string[][] = [];
+		const heard: Exec = (command, args) => {
+			read.push(args);
+			return exec(command, args);
+		};
+
+		const work = await workKept({ ...asking, exec: heard }, at, NOTE);
+
+		expect(work).toBe(
+			`no git of the sweep reads the repository at ${later}: its settings say core.worktree ${at}, which has git read another folder's files as its own`,
+		);
+		expect(read).toEqual([]);
+	});
+
+	/** The byte half way through `file`. */
+	const middle = (file: string) => Math.floor(statSync(file).size / 2);
+
+	// What git's verify passes, since it reads a bundle's heading alone.
+	it.each<[string, (file: string) => void]>([
+		["cut in half", (file) => truncateSync(file, middle(file))],
+		[
+			"written over in its middle",
+			(file) => {
+				const fd = openSync(file, "r+");
+				writeSync(fd, Buffer.alloc(16), 0, 16, middle(file));
+				closeSync(fd);
+			},
+		],
+	])(
+		"stays aside where its bundle is %s, which git reads whole to find",
+		async (_what, harm) => {
+			const { at, clone, asking, kept } = await aside();
+			await commit(clone, "work.bin", randomBytes(8192).toString("hex"));
+			const harmed: Exec = async (command, args) => {
+				const ran = await exec(command, args);
+				const made = args.indexOf("create");
+				if (made > 0) harm(args[made + 1] ?? "");
+				return ran;
+			};
+
+			const work = await workKept({ ...asking, exec: harmed }, at, NOTE);
+
+			expect(work).toContain(
+				"was bundled, but git doesn't read the bundle's pack whole",
+			);
+			expect(keepsIn(kept)).toEqual([]);
+		},
+	);
 
 	// What a git asked yes or no ends with, and what it says: neither is its no.
 	it.each<[string, number, string]>([
@@ -415,6 +576,23 @@ describe("a folder set aside whose git work can't be kept whole", () => {
 		);
 		expect(keepsIn(kept)).toEqual([]);
 	});
+
+	it("stays aside, the keep it wrote removed, where writing it took the disk past its line", async () => {
+		const { at, clone, asking, kept } = await aside();
+		await commit(clone, "work.txt", "only here\n");
+		const full = "the disk it lies on is 91% full";
+		const asked: number[] = [];
+		const room = (more: number) => {
+			asked.push(more);
+			return asked.length > 1 ? full : undefined;
+		};
+
+		expect(await workKept({ ...asking, room }, at, NOTE)).toBe(full);
+		// First for the bytes its bundle would write, then for none once written.
+		expect(asked[0]).toBeGreaterThan(0);
+		expect(asked.slice(1)).toEqual([0]);
+		expect(keepsIn(kept)).toEqual([]);
+	});
 });
 
 describe("the git work of a folder set aside, kept again", () => {
@@ -433,10 +611,41 @@ describe("the git work of a folder set aside, kept again", () => {
 		expect(keepsIn(kept)).toEqual([`${NAME}/20261219T090000000Z`]);
 	});
 
+	it("removes what a pass cut short left of a keep, and holds to a whole keep before that no note names", async () => {
+		const { at, clone, asking, kept } = await aside();
+		await commit(clone, "work.txt", "only here\n");
+		const first = keepOf(await workKept(asking, at, NOTE));
+		const cut = join(kept, NAME, "20261219T085900000Z");
+		mkdirSync(cut);
+		writeFileSync(join(cut, "repository-1.bundle"), "half written");
+
+		const again = await workKept(
+			{ ...asking, now: () => NOW + 60_000 },
+			at,
+			NOTE,
+		);
+
+		expect(keepOf(again).at).toBe(first.at);
+		expect(keepsIn(kept)).toEqual([`${NAME}/20261219T090000000Z`]);
+	});
+
 	it.each<[string, (clone: string, first: string) => Promise<unknown>]>([
 		[
 			"a commit was made since",
 			(clone) => commit(clone, "more.txt", "newer\n"),
+		],
+		[
+			"a remote's branch was let go since, so its bundle holds more",
+			(clone) => git(clone, "update-ref", "-d", "refs/remotes/origin/main"),
+		],
+		[
+			"a file was moved aside in its git folder since",
+			async (clone) => {
+				mkdirSync(join(clone, ".git", "kept-aside", "run"), {
+					recursive: true,
+				});
+				writeFileSync(join(clone, ".git", "kept-aside", "run", "a"), "moved\n");
+			},
 		],
 		[
 			"the bundle of the keep before no longer reads back by its sum",
