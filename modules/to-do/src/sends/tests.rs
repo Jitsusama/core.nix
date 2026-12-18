@@ -217,10 +217,10 @@ fn a_done_refused_is_sent_again_said_late_after_a_minute_and_said_reached() {
         told,
         [
             "<4>a done given on \"Q:a\" hasn't reached the session SKIFF1, which says that \
-          to-do on another machine: the node said \"harbour is out of reach\". It is sent \
-          again by itself, at once when the node says that session again and else after \
-          5 s, then twice as long each time up to 300 s; its row is back after 60 s while \
-          it stays unsent"
+          to-do: the node said \"harbour is out of reach\". It is sent again by itself, \
+          at once when the node says that session again and else after 5 s, then twice \
+          as long each time up to 300 s; its record says it is owed after 60 s while \
+          it stays unsent, its row away"
         ],
         "the journal hears of the first send refused, and why as the hand says it"
     );

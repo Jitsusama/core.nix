@@ -450,6 +450,10 @@
         "backUnreadPutOff": "what it asked when you put it off can't be read",
         "backTurned": "its session turned your done back",
         "backTurnedChanged": "its session turned your done back, and {changed} changed since you said done",
+        "doneKept": "a done is kept and sent once its session is back in reach",
+        "doneOwed": "kept, its session is out of reach",
+        "doneHanded": "handed to its session, which has said nothing of it",
+        "doneResting": "kept for its hypha's next session",
         "askTitle": "its title",
         "askSteps": "its steps",
         "askAt": "its time",
@@ -531,6 +535,11 @@
         "startAway": "only its start opened, since its whole file isn't on this machine yet",
         "startUnopened": "only its start opened, since its whole file couldn't be opened here",
         "wholeOpening": "its whole file is being copied out here, and opens once that's done",
+        "placeAwayTold": "{what} isn't here to show \u00b7 its session is told \u00b7 \u21b5 tries again",
+        "placeAway": "{what} isn't here to show \u00b7 \u21b5 tries again",
+        "placeCell": "the cell it names",
+        "placeQuest": "the hypha it names",
+        "placeBudget": "the budget it names",
         "review": "{at} review",
         "diff": "{at} diff",
         "yesterday": "yesterday",
@@ -1084,6 +1093,18 @@
       "name": "Open",
       "verb": "open",
       "glyph": "link"
+    },
+    {
+      "id": "verb:on:look:place",
+      "command": "edit",
+      "argument": "{place}",
+      "in": "on",
+      "name": "Show in {place}",
+      "verb": "show",
+      "glyph": "agent",
+      "said": {
+        "outside": "a look's place is shown only by Return on its row in the launcher \u00b7 nothing asked from outside shows one"
+      }
     },
     {
       "id": "verb:on:look:pick",

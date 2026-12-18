@@ -109,6 +109,12 @@ with a depth limit hides older commits from every tree sharing
 the repository. Fetch the ref whole and limit what you read
 instead, with `git log -n 10` or `git show REF:path`.
 
+**A tree is cut only where it can be committed in.** Before
+anything is checked out, `tree` and `snapshot` ask whether pi's git
+would run in the tree once cut. Where it would not, nothing is cut
+and the refusal says the way that works on that machine: take it,
+rather than naming another folder as `checkout:`.
+
 ## Reading Before Writing
 
 ```
@@ -124,9 +130,12 @@ is the point of a worktree, and the reason `release` is a verb
 rather than something a session does on its way out.
 
 Run `status` before anything that moves a tree. An untracked file is
-work, and overwriting one cannot be undone, so `release` and
-any repoint refuse over uncommitted changes rather than
-deciding for you.
+work, and overwriting one cannot be undone, so a repoint refuses
+over uncommitted changes rather than deciding for you. A `release`
+of a tree holding them puts the work aside whole first, as one
+commit in the tree's repository, and says the ref and how the tree
+is brought back; where it can't, the tree stands and the refusal
+says why.
 
 ## Making a Branch
 

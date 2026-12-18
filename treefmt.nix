@@ -95,6 +95,9 @@ in
     # The same for one that is plain text, written as the view renders so
     # that it reads as just come.
     "*.txt.in"
+    # QML planted for a rule's own test to read, named .qml.in so the rules
+    # over the tree pass it by, and unlinted as the QML above is.
+    "*.qml.in"
     # C and C++ built by the kernel's, QMK's and CMake's own builds, which
     # stop on an error but don't lint.
     "*.c"

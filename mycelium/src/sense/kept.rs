@@ -11,10 +11,11 @@
 //! `machines/tern` is told of a machine that arrives after it was said.
 //!
 //! A machine's line says more than how it is reached: the commits its
-//! system and its harness were built from, when it last updated, its
-//! node's build and start, and how full its disks are, each as the
-//! node's record of the machine holds it. So a cell that waits on an
-//! update, a lay or a disk senses the machine and is told.
+//! system and its harness were built from, how its holds follow that
+//! harness, when it last updated, its node's build and start, and how
+//! full its disks are, each as the node's record of the machine holds
+//! it. So a cell that waits on an update, a lay or a disk senses the
+//! machine and is told, of a lay that stopped there too.
 
 use serde_json::Value;
 
@@ -33,18 +34,26 @@ pub const SOURCES: [&str; 2] = [CELLS, MACHINES];
 
 /// The words a field may hold, for each field that holds one of a few,
 /// as the records already say them: a cell's state as its presence
-/// stands, a machine's as its links reach it.
-pub(super) const WORDS: [(&str, &str, &[&str]); 2] = [
+/// stands, a machine's as its links reach it, and how its holds
+/// follow the harness laid for its sessions.
+pub(super) const WORDS: [(&str, &str, &[&str]); 3] = [
     (CELLS, "state", &["busy", "idle", "ended", "unreachable"]),
     (MACHINES, "reach", &["ready", "unreachable", "stopped"]),
+    (MACHINES, "lay", &["laid", "waiting", "followed", "stopped"]),
 ];
 
 /// The fields of each source that hold a name: what a record says of
-/// a cell's machine, quest and title, held as a value is
+/// a cell's machine, quest and title, and of a machine's lay the
+/// hold that went first and why it stopped, held as a value is
 /// ([`named`]), so a term compares with it and no cell is handed a
 /// title as its writer wrote it.
-pub(super) const NAMES: [(&str, &str); 3] =
-    [(CELLS, "machine"), (CELLS, "quest"), (CELLS, "title")];
+pub(super) const NAMES: [(&str, &str); 5] = [
+    (CELLS, "machine"),
+    (CELLS, "quest"),
+    (CELLS, "title"),
+    (MACHINES, "layhold"),
+    (MACHINES, "laywhy"),
+];
 
 /// The fields of each source that hold a commit, in lowercase hex:
 /// the one a machine's system was built from, and the one the
@@ -482,8 +491,8 @@ mod tests {
             ),
             (
                 "machines/tern on=price",
-                "machines has no field price: its fields are reach, system, harness, updated, \
-                 revision, started, sessions, disk, workdisk",
+                "machines has no field price: its fields are reach, lay, layhold, laywhy, system, \
+                 harness, updated, revision, started, sessions, disk, workdisk",
             ),
             ("cells/tern state=parked", "names none it could"),
         ] {

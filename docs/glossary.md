@@ -226,7 +226,7 @@ session's `seat`: prose and what is shown say machine and session.
 | mesh | how sessions on one machine message each other | | `mesh_send` |
 | node | mycelium's program on a machine, carrying its mesh to the machines it links with | | `mycelium node` |
 | link | two machines' nodes joined, carrying the mesh's messages and sessions between them | | `mycelium link`, `jitsusama.mycelium.links` |
-| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing but the one word an act may say it takes | root command | `jitsusama.mycelium.acts`, `mycelium act` |
+| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing but the one word an act may say it takes and the input one may say it is fed | root command | `jitsusama.mycelium.acts`, `mycelium act` |
 | realm | a set of machines whose nodes link, such as Joel's work or personal ones, with nothing crossing between realms | | `jitsusama.mycelium.realm` |
 | link key | the key a realm's node signs in to the realm's other machines with, held apart from every other realm's | | `jitsusama.linkKeys`, `<realm>-link` |
 | mycelium | every cell on Joel's machines and the networks they share, seen and steered as one living thing | | `mycelium`, `jitsusama.mycelium` |
@@ -241,6 +241,7 @@ session's `seat`: prose and what is shown say machine and session.
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
 | its trees | what the work trees a cell's session holds take on disk, as its machine last measured them; a floor, said with a plus, where the measure was cut short | | `uses.trees` |
 | its log | the size of a cell's session log, as its machine's node says it | | `uses.log_bytes` |
+| a cell's traffic | what a cell's session sent and received, as its machine's firewall counted it since the session's first packet: out and in across the machine's edge, and apart what stayed on its machine, mostly its model calls through the machine's relay | | `uses.traffic`, `uses.traffic_unsaid` |
 | what holds disk | the parts that hold a machine's disk, as its machine last measured them: work trees, session logs, the store and the rest; each measured part a floor, said with a plus, where the measure was cut short | | a machine record's `disk_uses` |
 | health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
 | desk | a hypha the person names to be fed what is asked of him on changes no hypha here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |

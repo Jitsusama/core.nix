@@ -18,7 +18,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `strains.test.ts`          | a cell overloaded: read from its ties, chevroned and said  | `mycelium-site-holds`      |
 | `talked.test.ts`           | the day's talk read, and ties and waits at a moment of it  | `mycelium-site-holds`      |
 | `past.test.ts`             | a reading as it stood then: who was there, nothing of now  | `mycelium-site-holds`      |
-| `day.test.ts`              | the scale of the day: a moment's place, a step, its words  | `mycelium-site-holds`      |
+| `day.test.ts`              | the day's scale: a moment's place, a step, a phone's pitch | `mycelium-site-holds`      |
 | `once.test.ts`             | one read of the node: what it asks, and each way it ends   | `mycelium-site-holds`      |
 | `lent.test.ts`             | places lent to a moment's marks: clear, the web's own kept | `mycelium-site-holds`      |
 | `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |
@@ -52,7 +52,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `network.test.ts`          | one network held: read, fitted to, said, addressed, led    | `mycelium-site-holds`      |
 | `asides.test.ts`           | what is said aside: its maker, its talk, words, a folder   | `mycelium-site-holds`      |
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
-| `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
+| `outline.test.ts`          | the outline's rows, of now and of an earlier moment        | `mycelium-site-holds`      |
 | `address.test.ts`          | where an address lands, and what it says                   | `mycelium-site-holds`      |
 | `acts.test.ts`             | the acts a cell is offered by how it stands, and drawn     | `mycelium-site-holds`      |
 | `answers.test.ts`          | the choices a cell that asks is offered, drawn and said    | `mycelium-site-holds`      |
@@ -83,7 +83,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `landed-live-test.py`      | work landed today: one cap, said of its cell, let go       | `mycelium-site-reads-live` |
 | `buds-live-test.py`        | a cell just made: one bud, said of its cell, gone when old | `mycelium-site-reads-live` |
 | `strains-live-test.py`     | a cell overloaded: chevrons, said of it, gone once quiet   | `mycelium-site-reads-live` |
-| `day-plays-live-test.py`   | the day played back: its scale, a moment drawn, one read   | `mycelium-site-reads-live` |
+| `day-plays-live-test.py`   | the day played back: its scale, a moment drawn and listed  | `mycelium-site-reads-live` |
 | `out-of-reach-live-test.py` | a cell out of reach: its mark, its words, where it stands | `mycelium-site-reads-live` |
 | `one-network-live-test.py` | the map opened on one network: fitted, dimmed, let go       | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |

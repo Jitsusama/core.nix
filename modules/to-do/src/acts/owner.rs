@@ -27,10 +27,14 @@
 //!
 //! What is owed is kept beside his clears on far to-dos (clear.rs), so
 //! one not yet told is owed again after a start, and one told is not
-//! told twice. It is never let go for being untold, only to keep to
-//! as many as clears are kept, the longest kept first. Once an hour the
-//! journal is told how many clears are owed still, and how many taken
-//! back.
+//! told twice. It is never let go for being untold, and one of a
+//! to-do still told is never let go at all. Past as many as clears
+//! are kept, those of to-dos told no longer go, the longest kept
+//! first: one that owes nothing before any that is owed, and a word
+//! let go before it was handed over is his word undelivered, so the
+//! journal is told of each by name. Once an hour the journal is told
+//! how many clears are owed still, how many taken back, and how many
+//! of either were let go for room that hour.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError};
@@ -79,6 +83,48 @@ impl Owner {
     fn is_of(&self, item: &str, of: &str) -> bool {
         (self.key.as_str(), self.of.as_str()) == (item, of)
     }
+
+    /// What the journal is told of this one let go for room before
+    /// its word was handed over.
+    fn undelivered(&self) -> String {
+        let word = if self.back {
+            "taking back of his clear"
+        } else {
+            "clear"
+        };
+        let session = self.of.split('/').next().unwrap_or_default();
+        format!(
+            "<4>todo: his {word} on {:?} was let go for room before its owner, the \
+             session {session}, was told",
+            self.key
+        )
+    }
+}
+
+/// Brings `owners` to [`clear::MOST`] where they are more, and gives
+/// those let go whose word was not handed over. Only one whose to-do
+/// is told no longer is let go, `still` saying which are told still:
+/// the longest kept first, and one that owes nothing before any that
+/// is owed.
+fn room(owners: &mut Vec<Owner>, still: impl Fn(&Owner) -> bool) -> Vec<Owner> {
+    let mut over = owners.len().saturating_sub(clear::MOST);
+    let mut undelivered = Vec::new();
+    for owed in [false, true] {
+        let mut place = 0;
+        while over > 0 && place < owners.len() {
+            let one = &owners[place];
+            if still(one) || one.told == owed {
+                place += 1;
+                continue;
+            }
+            let one = owners.remove(place);
+            over -= 1;
+            if owed {
+                undelivered.push(one);
+            }
+        }
+    }
+    undelivered
 }
 
 /// Who says the to-do `item` as `record` tells it, and which saying of
@@ -273,8 +319,13 @@ impl Acts {
             }
             stays
         });
-        let over = owners.len().saturating_sub(clear::MOST);
-        owners.drain(..over);
+        let undelivered = room(&mut owners, |one| {
+            said.iter().any(|(item, _)| *item == one.key)
+        });
+        for one in &undelivered {
+            tells.say(&one.undelivered());
+        }
+        cleared.let_go(undelivered.len());
         if let Err(unwritten) = cleared.own(owners) {
             eprintln!(
                 "<4>todo: what the owners of the to-dos he cleared are owed could not be \
@@ -285,23 +336,25 @@ impl Acts {
     }
 
     /// What the journal is told of how many clears are still owed
-    /// their owner, and how many taken back; nothing where no owner is
-    /// told.
+    /// their owner, how many taken back, and how many of either were
+    /// let go for room since it was last told; nothing where no owner
+    /// is told.
     pub fn owed_owners(&self) -> Vec<String> {
         if self.tells.get().is_none() {
             return Vec::new();
         }
-        let cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut cleared = self.cleared.lock().unwrap_or_else(PoisonError::into_inner);
         let owed = |back: bool| {
             let untold = |one: &&Owner| !one.told && one.back == back;
             cleared.owners().iter().filter(untold).count()
         };
+        let (clears, backs) = (owed(false), owed(true));
+        let let_go = cleared.let_go_since();
+        let level = if let_go == 0 { 6 } else { 4 };
         vec![
-            format!("<6>todo: clears owed their owner: {}", owed(false)),
-            format!(
-                "<6>todo: clears taken back owed their owner: {}",
-                owed(true)
-            ),
+            format!("<6>todo: clears owed their owner: {clears}"),
+            format!("<6>todo: clears taken back owed their owner: {backs}"),
+            format!("<{level}>todo: clears owed their owner let go for room: {let_go}"),
         ]
     }
 }

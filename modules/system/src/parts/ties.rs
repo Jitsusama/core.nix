@@ -29,7 +29,7 @@ const LONGEST_NAME: usize = 64;
 
 /// The ties of one machine, as the node says it (`said`), with its
 /// sessions from `mycelium health` (`Null` for a health read that lists
-/// none on it), the network's `net --json` and this machine's
+/// none on it), the network's `net status --json` and this machine's
 /// `repos --json`, each where it was read. A figure is said only as finely
 /// as a view says it, so a watch is told a machine again only when what
 /// it would say of it moves, not at every reading's change.

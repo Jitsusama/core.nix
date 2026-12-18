@@ -26,7 +26,10 @@ pragma ComponentBehavior: Bound
 // repository told of since Code's answer, stepped into, has its files
 // asked ahead and its branches only once Switch Branch is selected or
 // stepped into, which lists the branches served and no row of its own
-// step, the one a tree has out holding Its Cell.
+// step, the one a tree has out holding Its Cell; and a look's place is
+// gone to by the rows Agents gives for it, or onto a row of the
+// launcher's own, where it was pressed kept, saying whether it went,
+// stopped short or is nowhere here.
 // Long because its cases run in order over one stand-in launcher and two
 // stand-in daemons, each standing on what the one before it left held.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
@@ -232,6 +235,12 @@ ShellRoot {
         property var held: []
         property var tagsBack: []
         property var walked: null
+        // The steps a walk leaves held, where a case says them: all of its
+        // trail, or short of it. Left as they were where none is said.
+        property var lands: null
+        // The collection it was last led into, and the test of the row to
+        // rest on there.
+        property var led: null
         // The row the cursor rests on, where a case says one.
         property var selected: null
         // What the foot was last told to say.
@@ -245,6 +254,12 @@ ShellRoot {
 
         function goTo(spot) {
             walked = spot;
+            if (lands !== null)
+                held = lands;
+        }
+
+        function intoOn(name, wanted) {
+            led = { collection: name, wanted: wanted };
         }
 
         function say(keys) {
@@ -271,6 +286,15 @@ ShellRoot {
         // Whether its top has been read, so a walk has a part to stand
         // under; none is walked to until it has.
         property bool read: true
+        // The walk it gives for the place a look names, as a case sets it,
+        // and each place it was asked for.
+        property var placed: null
+        property var placesAsked: []
+
+        function placeWalk(said) {
+            placesAsked = placesAsked.concat([said]);
+            return placed;
+        }
 
         function stepped(keys) {
             return theAgents.read ? keys.map(key => theAgents.thing({ key: key, name: key }))
@@ -1149,6 +1173,47 @@ ShellRoot {
             return;
         Expect.same("with the launcher shut, no branch is asked ahead",
             [theCode.filesAhead, theCode.branchesAhead], ["", ""]);
+        // A look's place (toPlace), as its row in For You asks for it: walked to by
+        // the rows Agents gives for what follows its link's scheme, with where it
+        // was pressed kept. The launcher holds after what the case says its walk
+        // left held; a set of doors that goes to no place answers nothing.
+        const steps = keys => keys.map(key => ({ row: { key: key } }));
+        const placed = (walk, lands) => {
+            theAgents.placed = walk;
+            theAgents.placesAsked = [];
+            theLauncher.lands = lands;
+            theLauncher.held = [];
+            theLauncher.walked = null;
+            theLauncher.led = null;
+            theLauncher.tagsBack = [];
+            const how = doors.toPlace?.("footprint/node") ?? null;
+            return [how, theAgents.placesAsked, theLauncher.walked?.trail ?? null,
+                theLauncher.walked?.spot ?? null, theLauncher.tagsBack.map(one => one.here)];
+        };
+        const node = ["row:mycelium:footprint", "row:footprint:node"];
+        const trail = ["collection:agents"].concat(node);
+        const walk = () => ({ collection: "agents", rows: theAgents.stepped(node), lands: null });
+        Expect.same("a look's place Agents has none of now is unlisted: nothing is walked and "
+            + "no way back is kept", placed(null, null),
+            ["unlisted", ["footprint/node"], null, null, []]);
+        Expect.same("one Agents gives the rows for is walked to from Agents' top down, every "
+            + "step named, resting on no row, and where it was pressed is kept",
+            placed(walk(), steps(trail)),
+            ["went", ["footprint/node"], trail, "", ["where it was pressed"]]);
+        Expect.same("a walk that stopped before the place is short of it, and where it was "
+            + "pressed is kept all the same", placed(walk(), steps(trail.slice(0, 2))),
+            ["short", ["footprint/node"], trail, "", ["where it was pressed"]]);
+        const onto = placed({ collection: "quests", rows: [],
+            lands: theAgents.thing({ key: "quest:QEST-1", name: "One" }) }, null);
+        Expect.same("a row of the launcher's own, as a hypha's, is gone onto in its own "
+            + "collection, resting on that row alone, with no walk into Agents",
+            [onto, theLauncher.led?.collection, ["quest:QEST-1", "quest:QEST-2"].map(key =>
+                theLauncher.led?.wanted({ key: key }) ?? null)],
+            [["went", ["footprint/node"], null, null, ["where it was pressed"]], "quests",
+                [true, false]]);
+        theLauncher.sources = [theCode, doors];
+        Expect.same("and a launcher with no Agents has no place to go to",
+            placed(walk(), steps(trail)), ["unlisted", [], null, null, []]);
         Qt.exit(0);
     }
 }

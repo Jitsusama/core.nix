@@ -14,7 +14,8 @@
   VM left from a create that failed, with its keys where the agents' fence shows nothing, reached
   by ssh pinned and forwarding nothing, over one master to a place and account that knows a dead
   path in fifteen seconds and is ridden only once a word asked through it comes back from the
-  place, one no word comes back from ended alone and dialled anew, its host key read once and kept,
+  place, one no word comes back from ended alone and dialled anew, a link saying in one line how
+  long each stage before its ssh took and a run saying none, its host key read once and kept,
   of the instance made, by its id and its boot disk's, alone, never a disk detached, each run
   opened for the person on any VM, an agent's included, and otherwise only for the asker the VM was
   made for, and on a place keeping no asker for the person alone, and written down with who asked,

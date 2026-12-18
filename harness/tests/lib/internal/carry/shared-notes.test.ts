@@ -45,6 +45,8 @@ import { openMemoryStore } from "../../../../lib/memory/store.ts";
 
 const QUEST = "QEST-20261202-SHARE1";
 const OTHER = "QEST-20261202-SHARE2";
+/** The id the hypha had, or took, under the other prefix an id opens with. */
+const TWIN = "HYPH-20261202-SHARE1";
 const SCOPE = { kind: "quest", id: QUEST } as const;
 const WRITTEN = new Date("2026-12-02T09:00:00.000Z");
 /** When the readers here read: a minute after the files were written. */
@@ -924,6 +926,14 @@ describe("what a hypha's other machines keep", () => {
 
 	it("is nothing where the record keeps no attachments", async () => {
 		expect(await read()).toEqual(found());
+	});
+
+	it("reads a machine's notes that name the hypha by its other id", async () => {
+		plant("osprey", { ...written("osprey", ["the home's"]), quest: TWIN });
+
+		const view = await read();
+
+		expect(view).toEqual(found(taken("osprey", ["the home's"])));
 	});
 
 	it("passes over attachments that are no machine's notes", async () => {

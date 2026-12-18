@@ -13,7 +13,7 @@ use mycelium::wire::{
 };
 use terminal_kit::Exit;
 
-use super::{Client, Lines, Output, print_line, tabled};
+use super::{Client, Lines, Output, print_line, refused, tabled};
 
 /// What a socket that doesn't know the ask of another machine says
 /// it couldn't read.
@@ -130,7 +130,8 @@ pub(super) fn print(socket: &Path, asked: &StandsAsked) -> io::Result<()> {
 /// as the node says in the list's place, or the node at `socket`)
 /// nothing is printed, stderr says so and the end is 69, so a
 /// caller tells a machine that was asked nothing from one that
-/// refused, which ends 1, by the code alone.
+/// refused, which ends 1, by the code alone. At a terminal it is said
+/// in parts, as a refusal that ends 1 is ([`refused::ended`]).
 pub(super) fn sessions(socket: &Path, asked: &SessionsAsked) -> io::Result<ExitCode> {
     let SessionsAsked { on, lines: Lines } = asked;
     let Some(machine) = on else {
@@ -139,10 +140,7 @@ pub(super) fn sessions(socket: &Path, asked: &SessionsAsked) -> io::Result<ExitC
     let request = Request::SessionsOn(SessionsOn {
         machine: machine.clone(),
     });
-    let unasked = |why: &str| {
-        tell!("mycelium: {why}");
-        Ok(ExitCode::from(Exit::Unavailable.code()))
-    };
+    let unasked = |why: &str| Ok(refused::ended(why, Exit::Unavailable));
     match Client::connect(socket)?.ask(&request)? {
         Ok(Response::SessionsOn(OwnSessions::Unasked(_))) => {
             let named = machine.escape_debug();

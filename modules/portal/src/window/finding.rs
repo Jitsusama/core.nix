@@ -9,8 +9,7 @@ use crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
 
-use super::{By, UNDER, Window, hears};
-use crate::cell::Joined;
+use super::{By, UNDER, Window};
 use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
@@ -664,8 +663,8 @@ impl<Out: Write> Window<Out> {
             ..cell
         });
         let join = self.join + 1;
-        let joined = Joined::start(words, self.joined.size(), hears(&self.tell, join));
-        match joined {
+        let size = self.joined.size();
+        match self.recorded.joins(join, words, size, &self.tell) {
             Ok(joined) => {
                 self.join = join;
                 self.rejoins.made(Instant::now());

@@ -160,7 +160,7 @@ describe("mesh_sprout, naming a start", () => {
 		);
 		expect(answer.details).toEqual({ name: "sprout-17-4bca" });
 		expect(said(answer)).toBe(
-			'⊘ Nothing was sprouted: mycelium: the link dropped as it closed. If you ask again, call mesh_sprout with the same words, folder and machine, and name: "sprout-17-4bca", so a lane this ask did begin is joined and none begun twice.',
+			'⊘ Nothing was sprouted: mycelium: the link dropped as it closed. If you ask again, call mesh_sprout with the same words, folder, machine and tolerates, and name: "sprout-17-4bca", so a lane this ask did begin is joined and none begun twice.',
 		);
 	});
 
@@ -227,7 +227,7 @@ describe("mesh_sprout, naming a start", () => {
 		);
 		expect(answer.details).toEqual({ mayLand: true, name: "sprout-17-4bca" });
 		expect(said(answer)).toMatch(
-			/^The sprout may have started; .*, so ask again under its name, sprout-17-4bca, which joins the lane if it began and begins no second\. To ask again, call mesh_sprout with the same words, folder and machine, and name: "sprout-17-4bca"\.$/u,
+			/^The sprout may have started; .*, so ask again under its name, sprout-17-4bca, which joins the lane if it began and begins no second\. To ask again, call mesh_sprout with the same words, folder, machine and tolerates, and name: "sprout-17-4bca"\.$/u,
 		);
 		expect(said(answer)).not.toMatch(/launcher/u);
 	});

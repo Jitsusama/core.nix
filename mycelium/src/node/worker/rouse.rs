@@ -208,10 +208,11 @@ struct Owing {
 /// it began, and when it was noted woken.
 struct Woken {
     wake: String,
-    /// Questions this node wrote the wake for, never a sender
-    /// named by a file in the folder of holds.
-    askers: Vec<String>,
-    written: jiff::Timestamp,
+    /// Who asked the questions this node wrote the wake for or
+    /// settled against it, never a sender a file of the hold names.
+    askers: BTreeSet<String>,
+    /// When this node wrote the wake, where it did.
+    written: Option<jiff::Timestamp>,
     at: Instant,
     noted: Instant,
 }
@@ -334,7 +335,7 @@ impl Rousing {
         let kept = held(&self.kept);
         let before = cells.len();
         for one in kept.woken.values() {
-            if one.wake == wake && one.written <= failed {
+            if one.wake == wake && one.written.is_some_and(|written| written <= failed) {
                 cells.extend(one.askers.iter().cloned());
             }
         }

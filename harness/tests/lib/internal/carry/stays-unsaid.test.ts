@@ -376,9 +376,9 @@ describe("a carry that doesn't go once its session is told what it leaves here",
 	/** A carry that asks to have its session told, then throws. */
 	const refusedOnceTold = async (
 		_didntGo: unknown,
-		tells: () => Promise<void>,
+		telling: { tellsFirst: () => Promise<void> },
 	): Promise<never> => {
-		await tells();
+		await telling.tellsFirst();
 		throw new Error("a tree was refused");
 	};
 

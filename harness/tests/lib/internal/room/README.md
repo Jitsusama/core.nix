@@ -33,21 +33,47 @@ machine reads it, and where its sessions keep the work tool's trees.
   itself.
   And one that holds more than a capture keeps, set aside whole with
   its note where its caller names a place for such.
-- **`lane-aside-work.test.ts`**: the work in a folder set aside
-  that no remote has, which keeps it aside past its days: a commit,
-  a stash or an uncommitted change in a repository however deep, or
-  a repository that can't be asked.
+- **`lane-aside-door.test.ts`**: the door before a git reads a
+  repository in a folder set aside: open for a clone and a linked
+  tree as git makes them, shut by an extension that moves its refs,
+  a commondir, settings that have git read another folder's files, a
+  store that doesn't name the tree back or moved aside with it, and
+  a reading that fails.
+- **`lane-aside-disk.test.ts`**: the room a disk has for what a keep
+  would write: there under nine tenths full, counted as `df` does.
+- **`lane-aside-work.test.ts`**: the git work of a folder set aside
+  kept before it may go, with real git: a commit under any ref of
+  its own, every entry of a stash, an uncommitted change, an edit no
+  status shows, files a history guard moved aside and a repository
+  with no commit kept and brought back in a fresh clone, a linked
+  tree kept of its head and its own refs alone, one keep where
+  nothing moved, none left that a pass cut short, and the folder
+  kept aside, nothing left of the keep, where the door is shut, a
+  git fails, a bundle is cut or written over, or the disk has no
+  room for what a keep would write.
+- **`lane-aside-work-unseen.test.ts`**: what such a keep would pass
+  over unseen or handle wrongly, with real git: a file its index
+  says to skip, a submodule's store with no files, an environment
+  that names another repository, files moved aside that are a link,
+  past the bound or under a read-only folder, the disk asked for a
+  bundle's files twice over, a keep before whose copy of the moved
+  files changed, and a folder beside the keeps that is no keep.
 - **`lane-aside.test.ts`**: a folder set aside whole with its note:
   waiting until its machine's passes have counted seven quiet days,
   never due by its own age or by the clock alone, taken only by its note, its days begun again where
   something stands in it, and given back to where it stood for a
-  living session alone.
+  living session alone; and its git work kept before it goes, said
+  in its note and its hypha's Journey, or the folder kept aside.
 - **`lanes-listed.test.ts`**: a lane's folder judged an ended
   session's, a living one's or not known by what the node and the
   harness's records say of its sessions, and its line in a list.
 - **`lanes-pass.test.ts`**: the sweep's pass over a room's lanes:
   every one listed, an ended session's taken after its capture, a
   living session's left and said to it once, one not known left
-  however old, one that holds more than a capture keeps set aside,
-  listed and taken once its quiet days have passed, and what a pass
-  cut short left, settled.
+  however old, and what a pass cut short left, settled.
+- **`lanes-pass-aside.test.ts`**: at that pass, a folder that holds
+  more than a capture keeps: set aside, listed, its git work kept at
+  the first pass that finds none kept, taken once its quiet days
+  have passed and never at the pass that first asked for its git
+  work, and counted where that work can't be kept.
+- **`support/`**: the room and the pass those two share.

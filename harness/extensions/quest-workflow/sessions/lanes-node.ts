@@ -98,7 +98,9 @@ const firstLine = (text: string): string =>
  * socket, else its own, and each worker socket the machine laid
  * besides.
  */
-function socketsHere(sight: NodeSight): string[] {
+export function socketsHere(
+	sight: Pick<NodeSight, "env" | "workers">,
+): string[] {
 	return socketsToAsk(
 		nodeSockets(sight.env),
 		sight.workers ?? WORKER_SOCKET_FOLDER,

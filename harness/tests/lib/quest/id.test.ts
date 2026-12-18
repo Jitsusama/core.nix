@@ -6,6 +6,7 @@ import {
 	findIds,
 	isHyphaId,
 	isId,
+	madeOrder,
 	mintId,
 	mintUnused,
 	opensAsHyphaId,
@@ -42,6 +43,28 @@ describe("mintUnused", () => {
 
 	it("mints an id of the prefix and of today in an empty store", () => {
 		expect(mintUnused("HYPH", [])).toMatch(/^HYPH-\d{8}-[0-9A-Z]{6}$/u);
+	});
+});
+
+describe("madeOrder", () => {
+	it("puts ids in the order they were made, whatever prefix each opens with", () => {
+		const ids = [
+			"QEST-20261218-BBB222",
+			"HYPH-20261219-AAA111",
+			"QEST-20261114-ZZZ999",
+			"HYPH-20261218-AAA111",
+		];
+
+		expect(ids.sort(madeOrder)).toEqual([
+			"QEST-20261114-ZZZ999",
+			"HYPH-20261218-AAA111",
+			"QEST-20261218-BBB222",
+			"HYPH-20261219-AAA111",
+		]);
+	});
+
+	it("holds a hypha's two ids equal", () => {
+		expect(madeOrder("QEST-20261114-ZZZ999", "HYPH-20261114-ZZZ999")).toBe(0);
 	});
 });
 

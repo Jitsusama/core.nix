@@ -251,8 +251,36 @@ pub(crate) const KEYED_ANOTHER: &str = "HERE takes `Keyed` only from the program
 pub(crate) const KEYED_UNLISTED: &str = "HERE lists no session at ADDRESS on MACHINE, so nothing \
                                          is kept: say both as its record of the cell names them";
 
+/// A clearing made on a machine this node didn't dial by a line that
+/// names it.
+pub(super) const UNDIALLED_CLEARING: &str = "HERE takes no clearing from MACHINE, which it \
+                                             didn't dial itself by a line of its SSH file: \
+                                             answer on THERE";
+
+/// A clearing the node of the machine it was made on didn't say it
+/// saw the person's own login make, or that is another writer's.
+pub(super) const UNSEEN_CLEARING: &str = "MACHINE's node didn't say it saw the person's own \
+                                          login make this clearing, so HERE passes it on to \
+                                          nobody: answer on THERE";
+
+/// A clearing that bears no surface the node of the machine it was
+/// made on proved made it.
+pub(super) const UNPROVED_SURFACE_CLEARING: &str = "MACHINE's node didn't say which surface of \
+                                                    the person's made this clearing, so HERE \
+                                                    passes it on to nobody: clear it on the \
+                                                    desk's row or answer on THERE";
+
+/// A clearing of an ask its session shows no more, or shows anew.
+pub(super) const CHANGED_CLEARING: &str = "this changed since you saw it, and ADDRESS no longer \
+                                           asks what this clearing clears: look at what it \
+                                           shows now";
+
+/// A clearing of an ask that doesn't say its open panel takes one.
+pub(super) const NO_CLEARING: &str = "ADDRESS's ask takes no clearing from another machine, so \
+                                      HERE passes none on: answer it on its row, or on THERE";
+
 /// Every refusal the page says, in the order of its rows.
-pub(super) const ALL: [&str; 49] = [
+pub(super) const ALL: [&str; 54] = [
     TYPED_ALL,
     SESSION,
     SHA,
@@ -284,13 +312,18 @@ pub(super) const ALL: [&str; 49] = [
     PASSED_ON,
     UNPROVED_PASSER,
     UNDIALLED,
+    UNDIALLED_CLEARING,
     UNSEEN,
+    UNSEEN_CLEARING,
     UNPROVED_SURFACE,
+    UNPROVED_SURFACE_CLEARING,
     NO_PICK,
     GONE,
     CHANGED,
+    CHANGED_CLEARING,
     UNSHOWN,
     APPROVAL,
+    NO_CLEARING,
     KEYED_ALL,
     MACHINE,
     KEYED_UNWORKED,

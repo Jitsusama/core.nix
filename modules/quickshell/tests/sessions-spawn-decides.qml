@@ -676,7 +676,8 @@ ShellRoot {
         id: decided
 
         path: Quickshell.env("DECIDED")
-        blockLoading: true
+        // Every read waits, so one after a reload says what's written now.
+        blockAllReads: true
     }
 
     // Lets s-ran's decider go once written (spawn-decide.sh).

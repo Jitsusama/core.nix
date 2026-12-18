@@ -234,13 +234,14 @@ ShellRoot {
         id: decided
 
         path: Quickshell.env("DECIDED")
-        blockLoading: true
+        // Every read waits, so one after a reload says what's written now.
+        blockAllReads: true
     }
     FileView {
         id: started
 
         path: Quickshell.env("STARTED")
-        blockLoading: true
+        blockAllReads: true
     }
 
     // A start ends once its decider has answered, in a process of its own,

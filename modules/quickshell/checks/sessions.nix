@@ -723,6 +723,13 @@ in
   # (modules/quickshell/tests/sessions-boot-reopens.qml), with niri and the
   # agents daemon stood in.
   a-boot-brings-his-windows-back = screensCase "a-boot-brings-his-windows-back" ../tests/sessions-boot-reopens.qml;
+
+  # A reopening asks the machine queue whether there's room for the next
+  # session, and whether the next may be told to carry on, and is answered
+  # by the verdict as the file holds it at each ask, not as the ask before
+  # read it (modules/quickshell/tests/sessions-room-read-now.qml), with niri
+  # stood in.
+  a-reopening-reads-the-queue-as-it-is-now = screensCase "a-reopening-reads-the-queue-as-it-is-now" ../tests/sessions-room-read-now.qml;
 }
 # The checks of a session started from the launcher, run under the harness
 # and stand-ins above.

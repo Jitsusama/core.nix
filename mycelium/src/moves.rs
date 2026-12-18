@@ -28,14 +28,21 @@
 //! longest of those. A carry its node told of and said no time for,
 //! as a node from before tells every carry and any node one on its
 //! way, is a move whose end wasn't said, and takes no time said
-//! anywhere.
+//! anywhere. A carry that failed at `find` is an order refused
+//! before a session was told of it, and no move.
 //!
 //! How it landed is the arrival's own word and nothing softer: whole
 //! where its file says `whole`, and of a scratch it brought that it
 //! was laid and nothing needed stayed. One whose scratch was laid
 //! only later landed short, mended or not. A file that still says it
 //! is arriving, one another carry left and no file at all are not
-//! known, counted apart from whole and from short.
+//! known, counted apart from whole and from short. Of a carry its
+//! node told of, whose arrival's file may come home by no road, the
+//! machine it landed on says the same word of the same file beside
+//! the sworn line it tells this one's node, which keeps it
+//! (`moves/landed.rs`). That word names its carry and a file names
+//! none, so the word is the move's where it was said; a move no
+//! file and no such word says of is not known.
 //!
 //! Software began a move where its line names the node as who ordered
 //! it, `node@<machine>`: a program asked the carry of the node, or the
@@ -61,6 +68,7 @@ use serde_json::Value;
 use crate::carry::through;
 use crate::timings::{Act, CARRIED, CARRIED_KEPT, Carry, Moved, Timed, Took};
 
+pub mod landed;
 mod legs;
 #[cfg(test)]
 mod tests;
@@ -238,6 +246,13 @@ fn sound(carry: &Carry) -> bool {
         && (carry.sessions.iter()).all(|moved| plain(&moved.session, NAME_MOST))
 }
 
+/// Whether `carry` told a session to go. One that failed at `find`
+/// is an order refused before any session was told of it: it
+/// carried nothing, so it is no move and no arrival is its.
+fn began(carry: &Carry) -> bool {
+    carry.record.failed.as_deref() != Some("find")
+}
+
 /// The steps of `carry` for the session `moved`, whose arrival took
 /// `arrive` where a file says so.
 fn steps(carry: &Carry, moved: Option<&Moved>, arrive: Option<&Timed>) -> Vec<Took> {
@@ -313,15 +328,7 @@ fn arrival(
     };
     let timed = serde_json::from_value::<Timed>(said["timed"]["arrive"].clone()).ok();
     let timed = timed.as_ref().map(kept);
-    if said["arriving"] == true || !said["whole"].is_boolean() {
-        return (Landed::Unknown, timed);
-    }
-    let scratch = &said["scratch"];
-    let laid = scratch.is_null()
-        || (scratch["laid"] != false && scratch["stayedNeeded"].as_u64().unwrap_or(0) == 0);
-    let whole = said["whole"] == true && laid && said["scratchLate"].is_null();
-    let landed = if whole { Landed::Whole } else { Landed::Short };
-    (landed, timed)
+    (landed::by_record(&said), timed)
 }
 
 /// How `carry` ended.
@@ -390,6 +397,10 @@ pub struct Held<'a> {
     /// The folder its node keeps what each machine told it of its
     /// carries in, a file a machine.
     pub told: &'a Path,
+    /// The folder its node keeps how the carries that went to each
+    /// machine it made landed in, as that machine said, a file a
+    /// machine ([`landed::TOLD`]).
+    pub landed: &'a Path,
 }
 
 /// What lies in `folder`, by name; nothing where it can't be listed.
@@ -435,7 +446,9 @@ fn laid(scratch: &Path) -> Vec<(PathBuf, Carry)> {
 /// a line of: the carries its own timings keep, each another machine
 /// laid in a quest's outbox that was taken home, and each another
 /// machine's node told this one's of ([`told::carries`]), a move
-/// said twice counted once ([`told::Told::joins`]). Such a line is
+/// said twice counted once ([`told::Told::joins`]) and one the
+/// machine it went to told of landing as that machine said
+/// ([`landed::Heard`]), whatever a file says. Such a line is
 /// that machine's claim, so it is taken as from the machine its
 /// folder names and only of the quest whose scratch it came home to.
 /// Every such line is read before a move is made of one, in the hour
@@ -448,6 +461,7 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
         let at = carry.record.at.parse::<jiff::Timestamp>();
         carry.record.act == Act::Carry
             && sound(carry)
+            && began(carry)
             && at.is_ok_and(|at| since <= at && at <= ahead)
     };
     let taken = laid(held.scratch);
@@ -471,12 +485,18 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
     for (quest, carry) in taken.iter().filter(|(_, carry)| within(carry)) {
         moves.extend(moves_of(carry, quest, held.machine, known(carry), &legs));
     }
+    let mut heard = landed::Heard::kept_in(held.landed, held.machine);
     for told in &told {
         let carry = &told.carry;
         if within(carry) {
             let quest = held.scratch.join(&carry.record.subject);
-            for one in moves_of(carry, &quest, held.machine, known(carry), &legs) {
-                told.joins(&mut moves, one);
+            // A file of an arrival names no carry, and the word does.
+            let word = told.landed(&mut heard);
+            for mut one in moves_of(carry, &quest, held.machine, known(carry), &legs) {
+                if word != Landed::Unknown {
+                    one.landed = word;
+                }
+                told.joins(&mut moves, one, word);
             }
         }
     }

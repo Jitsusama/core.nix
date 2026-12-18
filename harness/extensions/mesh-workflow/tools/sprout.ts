@@ -14,7 +14,8 @@
  *
  * A call that gives a title starts a piece of the session's own hypha
  * as a ramus under it (sprout-ramus.ts); what a refused folder is
- * answered is in sprout-folder.ts.
+ * answered is in sprout-folder.ts, and the keys of the taints a
+ * start's work tolerates in sprout-tolerates.ts.
  */
 
 import { StringEnum } from "@earendil-works/pi-ai";
@@ -61,6 +62,7 @@ import {
 	extendedBy,
 	givesOnASprout,
 } from "../../../lib/mesh/sprout-ramus.ts";
+import { keysRefused } from "../../../lib/mesh/sprout-tolerates.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import {
 	KIND_SAYS,
@@ -83,6 +85,7 @@ import {
 	UNDER_OWN_NAME,
 	wentAsOwnCell,
 } from "./sprout-ramus.ts";
+import { TOLERATES, tolerateOwed } from "./sprout-tolerates.ts";
 
 /** What mesh_sprout is called with. */
 export interface SproutParams {
@@ -102,6 +105,8 @@ export interface SproutParams {
 	readonly title?: string;
 	readonly folder?: string;
 	readonly machine?: string;
+	/** The keys of the taints its work tolerates, each passed on as said. */
+	readonly tolerates?: readonly string[];
 	/** The name an earlier answer said to ask again under. */
 	readonly name?: string;
 	/** The fence the session it starts must run its commands in. */
@@ -270,10 +275,11 @@ const SPROUT_SAYS = {
 					"The machine it starts on, by its mycelium node's name; left out, a cloud machine the node chooses, so name this one to keep the work here. From a session on a cloud machine, a cloud machine beside its own is named with a folder, which says what the work begins in there.",
 			}),
 		),
+		tolerates: TOLERATES,
 		name: Type.Optional(
 			Type.String({
 				description:
-					"Only when asking again: the name an earlier answer said to ask again under, with the same words, folder and machine, which joins the start if it began and begins no second. Left out on a first ask",
+					"Only when asking again: the name an earlier answer said to ask again under, with the same words, folder, machine and tolerates, which joins the start if it began and begins no second. Left out on a first ask",
 			}),
 		),
 		fence: Type.Optional(
@@ -309,7 +315,8 @@ export async function sproutFrom(
 	signal?: AbortSignal,
 	seat: Seat = AT_THE_NODE,
 ): Promise<Answer> {
-	const refused = nameRefused(params.name?.trim());
+	const refused =
+		nameRefused(params.name?.trim()) ?? keysRefused(params.tolerates);
 	if (refused) return answer(`⊘ Nothing was sprouted: ${refused}`, {});
 	// A call with no words is refused unasked, and one under a name a
 	// piece went by as a cell of its own joins that cell: neither names
@@ -388,6 +395,7 @@ async function sproutAsked(
 		...(kind === undefined ? {} : { kind }),
 		...(params.folder !== undefined ? { folder: params.folder } : {}),
 		...(params.machine !== undefined ? { on: params.machine } : {}),
+		...(params.tolerates?.length ? { tolerates: params.tolerates } : {}),
 		...(address ? { from: address } : {}),
 		once: name,
 		...(seat.worker ? { worker: true } : {}),
@@ -457,7 +465,8 @@ async function sproutAsked(
 	if (!answered.ok) {
 		const outside =
 			folderRefused(answered, params, seat) ??
-			folderOwed(answered, params, seat);
+			folderOwed(answered, params, seat) ??
+			tolerateOwed(answered, params);
 		if (outside) {
 			const said = answer(
 				`⊘ Nothing was sprouted: ${outside}${given ? keptUnder(given) : ""}`,
@@ -656,7 +665,7 @@ function nameRefused(given: string | undefined): string | undefined {
 function unstarted(answered: Extract<SproutAnswer, { ok: false }>): Answer {
 	const under = "under" in answered ? answered.under : undefined;
 	const named = under ? { name: under } : {};
-	const how = `call mesh_sprout with the same words, folder and machine, and name: "${under}"`;
+	const how = `call mesh_sprout with the same words, folder, machine and tolerates, and name: "${under}"`;
 	if (answered.mayLand) {
 		const again = under ? ` To ask again, ${how}.` : "";
 		return answer(`The sprout may have started; ${answered.reason}.${again}`, {

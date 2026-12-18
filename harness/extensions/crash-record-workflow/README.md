@@ -110,6 +110,17 @@ second, so the wait was on something only a real session reaches.
   back where they then stay, and say so on the bus, and it is named
   again. See `carries-on.ts` and
   `lib/internal/session/record-named.ts`.
+- Says the tool calls still out as a pi ends for want of work: node
+  ends a process once nothing it counts as live is left, and a call
+  whose wait holds nothing leaves a pi with no window ending in the
+  middle of its run with status 0 and nothing said. The pi then says
+  `pi: ended with a tool call unanswered (NAME, out N s)` on stderr,
+  keeps the calls in its session's log as an `ended-with-calls-out`
+  entry, and ends with status 70 unless a status was set already. It
+  keeps nothing running: the cure is the tool's own wait holding the
+  process, and this keeps such an end from passing for a run that
+  finished. See `calls-out.ts` and
+  `lib/internal/session/calls-out.ts`.
 - Arms only in plain pi. A host runs many conversations in one
   process and installs what that process listens for itself.
 

@@ -1,6 +1,6 @@
-// The day played back: the moment the map is drawn at, now or earlier
-// today, and what is drawn of it. The scale of the day (day.ts) and two
-// keys move the moment; the first time it leaves now the page asks the node
+// The day played back: the moment the map is drawn at and the outline
+// lists, now or earlier today, and what is drawn of it. The scale of the
+// day (day.ts) and two keys move the moment; the first time it leaves now the page asks the node
 // once for the day's talk (talked.ts, once.ts), and after that only for the
 // spans since, so neither holds anything while he looks at now. A moment
 // earlier is drawn of the reading as it stood then (past.ts), on the places
@@ -215,7 +215,11 @@ class Playing {
       .catch(() => undefined);
   }
 
-  /** Says the moment shown: on the scale, hidden where `hidden`, in the title and on the root. */
+  /**
+   * Says the moment shown: on the scale, hidden where `hidden`, as over a cell open and over
+   * the outline, whose edge holds its rows' marks; and in the title and on the root, which
+   * say it there too.
+   */
   say(hidden: boolean): void {
     const shown = this.#at !== null && this.#spans !== undefined;
     this.#day.say(hidden ? undefined : { at: this.#at, now: this.#clock() });

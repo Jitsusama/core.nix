@@ -18,7 +18,13 @@ apart from itself:
   sends the pick on to the session's machine as the person's own,
   the one line each other pick is refused in, and the words a pick
   for a machine out of reach is answered by. It lays no mark: the
-  log says each pick vouched.
+  log says each pick vouched. A clearing of an ask is passed on as
+  a pick is and no wider, only for an ask whose open panel takes
+  one: the steer sent on bears the surface the node of the machine
+  it was made on proved, another node's proof carried by the link
+  this node dialled by name, since its session takes a clearing
+  only on a mark that bears one, and the log says each clearing
+  vouched, turned back or passed nowhere by its own word.
 - `started.rs`: a start's mark, as a sprout lays it. The node lays
   it before it asks the start, for an asker it saw was the person's
   own login, by the sum of the first words the start hands its
@@ -39,7 +45,8 @@ apart from itself:
   of day, the longer age the line's, and bounded as the marks are.
   Beside each time it keeps how many runs the node began for that
   line of each act whose row counts them (`most_a_line`), gone
-  with the line. Its cases are in `../tests/acted/typed_within.rs`
+  with the line, and kept where the portal's word follows that
+  line soon enough to be more of it. Its cases are in `../tests/acted/typed_within.rs`
   and `../tests/acted/most_a_line.rs`, and those of its two clocks
   and its bound in the file itself, with what ages a node's lines
   for a case elsewhere as a sleep would.

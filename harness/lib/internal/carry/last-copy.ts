@@ -32,7 +32,6 @@
 import { realpathSync } from "node:fs";
 import type { Exec } from "../../core/exec/index.ts";
 import { codesShown, cutMiddle, plainQuotes } from "../../mesh/one-line.ts";
-import type { TreeCarried } from "./carry-away.ts";
 import {
 	doneFileOf,
 	type Handover,
@@ -41,6 +40,7 @@ import {
 } from "./handover.ts";
 import { heldOnce } from "./held-once.ts";
 import { goneCheckoutOf, standing } from "./stays-here.ts";
+import type { TreeCarried } from "./tree-away.ts";
 
 /**
  * The snapshots the work tool pinned, as one owner's carry weighs

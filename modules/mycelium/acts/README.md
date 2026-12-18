@@ -7,16 +7,17 @@ takes one; the machine does it by its own road. An act that needs no root
 says the node's own account does it, and is done by no road to root at
 all.
 
-| File          | What it holds                                              |
-| ------------- | ---------------------------------------------------------- |
-| `system.nix`  | the option, the words the declaration hands the node for   |
-|               | each act, and a Mac's road: one sudoers line for each      |
-| `nixos.nix`   | NixOS's road: a unit for each act, and the polkit rule     |
-| `start.rules` | that rule, with a made-up account and unit                 |
-| `reach.py`    | the one way out of the network of an act that reaches      |
-|               | hosts: a proxy that joins it to port 443 of those alone    |
-| `checks.nix`  | what both roads grant, and what an act the account does    |
-|               | is, read from a machine's evaluation                       |
+| File              | What it holds                                              |
+| ----------------- | ---------------------------------------------------------- |
+| `system.nix`      | the option, the words the declaration hands the node for   |
+|                   | each act, and a Mac's road: one sudoers line for each      |
+| `nixos.nix`       | NixOS's road: a unit for each act, and the polkit rule     |
+| `start.rules`     | that rule, with a made-up account and unit                 |
+| `reach.py`        | the one way out of the network of an act that reaches      |
+|                   | hosts: a proxy that joins it to port 443 of those alone    |
+| `checks.nix`      | what both roads grant, and what an act the account does    |
+|                   | is, read from a machine's evaluation                       |
+| `checks-kept.nix` | of those, what a reaching act writes and is told           |
 
 An act root does takes nothing from whoever asks. On NixOS its unit starts with
 systemd's own environment, is ended once it outlasts the seconds the act
@@ -87,6 +88,17 @@ its node refuses an ask that hands it one. An act root does takes none:
 a unit is started with nothing, and the sudoers line names no argument.
 A node from before the word leaves the whole act out.
 
+An act the account does may be fed its asker's input too. It names the
+most bytes of it (`takes.input`, a whole number from 1 to 16777216),
+which the declaration hands the node beside the hosts, under `takes`.
+What whoever asks hands `mycelium act NAME --on MACHINE --input` as
+its standard input then reaches the act's command as its own, whole,
+wherever the asker is; the node refuses an ask that says more bytes
+follow before anything runs, and the act's program closes no input. An
+act that names no such bytes is fed nothing, reads an empty input, and
+its node refuses an ask that says input follows. An act root does is
+fed none. A node from before the word runs the act for no one.
+
 An act that must reach the network names the hosts it reaches
 (`reaches`), for one the account does itself on NixOS. Its command runs
 under bubblewrap in a network of its own, where `reach.py` listens at
@@ -114,6 +126,24 @@ and whatever it then holds of the account's can go to any host on the
 list and to no other. So name in `sees` only what the act's hosts may
 be sent, and in `reaches` only hosts trusted with it. What the act
 writes still goes back to whoever asked.
+
+Such an act keeps nothing it writes but what it names of that home
+(`writes`): each a folder under it, which its program makes where it is
+not there and binds within the fence to be read and changed, after what
+the act sees. So nothing it sees is at or under one. What a steered
+command leaves there stays, for whatever of the account's reads that
+folder next: name only a folder kept for the act.
+
+And it is told what its fence hides only by a command the machine names
+(`told`), each under a variable's name: the account runs that command
+before the fence, as it runs an act fenced by nothing but with nothing
+on its input, so none of an asker's word or input reaches it, and ends
+it once it outlasts `lasts`. What it wrote is laid within the fence as
+`/run/mycelium-act/NAME`, a file the act can't change that ends in one
+line break, and the act's command finds that path in its environment as
+NAME. Where one fails, the program ends as it did and the act's own
+command never runs. What is told goes where anything the act sees may:
+to its hosts.
 
 An act that does something before the person or in their name, as
 opening a page on the machine they sit at, names how lately they must

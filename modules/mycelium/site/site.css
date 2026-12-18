@@ -496,6 +496,15 @@ kbd {
     padding-block-start: var(--tie);
   }
 
+  /* The scale of the day lies over the foot's line (day.css), 44 px tall,
+     so the ground thins out that much higher: no mark runs behind its hairs
+     once the view is closer (view.ts's seen). */
+  @supports (mask-image: linear-gradient(black, black)) {
+    .web {
+      mask-image: linear-gradient(to top, transparent 78px, black 128px);
+    }
+  }
+
   .foot .wide {
     display: none;
   }

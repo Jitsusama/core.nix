@@ -303,7 +303,7 @@ type FoundGit =
  * names: a folder shaped so that git would take it is never read as
  * holding none.
  */
-function foundGit(folder: string): FoundGit {
+export function foundGit(folder: string): FoundGit {
 	const start = real(resolve(folder));
 	let at = start;
 	for (;;) {
@@ -692,7 +692,7 @@ const CUT_ELSEWHERE =
  * and the repository's settings and hooks besides, so git runs there
  * only as `unguarded` has it.
  */
-function roomAccepts(top: string, room: RoomLayout): boolean {
+export function roomAccepts(top: string, room: RoomLayout): boolean {
 	// The root is the folder itself: one that is a link leads wherever
 	// whoever can write beside it points it.
 	if (kindOf(room.root) !== "folder") return false;
@@ -733,7 +733,7 @@ const PLAIN_NAME = /^[\w.-]+$/;
  * it holds only if the two are the same repository, and names the
  * checkout by its whole path, since the work tool takes no `~`.
  */
-function doorFor(top: string, home: string): string {
+export function doorFor(top: string, home: string): string {
 	const name = basename(top);
 	if (!PLAIN_NAME.test(name)) return "";
 	const checkout = join(home, "src", name);
@@ -756,7 +756,7 @@ export function withoutDoor(refused: string): string {
 }
 
 /** The repository a worktree's common git folder belongs to, as its top. */
-const repositoryOf = (common: string) =>
+export const repositoryOf = (common: string) =>
 	basename(common) === ".git" ? dirname(common) : common;
 
 /**
@@ -764,7 +764,7 @@ const repositoryOf = (common: string) =>
  * named home pi trusts no more, why and how it may be trusted again,
  * since cutting the tree there again would be refused the same way.
  */
-function whatToDo(git: string, home: string): string {
+export function whatToDo(git: string, home: string): string {
 	const top = namedRepositoryHomes(home).find((each) => lies(git, each));
 	const doubt = top === undefined ? undefined : namedHomeDoubt(home, top);
 	return doubt === undefined ? CUT_ELSEWHERE : `${doubt}.`;

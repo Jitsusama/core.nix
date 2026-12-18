@@ -102,7 +102,7 @@ describe("a tree asked for by a repo key alone", () => {
 		const cut = git.ensure(byKey("ferry:quay/tide"));
 
 		await expect(cut).rejects.toThrow(
-			"Ask `work tree` with repo `ferry:quay/tide`, branch `fix/thing`, from `origin/main`, purpose `fix-the-thing` and checkout `FOLDER`, FOLDER being a checkout of it on this machine.",
+			`Ask \`work tree\` with repo \`ferry:quay/tide\`, branch \`fix/thing\`, from \`origin/main\`, purpose \`fix-the-thing\` and checkout \`FOLDER\`, FOLDER being a checkout of it under ${top}, which this machine's settings name as a home of repositories.`,
 		);
 		await expect(cut).rejects.toThrow(/^This machine can't tell where /);
 		expect(calls).toHaveLength(0);

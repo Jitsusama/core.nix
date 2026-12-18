@@ -8,12 +8,12 @@ use super::*;
 use crate::node::line::{MOST, Say};
 
 /// What the window sent to be said, since last read.
-fn sent(said: &mpsc::Receiver<Say>) -> Vec<Say> {
+pub(super) fn sent(said: &mpsc::Receiver<Say>) -> Vec<Say> {
     said.try_iter().collect()
 }
 
 /// A line of his for the cell at `address`, called `by`.
-fn say(address: &str, by: &str, words: &str) -> Say {
+pub(super) fn say(address: &str, by: &str, words: &str) -> Say {
     let own = str::to_owned;
     Say {
         address: own(address),

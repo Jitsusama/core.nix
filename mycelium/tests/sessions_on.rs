@@ -5,7 +5,8 @@
 //! where the socket doesn't know the ask, said by the machine's
 //! name with what to do; and a machine asked nothing, since a build
 //! on the way to it is from before the ask, told from one that
-//! refused by the end code alone.
+//! refused by the end code alone. At a terminal that machine is said
+//! in parts, as any refusal a command ends on is, and ends the same.
 
 use std::path::Path;
 
@@ -15,6 +16,7 @@ use stood_in::{PATIENCE, ended, node_answering};
 
 mod process;
 mod stood_in;
+mod terminal;
 
 /// The one session tern's node says of its own.
 fn terns() -> Value {
@@ -134,4 +136,28 @@ fn a_machine_whose_sessions_cant_be_asked_is_said_by_its_name_and_nothing_is_pri
             "it ends on what to do: {failed}"
         );
     }
+}
+
+// A person asks of a machine at a terminal, where the one line a
+// program reads ran the window's width twice over: what was wrong
+// and what to type were one sentence after the command's name. There
+// it is said as a refusal that ends 1 is, what was wrong under the
+// failed mark and what to type under that, and it ends 69 all the
+// same.
+#[test]
+fn at_a_terminal_a_machine_asked_nothing_is_said_in_parts_and_ends_the_same() {
+    let home = tempfile::tempdir().expect("a home");
+    let _asked = node_answering(home.path(), node);
+    let mut asked = mycelium(home.path(), &["sessions", "--on", "heron"]);
+    asked.env("NO_COLOR", "1").env_remove("COLUMNS");
+
+    let (code, said) = terminal::ran(asked, Some(500), PATIENCE);
+
+    assert_eq!(code, Some(69), "it ends as it does through a pipe: {said}");
+    assert_eq!(
+        said,
+        "✕ heron's node, or a link that reaches it, is from before it answers of its own \
+         sessions, so they can't be asked from here\n  `mycelium sessions` on heron says each\n",
+        "what was wrong, and under it what to type"
+    );
 }

@@ -80,6 +80,7 @@ fn moved(
         machine: &machine,
         made: &made(&state, realm),
         told: &state.join("claims"),
+        landed: &state.join(moves::landed::TOLD),
     };
     let moves = moves::read(&held, hour);
     let Some(said) = moves::said(&moves, asked.hours) else {
