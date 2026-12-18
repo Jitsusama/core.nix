@@ -209,11 +209,11 @@ async fn an_ask_naming_what_is_no_address_is_refused_whole() {
     let told = asked_of(&skiff, &[CELL, "not an address"]).expect_err("no address is asked of");
 
     assert!(
-        told.starts_with("what was asked of in place 2 of 2 is no address, "),
+        told.starts_with("what stands in place 2 of the 2 asked of is no address, "),
         "wanted it to say which was none: {told}"
     );
     assert!(
-        told.ends_with(r#"each as `{"StartedOn": ["ADDRESS"]}`"#),
+        told.ends_with(r#"in each place, as `{"StartedOn": ["ADDRESS"]}`"#),
         "wanted it to end by the ask that works: {told}"
     );
 }
