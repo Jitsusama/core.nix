@@ -11,12 +11,7 @@ use crate::placement::Work;
 
 /// A command to run, and where. It never makes a machine, since a run
 /// is over long before one would link.
-///
-/// It is read and written by what is derived here, through
-/// [`Run::says_alike`] each way, so no reader is left, and no
-/// writer writes, a stranger's laying its run doesn't say is one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
 pub struct Run {
     /// What the machine it runs on must be.
     pub work: Work,
@@ -139,22 +134,8 @@ pub struct Run {
     #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
     pub stranger: crate::run::stranger::Whose,
     /// The command this run lays, where it is laid ([`Laid`]): it
-    /// names none of its own then, as for [`Self::fed`]. Written
-    /// as `laid`, or as `laid_stranger` where it lays a stranger's
-    /// run: one field for both, for a frame no larger
-    /// ([`super::laid::keyed`]). A node or a link's end from before
-    /// `laid_stranger` reads past it, is left a run that names no
-    /// command and refuses it, laying nothing. Read beside
-    /// [`Self::stranger`], the stricter of the two holds: `laid`
-    /// alone lays the person's own; `laid` beside `stranger` said
-    /// true lays a stranger's; `laid_stranger` beside `stranger`
-    /// said true lays a stranger's; and `laid_stranger` alone, or
-    /// beside `stranger` said false, lays a stranger's too. Each of
-    /// the last three is written as `laid_stranger` beside
-    /// `stranger` said true, and never as `laid`. Both keys said,
-    /// or `laid_stranger` said as anything that is no laying, is no
-    /// run.
-    #[serde(flatten, with = "super::laid::keyed")]
+    /// names none of its own then, as for [`Self::fed`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laid: Option<Box<Laid>>,
     /// The run laid before that it asks of ([`OfLaid`]), naming no
     /// command: an older node or end reads past it and runs nothing.
@@ -171,48 +152,6 @@ pub struct Run {
     /// past it and tells its launcher nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cores: Option<Cores>,
-}
-
-impl Run {
-    /// Whether its laying and it say unlike whose code it runs.
-    fn says_unlike(&self) -> bool {
-        let laid = self.laid.as_deref();
-        laid.is_some_and(|laid| laid.stranger != self.stranger)
-    }
-
-    /// Has it and its laying, where it is laid, say alike whose code
-    /// it runs, a stranger's where either says so: a laying said a
-    /// stranger's by its key ([`Laid::stranger`]) makes its run one,
-    /// fenced and launched as one, and a run said a stranger's
-    /// beside a laying makes the laying one, so it is written under
-    /// the key a node from before it reads past.
-    pub fn says_alike(&mut self) {
-        if self.says_unlike() {
-            self.stranger = crate::run::stranger::Whose::Strangers;
-            if let Some(laid) = self.laid.as_deref_mut() {
-                laid.stranger = self.stranger;
-            }
-        }
-    }
-}
-
-impl Serialize for Run {
-    fn serialize<S: serde::Serializer>(&self, onto: S) -> Result<S::Ok, S::Error> {
-        if self.says_unlike() {
-            let mut alike = self.clone();
-            alike.says_alike();
-            return Self::serialize(&alike, onto);
-        }
-        Self::serialize(self, onto)
-    }
-}
-
-impl<'de> Deserialize<'de> for Run {
-    fn deserialize<D: serde::Deserializer<'de>>(written: D) -> Result<Self, D::Error> {
-        let mut run = Self::deserialize(written)?;
-        run.says_alike();
-        Ok(run)
-    }
 }
 
 /// The cores a run says beside its work: a whole number above none,

@@ -53,13 +53,7 @@
 //! ([`crate::run::stranger`]): the session's own mark, which the
 //! machine asked runs only through the words it declares for one.
 //! It is handed on only to a machine this node keeps as saying those
-//! words, and an act said one is refused. One that is laid says so
-//! under a key of its own, `laid_stranger`, in `laid`'s place
-//! ([`crate::wire::Laid::stranger`]).
-//!
-//! A worker beside this one that a run names and no link here
-//! reaches is waited for where its link is only on its way back
-//! ([`awaited`]), and is asked through no other machine.
+//! words, and an act said one is refused.
 //!
 //! A run may say too the cores it needs and the taints it tolerates
 //! ([`Counted`]). Its cores go beside its work ([`Run::cores`]) for
@@ -135,12 +129,6 @@ pub(super) struct Running {
     /// asker.
     #[serde(default)]
     laid: Option<Laid>,
-    /// The stranger's command it lays, in `laid`'s place: a node
-    /// from before the key refuses the ask, where it would lay a
-    /// run said a stranger's beside `laid` in a scratch it takes
-    /// away under it. Said, it is a laying meant: null is no ask.
-    #[serde(default, deserialize_with = "laying_said")]
-    laid_stranger: Option<Laid>,
     /// The run laid before that it asks of, in a command's place
     /// ([`OfLaid`]): one whose name says the machine it names.
     #[serde(default)]
@@ -164,16 +152,6 @@ const ONLY_A_RUNS: &str = "only a run says the cores it needs or what it tolerat
                            ask names an act or a run laid before, so nothing is asked: ask it \
                            without them";
 
-/// Why an ask that lays a run under both its keys is asked nothing.
-const LAYS_TWICE: &str = "a run lays one command, under `laid` or under `laid_stranger`, and \
-                          this ask says both, so nothing is asked: ask again with one of \
-                          them alone";
-
-/// Reads a laying that is said: one, or no ask.
-fn laying_said<'de, D: serde::Deserializer<'de>>(written: D) -> Result<Option<Laid>, D::Error> {
-    Laid::deserialize(written).map(Some)
-}
-
 /// Answers a connection whose first ask is the run `asked`, for the
 /// process `client`: why it isn't asked, in one line ([`asking`]); or
 /// where it runs and then what it says as it goes, each as the node's
@@ -189,7 +167,6 @@ pub(super) async fn run<S: Store>(
     lines: Lines<BufReader<OwnedReadHalf>>,
     mut writing: OwnedWriteHalf,
 ) {
-    awaited::link(shared, client, &asked.on).await;
     match asking(shared, client, asked) {
         Ok((node, run, None)) => hand_on_run(&node, run, lines, writing).await,
         Ok((node, run, Some((maker, named)))) if run.fed.is_some() => {
@@ -388,17 +365,6 @@ fn asking<S: Store>(
 /// In one line, as each of those says.
 fn named_as_one_may(asked: &mut Running) -> Result<(Vec<String>, Counted), String> {
     let acts = asked.act.is_some();
-    // A stranger's laying is read as the laying it is, and both say
-    // whose code it runs, whichever said so.
-    if let Some(strangers) = asked.laid_stranger.take() {
-        if asked.laid.is_some() {
-            return Err(LAYS_TWICE.to_owned());
-        }
-        (asked.laid, asked.stranger) = (Some(strangers), true);
-    }
-    if let Some(laid) = asked.laid.as_mut().filter(|_| asked.stranger) {
-        laid.stranger = crate::run::stranger::Whose::Strangers;
-    }
     let counted = (asked.cores.take(), std::mem::take(&mut asked.tolerates));
     // What counts a run is never dropped: said of what is none,
     // nothing is asked.
@@ -488,7 +454,6 @@ fn names_where_it_runs(commit: Option<&At>, acts: bool, named: &str) -> Result<(
 /// asks of, or `otherwise`, what it says of any other.
 fn what_is_asked(otherwise: String, laid: Option<&Laid>, ran: Option<&OfLaid>) -> String {
     match (laid, ran) {
-        (Some(laid), _) if laid.stranger.is_strangers() => "a stranger's run to lay".to_owned(),
         (Some(_), _) => "a run to lay".to_owned(),
         (_, Some(of)) => format!("of the laid run {}", of.name.escape_debug()),
         _ => otherwise,
@@ -605,7 +570,6 @@ fn a_machine(named: String, tolerates: Vec<String>) -> Work {
 /// that machine and the machine named.
 type Asking<S> = (Shared<S>, Run, Option<(String, String)>);
 
-mod awaited;
 mod maker;
 mod through;
 

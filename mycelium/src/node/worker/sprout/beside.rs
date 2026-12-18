@@ -10,7 +10,6 @@
 pub(in crate::node::worker) mod carried;
 mod its_lane;
 mod moved_on;
-pub(in crate::node::worker) mod stands;
 use std::path::PathBuf;
 use std::time::Duration;
 
