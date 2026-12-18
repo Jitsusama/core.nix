@@ -2979,8 +2979,8 @@ bundles. The wait is given what the offer left of them, and is judged by
 that, so one told past 120 seconds and left 120 or fewer is waited as
 one told so; where the offer left none it looks once and says what
 stands then. A share still held
-up 10 seconds past its bound, as that stands then for one told no
-time, says `refused`, and whether it
+up 10 seconds past its bound, which for one told no time is where
+the files that landed moved it, says `refused`, and whether it
 still waited on this machine to be shared whole or for the wait to
 end, so one run under a time of its caller's own, longer than the
 bound by more than those 10 seconds, is answered before that time
