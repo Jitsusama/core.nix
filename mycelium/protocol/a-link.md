@@ -1449,14 +1449,20 @@ The lines are:
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
-   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended` and
-   `code`: what mesh and need routing, pivots, hubs from use, the
-   node's hubs, carries, wakes and a start bringing it back read,
-   who it is, whether it ended, and which build of its harness it
-   runs. Of `ended`, a time the node holding a park sets where the
-   park ended, which the link's last word of it says in place of
-   its `state`, a stub says the instant it names, as of `code`'s
-   times below, and nothing where it names none. A sending node
+   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended`, `code`
+   and `ownWindow`: what mesh and need routing, pivots, hubs from
+   use, the node's hubs, carries, wakes and a start bringing it
+   back read, who it is, whether it ended, which build of its
+   harness it runs, and whether it is the person's own window. Of
+   `ownWindow`, only where it is `true`: that the session is the
+   person's own window, by which whoever puts a question to it is
+   told to send it to the person; any other value under the name
+   goes with no stub, and a sending node of an older build cuts
+   it away, so its asker is told nothing. Of `ended`, a time the
+   node holding a park sets where the park ended, which the link's
+   last word of it says in place of its `state`, a stub says the
+   instant it names, as of `code`'s times below, and nothing
+   where it names none. A sending node
    of an older build cuts it away, and the far end then reads that
    word as a session running; a far end of an older build keeps it
    with the rest and reads the word as running all the same. Of
@@ -1491,8 +1497,8 @@ The lines are:
    it is, where a word reaches it and whether it ended, and nothing
    in its own words, so no
    `title`, `worksOn` or `subjects`, in each of which a session
-   says what its quest is called, and no `wants`, `cwd` or
-   `code`. The
+   says what its quest is called, and no `wants`, `cwd`, `code`
+   or `ownWindow`. The
    title of such a quest is said to no worker machine, and a session's
    row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
