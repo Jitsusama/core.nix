@@ -99,6 +99,33 @@ fn one_turned_back_as_its_ask_left_stands_as_a_record_too() {
     );
 }
 
+/// An answer steered at once is kept by nobody, so the keep is told
+/// what he answered as the node takes it and holds that in memory
+/// for this alone: its record says what he chose, by its label, or
+/// what he typed.
+#[test]
+fn what_he_answered_at_once_is_said_by_its_record() {
+    let said_of = |answer: Value| {
+        let (mut kept, _) = steered(FIRST);
+        kept.gave("skiff", Some(FIRST), &answer);
+        let _ = making(&mut kept, &[], &[], NOON + 5);
+        let _ = making(&mut kept, &[], &[went(FIRST, "failed", WHY)], NOON + 6);
+        kept.ungiven().records()
+    };
+    let chose = said_of(json!({"want": question(), "value": "yes"}));
+    assert_eq!(
+        chose.iter().map(said).collect::<Vec<_>>(),
+        [record(NOON + 1, NOON + 6, json!("Yes"))],
+        "what he chose at once isn't said by its record"
+    );
+    let typed = said_of(json!({"want": question(), "other": "the blue key"}));
+    assert_eq!(
+        (&typed[0]["answerWords"], &typed[0]["answerWordsCut"]),
+        (&json!("the blue key"), &json!(false)),
+        "what he typed at once isn't said by its record"
+    );
+}
+
 /// Where the ask stands, its row bears the mark and says it, so no
 /// record is made beside it.
 #[test]

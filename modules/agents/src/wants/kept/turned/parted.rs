@@ -43,6 +43,7 @@ use super::super::ungiven::Ungiven;
 use super::super::{Kept, Stood};
 use super::{Mark, Read, Tie, letters};
 use crate::receipts::{self, Went};
+use serde_json::Value;
 
 /// The most ties waited on apart, the newest.
 const AT_MOST: usize = 32;
@@ -173,6 +174,13 @@ impl Parted {
 }
 
 impl Kept {
+    /// Takes what the person answered under `talk`, to the ask of
+    /// the session at `address` tied to that talk, as the node took
+    /// it steered at once.
+    pub fn gave(&mut self, address: &str, talk: Option<&str>, answer: &Value) {
+        let _ = (address, talk, answer);
+    }
+
     /// Keeps apart the ties of the asks kept `before` that left at
     /// this hearing, at `now_ms`, or say otherwise now
     /// (`Parted::part`), and gives the journal's lines of it.
