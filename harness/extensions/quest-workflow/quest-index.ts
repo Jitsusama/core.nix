@@ -196,6 +196,11 @@ export interface EndedQuestEntry {
 	readonly "quest.kind": string;
 	readonly status: string;
 	readonly parent?: string;
+	/**
+	 * Who asked for it, as an open quest's entry says it, so what it
+	 * was a part of still counts it once it has ended.
+	 */
+	readonly asker?: string;
 	/** The sessions it last attached, by id, running or not. */
 	readonly sessions: readonly string[];
 	/** The folder a new session for it opens in. */
@@ -443,6 +448,7 @@ export function endedQuestsIn(
 		.map(([id, entry]) => {
 			const fm = entry.doc.frontMatter;
 			const summary = extractSectionParagraph(entry.doc.body, "summary");
+			const asker = askerSaid(index, id);
 			const start = resolveSpawnCwd({
 				questDir: entry.dir,
 				store,
@@ -465,6 +471,7 @@ export function endedQuestsIn(
 				"quest.kind": fm.kind,
 				status: fm.status,
 				...(fm.parent ? { parent: fm.parent } : {}),
+				...(asker ? { asker } : {}),
 				sessions: fm.sessions
 					.map((session) => session.id)
 					.filter((session) => lastOn(session) === id),
