@@ -346,6 +346,7 @@ mod tests {
     use crate::record::{Landing, Session, State, Want};
 
     mod landed;
+    mod left_out;
     mod paused;
 
     /// A session `id` standing as `state`, answering to `orchestrator`, on

@@ -38,6 +38,9 @@ mod kept;
 // The person's carry asked at a machine where a person works.
 pub(super) mod desk;
 
+// The second word a start may say, on the same roads.
+pub(super) mod rehearsal;
+
 /// `start` as an asker or a relaying node sends it, saying nobody
 /// attends its session: written and read as a line is.
 fn saying_nobody_attends(start: &Start) -> Start {
