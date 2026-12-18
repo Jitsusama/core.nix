@@ -2084,9 +2084,17 @@ The lines are:
    spawn opens one: `pi` alone or `sh -c pi`, after at most `env` and
    `PI_SANDBOX` set to `fence` or `strict`, `PI_FENCE_DECLARED=1`,
    `PI_SCREEN=none`, a
-   `QUEST_WORKFLOW_FIRST_TEXT` reading as a prompt past any space, and
+   `QUEST_WORKFLOW_FIRST_TEXT` reading as a prompt past any space,
    `QUEST_WORKFLOW_AUTOLOAD_ID` and `QUEST_WORKFLOW_FIRST_WORDS` set to
-   a plain word. It reopens nothing, so no strict run of a session can
+   a plain word, `PI_FENCE_STAGE` set to an id as pi writes one, 32
+   lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12 with a
+   dash between, `PI_REALM_CHOSEN_BY` set to a starter's word, a
+   lowercase letter and at most 31 more of lowercase letters, digits
+   and dashes, and `PI_SESSION_STAYS` set to one JSON object holding
+   `why`, a string on one line of 1 to 240 UTF-16 units with a letter
+   in it, at most `by` beside it, a string of 6 to 8 letters and
+   digits that is neither `person` nor `machine`, and no other key.
+   It reopens nothing, so no strict run of a session can
    come back looser through it; any other bare `pi` starts strict,
    since the login finds it on a path a session there may write. A
    carried session's arrival is told too, where it is word for word

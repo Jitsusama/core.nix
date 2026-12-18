@@ -63,11 +63,18 @@ pub fn opens_a_new_pi(command: &[String]) -> bool {
 }
 
 /// Whether `word` sets a variable a harness's held spawn gives a new pi,
-/// each named: a fenced sandbox and the mark that keeps it, its first
+/// each named and held to the shape its writer gives: a fenced sandbox
+/// and the mark that keeps it, its first
 /// text where that reads as a prompt, the quest it loads and the
-/// token naming its first words, each a plain word, and that it draws
+/// token naming its first words, each a plain word, that it draws
 /// no screen of its own, which only has it hand its session to its
-/// realm's host and tend it from its hold. Anything else, such
+/// realm's host and tend it from its hold, the listing the fence's
+/// stage names it by (`PI_FENCE_STAGE`, [`a_stage_listing`]), which
+/// only fences it, the word of the starter that chose its realm
+/// (`PI_REALM_CHOSEN_BY`, [`a_starters_word`]), which names no realm,
+/// and why its session stays on the machine it starts on
+/// (`PI_SESSION_STAYS`, [`says_why_it_stays`]), which its own harness
+/// reads again and settles there. Anything else, such
 /// as `PATH` or `NODE_OPTIONS`, could load code into pi or point it at
 /// a session, and no sandbox at all is never told.
 fn set_for_a_new_pi(word: &str) -> bool {
@@ -83,8 +90,79 @@ fn set_for_a_new_pi(word: &str) -> bool {
         Some(("PI_SCREEN", value)) => value == "none",
         Some(("QUEST_WORKFLOW_FIRST_TEXT", value)) => crate::sprout::reads_as_a_prompt(value),
         Some(("QUEST_WORKFLOW_AUTOLOAD_ID" | "QUEST_WORKFLOW_FIRST_WORDS", value)) => plain(value),
+        Some(("PI_FENCE_STAGE", value)) => a_stage_listing(value),
+        Some(("PI_REALM_CHOSEN_BY", value)) => a_starters_word(value),
+        Some(("PI_SESSION_STAYS", value)) => says_why_it_stays(value),
         _ => false,
     }
+}
+
+/// Whether `value` names a listing of the fence's stage as a harness
+/// writes one: an id as pi makes them, 32 lowercase hexadecimal digits
+/// in groups of 8, 4, 4, 4 and 12 with a dash between. It names a
+/// listing only pi wrote, so a harness reading it fences its session
+/// or reads nothing by it.
+fn a_stage_listing(value: &str) -> bool {
+    value.len() == 36
+        && value.bytes().enumerate().all(|(at, byte)| match at {
+            8 | 13 | 18 | 23 => byte == b'-',
+            _ => matches!(byte, b'0'..=b'9' | b'a'..=b'f'),
+        })
+}
+
+/// Whether `value` is a starter's word for having chosen a session's
+/// realm, as a harness holds one (its `presence-realm.ts`) and a sprout
+/// says its own: a lowercase letter and at most 31 more of lowercase
+/// letters, digits and dashes.
+fn a_starters_word(value: &str) -> bool {
+    let rest = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-';
+    value.len() <= 32
+        && value.starts_with(|first: char| first.is_ascii_lowercase())
+        && value.bytes().all(rest)
+}
+
+/// The most a why holds, counted as the harness that writes it counts:
+/// in UTF-16 units.
+const WHY_MOST: usize = 240;
+
+/// Whether `value` says why a session stays on the machine it starts
+/// on, as a harness's spawn writes it (its `presence-stays.ts`): one
+/// JSON object holding `why`, a string on one line of 1 to
+/// [`WHY_MOST`] with a letter in it, at most `by` beside it, the
+/// address of the cell that gives the word ([`a_givers_address`]), and
+/// no other key. The session's own harness reads the word again on
+/// its machine and settles whether it is taken, so this judges only
+/// that the start is a held spawn's.
+fn says_why_it_stays(value: &str) -> bool {
+    let Ok(serde_json::Value::Object(said)) = serde_json::from_str(value) else {
+        return false;
+    };
+    let why = said.get("why").and_then(serde_json::Value::as_str);
+    let by = said.get("by").map(serde_json::Value::as_str);
+    why.is_some_and(a_why)
+        && by.is_none_or(|by| by.is_some_and(a_givers_address))
+        && said.keys().all(|key| key == "why" || key == "by")
+}
+
+/// Whether `why` is a sentence of why: one line, holding no control
+/// character and no separator of lines or paragraphs, of 1 to
+/// [`WHY_MOST`], with a letter in it.
+fn a_why(why: &str) -> bool {
+    let breaks = |each: char| each.is_control() || matches!(each, '\u{2028}' | '\u{2029}');
+    (1..=WHY_MOST).contains(&why.encode_utf16().count())
+        && !why.chars().any(breaks)
+        && why.chars().any(char::is_alphabetic)
+}
+
+/// Whether `by` is shaped as the address of a cell that gives a word,
+/// as a harness holds one: 6 to 8 ASCII letters and digits, a hypha's
+/// six or a session's own eight, and neither the person nor the
+/// machine, which no cell goes by.
+fn a_givers_address(by: &str) -> bool {
+    (6..=8).contains(&by.len())
+        && by.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        && !by.eq_ignore_ascii_case("person")
+        && !by.eq_ignore_ascii_case("machine")
 }
 
 #[cfg(test)]
