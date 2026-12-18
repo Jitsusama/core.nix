@@ -566,7 +566,7 @@ impl<'s, 'a> Page<'s, 'a> {
         let slice = match slice {
             Some((said, true)) => {
                 let row = self.under(PART, "slice", &name("slice"), &said);
-                row.caused(&word("usesOnce"))
+                row.caused(&word("sliceOnce"))
             }
             Some((said, false)) => self.under(PART, "slice", &name("slice"), &said),
             None => {
@@ -574,8 +574,8 @@ impl<'s, 'a> Page<'s, 'a> {
                 self.read_or(PART, "slice", &name("slice"), Err(why))
             }
         };
-        // What holds its disk, as its node last walked it: a walk cut
-        // short says floors, and its drawer that it does.
+        // What holds its disk, as its node last said it: a measure
+        // cut short says floors, and its drawer that it does.
         let held = DiskUses::said(machine).filter(|_| survey::reached(machine));
         let holds = match held {
             Some(uses) => {
@@ -588,7 +588,15 @@ impl<'s, 'a> Page<'s, 'a> {
                 }
             }
             None => {
-                let why = format!("agents:footprint/{}", unreached("figureOlder"));
+                // One its node says in a shape not read here is no older
+                // node's silence.
+                let misread = !machine["disk_uses"].is_null();
+                let cause = if misread {
+                    "usesMisread"
+                } else {
+                    "figureOlder"
+                };
+                let why = format!("agents:footprint/{}", unreached(cause));
                 self.read_or(PART, "holds", &name("holds-disk"), Err(why))
             }
         };
@@ -1602,6 +1610,53 @@ mod tests {
     }
 
     #[test]
+    fn another_machines_slice_and_disk_are_said_as_its_record_says_them() {
+        let said = |inputs, id: &str| {
+            let page = crate::contract::made_of(inputs, "machine/osprey", &[]);
+            let row = &page[&format!("row:machine/osprey:footprint:{id}")]["row"];
+            let sides = row["side"].as_array().into_iter().flatten();
+            let side: Vec<Value> = sides.map(|side| side["said"].clone()).collect();
+            (side, row["drawer"]["facts"][0]["said"].clone())
+        };
+        let read = crate::contract::inputs();
+        assert_eq!(
+            said(&read, "slice"),
+            (
+                vec![json!("\u{2026} \u{b7} 14.2 GB")],
+                json!(
+                    "a rate takes two readings close together, and its node has said no such two"
+                )
+            ),
+            "one reading says the memory it holds, and why it says no rate"
+        );
+        assert_eq!(
+            said(&read, "holds"),
+            (
+                vec![json!(
+                    "work trees 12.0+ GB \u{b7} the store 9.00+ GB \u{b7} session logs \
+                     1.00+ GB \u{b7} the rest 8.00 GB"
+                )],
+                json!(
+                    "its machine's measure was cut short, so a part may hold more than is said \
+                     and the rest less"
+                )
+            ),
+            "a measure cut short says floors, and its drawer that it does"
+        );
+        let misread = crate::contract::inputs_but(|realm| {
+            realm["machine"]["osprey"]["disk_uses"] = json!({"parts": "many"});
+        });
+        assert_eq!(
+            said(&misread, "holds"),
+            (
+                vec![json!("\u{2026}")],
+                json!("its machine's node says it in a shape that isn't read here")
+            ),
+            "what its node says in a shape not read here is never said as an older node"
+        );
+    }
+
+    #[test]
     fn each_mark_of_a_machines_page_says_what_it_waits_on() {
         let read = Read::new();
         let page = |machine: &Value| {
@@ -1627,8 +1682,9 @@ mod tests {
         ];
         let causes = |causes: [&str; 7]| causes.map(|cause| Some(cause.to_owned())).to_vec();
         let unreached = "its node doesn't reach it now, and what it last said isn't of now";
-        let elsewhere = "its node says nothing of the agents' slice: it is older than this \
-                         figure, or its machine keeps none";
+        let elsewhere = "its node says no agents' slice that is of now: it is older than \
+                         this figure, its machine keeps none, or what it says is old or in a \
+                         shape that isn't read here";
         let older = "its machine's node is older than this figure";
         let drops = "the node says no count of its link's drops, as one from before it counted \
                      them does";

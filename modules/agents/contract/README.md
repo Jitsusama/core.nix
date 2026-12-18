@@ -1174,15 +1174,18 @@ says the cores the agents' slice keeps busy and the memory it holds:
 of this machine as the daemon reads it, and of another as its node's
 record says it (`agents_slice`: `at`, `cpu_usec`, `memory_bytes`). A
 rate takes two readings no more than five minutes apart, so the first
-says "… · 14.2 GB" and its drawer says why; a machine whose node says
-no slice says "…", and its drawer says its node is older than the
-figure or its machine keeps no such slice. What Holds Disk says the
-parts its node last walked (`disk_uses`: `at`, `whole`, `parts` of
+says "… · 14.2 GB" and its drawer says why. A reading its record's own
+measure has left more than five minutes behind is of then and isn't
+said. A machine whose node says no slice of now says "…", and its
+drawer says its node is older than the figure, its machine keeps no
+such slice, or what it says is old or in a shape that isn't read here. What Holds Disk says the
+parts its node says hold it (`disk_uses`: `at`, `whole`, `parts` of
 `name` and `bytes`), the largest first and the rest last ("work trees
 369 GB · the store 134 GB · session logs 56.0 GB · the rest 12.0
-GB"). Where the walk was cut short (`whole` false) each walked part
-wears a plus and the drawer says a part may hold more than is said and
-the rest less. A machine whose node says none says "…", and its
+GB"). Where the measure was cut short (`whole` false) each part but
+the rest wears a plus and the drawer says a part may hold more than is
+said and the rest less. `disk_uses` in a shape that isn't read here
+says "…", and its drawer says that. A machine whose node says none says "…", and its
 drawer says its node is older than the figure. Health says
 its reach or what it is short of and, under it, when it was last
 measured, its last step with when, and the commits it runs.
@@ -1211,15 +1214,18 @@ places say it, through one function, so none says other than another:
   "3.50 GB at its peak"), Disk ("12.0 MB read a minute", "3.00 MB
   written a minute") and Processes ("19"), each copied as one line.
   Its Trees says what the work trees its session holds take on disk
-  (`uses.trees`: "3.20 GB"), and "3.20+ GB" where its node's walk of
-  them was cut short (`whole` false), a floor its drawer says is one.
+  (`uses.trees`: "3.20 GB"), and "3.20+ GB" where its machine's
+  measure of them was cut short (`whole` false), a floor its drawer
+  says is one.
   Its Log says the size of its session's log (`uses.log_bytes`: "12.4
   MB"). A node that says neither is older than both figures, and one
-  that says the log and no trees has walked none of them: each says
-  "…" and its drawer says which. `trees` in a shape that isn't read
-  here costs that figure alone. An ended cell's trees say "none" and
-  its log "not counted": its node says nothing of a cell that has
-  ended, and its log is counted in its machine's session logs. The
+  that says the log and no trees says no measure of them that is read
+  here: each says
+  "…" and its drawer says which. `trees` or `log_bytes` in a shape that
+  isn't read here costs that figure alone. An ended cell's trees and
+  its log say "not counted": its node says nothing of a cell that has
+  ended, and what it left is counted in its machine's work trees and
+  session logs. The
   part's drawer (Peek) says why a figure isn't said, where one isn't, and
   Measured Over ("the last 5 seconds"), and folds away Processes and
   Counted Since, the moment its counts began. A part with none of these
@@ -1588,8 +1594,8 @@ that says any carries a day, as a machine's page says it, and "…"
 where none does, so it falls for a day when a machine boots; the
 top's Footprint row says it third, only where a machine says any.
 In `footprint/disk` each machine says last the part that holds the
-most of its disk, as its node last walked it ("work trees 369 GB"),
-and "…" where its node says none.
+most of its disk, the rest among them, as its node last said it
+("work trees 369 GB"), and "…" where its node says none.
 Disk says last what the disks
 no machine uses cost an hour ("loose disks about $0.80 an hour"),
 where rent says they cost anything; rent counts no such disks, so no

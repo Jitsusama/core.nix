@@ -944,7 +944,7 @@ impl<'a> Page<'_, 'a> {
     /// on the part, then each figure, and in the part's drawer why one
     /// isn't said. What it uses is asked of the node only while a
     /// place that shows it is watched, so the page asks. Its trees and
-    /// its log say what its node says they hold, a walk cut short as a
+    /// its log say what its node says they hold, a measure cut short as a
     /// floor. Nothing on a machine counts one cell's traffic apart, so
     /// its row says that in words and keeps its key and drawer for the
     /// figure that takes their place.

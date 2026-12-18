@@ -67,25 +67,25 @@ pub struct Used {
     pub processes: Option<u64>,
     /// Bytes its own log holds now.
     pub log: Option<u64>,
-    /// What its work trees hold, as its node last walked them.
-    pub trees: Option<Walked>,
+    /// What its work trees hold, as its machine last measured them.
+    pub trees: Option<Measured>,
 }
 
-/// What a node's walk of a session's work trees counted.
+/// What a machine's measure of a session's work trees counted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Walked {
+pub struct Measured {
     /// The bytes it counted.
     pub bytes: u64,
-    /// Whether it walked them whole: a walk its bound cut short counted
-    /// a floor of what they hold.
+    /// Whether it measured them whole: a measure cut short counted a
+    /// floor of what they hold.
     pub whole: bool,
     /// When it ended, by the node's clock, in milliseconds, where that
     /// reads as a time.
     pub at: Option<i64>,
 }
 
-impl Walked {
-    /// The walk `trees` is, as a node says one; none where it says
+impl Measured {
+    /// The measure `trees` is, as a node says one; none where it says
     /// none, or one in a shape this doesn't know, which costs the
     /// reading that one figure and not the rest.
     fn of(trees: &Value) -> Option<Self> {
@@ -126,8 +126,10 @@ impl Used {
             read: count("read_bytes")?,
             written: count("written_bytes")?,
             processes: count("processes")?,
-            log: count("log_bytes")?,
-            trees: uses.get("trees").and_then(Walked::of),
+            // A log's size in a shape this doesn't know costs that one
+            // figure, as its trees' does, and not the reading.
+            log: uses.get("log_bytes").and_then(Value::as_u64),
+            trees: uses.get("trees").and_then(Measured::of),
         })
     }
 }
@@ -275,9 +277,9 @@ pub struct Use {
     pub read: Figure<u64>,
     pub written: Figure<u64>,
     /// Bytes its own log holds, and what its work trees hold as last
-    /// walked: none where its node says none of it.
+    /// measured: none where its node says none of it.
     pub log: Option<u64>,
-    pub trees: Option<Walked>,
+    pub trees: Option<Measured>,
     /// How long the two readings its rates are made of are apart.
     pub span: Option<Duration>,
     /// When its hold began, in milliseconds, where that reads as a time.

@@ -2,7 +2,7 @@
 //! its disk, read from that machine's record as the node of this one
 //! holds it: `agents_slice`, the agents' slice as the kernel counts it
 //! there (`at`, `cpu_usec`, `memory_bytes`), and `disk_uses`, the parts
-//! of its disk the node walked (`at`, `whole`, `parts` of `name` and
+//! of its disk its machine measured (`at`, `whole`, `parts` of `name` and
 //! `bytes`). Each crosses a link with the rest of the record, so
 //! nothing here asks another machine anything.
 //!
@@ -40,13 +40,21 @@ struct Sliced {
 
 impl Sliced {
     /// The reading a machine's record bears; none where it bears none,
-    /// or one with no time it was read at or no memory.
+    /// one with no time it was read at or no memory, or one the
+    /// record's own measure has left behind by more than the span a
+    /// rate is made over: a node that goes on measuring its machine and
+    /// reads its slice no more says one of then, never of now.
     fn said(machine: &Value) -> Option<Self> {
         let slice = &machine["agents_slice"];
+        let at = slice["at"]
+            .as_str()
+            .and_then(|_| clock::ms_of(&slice["at"]))?;
+        let measured = clock::ms_of(&machine["measured_at"]);
+        if measured.is_some_and(|measured| measured.saturating_sub(at) > SPAN_MOST_MS) {
+            return None;
+        }
         Some(Self {
-            at: slice["at"]
-                .as_str()
-                .and_then(|_| clock::ms_of(&slice["at"]))?,
+            at,
             cpu_usec: slice["cpu_usec"].as_u64(),
             memory: slice["memory_bytes"].as_u64()?,
         })
@@ -104,18 +112,18 @@ impl Slices {
     }
 }
 
-/// The part of a disk that is whatever the node walked none of: said
+/// The part of a disk that is whatever its machine measured none of: said
 /// last, and never as a floor, since it is what is left of the disk.
 const REST: &str = "rest";
 
-/// What holds a machine's disk, as its node last walked it.
+/// What holds a machine's disk, as its node last said it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiskUses {
     /// Each part by the node's name for it and its bytes, the largest
     /// first and the rest last.
     pub parts: Vec<(String, u64)>,
-    /// Whether the node walked it whole: a walk its bound cut short
-    /// counted a floor of each part.
+    /// Whether it was measured whole: a measure cut short counted a
+    /// floor of each part.
     pub whole: bool,
 }
 
@@ -139,29 +147,41 @@ impl DiskUses {
     }
 
     /// Each part in words, "work trees 369 GB", in its order: one of a
-    /// walk cut short wears the plus, the rest apart.
+    /// measure cut short wears the plus, the rest apart.
     #[must_use]
     pub fn worded(&self, spoken: &Spoken) -> Vec<String> {
-        let worded = self.parts.iter().map(|(name, bytes)| {
-            let size = spoken.bytes(*bytes);
-            let size = if self.whole || name == REST {
-                size
-            } else {
-                node_cost::floor(&size)
-            };
-            let part = match name.as_str() {
-                "trees" => spoken.word("agents:footprint/partTrees"),
-                "logs" => spoken.word("agents:footprint/partLogs"),
-                "store" => spoken.word("agents:footprint/partStore"),
-                REST => spoken.word("agents:footprint/partRest"),
-                other => other.to_owned(),
-            };
-            spoken.say(
-                "agents:footprint/partHeld",
-                &[("part", &part), ("size", &size)],
-            )
-        });
-        worded.collect()
+        let parts = self.parts.iter();
+        parts.map(|part| self.word(spoken, part)).collect()
+    }
+
+    /// The part that holds the most of the disk, in words, the rest
+    /// among them: the first said is only the largest part measured,
+    /// and what is left of a disk can hold more than any of those.
+    #[must_use]
+    pub fn most(&self, spoken: &Spoken) -> Option<String> {
+        let most = self.parts.iter().max_by_key(|(_, bytes)| *bytes)?;
+        Some(self.word(spoken, most))
+    }
+
+    /// One part in words, a floor where its measure was cut short.
+    fn word(&self, spoken: &Spoken, (name, bytes): &(String, u64)) -> String {
+        let size = spoken.bytes(*bytes);
+        let size = if self.whole || name == REST {
+            size
+        } else {
+            node_cost::floor(&size)
+        };
+        let part = match name.as_str() {
+            "trees" => spoken.word("agents:footprint/partTrees"),
+            "logs" => spoken.word("agents:footprint/partLogs"),
+            "store" => spoken.word("agents:footprint/partStore"),
+            REST => spoken.word("agents:footprint/partRest"),
+            other => other.to_owned(),
+        };
+        spoken.say(
+            "agents:footprint/partHeld",
+            &[("part", &part), ("size", &size)],
+        )
     }
 }
 
@@ -252,7 +272,23 @@ mod tests {
     }
 
     #[test]
-    fn what_holds_a_disk_is_said_largest_first_the_rest_last_and_a_cut_walk_as_floors() {
+    fn a_slice_its_record_has_left_behind_is_never_said_as_now() {
+        let mut stale = machine("2026-12-14T11:50:00Z", 1);
+        stale["measured_at"] = json!("2026-12-14T11:56:00Z");
+        let mut slices = Slices::default();
+        slices.hear(std::iter::once(&stale));
+        assert_eq!(
+            slices.said().count(),
+            0,
+            "a reading its record's measure left six minutes behind isn't one of now"
+        );
+        stale["measured_at"] = json!("2026-12-14T11:54:00Z");
+        slices.hear(std::iter::once(&stale));
+        assert_eq!(slices.said().count(), 1, "one four minutes behind still is");
+    }
+
+    #[test]
+    fn what_holds_a_disk_is_said_largest_first_the_rest_last_and_a_cut_measure_as_floors() {
         let spoken = crate::spoken::spoken();
         let uses = |whole: bool| {
             json!({"disk_uses": {"at": "2026-12-14T12:00:00Z", "whole": whole, "parts": [
@@ -264,8 +300,14 @@ mod tests {
             ]}})
         };
         let said = |whole| DiskUses::said(&uses(whole)).map(|uses| uses.worded(&spoken));
+        let most = DiskUses::said(&uses(true)).and_then(|uses| uses.most(&spoken));
         assert_eq!(
-            said(true).expect("a walk said"),
+            most.as_deref(),
+            Some("the rest 500 GB"),
+            "what holds the most is the rest, where it outweighs each part measured"
+        );
+        assert_eq!(
+            said(true).expect("a measure said"),
             [
                 "work trees 369 GB",
                 "the store 134 GB",
@@ -276,7 +318,7 @@ mod tests {
             "the largest first, the rest last, and a part unknown here by its node's name"
         );
         assert_eq!(
-            said(false).expect("a cut walk said"),
+            said(false).expect("a cut measure said"),
             [
                 "work trees 369+ GB",
                 "the store 134+ GB",
@@ -284,7 +326,7 @@ mod tests {
                 "caches 1.00+ GB",
                 "the rest 500 GB",
             ],
-            "a walk cut short counted floors, and the rest is what is left"
+            "a measure cut short counted floors, and the rest is what is left"
         );
         for unknown in [
             json!({}),

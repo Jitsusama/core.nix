@@ -96,12 +96,12 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
     };
     match realm.uses(cell) {
         Uses::Said(used) => read(words, &used),
-        // One ended runs nothing, and holds nothing to count: its trees
-        // were let go, and its log stays on its machine's disk, where
-        // no node says the size of it apart.
+        // One ended runs nothing to count. Its log stays on its
+        // machine's disk, and so may trees it left, where no node says
+        // the size of either apart.
         _ if !cell.stands.lives() => Worded {
             log: Kept::words(said("notCounted"), Some(said("logEnded"))),
-            trees: Kept::words(words.places.none(), None),
+            trees: Kept::words(said("notCounted"), Some(said("treesEnded"))),
             ..unsaid(words.places.none(), None)
         },
         Uses::Unread(why) => unread(said(match why {
@@ -134,8 +134,8 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
 
 /// What a reading says the cell's log and its trees hold, in that
 /// order. A node from before it read either says neither; one that
-/// says a log and no trees has walked none of this cell's; and a walk
-/// its bound cut short counted a floor, which wears the plus.
+/// says a log and no trees says none of this cell's were measured; and
+/// a measure cut short counted a floor, which wears the plus.
 fn kept(words: &Words, used: &Use) -> (Kept, Kept) {
     let (spoken, footprint) = (&words.places, &words.footprint);
     let why = |key: &str| footprint.word(key).to_owned();
@@ -651,18 +651,21 @@ mod tests {
             kept(&cut)[0],
             noted(
                 "3.20+ GB",
-                "its node's walk of them was cut short, so they hold at least this"
+                "its machine's measure of them was cut short, so they hold at least this"
             ),
-            "a walk its bound cut short counted a floor, which wears the plus"
+            "a measure cut short counted a floor, which wears the plus"
         );
         let unwalked = told(|uses| uses["trees"] = Value::Null);
         assert_eq!(
             kept(&unwalked),
             [
-                noted("\u{2026}", "its machine's node has walked no trees of it"),
+                noted(
+                    "\u{2026}",
+                    "its machine's node says no measure of its trees that is read here"
+                ),
                 whole("12.4 MB")
             ],
-            "a node that says its log and no trees has walked none of its"
+            "a node that says its log and no trees says none were measured"
         );
         let misshapen = told(|uses| uses["trees"] = json!({"bytes": "many"}));
         assert_eq!(
@@ -686,12 +689,14 @@ mod tests {
             [noted("not counted", unheld), noted("not counted", unheld)],
             "what nothing counts says so of its log and trees too, for the same cause"
         );
+        let left = "its node says nothing of a cell that has ended; trees it left are counted \
+                    in its machine's work trees";
         let ended = "its node says nothing of a cell that has ended; its log is counted in its \
                      machine's session logs";
         assert_eq!(
             kept(&but(&json!({"standing": "closed"}), 0)),
-            [whole("none"), noted("not counted", ended)],
-            "an ended cell's trees were let go, and its log stays where no node sizes it"
+            [noted("not counted", left), noted("not counted", ended)],
+            "an ended cell's log, and trees it left, stay where no node sizes them apart"
         );
     }
 }
