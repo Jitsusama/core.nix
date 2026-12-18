@@ -1280,7 +1280,10 @@ onLinux {
   # the machine packages it (readers/runs-reads-a-road.sh). And the units
   # that make its rounds, the path unit that starts one as the folder
   # moves among them, start at login in an order systemd keeps, read by
-  # systemd's verify beside the manager's own units (readers/ordered.sh).
+  # systemd's verify beside the manager's own units (readers/ordered.sh),
+  # with the unit that moves the nodes' state folder ordered before the
+  # stand and the rounds as the account lays it, and in none it keeps
+  # once that move is ordered before the timer or the path unit too.
   mycelium-runs-reader-says-how-each-run-ended =
     let
       unit = name: runsReading.xdg.configFile."systemd/user/${name}".source;
@@ -1306,6 +1309,7 @@ onLinux {
             (unit "sense-reader-runs.timer")
             "runs"
             (unit "sense-reader-runs.path")
+            (unit "own-subvolume-local-state-mycelium.service")
           ]
         }
         touch "$out"
@@ -8327,6 +8331,104 @@ onLinux {
     in
     holds "mycelium-runs-reader-reads-the-roads-named"
       "Of what a machine says of sensing how its runs ended: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
+
+  # The nodes' state folder moves into a subvolume of its own only while
+  # nothing writes in it, so its move is told every service that does
+  # (state-writers.nix): ordered before each, so one a timer fires waits
+  # behind it, and given each to look for running. On 18 December a
+  # machine's had never moved, since the readers' rounds, which it
+  # wasn't told, rewrote a record in the folder every few seconds. The
+  # readers are told to it by being declared, whichever reads, with the
+  # unit that says each off; so is each daemon that says a receptor,
+  # from its own module, where the machine gives it mycelium to say it
+  # with. A timer or a path unit is never told: it writes nothing, and
+  # after the move it would close a cycle (readers/ordered.sh runs that
+  # order through systemd's verify, in the runs reader's check).
+  mycelium-state-move-is-told-every-writer =
+    let
+      # An account with a desktop whose daemons are each given mycelium
+      # to say a receptor with, beside a reader of its runs, and the same
+      # account declaring nothing for Slack's or GitHub's to say.
+      desk =
+        said:
+        account (bareNixos [
+          self.nixosModules.workstation
+          self.nixosModules.graphical
+          {
+            home-manager.users.someone = {
+              imports = [ self.homeModules.slack ];
+              jitsusama = said // {
+                mycelium = both // {
+                  senses.open = [ "runs/hand" ];
+                  readers.runs.roads.hand = "/var/lib/kept-runs/ended";
+                };
+              };
+            };
+          }
+        ]);
+      saying = desk {
+        slack.receptorHosts = [ "git.example" ];
+        slack.receptorOwners.home = [ "someone" ];
+        repos.receptorLogin = "someone";
+      };
+      silent = desk { };
+      move = home: home.systemd.user.services.own-subvolume-local-state-mycelium;
+      waits = home: home.systemd.user.services.own-subvolume-local-state-mycelium-after-quit;
+      before = home: (move home).Unit.Before;
+      # Told to the move and to its waiter, which looks for the same
+      # writers, and ordered before it.
+      told =
+        home: unit:
+        lib.elem unit (before home)
+        && lib.all (asked: lib.hasInfix " --writer ${unit} " (toString asked.Service.ExecStart)) [
+          (move home)
+          (waits home)
+        ];
+      readers = home: lib.filter (lib.hasPrefix "sense-reader-") (before home);
+      daemons = [
+        "slack-unreads.service"
+        "google.service"
+        "call-transcripts.service"
+        "repos-refresh.service"
+      ];
+      held = {
+        "the nodes and the balance aren't told to the move" = lib.all (told bothOn) [
+          "mycelium.service"
+          "mycelium-other.service"
+          "mycelium-balance.service"
+        ];
+        "one with no reader is told one" = readers bothOn == [ ];
+        "a reader declared isn't told with the unit that says it off, or more is" =
+          lib.all (told runsReading) [
+            "sense-reader-runs.service"
+            "sense-reader-runs-stands.service"
+          ]
+          && lib.length (readers runsReading) == 2;
+        "a second reader declared isn't told beside the first" = lib.all (told spendReading) [
+          "sense-reader-spend.service"
+          "sense-reader-spend-stands.service"
+        ];
+        "a timer or a path unit is told" =
+          lib.all (home: !lib.any (unit: !lib.hasSuffix ".service" unit) (before home))
+            [
+              runsReading
+              saying
+            ];
+        "a daemon given mycelium to say a receptor with isn't told" = lib.all (told saying) daemons;
+        "a daemon given none is told" =
+          !lib.any (unit: lib.elem unit (before silent)) [
+            "slack-unreads.service"
+            "repos-refresh.service"
+          ];
+        "an account in no realm moves the folder" =
+          !(apart.systemd.user.services ? own-subvolume-local-state-mycelium);
+        "a Mac is told a writer" = !((mac both).jitsusama.subvolumes.folders ? ".local/state/mycelium");
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-state-move-is-told-every-writer"
+      "Of the writers the move of the nodes' state folder is told: ${lib.concatStringsSep "; " wrong}."
       (wrong == [ ]);
 
   # A module outside this one says a source to the node and names what

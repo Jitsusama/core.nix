@@ -4,26 +4,33 @@
 # move into a tree of its own as the account's manager starts, rather than
 # holding the home's root lock on every write beside Chrome's
 # (modules/subvolumes/home.nix says what that lock cost).
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+#
+# The move is told every unit of this module that writes in the folder
+# (state-writers.nix says why): the nodes, the balance, and the readers
+# of outside sources, whose rounds say how each stands by writing its
+# record there every half minute or so, and whose stand writes it once
+# more as it's stopped. The daemons that say a receptor name themselves
+# from their own modules.
+{ config, lib, ... }:
 let
   cfg = config.jitsusama.mycelium;
-  # Every realm's node keeps its state under this one folder, named as a
-  # path from the home, which is how a folder is given its own subvolume.
-  stateFolder = lib.removePrefix "${config.home.homeDirectory}/" "${config.xdg.stateHome}/mycelium";
+  # Every reader's units are made in one place, readers/rounds.nix, which
+  # names each `sense-reader-SOURCE` and its stand `sense-reader-SOURCE-stands`
+  # whatever module says the source. So the readers are read here from
+  # the services the account has, not listed again: one more reader is
+  # named to the move by being declared.
+  readers = lib.filter (lib.hasPrefix "sense-reader-") (lib.attrNames config.systemd.user.services);
 in
 {
-  imports = [ ../subvolumes/home.nix ];
-
-  config = lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && cfg.realm != null) {
-    jitsusama.subvolumes.folders.${stateFolder}.before = [
-      "mycelium.service"
-      "mycelium-balance.service"
-    ]
-    ++ map (realm: "mycelium-${realm}.service") (lib.attrNames cfg.alsoJoins);
-  };
+  imports = [
+    (import ./state-writers.nix {
+      when = cfg.realm != null;
+      writers = [
+        "mycelium.service"
+        "mycelium-balance.service"
+      ]
+      ++ map (realm: "mycelium-${realm}.service") (lib.attrNames cfg.alsoJoins)
+      ++ map (reader: "${reader}.service") readers;
+    })
+  ];
 }

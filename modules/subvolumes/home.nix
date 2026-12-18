@@ -50,6 +50,12 @@ let
     let
       # A switch starts the unit with its writers already running, and one
       # between writes may hold nothing open, so they're named to it too.
+      # Named, a writer a timer starts is held as well: its start waits
+      # behind the move, being ordered after it, and one mid-run as the
+      # move starts is waited for. A timer or a path unit is never named:
+      # it writes nothing, and ordered after the move it would close a
+      # cycle through the timers' target, which systemd breaks by
+      # dropping a start.
       writers = lib.concatMapStrings (writer: "--writer ${writer} ") settings.before;
       named = "${lib.getExe ownSubvolumes} ${writers}";
       waiter = "${unitOf folder}-after-quit.service";
@@ -70,10 +76,11 @@ let
             Type = "oneshot";
             RemainAfterExit = true;
             ExecStart = "${move} %h/${folder}";
-            # The copy is bounded. Past it come up to three walks of the
-            # folder and five of /proc, seconds each under agents' load,
-            # and a few renames, so this is only a backstop.
-            TimeoutStartSec = settings.seconds + 120;
+            # The copy is bounded, and so is the wait before it for a
+            # writer mid-run, at half a minute. Past them come up to three
+            # walks of the folder and five of /proc, seconds each under
+            # agents' load, and a few renames, so this is only a backstop.
+            TimeoutStartSec = settings.seconds + 150;
           };
           Install.WantedBy = [ "default.target" ];
         };
@@ -118,11 +125,19 @@ in
             type = lib.types.listOf lib.types.str;
             default = [ ];
             description = ''
-              The account's units that write in the folder and start with
-              its manager, so they wait for the move rather than find it.
-              While one runs, as at a switch, the folder stays where it
-              is. A writer the session waits on makes the session wait
-              too.
+              The account's services that write in the folder, every one
+              of them, whether a file there stays open or not: a daemon,
+              and a run a timer or a path unit starts. Each is ordered
+              after the move, so one starting with the account's manager,
+              or fired while the move runs, waits for it rather than
+              finds it. While one goes on running, as at a switch, the
+              folder stays where it is, and the move says every one that
+              does; one only starting, stopping or mid-run is waited for,
+              half a minute at most; and one standing with no process, as
+              a unit kept active once its command has exited, doesn't
+              count. Name the service, never its timer or path unit,
+              which write nothing and can't be ordered after the move. A
+              writer the session waits on makes the session wait too.
             '';
           };
           seconds = lib.mkOption {
