@@ -8,7 +8,6 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::busy;
 use crate::declared::{self, Declared};
 use crate::disk::{self, Band};
 use crate::own_health::{self, Health};
@@ -17,12 +16,15 @@ use crate::room::{self, Room};
 use crate::update;
 use crate::within;
 
+pub(crate) mod agents_slice;
 mod attended;
 mod booted;
 mod built_from;
 mod declares;
+mod disk_uses;
 mod emptied_by;
 mod hardware;
+mod how_busy;
 mod keeps_unattended;
 mod kept_as_said;
 #[cfg(any(target_os = "linux", test))]
@@ -45,10 +47,13 @@ mod talked;
 mod unplaced;
 mod waited;
 mod work_disk;
+pub use agents_slice::AgentsSlice;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
+pub use disk_uses::{DiskUses, PARTS_MOST, Part};
 pub use hardware::{Accelerator, Cpu, Power, power};
+use how_busy::{busy_now, busy_of};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
@@ -641,6 +646,20 @@ pub struct Machine {
         deserialize_with = "booted::heard"
     )]
     pub booted: Option<Booted>,
+    /// What its agents' slice takes ([`AgentsSlice`]); none where it keeps none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "agents_slice::heard"
+    )]
+    pub agents_slice: Option<AgentsSlice>,
+    /// What holds its disks, by part ([`DiskUses`]); none where its guard counts none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "disk_uses::heard"
+    )]
+    pub disk_uses: Option<DiskUses>,
     /// What its node of the realm refused sessions because they run
     /// on a worker machine, the UTC day and the day before
     /// ([`crate::unlike`]). None from a machine measured to stand in
@@ -900,29 +919,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
-}
-
-/// The count processor use is measured from, kept between measures.
-static SAMPLER: std::sync::Mutex<Option<busy::Sampler>> = std::sync::Mutex::new(None);
-
-/// How busy this machine's processors were over the last stretch, where
-/// its system counts it.
-fn busy_now() -> Option<f64> {
-    let ticks = here::ticks()?;
-    // A measure that panicked holding the count left it whole, since a
-    // take writes it at once, so its count is still good to read on.
-    let mut sampler = SAMPLER
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    sampler
-        .get_or_insert_with(busy::Sampler::default)
-        .take(std::time::Instant::now(), ticks)
-}
-
-/// How busy the machine measured from `sources` is, as `count` says, where
-/// they say it is counted.
-fn busy_of(sources: &Sources, count: impl FnOnce() -> Option<f64>) -> Option<f64> {
-    if sources.busy { count() } else { None }
 }
 
 /// The kinds of accelerator. The module's check of what work needs
@@ -1198,6 +1194,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the file it is told of.
         here_mark: None,
         booted: Booted::read(&sources.procs),
+        agents_slice: AgentsSlice::read(sources, &now.to_string()),
+        disk_uses: DiskUses::read(sources.disk_account.as_deref()),
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(sources),
@@ -1913,6 +1911,7 @@ mod tests {
     mod keeps_the_word;
 
     // When a machine booted and what its network carried since.
+    mod says_its_agents_slice;
     mod says_its_boot;
 
     // What a machine's node of the realm itself takes of it.
@@ -1949,6 +1948,7 @@ mod tests {
     // The machines its placer lists, the runs that placer holds,
     // sent to no door yet, and those its node turned away.
     mod says_the_runs_listed;
+    mod says_what_holds_its_disks;
     mod says_what_it_holds_unplaced;
     mod says_what_waited;
 

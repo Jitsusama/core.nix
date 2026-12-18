@@ -12,7 +12,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type OwnEnding,
 	ownEnd,
-	theirsBy,
 } from "../../../extensions/mesh-workflow/tools/end-self.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import { flowFile } from "../../../lib/mesh/own-flow.ts";
@@ -24,6 +23,8 @@ import {
 } from "../../../lib/mesh/remains.ts";
 
 const NOW = Date.parse("2026-12-16T06:00:00Z");
+const asRecorded = (reading: OwnReading) =>
+	reading.asker.by === "cell" ? ("cell" as const) : ("person" as const);
 const ASKED_BY_CELL: OwnReading = {
 	asker: { by: "cell", address: "HARBOR" },
 	open: 4,
@@ -85,7 +86,9 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 		open: { planUnchecked: 3, liveChildren: 0, changes: 1, waiting: 0 },
 		web: ["HARBOR", "KESTRL", "OSPREY", "TERN22"],
 		mayBeTheirs: async () => undefined,
-		showsNoAsk: async () => false,
+		async whose() {
+			return { whose: asRecorded(this.reading), serves: false };
+		},
 		dir,
 		now: () => NOW,
 		messagesSince: () => seen.messages,
@@ -543,31 +546,6 @@ describe("a cell on the person's own ask ending itself", () => {
 		expect(said).toContain("no folder is kept here");
 		expect(seen.closed).toEqual([]);
 		expect(seen.put).toEqual([]);
-	});
-});
-
-describe("what says a session's work may be the person's", () => {
-	const names = (cell?: string) => async () => cell;
-
-	it("is their words in its log, or a log that can't be read, before any node", async () => {
-		const wrote = "the person wrote in this session";
-
-		expect(await theirsBy(wrote, "/run/node.sock", names("HARBOR"))).toBe(
-			wrote,
-		);
-	});
-
-	it("is a node that names no cell as who asked the session's start", async () => {
-		expect(await theirsBy(undefined, "/run/node.sock", names())).toContain(
-			"its node names no cell as who asked this session's start",
-		);
-	});
-
-	it("is nothing where its node names a cell, or the machine names no node to ask", async () => {
-		expect(
-			await theirsBy(undefined, "/run/node.sock", names("HARBOR")),
-		).toBeUndefined();
-		expect(await theirsBy(undefined, undefined, names())).toBeUndefined();
 	});
 });
 

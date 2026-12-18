@@ -427,6 +427,7 @@ if (arriving) {
 		home,
 		scratch,
 		sessions: sessionsDir(home),
+		leftFrom: handoverOf(workspaces, quest, thisMachine()),
 		...here.arriving,
 		// A desk's machine keeps its own hyphae: a done file lays no README.
 		...(onRoom() ? { aboveInto: workspaces } : {}),

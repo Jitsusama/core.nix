@@ -1138,7 +1138,7 @@ The lines are:
    each, and takes 1,024 lines of a word; an end past those is
    refused, and a line past them is judged as one no word named.
 4. `{"Presence": {"session", "body", "leases", "held", "stuck",
-   "started_by", "held_before", "returning"}}`:
+   "started_by", "held_before", "returning", "started_on"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
    id or its starter change, or the `addresses`, `groups`, `stops` or
@@ -1219,21 +1219,28 @@ The lines are:
    (The Socket), which the other end writes
    into the presence as `startedByAs`, only where it is an address and
    the presence names a `held` id. A worker's node is whoever runs on
-   the machine lent, so its word is kept only of an address the hearing
+   the machine lent, so its word is kept of an address the hearing
    machine's rows show on no machine but that worker: none that a
    living session of the hearing machine's own lists, and none that a
    session any other machine sent lists, however long that machine has
-   been out of reach. So a worker names its own sessions, and a cell
-   nothing there has heard of yet, and no other; one not kept is said
-   in the log once a link, with the address. It is judged as the
+   been out of reach. Of an address a session another machine sent
+   lists it is kept only where that machine bears it out, by the
+   `started_on` it says, as below; of one a living session of the
+   hearing machine's own lists, never. So a worker names its own
+   sessions, a cell nothing there has heard of yet, and a cell whose
+   own machine's book counted the start, and no other; one not kept
+   is said in the log once a link, with the address. It is judged as the
    presence is heard, so one kept stays until the worker says that
    presence again, whatever has come to show the address since; and
    said again it is kept still where the row the hearing machine
    keeps of that session through that worker names the same address
    as its starter, in whatever case. So a cell carried to another
    machine stays the starter of each lane it left, and the worker is
-   given no word it lacked. A lane a worker first says after its
-   starter came to show on another machine reads as started by
+   given no word it lacked. A word not kept is judged again as the
+   hearing machine's rows move, 256 such words a link at the most,
+   and is kept once the starter's machine lists the worker and the
+   hold. A lane whose starter shows on another machine that lists
+   no such hold reads as started by
    nobody, and so does one whose row went in between: its end
    carried out, or its worker's node gone longer than the minute a
    session it leaves unnamed is held. Either field a presence
@@ -1288,14 +1295,21 @@ The lines are:
    answered, it is passed over, its id and its names both. The
    end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
-   work, sending each presence with the starters known
-   so far and again once one more is named; a hold named none is asked
+   work. A held session never said on a link is left out of a
+   pass of every session while its node's first answer of it is
+   out, and said by the pass that answer makes, so its first
+   presence names its starter and the other end keeps it once;
+   nothing else the link says waits on the ask. One said already
+   goes with the starters known so far and again once one more is
+   named; a hold named none is asked
    about again after 30 seconds, with the next presence or the next
    minute's keep, and a node that can't say is told of once on the
-   end's standard error, and told again once it answers. A link opened
-   afresh knows no starter until its node first answers, so the other
-   end says none for that long: about 5 seconds, or for a node that
-   can't answer, until it can. An end older than `started_by` says none.
+   end's standard error, and told again once it answers. A node
+   that takes the ask and never answers holds such a session back
+   the 5 seconds an ask waits and no more; it is then said with
+   no starter until the node can say. An end from before this says
+   each at once, with none, and again as its node answers. An end
+   older than `started_by` says none.
    `held_before` is the holds that machine's node says the session
    stood in before the one it is held by now, their ids alone, newest
    first, and `returning` how bringing it back after a boot stands,
@@ -1352,7 +1366,41 @@ The lines are:
    and all a node says of a session that is no map of words says
    neither. The end tells of the first such once while its link
    stands, on its standard error, by the word's key and its session
-   and never by what the word said. A node
+   and never by what the word said.
+   `started_on` is the holds on other machines that the session's
+   cell started, as that machine's node's book of starts names
+   them: each by its machine and its held id, newest first and 64
+   at most. The other end writes it into the presence as
+   `startedOnAs`. A worker's word of a starter whose address shows
+   on another machine is kept where a row that machine sent of the
+   address lists the worker and the hold in its `startedOnAs`, and
+   is dropped where none does. It goes only when it moved since
+   the link last said it of that session, and as an empty list
+   where no hold stands, so a frame that says none leaves the list
+   last said kept. It goes beside a session told cut as beside
+   one told whole, since the judge at the other end reads it by
+   the session's addresses, which a cut keeps. The other end lays
+   it in place of anything
+   the presence says under that name, which it drops first, and
+   only beside a presence the sending end says as its own
+   machine's, never a stub's: each hold on another machine than
+   the sender, by an id a hold could have, none twice. The list
+   grants nothing. One judge reads it, the one that weighs a
+   worker's word of a starter, and a reader takes no `startedOnAs`
+   as leave for anything. Known wrong: where two machines each say
+   what is not so, one listing a hold and the other naming its
+   starter, that starter is kept. The end asks its node with
+   `{"StartedOn": [address]}` apart from the link's other work, by
+   the addresses of each living session of its machine that it
+   tells the other end of, held or not, at the node's own socket:
+   the worker socket, which a session on a worker machine asks,
+   takes no such ask. An address is asked about
+   again after 30 seconds, with the next presence or the next
+   minute's keep, and one ask names 1024 addresses at the most.
+   What a node that can't answer last said stands until it
+   answers, and a node from before the ask is read as saying none.
+   An end from before `started_on` says none and reads past one
+   said. A node
    started again says what its rows say then, so a `let-go` it has
    forgotten is said no longer. An end older than the words says
    neither and drops both: between a newer end and an older, neither
@@ -1458,7 +1506,7 @@ The lines are:
    `ownWindow`, only where it is `true`: that the session is the
    person's own window, by which whoever puts a question to it is
    told to send it to the person; any other value under the name
-   goes with no stub, and a sending node of an older build cuts
+   goes with no stub, and a sending node from before this cuts
    it away, so its asker is told nothing. Of
    `mission`, a stub says what its session said where that is a
    mission of the one shape a node keeps
@@ -1736,14 +1784,17 @@ The lines are:
    link of its own tells another machine of it.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
-   "started_by", "held_before", "returning"}}`: `set` holds each
+   "started_by", "held_before", "returning", "started_on"}}`: `set`
+   holds each
    field at the top of its body that
    is new or changed since the body last sent, as it now reads, and
    `unset` names each field gone. `leases`, `held`, `started_by`,
-   `held_before` and `returning` go as in a `Presence`. The last four
+   `held_before`, `returning` and `started_on` go as in a `Presence`.
+   `held`, `started_by`, `held_before` and `returning`
    go whole each time, so a patch that says none of one leaves none
    kept; one that names no `leases` leaves the holding kept standing,
-   as a `Presence` that names none does. A field that moved goes
+   as a `Presence` that names none does, and one that names no
+   `started_on` leaves the list last said. A field that moved goes
    whole, so a tick goes as
    its `at` alone. The end keeps, of each session, the body last heard
    over the link, until it ends, and makes each patch whole against it
@@ -3002,6 +3053,12 @@ The lines are:
     it. Known wrong: two machines may each hold a different quest
     whose id ends in one tag, and a node that asks several takes
     the first that answers.
+    The id of a document, as a plan's, is a word of the same kind:
+    the answering end asks its node which hypha's record names a
+    document by it, judges and answers by that hypha's id, and the
+    asking end's node takes only a record that names the document.
+    An end or a node from before this refuses one as an id shaped
+    as no hypha's.
     Where `document` is a view's word, `open`, the answer is the
     quest's open view ([A Quest's Open View](the-socket/hyphae.md#a-quests-open-view)),
     which the other end answers of any quest its node holds, asking
@@ -6899,12 +6956,11 @@ Three seams shape a link:
   no machine for it. That node takes it as an agent's start whichever
   machine dialled: stopped where the person stopped agents' starts,
   counted and limited, and strict but where the machine keeps a proven
-  relay's agent fence (above). Such a start from a node from before
-  this may say in its `asked` the quest the asking machine's node
-  gave this machine to write on its own word, for the lane it
-  starts: `"gives": ID` (The Socket, `"Start"`). Only a node from
-  before this gives so, since a quest takes no second session (The
-  Worker Socket, a sprout's `quest`); this end reads the key
+  relay's agent fence (above). Such a start may say in its `asked`
+  the quest the asking machine's node gave this machine to write on
+  its own word, for the lane it starts: `"gives": ID` (The Socket,
+  `"Start"`). A node gives so where the lane's sprout asks it to
+  (The Worker Socket, a sprout's `give`), and this end reads the key
   wherever it is said. It
   weighs that quest before its node is handed anything. One this
   machine shares in its own right is weighed no

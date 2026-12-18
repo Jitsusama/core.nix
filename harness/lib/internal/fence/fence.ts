@@ -465,7 +465,7 @@ export interface FencePlace extends Worktrees {
 	 */
 	readonly naming?: MachineGrants;
 	/**
-	 * pi's folder, git's and nix's in a config home that lies outside
+	 * pi's folder, git's, nix's and the node's in a config home that lies outside
 	 * what the fence keeps read-only already, at their real paths
 	 * (`fence-config-home.ts`), kept read-only as the home folder's
 	 * `.config` is.
@@ -810,10 +810,11 @@ function npmrcArgs(place: FencePlace, disk: Disk): string[] {
 }
 
 /**
- * pi's folder, git's and nix's in a config home elsewhere that the
- * fence binds read-only over themselves, after the mounts `before`:
- * pi reads the commands a push runs from the one, git outside the
- * fence its settings from the next and nix its plugins from the last,
+ * pi's folder, git's, nix's and the node's in a config home elsewhere
+ * that the fence binds read-only over themselves, after the mounts
+ * `before`: pi reads the commands a push runs from the one, git outside
+ * the fence its settings from the next, nix its plugins from the third
+ * and the fence's default the machine's declaration from the last,
  * so bound writable, as `/` is, a command could write what runs as the
  * person later (`fence-config-home.ts`). One that can't be bound is
  * said once a process, since a command can still write it.
@@ -1604,7 +1605,7 @@ export function nixDoor(
  * the home folder's state or data (`homeCloneCode`), and of a
  * repository that is an entry of the home folder, with its `worktrees`
  * (`inHomeGitCode`); and the steer inboxes, and pi's
- * folder, git's and nix's in a config home elsewhere, which the fence
+ * folder, git's, nix's and the node's in a config home elsewhere, which the fence
  * keeps read-only to commands too, wherever they lie. A path through the session's own quest's
  * `TMPDIR` link in the runtime folder is judged where it leads.
  */

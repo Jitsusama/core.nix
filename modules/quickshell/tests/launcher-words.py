@@ -277,8 +277,18 @@ STRAY_UNITS = [
 # Names cased as their own, which open a side word as they're written:
 # a network's generation reads "Wi-Fi 6", a node's link "Ethernet", a
 # resolver's mode "IPv6 automatic", and a cleaner "DeepFilterNet, gentle"
-# or "RNNoise", as their makers write them.
-PROPER = {"Wi-Fi", "Ethernet", "IPv6", "DeepFilterNet", "RNNoise", "YouTube", "Super"}
+# or "RNNoise", as their makers write them. A key goes by its name too: "Super",
+# and "Return", which opens what a Talk's entry says Return there does.
+PROPER = {
+    "Wi-Fi",
+    "Ethernet",
+    "IPv6",
+    "DeepFilterNet",
+    "RNNoise",
+    "YouTube",
+    "Super",
+    "Return",
+}
 
 # A hole a word is filled at, "{asn}", which isn't a word of its own.
 HOLE = re.compile(r"\{\w+\}")

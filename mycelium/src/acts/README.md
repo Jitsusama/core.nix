@@ -25,6 +25,17 @@ What `../acts.rs` keeps apart from itself:
   act runs for: read as an act where each is a hypha's id, and run
   for no one, its asker told what mends it, where it names none or
   what is no id.
+- `takes.rs`: the one word an act takes of whoever asks it where its
+  machine says it takes one (`takes`). The shape any word has, the
+  hosts a row may name, whether a word is an https address on one of
+  them, and what refuses a word for an act that takes none, none for
+  one that takes one, any other word, and every asker of a row that
+  names no host. Its cases are in `takes_word.rs` and with the
+  node's.
+- `takes_word.rs`: the cases of a row that says its act takes a
+  word: read as an act where it names hosts, and run for no ask, its
+  asker told what mends it, where it names none or what is no host's
+  name.
 - `unread.rs`: the rows of a declaration as the node reads them, the
   acts and each row left out for its seconds apart or for a key no
   row holds: the cause, the line the log keeps of it once for what

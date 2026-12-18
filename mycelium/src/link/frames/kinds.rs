@@ -15,7 +15,7 @@ use crate::record::Returning;
 use crate::run::fed::Feed;
 use crate::share::exchange::{Say, carried_beside::sworn, carried_beside::sworn::SwornBy};
 use crate::wire::relayed_ended::HoldEnded;
-use crate::wire::{Entered, Ran, Reply, Run, Start};
+use crate::wire::{Entered, Ran, Reply, Run, Start, StartedOnSaid};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -113,6 +113,10 @@ pub enum Frame {
             deserialize_with = "before::returning_read"
         )]
         returning: Option<Box<Returning>>,
+        /// The holds on other machines its cell started, said as
+        /// they move ([`StartedOnSaid`]).
+        #[serde(default, skip_serializing_if = "StartedOnSaid::is_none")]
+        started_on: StartedOnSaid,
     },
     /// A living session of this end's machine, as what moved of its
     /// presence since this link last said it ([`patch`]), with its leases,
@@ -153,6 +157,9 @@ pub enum Frame {
             deserialize_with = "before::returning_read"
         )]
         returning: Option<Box<Returning>>,
+        /// The holds its cell started, as a presence says them.
+        #[serde(default, skip_serializing_if = "StartedOnSaid::is_none")]
+        started_on: StartedOnSaid,
     },
     /// A session of this end's machine has ended.
     Ended {

@@ -28,10 +28,10 @@ use super::{Keys, Maker, OrNone, Typed, once, text};
 /// `"surface": WORD` ([`super::Sprout::surface`]). Where a cell's
 /// session asked it and that node proved which session that is, it
 /// says `"asker": ID`, that session's id. Where that node is a worker
-/// machine's from before this, the start a lane it sprouted on a
-/// worker machine beside it, and it gave that machine the quest the
-/// lane works on its own word, it said `"gives": QUEST`, that quest's
-/// id: no node says it now, and it is read of such a node still.
+/// machine's, the start is a lane it sprouts on a worker machine
+/// beside it and it gave that machine the quest the lane works on its
+/// own word, as the sprout asked ([`super::Sprout::give`]), it says
+/// `"gives": QUEST`, that quest's id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asked {
     /// Who asked, as the counting node read the asking process.
@@ -52,10 +52,9 @@ pub struct Asked {
     pub asking_session: Option<String>,
     /// The quest the node that counted the start gave, on its own
     /// word, to the worker machine beside it that it relays the start
-    /// to, where it gave one: the quest the lane works. A node from
-    /// before this says it and no node does now; that node's word
-    /// and never its asker's, read by the end of a link that hears
-    /// a worker machine beside it and by nothing else.
+    /// to, where it gave one: the quest the lane works. That node's
+    /// word and never its asker's, read by the end of a link that
+    /// hears a worker machine beside it and by nothing else.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gives: Option<String>,
     /// How the asking session's hold stood as that node counted it,

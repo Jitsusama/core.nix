@@ -10,7 +10,8 @@
 //! under another moment than `done`'s is of an older done and unread.
 //! The daemon writes it as Mark It Done and Put It Off ask it to, so the
 //! shell writes no file for them (Y2YBTS, 2026-11-10), and reads the file
-//! afresh first, since the orchestrator may clear what Joel said. It's
+//! afresh first, since the orchestrator may clear what Joel said. A
+//! put-off he takes back leaves `notNow`, and nothing else moves. It's
 //! written beside and renamed into place, so nothing reads it half
 //! written, and the daemon's own watch on it hears it as any write.
 
@@ -61,20 +62,51 @@ pub struct Saying<'a> {
     pub raised: Option<&'a str>,
 }
 
+/// That no put-off of Joel's stands on the to-do `item`, so there was
+/// none to take back.
+pub fn no_not_now(item: &str) -> Refused {
+    refused(
+        "no-not-now",
+        format!(
+            "no not-now of his stands on {item}, so there was none to take back: its row \
+             as it reads now shows what can be done with it"
+        ),
+    )
+}
+
+/// All Joel said, as the file at `path` holds it now; nothing where
+/// there is no file yet.
+fn read(path: &Path) -> Result<Map<String, Value>, Refused> {
+    match fs::read_to_string(path) {
+        Ok(text) => match serde_json::from_str::<Value>(&text) {
+            Ok(Value::Object(word)) => Ok(word),
+            // What can't be read is left as it is, rather than written
+            // over with all Joel said before it lost.
+            _ => Err(refused("refused", "settled.json isn't an object")),
+        },
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(error) => Err(refused("refused", error.to_string())),
+    }
+}
+
+/// Drops Joel's put-off on the to-do `item`, whatever it was given on,
+/// so the to-do is told by what else he said of it; where the file
+/// holds none for it, nothing is written.
+pub fn taken_back(path: &Path, item: &str) -> Result<(), Refused> {
+    let mut word = read(path)?;
+    let put = word.get_mut("notNow").and_then(Value::as_object_mut);
+    if put.and_then(|put| put.remove(item)).is_none() {
+        return Err(no_not_now(item));
+    }
+    written(path, &Value::Object(word).to_string())
+        .map_err(|error| refused("refused", error.to_string()))
+}
+
 /// Keeps Joel's word `act`, `done` or `notNow`, on the to-do `item`,
 /// which says `now`, at `at` milliseconds.
 pub fn settle(path: &Path, act: &str, item: &str, now: Saying, at: u64) -> Result<(), Refused> {
     let field = field_of(act)?;
-    let mut word = match fs::read_to_string(path) {
-        Ok(text) => match serde_json::from_str::<Value>(&text) {
-            Ok(Value::Object(word)) => word,
-            // What can't be read is left as it is, rather than written
-            // over with all Joel said before it lost.
-            _ => return Err(refused("refused", "settled.json isn't an object")),
-        },
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Map::new(),
-        Err(error) => return Err(refused("refused", error.to_string())),
-    };
+    let mut word = read(path)?;
     for each in ["done", "notNow"] {
         if !word.get(each).is_some_and(Value::is_object) {
             word.insert(each.to_owned(), json!({}));

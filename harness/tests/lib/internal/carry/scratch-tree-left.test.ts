@@ -95,7 +95,12 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 		const { kinds, said } = await carriedWith(detachedAt("left"));
 
 		expect(kinds).toEqual(["carried", "skipped"]);
-		expect(said.stayed).toEqual([{ path: "left/", why: LEFT, needed: true }]);
+		// What git keeps of a tree differs by its release, so no weight is named.
+		expect(said.stayed).toMatchObject([
+			{ path: "left/", why: LEFT, needed: true },
+		]);
+		expect(said.stayed[0]?.bytes, "it says its weight").toBeGreaterThan(0);
+		expect(said.stayed[0]?.entries, "and its entries").toBeGreaterThan(1);
 		expect(said.stayedNeeded).toBe(1);
 		expect(said.files, "the notes went").toBe(1);
 	});
@@ -108,7 +113,7 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 		});
 
 		expect(kinds).toEqual(["carried", "skipped"]);
-		expect(said.stayed).toEqual([
+		expect(said.stayed).toMatchObject([
 			{ path: "snapshot/", why: LEFT, needed: true },
 		]);
 	});
@@ -124,7 +129,9 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 		);
 
 		expect(kinds).toEqual(["carried", "refused"]);
-		expect(said.stayed).toEqual([{ path: "own/", why: LEFT, needed: true }]);
+		expect(said.stayed).toMatchObject([
+			{ path: "own/", why: LEFT, needed: true },
+		]);
 	});
 
 	// The walk stops at a folder that stays by its name, and counts it
@@ -137,11 +144,9 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 		const { kinds, said } = await carriedWith(detachedAt(name));
 
 		expect(kinds).toEqual(["carried", "skipped"]);
-		expect(said.stayed).toContainEqual({
-			path: `${name}/`,
-			why: LEFT,
-			needed: true,
-		});
+		expect(said.stayed).toContainEqual(
+			expect.objectContaining({ path: `${name}/`, why: LEFT, needed: true }),
+		);
 		expect(said.stayedNeeded).toBe(1);
 	});
 
@@ -155,7 +160,9 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 		);
 
 		expect(kinds).toEqual(["carried", "refused"]);
-		expect(said.stayed).toEqual([{ path: "plain/", why: LEFT, needed: true }]);
+		expect(said.stayed).toEqual([
+			{ path: "plain/", why: LEFT, needed: true, bytes: 13, entries: 1 },
+		]);
 		expect(said.files, "only the notes went").toBe(1);
 	});
 
@@ -188,7 +195,9 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 		});
 
 		expect(kinds).toEqual(["skipped"]);
-		expect(said.stayed).toEqual([{ path: "left/", why: LEFT, needed: true }]);
+		expect(said.stayed).toMatchObject([
+			{ path: "left/", why: LEFT, needed: true },
+		]);
 		expect(said.stayedNeeded).toBe(1);
 	});
 

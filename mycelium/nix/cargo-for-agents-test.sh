@@ -10,7 +10,9 @@
 # answers as cargo did; that a session whose lock is held or missing
 # stays, and nothing behind a link goes; and that a person's and a lent
 # builder's shed nothing. Off Linux nothing is shed, and the cases hold
-# the folder to staying whole.
+# the folder to staying whole. Last, that a stop sent to an agent's cargo
+# alone, not its group, reaches the run it waits for, and it ends as that
+# run does with nothing shed.
 #
 #   cargo-for-agents-test.sh SHIM CARGO
 set -euo pipefail
@@ -203,4 +205,50 @@ if [[ "${kind}" == Linux ]]; then
   leaves "an agent's cargo shed a session whose lock was held" "${wanted}" 0 "${top}" \
     env -i PATH="${knowing}" PI_CODING_AGENT=1 "${shim}" test
   exec {kept}<&-
+fi
+
+# A nix-offload whose run of cargo says it has begun and goes on until
+# it is told to stop, which it says too, ending as one stopped does.
+lasting=$(mktemp -d)
+nap=$(command -v sleep)
+cat >"${lasting}/nix-offload" <<EOF
+#!${BASH}
+if [ "\$#" = 4 ]; then exec "\$3"; fi
+trap 'kill "\$!"; echo stopped >"${lasting}/said"; exit 143' TERM
+"${nap}" 60 &
+echo "\$\$" >"${lasting}/runs"
+wait "\$!"
+EOF
+chmod +x "${lasting}/nix-offload"
+
+# The shim is asked behind this shell, in the place of the shell asked,
+# so the stop goes to the shim and to nothing it started.
+top=$(built)
+(cd "${top}/src" && exec env -i PATH="${lasting}" PI_CODING_AGENT=1 "${shim}" test) >/dev/null &
+asked=$!
+for _ in {1..100}; do
+  if [[ -s "${lasting}/runs" ]]; then break; fi
+  "${nap}" 0.1
+done
+if [[ ! -s "${lasting}/runs" ]]; then
+  echo "an agent's cargo didn't start the run it was asked for within ten seconds" >&2
+  kill "${asked}" 2>/dev/null || true
+  exit 1
+fi
+kill -s TERM "${asked}"
+ended=0
+wait "${asked}" || ended=$?
+if [[ ! -s "${lasting}/said" ]]; then
+  echo "a stop sent to an agent's cargo alone didn't reach the run it waited for" >&2
+  kill "$(<"${lasting}/runs")" 2>/dev/null || true
+  exit 1
+fi
+if ((ended != 143)); then
+  printf "an agent's cargo that was stopped exited %s where its run exited 143\n" "${ended}" >&2
+  exit 1
+fi
+holds=$(held "${top}/target")
+if [[ "${holds}" != "${whole}" ]]; then
+  printf "an agent's cargo that was stopped shed its folder, which holds:\n%s\n" "${holds}" >&2
+  exit 1
 fi
