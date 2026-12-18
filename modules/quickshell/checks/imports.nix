@@ -400,6 +400,7 @@
     "launcher/ActsSaid.js"
     "launcher/Ago.js"
     "launcher/AskChanged.js"
+    "launcher/AskLife.js"
     "launcher/ForYou.js"
     "launcher/ForYouAsks.js"
     "launcher/ForYouCells.js"

@@ -6,6 +6,7 @@
   "launcher/AskChanged.js"
   "launcher/Explainer.qml"
   "launcher/Explaining.js"
+  "launcher/AskLife.js"
   "launcher/NowGroups.js"
   "launcher/ForYou.js"
   "launcher/ForYouAsks.js"

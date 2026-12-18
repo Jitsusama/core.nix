@@ -417,7 +417,10 @@ in
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
   # One he answered that waits again is told, rung or left silent, and
   # says why on its row, as modules/quickshell/tests/waiting-word.qml
-  # holds WaitingWord.js and launcher/NeedsYou.js to.
+  # holds WaitingWord.js and launcher/NeedsYou.js to. And an ask the agents
+  # daemon serves that stands on no row of his list is said once past its
+  # bound, as modules/quickshell/tests/ask-life.qml holds
+  # launcher/AskLife.js to.
   needs-you-is-true =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -430,6 +433,8 @@ in
       cp ${../tests/waiting-word.qml} waiting-word.qml
       cp ${../tests/far-record.js} far-record.js
       cp ${../tests/wants-left.qml} wants-left.qml
+      cp ${../tests/ask-life.qml} ask-life.qml
+      cp ${../launcher/AskLife.js} AskLife.js
       ${copied [
         "Rides.js"
         "Waiting.js"
@@ -446,6 +451,7 @@ in
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-word.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml ask-life.qml
       touch $out
     '';
 
