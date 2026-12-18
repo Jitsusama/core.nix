@@ -179,7 +179,8 @@ in
         What the machine declares to its realm, as mycelium reads a
         declaration: its agents and its fences. It's written to
         /etc/mycelium/declared.json, and the node is started with it
-        and the end root kept beside it.
+        and the end root kept beside it. `lands_parked` is never
+        given here: it's declared where `worker.landsParked` is set.
       '';
     };
     mycelium = lib.mkOption {
@@ -378,7 +379,21 @@ in
     # The group of mycelium and worker alone.
     users.groups.mesh.gid = cfg.meshGid;
 
-    environment.etc."mycelium/declared.json".text = builtins.toJSON cfg.declared;
+    # What the machine's repository gave and, only where its session
+    # program lands a parked arrival (worker/nixos.nix, landsParked),
+    # that it lands a session parked, in mycelium's word. The word
+    # hangs from that one setting, which its launchers take a parked
+    # arrival by, so no machine says it of a launcher that takes none:
+    # a repository that writes it here itself is refused.
+    environment.etc."mycelium/declared.json".text =
+      assert lib.assertMsg (!(cfg.declared ? lands_parked)) ''
+        gcp-node's declared says lands_parked itself: set
+        jitsusama.gcp-node.worker.landsParked, which has each launcher
+        take a parked arrival too, and the word is declared from it.
+      '';
+      builtins.toJSON (
+        cfg.declared // lib.optionalAttrs cfg.worker.landsParked { lands_parked = true; }
+      );
 
     # The mycelium the link's key runs, by the system's path (node-keys
     # below), and the one a login as either account finds.

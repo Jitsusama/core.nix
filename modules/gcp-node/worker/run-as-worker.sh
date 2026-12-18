@@ -65,6 +65,25 @@
 # when it opens with mycelium's own arrive, and pi-in-session runs the
 # same steps itself, checking each word's kind.
 #
+# A session at rest that is moved arrives parked (mycelium's
+# src/carry/arrival/parked.rs): no pi starts, and its start is sh -c
+# SCRIPT pi-carry QUEST FROM SESSION BY WHY, nine words, the script
+# one line that becomes pi-carry's arrive with `--parked`, which lays
+# the session down and ends 75 so its hold reads parked (KP0L6A
+# 9d37ad60). Run as a plain command in the fence it lands nothing,
+# as an arrival didn't. So where the machine says its session's
+# program lands one (landsParked), it goes to that program as
+# `--arrive QUEST FROM SESSION`, by and why joined to their flags,
+# and `--parked` last, with no `--` and no word after, as none is
+# told to a pi that never starts; the launcher ends as that program
+# ends. It is taken only as exactly those nine words, behind a hold's
+# shell or not, the script mycelium's own letter for letter: a word
+# more or fewer, or a script any letter off, is no parked arrival and
+# goes where it went, so no other work comes in behind one. A machine
+# that doesn't say so runs the nine words as any command, as every
+# machine did, and the beside launcher refuses one as it refuses an
+# arrival.
+#
 # The node's pass that lays a session's scratch ahead, where it would
 # land before any carry is ordered, comes as the login shell's six
 # words and then PROGRAM ahead QUEST --session SESSION --from MACHINE,
@@ -119,7 +138,8 @@
 # session and sessionLevel,
 # pi-as-worker and its level, empty for the unfenced level, whose pi
 # runs as any command, and for the beside launcher; besideOnly, 1 for
-# the beside launcher; stops, the folder the person's stops are kept
+# the beside launcher; landsParked, 1 where the machine's session
+# program lands a parked arrival; stops, the folder the person's stops are kept
 # in; trees, the folder every tree is cut in; jq, mv and rm, which a
 # stop's give and take are read and kept by; stopRuns, the stopper;
 # systemdRun, which makes a run's scope; cgroups, where the kernel's
@@ -490,6 +510,18 @@ if [[ -n "${session-}" ]] || ((beside)); then
       ((${#carried[@]} == 8)) || arrival+=("--by=${carried[8]}" "--why=${carried[9]}")
       besideRefuses
       alongside "${sudo:?}" -n -u root -- "${session}" "${sessionLevel:?}" "${arrival[@]}" -- "${carried[7]}"
+    fi
+    # mycelium's script for a parked arrival, whole: its SCRIPT, in
+    # src/carry/arrival/parked.rs.
+    parks="exec pi-carry arrive \"\$1\" --from \"\$2\" --session \"\$3\""
+    parks+=" --by=\"\$4\" --why=\"\$5\" --parked"
+    if [[ "${landsParked:?}" == 1 ]] && ((${#carried[@]} == 9)) &&
+      [[ "${carried[1]}" == -c && "${carried[2]}" == "${parks}" ]] &&
+      [[ "${carried[3]}" == pi-carry ]]; then
+      besideRefuses
+      alongside "${sudo:?}" -n -u root -- "${session}" "${sessionLevel:?}" --arrive \
+        "${carried[4]}" "${carried[5]}" "${carried[6]}" "--by=${carried[7]}" "--why=${carried[8]}" \
+        --parked
     fi
   fi
   if ((beside == 0 && at == 0 && command == 7)) && [[ "${2}" == -lc && -n "${treeAhead-}" ]]; then
