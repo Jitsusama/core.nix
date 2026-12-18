@@ -2394,6 +2394,47 @@ while its session runs nowhere or on a third machine, where it read
 `stuck` half an hour after it was kept, until it is seen back. A node
 from before this word shows the record as it is told it.
 
+A carry whose quest has ended is settled inside its day. The trees a
+carried session left are let go by its done file, which lies in the
+quest's scratch on the machine it left, and an end of a link that
+finds a quest ended at both ends takes that scratch away (A Shared
+Quest). So before it does, that end, which may be a process apart
+from the node, reads `carries.jsonl` and, under its lock held two
+seconds at most, `settles.jsonl` in the node's state folder. Where a
+carry from this machine of that quest, the newest of its session and
+kept within the week, has no line that stands for good, and its
+session's done file lies in the quest's handover folder for this
+machine, the scratch stays and is asked of again a minute on: through
+a `kept` line with `again`, since `pi-carry` is asked again by the
+same file, and until the week from the carry's order has passed.
+Where no handover folder for this machine is in the scratch, neither
+file is read and nothing is held. Where either can't be read, or the
+lock isn't had, the scratch stays until they read, the log saying so
+once a process. The end that holds a scratch so lays a mark,
+`settles-ended/<quest>.jsonl` beside `settles.jsonl`: one line,
+`at`, when it found the quest ended with a carry waited on, and
+`waits`, at most eight of those carries, each `carry` and `address`.
+It is written whole aside, for its own account alone, and moved into
+place, with neither it nor its folder synced, since a mark lost is
+laid again at the next try; and only where none stands that reads or
+a carry waited on was kept after its `at`, never once a try. At each
+look the node settles a carry from here that stands `arrived` and
+was kept before the `at` of its quest's mark, whatever its day; one
+kept after it, of a quest grown again, waits its day. A mark that
+isn't there, is empty or says no time hurries nothing, and at most
+its first 4096 bytes are read. The try that finds no carry waited on
+takes the mark away, the log naming each carry it named that never
+settled, whose trees then stay for good; so does one that finds the
+handover folder gone. At most 64 marks stand: past that none is
+laid, the log saying so once, the scratch stays all the same and its
+carry is settled at its day. A carry this node never saw arrive is
+not hurried, so its scratch stays until the week has passed and its
+trees stay after. A quest a session ends on the machine a carry left
+has its scratch taken by that session's own program, which asks
+nothing here. An end from before this word lays no mark and takes
+the scratch as it did; a node from before it reads none and settles
+at its day, the scratch held until then.
+
 A `pi-carry settle` of a whole carry says one line more, last, of
 the record its machine keeps of the session it carried:
 `{"kind": "record", "session", "whole"}`, with `lacks`, a list, where

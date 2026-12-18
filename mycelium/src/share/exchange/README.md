@@ -188,7 +188,9 @@ in its own `tests`, under `tests/`, and:
   account keeps the machine's scratches, by that account, asked
   by the process that swept, and one that stayed while a session
   of its hypha was held here asked of afresh once that session
-  goes.
+  goes. One holding the done file of a carry from this machine
+  not settled yet is let be until it is, as carry says
+  (`src/carry/settle/ended.rs`).
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.

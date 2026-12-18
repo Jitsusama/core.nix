@@ -20,7 +20,10 @@
 //! kept, is asked again only by a node started afresh, which settling
 //! allows. A carry whose session is seen back here isn't due, nor is any
 //! but each session's newest carry, so a session carried back and on again
-//! is settled by its later carry alone.
+//! is settled by its later carry alone. A carry whose hypha has ended at
+//! both ends of a link is settled inside its day, and the hypha's scratch,
+//! which holds the done file its trees are let go by, stays until it is
+//! (`ended`).
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File, OpenOptions};
@@ -36,6 +39,7 @@ use serde_json::{Value, json};
 use super::kept::{self, Kept, State};
 use super::{PI_CARRY, shown};
 
+mod answered;
 mod asked;
 pub(crate) mod asks;
 pub mod ended;
@@ -409,20 +413,7 @@ impl Settler {
     ///
     /// When the file is there but can't be read.
     pub fn settled(&self) -> io::Result<HashMap<String, Value>> {
-        let lines = match read_lines(&self.settles.kept) {
-            Ok(lines) => lines,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(HashMap::new()),
-            Err(error) => return Err(error),
-        };
-        // A line torn by a write cut short is passed over, as a lost answer.
-        Ok(lines
-            .lines()
-            .filter_map(|line| {
-                let mut line: Value = serde_json::from_str(line).ok()?;
-                let carry = line.as_object_mut()?.remove("carry")?;
-                Some((carry.as_str()?.to_owned(), line))
-            })
-            .collect())
+        answered::read(&self.settles.kept)
     }
 
     /// Settles `carry` on a thread of its own, unless it is being settled
