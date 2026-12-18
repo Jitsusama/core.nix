@@ -1109,10 +1109,11 @@ impl Inputs {
     /// and nothing is written for it (landed.rs's `mark`).
     fn read_landings(&mut self, keys: &[String], now: i64, paths: &Paths) -> bool {
         let (records, held) = self.landed();
-        if !self
-            .read
-            .mark(keys, now, (&landed::served(&records), &held))
-        {
+        if !self.read.mark(
+            keys,
+            now,
+            (&landed::served(records.iter().map(|one| &**one)), &held),
+        ) {
             return false;
         }
         if let Err(why) = self.read.write(&paths.landed) {

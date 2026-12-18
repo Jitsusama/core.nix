@@ -727,7 +727,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         if !Arc::ptr_eq(&held_landed, served.landed()) {
             held_landed = Arc::clone(served.landed());
             if !moved.is_empty() {
-                landings.hold(held_landed.iter());
+                landings.hold(held_landed.iter().cloned());
             }
         }
         let windows = moved.holds(windows::KIND);

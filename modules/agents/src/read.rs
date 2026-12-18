@@ -258,7 +258,7 @@ mod tests {
                 "landed": {"key": "s o#2 at", "read": 5}}),
             json!({"key": "row:agents:SKIFF", "kind": "row"}),
         ];
-        landings.hold(records.iter());
+        landings.hold(records.into_iter());
         landings
     }
 

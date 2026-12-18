@@ -29,7 +29,6 @@ use crate::cells;
 use crate::clock;
 use crate::closed;
 use crate::drawer;
-use crate::feedback;
 use crate::floor::Floor;
 use crate::inboxes;
 use crate::joels::JoelCan;
@@ -356,9 +355,11 @@ pub struct Inputs {
 /// Landed's records as last made, which only `landed` reads or keeps.
 /// Behind a lock and shared by count, never a cell's own, so the inputs
 /// are read from the thread of a search while the loop makes the rows
-/// (`watching.rs`'s `holding`).
+/// (`watching.rs`'s `holding`). Kept on the heap, since the inputs are
+/// handed about whole and what was made is only ever read through
+/// the lock.
 #[derive(Default)]
-pub struct LandedCache(Mutex<Option<LandedMade>>);
+pub struct LandedCache(Mutex<Option<Box<LandedMade>>>);
 
 /// Landed's records as made, and the keys held, kept while what they
 /// were made from reads the same.
@@ -372,8 +373,11 @@ struct LandedMade {
     /// The minute they were made in, which only a clock set back
     /// comes before.
     minute: i64,
-    records: Arc<Vec<Value>>,
+    records: Arc<Vec<Arc<Value>>>,
     held: Arc<HashSet<String>>,
+    /// The records apart by who landed each, of which the next making
+    /// makes again only those whose sayings moved (landed/apart.rs).
+    apart: landed::Apart,
     /// When a landing next reads otherwise by the clock alone, as one
     /// leaving the day it asks for does (landed.rs's `turns`), to the
     /// minute Landed is weighed in, or none while none is to.
@@ -392,6 +396,20 @@ impl LandedMade {
     /// set back to before they were made.
     fn stands_at(&self, now: i64) -> bool {
         now.div_euclid(60_000) >= self.minute && self.due.is_none_or(|due| now < due)
+    }
+
+    /// Whether all that every landing's record reads alike stands as
+    /// these were made from it, so only the landings whose own sayings
+    /// moved are owed a making: what runs here, how many of Joel's
+    /// words on landings are kept and the talks they were sent as,
+    /// what a machine is called, and the quests' titles. The clock is
+    /// each landing's own to weigh, set back too (landed/apart.rs).
+    fn alike(&mut self, inputs: &Inputs) -> bool {
+        self.from.fed_back == inputs.fed_back.len()
+            && self.from.carried == inputs.carried
+            && self.from.renamed == inputs.measured.renamed()
+            && self.titled_by(&inputs.quests)
+            && self.told_by(inputs)
     }
 
     /// Whether `quests` title each quest as they did when these were
@@ -961,52 +979,71 @@ impl Inputs {
     /// whenever a quest moved at all, weighing and making them was
     /// 18.8% of the daemon's samples on the laptop's fast cores at
     /// rest, before the read of each against the last served (perf,
-    /// 2026-12-18).
-    pub fn landed(&self) -> (Arc<Vec<Value>>, Arc<HashSet<String>>) {
+    /// 2026-12-18). Made again, only the landings of those whose own
+    /// sayings moved are (landed/apart.rs), unless what every landing
+    /// reads alike moved (`LandedMade::alike`); a record that stands
+    /// is the one shared before.
+    pub fn landed(&self) -> (Arc<Vec<Arc<Value>>>, Arc<HashSet<String>>) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |since| since.as_millis());
         self.landed_at(i64::try_from(now).unwrap_or(0))
     }
 
-    fn landed_at(&self, now: i64) -> (Arc<Vec<Value>>, Arc<HashSet<String>>) {
-        let live: Vec<Session> = self
+    fn landed_at(&self, now: i64) -> (Arc<Vec<Arc<Value>>>, Arc<HashSet<String>>) {
+        let keyed: Vec<(&str, Session)> = self
             .sessions
             .records()
-            .map(|(_, one)| Session(one))
-            .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
+            .map(|(key, one)| (key, Session(one)))
+            .filter(|(_, one)| matches!(one.lives(), Lives::Running | Lives::Parked))
             .collect();
+        let live: Vec<Session> = keyed.iter().map(|(_, one)| *one).collect();
         let mut made = self
             .landed_made
             .0
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        if let Some(made) = made.as_mut()
-            && made.from.reads(self, &live)
-            && made.stands_at(now)
-            && made.titled_by(&self.quests)
-            && made.told_by(self)
-        {
-            return (Arc::clone(&made.records), Arc::clone(&made.held));
+        let mut apart = landed::Apart::default();
+        if let Some(made) = made.as_mut() {
+            if made.from.reads(self, &live)
+                && made.stands_at(now)
+                && made.titled_by(&self.quests)
+                && made.told_by(self)
+            {
+                return (Arc::clone(&made.records), Arc::clone(&made.held));
+            }
+            // Kept apart, they are made again in part, unless what
+            // every landing reads alike moved.
+            if made.alike(self) {
+                apart = std::mem::take(&mut made.apart);
+            }
         }
         let said = self.fed_talks();
-        let (records, held) = self.landed_from(&live, &said, now);
-        let (records, held) = (Arc::new(records), Arc::new(held));
-        // A live session's own landings leave the day as the node's do.
-        let carried = live
+        let talks: HashMap<String, Talk> = said
             .iter()
-            .filter_map(|one| one.presence()?["landings"].as_array())
-            .flatten();
-        let due = self
-            .landings
-            .records()
-            .map(|(_, one)| one)
-            .chain(self.seen.records())
-            .chain(carried)
-            .flat_map(|one| landed::turns(one, now))
-            .min()
-            .map(|turn| turn.saturating_add(59_999).div_euclid(60_000) * 60_000);
-        *made = Some(LandedMade {
+            .flatten()
+            .map(|talk| (talk.id.clone(), talk.clone()))
+            .collect();
+        // Read of the machines when a drawer made again first says one.
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
+        let (records, held, turn) = apart.made(&landed::From {
+            landings: &self.landings,
+            seen: &self.seen,
+            live: &keyed,
+            read: &self.read,
+            carried: &self.carried,
+            words: &self.words,
+            called: &called,
+            titles: &self.quest_titles(),
+            fed_back: &self.fed_back,
+            talks: &talks,
+            now,
+        });
+        let (records, held) = (Arc::new(records), Arc::new(held));
+        let due = turn.map(|turn| turn.saturating_add(59_999).div_euclid(60_000) * 60_000);
+        *made = Some(Box::new(LandedMade {
+            apart,
             from: LandedFrom::of(self, &live),
             talks: self.talks.taken(),
             said,
@@ -1018,7 +1055,7 @@ impl Inputs {
             records: Arc::clone(&records),
             held: Arc::clone(&held),
             due,
-        });
+        }));
         (records, held)
     }
 
@@ -1117,37 +1154,6 @@ impl Inputs {
             }
         }
         said
-    }
-
-    fn landed_from(
-        &self,
-        live: &[Session],
-        said: &[Option<Talk>],
-        now: i64,
-    ) -> (Vec<Value>, HashSet<String>) {
-        let (mut records, held) = landed::landed(
-            self.landings
-                .records()
-                .map(|(_, one)| one)
-                .chain(self.seen.records()),
-            live,
-            &self.read,
-            now,
-        );
-        landed::waiting_for_switch(&mut records, &self.carried);
-        let titles = self.quest_titles();
-        let machines = self.called();
-        let called = |name: &str| machines.said(name).to_owned();
-        landed::drawn(&mut records, (&self.words, &called), &titles, &self.carried);
-        if !self.fed_back.is_empty() {
-            let talks: HashMap<String, Talk> = said
-                .iter()
-                .flatten()
-                .map(|talk| (talk.id.clone(), talk.clone()))
-                .collect();
-            feedback::told(&mut records, &self.fed_back, &talks, &self.words);
-        }
-        (records, held)
     }
 
     /// What sessions running or parked answered of Joel's talks, read or
@@ -1773,7 +1779,7 @@ mod tests {
     }
 
     /// How many landings Landed's records hold.
-    fn landings_in(records: &[Value]) -> usize {
+    fn landings_in(records: &[Arc<Value>]) -> usize {
         records.iter().filter(|one| one["kind"] == "landed").count()
     }
 
@@ -1838,7 +1844,7 @@ mod tests {
             {"key": "landing:s-p:o#2", "session": "s-p", "ref": "o#2", "at": ahead,
              "posted": {"kind": "review", "change": "o/r#2"}}
         ]}));
-        let tries = |records: &[Value]| {
+        let tries = |records: &[Arc<Value>]| {
             let one = records.iter().find(|one| one["landed"]["ref"] == "o#1");
             one.map(|one| one["landed"]["tries"].clone())
         };
@@ -2137,7 +2143,7 @@ mod tests {
              "at": "2026-11-11T01:00:00Z", "what": "One"}]}));
         let now = 1_763_000_000_000;
         let mut was = inputs.landed_at(now).0;
-        let remade = |was: &mut Arc<Vec<Value>>, inputs: &Inputs, what: &str| {
+        let remade = |was: &mut Arc<Vec<Arc<Value>>>, inputs: &Inputs, what: &str| {
             let made = inputs.landed_at(now).0;
             assert!(
                 !Arc::ptr_eq(was, &made),
@@ -2238,6 +2244,83 @@ mod tests {
         remade(&mut was, &inputs, "a talk, with something fed back");
     }
 
+    /// Landed's records, as `Inputs::landed` answers them.
+    type Landed = Arc<Vec<Arc<Value>>>;
+
+    /// Landed's records as made now from what was last made, and as
+    /// made now from nothing.
+    fn landed_in_part_and_whole(inputs: &Inputs, now: i64) -> (Landed, Landed) {
+        let made = inputs.landed_at(now).0;
+        let last = |inputs: &Inputs| inputs.landed_made.0.lock().expect("the last made").take();
+        let kept = last(inputs);
+        let whole = inputs.landed_at(now).0;
+        let from_nothing = last(inputs);
+        assert!(from_nothing.is_some(), "a making keeps what it made");
+        *inputs.landed_made.0.lock().expect("the last made") = kept;
+        (made, whole)
+    }
+
+    // Only the landings of those whose own sayings moved are made
+    // again, which what every landing reads alike is none of: a
+    // record kept through one of those says what it said before.
+    #[test]
+    fn landed_is_made_whole_again_once_what_every_landing_reads_alike_moves() {
+        const AT: &str = "2026-11-11T01:00:00Z";
+        let mut inputs = inputs();
+        let landing = |session: &str, reference: &str| {
+            json!({"key": format!("landing:{session}:{reference}"), "session": session,
+                "ref": reference, "at": AT, "what": "One", "quest": "QEST-O",
+                "machine": "tern", "person": "Press Ctrl+V to try it."})
+        };
+        inputs.landings.took(&json!({"records": [
+            landing("s-gone", "core.nix#1"), landing("s-p", "core.nix#2")]}));
+        inputs.carried = Carried::of(&[1, 2]);
+        let now = clock::ms_of(&json!(AT)).expect("a time") + 3_600_000;
+        let first = inputs.landed_at(now).0;
+        let record = |made: &[Arc<Value>], reference: &str| {
+            let named = |one: &&Arc<Value>| one["landed"]["ref"] == reference;
+            Arc::clone(made.iter().find(named).expect("a landing of that ref"))
+        };
+        inputs
+            .landings
+            .took(&json!({"changed": [landing("s-p", "core.nix#3")]}));
+        let (made, whole) = landed_in_part_and_whole(&inputs, now);
+        assert_eq!(made, whole, "a landing come");
+        assert!(
+            Arc::ptr_eq(&record(&first, "core.nix#1"), &record(&made, "core.nix#1")),
+            "another session's landing came, yet this one's was made again"
+        );
+        let quest = json!({"changed": [{"key": "quest:QEST-O", "id": "QEST-O", "title": "Kelp"}]});
+        inputs.quests.took(&quest);
+        let (made, whole) = landed_in_part_and_whole(&inputs, now);
+        assert_eq!(made, whole, "a quest's title");
+        inputs.carried = Carried::of(&[2]);
+        let (made, whole) = landed_in_part_and_whole(&inputs, now);
+        assert_eq!(made, whole, "what the system carries");
+        let machines = json!({"records": [{"key": "machine:tern", "name": "tern",
+            "declared": {"called": "petrel"}}]});
+        let told = crate::measured::Told::Machines(machines);
+        inputs.measured.hear(told, std::time::Instant::now());
+        let (made, whole) = landed_in_part_and_whole(&inputs, now);
+        assert_eq!(made, whole, "what a machine is called");
+        let key = record(&made, "core.nix#1")["key"].clone();
+        inputs
+            .fed_back
+            .push(json!({"by": "talk", "landing": key, "sent": "t-1", "at": 1}));
+        let (made, whole) = landed_in_part_and_whole(&inputs, now);
+        assert_eq!(made, whole, "his words on a landing");
+        inputs
+            .talks
+            .took(&json!({"changed": [{"key": "talk:t-1", "id": "t-1",
+            "lines": [{"stage": "read", "text": "too dim"}]}]}));
+        let (made, whole) = landed_in_part_and_whole(&inputs, now);
+        assert_eq!(made, whole, "the talk his words were sent as");
+        let (made, whole) = landed_in_part_and_whole(&inputs, now + landed::TRY_FOR_MS);
+        assert_eq!(made, whole, "their day over");
+        let (made, whole) = landed_in_part_and_whole(&inputs, now);
+        assert_eq!(made, whole, "the clock set back to within their day");
+    }
+
     // A landing reads, of all the talks, only those Joel's words on it
     // were sent as, and one line of his fed back is kept for good.
     #[test]
@@ -2255,7 +2338,7 @@ mod tests {
                 "lines": [{"stage": stage, "text": "too dim"}]}]})
         };
         let now = 1_763_000_000_000;
-        let stage = |made: &Arc<Vec<Value>>| {
+        let stage = |made: &Arc<Vec<Arc<Value>>>| {
             let landing = made.iter().find(|one| one["kind"] == "landed");
             landing.map(|one| one["landed"]["said"][0]["stage"].clone())
         };

@@ -145,6 +145,12 @@ impl Seen {
         self.by.values()
     }
 
+    /// Each landing kept with the name it is kept under, in the order
+    /// [`Self::records`] gives them.
+    pub fn keyed(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.by.iter().map(|(key, one)| (key.as_str(), one))
+    }
+
     /// How many times what's kept has moved.
     #[must_use]
     pub const fn moved(&self) -> u64 {

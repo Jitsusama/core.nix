@@ -21,7 +21,7 @@ fn read_as(name: &str, shell: Proof) -> (Value, Vec<Vec<String>>) {
     } = stood(name, Some(shell));
     let served = json!({"key": format!("landed:agents:{KEY}"), "kind": "landed",
         "landed": {"key": KEY, "read": null}});
-    landings.hold([served].iter());
+    landings.hold([served].into_iter());
     let answer = asked_alone(&socket, &json!({"id": 1, "ask": "read", "keys": [KEY]}));
     let _ = std::fs::remove_dir_all(&folder);
     let read = heard.try_iter().filter_map(|said| match said {

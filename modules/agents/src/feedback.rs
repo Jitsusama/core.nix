@@ -32,21 +32,19 @@ use crate::talks::Talk;
 use crate::tell::{Heard, Routes};
 
 /// Each landing Joel may speak of, as Landed serves it, by its record's
-/// key, kept as the rows are made so an ask finds what it's about.
+/// key, kept as the rows are made so an ask finds what it's about. Each
+/// is the record Landed made, shared, and copied only for the ask that
+/// names it, where every landing was copied each time one came.
 #[derive(Clone, Default)]
-pub struct Landings(Arc<Mutex<HashMap<String, Value>>>);
+pub struct Landings(Arc<Mutex<HashMap<String, Arc<Value>>>>);
 
 impl Landings {
     /// Holds the landings among `records` from now on.
-    pub fn hold<'a>(&self, records: impl Iterator<Item = &'a Value>) {
+    pub fn hold(&self, records: impl Iterator<Item = impl Into<Arc<Value>>>) {
         let held = records
-            .filter(|record| record["kind"] == "landed")
-            .filter_map(|record| {
-                Some((
-                    own_key(record["key"].as_str()?).to_owned(),
-                    record["landed"].clone(),
-                ))
-            })
+            .map(Into::into)
+            .filter(|record: &Arc<Value>| record["kind"] == "landed")
+            .filter_map(|record| Some((own_key(record["key"].as_str()?).to_owned(), record)))
             .collect();
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = held;
     }
@@ -54,7 +52,8 @@ impl Landings {
     /// The landing whose record is `key`, in whichever place.
     pub(crate) fn get(&self, key: &str) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        held.get(own_key(key)).cloned()
+        held.get(own_key(key))
+            .map(|record| record["landed"].clone())
     }
 
     /// The own key of the landing whose record is `key`, in whichever
@@ -338,7 +337,7 @@ pub(crate) mod tests {
             json!({"key": "landed:agents:s 7 at", "kind": "landed", "landed": one}),
             json!({"key": "row:agents:SKIFF", "kind": "row"}),
         ];
-        landings.hold(records.iter());
+        landings.hold(records.into_iter());
         landings
     }
 
