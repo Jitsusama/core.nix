@@ -24,7 +24,8 @@ use crate::wire::{KindOfWork, PersonsModel, Sprout};
 /// did, and stop. `what` is the work as the sentence before named it.
 /// Both sockets' sprouts say it by this one sentence. No node shares a
 /// quest or knows who may load one, so the load is the quest's own
-/// tool's to refuse, there.
+/// tool's to refuse, there; a node refuses only the sprout that
+/// would begin a second session of a quest one it holds extends.
 #[must_use]
 pub fn works_in(what: &str, quest: &str, asker: Option<&str>) -> String {
     let said = match asker {

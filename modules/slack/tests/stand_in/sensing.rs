@@ -15,13 +15,16 @@
 //! no word of a planted message, its author or its channel shows in
 //! anything the daemon writes or says to mycelium or its journal. What
 //! keeps Slack from being read for cells has its cases in failing.rs,
-//! what is shut to every cell has its in shut.rs, and a machine reading
+//! what is shut to every cell has its in shut.rs, a mention of the
+//! person in a thread's reply, found by a search, has its in
+//! mentioned.rs, and a machine reading
 //! for cells through a tool gateway, with no sign-in of its own, has
 //! its in gateway.rs.
 
 mod as_slack_says;
 mod failing;
 mod gateway;
+mod mentioned;
 mod shut;
 
 use as_slack_says::{read_as_slack_says, read_for_a_cell};
@@ -81,7 +84,7 @@ const BEFORE: &str = "1796497200.000300";
 /// the sort of nowhere, `C6`; and one it can't find, `C8`. Every
 /// conversation's history says
 /// the planted words, a direct message's too, so one read for a cell
-/// would show.
+/// would show. A search of it finds no mention of anyone.
 fn plant(line: &str, mention_at: &str) -> String {
     let message = concat!(
         r#"{"ts": "DIRECT_AT", "user": "U7", "text": "marmalade quokka "#,
@@ -160,6 +163,8 @@ fn plant(line: &str, mention_at: &str) -> String {
         .into()
     } else if line.contains("conversations.history?channel=C9") {
         r#"{"ok": false, "error": "channel_not_found"}"#.into()
+    } else if line.contains("search.messages") {
+        r#"{"ok": true, "messages": {"total": 0, "matches": []}}"#.into()
     } else {
         r#"{"ok": false, "error": "unknown_method"}"#.into()
     }
@@ -223,8 +228,9 @@ fn misfiled(line: &str) -> String {
     }
 }
 
-/// Slack with nothing unread, eight channels the person has never read
-/// and a message in every channel it is asked the history of.
+/// Slack with nothing unread, eight channels the person has never read,
+/// a message in every channel it is asked the history of and no
+/// mention of anyone for a search to find.
 fn quiet(line: &str) -> String {
     if line.contains("client.counts") {
         let channels: Vec<String> = (1..=8)
@@ -250,6 +256,8 @@ fn quiet(line: &str) -> String {
         )
     } else if line.contains("conversations.history?channel=C") {
         r#"{"ok": true, "messages": [{"ts": "1796497200.000200"}]}"#.into()
+    } else if line.contains("search.messages") {
+        r#"{"ok": true, "messages": {"total": 0, "matches": []}}"#.into()
     } else {
         r#"{"ok": false, "error": "unknown_method"}"#.into()
     }

@@ -5,7 +5,7 @@
 # gate reads it from origin's main, as the gate itself is read, once
 # it holds the head, its base, its log, the folder that lies in, its
 # target folders, the crate's folder, the Rust it read the head as
-# moving and how a half of the tests is built and run, and
+# moving and how a step is run, and
 # `left_judged`, which the last line here tells the head: so what a
 # head is let off is main's to say and never the head's own copy.
 
@@ -25,7 +25,9 @@ set -uo pipefail
 # The whole gate runs where the head moves, under the crate's folder:
 # a Rust file, a `Cargo.toml`, a `Cargo.lock`, a `build.rs`, a
 # toolchain file, a file under a `.cargo` folder, a Nix file or a
-# file of `nix/`; a file the head's Rust takes in by `include_str!`,
+# file of `nix/`; a `clippy.toml` or a `rustfmt.toml`, with a dot
+# before it or none, which says how the crate's Rust is judged; a
+# file the head's Rust takes in by `include_str!`,
 # `include_bytes!` or `include!`; or a file the dep-info of a build
 # kept under the target folders lists, which is what cargo itself
 # read as it compiled. It runs whole too where git can't say what
@@ -40,24 +42,24 @@ set -uo pipefail
 # or with a backslash first inside the bracket, is a string's words
 # and no use.
 #
-# What is left is not all a head's files are read by. The test
-# programs that read files by their path still run here where one
-# of theirs moved: `sources`, for a file under `src/`, `tests/` or
-# `benches/`, and the three that read the pages, for `PROTOCOL.md`,
-# `RETRIES.md` or a file under `protocol/` or `retries/`. They are
-# built over the folder the command's tests are, by the gate's own
-# `half`, so a build that compiled nothing of this tree is red there
-# as it is in a whole run.
+# What is left is not all a head's files are read by: four test
+# programs read files by their path. None runs here, since a check
+# of nix/checks.nix that `changed-checks` builds before the merge
+# runs each where a file of its source moves, and `merge-net ready`
+# holds a head to that run: `sources` in `mycelium-passes-clippy`,
+# whose source holds `src/`, `tests/` but the three below, and
+# `benches/`; `written`, `mission_written` and `idle_written` in
+# `mycelium-says-its-pages`, whose source holds `PROTOCOL.md` and
+# `protocol/`, the only pages they read. Until 18 December 2026
+# they were built and run here too, and a head of pages took 266 s
+# where one that moved none of theirs took 12 s.
 #
 # It sets `leaves`, empty where the gate runs whole and else what the
-# run's last lines say was left, and `still`, cargo's words for the
-# test programs that run here all the same.
+# run's last lines say was left.
 leaves=
-still=()
 tab=$'\t'
 left_whole() {
   leaves=
-  still=()
   echo "left: nothing: $*, so the library's tests and the command's are built and run" \
     "here" >> "${L}"
 }
@@ -106,7 +108,7 @@ left_takes() {
 }
 # Whether the head is let off, said in the log either way.
 left_first() {
-  local moved file takes one listed pages=0 read=0
+  local moved file takes one listed
   [[ -z ${rust} ]] || {
     left_whole "the head moves Rust in the crate, or git couldn't say which it moves"
     return 0
@@ -123,7 +125,9 @@ left_first() {
   while IFS= read -r file; do
     case ${file} in
       *.rs | *.nix | nix/* | Cargo.toml | */Cargo.toml | Cargo.lock | */Cargo.lock | \
-        rust-toolchain* | */rust-toolchain* | .cargo/* | */.cargo/*)
+        rust-toolchain* | */rust-toolchain* | .cargo/* | */.cargo/* | \
+        clippy.toml | */clippy.toml | .clippy.toml | */.clippy.toml | \
+        rustfmt.toml | */rustfmt.toml | .rustfmt.toml | */.rustfmt.toml)
         left_whole "the head moves ${file:0:200}, which is compiled or says how the crate is"
         return 0
         ;;
@@ -146,11 +150,6 @@ left_first() {
         return 0
       fi
     done <<< "${takes}"
-    case ${file} in
-      PROTOCOL.md | RETRIES.md | protocol/* | retries/*) pages=1 ;;
-      src/* | tests/* | benches/*) read=1 ;;
-      *) ;;
-    esac
   done <<< "${moved}"
   # Dep-info ends on a line for each file read, the path and a colon,
   # each space under a backslash: from the crate's folder for the
@@ -166,17 +165,11 @@ left_first() {
     return 0
   fi
   leaves="the library's tests, the command's and the doc tests"
-  if ((read)) && [[ -f tests/sources/main.rs ]]; then
-    still+=(--test sources)
-  fi
-  for one in written mission_written idle_written; do
-    ((!pages)) || [[ ! -f tests/${one}.rs ]] || still+=(--test "${one}")
-  done
   echo "left: ${leaves}, neither built nor run here: ${H:0:12} moves under the crate's" \
-    "folder no Rust, manifest, lock, build script, toolchain file or Nix file, nothing its" \
-    "Rust takes in by an include macro and nothing the dep-info of a build kept under ${K}" \
-    "lists. Still run here, as programs that read by its path a file the head moves:" \
-    "${still[*]:-none}" >> "${L}"
+    "folder no Rust, manifest, lock, build script, toolchain file, lint or format setting" \
+    "or Nix file, nothing its Rust takes in by an include macro and nothing the dep-info" \
+    "of a build kept under ${K} lists. The test programs that read a file by its path run" \
+    "in the checks changed-checks builds before the merge, and none here" >> "${L}"
 }
 # Every test program a run asked for said a result, or the run is
 # red: `counted OF WORD RED FILES`, OF how many were asked, WORD and
@@ -192,34 +185,19 @@ counted() {
   echo "COUNT IS RED: ${said} test programs said a result and ${red} ${of}" >> "${L}"
   return 1
 }
-# The steps of a head so left, in the whole run's place, and the
-# run's end: red-first over what the head adds, as of any head, and
-# beside it the test programs that still run, each of which said a
-# result or the run is red. The line before the run's end is the one
-# a pass that built no library is read by: what was left to the
-# landed run.
+# The step of a head so left, in the whole run's place, and the
+# run's end: red-first over what the head adds, as of any head. The
+# line before the run's end is the one a pass that built no library
+# is read by: what was left to the landed run.
 left_run() {
-  local bad=0 rp sp=''
-  rm -f "${out}/left.out" "${out}/left-build.out"
-  step red-first "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh "${base}" "${H}" &
-  rp=$!
-  if ((${#still[@]} > 0)); then
-    anew left "${K}/rest" half left "${K}/rest" "${still[@]}" &
-    sp=$!
-  fi
-  wait "${rp}" || bad=1
-  [[ -z ${sp} ]] || wait "${sp}" || bad=1
+  local bad=0
+  step red-first "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh "${base}" "${H}" || bad=1
   grep -v '^warning\|Compiling\|Finished\|Running\|^$' "${out}/red-first.out" |
     tail -n 1 | cut -c1-300 >> "${L}"
-  if [[ -n ${sp} ]]; then
-    grep -hE ' \.\.\. FAILED$|panicked at' "${out}/left.out" | cut -c1-300 |
-      sed -n '1,40p' >> "${L}"
-    counted "$((${#still[@]} / 2))" asked "the leave asks" "${out}/left.out" || bad=1
-  fi
   heard
   echo "left to the landed run: ${leaves}, neither built nor run at ${H:0:12}: the main that" \
     "holds the merge builds and runs them, and a red there is one revert by the head's" \
-    "writer. Run here: red-first${still[*]:+ and cargo test ${still[*]}}." | tee -a "${L}"
+    "writer. Run here: red-first." | tee -a "${L}"
   end "${bad}"
   exit "${bad}"
 }

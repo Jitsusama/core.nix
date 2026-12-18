@@ -20,3 +20,7 @@ machine kestrel is built from.
 `listed-hypha.ts` is what the tests that read who still works on which
 hypha share: a hypha written to disk as its README lists its sessions
 and its trees.
+
+`tip-stand-ins.ts` is what the tests of who is at a hypha's tip share,
+the judge's own and the launcher's start's: a presence that says the
+hypha, and a machine that says how each session stands.

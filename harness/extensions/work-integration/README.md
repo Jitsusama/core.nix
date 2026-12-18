@@ -1514,7 +1514,30 @@ it begins and every five seconds while it runs
 at its next tree, saying `stood down for a call the person is on`.
 Where the program can't be asked, or gives no answer in five
 seconds, the runner says so once a run and sweeps, and a session's
-sweep logs it as `callUnasked`.
+sweep logs it as `callUnasked`. A worker machine, where no person
+sits, with no such program says nothing of it and reads no call as
+on: one that names its node's worker socket, or whose disk is a
+cloud machine's, since a unit there names no socket
+(`nobodySitsHere`, in `sweep-call.ts`). On 18 December a cloud
+machine's unit said at every quarter hour's run that it swept
+through a call nobody could be on.
+
+A release that leaves its tree for a reason says so by `treeRefused`
+on what it throws (`saysTreeRefused`, in `lib/core/work/tree-ended.ts`):
+the tree is logged under `refused` with the reason, its removal's
+mark stays stopped as after any failed release, and the outside
+runner counts the call as answered, so its unit ends 0 and the
+provider is stamped. A release that throws with no such word, and
+without saying the tree stands, is one the provider couldn't make:
+the runner names the provider under `failedCalls` and ends 1. On
+18 December a cloud machine's unit stood failed at every run over
+three trees whose release said, in plain errors, that each held
+commits no remote had. A tree refused again for the reason it was
+refused the run before is said in one line of the journal with how
+many runs and since when, at most five by name, and named with its
+reason under `refusedAgain` on the log's line; the count is kept in
+`refused-again.json` beside the lock (`sweep-refused-again.ts`), and
+a tree whose release left it standing is counted with them.
 Every phase asks before each tree: the ended trees, those whose
 repository is gone, removals an earlier run was stopped in, the idle
 trees and the other providers'. So a run that has stood down, for a

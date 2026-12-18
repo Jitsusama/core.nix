@@ -3395,7 +3395,7 @@ async fn linking(
     let words = dial.there(&[]);
     rested_before(&*dial, &store, (&refusals, &words), whose).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
-    let (mut hurried, mut ran_out) = (Hurried::by(&refusals), RanOut::default());
+    let (mut hurried, mut ran_out) = (Hurried::by(&refusals, whose.write()), RanOut::default());
     let mut down = stayed_down::Down::began();
     let here = membership.hello().machine;
     // The machine whose newer link took over the last link this way
@@ -3608,13 +3608,13 @@ impl RanOut {
     }
 }
 
-/// What hurries one way's waits before it dials again: the moves of
-/// this machine's addresses to where it has one to send from, as the
-/// way last saw them counted, when a move hurried it, each time in
-/// the last [`HURRIED_WITHIN`], the oldest first, and when it last
-/// said in the log that it had none left. With them, the node's
-/// budget of dials, which draws each wait and counts the way among
-/// those the node keeps for as long as this is held.
+/// What hurries one way's waits before it dials again: the moves of this machine's
+/// addresses to where it has one to send from, as the way last saw them counted, when a
+/// move hurried it, each time in the last [`HURRIED_WITHIN`], the oldest first, and when
+/// it last said in the log that it had none left. With them, the node's budget of dials,
+/// and the way as that budget counts it among those the node keeps for as long as this is
+/// held, which draws each wait: the least and no more for the first minute of a way a
+/// links file named while the node runs ([`link::budget::Way::drawn`]).
 struct Hurried {
     moved: link::moved::Moved,
     counted: watch::Receiver<u64>,
@@ -3625,13 +3625,13 @@ struct Hurried {
     /// waits, which is no dial for the move.
     stands: Option<tokio::time::Instant>,
     budget: link::budget::Budget,
-    _way: link::budget::Way,
+    way: link::budget::Way,
 }
 
 impl Hurried {
-    /// What hurries a way of a node keeping `refusals`, that has seen
-    /// every move of its machine's addresses counted until now.
-    fn by(refusals: &Refusals) -> Self {
+    /// What hurries a way of a node keeping `refusals`, which a links file's read numbered
+    /// `write` named, that has seen every move of its machine's addresses counted until now.
+    fn by(refusals: &Refusals, write: u64) -> Self {
         let budget = refusals.bringing.budget().clone();
         Self {
             moved: refusals.moved.clone(),
@@ -3639,7 +3639,7 @@ impl Hurried {
             spent: VecDeque::new(),
             told: None,
             stands: None,
-            _way: budget.way(),
+            way: budget.way(write),
             budget,
         }
     }
@@ -3747,7 +3747,7 @@ impl Hurried {
     ) -> Duration {
         let soonest = tokio::time::Instant::now() + now.min(REDIAL_FIRST);
         let to = dialled_as(dial, store);
-        let drawn = self.budget.drawn(&to, REDIAL_FIRST, now);
+        let (drawn, next) = self.way.drawn(&to, REDIAL_FIRST, (now, next));
         let waited = tokio::time::sleep(drawn);
         tokio::pin!(waited);
         let (mut asks, mut watched) = (self.budget.watches(), self.budget.watched(&to));
@@ -8609,7 +8609,9 @@ fn unbegun_here(whither: Whither, asked: &Start) -> (bool, Option<PathBuf>, Vec<
 /// names none. Any other command an agent holds there runs within the
 /// launcher too, as its runs do: through the login shell alone, a shell
 /// or a script would run as the account does. The person's, and one
-/// shown unfenced, run within none.
+/// shown unfenced, run within none. A Mac that declares pi fences itself
+/// starts so too, and pi lifts the agent fence there, so placement sends
+/// it no start that would run told that fence ([`Screen::Held`]).
 ///
 /// # Errors
 ///
@@ -9111,7 +9113,7 @@ fn starts_in(
 ) -> Option<crate::declared::Kind> {
     match screen {
         Screen::Run => None,
-        Screen::Ground | Screen::Held => fence,
+        Screen::Ground | Screen::Held | Screen::HeldWithin => fence,
     }
 }
 
@@ -13314,7 +13316,7 @@ impl<S: Store> Shared<S> {
     /// agent's run or held start, where `screen` says it is one, every machine whose fence
     /// runs no command, this one's as its launcher judges it and another's
     /// as it last said its fence, which refuses that run there; and a held
-    /// start, every Mac ([`ground::lifts_fence`]). Those
+    /// start, every Mac that would lift its fence ([`Screen::lifted`]). Those
     /// machines still count for what the realm reaches, and the record
     /// keeps why each was refused, so a replay refuses them too. A machine
     /// booked for one asker ([`Inner::booked`]) is weighed only where
@@ -13541,9 +13543,7 @@ impl<S: Store> Shared<S> {
                         &machines,
                     ));
                 }
-                if screen == Screen::Held {
-                    refused.extend(ground::lifts_fence(kind, &machines));
-                }
+                refused.extend(screen.lifted(kind, &machines));
                 refused
             })
             .unwrap_or_default();
@@ -13768,10 +13768,8 @@ impl<S: Store> Shared<S> {
         claimed: &std::collections::BTreeSet<String>,
         now: jiff::Timestamp,
     ) -> BTreeMap<String, rests::Seen> {
-        let (out, marks) = (
-            self.carries_out(),
-            rests::Marks::read(self.shares.as_deref()),
-        );
+        let out = self.carries_out();
+        let marks = rests::Marks::read(self.shares.as_deref());
         let (held, starting) = {
             let inner = self.lock();
             let placed = |machine: &&String| inner.starts.placed_on(machine, now);
@@ -13824,6 +13822,7 @@ impl<S: Store> Shared<S> {
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => Ok(self.started_by(held)),
+            Request::StartedOn(asked) => self.started_on(asked),
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
             Request::Send(said) => self.sent(&said),
@@ -21760,9 +21759,9 @@ impl<S: Store> Shared<S> {
             if let Some(other) = strays.filter(|_| bounds) {
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let kinds = (bounds, asked.stranger.is_strangers());
+            let kinds = run_beside::told(bounds, &asked);
             let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
-            let shell = shell_for(asked.asked_by, &home);
+            let shell = run_launcher::shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = (asked.command, input.is_some());
             let words = run::fed::words(launcher, &self.realm, self.kit(), words, shell);
@@ -22798,7 +22797,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Regrow(asked)) => shared.regrow_asked(asked).await.into(),
-        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_))) => {
+        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_) | Request::BulkLanded(_))) => {
             shared.bulk_asked(of).await.into()
         }
         Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),
@@ -22904,8 +22903,8 @@ fn told_unfenced_held(above: &[(String, serde_json::Value)], asked: &Start) -> S
 /// on a Mac, since a Mac declaring its fence's `runs` would pass, so a
 /// held start judged an agent's is refused every Mac by its system too
 /// ([`ground::lifts_fence`]), unless its node says it starts one through
-/// that launcher ([`held_within`]) or the agent is shown unfenced
-/// ([`Shared::placed_held`]).
+/// that launcher ([`held_within`]), and would this one, or the agent is
+/// shown unfenced ([`Shared::placed_held`]).
 fn held_screen(fence: Option<crate::declared::Kind>) -> Screen {
     if fence.is_some() {
         Screen::Held
@@ -22923,8 +22922,11 @@ enum Screen {
     /// An agent's run: only where its fence runs a command.
     Run,
     /// An agent's held start: where its fence runs a command, and on no
-    /// Mac, whose holder would start it outside any fence.
+    /// Mac whose holder would start the agent's program outside any fence.
     Held,
+    /// As `Held`, of another program, which a Mac whose holder fences its
+    /// held starts begins within a launcher whatever it declares of pi.
+    HeldWithin,
 }
 
 /// Why the arrival of a session that ran in `kind` would be refused on
@@ -22982,16 +22984,6 @@ fn refused_on(misses: &[Miss], machine: &str, key: &str) -> Option<String> {
             placement::Because::Refuses(taint) if taint.key == key => Some(taint.why.clone()),
             _ => None,
         })
-}
-
-/// The screen a held start asked `by` is placed through: a run's, where
-/// the agent asking is shown `unfenced`, else a held one's.
-fn held_or_run(unfenced: bool, by: By) -> Screen {
-    if unfenced {
-        Screen::Run
-    } else {
-        held_screen(fence_of(by))
-    }
 }
 
 /// The machine `work` names, other than `here`, that `machines` hold out
@@ -23241,19 +23233,6 @@ fn asked_by(recast: bool, judged: By, run: &Run) -> Option<By> {
         run.asked_by
     } else {
         None
-    }
-}
-
-/// The shell a run here goes through: for the person's run sent here as
-/// an agent's ([`asked_by`]), one that reads no profile of `home`, the
-/// node's own, nor of the `HOME` its launcher gives it, which the agent
-/// may have written, and finds no tool in either; the login shell for
-/// every other.
-fn shell_for(asked_by: Option<By>, home: &Path) -> run::Shell<'_> {
-    if asked_by == Some(By::Person) {
-        run::Shell::Plain { home }
-    } else {
-        run::Shell::Login
     }
 }
 
@@ -24538,6 +24517,8 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And an agent's held start that a Mac whose pi fences itself lifts.
+    mod fence_lifted;
     // And a bid a surface asks, kept only where the surface is proved.
     mod bid_asked;
     // And an arrangement a surface asks, kept by the same proving.
@@ -24656,13 +24637,8 @@ mod tests {
     pub(super) fn stand_in_holder(dir: &Path) -> (PathBuf, PathBuf) {
         let given = dir.join("given");
         let holder = dir.join("holder");
-        crate::stand_in::program(
-            &holder,
-            &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\n{HOLDS}",
-                given.display()
-            ),
-        );
+        let keeps = crate::stand_in::keeps(&given);
+        crate::stand_in::program(&holder, &format!("#!/bin/sh\n{keeps}{HOLDS}"));
         (holder, given)
     }
 
@@ -55443,14 +55419,14 @@ exec sleep 30 >/dev/null 2>&1
         let home = Path::new("/home/tern");
         assert!(
             matches!(
-                shell_for(Some(By::Person), home),
+                run_launcher::shell_for(Some(By::Person), home),
                 run::Shell::Plain { home: plain } if plain == home
             ),
             "the person's run sent as an agent's goes through the plain shell, in its home"
         );
         for asked in [None, Some(By::Agent(Kind::Fence))] {
             assert!(
-                matches!(shell_for(asked, home), run::Shell::Login),
+                matches!(run_launcher::shell_for(asked, home), run::Shell::Login),
                 "a run asked by {asked:?} goes through the login shell"
             );
         }
@@ -60812,12 +60788,12 @@ exec sleep 30 >/dev/null 2>&1
         crate::stand_in::program(
             &dir.join("holder"),
             &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{0}.part\" && mv \"{0}.part\" \"{0}\"\n\
+                "#!/bin/sh\n{}\
                  while [ \"$#\" -gt 0 ] && [ \"$1\" != --id ]; do shift; done\n\
-                 looked=0\nuntil [ -e \"{1}/$2.sock\" ]; do\n\
+                 looked=0\nuntil [ -e \"{}/$2.sock\" ]; do\n\
                  looked=$((looked + 1)); [ \"$looked\" -gt 1000 ] && exit 1; sleep 0.01\n\
                  done\n{HOLDS}",
-                dir.join("given").display(),
+                crate::stand_in::keeps(&dir.join("given")),
                 dir.join("held").display()
             ),
         );

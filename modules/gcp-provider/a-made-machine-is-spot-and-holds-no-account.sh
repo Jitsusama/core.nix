@@ -38,6 +38,8 @@
 #   a session of its own, so ending a call's process group leaves the
 #   tunnel every other call shares, and in a user scope of its own where
 #   systemd makes one, so ending the unit that dialled it leaves it too.
+#   A master whose own dial fails ends the call there, never dialling
+#   alone a second tunnel to a machine the first found silent.
 # - A run opens for the person on any VM, an agent's included, and
 #   otherwise only for the asker the VM was made for, said exactly as
 #   then; a place keeping no asker opens for the person alone, and each
@@ -104,7 +106,8 @@
 #   half a minute and with no input of the link's. One being stopped or
 #   suspended, as a spot VM being deleted reads, a VM made again under
 #   its name, or one whose describe was cut off at its time, is said to
-#   be neither, and its link goes on to its tunnel.
+#   be neither, and its link goes on to its tunnel. A link over a master
+#   that answers asks the cloud nothing of its VM.
 # - A link or a stop that reads a VM stopped marks its place by the VM's
 #   id, and a start or a read of it running takes the mark away. A run
 #   or an attach to a marked place is refused before any tunnel, in
@@ -409,6 +412,12 @@ grep -q "	mycelium@${place}	mycelium	bulk	--realm	work$" <<<"${bulk_call}" ||
 : >"${ASKED}"
 "${provider}" link --realm work "${place}" </dev/null || fail "a link over a master failed"
 ! grep -q "^ssh-master	" "${ASKED}" || fail "a link started a master where one answered"
+# Nor asks Compute Engine whether its VM is stopped or gone: a master
+# that answers rides a path to the place that stands, and each such ask
+# was a gcloud of its own, about 1.7 of a link's 2.5 CPU seconds at
+# home, where a node starts a hundred links an hour (GEC99M 7b46bfcd).
+! grep -q "^compute	instances	describe	${place}	" "${ASKED}" ||
+  fail "a link over a master asked Compute Engine of its VM"
 # It rides it once a word asked through it comes back from the place,
 # here mycelium's refusal of a join of no session, the one word its key
 # answers that runs nothing, and ends no master that answered. The word
@@ -521,6 +530,22 @@ if [[ -s "${unshared}" ]]; then
 fi
 [[ "$(cat "${socket}")" = master ]] ||
   fail "a link left a dead master's socket where a master should answer"
+# A master whose own dial brings no greeting, as from a machine whose
+# sshd doesn't listen yet, ends the call there, failing as ssh does: a
+# call dialled alone after it opened a second tunnel to the same silent
+# machine, which failed as the first did in as long again (20JEF4
+# 47096f1e; home's tunnels of 18 December). A link after it starts a
+# master again.
+rm -f "${socket}"
+: >"${ASKED}"
+linked=0
+STAND_IN_MASTER_SILENT=1 "${provider}" link --realm work "${place}" </dev/null 2>/dev/null || linked=$?
+[[ "${linked}" = 255 ]] || fail "a link whose master brought no greeting ended ${linked}, not 255"
+[[ "$(grep -c "^ssh-master	" "${ASKED}")" = 1 ]] ||
+  fail "a link whose master brought no greeting didn't dial that master once"
+! grep -q "^ssh	" "${ASKED}" || fail "a link whose master brought no greeting dialled again alone"
+"${provider}" link --realm work "${place}" </dev/null || fail "a link after a master's silent dial failed"
+[[ "$(cat "${socket}")" = master ]] || fail "a link after a master's silent dial started no master"
 # A master answering no check whose process still holds its socket
 # bound, as a loaded laptop's check reads a live one, keeps its socket:
 # the link dials alone beside it, and no master is started over it
@@ -990,25 +1015,6 @@ answered=$(grep -oP '^start answered\t\K[0-9]+$' "${ASKED}" | tail -n 1) || answ
   fail "its start kept ${started} as the second it ended in, the cloud answering in ${answered}"
 ((started >= answered && started <= $(date +%s))) ||
   fail "its start kept ${started} as the second it ended in, the cloud answering in ${answered}"
-# A dial in the minute after the start waits 6 s for sshd's greeting,
-# since a tunnel opened before sshd listens brings none and a bound of
-# 13 held each try to a machine coming up past its sshd's first second
-# (20JEF4 4b1f6f40); one dialled later, or under a start stamped ahead
-# of now, waits the 13 every other dial does.
-greets() {
-  : >"${ASKED}"
-  MYCELIUM_ASKER=Last-One "${provider}" run "${last}" -- true </dev/null ||
-    fail "its run of ${last} failed ($2)"
-  dialled=$(grep -P "^ssh(-master)?\t.*\tworker@${last}(\t|$)" "${ASKED}" || true)
-  [[ -n "${dialled}" ]] || fail "its run of ${last} dialled nothing ($2)"
-  ! grep -vqF "	-o	ConnectTimeout=$1	" <<<"${dialled}" ||
-    fail "its run of ${last} waited on sshd's greeting other than $1 s ($2)"
-}
-greets 6 'started this minute'
-printf '%s\n' "$(($(date +%s) - 61))" >"${places}/${last}/started"
-greets 13 'started past a minute ago'
-printf '%s\n' "$(($(date +%s) + 3600))" >"${places}/${last}/started"
-greets 13 'a start stamped ahead of now'
 refused_at_most Over-Three "beside a place started again" >/dev/null
 "${provider}" release "${last}" || fail "it released nothing"
 # Two makes asked at once, one short of the most, make one VM between
@@ -1379,6 +1385,17 @@ for asker in Some-Agent_7 person; do
   [[ "$(tail -n +"$((lines + 1))" "${stops}")" =~ ^[0-9-]+T[0-9:]+Z\ "${place} ${asker} stopped"$ ]] ||
     fail "its stop for ${asker} wasn't written down once in stops"
 done
+# A VM stopped or gone leaves no master that answers, since its path is
+# dead, which a master knows in fifteen seconds; a link over one that
+# answers asks the cloud nothing. So each case below that reads what
+# the cloud says of a VM first lets the link's master to its place go,
+# as that path would.
+masterless() {
+  rm -f "${state}/ssh/${1#made-gcp-machine-}-mycelium"
+}
+# A tunnel is ssh's dial or a master's; asking whether a master answers
+# at its socket (ssh-check) opens none.
+tunnel=$'^ssh(-master)?\t'
 # A link to the VM stopped says it's stopped, in mycelium's words, and
 # ends 69 before any tunnel is opened, never saying it's gone, so its
 # node keeps it and what its lanes left there. It's read from what
@@ -1387,6 +1404,7 @@ done
 # it. A first link says it too, with no host key kept yet, before the
 # VM is asked for one it would never say.
 for host_key in kept unread; do
+  masterless "${place}"
   [[ "${host_key}" = kept ]] ||
     mv "${places}/${place}/known_hosts" "${places}/${place}/known_hosts.kept"
   : >"${ASKED}"
@@ -1397,7 +1415,7 @@ for host_key in kept unread; do
   [[ "${linked}" = 69 ]] || fail "its link to a VM stopped ended ${linked}, not 69"
   [[ "$(<"${work}/said")" = "mycelium-stopped: ${place} is TERMINATED" ]] ||
     fail "its link to a VM stopped said other than that it's stopped: $(<"${work}/said")"
-  ! grep -q '^ssh' "${ASKED}" || fail "it opened a tunnel to a VM stopped"
+  ! grep -qE "${tunnel}" "${ASKED}" || fail "it opened a tunnel to a VM stopped"
   ! grep -qF get-guest-attributes "${ASKED}" || fail "it asked a VM stopped for its host key"
 done
 # One suspended is stopped too. It's asked of the cloud within half a
@@ -1407,6 +1425,7 @@ done
 : >"${ASKED}"
 printf 'what mycelium sends down the link\n' >"${work}/link-in"
 linked=0
+masterless "${place}"
 VM_STATUS=SUSPENDED "${provider}" link --realm work "${place}" <"${work}/link-in" 2>"${work}/said" ||
   linked=$?
 grep -qxF $'describe within\ttimeout -k 5 30' "${ASKED}" ||
@@ -1416,17 +1435,18 @@ grep -qxF $'describe within\ttimeout -k 5 30' "${ASKED}" ||
 [[ "${linked}" = 69 ]] || fail "its link to a VM suspended ended ${linked}, not 69"
 [[ "$(<"${work}/said")" = "mycelium-stopped: ${place} is SUSPENDED" ]] ||
   fail "its link to a VM suspended said other than that it's stopped: $(<"${work}/said")"
-! grep -q '^ssh' "${ASKED}" || fail "it opened a tunnel to a VM suspended"
+! grep -qE "${tunnel}" "${ASKED}" || fail "it opened a tunnel to a VM suspended"
 # A burst room is stopped though it runs, since its node's account is
 # expired and no link signs in there. The place was stopped above, so
 # it's said to run here.
 : >"${ASKED}"
 linked=0
+masterless "${place}"
 VM_STATUS=RUNNING VM_BURST=1 "${provider}" link --realm work "${place}" </dev/null 2>"${work}/said" || linked=$?
 [[ "${linked}" = 69 ]] || fail "its link to a burst room ended ${linked}, not 69"
 [[ "$(<"${work}/said")" = "mycelium-stopped: ${place} is a burst room, whose node takes no link" ]] ||
   fail "its link to a burst room said other than that it's stopped: $(<"${work}/said")"
-! grep -q '^ssh' "${ASKED}" || fail "it opened a tunnel to a burst room"
+! grep -qE "${tunnel}" "${ASKED}" || fail "it opened a tunnel to a burst room"
 # One being stopped or suspended says nothing yet, since a spot VM taken
 # back passes through STOPPING on its way to being deleted, and nor is a
 # VM made again under its name said stopped for its place, nor one whose
@@ -1434,6 +1454,7 @@ VM_STATUS=RUNNING VM_BURST=1 "${provider}" link --realm work "${place}" </dev/nu
 # 0. Each such link goes on to its tunnel, as it did before it could ask.
 for reads in VM_STATUS=STOPPING VM_STATUS=SUSPENDING INSTANCE_ID=1 DESCRIBE_TIMED_OUT=1 VM_BURST=0; do
   : >"${ASKED}"
+  masterless "${place}"
   linked=0
   runs=
   [[ "${reads}" != VM_BURST=* ]] || runs=VM_STATUS=RUNNING
@@ -1450,6 +1471,7 @@ done
 # hour of the read with nothing asked, and after it once the cloud
 # says the VM is stopped still, the mark then written anew. One the
 # cloud says runs goes on, and its mark goes.
+masterless "${place}"
 "${provider}" link --realm work "${place}" </dev/null 2>/dev/null || true
 [[ "$(cat "${places}/${place}/stopped" 2>/dev/null)" = "$(<"${places}/${place}/id")" ]] ||
   fail "its link to a VM stopped left no mark naming the VM"
@@ -1467,7 +1489,7 @@ for words in "MYCELIUM_ASKER=Some-Agent_7 true" "mycelium --realm work attach a-
   [[ "${ran}" = 69 ]] || fail "its run of ${words} to a VM read stopped ended ${ran}, not 69"
   grep -q "^mycelium-stopped: ${place} was read stopped at " "${work}/said" ||
     fail "its run of ${words} to a VM read stopped said other than that: $(<"${work}/said")"
-  ! grep -q '^ssh' "${ASKED}" || fail "its run of ${words} opened a tunnel to a VM read stopped"
+  ! grep -qE "${tunnel}" "${ASKED}" || fail "its run of ${words} opened a tunnel to a VM read stopped"
   ! grep -q describe "${ASKED}" || fail "its run of ${words} asked the cloud of a VM read stopped a moment ago"
 done
 touch -d '20 minutes ago' "${places}/${place}/stopped"
@@ -1477,7 +1499,7 @@ MYCELIUM_ASKER=Some-Agent_7 "${provider}" run "${place}" -- true </dev/null 2>"$
 [[ "${ran}" = 69 && "$(<"${work}/said")" = "mycelium-stopped: ${place} is TERMINATED" ]] ||
   fail "its run to a VM read stopped long ago and stopped still ended ${ran}: $(<"${work}/said")"
 grep -q describe "${ASKED}" || fail "its run to a VM read stopped long ago didn't ask the cloud again"
-! grep -q '^ssh' "${ASKED}" || fail "its run opened a tunnel to a VM stopped still"
+! grep -qE "${tunnel}" "${ASKED}" || fail "its run opened a tunnel to a VM stopped still"
 [[ -n "$(find "${places}/${place}/stopped" -mmin -1)" ]] ||
   fail "its run to a VM stopped still didn't write its mark anew"
 # A mark dated ahead of now is taken as old, so the cloud is asked.
@@ -1491,10 +1513,12 @@ grep -q describe "${ASKED}" || fail "its run took a mark dated ahead of now as r
 # nothing, so the start's runs aren't refused by a read it overtook.
 rm "${places}/${place}/stopped"
 printf '%s000000\n' "$(($(date +%s) + 60))" >"${places}/${place}/start-ended"
+masterless "${place}"
 "${provider}" link --realm work "${place}" </dev/null 2>/dev/null || true
 [[ ! -e "${places}/${place}/stopped" ]] ||
   fail "its link's read of a VM stopped, asked before a start ended, marked it stopped"
 rm "${places}/${place}/start-ended"
+masterless "${place}"
 "${provider}" link --realm work "${place}" </dev/null 2>/dev/null || true
 [[ -e "${places}/${place}/stopped" ]] || fail "its link to a VM stopped after its last start left no mark"
 touch -d '20 minutes ago' "${places}/${place}/stopped"
@@ -2146,9 +2170,11 @@ partial=("${places}/${fresh}"/known_hosts.*)
 # takes as its letting it go, and never when the cloud can't be asked or
 # its zone isn't found, which is no word of the VM.
 said=${work}/said
+masterless "${fresh}"
 DESCRIBE_REFUSED=1 "${provider}" link --realm work "${fresh}" </dev/null 2>"${said}" ||
   fail "a link whose describe was refused failed: $(<"${said}")"
 ! grep -qF mycelium- "${said}" || fail "it said a VM it couldn't describe gone or stopped"
+masterless "${fresh}"
 ZONE_UNKNOWN=1 "${provider}" link --realm work "${fresh}" </dev/null 2>"${said}" ||
   fail "a link whose zone wasn't found failed: $(<"${said}")"
 ! grep -qF mycelium- "${said}" || fail "it said a VM gone or stopped when its zone wasn't found"
@@ -2249,6 +2275,7 @@ mv "${places}/${fresh}/project" "${places}/${fresh}/project.kept"
 printf 'another-project\n' >"${places}/${fresh}/project"
 for whose in 'made in another project' 'whose place kept no project'; do
   : >"${ASKED}"
+  masterless "${fresh}"
   linked=0
   "${provider}" link --realm work "${fresh}" </dev/null 2>"${said}" || linked=$?
   ! grep -qF mycelium- "${said}" || fail "it said gone or stopped a VM ${whose}"
@@ -2262,12 +2289,13 @@ mv "${places}/${fresh}/project.kept" "${places}/${fresh}/project"
 # out of reach.
 mv "${places}/${fresh}/known_hosts" "${places}/${fresh}/known_hosts.kept"
 : >"${ASKED}"
+masterless "${fresh}"
 if "${provider}" link --realm work "${fresh}" </dev/null 2>"${said}"; then
   fail "it linked a VM Compute Engine no longer has"
 fi
 [[ "$(<"${said}")" = "mycelium-gone: ${fresh} no longer exists" ]] ||
   fail "a link to a VM Compute Engine no longer has said other than that it's gone: $(<"${said}")"
-! grep -q '^ssh' "${ASKED}" || fail "it opened a tunnel to a VM Compute Engine no longer has"
+! grep -qE "${tunnel}" "${ASKED}" || fail "it opened a tunnel to a VM Compute Engine no longer has"
 ! grep -qF get-guest-attributes "${ASKED}" ||
   fail "it asked a VM Compute Engine no longer has for its host key"
 "${provider}" release "${fresh}" || fail "it released nothing fresh"

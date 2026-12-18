@@ -197,4 +197,7 @@ A test that holds one file to another by reading it as text, as a
 tool's actions against its guide, goes under `tests/package`, which
 `pnpm check` and every merge run whole, since `pnpm check` picks a
 change's other tests by their imports and an import reaches no file
-read as text.
+read as text. A data file the package itself reads as text, as a
+schema, a query or a page's script, is named at the end of
+`RERUN_EVERYTHING` in `vitest.config.ts`, so a change to it runs
+every test.

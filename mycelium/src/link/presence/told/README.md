@@ -38,7 +38,8 @@ its own machine, a file for each part of it.
   last said of its session being stuck, which no patch bears.
 - `returns.rs`: what this machine's node says of each held
   session's return after a boot and of the holds it stood in
-  before, asked of the node and said beside the presences.
+  before, asked of the node and said beside the presences, and the
+  end's keeping of each answer as it comes.
 - `shown.rs`: the sessions this machine's viewers show, as the
   programs on its node's socket say them, and the naming of each to
   the machine that runs it, in a `Watched` frame over the link this
@@ -47,6 +48,10 @@ its own machine, a file for each part of it.
   as the node's book of starts says, asked of the node the same way,
   and the asking of both as an end says its presences and at each
   keep.
+- `started_on.rs`: the holds on other machines that the node's book
+  of starts names each session's cell as starting, asked of the node
+  by the addresses the sessions go by and said beside a presence
+  when they move.
 - `stuck.rs`: what a node says a session is stuck on, told beside
   its presence: read from the store's reading for a session of this
   machine and for a stub of one it relays, due at once as it moves,

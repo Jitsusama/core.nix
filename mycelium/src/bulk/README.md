@@ -48,4 +48,12 @@ any size. `../../protocol/the-bulk-road.md` says what crosses and why;
 - `awaited.rs`: what a session wrote that it awaits from a machine,
   the word the landing end takes the one file an act handed on,
   where a done file stands for a session's parts.
+- `whole.rs`: whether every part a session's done file names lies
+  whole where it landed, as the landing end reads it at each part
+  and its machine's node reads it again for itself.
+- `told.rs`: a landing end's ground whose machine's node is told as
+  a session's last part lands, so the node asks that session's lay.
+- `unlaid.rs`: the words a node asks no lay in, the lines its log
+  says of a lay it asked, to its end, and the line a landing end
+  says of a word its node didn't take.
 - `tests/`: its cases.

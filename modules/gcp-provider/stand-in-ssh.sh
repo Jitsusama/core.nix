@@ -20,7 +20,9 @@
 # for as long as the file $STAND_IN_MASTER_HELD names is there, a
 # minute at most, so a case holds a dial open by no clock, and its
 # tunnel starts as the dial begins, as ssh's ProxyCommand does, not
-# once it has ended. A master started, or a call with
+# once it has ended. Once $STAND_IN_MASTER_SILENT is set, its dial
+# brings no greeting: it fails as ssh does, binding nothing, its
+# tunnel opened all the same. A master started, or a call with
 # ControlMaster=auto finding none, as ssh's own dials one as it goes,
 # leaves a tunnel, as the gcloud under a master is: a process that lives
 # on with nothing of the caller's open, its id written to the file
@@ -95,6 +97,7 @@ ssh-master)
     exit 0
   fi
   tunnel "${STAND_IN_TUNNELS:-}"
+  [[ -z "${STAND_IN_MASTER_SILENT:-}" ]] || exit 255
   [[ -z "${STAND_IN_MASTER_DIALS:-}" ]] || sleep "${STAND_IN_MASTER_DIALS}"
   if [[ -n "${STAND_IN_MASTER_HELD:-}" ]]; then
     for _ in $(seq 600); do

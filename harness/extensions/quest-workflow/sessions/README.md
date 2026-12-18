@@ -89,6 +89,13 @@ of every session is here.
   second live session at a hypha's tip, read from its records and
   from the cells present on the mesh, and say how a piece of its
   work is started: a ramus, or from a room a cell of its own.
+- `at-the-tip.ts`: who is live at a hypha's tip, the one judge of
+  it: a record that reads live here, or a cell whose presence says
+  the hypha and whose machine or node says it is there. It loads no
+  pi and no verb, so the launcher's start reads a tip as a session
+  does (`../starts/hypha-holder.ts`).
+- `presences-here.ts`: every presence this machine holds, listed
+  with no pi loaded, for that judge and for `../window-place.ts`.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its hypha left as it ended.
 - `left-close.ts`: what a close the person left is told, and the

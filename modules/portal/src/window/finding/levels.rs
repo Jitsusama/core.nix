@@ -63,7 +63,8 @@ impl<Out: Write> Window<Out> {
     /// to-do whose Done its session turned back says so
     /// (turned.rs), and one he said is done a moment ago, its
     /// session told, is listed no more unless that is turned back
-    /// (asking.rs).
+    /// (asking.rs); listed again with nothing become of his Done,
+    /// it says that (untaken.rs).
     pub(super) fn pointed(&self, all: &[Cell]) -> Vec<looks::Look> {
         let by = |id: &str| {
             let cell = all.iter().find(|cell| cell.session == id)?;
@@ -73,6 +74,7 @@ impl<Out: Write> Window<Out> {
         let now = cells::now();
         let mut looks = looks::todos::beside(looks::among(listed, now, by), listed, now, by);
         self.beheld.turned.said_on(&mut looks, local::at);
+        self.beheld.untaken.said_on(&mut looks, local::at);
         let now = (self.clock)();
         looks.retain(|look| !self.beheld.answers.holds(look, now));
         looks
@@ -116,7 +118,23 @@ impl<Out: Write> Window<Out> {
     /// what's typed, which is found as it answers.
     pub(super) fn find(&mut self) {
         self.lay();
+        self.tells_of_the_untaken();
         self.recalls_afar();
+    }
+
+    /// Tells the journal of each to-do the list of looks holds
+    /// again after he said it is done, nothing become of that: once
+    /// for each, with the seconds since (untaken.rs). No other list
+    /// has a look for a row.
+    fn tells_of_the_untaken(&mut self) {
+        let listed = self.finding.found.iter().filter_map(|found| match found {
+            Found::Look(look) => Some(look),
+            _ => None,
+        });
+        let now = (self.clock)();
+        for (by, seconds) in self.beheld.untaken.backs(listed, now) {
+            self.journal.untaken(&by, seconds);
+        }
     }
 
     /// Lays the list over what's typed and what is held now.

@@ -50,6 +50,14 @@ pub const HELD_BEFORE_AS: &str = "heldBeforeAs";
 /// after a boot into, without that node's own sentence.
 pub const RETURNING_AS: &str = "returningAs";
 
+/// The field of a presence carried from another machine that a link
+/// writes the holds on other machines into which that machine's
+/// node's book of starts names the session's cell as starting, each
+/// by its machine and its held id. No session is made of it: a link's
+/// end reads it to judge a worker's word of a starter, and nothing
+/// else does.
+pub const STARTED_ON_AS: &str = "startedOnAs";
+
 /// The words read of a presence beside those [`Said`] names: its
 /// mission, its owner's process and its wake file, and what a link
 /// writes.

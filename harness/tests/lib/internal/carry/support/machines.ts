@@ -151,6 +151,40 @@ export async function handedAhead(made: string[], path: string) {
 	return { origin, head, from, home, tree };
 }
 
+/**
+ * Cuts `count` worktrees of `checkout` in the folder `under`, each
+ * `app-<n>` on `topic-<n>` with a commit no remote has and a change:
+ * where each lies and the commit it stands at.
+ */
+export async function worktreesOf(
+	checkout: string,
+	under: string,
+	count: number,
+): Promise<{ trees: string[]; heads: string[] }> {
+	const trees: string[] = [];
+	const heads: string[] = [];
+	for (let at = 0; at < count; at++) {
+		const tree = join(under, `app-${at}`);
+		await git(checkout, "worktree", "add", "-q", "-b", `topic-${at}`, tree);
+		heads.push(await commit(tree, `work-${at}.txt`, `made in ${at}\n`));
+		writeFileSync(join(tree, "README.md"), `changed in ${at}\n`);
+		trees.push(tree);
+	}
+	return { trees, heads };
+}
+
+/** The tree a git's words name with `-C`, at its real path. */
+export function treeNamed(args: readonly string[]): string | undefined {
+	const at = args.indexOf("-C");
+	const named = at === -1 ? undefined : args[at + 1];
+	if (named === undefined) return undefined;
+	try {
+		return realpathSync(named);
+	} catch {
+		return named;
+	}
+}
+
 /** The arrival's own git, and each command it was asked for, in `outside`. */
 export function ranAsItself(): { outside: string[]; asItself: Exec } {
 	const outside: string[] = [];

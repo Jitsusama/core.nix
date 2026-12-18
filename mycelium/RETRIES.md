@@ -71,7 +71,26 @@ it to its sshd inside about two seconds.
    dialled every 31 s as a mean, about twice as often as its waits said
    (council 000041). The
    wait after is doubled from the whole and never from the part drawn.
-   No two loops share a fixed tick.
+   No two loops share a fixed tick. One exception: a way a links file
+   names at a read after that file's first, as a machine just started is
+   named to a node that runs, waits the 2 s whole and no more before
+   each dial for its first minute (`NAMED_FOR`), or until its link
+   stands where that is sooner, and its waits start doubling from the
+   2 s only as that minute ends. An attempt that is out as the machine's
+   sshd first listens reaches it, and one that falls in a wait does not:
+   home's login came 12.3 s after sshd listened where a drawn wait of
+   9.3 s lay across that moment. Four ways at the most wait so at one
+   time (`NAMED_MOST`): four dialled each 2 s are the two starts a
+   second a node makes in all, and the busiest minute of a day named
+   three at home; a fifth waits as any way does. A way a file's first
+   read names has no such minute, so a node's start hurries nobody. A
+   way the node keeps anew as its machine's rest ends has such a minute
+   too, but only where the text of the file that names it changed since
+   the node started: it is a machine being woken, and no other rest's
+   end has one. A way no links file names has none, as the way to a
+   machine the node made itself, and neither has a way named by the
+   first read of a file that was not there as the node began, though the
+   node ran by then: every read of that file after names as any does.
 3. «THE NETWORK IS BACK» SPREADS, IT DOES NOT FIRE. The hurry marks the
    way as maybe back and each waiter is given a slot across a window
    sized by how many wait (count over the rate): each takes its turn

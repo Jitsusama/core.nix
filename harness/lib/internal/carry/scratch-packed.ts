@@ -67,8 +67,10 @@ import {
 	isKeptAs,
 	isMadeAgain,
 	isTmpCache,
+	packedSaid,
 	type Stayed,
 	type StayedSaid,
+	type StayedWeighed,
 	saidOf,
 	staysByFolder,
 	staysByName,
@@ -79,6 +81,7 @@ import {
 	type Going,
 	inOrder,
 	saidAt,
+	sizeOf,
 	withinBytes,
 } from "./scratch-going.ts";
 import {
@@ -104,9 +107,10 @@ import {
 	headerOf,
 	paddingAfter,
 } from "./scratch-tar.ts";
+import { weighStayed } from "./scratch-weighed.ts";
 
 /** A done file's word of the scratch its carry packed. */
-export interface ScratchPacked extends StayedSaid {
+export interface ScratchPacked extends StayedSaid, StayedWeighed {
 	/**
 	 * The archive's name, beside the done file; left out where the
 	 * scratch held nothing, so none was written.
@@ -233,7 +237,7 @@ export async function packScratch(
 		// A scratch that isn't there has no file to ask where it lies.
 		const root = await realpath(packing.scratch).catch(() => packing.scratch);
 		const wrote = await written(file, within, stayed, { bounds, root });
-		return { file: packing.name, ...wrote, ...saidOf(stayed) };
+		return { file: packing.name, ...wrote, ...packedSaid(stayed) };
 	} catch (error) {
 		await rm(file, { force: true });
 		const why = `the archive couldn't be written (${messageOf(error)})`;
@@ -268,9 +272,10 @@ export async function staysOf(
  * the bounds, and what stays; nothing where the scratch isn't there
  * and that folder holds nothing. A scratch that is there and is no
  * folder stays whole. Given `weigh`, each folder left as build output
- * or as a cache says its bytes, as far as that has entries left. A
- * hidden name that goes is walked after all that is not hidden, so
- * it takes no entry another needs.
+ * or as a cache says its bytes, as far as that has entries left, and
+ * once the walk is done each needed path that stays says its own
+ * (scratch-weighed.ts). A hidden name that goes is walked after all
+ * that is not hidden, so it takes no entry another needs.
  */
 export async function planned(
 	packing: Packing,
@@ -305,7 +310,13 @@ export async function planned(
 	if (top === undefined && going.length === 0 && stayed.length === 0) {
 		return undefined;
 	}
-	return { within: inOrder(withinBytes(going, stayed, bounds)), stayed };
+	const within = inOrder(withinBytes(going, stayed, bounds));
+	if (!weigh) return { within, stayed };
+	const place = {
+		scratch: packing.scratch,
+		apart: Array.isArray(apart) ? undefined : apart.named,
+	};
+	return { within, stayed: await weighStayed(place, stayed) };
 }
 
 /**
@@ -636,13 +647,14 @@ async function written(
 				? Buffer.alloc(0)
 				: (one.list ?? (await heldIn(one, held)));
 			if (typeof read === "string") {
-				stayed.push({ path: saidAt(one), why: read });
+				stayed.push({ path: saidAt(one), why: read, ...sizeOf(one) });
 				continue;
 			}
 			const takes = BLOCK + read.length + paddingAfter(read.length);
 			const header = headerOf({ ...one, size: read.length });
 			if (header === undefined || size + takes > bounds.archiveBytes) {
-				stayed.push({ path: saidAt(one), why: WHY.pastBytes(bounds) });
+				const why = WHY.pastBytes(bounds);
+				stayed.push({ path: saidAt(one), why, ...sizeOf(one) });
 				continue;
 			}
 			await archive.write(header);

@@ -17,6 +17,8 @@ import QtQuick
 import "../Kept.js" as Kept
 import "ForYouKeys.js" as ForYouKeys
 import "Openings.js" as Openings
+import "Sprouting.js" as Sprouting
+import "StartSaid.js" as StartSaid
 import "StartsLeft.js" as StartsLeft
 
 Scope {
@@ -50,18 +52,73 @@ Scope {
         keep(StartsLeft.putBack(held, one));
     }
 
-    // The starts kept coming up are watched on, so each is told as it stands
-    // or is lost: at once by a shell started alone, and by one a switch
-    // loaded held only once the shell it takes over from has surely gone,
-    // which watches them until then (StartsLeft.watchesIn).
+    // Whether this shell watches the starts kept: at once started alone, and
+    // one a switch loaded held only once it's released, which is after the
+    // shell it takes over from, which watches them until then, has ended
+    // (StartsLeft.watches).
+    readonly property bool watches: StartsLeft.watches(Quickshell.env("QS_HELD"),
+        agents?.launcher?.serves)
+    // The starts kept coming up are watched on from then, so each is told
+    // as it stands or is lost, once: a moment on, so what holds this is whole.
+    // A shell released reads the file again first, as the shell before it
+    // wrote it last while it stopped, which the file's watch may not have
+    // said yet, and says in the journal that it watches from here, so a
+    // switch that left no shell watching reads as one with no such line.
     Timer {
-        interval: Math.max(1, StartsLeft.watchesIn(Quickshell.env("QS_HELD")))
-        running: true
+        interval: 1
+        running: root.watches
         onTriggered: {
             root.read();
+            if (String(Quickshell.env("QS_HELD") ?? "") !== "") {
+                root.followed();
+                console.info("launcher: released, this shell watches the starts kept from here");
+            }
             root.agents.openings = root.agents.openings.concat(
                 StartsLeft.watched(root.held, Date.now(), root.agents.openings));
+            root.unheard();
         }
+    }
+
+    // The tokens of the starts being asked of the daemon (unheard).
+    property var asking: ({})
+    // A start kept that no shell hears the end of (StartsLeft.unheard), as one
+    // whose shell went before any answer came, is asked of the agents daemon
+    // by its token, as this shell looks at the starts the daemon keeps
+    // (Agents' sproutsKept). One it still keeps ends by its record. One it
+    // keeps no more has no end to come, so it's ended here as unanswered:
+    // journalled and told as any start's end is, and held by For You, where
+    // it was kept, his words in it, with no row and no line of its end.
+    // Never by a shell still held, whose asker is up beside it.
+    function unheard() {
+        const daemon = agents.rowsKind;
+        if (!watches || !daemon || daemon.state !== "answering")
+            return;
+        const known = () => StartsLeft.endsHeard(agents.sproutTokens, agents.sproutChecking,
+            agents.sproutsServed(), asking);
+        const stood = StartsLeft.unheard(held, known(), Date.now(),
+            Sprouting.ASKER_ANSWERS_MS);
+        if (stood.next !== null)
+            agents.sproutAgainIn(stood.next);
+        if (stood.ask.length === 0)
+            return;
+        stood.ask.forEach(one => {
+            asking[one.token] = true;
+        });
+        daemon.ask({ ask: "sprout-kept", starts: stood.ask.map(one => one.token) }, answer => {
+            stood.ask.forEach(one => {
+                delete asking[one.token];
+            });
+            if (!Array.isArray(answer?.kept)) {
+                agents.sproutAgainIn(Sprouting.SETTLE_MS);
+                return;
+            }
+            const how = Sprouting.ended(null, agents.sproutWords());
+            StartsLeft.unkept(stood.ask, answer, held, known()).forEach(one => {
+                agents.sproutReaches(how);
+                agents.sproutEnded(one.asked, Openings.endOf(how, false));
+                root.answered(one.asked, how, Sprouting.told(how, agents.sproutWords()));
+            });
+        });
     }
 
     // The cell `one` is up and he was told so rather than taken to it.
@@ -96,7 +153,7 @@ Scope {
     }
 
     // Agents, the place these are of: it makes their rows (its thing and
-    // member), goes to a cell (goToFor) and starts one again (startAgain).
+    // member), goes to a cell (goToFor) and starts new work (sprout).
     property var agents: null
 
     // The rows For You holds of them, each with the thing it counts, among
@@ -104,12 +161,19 @@ Scope {
     // You never counts one (Y2YBTS and A1OT7J, 2026-12-16). `kept` makes a
     // row once for its key while what it's made of reads the same.
     function rows(kept) {
+        // The folders a failed start's could be taken for: those of the
+        // starts kept and those Start New Work lists, read only with one
+        // to say.
+        const others = shown.some(each => each.one.address === undefined)
+            ? StartsLeft.folders(held).concat(agents.startFolders()) : [];
+        const said = Words.of("agents:start-new-work").said ?? {};
         return shown.map(each => {
             const cell = each.one.address !== undefined;
             const out = cell && away.includes(each.one.address);
+            const side = cell ? "" : StartsLeft.sideSaid(each.one, said, others);
             return {
-                row: kept(each.key, JSON.stringify([each.one, out]),
-                    () => cell ? root.leftRow(each.one, out) : root.failedRow(each.one)),
+                row: kept(each.key, JSON.stringify([each.one, out, side]),
+                    () => cell ? root.leftRow(each.one, out) : root.failedRow(each.one, side)),
                 thing: { kind: "look", since: each.at }
             };
         });
@@ -179,12 +243,38 @@ Scope {
         agents.launcher?.toldGone?.();
         visited(one.address);
     }
+    // Starts `one` again, a start that failed, from its row (failedRow): forgotten as
+    // made unless it may have started (StartsLeft.forgets), so his Return there starts
+    // it rather than says when it was asked, and its keys spent, since he waits on no
+    // act of it and its cell may open no window under him. Asked, the row leaves and
+    // the foot says so. Not asked, it's made again as it was, so the same words on the
+    // act still say when they were asked; a refusal is told as any start's is and the
+    // row stays, and what only its act would say, the foot says (StartsLeft.again).
+    // Here rather than in Agents, which makes this component by the script's own name
+    // and so can't read the script by it: asked there, his Return did nothing at all.
+    function startAgain(one) {
+        const made = agents.sproutsMade;
+        const anew = StartsLeft.forgets(one);
+        if (anew)
+            agents.sproutsMade = StartSaid.forgot(made, one);
+        const did = agents.sprout(one.key, one.words, one.folder, one.on);
+        const does = StartsLeft.again(did);
+        if (did === "asked")
+            agents.sproutGiven = Openings.spent(agents.sproutGiven);
+        else if (anew)
+            agents.sproutsMade = made;
+        if (does.leaves)
+            ended(one.asked);
+        if (does.says)
+            agents.launcher?.tellOnOpen([[Words.name("agents:start-new-work"),
+                agents.sproutSaid[one.key] ?? ""]], true);
+    }
     // A start that failed as For You lists it: named by the words he gave it,
-    // which of the three ends it came to at its side and where it was to
-    // start, in the warning's ink, and what he was told of it as its note.
-    // Return starts it again as it was asked; d clears it, and u puts it back.
-    function failedRow(one) {
-        const said = Words.of("agents:start-new-work").said ?? {};
+    // which of the three ends it came to at its `side` and where it was to
+    // start (StartsLeft.sideSaid), in the warning's ink, and what he was told
+    // of it as its note. Return starts it again as it was asked; d clears it,
+    // and u puts it back.
+    function failedRow(one, side) {
         const again = agents.thing({
             key: `verb:agents:start-new-work:again:${one.asked}`,
             verb: Words.verb("verb:agents:start-new-work:again"),
@@ -192,7 +282,7 @@ Scope {
             glyph: Words.glyph("verb:agents:start-new-work:again"),
             hue: "action",
             stays: true,
-            run: () => agents.startAgain(one)
+            run: () => root.startAgain(one)
         });
         const clear = clears(`unstarted:${one.asked}`, () => root.ended(one.asked), one);
         return agents.member({
@@ -201,7 +291,7 @@ Scope {
             name: one.words,
             glyph: Words.glyph("agents:start-new-work"),
             hue: "warning",
-            side: StartsLeft.sideSaid(one, said),
+            side,
             note: one.failed,
             forYou: { kind: "look", source: "sessions" },
             returns: again,
