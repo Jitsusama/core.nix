@@ -5789,7 +5789,7 @@ mod tests {
     }
 
     #[test]
-    fn a_shut_unit_is_let_go_as_a_cell_senses_it_anew_or_its_maker_answers_again() {
+    fn a_shut_unit_stays_shut_to_its_cells_as_one_senses_it_anew_or_its_maker_answers_again() {
         let sensing = Sensing::at(None);
         let twelve = format!("{TERN}/12");
         let strict = |address: &str| taken(address, &[&twelve], Kind::Strict);
@@ -5821,32 +5821,23 @@ mod tests {
         );
         assert_eq!(
             senses_it(&refused_by(&sensing, two())),
-            [true, true],
-            "a cell that comes to sense it lets it go, so it is asked of again"
-        );
-        assert!(
-            sensing.shut_by_maker("osprey", &shut, &fences),
-            "and kept again"
-        );
-        assert_eq!(
-            senses_it(&refused_by(&sensing, two())),
             [false, false],
-            "and both, sensing it still, are refused"
+            "a cell that comes to sense it is refused it too, as it is asked of again"
         );
         assert_eq!(
             sensing.let_go_of_maker("kestrel"),
             0,
-            "another maker answering again lets go of none"
+            "another maker answering again has none asked of again"
         );
         assert_eq!(
             sensing.let_go_of_maker("osprey"),
             1,
-            "its own maker answering again lets go of it"
+            "its own maker answering again has it asked of again"
         );
         assert_eq!(
             senses_it(&refused_by(&sensing, two())),
-            [true, true],
-            "so each cell senses it again"
+            [false, false],
+            "and each cell is refused it still, till its maker answers"
         );
     }
 
@@ -5884,6 +5875,10 @@ mod tests {
             cells["aaaaaa"].refused.len(),
             1,
             "and is refused the one it did, alone"
+        );
+        assert!(
+            refused_by(&sensing, BTreeMap::new()).is_empty(),
+            "a gathering that found no cell sensing, so none is refused it"
         );
         assert_eq!(
             sensing.let_go_of_maker("osprey"),
