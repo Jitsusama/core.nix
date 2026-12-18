@@ -1,7 +1,7 @@
 //! Whether a session of another machine is a rehearsal, as an end
 //! of a link keeps it of what the other end said: only of a session
-//! a hold there keeps, only from an end whose hello says its node
-//! keeps the word, and only as true.
+//! a hold there keeps by an id a hold could have, only from an end
+//! whose hello says its node keeps the word, and only as true.
 //!
 //! The word hides a session's wants from the person, so it is kept
 //! from nothing that could say it falsely: a session nothing holds
@@ -11,17 +11,29 @@
 
 use super::*;
 
+/// The id of the hold a far end says keeps `session`, which is one a
+/// hold could have.
+fn hold_of(session: &str) -> String {
+    format!("held{session}")
+}
+
 /// The presence of `session` as a far end says it, a hold there
 /// keeping it where `held`, its body saying `more` beside its id:
 /// read as the link's line is.
 fn present(session: &str, held: bool, more: &Value) -> Frame {
+    present_held_as(session, held.then(|| hold_of(session)), more)
+}
+
+/// The presence of `session` as a far end says it, kept there as
+/// `held` where it names one, its body saying `more` beside its id.
+fn present_held_as(session: &str, held: Option<String>, more: &Value) -> Frame {
     let mut body = json!({"session": session});
     for (word, value) in more.as_object().into_iter().flatten() {
         body[word] = value.clone();
     }
     let mut said = json!({"session": session, "body": body});
-    if held {
-        said["held"] = json!(format!("held-{session}"));
+    if let Some(held) = held {
+        said["held"] = json!(held);
     }
     serde_json::from_value(json!({"Presence": said})).expect("a presence reads")
 }
@@ -33,7 +45,7 @@ fn patched(session: &str, held: bool) -> Frame {
     let set = json!({WRITTEN_AS: true, "title": "moved"});
     let mut said = json!({"session": session, "set": set});
     if held {
-        said["held"] = json!(format!("held-{session}"));
+        said["held"] = json!(hold_of(session));
     }
     serde_json::from_value(json!({"Patch": said})).expect("a patch reads")
 }
@@ -71,18 +83,21 @@ fn moved(store: &Memory, moved: &str) -> bool {
 }
 
 // The word is kept of a held session as true, and of nothing else an
-// end that keeps the word says: a session nothing holds, a stub, a
-// word in another shape, or a patch to a session nothing holds. A
-// patch to a held session lays it, as the far end's node says it
-// late.
+// end that keeps the word says: a session nothing holds, one held
+// by what is no id a hold could have, a stub, a word in another
+// shape, or a patch to a session nothing holds. A patch to a held
+// session lays it, as the far end's node says it late.
 #[tokio::test]
 async fn a_rehearsal_is_kept_of_a_held_session_alone_and_only_as_true() {
     let word = json!({WRITTEN_AS: true});
     let stub = json!({WRITTEN_AS: true, "addresses": [], "groups": [], "relayedFrom": "tern"});
-    let living = ["held", "unheld", "stub", "shaped", "late", "never"];
+    let living = [
+        "held", "unheld", "misheld", "stub", "shaped", "late", "never",
+    ];
     let frames = vec![
         present("held", true, &word),
         present("unheld", false, &word),
+        present_held_as("misheld", Some("no hold's id".to_owned()), &word),
         present("stub", true, &stub),
         present("shaped", true, &json!({WRITTEN_AS: "true"})),
         present("late", true, &json!({})),
@@ -98,6 +113,7 @@ async fn a_rehearsal_is_kept_of_a_held_session_alone_and_only_as_true() {
     assert!(kept.contains_key("stub"), "the stub is kept: {kept:?}");
     let said = |session: &str| kept[session].get(WRITTEN_AS).cloned();
     assert_eq!(said("unheld"), None, "none of a session nothing holds");
+    assert_eq!(said("misheld"), None, "none where its hold's id is none");
     assert_eq!(said("stub"), None, "none of a stub, whatever holds it");
     assert_eq!(said("shaped"), None, "none where it is not true itself");
     assert_eq!(said("never"), None, "none a patch lays where nothing holds");
