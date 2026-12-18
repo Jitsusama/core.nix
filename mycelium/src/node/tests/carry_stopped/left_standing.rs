@@ -4,7 +4,8 @@
 //! it went, and one a command carries on. With them, what the cases
 //! of a carry a stopped run left begin on.
 
-use super::super::carry_failed::{QUEST, carried_on, told_kept};
+use super::super::carry_failed::{carried_on, told_kept};
+pub(super) use super::super::unbegun::handover_of as handover;
 use super::*;
 
 /// Has skiff's record say of HARBOR's carry `also`, beside what its
@@ -27,12 +28,6 @@ fn told_by_the_run(skiff: &Shared<Memory>, run: i64, also: &Value) {
     }
     let written: Vec<String> = lines.iter().map(Value::to_string).collect();
     fs::write(&skiff.carries, written.join("\n") + "\n").expect("its record is written");
-}
-
-/// The handover skiff keeps of HARBOR's hypha.
-pub(super) fn handover(skiff: &Shared<Memory>) -> PathBuf {
-    let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    through::handover(scratch, QUEST, &skiff.machine)
 }
 
 /// Lays beside the done file of HARBOR's session, in skiff's

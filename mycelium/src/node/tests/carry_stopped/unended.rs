@@ -8,18 +8,11 @@
 //! node started again to what it does of such a carry at a look, by
 //! what the handover says the stopped run had reached.
 
-use super::super::carry_failed::{carried_on, given_and_held, said_to, told_kept, word_left};
+use super::super::carry_failed::{
+    carried_on, given_and_held, said_to, told_kept, told_of, word_left,
+};
 use super::left_standing::{failures, handover, marked, told_by_a_run_before};
 use super::*;
-
-/// Waits until skiff's record keeps that its node told of HARBOR's
-/// carry ordered at `began`, which a look that brings a session back
-/// keeps only once that is done.
-async fn told_of(skiff: &Shared<Memory>, began: jiff::Timestamp) {
-    while told_kept(skiff, began) == 0 {
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-}
 
 /// What a carry kept as failed at its push step by a node started
 /// again says of why.
