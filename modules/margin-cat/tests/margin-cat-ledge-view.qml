@@ -155,7 +155,7 @@ ShellRoot {
 
     // A case that never comes to what it waits for says which, and ends.
     Timer {
-        interval: 330000
+        interval: 350000
         running: true
         onTriggered: {
             // With how the ledge stood then, so a stall can be told from a wrong plan.
@@ -1086,10 +1086,51 @@ ShellRoot {
                                 [0, true, true, false, 0, 2]);
                             MarginSays.letters = 0;
                             until("gone from the middle stack", () => ledge.showing === null
-                                && !ledge.up, joins);
+                                && !ledge.up, chainsOn);
                         });
                 });
             });
+        });
+    }
+
+    // The same stack with her plan too short for him to be by her before she
+    // sits: no wait on the floor, the whole way round in one run (E6N55C,
+    // 2026-12-18: "no stand, no hail on the floor, no slow start").
+    function chainsOn(): void {
+        const tiles = [nook, shelf, bench, sill];
+        const bound = { x: 300, y: 136, left: 2500, column: shelf, tops: null, tiles };
+        const [end, lane, edge] = [(560 - 316) / 2, 114, (760 - 316) / 2 - 10];
+        const grounded = on => (Math.abs(on.up + 100) < 12 && on.x <= lane)
+            || (on.up < -88 && on.up > -200 && on.x > end - 44 && on.x <= lane)
+            || on.up <= -200 || Math.abs(on.up) < 12;
+        column = bench;
+        home = { x: 300, y: 336 };
+        doing = does({ tiles });
+        MarginSays.letters = 2;
+        until("laid out again on the middle column's lower row", () => rests(2), () => {
+            seen = [];
+            blank = 0;
+            doing = does({ sitting: false, departing: true, place: { x: 168, y: 300 }, bound });
+            until("off the glass on his one run round", () => seen.some(on => on.x >= edge),
+                () => {
+                    column = shelf;
+                    home = { x: 300, y: 136 };
+                    doing = does({ tiles });
+                    until("laid out beside her after his one run", () => rests(2), () => {
+                        expect("her plan leaves him no wait: off his row's end in his stride, "
+                            + "down to the floor and round in one run, drawn all the way, never "
+                            + "sat, stood, squatted or sprung on his way and never over air but "
+                            + "off that end and in his fall",
+                            [blank, seen.every(grounded), seen.some(on => on.up <= -200),
+                                seen.some(on => on.up < -12
+                                    && /Sat|Wag|Squat|Landing|Springing/.test(on.pose)),
+                                seen[seen.length - 1].up, ledge.lie.length],
+                            [0, true, true, false, 0, 2]);
+                        MarginSays.letters = 0;
+                        until("gone from the middle stack again", () => ledge.showing === null
+                            && !ledge.up, joins);
+                    });
+                });
         });
     }
 
