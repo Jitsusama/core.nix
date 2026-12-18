@@ -151,6 +151,29 @@ fn a_yes_that_stands_past_files_under_a_manifest_the_head_moves_says_how_many_an
     );
 }
 
+// Two crates' manifests, a file under each: the count is of both,
+// and the yes names the first manifest and how many more.
+#[test]
+fn a_yes_past_files_under_two_manifests_of_the_heads_counts_both_and_names_the_first() {
+    let on_main = ["modules/far/x.rs", "modules/net/src/a.rs", "tools/kit/b.rs"];
+    let on_head = [
+        "modules/net/Cargo.toml",
+        "modules/quiet/Cargo.toml",
+        "tools/kit/Cargo.toml",
+    ];
+    let said = told("apart-manifest-several", &on_main, &on_head).0;
+    let wanted = ". It moved 2 files under the folders of modules/net/Cargo.toml and 1 more \
+                  of the manifests the head moves (modules/net/src/a.rs among them): each \
+                  lands built by the head's manifest beside the lock that was weighed, so \
+                  build those crates on the merge once it lands. No file either moved";
+    assert!(
+        said.as_ref().is_some_and(|line| line.contains(wanted)),
+        "the yes of a head that moves three crates' manifests, past a main that moved \
+         a file under two of them, doesn't count the files under both, or doesn't \
+         name the first of the two and that one more was moved under: {said:?}"
+    );
+}
+
 // A head whose manifest main moved nothing under says nothing of
 // it, and names no lock it never moved.
 #[test]
