@@ -618,6 +618,18 @@ in order and says each step:
    where the harness that packed its session wrote it, of a session
    at rest with nothing to run where it lands until it is woken,
    and a done file from an older harness says nothing of it.
+
+   A link to the machine may take another end's asks between that
+   machine's word and the start, and that end answers the parked
+   arrival `MACHINE's mycelium is too old to land a session parked`
+   (A Link). Nothing of such a start crossed. The carry asks the
+   arrival that wakes the session once, for the same done file, and
+   goes on by its answer, and its log says `TO refused the start
+   that lands SESSION parked as an end too old to land one, so it
+   is asked by the start that wakes it:` with the refusal. No carry
+   ends on that refusal. Any other refusal of the parked arrival,
+   and a refusal of the waking one asked after it, fails the start
+   as a refusal does.
 5. `close`: the sessions here are seen to end.
 6. `answer`: each session started is seen to run on the machine, its
    own record there reading `busy` or `idle`, since a start that landed
