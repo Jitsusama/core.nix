@@ -883,14 +883,6 @@ pub struct Config {
     /// collection short of nearly full. Named apart from
     /// `holders`, what fills a disk, and the processes holding the store.
     pub writer_holds: Vec<PathBuf>,
-    /// Files another program holds locked while the disk's writes must
-    /// wait, as a machine's run of work holds one for its length; a
-    /// folder named stands for every file straight in it. While any
-    /// is locked, a writers' hold stands as a mark's does, for as long
-    /// as the lock is held and no longer: the kernel lets a lock go
-    /// with its last holder. Read from the kernel's list of locks, on
-    /// Linux, so the guard opens none of them and takes no lock.
-    pub writer_locks: Vec<PathBuf>,
     /// The folder of the accounts' runtime folders, `/run/user`, in each
     /// of which calls-heard (modules/calls) keeps whether a call is on:
     /// while one says so, a writers' hold stands as a mark's does, and no
@@ -960,6 +952,16 @@ pub struct Counting {
     /// reader that makes it later locks a file no count holds.
     #[serde(default)]
     pub reads_lock: Option<PathBuf>,
+    /// Files another program holds locked while a count must read
+    /// nothing, as a machine that runs work for others keeps one
+    /// locked for each run in hand; a folder named stands for every
+    /// file straight in it. A count, by night or by hand, rests where
+    /// it is while any is locked and goes on from there, for as long
+    /// as the lock is held and no longer: the kernel lets a lock go
+    /// with its last holder. Read from the kernel's list of locks, on
+    /// Linux, so the count opens none of them and takes no lock.
+    #[serde(default)]
+    pub rests_while_locked: Vec<PathBuf>,
     /// Whether a disk that keeps no trees a count can read, as any
     /// that isn't Btrfs, is counted by night too, by a walk of each
     /// class's roots on it. Off unless its machine asks: a walk lists
@@ -1028,6 +1030,7 @@ impl Default for Counting {
             budgets: Budgets::default(),
             store: crate::store_holders::Declared::default(),
             reads_lock: None,
+            rests_while_locked: Vec::new(),
             walks: false,
             chunks_short: None,
         }
@@ -1105,8 +1108,6 @@ struct Rendered {
     keep: BTreeMap<PathBuf, String>,
     #[serde(default)]
     writer_holds: Vec<PathBuf>,
-    #[serde(default)]
-    writer_locks: Vec<PathBuf>,
     #[serde(default)]
     calls_heard: Option<PathBuf>,
     #[serde(default)]
@@ -1235,7 +1236,7 @@ impl Config {
             .chain(&nix.profiles)
             .chain(roots)
             .chain(&rendered.writer_holds)
-            .chain(&rendered.writer_locks)
+            .chain(&rendered.account.rests_while_locked)
             .chain(&rendered.calls_heard)
             .chain(&rendered.account.reads_lock)
             .chain(short.into_iter().flat_map(|short| [&short.file, &short.of]))
@@ -1268,7 +1269,6 @@ impl Config {
             holders: rendered.holders,
             keep: rendered.keep,
             writer_holds: rendered.writer_holds,
-            writer_locks: rendered.writer_locks,
             calls_heard: rendered.calls_heard,
             account: rendered.account,
             pain: rendered.pain,

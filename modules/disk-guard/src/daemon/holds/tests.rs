@@ -40,11 +40,7 @@ fn at(seconds: f64) -> SystemTime {
 /// What a guard's steps had seen, where a case says: of the marks
 /// and of a call.
 fn having(marks: WritersMarks, call: Call) -> Looked {
-    Looked {
-        marks,
-        call,
-        locks_unread: None,
-    }
+    Looked { marks, call }
 }
 
 /// Sets the time of `mark`'s file, as touching it does.
@@ -329,51 +325,6 @@ fn a_pass_finds_a_mark_made_since_it_began_by_the_mark_s_file() {
     fs::remove_file(&marks[0]).unwrap();
     fs::remove_file(&marks[1]).unwrap();
     assert_eq!(looks.held(), None, "a pass found a mark since taken down");
-}
-
-// A file the machine names for its lock holds a pass as a mark does,
-// for as long as another holds it locked: a run of work begun under a
-// pass is as much to give way to as a mark laid under it.
-#[cfg(target_os = "linux")]
-#[test]
-fn a_pass_finds_a_file_locked_since_it_began_by_the_file_and_a_mark_before_it() {
-    use std::os::unix::fs::MetadataExt;
-    let dir = tempfile::tempdir().unwrap();
-    let (mark, file) = (dir.path().join("mark"), dir.path().join("run"));
-    let listing = dir.path().join("locks");
-    fs::write(&file, "").unwrap();
-    fs::write(&listing, "").unwrap();
-    let looks = looking(std::slice::from_ref(&mark), None, &Looked::default(), 0.0)
-        .heeding(std::slice::from_ref(&file), listing.clone());
-    assert_eq!(looks.held(), None, "a file nobody holds locked held a pass");
-    let found = fs::metadata(&file).unwrap();
-    let (major, minor) = (
-        rustix::fs::major(found.dev()),
-        rustix::fs::minor(found.dev()),
-    );
-    let held = format!(
-        "1: FLOCK  ADVISORY  WRITE 4242 {major:02x}:{minor:02x}:{} 0 EOF\n",
-        found.ino()
-    );
-    fs::write(&listing, held).unwrap();
-    assert_eq!(
-        looks.held(),
-        Some(Way::Mark(file.clone())),
-        "a pass didn't find the file locked since it began"
-    );
-    fs::write(&mark, "").unwrap();
-    assert_eq!(
-        looks.held(),
-        Some(Way::Mark(mark.clone())),
-        "a pass under a mark and a lock named the lock"
-    );
-    fs::remove_file(&mark).unwrap();
-    fs::remove_file(&listing).unwrap();
-    assert_eq!(
-        looks.held(),
-        None,
-        "a list of locks that won't read held a pass"
-    );
 }
 
 #[test]

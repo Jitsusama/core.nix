@@ -39,7 +39,7 @@ mod clock;
 mod collecting;
 mod commands;
 mod config;
-mod config_locks;
+mod config_rests;
 mod config_words;
 mod coredumps;
 mod counting;

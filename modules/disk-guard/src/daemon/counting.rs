@@ -23,7 +23,6 @@ impl Guard {
 mod lock;
 mod night;
 mod one;
-mod rest;
 mod roots;
 mod says;
 mod store;
@@ -33,7 +32,6 @@ mod by_night {
     use super::lock::{self, Under};
     use super::night::{Ended, Night};
     use super::one::{One, count_one};
-    use super::rest::{Heed, Told};
     use super::roots::{reads_there, roots, untried};
     use super::says;
     use crate::accounting::Counted;
@@ -41,6 +39,7 @@ mod by_night {
     use crate::config::{Class, Scope};
     #[cfg(target_os = "linux")]
     use crate::counting::disk as trees;
+    use crate::counting::rests::Rests;
     use crate::daemon::routine::Powered;
     use crate::disk_reads::Walk;
     use crate::journal::Line;
@@ -49,6 +48,7 @@ mod by_night {
     use std::io;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::thread::JoinHandle;
 
     /// What counts one disk, as `crate::counting::of_any_kind` does:
@@ -160,9 +160,8 @@ mod by_night {
         /// The night a pass left for the next, a disk of it held by
         /// another count.
         night: Option<Night>,
-        /// What it is told as it reads: to stop at the next file's
-        /// runs, or to rest where it is.
-        told: Told,
+        /// Set for it to stop at the next file's runs.
+        stop: Arc<AtomicBool>,
         /// When the count under way began, and when the last one that ran to
         /// its end did, in wall seconds; looked up once from what's kept.
         began: f64,
@@ -344,7 +343,8 @@ mod by_night {
         /// Starts the thread a pass of `night` reads on from `now`: the
         /// `classes`' disks, with the kernel's list of swap files and
         /// the state folder at `places`, `under` the lock the machine
-        /// names where it does. The lock is the thread's own, let go as
+        /// names where it does, resting while a file among `rests`
+        /// is held locked. The lock is the thread's own, let go as
         /// its pass ends, and the pass says what it read as it ends
         /// where it said that it began.
         fn starts(
@@ -353,10 +353,10 @@ mod by_night {
             (swaps, state): (PathBuf, PathBuf),
             now: f64,
             night: Night,
-            (under, walks): (Option<(PathBuf, Under)>, bool),
+            (under, walks, rests): (Option<(PathBuf, Under)>, bool, Vec<PathBuf>),
         ) -> io::Result<JoinHandle<Pass>> {
-            let told = Told::default();
-            self.told = told.clone();
+            let stop = Arc::new(AtomicBool::new(false));
+            self.stop = Arc::clone(&stop);
             let counter = self.counter.clone();
             let hears = self.hears.clone();
             let lost = self.lost.clone();
@@ -372,11 +372,16 @@ mod by_night {
                         lost.unwrap_or_else(|| Arc::new(move |root| reads_there(root, walks)));
                     let placing = placing.unwrap_or_else(|| Arc::new(placed));
                     let began = std::cell::Cell::new(false);
+                    // The kernel's list of locks, beside its list of
+                    // swap files.
+                    let listing = swaps.with_file_name("locks");
+                    let tells = |line: &str| said(hears.as_ref(), line);
+                    let rests = Rests::through(&rests, &listing, &tells);
                     let with = With {
                         by: &counter,
                         lost: &lost,
                         placing: &placing,
-                        stop: &|| told.stops(),
+                        stop: &|| rests.stops(&|| stop.load(Ordering::Relaxed)),
                         hears: hears.as_ref(),
                         under: under.as_ref().map(|(path, under)| (path.as_path(), under)),
                         walks,
@@ -543,9 +548,9 @@ mod by_night {
         /// a count begun straight after a move it never saw is stood down
         /// by its own watch; one under way is stopped as a hold begins, the
         /// hours end, the charger goes, power comes to be saved or a disk
-        /// comes to be nearly full, but rests through a hold where the
-        /// machine walks, stops itself when its disk is moved, and goes on
-        /// from the subvolumes it finished the next time one may start.
+        /// comes to be nearly full,
+        /// stops itself when its disk is moved, and goes on from the
+        /// subvolumes it finished the next time one may start.
         pub(super) fn count_disks(&mut self, now: f64, Powered { count, store }: Powered) {
             let asked = &self.config.account;
             if self.config.scope != Scope::System {
@@ -564,20 +569,20 @@ mod by_night {
                 && !thread.is_finished()
             {
                 let roomy = self.worst_band() < Band::NearlyFull;
-                // Where the machine walks, a hold alone rests the count
-                // (`rest`), so what ends one is judged without the hold.
-                let (walks, held) = (asked.walks, self.writers_held);
-                let hours = crate::counting::may_go(asked.hours.as_ref(), now, false);
-                let may = if walks { hours } else { may };
-                let why = crate::counting::said::stands_down_for(held && !walks, may, count);
-                let down = format!("{why}, {}", says::keeps(walks));
-                let heed = match (may && count && roomy, walks && held) {
-                    (false, _) => Heed::Stop(&down),
-                    (true, true) => Heed::Rest,
-                    (true, false) => Heed::GoOn,
-                };
-                let says = |line: &str| said(self.counts.hears.as_ref(), line);
-                self.counts.told.heeds(&heed, thread.thread(), &says);
+                let goes_on = may && count && roomy;
+                if !goes_on && !self.counts.stop.load(Ordering::Relaxed) {
+                    let why = crate::counting::said::stands_down_for(self.writers_held, may, count);
+                    let keeps = says::keeps(self.config.account.walks);
+                    let stands_down = format!(
+                        "disk-guard: the count of the disks for their account stands down \
+                         for {why}, {keeps}"
+                    );
+                    said(self.counts.hears.as_ref(), &stands_down);
+                    // Told to stop only once that is said: the count's
+                    // own thread says its end as it stops, and the log
+                    // reads in the order things came about.
+                    self.counts.stop.store(true, Ordering::Relaxed);
+                }
                 return;
             }
             if let Some(thread) = self.counts.thread.take() {
@@ -625,7 +630,8 @@ mod by_night {
             let night = left.unwrap_or_else(|| Night::beginning(now, self.counts.short.clone()));
             self.counts.began = night.began;
             let unstarted = night.clone();
-            let asked = (under, self.config.account.walks);
+            let account = &self.config.account;
+            let asked = (under, account.walks, account.rests_while_locked.clone());
             match self.counts.starts(classes, places, now, night, asked) {
                 Ok(thread) => self.counts.thread = Some(thread),
                 Err(error) => {

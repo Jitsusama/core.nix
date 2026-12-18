@@ -15,6 +15,31 @@
   workstation,
   ...
 }:
+let
+  # A machine that counts its disks and runs no guard (count.nix), as one
+  # made for a realm's work says its own.
+  counting = bareNixos [
+    self.nixosModules.disk-guard-count
+    {
+      jitsusama.disk-guard.count = {
+        disks = [
+          "/"
+          "/work of ours"
+        ];
+        at = "*-*-* 06:30 UTC";
+        within = "12h";
+      };
+      jitsusama.disk-guard.settings.account = {
+        classes.runs = {
+          roots = [ "/work of ours/runs" ];
+          each = true;
+          part = "runs";
+        };
+        rests_while_locked = [ "/work of ours/runs in hand" ];
+      };
+    }
+  ];
+in
 {
   # The disk guard's own memory ceiling never stops it, and both guards
   # yield: the account's to whatever the account runs, the machine's to what
@@ -226,14 +251,16 @@
       );
 }
 // onLinux {
-  # The disk guard reads the configs a workstation and its account get:
-  # each is refused at build by the guard's own check-config, which builds
-  # the guard on the way.
+  # The disk guard reads the configs a workstation and its account get,
+  # and the one a machine that only counts its disks gets: each is refused
+  # at build by the guard's own check-config, which builds the guard on
+  # the way.
   disk-guard-accepts-its-configuration =
     pkgs.runCommandLocal "disk-guard-accepts-its-configuration"
       {
         system = workstation.config.environment.etc."disk-guard/config.json".source;
         user = (account workstation).xdg.configFile."disk-guard/config.json".source;
+        count = counting.config.environment.etc."disk-guard/config.json".source;
       }
       ''
         touch $out
@@ -479,6 +506,42 @@
         && unread == { }
         && !(fewer ? "build results")
         && fewer ? "the system's generations"
+      );
+
+  # A machine that takes count.nix runs no guard: nothing of it clears,
+  # collects or links, and no daemon stays. A timer starts one count a
+  # night, of each disk the machine names in its order, behind everything
+  # else the machine runs and for no longer than the machine says; a
+  # switch neither starts one nor ends one under way. The guard is given
+  # the files a count rests for and no source to clear.
+  a-machine-that-runs-no-guard-counts-its-disks =
+    let
+      inherit (counting.config) systemd;
+      service = systemd.services.disk-guard-count;
+      inherit (service) serviceConfig;
+      timer = systemd.timers.disk-guard-count;
+      given = builtins.fromJSON (
+        builtins.unsafeDiscardStringContext counting.config.jitsusama.disk-guard.configFile.text
+      );
+    in
+    holds "a-machine-that-runs-no-guard-counts-its-disks"
+      "A machine that only counts its disks runs the guard's daemon, isn't counted once a night by a timer, counts ahead of what else it runs or with no end, is started or ended by a switch, doesn't count each disk it names in order, or its guard isn't told the files a count rests for or is given something to clear."
+      (
+        !(systemd.services ? disk-guard)
+        && timer.wantedBy == [ "timers.target" ]
+        && timer.timerConfig == { OnCalendar = "*-*-* 06:30 UTC"; }
+        && serviceConfig.Type == "oneshot"
+        && lib.hasSuffix ''-disk-guard-count" "/" "/work of ours"'' serviceConfig.ExecStart
+        && serviceConfig.TimeoutStartSec == "12h"
+        && serviceConfig.Nice == 19
+        && serviceConfig.CPUSchedulingPolicy == "idle"
+        && serviceConfig.IOSchedulingClass == "idle"
+        && !service.restartIfChanged
+        && service.wantedBy == [ ]
+        && given.scope == "system"
+        && given.sources == { }
+        && given.account.rests_while_locked == [ "/work of ours/runs in hand" ]
+        && given.account.classes.runs.part == "runs"
       );
 
   # The guard reads each realm's ledgers where that realm's node keeps

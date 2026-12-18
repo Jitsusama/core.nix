@@ -1,6 +1,5 @@
-//! The writers' hold: the mark, the lock (`locks`) and the call that
-//! keep the guard's own reading and writing off the disk while its
-//! owner is using it.
+//! The writers' hold: the mark and the call that keep the guard's own
+//! reading and writing off the disk while its owner is using it.
 
 use super::Guard;
 use crate::calls::{Call, Heard, LONGEST};
@@ -40,13 +39,10 @@ pub(super) struct WritersMarks {
     unread: BTreeMap<PathBuf, (String, bool)>,
 }
 
-/// What the guard's steps keep from look to look of the things that
-/// hold, which a pass looks on from.
+/// What the guard's steps keep from look to look of the two things
+/// that hold, which a pass looks on from.
 #[derive(Default)]
 pub(super) struct Looked {
-    /// Why the kernel's list of locks wouldn't read at the last look,
-    /// where it wouldn't: said once for as long as the reason stands.
-    locks_unread: Option<String>,
     /// When each mark holds from, and whether one too old to hold was
     /// said so.
     marks: WritersMarks,
@@ -284,8 +280,6 @@ pub(super) struct Looks {
     awake: Awake,
     /// The folder the accounts' runtime folders lie under.
     runtimes: Option<PathBuf>,
-    /// The files a lock on which holds, and the kernel's list of locks.
-    locks: (Vec<PathBuf>, PathBuf),
     call: RefCell<Call>,
     /// The step's monotonic time as the pass began, and when that was.
     began: (f64, Instant),
@@ -306,24 +300,14 @@ impl Looks {
             seen: seen.marks.clone(),
             awake: awake.clone(),
             runtimes: runtimes.map(Path::to_owned),
-            locks: (Vec::new(), PathBuf::new()),
             call: RefCell::new(seen.call.clone()),
             began: (now, Instant::now()),
         }
     }
 
-    /// These looks, heeding a lock on one of `locks` too, by the
-    /// kernel's list of them at `listing`.
-    fn heeding(mut self, locks: &[PathBuf], listing: PathBuf) -> Self {
-        self.locks = (locks.to_vec(), listing);
-        self
-    }
-
     /// The hold that stands now, where one does, by the file that
-    /// keeps it: a mark first, then a file another holds locked, and
-    /// else the account's file that says a call is on. A mark found
-    /// too old is the next step's to say, as is a list of locks that
-    /// won't read.
+    /// keeps it: a mark first, and else the account's file that says a
+    /// call is on. A mark found too old is the next step's to say.
     pub(super) fn held(&self) -> Option<Way> {
         let now = self.began.0 + self.began.1.elapsed().as_secs_f64();
         let by = By {
@@ -332,9 +316,6 @@ impl Looks {
         };
         if let Some(mark) = self.seen.held(&self.marks, by, now) {
             return Some(Way::Mark(mark.to_owned()));
-        }
-        if let Ok(Some(locked)) = locks::held(&self.locks.0, &self.locks.1) {
-            return Some(Way::Mark(locked));
         }
         let runtimes = self.runtimes.as_ref()?;
         let heard = crate::calls::heard(runtimes, SystemTime::now());
@@ -351,9 +332,7 @@ impl Guard {
     pub(super) fn looks_for_holds(&self, now: f64) -> Looks {
         let runtimes = self.config.calls_heard.as_deref();
         let seen = (&self.holds_seen, &self.memory.awake);
-        let listing = self.processes.join("locks");
         Looks::new(&self.config.writer_holds, runtimes, seen, now)
-            .heeding(&self.config.writer_locks, listing)
     }
 
     /// Whether a mark holds as this is asked, with the clock reading
@@ -373,34 +352,12 @@ impl Guard {
     /// Notes whether a writers' hold stands, and says so in the log as one
     /// begins and ends: a mark another program leaves while the disk's
     /// writes must wait for what Joel is using, for as long as
-    /// `WritersMarks` says one holds, a file the machine names that
-    /// another holds locked, or a call an account's calls-heard says is
-    /// on, at the step's `tick`. A mark found too old to hold is said
-    /// once, by its file and its age, and a list of locks that won't
-    /// read once for as long as it won't for one reason.
+    /// `WritersMarks` says one holds, or a call an account's calls-heard
+    /// says is on, at the step's `tick`. A mark found too old to hold is
+    /// said once, by its file and its age.
     pub(super) fn heed_holds(&mut self, tick: &Tick) {
         let now = tick.monotonic;
-        let Looked {
-            marks,
-            call,
-            locks_unread,
-        } = &mut self.holds_seen;
-        let listing = self.processes.join("locks");
-        let locked = locks::held(&self.config.writer_locks, &listing);
-        let unread = locked.as_ref().err().map(ToString::to_string);
-        if let Some(why) = unread
-            .as_ref()
-            .filter(|why| locks_unread.as_ref() != Some(*why))
-        {
-            say!(
-                "{}disk-guard: the kernel's list of locks, {}, won't read ({why}), so no \
-                 lock holds anything until it does",
-                crate::WARNING_LEVEL,
-                listing.display()
-            );
-        }
-        *locks_unread = unread;
-        let locked = locked.ok().flatten();
+        let Looked { marks, call } = &mut self.holds_seen;
         let by = By {
             awake: &self.memory.awake,
             wall: tick.wall,
@@ -420,14 +377,11 @@ impl Guard {
                 crate::calls::heard(runtimes, SystemTime::now())
             });
         call.look(&heard, now);
-        let held = mark.is_some() || locked.is_some() || call.holds(now);
+        let held = mark.is_some() || call.holds(now);
         if held != self.writers_held {
             let holds = "so no pass, listing, collection, measure or walk for the marks \
                          starts short of nearly full";
-            match (mark.or(locked.as_deref()), call.file(now)) {
-                (Some(file), _) if mark.is_none() => {
-                    say!("disk-guard: {} is held locked, {holds}", file.display());
-                }
+            match (mark, call.file(now)) {
                 (Some(mark), _) => say!("disk-guard: {} stands, {holds}", mark.display()),
                 (None, Some(file)) if held => {
                     say!(
@@ -448,6 +402,5 @@ impl Guard {
     }
 }
 
-mod locks;
 #[cfg(test)]
 mod tests;

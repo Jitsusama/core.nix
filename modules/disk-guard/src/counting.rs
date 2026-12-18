@@ -22,6 +22,7 @@
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod either;
 mod reading;
+pub mod rests;
 pub mod said;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]

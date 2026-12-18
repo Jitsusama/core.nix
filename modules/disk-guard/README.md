@@ -2252,20 +2252,54 @@ name.
   way, it stands down as a writers' hold begins, the hours end, the
   charger goes, power comes to be saved or a disk comes to be nearly
   full, through the tally too,
-  and goes on from the subvolumes it finished. Where the machine walks
-  (`account.walks`), a count under way rests through a writers' hold
-  and isn't stood down for it: its thread waits where it is, reading
-  nothing, and goes on from the folder it was in as the hold ends, the
-  guard saying that it rests and that it goes on
-  (`src/daemon/counting/rest.rs`). A walk cut short keeps nothing, so
-  on a machine whose work lays a hold every few minutes one stood down
-  for each would never end. The hours' end, the charger going, power
-  saved and a nearly full disk stand a count down at rest as they do
-  one reading, and the line says which of them, never the hold. A
-  count at rest keeps what it had in mind, its disk's lock and the
-  lock its machine names (`account.reads_lock`), so whatever else
-  locks that file waits out the hold with it, and the seconds its
-  count says it took hold the rest. A pass says in the
+  and goes on from the subvolumes it finished. A count rests where the
+  machine names files to rest for (`account.rests_while_locked`):
+  files another program holds locked while it works the disk hard, as
+  a machine that runs builds for others keeps one locked for each
+  build under way, and the system one for the length of its switch; a
+  folder named stands for every file straight in it, its first 4,096
+  entries, through no link. While another holds one locked a count,
+  by night or by hand, waits where it is, reading nothing, and goes on
+  from the folder it was in once the lock is let go, saying that it
+  rests, by the file, and that it goes on (`src/counting/rests.rs`).
+  A walk cut short keeps nothing, so a count stood down for each
+  build would never end on a machine that has one under way most of
+  the time. A rest lasts as long as the lock and no longer: the
+  kernel lets a lock go with its last holder, so no age is asked of a
+  holder that died, and a file left behind unlocked rests nothing.
+  The count reads the kernel's list of locks (`/proc/locks`), once a
+  second at most while it reads and each second while it rests, and
+  opens none of the files: a lock it took to ask, even for a moment,
+  would refuse whoever asks for the file without waiting, as a switch
+  of the system asks for its own. `linux::locked` holds the reading of
+  the list: a held lock of the kinds `FLOCK`, `POSIX` and `OFDLCK`
+  counts, a waiter's line and a lease don't, and a file is known by
+  its device's two numbers and its own. The list is read only while a
+  file named stands, and once more where it names none, since the
+  kernel lists a page at a time and can leave a held lock out of one
+  reading. What ends a night's count ends one at rest within a second,
+  and the line says what ended it. A count at rest keeps what it had
+  in mind, its disk's lock and the lock its machine names
+  (`account.reads_lock`), and the seconds it says it took hold the
+  rest. Five things are known and left: a file on Btrfs is never found
+  locked, the list naming its device by numbers stat doesn't give, so
+  a machine names a lock on a disk of another kind, as `/run` is; a
+  count run inside a namespace of processes isn't shown a lock whose
+  taker has ended, though what it started holds it still; a Mac's
+  kernel lists no locks, and a count there says once, as a warning,
+  that it rests for none, as any count does whose list won't read; a
+  lock taken and let go within a second may never be seen; and a
+  count rests for a lock only, never for a writers' mark or a call,
+  which stand a night's count down as they did. A machine that is
+  made, used and unmade runs no guard, since nothing on it is its own
+  to clear, collect or link: it takes [`count.nix`][count] in
+  `nixos.nix`'s place, whose timer asks the command for a count of
+  each disk the machine names once a night
+  (`jitsusama.disk-guard.count`), at idle priority for processor and
+  disk, for no longer than the machine says, and which a switch
+  neither starts nor ends. A count the timer's span ends keeps
+  nothing of the disk it was reading, which the journal says, and the
+  count before stays with its own time. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on
   (`src/daemon/counting/says.rs`): a count reads gigabytes, and what
@@ -2321,10 +2355,11 @@ name.
   minutes set before the run for a walk every machine would get, so
   a machine still asks, and no night has been run with it. Two
   things of such a night are known and
-  unmended. A walk stood down keeps nothing and starts again,
-  and the guard's line says so: no hold stands one down, but one that
-  takes longer than its hours leave it, its rests counted, never
-  ends. And its memory is held in
+  unmended. A walk told to stand down keeps nothing and starts again,
+  and the guard's line says so: one that takes longer than the night
+  leaves it between stand-downs never ends, which a machine that
+  names what to rest for is spared for the work it names. And its
+  memory is held in
   the guard's own unit, under the bound that unit was given for a guard
   that holds far less. The disks after a walk that never ends don't wait
   behind it: a disk whose count a stop cut short is asked through after
@@ -3889,33 +3924,7 @@ name.
   long as it keeps touching it, which is what a mark is for. A mark's
   age goes by its modification time and not its change time, which
   only the kernel sets: no case could date a file by it, and a change
-  of mode or owner would renew a mark.
-  `writer_locks` names files another program holds locked while it
-  works the disk hard, as a machine that runs builds for others keeps
-  one locked for each build under way; a folder named stands for every
-  file straight in it, its first 4,096 entries, through no link. One
-  holds for as long as another holds a lock on it and no longer: the
-  kernel lets a lock go with its last holder, so no age is asked of a
-  holder that died, and a file left behind unlocked holds nothing. The
-  guard reads the kernel's list of locks (`/proc/locks`) at each step
-  and opens none of the files: a lock it took to ask, even for a
-  moment, would refuse whoever asks for the file without waiting, as a
-  switch of the system asks for its own. `src/daemon/holds/locks.rs`
-  holds the look and `linux::locked` the reading of the list: a held
-  lock of the kinds `FLOCK`, `POSIX` and `OFDLCK` counts, a waiter's
-  line and a lease don't, and a file is known by its device's two
-  numbers and its own. The list is read only while a file named
-  stands, and once more where it names none, since the kernel lists a
-  page at a time and can leave a held lock out of one reading. Four
-  things are known and left: a file on Btrfs is never found locked,
-  the list naming its device by numbers stat doesn't give, so a
-  machine names a lock on a disk of another kind, as `/run` is; a
-  guard run inside a namespace of processes isn't shown a lock whose
-  taker has ended, though what it started holds it still; a Mac's
-  kernel lists no locks, and a machine that names some there is told
-  once, as a warning, that none holds anything, as any machine is
-  whose list won't read; and a lock taken and let go between two steps
-  is never seen. While any
+  of mode or owner would renew a mark. While any
   of them holds, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
@@ -4498,6 +4507,7 @@ For such a count the account's `runs`, `subvolumes` and `read` say the files cou
 given and the roots read.
 
 [1]: ../disk-account/AGENTS.md
+[count]: count.nix
 [darwin]: darwin.nix
 [home]: home.nix
 [nixos]: nixos.nix
