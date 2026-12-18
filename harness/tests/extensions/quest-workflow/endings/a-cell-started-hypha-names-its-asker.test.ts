@@ -87,6 +87,10 @@ const WHY = "no longer wanted";
 /** The words a start hands a session, which are whoever started pi's. */
 const STARTED_WITH = "You are started for one small head.";
 
+/** How a cell's sprout opened a session before its words took a header. */
+const SPROUTED =
+	'The cell CELL42 sprouted this session from its words: "mend the far gate".';
+
 aHomeEachCase("cell-asked-");
 useStandInNode();
 
@@ -135,7 +139,13 @@ const session = (lines: readonly string[] = [STARTED_WITH]) => {
 		const made = succeeded(await act({ action: "create", title }));
 		return (made.details as { path: string }).path;
 	};
-	return { state, act, row, makes, types };
+	/** Keep a start that handed nothing, as one made again on the log writes. */
+	const startsAgain = () =>
+		(ctx.sessionManager as SessionManager).appendCustomEntry(
+			"session-start-handed",
+			{ files: false, later: [] },
+		);
+	return { state, act, row, makes, types, startsAgain };
 };
 
 /** How many times the stand-in node was asked who asked the start. */
@@ -157,6 +167,19 @@ describe("the first hypha made by a session a cell started", () => {
 		const readme = await session().makes("Calm Water");
 
 		expect(askerIn(readme)).toBe("7F3A9C2E");
+	});
+
+	// A log begun before a sprout's words took a header holds its
+	// opening bare. Read as a line the person typed, it gave a cell's
+	// work to them at birth, before the node was asked who asked.
+	it("names that cell where its sprout's opening stands bare as the log's one line, a start kept since", async () => {
+		await node(() => [cellAsked()]);
+		const { makes, startsAgain } = session([SPROUTED]);
+		startsAgain();
+
+		const readme = await makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
 	});
 
 	// Behind says whose voice a post may carry, not who asked for the
@@ -760,6 +783,18 @@ describe("the hypha a sprout's start makes on a machine with no node to ask", ()
 		seededWith({ from: "TERN02" });
 
 		expect(askerIn((await made(["make it so"])).readme)).toBe("person");
+		expect(
+			askerIn((await made([SPROUTED, "make it so"])).readme),
+			"a line typed after its sprout's opening",
+		).toBe("person");
+	});
+
+	// With no node to doubt it, the opening a cell's sprout left bare
+	// read as a line the person typed, and the seed was never read.
+	it("names the cell its seed says where its sprout's opening is the one line its log holds", async () => {
+		seededWith({ from: "tern02" });
+
+		expect(askerIn((await made([SPROUTED])).readme)).toBe("TERN02");
 	});
 
 	it.each([

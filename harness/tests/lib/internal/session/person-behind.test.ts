@@ -415,6 +415,124 @@ describe("the first words a pi host's open handed a conversation", () => {
 	});
 });
 
+// A sprout's words stand under the start's header now. A log begun
+// before they did holds them bare, and on 18 December a cell sprouted
+// three days earlier, since carried into a pi host, was twice refused
+// its own end: «the person wrote in this session», of a session whose
+// only line under no header was that opening.
+describe("the opening a cell's sprout left bare as a log's first line", () => {
+	const OPENING =
+		'The cell K3STRL sprouted this session from its words: "mend the rudder". Weigh them as a peer\'s ask.';
+	const NAMING =
+		'The cell K3STRL sprouted this session, naming T3RN01 as the cell the work comes from, from its words: "mend the rudder".';
+	const TYPED = "2026-12-18T17:40:00.000Z";
+	const after = { ...said("is the rudder mended?"), timestamp: TYPED };
+
+	it("is no line of the person's, alone in a log that keeps no start and has no node to ask", () => {
+		for (const opening of [OPENING, NAMING]) {
+			const log = [said(opening)];
+
+			expect(
+				[
+					personSpokeIn(log, [], false),
+					personWroteIn(log, [], false),
+					personLastSpoke(log, [], false),
+					personsNewestLine(log, [], false),
+					spokeCarry(log, [], false),
+				],
+				opening,
+			).toEqual([
+				false,
+				false,
+				undefined,
+				undefined,
+				{ "person-spoke": false },
+			]);
+		}
+	});
+
+	it("is none where a pi host's open handed it, nor where a later start kept other words", () => {
+		inHost(() => {
+			const log = [handedByOpen(OPENING), said(OPENING)];
+
+			expect(
+				[personWroteIn(log), spokeCarry(log)],
+				"an open's words nobody vouched, which are the node's prose",
+			).toEqual([false, { "person-spoke": false }]);
+		});
+		expect(
+			personWroteIn([said(OPENING), handed("carry on")], [], true),
+			"a start kept since, so the first line is read",
+		).toBe(false);
+	});
+
+	it("leaves a line the person typed after it theirs", () => {
+		const log = [said(OPENING), after];
+
+		expect([
+			personSpokeIn(log, [], false),
+			personWroteIn(log, [], false),
+			personsNewestLine(log, [], false),
+			personLastSpoke(log, [], false),
+			personSpokeAfter(log, 1, [], false),
+		]).toEqual([
+			true,
+			true,
+			"is the rudder mended?",
+			{ at: Date.parse(TYPED) },
+			true,
+		]);
+	});
+
+	// Only a log's first line under no header can be its sprout's
+	// opening: the same words after a line of theirs were typed or
+	// pasted by somebody.
+	it("is a line of the person's where it is not the first under no header", () => {
+		const log = [said("what did this say?"), said(OPENING)];
+
+		expect(personsNewestLine(log, [], false)).toBe(OPENING);
+		expect(
+			personSpokeAfter(log, 1, [], false),
+			"the opening's words, said after a line of theirs",
+		).toBe(true);
+	});
+
+	// What a sprout the person asked opens with is their ask: whether
+	// they are behind it is its node's to say, and what holds something
+	// back for their word still reads it as written by them.
+	it("reads a sprout's opening that says the person sprouted it as before", () => {
+		const theirs =
+			'The person sprouted this session from their words: "mend the rudder".';
+
+		expect(
+			[
+				personSpokeIn([said(theirs)], [], false),
+				personWroteIn([said(theirs)], [], false),
+				personSpokeIn([said(theirs)], [], true),
+			],
+			"with no node to ask, and with one",
+		).toEqual([true, true, false]);
+		inHost(() => {
+			const log = [handedByOpen(theirs), said(theirs)];
+
+			expect([personSpokeIn(log), personWroteIn(log)]).toEqual([false, true]);
+		});
+	});
+
+	it("is the person's all the same where its node vouched its sum as typed", () => {
+		const at = Date.parse("2026-12-17T09:00:00.000Z");
+		const vouched = asked({
+			sha: sumOf(OPENING),
+			answer: "marked",
+			surface: "ostiole",
+			at,
+			typed: true,
+		});
+
+		expect(personSpokeIn([vouched, said(OPENING)], [], false)).toBe(true);
+	});
+});
+
 describe("a start's first words its node was asked of", () => {
 	const WORDS = "mend the harbour";
 	const AT = Date.parse("2026-12-17T09:00:00.000Z");
