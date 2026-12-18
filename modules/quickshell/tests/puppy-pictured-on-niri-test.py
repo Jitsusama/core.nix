@@ -893,6 +893,35 @@ def test_it_lies_down_in_time(shell: Shell) -> None:
     scene("lain", play)
 
 
+def test_a_plain_move_on_his_halves(shell: Shell) -> None:
+    """Two halves, the keys from one to the other: his whole round with one letter and three."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        shell.as_account(f"niri msg output winit scale {SCALE}")
+        time.sleep(3)
+        left = shell.opened("the left half")
+        right = shell.opened("the right half")
+        say_letters(shell, 1)
+        waited(heard, rests(right, 1), 60 + 60 * SLOW, "one letter lies on the right half")
+        time.sleep(2)
+        note("w windows: " + shell.as_account("niri msg --json windows").strip())
+        shell.as_account(f"niri msg action focus-window --id {left['id']}")
+        burst(shell, heard, "w1-plain-move-one-letter", rests(left, 1), 30 + 30 * SLOW)
+        time.sleep(2)
+        say_letters(shell, 3)
+        waited(heard, rests(left, 3), 60 + 60 * SLOW, "three letters lie on the left half")
+        time.sleep(2)
+        shell.as_account(f"niri msg action focus-window --id {right['id']}")
+        burst(shell, heard, "w2-plain-move-three-letters", rests(right, 3), 30 + 30 * SLOW)
+        time.sleep(2)
+        shell.as_account(f"niri msg action focus-window --id {left['id']}")
+        burst(shell, heard, "w3-plain-move-back-three-letters", rests(left, 3), 30 + 30 * SLOW)
+        say_letters(shell, "held")
+
+    scene("a plain move frame-by-frame", play)
+
+
 def test_the_pictures_are_cut_and_weighed(shell: Shell) -> None:
     """Cut each move's pictures to strips, keep whole the first of each drawing, and weigh all."""
 

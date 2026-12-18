@@ -486,7 +486,7 @@
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
       "PICTURED_SLOWDOWN=1"
-      "PICTURED_ONLY=setup+pace"
+      "PICTURED_ONLY=plain move"
     ];
   };
   the-puppy-pictured-slowly-on-niri = launcherOnNiri {
@@ -505,7 +505,7 @@
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
       "PICTURED_SLOWDOWN=4"
-      "PICTURED_ONLY=taken as she plays"
+      "PICTURED_ONLY=plain move"
     ];
   };
   # SCRATCH too: his one bound in to a lone half column and out, thirty-two
