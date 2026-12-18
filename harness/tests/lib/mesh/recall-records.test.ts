@@ -413,4 +413,28 @@ describe("the records holding a need's words", () => {
 		expect(said).toContain("planned last");
 		expect(said).not.toContain("planned first");
 	});
+
+	// A day is kept in parts, and as text part 10 sorts before part 2:
+	// the newest files of a bound would be the day's first parts.
+	it("reads a day's last parts as its newest, by their numbers", async () => {
+		wrote(`${KESTREL}/README.md`, README);
+		const parts = ["", ".2", ".9", ".10", ".11"];
+		for (const part of parts) {
+			wrote(
+				`${KESTREL}/attachments/journey/2026-12-03${part}-from-kestrel.md`,
+				`- **2026-12-03**: The repack ran, part <${part}>.\n`,
+			);
+		}
+		const bounds = { journeyFiles: 2 };
+
+		const said = await saidOfFirst(["repack"], bounds);
+
+		expect(said).toContain("part <.11>");
+		expect(said).toContain("part <.10>");
+		for (const older of ["<>", "<.2>", "<.9>"]) {
+			expect(said, `part ${older} is past the bound`).not.toContain(
+				`part ${older}`,
+			);
+		}
+	});
 });
