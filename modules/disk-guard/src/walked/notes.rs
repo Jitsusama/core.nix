@@ -21,7 +21,7 @@ pub(super) fn passed_by<F: Folders>(walk: &Walk<'_, F>) -> Vec<String> {
              and weren't walked again, the first {}: a folder mounted at two places is \
              counted where it was first met, and one that only shares a number is in no \
              class",
-            first.display()
+            crate::said(first)
         ));
     }
     if let (met @ 1.., Some(first)) = &walk.gone {
@@ -29,7 +29,7 @@ pub(super) fn passed_by<F: Folders>(walk: &Walk<'_, F>) -> Vec<String> {
             "{met} of the folders beneath the roots were gone when they were opened or \
              listed, the first {}: one deleted holds nothing, and one moved meanwhile is \
              counted where it lies now only if the walk came there after",
-            first.display()
+            crate::said(first)
         ));
     }
     if let (met @ 1.., bytes) = walk.forgot {
@@ -46,7 +46,7 @@ pub(super) fn passed_by<F: Folders>(walk: &Walk<'_, F>) -> Vec<String> {
         notes.push(format!(
             "{met} of the folders beneath the roots weren't walked into, the first {}: \
              {MINDFUL}",
-            first.display()
+            crate::said(first)
         ));
     }
     if let (met @ 1.., Some(first)) = &walk.unlisted {
@@ -54,7 +54,7 @@ pub(super) fn passed_by<F: Folders>(walk: &Walk<'_, F>) -> Vec<String> {
             "{met} of the folders beneath the roots weren't listed, the first {}: each \
              holds more entries than the walk had room left to list at once, the folders \
              above it held listed",
-            first.display()
+            crate::said(first)
         ));
     }
     notes

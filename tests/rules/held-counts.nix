@@ -620,8 +620,8 @@
 # go, and that a disk walked and a disk read by its trees are kept
 # side by side as root's unit left them, are systemd's and the kernel's
 # doing, which no case of the crate's can show; the rest's own logic is
-# in the crate's cases. VM tests' lines are held 119 higher, at 52165:
-# the 116 of tests/vm/disks/disk-count-vm-test.py and 3 in
+# in the crate's cases. VM tests' lines are held 124 higher, at 52170:
+# the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
 # disk-account-vm-test.py, where a read-only disk's count is read from
 # the file it kept, and no more, so the room main had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
@@ -640,7 +640,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 52165;
+    vm-test-lines = 52170;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

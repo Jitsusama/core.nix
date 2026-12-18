@@ -738,7 +738,7 @@ fn said<F: Folders>(
                  {why}: it holds more than is said",
                 unread.folders,
                 class.name,
-                path.display()
+                crate::said(path)
             ));
         }
         if unread.shared > 0 && *counted == Fate::Counted {

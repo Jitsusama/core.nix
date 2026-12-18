@@ -32,8 +32,8 @@ fn a_walk_is_whole_only_where_it_read_all_it_was_asked_of() {
     let absent = classes(&[("gone", &["/gone"], false), ("w", &["/w"], false)]);
     let walked = count(&made(), &absent, &[], 1, WHO, &|| false).unwrap();
     assert!(
-        walked.whole,
-        "a root that isn't there left the walk short: {:?}",
+        walked.whole && walked.notes.len() == 1,
+        "a root that isn't there left the walk short, or was said gone: {:?}",
         walked.notes
     );
     // A folder gone since its root was listed holds nothing, whether
@@ -50,10 +50,24 @@ fn a_walk_is_whole_only_where_it_read_all_it_was_asked_of() {
     );
     // One moved meanwhile may lie where the walk had been, so how many
     // were gone is said, with the first.
-    let gone = |note: &String| note.starts_with("2 of the folders") && note.contains("/w/emptied");
+    let gone = |note: &String| {
+        note.starts_with("2 of the folders beneath the roots were gone when")
+            && note.contains("the first /w/emptied:")
+    };
     assert!(
         walked.notes.iter().any(gone) && walked.notes.len() == 2,
         "two folders gone since they were listed weren't said so: {:?}",
+        walked.notes
+    );
+    // Another process named the folder, so a name that breaks a line
+    // is said quoted, on the note's one line.
+    let mut broken = made();
+    broken.refusing("/w/le\nft", libc::ENOENT);
+    let walked = count(&broken, &declared, &[], 1, WHO, &|| false).unwrap();
+    let quoted = |note: &String| note.contains(r#"the first "/w/le\nft":"#);
+    assert!(
+        walked.notes.iter().any(quoted),
+        "a gone folder's name was said as it is: {:?}",
         walked.notes
     );
     // A folder beneath a root that won't list.

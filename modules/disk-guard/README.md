@@ -2289,13 +2289,19 @@ name.
   would rest for itself, and a file is known by its device's two
   numbers and its own. Its own is told by the process's number, which
   a lock whose taker has ended keeps in the list: a count handed that
-  number anew reads beside such a lock, one chance in as many
-  processes as the machine numbers. The list is read only while a file named
+  number anew reads beside such a lock. That is no chance alone: the
+  list is open to every account, numbers are handed out in order and
+  the count's hour is known, so an account that starts processes
+  enough can bring the number round, and gains a niced count reading
+  beside the work. The list is read only while a file named
   stands, and once more where it names none, since the kernel lists a
   page at a time and can leave a held lock out of one reading; a look
   reads it a line at a time to its end, however long, since a list
   refused for its length would end every rest at the word of any
-  process that took locks enough on files of its own. A list that stops
+  process that took locks enough on files of its own. Such a process
+  sets instead how long a look takes, two readings of its list, so a
+  look asks every 4,096 lines whether the count is to stop and reads
+  no further where it is. A list that stops
   reading under a count at rest ends the rest, and the count says
   that and not that the lock let go. What ends a night's count ends one at rest within a second,
   and the line says what ended it. A count at rest keeps what it had
@@ -2585,7 +2591,9 @@ name.
   whole, as a root that isn't there does: a count that rested for
   hours meets many. One moved meanwhile reads the same, and is
   counted where it lies now only if the walk came there after, so a
-  note says how many were gone, with the first. A count says nothing
+  note says how many were gone, with the first: the least there were,
+  since a name gone between its folder's listing and its own stat is
+  met not at all. A count says nothing
   of being whole otherwise, one kept before this
   was said reads as whole, and a walk stood down is kept not at all.
   Both are in the file alone: the account's own words say neither. A

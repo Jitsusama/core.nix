@@ -510,10 +510,12 @@ const LISTING_TRIES: usize = 3;
 /// a lock the process `me` took: a count holds its own disk's lock and
 /// its readers' while it reads, and one that rested for either would
 /// rest for itself. A lock whose taker has ended keeps the taker's
-/// number, so a count handed that number anew reads beside it. The list is read by root outside every namespace
-/// of processes: read from inside one it leaves out a lock whose taker
-/// has ended, as the program that took a lock for all it then started
-/// has.
+/// number, so a count handed that number anew reads beside it, and
+/// an account that starts processes enough before the count's hour
+/// can bring that number round. The list is read by root outside
+/// every namespace of processes: read from inside one it leaves out a
+/// lock whose taker has ended, as the program that took a lock for
+/// all it then started has.
 #[must_use]
 pub fn locked(listing: &str, files: &[(u32, u32, u64)], me: u32) -> Option<usize> {
     // Each line: id, an arrow for a waiter, kind, mode, access, pid,

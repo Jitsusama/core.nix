@@ -85,9 +85,15 @@ class Rested(NamedTuple):
     said: str
 
 
-def says(machine: BaseMachine, words: str) -> bool:
-    """Wait until the count's unit says `words`, fails or ends, and tell whether it said them."""
-    said = f"journalctl -u {UNIT} --grep '{words}'"
+def cursor(shown: str) -> str:
+    """Give the cursor `journalctl --show-cursor` ends what it shows with."""
+    return shown.rsplit("-- cursor: ", 1)[1].strip()
+
+
+def says(machine: BaseMachine, words: str, after: str = "") -> bool:
+    """Wait until the unit's first run says `words` past the cursor `after`, fails or ends."""
+    since = f" --after-cursor='{after}'" if after else ""
+    said = f"journalctl -u {UNIT}{since} --grep '{words}'"
     over = f"systemctl is-failed {UNIT} || journalctl -u {UNIT} --grep 'Deactivated successfully'"
     machine.wait_until_succeeds(f"{said} || {over}", timeout=SOON)
     return machine.execute(said)[0] == 0
@@ -103,8 +109,10 @@ def rested(laid_out: BaseMachine) -> Rested:
     # The lock is held still: a count that waits is under way, and has kept nothing.
     under_way = state(laid_out, "ActiveState")
     kept_meanwhile = laid_out.execute(f"test -e {KEPT}")[0] == 0
+    # Only what it says from here on is its going on: said under the lock, it never waited.
+    last = laid_out.succeed(f"journalctl -u {UNIT} -n 1 --show-cursor")
     laid_out.succeed("systemctl stop in-hand")
-    goes_on = says(laid_out, "goes on from where it rested, the lock let go")
+    goes_on = says(laid_out, "goes on from where it rested, the lock let go", after=cursor(last))
     ended = f'test "$(systemctl show --property=ActiveState --value {UNIT})" != activating'
     laid_out.wait_until_succeeds(ended, timeout=SOON)
     said = laid_out.execute(f"journalctl -u {UNIT} -n 60")[1]
