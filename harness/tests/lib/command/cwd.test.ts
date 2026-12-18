@@ -52,9 +52,57 @@ describe("effectiveCwd", () => {
 		});
 	});
 
+	it("joins quoted and bare runs of a cd target as the shell does", () => {
+		expect(
+			effectiveCwd(tokenize('cd /work/"my tree"/src && git status'), "/repo"),
+		).toEqual({ dir: "/work/my tree/src" });
+	});
+
+	it("leaves a quoted ~ a folder of that name", () => {
+		expect(effectiveCwd(tokenize("cd '~' && git status"), "/repo")).toEqual({
+			dir: "/repo/~",
+		});
+	});
+
 	it("reports unresolvable for a variable expansion target", () => {
 		const result = effectiveCwd(tokenize("cd $HOME && git status"), "/repo");
 
 		expect(result).toMatchObject({ unresolvable: true });
+	});
+
+	it("follows a variable the line set to plain words before the cd", () => {
+		for (const command of [
+			"T=/work/tree; cd $T && git status",
+			'T=/work/tree && cd "$T" && git status',
+			`export T=/work; cd "\${T}/tree" && git status`,
+			"T=/work\ncd $T/tree\ngit status",
+			"T=tree; cd /work && cd $T && git status",
+		]) {
+			expect(effectiveCwd(tokenize(command), "/repo"), command).toEqual({
+				dir: "/work/tree",
+			});
+		}
+	});
+
+	it("reports unresolvable for a variable set after the cd, or for one command alone", () => {
+		for (const command of [
+			"cd $T && T=/work/tree && git status",
+			"T=/work/tree cd $T && git status",
+			"false || T=/work/tree; cd $T && git status",
+			"T=$(pwd); cd $T && git status",
+			"T='/work/my tree'; cd $T && git status",
+		]) {
+			expect(effectiveCwd(tokenize(command), "/repo"), command).toMatchObject({
+				unresolvable: true,
+			});
+		}
+	});
+
+	it("reports unresolvable for the folder the shell was last in, and for a flag", () => {
+		for (const command of ["cd /a && cd - && git status", "cd -P /a; ls"]) {
+			expect(effectiveCwd(tokenize(command), "/repo"), command).toMatchObject({
+				unresolvable: true,
+			});
+		}
 	});
 });

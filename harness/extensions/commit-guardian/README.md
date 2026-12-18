@@ -32,7 +32,14 @@ Before that, three guards read the commit:
   in is that tree's own, and is not read. A merge it can't judge so
   is read as any commit is. Those branches are the tree's own
   record, which a command run there can write, so this is no proof
-  the remote holds them. A read git refuses, or a
+  the remote holds them. Its folder is the session's, moved by each
+  `cd` before it and each `git -C` it carries; one written with a
+  tilde, or with a variable the call set to plain words before the
+  commit by a command of its own, as `T=/work/tree; cd "$T" && git
+  commit` does, is read as the shell fills it, and one written with
+  any other variable or a substitution is not followed
+  (`lib/command/variables.ts` says which are sure). A read git
+  refuses, or a
   folder that isn't there, refuses the commit too, naming the read:
   a commit half read is not made. Its reads start no file monitor,
   and what a commit takes is read only where no fenced command

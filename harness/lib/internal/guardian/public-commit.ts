@@ -563,19 +563,20 @@ export async function publicCommitObjection(
 	if (dir === undefined) {
 		return {
 			refusal:
-				"This machine reads a commit bound for a public remote before it is made, and can't tell which folder this one runs in. Name the folder plainly, as `git -C FOLDER commit`, and commit again.",
+				"This machine reads a commit bound for a public remote before it is made, and can't tell which folder this one runs in: a `cd` before it goes somewhere the call doesn't say outright. A variable is followed only where the call sets it to plain words first, by a command of its own, as `T=/the/whole/folder; cd \"$T\" && git commit` does. Name the folder plainly, as `git -C /the/whole/folder commit`, and commit again.",
 		};
 	}
-	// A folder written with a variable, a tilde or a substitution is
-	// read as it is written, and names no folder: the shell would run
-	// the commit somewhere this reading never looked.
+	// A folder written with a substitution, or with a variable the call
+	// doesn't set to plain words before the commit, is read as it is
+	// written, and names no folder: the shell would run the commit
+	// somewhere this reading never looked.
 	const stands = await lstat(dir).then(
 		(is) => is.isDirectory() || is.isSymbolicLink(),
 		() => false,
 	);
 	if (!stands) {
 		return {
-			refusal: `This machine reads a commit bound for a public remote before it is made, and finds no folder at ${dir}, where this one is written to run: a folder written with a variable, a tilde or a substitution is read as it is written. Write the folder out whole, as \`git -C /the/whole/folder commit\`, and commit again.`,
+			refusal: `This machine reads a commit bound for a public remote before it is made, and finds no folder at ${dir}, where this one is written to run. A variable in a folder's name is followed only where the call sets it to plain words before the commit, by a command of its own, as \`T=/the/whole/folder; git -C "$T" commit\` does; any other, and a substitution, is read as it is written. Write the folder out whole, as \`git -C /the/whole/folder commit\`, and commit again.`,
 		};
 	}
 	// In no repository git ends 128 and names no remote, and the commit
