@@ -115,13 +115,14 @@ have written to the session that asks (`typedWithin`), which the
 declaration hands the node as `typed_within_s`. The node then runs it
 only for a session it saw them write to itself, no more than those
 seconds ago, and refuses any other and every strictly fenced asker; the
-person asking at the machine itself is held to no line. Two things count
-as their line: one sent to the session from a surface this machine's
-node proves, and one the session's own pi said typed here where its
-commands are fenced away from it. What does not: a line typed in a
-window joined to a session on another machine, which no program of this
-machine's node sees, so a session elsewhere is vouched only by a line
-sent it from here. The node holds what it saw in memory alone, so after
+person asking at the machine itself is held to no line. Three things
+count as their line: one sent to the session from a surface this
+machine's node proves, one the session's own pi said typed here where
+its commands are fenced away from it, and a key typed in a window joined
+to the session, on the word of the program that hands it on, which the
+machine names to its node (`provesKeys`). Where the machine names none,
+or that program says nothing, a session elsewhere is vouched only by a
+line sent it from here. The node holds what it saw in memory alone, so after
 it starts again every such act is refused until they next write to its
 asker. A line lets its session ask every act held so for those seconds,
 not the one thing the line was about, so name few; and the proof holds
