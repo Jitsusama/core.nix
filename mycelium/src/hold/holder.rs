@@ -6,6 +6,7 @@
 //! the program runs on.
 
 mod began;
+mod falls_back;
 mod proxy;
 mod record;
 mod starting;
@@ -2357,6 +2358,7 @@ fn size_of(size: Size) -> pty_process::Size {
 
 #[cfg(test)]
 mod tests {
+    mod falls_back;
     mod kept_twice;
     mod named_again;
     mod resumes;
@@ -5422,17 +5424,6 @@ mod tests {
         assert_eq!(ended, Some(3), "the named command ran");
     }
 
-    #[tokio::test]
-    async fn a_record_keeps_the_command_named_before_it_starts() {
-        let root = tempfile::tempdir().expect("a temporary folder");
-        let (dir, held, _holder) = holding_sh(root.path()).await;
-        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
-        let named = ["/no/such/pi".to_owned()];
-        window.types(&starts_again_as(&named)).await;
-        window.sees("It couldn't start again").await;
-        assert_eq!(listed(&dir)[0].command, named, "what was named is kept");
-    }
-
     /// The word of a sprout's first command that says its seed.
     const SEED: &str = r#"QUEST_WORKFLOW_SPROUT={"v":1,"words":"mend the reef"}"#;
 
@@ -5994,54 +5985,6 @@ mod tests {
             Some(3),
             "the named command ran, fenced"
         );
-    }
-
-    #[tokio::test]
-    async fn a_parked_program_that_cant_start_again_stays_parked_and_says_why() {
-        let root = tempfile::tempdir().expect("a temporary folder");
-        let (dir, held, holder) = holding_sh(root.path()).await;
-        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
-        let size = WINDOW;
-        let mut window = Joined::join(socket(&dir, &held.id), size, None);
-        window
-            .types(concat!(
-                r#"printf '%s' '["no-such-program-anywhere"]'"#,
-                " > \"$MYCELIUM_AGAIN\"; exit 75\r",
-            ))
-            .await;
-        listed_parked(&dir, &mut changes, true).await;
-
-        let waking = wake(&dir, &held.id);
-        fs::write(&waking, b"{}").expect("the wake is written");
-        window.sees("couldn't start again").await;
-        assert!(!waking.exists(), "the wake is spent though nothing started");
-        assert!(!holder.is_finished(), "the holder keeps the session");
-        assert!(
-            listed(&dir).first().is_some_and(|one| one.parked),
-            "it is still listed as parked"
-        );
-
-        // A command named again starts at the next wake.
-        fs::write(
-            again(&dir, &held.id),
-            br#"["sh","-c","echo mended $((6 * 7)); read -r _; exit 5"]"#,
-        )
-        .expect("a command is named again");
-        fs::write(&waking, b"{}").expect("the wake is written again");
-        listed_parked(&dir, &mut changes, false).await;
-        window.sees("mended 42").await;
-        window.types("\r").await;
-        let ended = exited(holder).await;
-        assert_eq!(ended, Some(5), "the mended command ran");
-        let kept = resumes_kept(root.path(), 2).await;
-        let failed: Vec<Option<&str>> = kept.iter().map(|one| one.failed.as_deref()).collect();
-        assert_eq!(
-            failed,
-            [Some("start"), None],
-            "the wake that couldn't start is kept as failed there, before the one \
-             that did: {kept:?}"
-        );
-        assert_eq!(steps_of(&kept[0]), ["start"], "{kept:?}");
     }
 
     #[tokio::test]
