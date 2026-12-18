@@ -142,14 +142,15 @@ pub fn more(page: &Value) -> Option<String> {
     })
 }
 
-/// The words for why a worker's node refused a view for want of a
+/// The words for why a worker's node refused a read for want of a
 /// copy, by the word its page says each by; a why this build has no
 /// words for is said as the page gives it.
-const NO_COPY: [(&str, &str); 4] = [
+const NO_COPY: [(&str, &str); 5] = [
     ("askAgain", "told to ask again"),
     ("askedLately", "none asked again so soon"),
     ("noneAsked", "none to ask"),
     ("noneHeld", "none asked held it"),
+    ("noneKept", "none kept here"),
 ];
 
 /// The sum of `counts`, an object of a count by each name, and what
@@ -169,12 +170,14 @@ fn summed(counts: &Value, words: impl Fn(&str) -> String) -> (u64, String) {
     (sum, format!(" ({})", made_of.join(", ")))
 }
 
-/// What a `page` says its node counted since it began of the open
-/// views it read from a copy, the machine it hangs from having
-/// given no answer: how many and from which machines, and how many
-/// it refused for want of one and why, in one line. None where the
-/// page counts none, as a node from before the count says none.
-/// Each name is the node's word and is escaped.
+/// What a `page` says its node counted of what it read from a copy,
+/// the machine it hangs from having given no answer: how many and
+/// from which machines, and how many it refused for want of one and
+/// why, in one line. A node that keeps its count past its own end
+/// says since when, and counts each record, document and view; one
+/// that says no time counts open views alone, since it began. None
+/// where the page counts none, as a node from before the count says
+/// none. Each name is the node's word and is escaped.
 #[must_use]
 pub fn copies(page: &Value) -> Option<String> {
     let (read, from) = summed(&page["copies"]["read"], controls_escaped);
@@ -182,11 +185,12 @@ pub fn copies(page: &Value) -> Option<String> {
         let known = NO_COPY.iter().find(|(said, _)| *said == why);
         known.map_or_else(|| controls_escaped(why), |(_, words)| (*words).to_owned())
     });
+    let counted = page["copies"]["since"].as_str().map_or_else(
+        || "Open views since the node began".to_owned(),
+        |since| format!("Reads since {}", controls_escaped(since)),
+    );
     (read > 0 || refused > 0).then(|| {
-        format!(
-            "Open views since the node began: {read} read from a copy{from}, {refused} \
-             refused for want of one{why}"
-        )
+        format!("{counted}: {read} read from a copy{from}, {refused} refused for want of one{why}")
     })
 }
 

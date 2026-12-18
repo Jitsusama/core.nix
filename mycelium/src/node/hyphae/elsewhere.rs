@@ -26,22 +26,25 @@
 //! and each id that ends in it come to, so the two buy one round
 //! in that time between them and not one each.
 //!
-//! And it counts the open views it read from a copy while the
+//! And it counts the reads it answered from a copy while the
 //! machine it hangs from gave no answer, by the machine whose copy
 //! each was, and those it refused for want of one, by why
 //! ([`Copies`]): so a session reads from the node's own list, with no
 //! trial, what it did while that machine was out of reach. The
-//! counts are kept in memory alone too, from when the node began.
-//! Beside them stands what the node keeps on its disk of the quests
-//! it read from that machine ([`Keep`]), made as it is first wanted.
+//! counts outlast the node where it has a folder of its own to
+//! keep them in ([`Counted`]). Beside them stands what the node
+//! keeps on its disk of the quests it read from that machine
+//! ([`Keep`]), made as it is first wanted.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
+use super::counted::Counted;
 use super::kept::Keep;
 use crate::link::hyphae::tagged;
 
@@ -162,7 +165,7 @@ impl Unheld {
     }
 }
 
-/// Why a view was refused for want of a copy, the machine its node
+/// Why a read was refused for want of a copy, the machine its node
 /// hangs from having given no answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(in crate::node) enum NoCopy {
@@ -176,34 +179,34 @@ pub(in crate::node) enum NoCopy {
     NoneAsked,
     /// Each machine beside that was asked held none of the quest.
     NoneHeld,
+    /// A record or a document was asked for: no link reached the
+    /// machine hung from, this node kept none of it, and no
+    /// machine beside answered it.
+    NoneKept,
 }
 
 impl NoCopy {
     /// The word the list says it by.
-    const fn said(self) -> &'static str {
+    pub(super) const fn said(self) -> &'static str {
         match self {
             Self::AskAgain => "askAgain",
             Self::AskedLately => "askedLately",
             Self::NoneAsked => "noneAsked",
             Self::NoneHeld => "noneHeld",
+            Self::NoneKept => "noneKept",
         }
     }
 }
 
-/// How many open views this node read from a copy, by the machine
-/// whose copy each was, and how many it refused for want of one, by
-/// why, since it began. A machine is named as this node's own link
-/// names it, or as this machine is named, so there are no more
-/// names than the node has had links.
-type Counts = (BTreeMap<String, u64>, BTreeMap<NoCopy, u64>);
-
 /// The copies a node reads while the machine it hangs from gives
-/// no answer: how many views it read and refused ([`Counts`]), and
-/// what it keeps itself of the quests it read from that machine.
+/// no answer: how many reads it answered from one and refused for
+/// want of one ([`Counted`]), and what it keeps itself of the
+/// quests it read from that machine.
 #[derive(Default)]
 pub(in crate::node) struct Copies {
-    /// How many views it read, and how many it refused.
-    counts: Mutex<Counts>,
+    /// How many it read, and how many it refused, once the file
+    /// that keeps the count, or that none does, is known.
+    counted: OnceLock<Counted>,
     /// What it keeps of what it read, or that it keeps none, once
     /// either is known.
     keep: OnceLock<Option<Arc<Keep>>>,
@@ -217,31 +220,10 @@ impl Copies {
         self.keep.get_or_init(|| made().map(Arc::new)).clone()
     }
 
-    /// Counts a view read from the copy `from` holds.
-    pub(in crate::node) fn read(&self, from: &str) {
-        *self.kept().0.entry(from.to_owned()).or_default() += 1;
-    }
-
-    /// Counts a view refused for want of a copy, and `why`.
-    pub(in crate::node) fn refused(&self, why: NoCopy) {
-        *self.kept().1.entry(why).or_default() += 1;
-    }
-
-    /// The counts as the list says them, `{"read", "refused"}`, each
-    /// count by its machine or its why; none where nothing is counted.
-    pub(in crate::node) fn said(&self) -> Option<Value> {
-        let kept = self.kept();
-        if kept.0.is_empty() && kept.1.is_empty() {
-            return None;
-        }
-        let refused: BTreeMap<&str, u64> = (kept.1.iter())
-            .map(|(why, refused)| (why.said(), *refused))
-            .collect();
-        Some(json!({"read": kept.0, "refused": refused}))
-    }
-
-    /// What is counted, whatever a thread that held it came to.
-    fn kept(&self) -> MutexGuard<'_, Counts> {
-        self.counts.lock().unwrap_or_else(PoisonError::into_inner)
+    /// How many reads this node answered from a copy and refused
+    /// for want of one, kept in the file `file` says the first time
+    /// the count is wanted, or in memory where it says none.
+    pub(in crate::node) fn counted(&self, file: impl FnOnce() -> Option<PathBuf>) -> &Counted {
+        self.counted.get_or_init(|| Counted::at(file()))
     }
 }
