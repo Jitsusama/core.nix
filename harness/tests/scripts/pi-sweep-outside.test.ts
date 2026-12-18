@@ -417,6 +417,32 @@ function module(name: string, give: string): string {
 	return path;
 }
 
+it("still says it starts here and leaves its stamp under the file that holds the machine's whole sweep, and says the hold once in its journal and its log", async () => {
+	mkdirSync(work(), { recursive: true });
+	const hold = join(work(), "sweep-list-only");
+	writeFileSync(hold, "the rest's keeper: sixteen days off\n");
+	const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+	const ran = await sweepOutside({ env: {}, ioPressure: () => CALM });
+
+	const why = `while ${hold} stands, which says: the rest's keeper: sixteen days off`;
+	expect(ran).toEqual({ end: "ran", troubles: [] });
+	expect(word(), "its word that a sweeper starts here").toBeDefined();
+	expect(stamp(), "its stamp").toBeDefined();
+	expect(
+		said.mock.calls
+			.map(([line]) => String(line))
+			.filter((line) => line.startsWith("pi-sweep: held to listing")),
+	).toEqual([
+		`pi-sweep: held to listing: every pass of this run takes nothing, ${why}; it still says it starts here and leaves its stamp, so no session sweeps in its place, and a run once that file is removed takes as before\n`,
+	]);
+	expect(
+		logLines().flatMap((line) =>
+			"heldToListing" in line ? [line.heldToListing] : [],
+		),
+	).toEqual([why]);
+});
+
 it("rests as a session's sweep does while a sweep of its own reached its end in the last two hours, and after none once it hasn't", async () => {
 	// A session that still sweeps leaves the mark every sweep rests
 	// after, and only this sweeper finishes removals a sweep stopped at:

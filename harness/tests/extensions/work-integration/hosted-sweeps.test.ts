@@ -50,9 +50,11 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 	sweepEndedTrees: async (deps: {
 		stopsJudgingAt?: number;
 		standsDownFor?: () => string | undefined;
+		heldFor?: () => string | undefined;
 	}) => {
 		sweptAs.push(ambientSession());
-		const armed = deps.standsDownFor?.();
+		// The hold first, as the sweep asks the two.
+		const armed = deps.heldFor?.() ?? deps.standsDownFor?.();
 		stoodDownFor.push(armed);
 		judgesFor.push(
 			deps.stopsJudgingAt === undefined
@@ -244,6 +246,24 @@ it("has a host's sweep stand down for an act the machine has armed", async () =>
 	expect(stoodDownFor, "the first sweep and the hourly one").toEqual([
 		undefined,
 		"an armed switch (the day's fixes)",
+	]);
+});
+
+it("has a host's own sweep stand down for the file that holds the machine's whole sweep, from when it is laid until it is removed", async () => {
+	const hold = join(stateDir("work"), "sweep-list-only");
+	const hook = loaded();
+	hook("session_start", "a");
+	await after(FIRST_SWEEP_MS);
+	mkdirSync(stateDir("work"), { recursive: true });
+	writeFileSync(hold, "sixteen days off\n");
+	await after(SWEEP_EVERY_MS);
+	rmSync(hold);
+	await after(SWEEP_EVERY_MS);
+
+	expect(stoodDownFor, "the first sweep and the two hourly ones").toEqual([
+		undefined,
+		`the hold laid at ${hold}`,
+		undefined,
 	]);
 });
 

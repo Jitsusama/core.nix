@@ -18,9 +18,11 @@ import { hyphaeOfCarried } from "../extensions/quest-workflow/sessions/trees/car
 import { freesNothingFor } from "../extensions/work-integration/node-word-frees.ts";
 import { logSweep } from "../extensions/work-integration/sweep.ts";
 import { ON_A_CALL } from "../extensions/work-integration/sweep-call.ts";
+import { heldFor, heldNow } from "../extensions/work-integration/sweep-held.ts";
 import { callLook } from "../extensions/work-integration/sweep-passes.ts";
 import { carriedTreesPass } from "../lib/core/work/carried-swept.ts";
 import { armedAct } from "../lib/core/work/sweep-armed.ts";
+import { heldLine } from "../lib/core/work/sweep-held.ts";
 
 /** The argument that asks for this pass alone. */
 const ALONE = "--carried-trees";
@@ -56,6 +58,8 @@ export interface CarriedTreesRun {
 	readonly says?: typeof nodeSays;
 	/** What the hyphae say of the trees; the hypha workflow's by default. */
 	readonly hyphae?: typeof hyphaeOfCarried;
+	/** The work state folder, where the whole sweep's hold lies; the machine's by default. */
+	readonly state?: string;
 }
 
 /**
@@ -67,6 +71,7 @@ export async function carriedTreesRun({
 	listOnly,
 	tell,
 	between,
+	state,
 	questsRoot = questsRootNow,
 	pass = carriedTreesPass,
 	says = nodeSays,
@@ -76,14 +81,21 @@ export async function carriedTreesRun({
 		const root = await questsRoot();
 		// Without the check neither word lets a tree go (node-word-frees.ts).
 		const frees = freesNothingFor;
+		// Held as it begins, the pass lists as one asked only to list
+		// does: it marks no session ended, writes no list and releases
+		// nothing, so no tree's day begins (sweep-held.ts).
+		const held = heldNow(state);
+		if (held !== undefined) tell(heldLine("carried trees", held));
 		await pass({
-			listOnly,
+			listOnly: listOnly || held !== undefined,
 			tell,
 			node: (sessions) => says({ env, frees }, sessions),
 			hyphae: (trees) => hyphae({ questsRoot: root, env, frees }, trees),
 			log: logSweep,
 			between,
+			// The hold first, so one laid under the pass stops its next take.
 			standsDownFor: async () =>
+				heldFor(state) ??
 				armedAct(env, Date.now()) ??
 				((await callLook()) ? ON_A_CALL : undefined),
 		});

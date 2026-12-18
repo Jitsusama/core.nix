@@ -9,6 +9,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	realpathSync,
+	rmSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -135,6 +136,59 @@ const firstRun = (
 		returned: join(root, "no-room"),
 		...more,
 	});
+
+it("takes nothing and lists nothing while the file that holds the machine's whole sweep stands", async () => {
+	await putAside("skiff", DAYS + 4);
+	const folder = movedOut("osprey-0a1b2c3d", DAYS + 2);
+	noteAsides([{ checkout: main }], state);
+	const hold = join(state, "sweep-list-only");
+
+	const lines = await run({
+		// Laid once the run before it, which lists, has been made.
+		living: () => {
+			throw new Error("a held run reads no hypha");
+		},
+		state: (writeFileSync(hold, "sixteen days off\n"), state),
+	});
+
+	expect(lines).toEqual([
+		`kept work: this machine's sweep is held to listing, so this pass takes nothing, while ${hold} stands, which says: sixteen days off; a pass once that file is removed takes as before.`,
+	]);
+	expect(logged).toEqual([]);
+	expect(existsSync(folder), "the folder past its days").toBe(true);
+	const ref = `refs/pi-aside/${stampOf(DAYS + 4)}-skiff-0a1b2c3d`;
+	expect(await git(main, "rev-parse", "--verify", ref)).not.toBe("");
+});
+
+it("marks no run as made where a first run is held, so no day begins under the hold", async () => {
+	await putAside("skiff", DAYS + 4);
+	noteAsides([{ checkout: main }], state);
+	writeFileSync(join(state, "sweep-list-only"), "");
+
+	await firstRun();
+
+	expect(
+		existsSync(join(state, "aside-refs", ".listed")),
+		"the mark of a run made",
+	).toBe(false);
+});
+
+it("takes nothing more once the hold is laid under a run", async () => {
+	const folder = movedOut("osprey-0a1b2c3d", DAYS + 2);
+	const hold = join(state, "sweep-list-only");
+
+	const lines = await run({
+		// Laid as the run reads which hyphae live, before its first take.
+		living: () => {
+			writeFileSync(hold, "");
+			return { living: [] };
+		},
+	});
+
+	expect(existsSync(folder), "the folder past its days").toBe(true);
+	expect(lines.join("\n")).toContain(`the hold laid at ${hold}`);
+	rmSync(hold);
+});
 
 it("takes a ref and a folder past their days, and says each whole", async () => {
 	const old = await putAside("skiff", DAYS + 4);

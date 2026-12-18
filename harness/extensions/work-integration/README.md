@@ -2518,6 +2518,58 @@ or remove, as the list beside it is any session's to write: it is a
 brake for a machine's owner to read its first list by, and keeps
 out nobody.
 
+A machine's whole sweep is held to listing by one file more:
+while `sweep-list-only` stands in the same folder, beside
+`sweep.log`, every pass that removes, moves aside or releases
+anything takes nothing, in the sweeper outside every host and in a
+host's own sweep alike (`sweep-held.ts`, and
+`lib/core/work/sweep-held.ts`). It is for a machine stopped longer
+than the sweep's clocks count, which would otherwise wake with
+every clock past and take, at its first run, trees that each
+session cuts again at once; a file on disk stands through a boot,
+until it is removed. Under it:
+
+- the tree sweep stands down as it begins, before anything is
+  asked, read or removed, and its log line says `stoodDownFor` with
+  the file: no ended tree, idle snapshot or worktree, other
+  provider's tree, tree set aside for a repository gone or a git
+  that won't run, stopped removal, settled branch or dev-shell root
+  goes, and no tree set aside whole is taken back;
+- the work kept for ended sessions is neither listed nor taken,
+  and the run is not marked as made, so the run a taking follows is
+  one made after the hold;
+- the engine's folders are neither marked seen unheld nor taken,
+  and no pass over the strict sandbox's folders begins, so neither
+  counts what a later pass would take by;
+- the session folders under a cloud machine's trees, the trees of
+  ended hyphae and the trees a carry brought are listed as their
+  `=list` passes list them, each saying the hold first, with no
+  list written, no session told and no session's end marked.
+
+The file is read again before each take, so one laid under a run
+stops the rest of it, the branch and dev-shell drops too, which
+stand down for nothing else; only a pass over the sandbox's
+folders already begun runs to its bound. A held run of the sweeper
+still says it starts here and leaves its stamp, so no session
+sweeps in its place, and says the hold once, with the file's first
+line, in its journal (`pi-sweep: held to listing: ...`) and in
+`sweep.log` (`heldToListing`). A day that began before the hold
+runs on under it. `hypha-trees-list-only` goes on holding the pass
+over hyphae's trees alone. Run by hand while the file stands,
+`PI_SWEEP_BY_HAND=1 node scripts/pi-sweep.ts` is the one command
+that lists what a held run would take: its journal names each
+session folder, hypha's tree and carried tree that would go, and
+says of every other pass only that it took none, since the tree
+sweep and the passes over kept work and the engine's and sandbox's
+folders have no listing. Two passes are left out, each removing no
+tree and no work: the end of an owner row whose process is gone,
+and the bounded passes whichever pi starts next runs over review
+rounds, fleet runs, tool results, page captures and compiled code.
+Known wrong: a session's own command can remove the file; and a
+host on a build from before the file was read sweeps through it,
+so on a machine that wakes held the sweeper must run before any
+host's sweep, its word then standing every host down.
+
 `node scripts/pi-sweep.ts --hypha-trees=list` makes that pass
 alone and only lists: each tree, its hypha, why the hypha is
 nobody's, its size walked whole, and what a pass would do; it

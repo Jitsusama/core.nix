@@ -38,6 +38,7 @@ import {
 	type SandboxPassAsk,
 } from "../../lib/internal/sandbox/folders-pass.ts";
 import { createPresences, type Presence } from "../../lib/mesh/presence.ts";
+import { heldNow, heldReason } from "./sweep-held.ts";
 
 /** What a run's pass over the sandbox's folders is asked with. */
 export interface SandboxPassAsking {
@@ -55,6 +56,8 @@ export interface SandboxPassAsking {
 	readonly away?: boolean;
 	/** The links a switch or an install moves; the machine's unless given. */
 	readonly links?: readonly string[];
+	/** The work state folder, where the whole sweep's hold lies; the machine's unless given. */
+	readonly state?: string;
 }
 
 /** The line of a run that takes no sandbox folder, with why. */
@@ -157,6 +160,11 @@ export async function sandboxPassLine(
 }
 
 async function sandboxPassSaid(asking: SandboxPassAsking): Promise<string> {
+	// Under the hold on the whole sweep no pass begins, so none counts
+	// what a pass after it would take by. Read as the pass begins
+	// alone: one laid under a pass leaves that pass its bounded take.
+	const sweep = heldNow(asking.state);
+	if (sweep !== undefined) return none(heldReason(sweep));
 	const why = whyNoEnginePass({
 		began: asking.began,
 		now: Date.now(),

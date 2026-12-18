@@ -167,6 +167,7 @@ import {
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
 import { foldersFor } from "../extensions/work-integration/sweep-folders.ts";
+import { sayHeld } from "../extensions/work-integration/sweep-held.ts";
 import {
 	noteAsides,
 	takeKeptWorkAndLog,
@@ -441,6 +442,8 @@ export async function sweepOutside({
 		}
 		saidHere = unsaid === undefined;
 	}
+	// Held to listing, the run goes on and takes nothing (sweep-held.ts).
+	sayHeld(tell, logSweep);
 	// A switch or a node's take waits on a quiet disk, and this run would
 	// read it hard for most of an hour. Nothing is stamped, and no session
 	// sweeps in its place: the next run asks the same.
@@ -572,10 +575,6 @@ export async function sweepOutside({
 }
 
 /**
- * Whether provider `id`'s trees went unjudged this run: it hung, or a
- * kind of call it threw for never answered for any tree.
- */
-/**
  * The pause before an idle take: its two seconds, then five more at a
  * time while the disk's stall stays past the bar, up to half a minute.
  */
@@ -629,6 +628,7 @@ function waitFor(ms: number): Promise<void> {
 	return new Promise((done) => setTimeout(done, ms));
 }
 
+/** Whether `id` hung, or threw for a kind of call that never answered. */
 function unjudgedOf(calls: ProviderCalls, id: string): boolean {
 	return (
 		calls.hung.has(id) ||

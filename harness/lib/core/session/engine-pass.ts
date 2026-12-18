@@ -156,6 +156,12 @@ export interface EnginePassOptions {
 	 * itself unless a test says.
 	 */
 	readonly holds?: (folder: string) => Promise<StoreHolds>;
+	/**
+	 * Another file that holds a pass's takes while anything stands at
+	 * its name, read wherever the hold's own file is: the one that
+	 * holds a machine's whole sweep, which its runner names.
+	 */
+	readonly heldToo?: string;
 }
 
 /**
@@ -195,8 +201,14 @@ export interface EngineHold {
  */
 export async function enginePassHeldBy(
 	engine: string = stateDir("host-engine"),
+	too?: string,
 ): Promise<EngineHold | undefined> {
-	const file = enginePassHold(engine);
+	const own = await heldAt(enginePassHold(engine));
+	return own ?? (too === undefined ? undefined : await heldAt(too));
+}
+
+/** The hold `file` is, nothing where nothing stands at its name. */
+async function heldAt(file: string): Promise<EngineHold | undefined> {
 	try {
 		await fs.lstat(file);
 		return { file };
@@ -376,7 +388,7 @@ export function takeEngineFolders(
 	return onePass(engine, async () => {
 		try {
 			// Read before anything is stamped: a held run is no pass.
-			const heldBy = await enginePassHeldBy(engine);
+			const heldBy = await enginePassHeldBy(engine, options.heldToo);
 			if (heldBy !== undefined) return { heldBy };
 			return await passed(engine, options);
 		} catch {
@@ -452,7 +464,7 @@ async function passed(
 	for (const key of await foldersIn(engine)) {
 		// Laid while this pass judges: what a cut-off pass left in the
 		// keys still to walk stays, and nothing judged so far goes.
-		took.heldBy = await enginePassHeldBy(engine);
+		took.heldBy = await enginePassHeldBy(engine, options.heldToo);
 		if (took.heldBy !== undefined) break;
 		const keyFolder = join(engine, key);
 		await settleAside(keyFolder, took);
@@ -477,7 +489,7 @@ async function passed(
 	for (const one of ready) {
 		if (took.bytes >= most || Date.now() > until) break;
 		// Laid while this pass takes: nothing more goes under it.
-		took.heldBy ??= await enginePassHeldBy(engine);
+		took.heldBy ??= await enginePassHeldBy(engine, options.heldToo);
 		if (took.heldBy !== undefined) break;
 		// Read before the folder is moved aside, at its own name: a
 		// store that still holds work, or can't be told of, stays.

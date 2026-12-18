@@ -194,6 +194,22 @@ it("counts alone in a run that paces no removals, however long a tree has stood"
 	expect(there(stands)).toBe("there");
 });
 
+it("takes none past its days once the file that holds the machine's whole sweep is laid, though its tree sweep ended unheld", async () => {
+	const stands = setAside("snapshot-a-0a1b2c3d");
+	pastTheDays();
+	const hold = join(work(), "sweep-list-only");
+	writeFileSync(hold, "sixteen days off\n");
+
+	const { took, told } = await sweep(true);
+
+	expect(took.setAside).toMatchObject({
+		folders: 1,
+		stoodDownFor: `the hold laid at ${hold}`,
+	});
+	expect(there(stands)).toBe("there");
+	expect(told.at(-1)).toContain(`stood down for the hold laid at ${hold}`);
+});
+
 it("takes a tree past its days where it paces its removals, after its own line is written", async () => {
 	const stands = setAside("snapshot-a-0a1b2c3d");
 	pastTheDays();

@@ -19,6 +19,7 @@
 
 import { freesNothingFor } from "./node-word-frees.ts";
 import { sweepCallWatch } from "./sweep-call.ts";
+import { heldNow } from "./sweep-held.ts";
 import { sandboxPassLine } from "./sweep-sandbox.ts";
 import { enginePassLine, storeLines } from "./sweep-stores.ts";
 
@@ -45,10 +46,21 @@ export async function callLook(): Promise<boolean | undefined> {
  * What the pass over session folders is handed of this workflow: the
  * look for a call it takes under, and the tree sweep's check of how
  * a node's word was asked for, without which no word lets a folder go
- * (`node-word-frees.ts`).
+ * (`node-word-frees.ts`), and the hold on the machine's whole sweep,
+ * read from `state` at each ask (`sweep-held.ts`).
  */
-export function lanesAsking(env: NodeJS.ProcessEnv, listOnly: boolean) {
-	return { env, onCall: callLook, listOnly, frees: freesNothingFor };
+export function lanesAsking(
+	env: NodeJS.ProcessEnv,
+	listOnly: boolean,
+	state?: string,
+) {
+	return {
+		env,
+		onCall: callLook,
+		listOnly,
+		frees: freesNothingFor,
+		heldFor: () => heldNow(state)?.why,
+	};
 }
 
 /**
