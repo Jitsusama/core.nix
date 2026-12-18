@@ -18,7 +18,7 @@
  * a machine it had left had its log there kept under another name at
  * each return, a whole copy nothing removes, and was told each time
  * that the log held turns in no other copy, to say so to the person
- * (18 December, three returns of one session, each of 1.3 MB).
+ * (18 December).
  *
  * So where the two part, the older log's last message is looked for
  * in the one that came, by the entry's id: a rollover keeps each
