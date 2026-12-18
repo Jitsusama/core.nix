@@ -186,7 +186,11 @@ no caller reads by.
   with to ask for that (`screen-variable.ts`), and the panel such a
   session says
   whole with its want, for a window that reads its node to draw
-  (`said-panel.ts`).
+  (`said-panel.ts`); and the two words pi's bus carries where a
+  room's node freezes a parked session in place of its quit, on
+  which an extension does before the freeze what its shutdown
+  would write and at the thaw what its start would take up
+  (`freeze.ts`).
 - **`shell/`**: what the agent's shell runs with, offered by the
   extensions that know, and its commands started by pi-spawner, so
   pi never forks itself to start one, a host's in a systemd scope of
