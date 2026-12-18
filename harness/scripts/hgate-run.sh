@@ -343,12 +343,13 @@ bare() {
 # did. Where git says origin holds nothing by the name asked, no
 # connection was refused, and it is asked once.
 from_origin() {
-  local try rc
+  local try rc last
   for try in 1 2 3 4; do
     git "$@" && return
     rc=$?
     [[ $try != 4 ]] || break
-    ! tail -n 3 "$here/out/clone.log" | grep -qE "couldn't find remote ref|not our ref" || break
+    last=$(tail -n 3 "$here/out/clone.log" 2> /dev/null) || last=
+    [[ $last != *"couldn't find remote ref"* && $last != *"not our ref"* ]] || break
     say "note: git's $1 of origin ended $rc, try $try of 4, and is tried again in $((try * PAUSE)) s"
     sleep "$((try * PAUSE))"
   done
