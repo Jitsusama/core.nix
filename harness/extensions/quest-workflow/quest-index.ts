@@ -20,6 +20,14 @@
  * catches, can leave a dead session's folder in `start`, behind every
  * tree the quest has.
  *
+ * An open quest says its mission too, where its README states one
+ * whole: until 18 December the launcher could say what a hypha is for
+ * only while a session was on it, from that session's presence, so a
+ * hypha held by nobody, the one a person most needs told of, said
+ * nothing. It is held as a presence holds one
+ * (`lib/mesh/presence-mission.ts`), since the node carries the list
+ * as it carries a presence.
+ *
  * The concluded and retired quests, which the launcher finds as it is
  * typed in, are kept apart in `ended.json`, with less of each: no
  * documents or session to reopen, which an ended quest has no more of.
@@ -56,6 +64,10 @@ import {
 } from "../../lib/internal/quest/discovery/left-behind.ts";
 import { extractSectionParagraph } from "../../lib/internal/quest/documents/quest-doc.ts";
 import {
+	type Mission,
+	missionFrom,
+} from "../../lib/internal/quest/fields/mission.ts";
+import {
 	ancestorTreesOf,
 	resolveSpawnCwd,
 	sessionToReopen,
@@ -76,6 +88,7 @@ import { isLiveStatus } from "../../lib/internal/quest/status.ts";
 import { rosterHolds } from "../../lib/internal/session/host-holds.ts";
 import { questAddress } from "../../lib/mesh/address.ts";
 import { createPresences } from "../../lib/mesh/presence.ts";
+import { missionKey } from "../../lib/mesh/presence-mission.ts";
 import type { QuestSession } from "../../lib/quest/index.ts";
 import type { TerminalProbe } from "../../lib/terminal/index.ts";
 import { writeWhenChanged } from "./desktop/file.ts";
@@ -105,6 +118,11 @@ export interface QuestIndexEntry {
 	readonly title: string;
 	/** The Summary's first paragraph, as plain text. */
 	readonly summary?: string;
+	/**
+	 * What its cell is for and what ends it, where its README states
+	 * both: left out, never null, where it states none or one not whole.
+	 */
+	readonly mission?: Mission;
 	readonly kind: string;
 	/**
 	 * The kind again, under a name the node leaves alone: it serves every
@@ -337,6 +355,7 @@ export function questsIn(
 					...(swarm ? { swarm } : {}),
 					title: entry.doc.title ?? id,
 					...(summary ? { summary } : {}),
+					...missionKey(missionFrom(fm._extra)),
 					kind: fm.kind,
 					"quest.kind": fm.kind,
 					status: fm.status,
