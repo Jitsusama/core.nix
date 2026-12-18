@@ -402,8 +402,9 @@ QtObject {
                 .map(one => one.far.answered), [null, null, null, null]);
         expect("one owed is his done still: its row is away whatever is kept here of his word,"
             + " and the daemon, which sends it by itself, is asked nothing for it",
-            [owes.far.done, Afar.weighed(none, [], [owes], {}), Afar.weighed(none, [], [owes], done),
-                Afar.owed(done, [owes], {})], [true, none, none, []]);
+            [owes.far.done, Afar.weighed(none, [], [owes], {}),
+                Afar.weighed(none, [], [owes], done), Afar.owed(done, [owes], {})],
+            [true, none, none, []]);
 
         // A check its own session runs is a check in words, as the
         // daemon's own words say it (modules/to-do's worded.rs).

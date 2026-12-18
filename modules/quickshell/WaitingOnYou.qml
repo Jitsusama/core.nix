@@ -155,6 +155,9 @@ Singleton {
         void toDo.revision;
         return Waiting.kept(toldLast, "afar", Afar.served(toDo.held));
     }
+    // Those of them he said done, for History, by the daemon's records
+    // alone, which say where his done stands (WaitingAfar.js's answeredOf).
+    readonly property var afarDone: afar.filter(one => one.far.answered !== null)
     // Whether those held are a whole answer of the daemon's watch now
     // running, so one they lack is told no longer rather than not read.
     readonly property bool afarNow: toDo.answeredThisWatch === true

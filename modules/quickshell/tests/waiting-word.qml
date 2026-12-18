@@ -528,10 +528,10 @@ QtObject {
             doneHanded: "handed to its session, which has said nothing of it" });
         const owned = (state, far) => folder({ owner: { address: "KTT752", state }, far });
         const unwatched = Object.assign({}, told, { watched: false });
-        expect("an item says its owner's state at its side only where that is one he reads",
+        expect("an item says its owner's state at its side, by its word, where it is one he reads",
             ["unheard", "ended", "concluded", "running", undefined]
                 .map(state => NeedsYou.ownerWord(owned(state, { done: false }))),
-            ["unheard", "ended", "concluded", "", ""]);
+            ["outOfReach", "ended", "concluded", "", ""]);
         expect("one out of reach says a done is kept for it, after how long it has waited",
             NeedsYou.note(owned("unheard", { done: false }), reach, unwatched),
             "waiting 15 h \u00b7 a done is kept and sent once its session is back in reach");

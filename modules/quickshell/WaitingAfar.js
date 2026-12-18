@@ -36,6 +36,13 @@
 //   nothing for it, which would only send the same done again. A done
 //   he gives on the row that came back is a new one, and holds (DM2UB0,
 //   2026-12-17: "handed is not taken").
+// - A done of his that hasn't reached its session is his done still: the
+//   daemon tells that to-do as waiting again, its record `owed`, and
+//   goes on sending it by itself, so here it is away as one told done
+//   is and nothing is asked for it, which would only start its sending
+//   over. Where his done stands is read from the record alone, for
+//   History (`answeredOf`; DM2UB0, 2026-12-18: "the row stays away after
+//   his Done, never back by time").
 // - The daemon is told each one For You draws, once a saying (`shown`):
 //   it tells that session its to-do is laid at his side only on this
 //   word, never for having served it (0AC8C136 and DM2UB0, 2026-12-17).
@@ -113,11 +120,30 @@ function turnedBack(word, item) {
     return turned !== null && word.how === "done" && word.at < turned.last;
 }
 
+// His done on a far to-do as the daemon's `record` alone says it
+// stands: when he gave it, in milliseconds, and where it stands, "owed"
+// while it hasn't reached its session, "handed" while that session has
+// said nothing of it, "" once it has; null where the record says no
+// done of his, or one given at no time that can be read.
+function answeredOf(record) {
+    const unsent = Date.parse(record.owed?.since ?? "");
+    if (!Number.isNaN(unsent)) {
+        return { at: unsent, stands: "owed" };
+    }
+    const his = record.joel;
+    if (record.state !== "done" || his?.said !== "done" || typeof his.at !== "number") {
+        return null;
+    }
+    const handed = !Number.isNaN(Date.parse(record.awaiting?.since ?? ""));
+    return { at: his.at, stands: handed ? "handed" : "" };
+}
+
 // Each to-do a session on another machine says, from the daemon's
 // `to-do` records by key: its item as its session said it, with who
 // keeps it (`from`), whether the daemon finds it ready, and under `far`
 // what only a far one has: its key, who says it, whether the daemon
-// tells it done or put off, each act's ask, and a done owed its session.
+// holds his done on it, told done or owed its session still, or tells it
+// put off, each act's ask, and where his done stands (`answered`).
 // The folder's own records, and one with no title or quest, say nothing.
 // They're listed by quest, then as raised, then by key.
 function served(held) {
@@ -130,16 +156,17 @@ function served(held) {
             continue;
         }
         const address = typeof item.owner?.address === "string" ? item.owner.address : "";
+        const answered = answeredOf(record);
         listed.push(Object.assign({}, item, {
             from: address === "" ? Waiting.addressOf(item.quest) : address.toUpperCase(),
             ready: record.ready === true,
             far: {
                 key: key.slice(TO_DO.length),
                 of: typeof record.of === "string" ? record.of : "",
-                done: record.state === "done",
+                done: record.state === "done" || answered?.stands === "owed",
                 putOff: record.joel?.said === "not now" && record.joel.current === true,
                 asks: { done: askOf(record, "done"), notNow: askOf(record, "notNow") },
-                owed: record.owed ?? null,
+                answered,
                 turned: turnedOf(record)
             }
         }));
