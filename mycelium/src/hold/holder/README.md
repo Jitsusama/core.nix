@@ -20,3 +20,6 @@ The parts of `../holder.rs` kept apart from it:
 - `twice.rs`: the end a holder keeps twice: as its program ends, its
   file saying the program's last output unread, and again once the
   holder's wait for that output is over, with its last words.
+- `waking.rs`: how long a holder waits for its parked program to be
+  woken: until something wakes it, or until the pause before its
+  holder tries it again by itself is up.
