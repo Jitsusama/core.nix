@@ -27,6 +27,16 @@ apart from itself:
   asked is refused of a link alone and of any asker but that login
   in a session signed in to at the machine itself, or as the
   program proved to ask for the surface the sprout names.
+- `written.rs`: when the node last saw the person write to a
+  session, by its address and its machine, for an act held to their
+  line (`typed_within_s`). It is laid for a typed steer the node
+  checked at its own socket from a surface it proved, once that
+  steer was delivered here or told by its link, and for a line a
+  session's own pi said typed where its commands are fenced from
+  it; kept in memory alone, one time an address, on the clock that
+  never runs back and the time of day, the longer age the line's,
+  and bounded as the marks are. Its cases are in
+  `../tests/acted/typed_within.rs`.
 
 The marks at a worker socket are in `../worker/own/marks.rs`. The
 store has no cases beside it: what its two bounds let go, that a

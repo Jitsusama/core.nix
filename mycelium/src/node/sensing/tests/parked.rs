@@ -67,7 +67,7 @@ fn parked_by_host(dir: &Path, address: &str, key: &str, said: &[&str]) -> (Value
 /// running under the pi host keyed `work-background` with no fence
 /// below it, gathered once and so judged unfenced. The node, its
 /// table and the two senses the cell says.
-async fn an_unfenced_cell(dir: &Path) -> (Shared<Memory>, Open, [String; 2]) {
+pub(super) async fn an_unfenced_cell(dir: &Path) -> (Shared<Memory>, Open, [String; 2]) {
     let shared = sensing_node(dir);
     let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
     assert_eq!(why, None, "the node's table is taken");

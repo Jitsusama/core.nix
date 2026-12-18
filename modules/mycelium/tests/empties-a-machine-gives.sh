@@ -28,7 +28,7 @@ set -euo pipefail
 one=$(session skiff kestrel Q-ONE)
 other=$(session tern kestrel Q-TWO)
 lacks="files at kestrel's versions after"
-ungiven_to="passes over skiff: its quest wasn't given to osprey"
+ungiven_to="passes over skiff: its hypha wasn't given to osprey"
 ungiven="$ungiven_to: osprey holds"
 
 # The first asking that opens with some words came before the first
@@ -117,7 +117,7 @@ echo wren >"$WORK/carry-handed.Q-TWO"
 run --all --at-once 2
 ends 1 "$case"
 says "STOPS: the node carried wren with tern" "$case"
-closes "left: skiff (Q-ONE): not asked, the asking stopped before osprey said it holds its quest" \
+closes "left: skiff (Q-ONE): not asked, the asking stopped before osprey said it holds its hypha" \
 	"$case"
 never_says "moved skiff" "$case"
 

@@ -2813,13 +2813,13 @@ def test_an_opened_cell_says_what_it_is_for_after_its_ways_out_and_its_plan_as_a
     said = read["purpose"]
     assert said is not None, "the cell said nothing of what it is for"
     assert said["words"] == PURPOSE, f"it said it is for {said['words']}"
-    assert said["by"] == "its quest", f"its purpose was marked as said by {said['by']}"
+    assert said["by"] == "its hypha", f"its purpose was marked as said by {said['by']}"
     assert (said["lines"], said["cut"]) == (1, False), f"a purpose that fits was drawn as {said}"
     assert 0 <= said["under"] <= ROWS_UNDER_PX, f"it starts {said['under']} px under its ways out"
     assert read["kept"] == [
         {
             "name": "Mend the Seam",
-            "by": "its quest",
+            "by": "its hypha",
             "says": "plan · 7 of 12 steps",
             "ticked": 7,
             "open": 5,

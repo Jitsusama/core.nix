@@ -69,6 +69,10 @@ than fewer, longer ones.
 - `node_awaited.rs`: how long a process a pinned key started waits
   on this machine's node, and what says no node serves at a socket
   yet.
+- `opened_for.rs`: a session on another machine opened through this
+  one for a key a hand pinned, of a machine that didn't make this
+  one: only where this machine's node joins it by a provider's
+  program, and told in one sentence whatever keeps it back.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
   and to take a build; and the run of `mycelium follow` itself,
