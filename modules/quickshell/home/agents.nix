@@ -54,6 +54,8 @@
   "Waiting.js"
   "WaitingAfar.js"
   "WaitingCleared.js"
+  # When a to-do's notice is given, read by WaitingOnYou.qml.
+  "WaitingRises.js"
   "WaitingWord.js"
   # What a start moved of an ask that went by the bell, read by Sessions.qml.
   "WantMoves.js"

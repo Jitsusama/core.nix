@@ -233,15 +233,18 @@ pub enum Unsent {
     Long,
 }
 
-/// What he read of `look`: all it says but how long it has stood
-/// and what its session is called, which ask him nothing. Two
+/// What he read of `look`: all it says but how long it has stood,
+/// what its session is called and what the window says of an
+/// answer of his it is back after, which ask him nothing. Two
 /// that read the same are the one look.
 pub fn read(look: &Look) -> Look {
-    Look {
+    let mut read = Look {
         ago: String::new(),
         by: String::new(),
         ..look.clone()
-    }
+    };
+    read.offers.back = None;
+    read
 }
 
 /// What answers a look with the `nth` choice of it as it was

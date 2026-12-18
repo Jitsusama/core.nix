@@ -122,6 +122,10 @@ pub struct Offers {
     /// having left them out or said more than is read; none where
     /// it is told whole.
     pub left: usize,
+    /// What the window says of an answer of his that it is back
+    /// after: said over what its session tells, and no word of its
+    /// session's, so no part of what he read (answer.rs, `read`).
+    pub back: Option<String>,
 }
 
 impl Offers {
@@ -191,6 +195,7 @@ pub(super) fn wanted(wants: &Value) -> Offers {
             .collect(),
         names: answer::wanted(wants),
         left: 0,
+        back: None,
     }
 }
 
@@ -205,6 +210,7 @@ pub(super) fn stood(given: &Value) -> Offers {
         told: told.into_iter().filter(|said| !said.is_empty()).collect(),
         names: answer::standing(given),
         left: 0,
+        back: None,
     }
 }
 

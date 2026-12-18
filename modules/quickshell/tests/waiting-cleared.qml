@@ -4,9 +4,9 @@
 // with the Waiting.js and WaitingAfar.js that weigh by it,
 // launcher/NeedsYou.js, whose note says why a row is back, and
 // tests/lib/Expect.js, and runs `qml -platform offscreen
-// waiting-cleared.qml`. Each to-do is as mesh_wait writes one, or as
-// far-record.js beside this file gives one a session on another machine
-// says, and each word of his as the to-do daemon keeps or tells it
+// waiting-cleared.qml`. Each to-do is as folder-to-do.js beside this
+// file gives one mesh_wait writes, or as far-record.js gives one a
+// session on another machine says, and each word of his as the to-do daemon keeps or tells it
 // (modules/to-do's acts/clear.rs).
 import QtQuick
 import "Waiting.js" as Waiting
@@ -15,6 +15,7 @@ import "WaitingCleared.js" as Cleared
 import "WaitingWord.js" as Word
 import "NeedsYou.js" as NeedsYou
 import "far-record.js" as FarRecord
+import "folder-to-do.js" as FolderToDo
 import "Expect.js" as Expect
 
 QtObject {
@@ -25,9 +26,9 @@ QtObject {
     readonly property real at: Date.parse("2026-12-18T14:02:00Z")
     readonly property real hour: 3600 * 1000
 
-    // One to-do of the folder's, `more` laid over what it says
-    // (far-record.js's folder).
-    readonly property var folder: FarRecord.folder
+    // One to-do of the folder's, as mesh_wait writes it: `more` laid over
+    // what it says.
+    readonly property var folder: FolderToDo.said
     // One of a session on another machine, as the daemon's record says
     // it, `more` laid over its record, and as the shell reads it.
     function record(id, more) {

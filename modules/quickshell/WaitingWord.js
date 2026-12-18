@@ -24,9 +24,9 @@
 //   is drawn and counted and silent, since he chose Later and its
 //   owner's edit gets no bell out of that; (c) put off, and the time it
 //   is for moved to one that has come, which rings once as (a); (d)
-//   said done, asking otherwise since, and its time has come, a new
-//   ask that rings once, where one whose time is still to come, or
-//   that names none, is silent as (b); (e) said done, and its session
+//   said done and asking otherwise since, a new ask that rings once,
+//   its time come or not (DM2UB0, 2026-12-18; before then it was
+//   silent until its time had come); (e) said done, and its session
 //   turned that done back, which rings once for the first turning
 //   back its mark names: he believes it ended, and silence would hold
 //   that session on him unheard, where a done given again and turned
@@ -61,6 +61,13 @@ function doneWord(item) {
         return "check";
     }
     return typeof done?.signal === "string" ? `signal:${done.signal}` : null;
+}
+
+// What an item asks of Joel, as one text, so two that ask the same read
+// the same: each thing of ASKS and how it is known done.
+function asksOf(item) {
+    return JSON.stringify(Object.keys(ASKS).map(name => item[name] ?? null)
+        .concat([doneWord(item)]));
 }
 
 // Which of what an item asks reads otherwise than when Joel's `word` was
@@ -163,19 +170,18 @@ const ASKED = { title: "its title", steps: "its steps", at: "its time",
 
 // Which return a to-do back under his word is, at `now`: "a", raised
 // anew; "c", put off and the time it is for moved to one that has
-// come; "d", said done, asking otherwise since, and the time it is for
-// has come; else "b". A turning back is weighed apart (tended), since
-// one that rings nothing pays no bell a changed ask is owed.
+// come; "d", said done and asking otherwise since; else "b". A turning
+// back is weighed apart (tended), since one that rings nothing pays no
+// bell a changed ask is owed.
 function letter(item, now) {
     const back = item.back;
     if (back.anew) {
         return "a";
     }
-    const come = Date.parse(item.at ?? "") <= now;
     if (back.how === "done") {
-        return back.changed.length > 0 && come ? "d" : "b";
+        return back.changed.length > 0 ? "d" : "b";
     }
-    return back.changed.includes("at") && come ? "c" : "b";
+    return back.changed.includes("at") && Date.parse(item.at ?? "") <= now ? "c" : "b";
 }
 
 // What tells one return of a to-do from another: which word of his it
@@ -269,7 +275,7 @@ function backLine(name, item, told) {
     const back = item.back;
     const rings = { a: "a new ask, so it rings once", b: "silent",
         c: "its time has come, so it rings once",
-        d: "its time has come, so it rings once", e: TURN_RINGS[told.turn] }[told.which];
+        d: "a changed ask, so it rings once", e: TURN_RINGS[told.turn] }[told.which];
     const bell = told.first && told.which !== "b" ? "found at the update, so not rung" : rings;
     const waits = told.still ? "still waits" : "waits again";
     if (back.anew) {
@@ -422,8 +428,8 @@ function tended(memory, heard, now) {
         lines.push(backLine(row.name, row.item, { which, first, still, turn }));
         if (turn !== null) {
             turned = mark.at === null ? turned : turnKept(turned, row.id, mark.at);
-            // One bell stands for both where the ask, changed and its
-            // time come, wasn't remembered so already.
+            // One bell stands for both where the changed ask wasn't
+            // remembered so already.
             const rang = which === "e" && owed;
             turns = turnCounted(turns, turn, rang,
                 rang && plain === "d" && !(still && before.letter === "d"));
