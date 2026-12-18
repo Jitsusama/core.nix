@@ -3,7 +3,7 @@
 //!
 //! A worker machine takes a hypha on the own word of a worker machine
 //! beside it only while it holds fewer than so many on that machine's
-//! word ([`crate::share::exchange::HELD_ON_ONE_WORD`]). Past that it refuses the arrival,
+//! word ([`HELD_ON_ONE_WORD`]). Past that it refuses the arrival,
 //! which it is asked only once the session has written its handover
 //! and ended where it ran. The machine left reads nothing of what the
 //! other holds, but it keeps a line of each carry it ordered. So it
@@ -21,6 +21,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::carry::kept::Kept;
+use crate::share::exchange::HELD_ON_ONE_WORD;
 
 /// The hyphae a machine's own record says it carried to each machine
 /// on its own word, by the machine each went to: a hypha counts once
@@ -35,21 +36,38 @@ impl Sent {
     /// the machine that made `here` said was given that hypha, which
     /// rides that word and none of this machine's.
     #[must_use]
-    pub fn of(_kept: &[Kept], _here: &str, _given: impl Fn(&str, &str) -> bool) -> Self {
-        todo!()
+    pub fn of(kept: &[Kept], here: &str, given: impl Fn(&str, &str) -> bool) -> Self {
+        let mut sent = Self::default();
+        for one in kept {
+            let (to, hypha) = (one.said("to"), one.said("quest"));
+            let names = one.said("from") == here && !to.is_empty() && !hypha.is_empty();
+            if names && !given(to, hypha) {
+                sent.rides(to, hypha);
+            }
+        }
+        sent
     }
 
     /// Notes that `hypha` rides this machine's word to `landing`, as
     /// a carry ordered there does, or anything asked of that machine
     /// ahead of one that it holds the hypha by on the same word.
-    pub fn rides(&mut self, _landing: &str, _hypha: &str) {
-        todo!()
+    pub fn rides(&mut self, landing: &str, hypha: &str) {
+        let there = self.0.entry(landing.to_owned()).or_default();
+        there.insert(hypha.to_owned());
     }
 
     /// How many hyphae ride this machine's word to `landing`.
     #[must_use]
-    pub fn to(&self, _landing: &str) -> usize {
-        todo!()
+    pub fn to(&self, landing: &str) -> usize {
+        self.0.get(landing).map_or(0, BTreeSet::len)
+    }
+
+    /// Whether `landing` takes a session of `hypha` on this machine's
+    /// word: the hypha rides there already, or fewer ride there than
+    /// a machine takes on one machine's word.
+    fn takes(&self, landing: &str, hypha: &str) -> bool {
+        let there = self.0.get(landing);
+        there.is_none_or(|there| there.contains(hypha) || there.len() < HELD_ON_ONE_WORD)
     }
 }
 
@@ -63,7 +81,7 @@ pub struct Full(pub usize);
 /// this machine's word: the first of `landings`, in the order handed,
 /// that `sent` says the hypha rides to already, or that fewer hyphae
 /// ride to than a machine takes on one machine's word
-/// ([`crate::share::exchange::HELD_ON_ONE_WORD`]). The naming is
+/// ([`HELD_ON_ONE_WORD`]). The naming is
 /// noted in `sent`, so the next session named counts it.
 ///
 /// # Errors
@@ -71,11 +89,20 @@ pub struct Full(pub usize);
 /// Where none of them takes one hypha more, with how many were
 /// handed: the session stays, and no carry is asked of it.
 pub fn lands_on<L: AsRef<str>>(
-    _hypha: &str,
-    _landings: impl IntoIterator<Item = L>,
-    _sent: &mut Sent,
+    hypha: &str,
+    landings: impl IntoIterator<Item = L>,
+    sent: &mut Sent,
 ) -> Result<String, Full> {
-    todo!()
+    let mut full = 0;
+    for landing in landings {
+        let landing = landing.as_ref();
+        if sent.takes(landing, hypha) {
+            sent.rides(landing, hypha);
+            return Ok(landing.to_owned());
+        }
+        full += 1;
+    }
+    Err(Full(full))
 }
 
 #[cfg(test)]
