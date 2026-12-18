@@ -122,7 +122,6 @@ extensions/production-cloud-guardian/door-granted.ts LONGEST_MS
 extensions/quest-workflow/budget.ts BUDGET_ASKED_AGAIN_MOST_MS
 extensions/quest-workflow/budget.ts BUDGET_ASKED_AGAIN_MS
 extensions/quest-workflow/budget.ts CAPPED_HOLD_MS
-extensions/quest-workflow/ends-with-quest.ts LOOK_EVERY_MS
 extensions/quest-workflow/first-turn-watch.ts FIRST_TURN_WATCH_MS
 extensions/quest-workflow/first-turn-watch.ts MOST_START_MS
 extensions/quest-workflow/lifecycle.ts PENDING_RETRY_MS

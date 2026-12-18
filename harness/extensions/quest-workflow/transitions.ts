@@ -20,8 +20,6 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { keptPriority } from "../../lib/core/quest/said.ts";
-import { keptRowOf } from "../../lib/guardian/kept-rows.ts";
-import { leftOnItsRow } from "../../lib/guardian/wanted.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import {
 	type AsyncMutex,
@@ -44,21 +42,13 @@ import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest
 import { withAddedHeld } from "../../lib/internal/quest/workspace/added-tree.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
-import {
-	forgetLeftAtSeal,
-	keepAskedAtSeal,
-	keepAwaitedAtSeal,
-	keepLeftAtSeal,
-	sealActKey,
-} from "../../lib/mesh/looks/awaited.ts";
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
+import { sealCall } from "./endings/seal-call.ts";
 import { logOf } from "./lifecycle.ts";
 import { ownTreeOf } from "./own-tree.ts";
-import { saidOfTheirLine, takenInLog } from "./sessions/answered-in-log.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
-import { heldAtSweep } from "./sessions/held-by-id.ts";
 import { lookAtHyphaState } from "./sessions/hypha-state.ts";
 import { extend } from "./sessions/one-at-the-tip.ts";
 import { lettingGo } from "./sessions/put-down.ts";
@@ -68,7 +58,6 @@ import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
 import { budgetSweep } from "./verbs/budget-sweep.ts";
-import { concludeOrRetire } from "./verbs/conclude.ts";
 import { config } from "./verbs/config.ts";
 import {
 	checkedItem,
@@ -108,15 +97,6 @@ import {
 import { queueOrder } from "./verbs/queue.ts";
 import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
-import {
-	changesAskedAtSeal,
-	draftsAtRetire,
-	rewordedAtSeal,
-	saidWithSeal,
-	sealHeld,
-	startAtSeal,
-	undeliveredAtSeal,
-} from "./verbs/seal-asked.ts";
 import { spawn } from "./verbs/session.ts";
 import {
 	sessionAttach,
@@ -613,74 +593,8 @@ async function dispatch(
 		case "build":
 			return stageTransition(state, params.action, params);
 		case "conclude":
-		case "retire": {
-			const { action } = params;
-			const taken = takenInLog(state, ctx, action, params);
-			if (typeof taken === "object") return taken;
-			const said = (result: QuestResult) =>
-				saidOfTheirLine(result, ctx, action, params, taken);
-			// Asked before anything is counted, and first, since a change its
-			// host says has merged is then held against their machines: only
-			// a change read open now, or one whose host won't say, is open.
-			const askedAt = await changesAskedAtSeal(
-				state,
-				pi,
-				params.action,
-				params,
-				signal,
-			);
-			// A merge is not a delivery, so what the quest merged that no
-			// machine of theirs runs is open.
-			const undelivered = await undeliveredAtSeal(
-				state,
-				pi,
-				params.action,
-				params,
-				signal,
-			);
-			// A record that names nobody, or a cell only by the cell its work
-			// split from, says nothing of who asked the start: its node is asked.
-			const start = await startAtSeal(state, params);
-			// What a retire would close is said on the row that holds it for
-			// their word, so it is counted before the row is raised.
-			const closing = await draftsAtRetire(state, params.action, params);
-			// Their "Keep It Open" is kept before the seal may ask them anew.
-			const row = sealActKey("conclude", state.questId ?? "");
-			const before = leftOnItsRow(ctx, row) ? "left" : keptRowOf(row);
-			keepLeftAtSeal(state, before);
-			const held = sealHeld(
-				state,
-				ctx,
-				params.action,
-				params,
-				undelivered,
-				askedAt,
-				start,
-				closing,
-			);
-			// A conclude held by the merge alone is kept, so delivery gives it.
-			keepAwaitedAtSeal(state, params.action, held, undelivered);
-			// Whether a row stands for their word is read, not taken from the call.
-			keepAskedAtSeal(state, before, keptRowOf(row));
-			if (held) return said(held);
-			const session = currentSessionId(ctx, undefined);
-			const sealed = await concludeOrRetire(
-				state,
-				params.action,
-				params,
-				signal,
-				rewordedAtSeal(state, ctx, params.action, params),
-				// Where this session's commands start, so a carried tree's git
-				// runs where they do.
-				session ? { session, cwd: ctx.cwd } : undefined,
-				// Read only where the call comes to a sweep, of each quest it
-				// names that this session doesn't have loaded.
-				() => heldAtSweep(state, pi, ctx, action, params, signal),
-			);
-			// Sealed by its session: what they were asked before holds nothing after.
-			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
-			return said(saidWithSeal(sealed, undelivered));
-		}
+		case "retire":
+			return sealCall(state, pi, ctx, params.action, params, signal);
 		case "reopen":
 			return reopenQuest(state, params);
 		case "top":

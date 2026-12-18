@@ -1,0 +1,7 @@
+{
+	"name": "LOOK_EVERY_MS",
+	"where": "extensions/quest-workflow/endings/ends-with-quest.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How often a session reads its loaded hypha's status afresh, since another session may have ended it, and ends itself at two looks in a row that find it ended with nothing running, waiting or typed. Shorter, and whoever ended the hypha in that session has under a minute to carry on there before it closes; longer, and a session whose hypha has ended keeps its process and its window by that much more at each of its two looks."
+}

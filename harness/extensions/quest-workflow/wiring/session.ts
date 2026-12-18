@@ -44,7 +44,7 @@ import {
 	refuseParkOnceEnded,
 	stopWatchingForQuestEnd,
 	watchForQuestEnd,
-} from "../ends-with-quest.ts";
+} from "../endings/ends-with-quest.ts";
 import { stopFirstTurnWatches } from "../first-turn-watch.ts";
 import {
 	attachCurrentSession,

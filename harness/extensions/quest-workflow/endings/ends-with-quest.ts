@@ -47,23 +47,23 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { endConversation } from "../../lib/core/session/owner.ts";
-import { sessionSlot } from "../../lib/core/session/slot.ts";
-import { sessionThatSet } from "../../lib/internal/quest/fields/structural-journal.ts";
+import { endConversation } from "../../../lib/core/session/owner.ts";
+import { sessionSlot } from "../../../lib/core/session/slot.ts";
+import { sessionThatSet } from "../../../lib/internal/quest/fields/structural-journal.ts";
 import {
 	entriesEndOnOwnWords,
 	ownWordsAsk,
-} from "../../lib/internal/quest/sessions/necromass.ts";
-import { endsForGood } from "../../lib/internal/session/ended-for-good.ts";
+} from "../../../lib/internal/quest/sessions/necromass.ts";
+import { endsForGood } from "../../../lib/internal/session/ended-for-good.ts";
 import {
 	askWake,
 	isParkAsk,
 	parkedWithQuest,
-} from "../../lib/internal/session/park.ts";
-import { wakesByFile } from "../../lib/internal/session/sealed-parks.ts";
-import { sessionAddress } from "../../lib/mesh/address.ts";
-import { refreshLoadedSlice } from "./lifecycle.ts";
-import type { QuestState } from "./state.ts";
+} from "../../../lib/internal/session/park.ts";
+import { wakesByFile } from "../../../lib/internal/session/sealed-parks.ts";
+import { sessionAddress } from "../../../lib/mesh/address.ts";
+import { refreshLoadedSlice } from "../lifecycle.ts";
+import type { QuestState } from "../state.ts";
 
 /** How often a session looks at its quest. */
 export const LOOK_EVERY_MS = 60_000;

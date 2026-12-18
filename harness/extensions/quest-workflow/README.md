@@ -1397,8 +1397,29 @@ while it waits its turn leaves without running.
   no line of theirs does. The answer and the hypha's Journey
   quote their yes and say when it was written
   (`sessions/answered-in-log.ts`).
+- A hypha a cell asked for that is autolysed with lines
+  unticked puts them to that cell (`endings/unticked.ts`):
+  every unticked box of its README and its documents, whole, in
+  one message to the address its record names as asker, sent as
+  a finding over the mesh's road for harness code
+  (`lib/mesh/address-road.ts`) once the seal has gone on. The
+  sealed README's front matter keeps that it did, for a reader
+  of open work: `unticked-put-to` (the asker's address, then
+  each holder's, comma-separated), `unticked-put-as` (the
+  message), `unticked-put-at` and `unticked-count`; its Journey
+  says it in a line. A line its cell ended `(held by ADDRESS)`
+  before sealing is that cell's word of who holds it: it goes
+  to the asker as written, is said in a Journey line of its
+  own, and its holder is named in `unticked-put-to`.
+  Where the lines go nowhere, as from a session off the mesh,
+  the hypha is sealed all the same, no key is written, and the
+  Journey and the answer say they were put to nobody and why. A
+  hypha the person asked for, one whose record names no cell,
+  one closed by id from another session and one with nothing
+  unticked are sealed as they were. The steps of one call to
+  autolyse or regress are taken in `endings/seal-call.ts`.
 - A session on screen ends itself once its hypha has ended
-  (`ends-with-quest.ts`), as Joel asked on 4 November: "make
+  (`endings/ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows
   that are no longer needed". Once a minute it reads its loaded
   hypha's status afresh, since another session may have

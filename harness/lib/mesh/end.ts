@@ -46,9 +46,10 @@ export const OWN_END_OTHERWISE =
  * pi host holds is named with its host, which closes it. A pi of its
  * own is named by its process alone (no `session` in its owner), and
  * it is never signalled: it quits as it does once its quest has ended
- * (extensions/quest-workflow/ends-with-quest.ts). Until 16 December
- * 2026 that one was refused, so no cell on a cloud machine could end
- * itself unfinished and each waited on a lead's order or a hand.
+ * (extensions/quest-workflow/endings/ends-with-quest.ts). Until 16
+ * December 2026 that one was refused, so no cell on a cloud machine
+ * could end itself unfinished and each waited on a lead's order or a
+ * hand.
  */
 export function selfEndTarget(
 	self: string,

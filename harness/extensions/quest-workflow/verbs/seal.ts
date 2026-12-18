@@ -55,7 +55,7 @@ import { oneLine } from "../../../lib/mesh/one-line.ts";
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
 import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
 import { count, noun, verb } from "../../../lib/ui/count.ts";
-import { wakeSealedQuestParks } from "../ends-with-quest.ts";
+import { wakeSealedQuestParks } from "../endings/ends-with-quest.ts";
 import {
 	appendJourneyEntry,
 	logHarnessEntry,

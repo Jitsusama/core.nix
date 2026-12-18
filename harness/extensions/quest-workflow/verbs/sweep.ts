@@ -17,7 +17,7 @@ import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scrat
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
-import { wakeSealedQuestParks } from "../ends-with-quest.ts";
+import { wakeSealedQuestParks } from "../endings/ends-with-quest.ts";
 import { recordBreakage } from "../record-watch.ts";
 import type { HeldForWord } from "../sessions/held-by-id.ts";
 import type { QuestState } from "../state.ts";

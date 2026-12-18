@@ -11,7 +11,7 @@ import {
 	refuseParkOnceEnded,
 	wakeSealedQuestParks,
 	wakeWhy,
-} from "../../../../extensions/quest-workflow/ends-with-quest.ts";
+} from "../../../../extensions/quest-workflow/endings/ends-with-quest.ts";
 import {
 	type Parked,
 	parkedWithQuest,

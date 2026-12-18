@@ -930,7 +930,7 @@ name is struck from the file, which goes with the last name.
 
 A finished hypha's park gets no folder. Sealing a hypha wakes each
 session parked with it, which ends itself while its tree stands
-(`../quest-workflow/ends-with-quest.ts`), so one still shown parked
+(`../quest-workflow/endings/ends-with-quest.ts`), so one still shown parked
 has no wake left to start it there, and reopening its hypha starts
 a session afresh. Nor does a park left out by its record alone,
 whose marker a boot cleared.

@@ -10,7 +10,7 @@ import {
 	type SessionLook,
 	stopWatchingForQuestEnd,
 	watchForQuestEnd,
-} from "../../../../extensions/quest-workflow/ends-with-quest.ts";
+} from "../../../../extensions/quest-workflow/endings/ends-with-quest.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { endedForGood } from "../../../../lib/internal/session/ended-for-good.ts";
