@@ -772,6 +772,8 @@ impl Drop for Flight {
 
 #[cfg(test)]
 mod answered;
+#[cfg(test)]
+mod started;
 mod way;
 
 pub use way::{NAMED_FOR, NAMED_MOST, Way};
