@@ -196,21 +196,7 @@ fn his_clear_on_a_far_to_do_is_taken_back_by_its_own_row_alone_to_where_it_stood
     );
     assert_eq!(asked(&acts, "notNow", "Q:far", skiffs), done(), "put off");
     assert_eq!(asked(&acts, CLEAR, "Q:far", skiffs), done(), "then cleared");
-    let stale = saying(SKIFF, 2).shown();
-    assert_eq!(
-        [
-            asked(&acts, BACK, "Q:far", Some((OTHER, shown.as_str()))),
-            asked(&acts, BACK, "Q:far", Some((SKIFF, stale.as_str()))),
-            asked(&acts, BACK, "Q:far", Some(("", shown.as_str()))),
-            asked(&acts, BACK, "Q:far", Some((SKIFF, ""))),
-            asked(&acts, BACK, "Q:gone", skiffs),
-        ]
-        .map(|(_, code)| code),
-        ["changed", "changed", "bad-ask", "bad-ask", "unknown-item"].map(Value::from),
-        "refused for another session's to-do of that key, for a row that shows \
-         another saying, for naming its sayer or its row in no words, and for a \
-         to-do not told"
-    );
+    refused_each_way(&acts, BACK, &shown);
     assert_eq!(
         (
             far(&acts, &none, &afar())["said"].clone(),

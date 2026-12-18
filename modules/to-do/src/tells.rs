@@ -33,7 +33,7 @@ use terminal_kit::layout::blanked;
 use crate::acts::Wake;
 use crate::looked::iso;
 use crate::owed::{Book, Done, MOST, SLOWEST};
-use crate::sends::{Clock, PATIENCE, Say, Unsteered, asked};
+use crate::sends::{Clock, PATIENCE, Say, Stirs, Unsteered, asked, turns};
 
 /// The sends of a word after which the journal is told that it is not
 /// yet told.
@@ -107,6 +107,12 @@ struct Held {
     stirred: bool,
 }
 
+impl Stirs for Held {
+    fn stirred(&mut self) -> &mut bool {
+        &mut self.stirred
+    }
+}
+
 impl Held {
     /// Owes nothing more on the to-do `key` that `of` says.
     fn drop_on(&mut self, key: &str, of: &str) -> bool {
@@ -140,7 +146,8 @@ impl Tells {
         })
     }
 
-    /// What sends through the node at `node`, on a thread of its own.
+    /// What tells each owner through the node at `node`, on a thread of
+    /// its own.
     pub fn through(node: PathBuf, wake: Wake) -> Arc<Self> {
         let hand: Hand = Box::new(move |word, back| asked(&node, &steer_of(word, back), PATIENCE));
         let say: Say = Box::new(|line| eprintln!("{line}"));
@@ -264,23 +271,7 @@ impl Tells {
     /// Turns for as long as the daemon runs, sleeping until the next is
     /// due or something stirs.
     fn run(&self) {
-        loop {
-            let next = self.turn();
-            let mut held = self.held();
-            while !held.stirred {
-                let Some(next) = next else {
-                    held = (self.stir.wait(held)).unwrap_or_else(PoisonError::into_inner);
-                    continue;
-                };
-                let wait = next.saturating_duration_since((self.clock)());
-                if wait.is_zero() {
-                    break;
-                }
-                let waited = self.stir.wait_timeout(held, wait);
-                held = waited.unwrap_or_else(PoisonError::into_inner).0;
-            }
-            held.stirred = false;
-        }
+        turns(&self.stir, &self.clock, || self.turn(), || self.held());
     }
 }
 
