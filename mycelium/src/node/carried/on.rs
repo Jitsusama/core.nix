@@ -216,6 +216,10 @@ impl<S: Store> Shared<S> {
             end: Box::new(move |to, address, held| {
                 during.block_on(ending.end_arrival(to, address, held))
             }),
+            // Neither is said yet: no machine is asked to land a
+            // session parked, and the rest's run always goes.
+            lands_parked: Box::new(|_to| false),
+            rest_went: Box::new(|_quest| false),
         };
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
