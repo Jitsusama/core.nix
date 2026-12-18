@@ -7,8 +7,9 @@
 // its machine, and an address no session goes by «a session»; a name's
 // line ends and controls are spaces and its marks that draw as nothing or
 // turn the line are left out, so the sign is one line whose own words
-// stand, a joiner or a selector beside what it shapes stays, and a name
-// of such marks alone is no name; a session is found by any address it
+// stand, a joiner or a selector stays only where a character is drawn
+// before it to shape, and a name of such marks alone is no name; a
+// session is found by any address it
 // goes by; a copy while a sign shows takes its place and begins a moment
 // of its own, unseen until a frame of its own is, which only a frame
 // begun after it took the line is; a copy dropped or refused while a sign
@@ -75,7 +76,8 @@ ShellRoot {
     function shows() {
         Sessions.running = [session("NIGHT1", "Night Watch"), session("BARE01", ""),
             session("VOID77", "\u200b\u2066\u202e\u061c\u00ad\u034f\udb40\udc01\ud800\u200d\ufe0f"),
-            session("JOIN55", "A\u200dB\ufe0f")];
+            session("JOIN55", "A\u200dB\ufe0f"),
+            session("LONE66", "\u200dA \ufe0fB\u200b\u200dC\n\u200cD")];
         Sessions.parked = [session("HULL22", "Me\u200bnd\nthe\u0007 \u202eHull ", ["ALSO33"])];
         Expect.same("a copy is signed by the name his launcher gives its session and the "
             + "bytes it copied, grouped in threes",
@@ -95,8 +97,12 @@ ShellRoot {
             + "ends and controls are spaces and its marks that draw as nothing or turn "
             + "the line are left out, so the sign is one line whose own words stand",
             asked("ALSO33", "12"), ["shown", lined("Mend the Hull", "12 bytes")]);
-        Expect.same("a joiner and a selector beside what they shape stay in a name",
+        Expect.same("a joiner and a selector stay in a name where a character is drawn "
+            + "before them to shape",
             asked("JOIN55", "12"), ["shown", lined("A\u200dB\ufe0f", "12 bytes")]);
+        Expect.same("one with nothing to shape, at a name's start, after a space or a line "
+            + "end, or after a mark left out, is left out",
+            asked("LONE66", "12"), ["shown", lined("A BC D", "12 bytes")]);
     }
 
     function moments() {

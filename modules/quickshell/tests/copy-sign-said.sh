@@ -42,6 +42,7 @@ $showed "VOID77" copied 12 bytes
 $showed "GONE99" copied 12 bytes
 $showed "ALSO33" copied 12 bytes
 $showed "JOIN55" copied 12 bytes
+$showed "LONE66" copied 12 bytes
 $showed $night 12 bytes
 $unseen $night 12 bytes $went
 $showed "HULL22" copied 40 bytes
