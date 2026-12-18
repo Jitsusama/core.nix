@@ -30,6 +30,14 @@ distiller and the session's own search.
   (`scripts/pi-record.ts`). A long record is asked for from its
   newest: so many of the last entries, or of those before one,
   found by reading the log back from its end.
+- **`so-far.ts`**: the message a session's model is writing, as
+  far as it has got, kept in a file beside the session's log while
+  a reader follows that log: the file, the follower's mark that has
+  the session write it, and the bound on what it holds.
+- **`so-far-said.ts`**: what a follower of a log says of that
+  message, the `writing` lines of `scripts/pi-record.ts`: the
+  message so far each time it changed, and that it is gone once it
+  lands, its session takes it away or nothing touched it.
 - **`record-lean.ts`**: the little of an entry a history page
   shows, as a list of what is kept, which a record says in the
   entry's place where asked to. An entry it left nothing out of

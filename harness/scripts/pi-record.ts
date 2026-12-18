@@ -9,8 +9,9 @@
  * on, by this program run there (lib/internal/logs/record.ts says
  * what a line is). It reads the log and asks nothing of the session,
  * so it answers for a parked or ended session as for a running one,
- * for a plain pi as for one a host holds, costs no session a turn and
- * writes no file.
+ * for a plain pi as for one a host holds, and costs no session a turn.
+ * It writes one file, and only while it follows: its mark beside the
+ * log, empty, which it takes away as it leaves.
  *
  * It is named as the words of one command, with no argument of an
  * ask's:
@@ -61,6 +62,20 @@
  * written, from its first line or from its newest where `last` was
  * asked; a `before` asked of it names its entry `unheld`.
  *
+ * With `follow`, and only once `caught-up` is said, it also says the
+ * message the session's model is writing, as far as it has got, so a
+ * page shows a long reply before it lands
+ * (lib/internal/logs/so-far-said.ts says when):
+ *
+ *     {"type":"writing","at":"<moment>","text":"...","tool":"<name>"}
+ *     {"type":"writing","at":"<moment>","gone":true}
+ *
+ * the message so far whole each time it changed, then `gone` once it
+ * is written no more, said just before the entry it landed as. The
+ * session writes that message beside its log only while this
+ * program's mark there is fresh, so a log nobody follows costs its
+ * session no write.
+ *
  * It ends 2 and prints nothing where the ask is none it answers. It
  * ends 1 where it can't answer truly: nothing names pi's sessions
  * folder or the folder can't be listed (nothing printed), or a log it
@@ -88,6 +103,7 @@ import {
 	RecordFault,
 	recordAsk,
 } from "../lib/internal/logs/record.ts";
+import { sayingSoFar } from "../lib/internal/logs/so-far-said.ts";
 
 /** How it ends where the ask is none it answers. */
 const ASKED_WRONGLY = 2;
@@ -199,12 +215,15 @@ process.stdout.on("error", (error: NodeJS.ErrnoException) => {
 process.stdin.resume();
 
 let looked = Number.NEGATIVE_INFINITY;
+/** The session's log, once it is found. */
+let log: string | undefined;
 const record = following(
 	() => {
 		const now = performance.now();
 		if (now - looked < LOOK_EVERY_MS) return undefined;
 		looked = now;
-		return logOf(folder, ask.session);
+		log = logOf(folder, ask.session);
+		return log;
 	},
 	ask.after,
 	{},
@@ -212,6 +231,11 @@ const record = following(
 );
 
 const follows = ask.follow;
+
+/** What is said of the message being written, only to an asker that follows. */
+const soFar = follows ? sayingSoFar(() => log) : undefined;
+// However it ends, its mark goes with it.
+process.on("exit", () => soFar?.leave());
 
 /** The line said first where a count was asked for, until it is said. */
 let opening = pageLine(ask);
@@ -229,7 +253,14 @@ async function sayMore(): Promise<void> {
 		const lines: string[] = opening === undefined ? [] : [printed(opening)];
 		opening = undefined;
 		try {
-			unread = record.more((line) => lines.push(printed(line)));
+			unread = record.more((line) => {
+				if (line.type === "entry")
+					soFar?.landed(line.entry, (gone) => lines.push(printed(gone)));
+				lines.push(printed(line));
+			});
+			// Nothing written is unsaid, so `caught-up` was: the message
+			// being written is looked at only from here.
+			if (!unread) soFar?.look((line) => lines.push(printed(line)));
 		} catch (fault) {
 			refuse(
 				fault instanceof RecordFault

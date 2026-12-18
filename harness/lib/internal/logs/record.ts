@@ -28,6 +28,11 @@
  *   said, and `last` is the entry the log ended at then. What follows
  *   is each entry as it lands.
  *
+ * To an asker that follows, the program says after `caught-up` what
+ * the session's model is writing too, in lines of type `writing`
+ * that are no log's line and that `following` never says
+ * (so-far-said.ts).
+ *
  * A reader that holds the record up to an entry names it, and is told
  * only what was written after it. Where the log holds no such entry
  * (it rolled over, or it is another session's) the answer starts from

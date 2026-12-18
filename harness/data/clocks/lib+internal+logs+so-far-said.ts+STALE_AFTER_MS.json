@@ -1,0 +1,7 @@
+{
+	"name": "STALE_AFTER_MS",
+	"where": "lib/internal/logs/so-far-said.ts",
+	"number": 30,
+	"unit": "s",
+	"why": "How long after its session last wrote or touched it a message so far is still said: a session touches it at each word its model writes, a second apart at the most, so one untouched this long was left by a session that was killed, or by a provider that stalled, and is said gone."
+}

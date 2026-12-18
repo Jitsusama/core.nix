@@ -1,0 +1,7 @@
+{
+	"name": "WRITE_EVERY_MS",
+	"where": "extensions/reply-so-far-workflow/index.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "How often at the most a session writes its message so far beside its log, or looks for the mark of a reader following it: a page shows a reply a second behind its writing, and a session nobody follows looks at one name a second while its model writes."
+}

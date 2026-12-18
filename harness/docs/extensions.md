@@ -46,7 +46,8 @@ folder. All but `advisor`, `convention-context` and
   `mesh-workflow`, `priority-workflow`, `stray-output-workflow`,
   `model-retry-workflow`, `crash-record-workflow`,
   `secret-run-workflow`, `pineapple-workflow`, `firings-workflow`,
-  `line-needs-workflow`, `own-pain-workflow`.
+  `line-needs-workflow`, `own-pain-workflow`,
+  `reply-so-far-workflow`.
 
   `own-pain-workflow` has every session read its own finished calls
   for a pain, a call refused or a tool that failed, and keep each as
@@ -83,6 +84,14 @@ folder. All but `advisor`, `convention-context` and
   record of the hypha whose work it is, which `hypha lines` reads.
   It adds no tool and no prompt text; it adds one log entry a line
   judged and one message to the session for a line that asks beyond.
+
+  `reply-so-far-workflow` has a session keep the message its model
+  is writing, as far as it has got, in a file beside its log while a
+  reader follows that log, so a page of the session's record shows a
+  long reply as it is written. A log gains a message only whole, and
+  a window that followed one showed an empty page until the reply
+  ended. A session nobody follows writes nothing. It adds no tool,
+  no prompt text, no session entry and no model call.
 
   `crash-record-workflow` has a pi that an uncaught error ends write
   the error and its stack to its session's log and the system's log

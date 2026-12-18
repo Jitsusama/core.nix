@@ -1,0 +1,7 @@
+{
+	"name": "FOLLOWED_FOR_MS",
+	"where": "lib/internal/logs/so-far.ts",
+	"number": 15,
+	"unit": "s",
+	"why": "How long after a follower of a session's log laid its mark the session takes the log as followed, and so writes its message so far beside it. Three of the follower's layings, so one late laying on a busy machine stops no writing, and short enough that a session whose follower left writes for nobody for a quarter of a minute at the most."
+}

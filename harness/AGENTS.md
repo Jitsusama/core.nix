@@ -39,7 +39,8 @@ a rule covers.
   `pi-recall`, which it runs to answer what sessions on its
   machine wrote, `pi-page-at-home`, an act's page read,
   `pi-record`, which says a session's record as data, a line
-  an entry, for a page of its history,
+  an entry, for a page of its history, and to an asker that
+  follows it the reply its model is writing,
   `pi-here`, which the desk's shell runs at a press to say the
   person is back,
   `pi-cloud-judge`, which a wrapper that keeps a cloud sign-in
