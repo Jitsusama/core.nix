@@ -96,14 +96,15 @@ fn a_handover_no_watch_is_laid_on_is_found_by_the_looks_alone() {
 #[cfg(target_os = "linux")]
 mod woken {
     use std::fs;
-    use std::thread;
     use std::time::Duration;
 
     use super::{LOOK_EVERY, Woke, carried, carries, hands_at, lands, linked, look, woke};
 
     // A session takes seconds to write its handover, so its done file
     // lands once its carry's looks stand as far apart as they come:
-    // found by the look alone, it waits out what is left of one.
+    // found by the look alone, it waits out what is left of one. It
+    // lands here between two looks, where the kernel keeps word of it
+    // for the next, so no thread's turn decides what ends that look.
     #[test]
     fn a_done_file_landing_late_in_a_long_wait_ends_the_look_at_once() {
         let (_dir, at, mut hands) = hands_at("QEST-20261218-WOKEN1");
@@ -115,14 +116,12 @@ mod woken {
             [Woke::Slept; 6],
             "a long wait, each look of it ended by its own time"
         );
-        let slept = thread::scope(|scope| {
-            scope.spawn(|| carries(&at, "s-late"));
-            look(&mut hands)
-        });
+        carries(&at, "s-late");
+        let slept = look(&mut hands);
         assert_eq!(
             woke(),
             [Woke::Landed],
-            "the one look the done file lands in is ended by it, not by its own time, \
+            "the look the done file lands ahead of is ended by it, not by its own time, \
              {LOOK_EVERY:?} off"
         );
         assert!(
