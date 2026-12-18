@@ -145,6 +145,65 @@ async fn a_lane_elsewhere_this_book_names_no_starter_of_is_told_to_end_itself() 
     );
 }
 
+// The id of a hold this node can't tell from one of its own stays
+// unsaid to every cell told, its owner as its starter: an owner is
+// told a lane ends only itself, and by no id where its starter is.
+#[tokio::test]
+async fn an_owner_is_told_by_no_id_of_a_lane_whose_hold_lies_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let at = jiff::Timestamp::now().as_millisecond();
+    let start = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "OAR001",
+                       "owner": "OWN001", "machine": "tern", "held": "5e551011"});
+    let store = Memory::default();
+    let skiff = skiff_booking(dir.path(), &store, &start);
+    stood_asked::holds(&skiff.held, "5e551011");
+    skiff.read_sessions();
+
+    skiff.tell_idle();
+
+    for cell in ["OAR001", "OWN001"] {
+        let told = told_to(&store, cell);
+        assert_eq!(told.len(), 1, "{cell} is told of it: {told:?}");
+        assert_eq!(
+            lane_line(&told[0]),
+            "- LANE01 on tern, held under an id this node can't tell from a hold of its \
+             own, so it isn't repeated, idle 45 min, titled \"untitled\", which ends only \
+             itself",
+            "{cell} is told it by no id"
+        );
+        assert!(
+            !told[0].contains("5e551011"),
+            "and nothing {cell} is told repeats the id: {}",
+            told[0]
+        );
+    }
+}
+
+// A lane no cell started is the person's start. Its owner is no
+// starter of it, and is told it ends only itself.
+#[tokio::test]
+async fn the_owner_of_a_lane_no_cell_started_is_told_it_ends_only_itself() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let at = jiff::Timestamp::now().as_millisecond();
+    let start = json!({"at": at, "by": "Person", "owner": "OWN001",
+                       "machine": "tern", "held": "5e551011"});
+    let store = Memory::default();
+    let skiff = skiff_booking(dir.path(), &store, &start);
+    skiff.read_sessions();
+
+    skiff.tell_idle();
+
+    assert_eq!(told_to(&store, "OAR001"), [""; 0], "no cell started it");
+    let owners = told_to(&store, "OWN001");
+    assert_eq!(owners.len(), 1, "its owner is told of it: {owners:?}");
+    assert_eq!(
+        lane_line(&owners[0]),
+        "- LANE01 on tern, held 5e551011, idle 45 min, titled \"untitled\", which ends only \
+         itself",
+        "an end by its hold is refused a cell that didn't start it"
+    );
+}
+
 #[tokio::test]
 async fn an_owner_that_didnt_start_an_idle_lane_is_told_it_ends_only_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
