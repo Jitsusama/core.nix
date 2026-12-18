@@ -927,7 +927,8 @@ impl Inputs {
             &self.read,
             now,
         );
-        landed::waiting_for_switch(&mut records, &self.carried);
+        let untold = landed::waiting_for_switch(&mut records, &self.carried);
+        landed::HeldOff::journal(landed::kept_quiet(&records), untold);
         let titles = self.quest_titles();
         landed::drawn(&mut records, &self.words, &titles, &self.carried);
         if !self.fed_back.is_empty() {

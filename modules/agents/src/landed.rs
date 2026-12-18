@@ -28,6 +28,10 @@
 //! - One its own session withdrew says when (`withdrawn`), beside when
 //!   he read it and never as that, and waits in To Try no more
 //!   (withdrawn.rs).
+//! - One whose session said it is of kind none, or said no kind since
+//!   the daemon first knew to read that as none, asks him nothing
+//!   whatever its line says: it says so (`quiet`) and waits in To Try
+//!   no more, so To Try holds only what a session meant for it.
 //! - Its order is its time, newest first, so a landing coming moves no
 //!   other's record: two thousand of them were the realm's on 2026-11-11.
 //! - How many landed each day, by Joel's own clock, is served beside them,
@@ -59,6 +63,7 @@ use std::fs;
 use std::hash::BuildHasher;
 use std::io;
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
@@ -96,6 +101,9 @@ pub struct Reading {
     pub quiet_from: Option<i64>,
 }
 
+/// What the daemon's file keeps the turn by ([`Reading::quiet_from`]).
+const QUIET_FROM: &str = "quietFrom";
+
 /// The keys the landings are served by, and the keys what's kept of
 /// them stays kept by ([`landed`]'s second answer).
 pub type Standing<'a> = (&'a HashSet<&'a str>, &'a HashSet<String>);
@@ -122,14 +130,26 @@ impl Reading {
         Some(Self {
             at,
             withdrawn,
-            quiet_from: None,
+            quiet_from: said[QUIET_FROM].as_i64(),
         })
     }
 
     /// What a daemon starting at `now`, in milliseconds, takes up: what
-    /// `path` keeps, else what the launcher kept under `shells`.
-    pub fn starting(path: &Path, shells: &Path, _now: i64) -> Self {
-        Self::read(path).unwrap_or_else(|| Self::from_shell(shells))
+    /// `path` keeps, else what the launcher kept under `shells`. The
+    /// first start to find no turn kept turns at `now` and keeps that,
+    /// so a landing of no kind said before this daemon knew to read it
+    /// as asking nothing stays where it rose, and no later start moves
+    /// the turn. One it can't keep is journalled and turns again at the
+    /// next start, which leaves in To Try what was said between.
+    pub fn starting(path: &Path, shells: &Path, now: i64) -> Self {
+        let mut kept = Self::read(path).unwrap_or_else(|| Self::from_shell(shells));
+        if kept.quiet_from.is_none() {
+            kept.quiet_from = Some(now);
+            if let Err(why) = kept.write(path) {
+                eprintln!("agents: can't keep {}: {why}", path.display());
+            }
+        }
+        kept
     }
 
     /// What the launcher kept of Joel's reading before the daemon did, in
@@ -167,7 +187,10 @@ impl Reading {
             fs::create_dir_all(folder)?;
         }
         let writing = path.with_extension("json.new");
-        let kept = json!({"read": self.at, "withdrawn": self.withdrawn});
+        let mut kept = json!({"read": self.at, "withdrawn": self.withdrawn});
+        if let Some(from) = self.quiet_from {
+            kept[QUIET_FROM] = json!(from);
+        }
         fs::write(&writing, kept.to_string())?;
         fs::rename(&writing, path)
     }
@@ -751,8 +774,10 @@ fn tried(record: &Value) -> Option<Value> {
 /// too, so it isn't shown as coming either.
 pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) -> usize {
     let mut waiting = HashSet::new();
+    let mut untold = 0;
     for record in records.iter_mut() {
         if record["landed"]["tries"] == true && !carried.carries(&record["landed"]) {
+            untold += usize::from(carried.untold(&record["landed"]));
             record["landed"]["tries"] = json!(false);
             waiting.insert(text(record, "key"));
         }
@@ -762,13 +787,27 @@ pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) -> usize 
             .as_str()
             .is_none_or(|key| !waiting.contains(key))
     });
-    0
+    untold
 }
 
 /// How many landings in `records` are kept to Landed for their kind of
 /// notice, though their line asks him to try something.
-pub fn kept_quiet(_records: &[Value]) -> usize {
-    0
+pub fn kept_quiet(records: &[Value]) -> usize {
+    let quiet = |record: &&Value| record["kind"] == "landed" && record["landed"]["quiet"] == true;
+    records.iter().filter(quiet).count()
+}
+
+/// Whether a landing said at `at` with the kind of notice `kind` asks
+/// him nothing, whatever its line says: one its session said is of
+/// kind none, and one that said no kind since the daemon turned
+/// (`quiet_from`), which the harness reads as none too (its
+/// notice-kind.ts: a landing left unmarked is one of kind none). On 18
+/// December "Type /guards", merged saying none, rose into To Try.
+fn asks_nothing(kind: Option<&str>, at: Option<i64>, quiet_from: Option<i64>) -> bool {
+    match kind {
+        Some(kind) => kind == "none",
+        None => matches!((at, quiet_from), (Some(at), Some(from)) if at >= from),
+    }
 }
 
 /// How many landings were last journalled as kept from To Try, each
@@ -782,9 +821,33 @@ pub struct HeldOff {
 impl HeldOff {
     /// The journal's lines for `quiet` landings kept to Landed by their
     /// kind and `untold` held off for what couldn't be read.
-    pub fn lines(&mut self, _quiet: usize, _untold: usize) -> Vec<String> {
-        let _ = (self.quiet, self.untold);
-        Vec::new()
+    pub fn lines(&mut self, quiet: usize, untold: usize) -> Vec<String> {
+        let mut lines = Vec::new();
+        if self.quiet.replace(quiet) != Some(quiet) {
+            lines.push(format!(
+                "agents: landings said none or unmarked, kept to Landed: {quiet}"
+            ));
+        }
+        if self.untold.replace(untold) != Some(untold) {
+            lines.push(format!(
+                "agents: a landing held off To Try, its harness or its files unread: {untold}"
+            ));
+        }
+        lines
+    }
+
+    /// Journals those lines for the daemon's own rows, against what it
+    /// last journalled, so the hour at home can count what each rule
+    /// holds off without a line each time the rows are made.
+    pub fn journal(quiet: usize, untold: usize) {
+        static SAID: Mutex<HeldOff> = Mutex::new(HeldOff {
+            quiet: None,
+            untold: None,
+        });
+        let mut said = SAID.lock().unwrap_or_else(PoisonError::into_inner);
+        for line in said.lines(quiet, untold) {
+            eprintln!("{line}");
+        }
     }
 }
 
@@ -1033,6 +1096,14 @@ pub fn landed<'a>(
             let in_his_name = said["approval"].is_object() || said["posted"].is_object();
             if let Some(at) = read.withdrawn.get(&key).filter(|_| !in_his_name) {
                 said["withdrawn"] = json!(at);
+            }
+            // One whose kind asks him nothing stays here, named and
+            // worded as it is, and says it is kept quiet so it can be
+            // counted: it waits in To Try no more than one withdrawn.
+            let kind = said["noticeKind"].as_str();
+            if said["tries"] == true && asks_nothing(kind, at, read.quiet_from) {
+                said["tries"] = json!(false);
+                said["quiet"] = json!(true);
             }
             let read_by = format!("landed:{place}:{key}");
             json!({"key": read_by, "kind": "landed", "order": -at.unwrap_or(0), "landed": said})

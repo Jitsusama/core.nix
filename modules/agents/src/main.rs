@@ -550,7 +550,11 @@ fn started(words: Words, paths: &Paths, kept: (Keeping, wants::kept::Kept)) -> I
         kept: Kept::read(&paths.kept),
         missions: agents::delivered::Kept::beside(&paths.orchestrators),
         home: std::env::var("HOME").unwrap_or_default(),
-        read: Reading::read(&paths.landed).unwrap_or_else(|| Reading::from_shell(&paths.shells)),
+        read: Reading::starting(
+            &paths.landed,
+            &paths.shells,
+            i64::try_from(clock::now_ms()).unwrap_or(i64::MAX),
+        ),
         arrangement: Arrangement::read(&paths.arrangement)
             .unwrap_or_else(|| Arrangement::from_shell(&paths.shells)),
         portals_open: std::env::var_os("XDG_RUNTIME_DIR")

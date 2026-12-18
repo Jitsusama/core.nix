@@ -27,6 +27,21 @@
 //! mycelium's closest that day were 52 s apart.
 //! Where any of it can't be told, nothing is held back, as before.
 //!
+//! The harness is a folder of core's now, `harness/`, installed from the
+//! last of main's first parents to move it, so a merge of core's that
+//! moved that folder runs in his sessions only once the install holds
+//! it, whatever the system's core is: on 18 December a switch raised two
+//! commands into To Try that no session on the laptop had (VV0WMB,
+//! 4b0fd8ea). A landing of core's so waits for whichever of the two its
+//! merge moved files of, the harness's folder, anything else, or both,
+//! as git says the merge's files past its first parent. The install's
+//! merges are read in core's clone, not in its mirror, so an install cut
+//! from another history holds none of them. Where the install or the
+//! files can't be read, a merge the system holds is not let through on
+//! that alone (DM2UB0, c98b3c51): it is `untold`, held back and counted,
+//! and weighed again at the next read. Only a machine that can't say
+//! which core its system runs still holds nothing of core's back.
+//!
 //! When each of core's merges reached the machine is told by the
 //! switches the integration record lists, a line a switch with when and
 //! the core it ran (`{"at", "revs": {"core"}}`), in the order they ran:
@@ -80,15 +95,24 @@ pub struct Carried {
     /// When the arrival that brought each merge happened, in ms, by its
     /// repository's name and its number, where that's told.
     since: HashMap<&'static str, HashMap<u64, i64>>,
-    /// Whether the system's core is known at all: a machine that says
-    /// none follows no switch, and nothing of core's waits there.
-    follows: bool,
     /// Core's merges the harness installed holds, where that harness is
     /// cut from core's history, as it is since the harness became a
     /// folder of core's.
     installed: Option<HashSet<u64>>,
     /// What each of core's merges moved, by its number, where read.
     moved: HashMap<u64, Moved>,
+}
+
+/// How a landing of core's stands with what runs here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stands {
+    /// Whatever its merge moved runs.
+    Carried,
+    /// Something its merge moved doesn't run yet, or nothing holds it.
+    Waits,
+    /// The system or the install holds it, but whether that is all its
+    /// merge moved can't be read.
+    Untold,
 }
 
 /// What one of core's merges moved past its first parent: files under
@@ -144,13 +168,20 @@ impl Carried {
             ),
             _ => (None, None),
         };
-        let harness = said.harness.and_then(|folder| {
+        let install = said.harness.and_then(|folder| {
             let commit = installed(&fs::read_link(folder.join("current")).ok()?)?;
-            let mirror = folder.join("mirror.git");
-            at_commit(&MERGES, &mirror, &commit, || {
-                first_parents(through, &mirror, &commit)
+            Some((folder.join("mirror.git"), commit))
+        });
+        let harness = install.as_ref().and_then(|(mirror, commit)| {
+            at_commit(&MERGES, mirror, commit, || {
+                first_parents(through, mirror, commit)
             })
         });
+        let install = install.as_ref().map(|(_, commit)| commit.as_str());
+        let (installed, moved) = match (said.clone, &running) {
+            (Some(clone), Some(core)) => of_cores(through, clone, core, install),
+            _ => (None, HashMap::new()),
+        };
         let mut since = HashMap::new();
         if let (Some(clone), Some(switches)) = (said.clone, said.switches) {
             // A stray byte costs its line, never the record.
@@ -165,27 +196,67 @@ impl Carried {
             harness,
             mycelium,
             since,
-            follows: false,
-            installed: None,
-            moved: HashMap::new(),
+            installed,
+            moved,
+        }
+    }
+
+    /// How core's merge `number` stands here. With the system's merges
+    /// unread, nothing of core's is held back, as before. Else one that
+    /// neither the system nor the install holds waits; one both hold is
+    /// carried; and one that only one of them holds goes by what its
+    /// merge moved: carried where that one holds all of it, waiting
+    /// where the other is known to lack some, and untold where its
+    /// files, or the install its files need, can't be read.
+    fn stands(&self, number: u64) -> Stands {
+        let Some(core) = &self.core else {
+            return Stands::Carried;
+        };
+        let in_core = core.contains(&number);
+        let in_harness = self.installed.as_ref().map(|held| held.contains(&number));
+        if in_core && in_harness == Some(true) {
+            return Stands::Carried;
+        }
+        if !in_core && in_harness != Some(true) {
+            return Stands::Waits;
+        }
+        let Some(moved) = self.moved.get(&number) else {
+            return Stands::Untold;
+        };
+        // One of the two holds it: whether that is enough, and whether
+        // the other is known to lack it. The system alone is enough for
+        // a merge that moved nothing of the harness's, and the install
+        // alone for one that moved the harness's files and no others.
+        let (enough, other_lacks) = if in_core {
+            (!moved.harness, in_harness.is_some())
+        } else {
+            (moved.harness && !moved.rest, true)
+        };
+        match (enough, other_lacks) {
+            (true, _) => Stands::Carried,
+            (false, true) => Stands::Waits,
+            (false, false) => Stands::Untold,
         }
     }
 
     /// When the switch that brought landing `one` happened, in ms: one of
     /// core's the machine is known to carry, where that's told. With what
     /// runs unknown, a merge a switch back took away would keep its date.
-    /// Only core's are dated.
+    /// Only core's are dated, and one the install carried ahead of the
+    /// system says no date, since the install's swaps aren't told.
     pub fn since(&self, one: &Value) -> Option<i64> {
         let (name, number) = numbered(one);
         let number = number?;
         let at = self.since.get(name)?.get(&number).copied()?;
-        self.core.as_ref()?.contains(&number).then_some(at)
+        let carried = self.core.as_ref()?.contains(&number);
+        (carried && self.stands(number) == Stands::Carried).then_some(at)
     }
 
-    /// Whether landing `one` is on the running system: one of core's or
-    /// the harness's once its merge is carried, one of mycelium's once its
-    /// pin is surely past it, and any other, or any where that can't be
-    /// told, as it lands.
+    /// Whether landing `one` is on the running system: one of core's once
+    /// whatever its merge moved runs (`stands`), one of the harness's own
+    /// repository once its install holds its merge, one of mycelium's once
+    /// its pin is surely past it, and any other as it lands. One of the
+    /// harness's or mycelium's that can't be told is let through.
     pub fn carries(&self, one: &Value) -> bool {
         let (name, number) = numbered(one);
         let holds = |merged: &Option<HashSet<u64>>| match (merged, number) {
@@ -193,7 +264,7 @@ impl Carried {
             _ => true,
         };
         match name {
-            "core.nix" => holds(&self.core),
+            "core.nix" => number.is_none_or(|number| self.stands(number) == Stands::Carried),
             "agentic-harness.pi" => holds(&self.harness),
             "mycelium" => match (self.mycelium, clock::ms_of(&one["at"]), number) {
                 (Some(pin), Some(at), Some(_)) => at - RECORDED_WITHIN <= pin,
@@ -205,8 +276,9 @@ impl Carried {
 
     /// Whether landing `one` is held back only because what would say
     /// it is carried can't be read.
-    pub fn untold(&self, _one: &Value) -> bool {
-        false
+    pub fn untold(&self, one: &Value) -> bool {
+        let (name, number) = numbered(one);
+        name == "core.nix" && number.is_some_and(|number| self.stands(number) == Stands::Untold)
     }
 
     /// One whose system and harness both carry exactly `merged` of
@@ -216,7 +288,6 @@ impl Carried {
         Self {
             core: Some(merged.iter().copied().collect()),
             installed: Some(merged.iter().copied().collect()),
-            follows: true,
             ..Self::default()
         }
     }
@@ -238,7 +309,6 @@ impl Carried {
         };
         Self {
             core: Some(merged.iter().copied().collect()),
-            follows: true,
             moved: merged.iter().map(moved).collect(),
             ..Self::default()
         }
@@ -251,7 +321,6 @@ impl Carried {
         Self {
             core: Some(HashSet::from([number])),
             installed: Some(HashSet::from([number])),
-            follows: true,
             since: HashMap::from([("core.nix", HashMap::from([(number, at)]))]),
             ..Self::default()
         }
@@ -288,6 +357,96 @@ static MERGES: AtCommit<HashSet<u64>> = OnceLock::new();
 
 /// When the mycelium each of core's commits pins was made, as last read.
 static PINS: AtCommit<i64> = OnceLock::new();
+
+/// The merges of core's the harness installed holds, as last read in
+/// core's clone: apart from `MERGES`, which keeps one commit a folder,
+/// and the clone's there is the system's.
+static INSTALLED: AtCommit<HashSet<u64>> = OnceLock::new();
+
+/// What the merges up to the system's core moved, and what those past
+/// it up to the install's commit did, as last read in core's clone.
+static MOVED: AtCommit<HashMap<u64, Moved>> = OnceLock::new();
+static MOVED_AHEAD: AtCommit<HashMap<u64, Moved>> = OnceLock::new();
+
+/// How many of the latest first parents are asked what they moved, so a
+/// read stays bounded: 2,500 of main's reached back 2.7 days on 18
+/// December and took git 0.28 s, and a landing waits in To Try one day.
+/// An older merge's files go unread, and it is untold where they matter.
+const MOVES_READ: &str = "2000";
+
+/// The harness's folder in core's tree.
+const HARNESS: &str = "harness/";
+
+/// Of core's merges, read in its clone at `folder`: those the harness
+/// installed at `install` holds, none where that commit isn't core's or
+/// isn't fetched yet, and what each of the latest up to the system's
+/// `core`, and each past it up to the install, moved.
+fn of_cores(
+    through: &Path,
+    folder: &Path,
+    core: &str,
+    install: Option<&str>,
+) -> (Option<HashSet<u64>>, HashMap<u64, Moved>) {
+    let installed = install.and_then(|commit| {
+        at_commit(&INSTALLED, folder, commit, || {
+            first_parents(through, folder, commit)
+        })
+    });
+    let read = |kept, span: &str| {
+        at_commit(kept, folder, span, || moves(through, folder, span)).unwrap_or_default()
+    };
+    let mut moved = read(&MOVED, core);
+    // Only where the install is read, so its commit is surely core's.
+    if let Some(commit) = install.filter(|commit| installed.is_some() && *commit != core) {
+        moved.extend(read(&MOVED_AHEAD, &format!("{core}..{commit}")));
+    }
+    (installed, moved)
+}
+
+/// What each merge among the latest first parents of `span`, a commit
+/// or a range, moved past its first parent in the history at `folder`,
+/// where git says them, read by way of `through` (`git`).
+fn moves(through: &Path, folder: &Path, span: &str) -> Option<HashMap<u64, Moved>> {
+    let log = git(
+        through,
+        folder,
+        &[
+            "log",
+            "--first-parent",
+            "--diff-merges=first-parent",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            "--format=%x01%s",
+            "-n",
+            MOVES_READ,
+            span,
+        ],
+    );
+    log.map(|log| moved(&log))
+}
+
+/// What each merge in `log` moved, by its number: `log` as git writes
+/// it for `moves`, each commit opening on a byte of 1, then its subject
+/// and the names of the files it moved, a byte of 0 after each, the
+/// first name after a line break. A file is the harness's by its path
+/// under the harness's folder, so a folder only named like it isn't.
+fn moved(log: &str) -> HashMap<u64, Moved> {
+    let one = |commit: &str| {
+        let mut said = commit.split('\0');
+        let number = merged(said.next()?).into_iter().next()?;
+        let mut moved = Moved::default();
+        for name in said.map(|name| name.trim_start_matches('\n')) {
+            if name.starts_with(HARNESS) {
+                moved.harness = true;
+            } else if !name.is_empty() {
+                moved.rest = true;
+            }
+        }
+        Some((number, moved))
+    };
+    log.split('\u{1}').filter_map(one).collect()
+}
 
 /// What `read` says of `commit` in the history at `folder`, kept from
 /// the last time it was said there, since a commit's history and files
@@ -923,6 +1082,7 @@ mod tests {
     fn a_landing_says_since_when_the_machine_has_had_its_merge() {
         let carried = Carried {
             core: Some(HashSet::from([4177, 4178])),
+            installed: Some(HashSet::from([4177, 4178])),
             since: HashMap::from([("core.nix", HashMap::from([(4177, 200)]))]),
             ..Carried::default()
         };
