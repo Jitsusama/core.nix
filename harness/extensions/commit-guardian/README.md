@@ -17,8 +17,11 @@ Before that, three guards read the commit:
   says is public against the list the machine tells for such
   commits, in the `publicCommits` key of its config's `workplace`
   section: patterns for the lines of its message and the lines it
-  adds, and for the paths it adds or changes. A match refuses the
-  commit, naming the rule and the line or path, since after a push
+  adds, and for the paths it adds or changes, and weighed rules,
+  which refuse a line where the value their pattern takes is as
+  mixed as a key is, as a guard's secret scan judges one. A match
+  refuses the commit, naming the rule and the line or path, since
+  after a push
   it is mended only by rewording commits already signed. A commit
   that stages as it is made has every change in the tree read, and
   every commit a call makes is read. A read git refuses, or a
