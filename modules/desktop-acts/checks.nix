@@ -70,4 +70,27 @@ onLinux {
     onNiri "an-act-opens-a-page-on-the-desktop" [
       opened
     ] "${./tests/opens-a-page-on-niri.sh} ${lib.getExe open} \"$OPENED\"";
+
+  # raise-window has niri give the keys to the one window opened with the
+  # app id a node of the machine says the session at its one address is
+  # in; it moves nothing for a session with no window it can tell from
+  # the others, and names no window in saying so; it refuses any word but
+  # one address; and asked with no environment, as an act asks, it asks
+  # only a niri a session started (tests/raises-a-window-on-niri.sh).
+  # mycelium is a stand-in that says each node's sessions from a file
+  # beside its socket (tests/sessions-said.sh), and the windows are
+  # foot's, which draws without a GPU, given one font to draw with.
+  an-act-raises-a-sessions-window =
+    let
+      node = pkgs.writeShellScriptBin "mycelium" (builtins.readFile ./tests/sessions-said.sh);
+      raise = pkgs.callPackage ./raise-window.nix {
+        inherit niri;
+        mycelium = node;
+      };
+      fonts = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+    in
+    onNiri "an-act-raises-a-sessions-window" [
+      pkgs.foot
+      pkgs.jq
+    ] "${./tests/raises-a-window-on-niri.sh} ${lib.getExe raise} ${fonts}";
 }
