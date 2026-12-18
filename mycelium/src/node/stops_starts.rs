@@ -687,6 +687,7 @@ impl<S: Store> Shared<S> {
                 continue;
             };
             let (read, lists) = armed::read().await;
+            let (read, placers) = listed_by::read_with(read).await;
             let (may, said) = arming.take(read);
             let of_lists = may.as_ref().and_then(|_| arming.lists(lists));
             for said in said.into_iter().chain(of_lists) {
@@ -694,7 +695,7 @@ impl<S: Store> Shared<S> {
             }
             hands.starting.lists = lists;
             self.reads_how_it_empties(&mut hands).await;
-            let machines = self.as_heard(self.machines());
+            let machines = self.believed(may.as_ref(), placers, &mut hands).await;
             let sessions = self.lock().state.sessions();
             let past = may
                 .as_ref()
@@ -703,8 +704,8 @@ impl<S: Store> Shared<S> {
             let machines = armed::read_by(machines, lists);
             let (reading, passed, more) = passes::read(&machines, &sessions, now, &past);
             let lands = empties::landings(&reading);
-            let weighing = whys::Weighing::of(&reading);
-            let held = unstarted::Held::of(&reading, &hands, &self.others(), Instant::now());
+            let weighing = whys::Weighing::of(&reading).past(&past);
+            let held = unstarted::Held::of(&reading, &hands, &machines, Instant::now());
             hands.starting.at_once = held.spare.is_some();
             let (mut line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
             let went = looking.went.lately(Instant::now()).map(str::to_owned);
