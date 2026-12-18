@@ -17,7 +17,12 @@ items are written there or a node keeps what it fed its desks, once
 it was last written over ten minutes ago by that writer's clock: a
 file or a link, never a folder nor what a link names, and no other
 name. A writer still at work past ten minutes loses its staged name
-so and fails at its rename, and what stood before it stands. `mycelium
+so and fails at its rename, and what stood before it stands. The
+record is renamed into place without first being brought to the disk,
+since its next round writes it again: a power loss may leave it empty
+or cut short, which the node reads as no record. Items and what a
+node fed its desks are brought to the disk before their rename, since
+no round makes them again and their cells would be told twice. `mycelium
 receptors say SOURCE --state STATE
 --every SECS --pid PID` writes it, with `--hour`, `--today` and
 `--addressed` for its counts, and takes nothing else but the changes
