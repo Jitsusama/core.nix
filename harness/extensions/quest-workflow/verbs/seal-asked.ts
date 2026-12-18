@@ -196,7 +196,11 @@ import {
 	leftRefused,
 	yesForWhatItShowed,
 } from "../sessions/left-close.ts";
-import { heldByWriting, journalLeftOut } from "../sessions/wrote-on-hypha.ts";
+import {
+	heldByUnanswered,
+	heldByWriting,
+	journalLeftOut,
+} from "../sessions/wrote-on-hypha.ts";
 import type { QuestState } from "../state.ts";
 import { ownDraftsToClose } from "./seal.ts";
 import {
@@ -668,14 +672,15 @@ export function sealHeld(
 	if (noPersonHere() || !wantsShown()) return goesOn();
 	// A cell's hypha is its cell's to close, whatever a row said of it
 	// while its record named the person: but not one whose start they
-	// may have asked, or one they wrote in a session of, since work they
-	// took up is not closed without them. The logs are read last.
+	// may have asked, or one where the newest line they typed in its
+	// session has no finished reply. The logs are read last.
 	// Whose it is goes by the one judge a session's own end reads too.
 	const judged = whoseWork({
 		says: recordSays(discoverQuests(state.questsRoot).index, quest),
 		node: start,
 		told: told !== undefined,
 		wrote: () => heldByWriting(state, quest, session, onIt),
+		unanswered: () => heldByUnanswered(state, quest, session, onIt),
 		unread: HELD_AS_THEIRS.unread,
 	});
 	if (judged.whose === "cell") return goesOn();
@@ -683,7 +688,7 @@ export function sealHeld(
 	const why =
 		judged.whose === "nobody"
 			? undefined
-			: judged.whose === "maybe" || judged.by === "wrote"
+			: "wrote" in judged
 				? judged.wrote
 				: HELD_AS_THEIRS[judged.by];
 	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;

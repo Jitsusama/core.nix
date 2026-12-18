@@ -59,10 +59,10 @@ function record(lines: string, title = QUEST): void {
 
 /**
  * The session on its hypha on a worker machine whose node says
- * `started` of its start, with a log that holds no line of the
- * person's, and its mesh_end.
+ * `started` of its start, with a log that holds `log`, no line of
+ * the person's unless one is given, and its mesh_end.
  */
-async function ending(started: object) {
+async function ending(started: object, log: readonly unknown[] = []) {
 	fixture.paths = { ...fixture.paths, waiting: join(fixture.root, "waiting") };
 	const mesh = agreed();
 	await node((asked, on) => {
@@ -87,8 +87,8 @@ async function ending(started: object) {
 		ui: { getEditorText: () => "", notify: () => undefined },
 		sessionManager: {
 			getSessionId: () => session,
-			getBranch: () => [],
-			getEntries: () => [],
+			getBranch: () => [...log],
+			getEntries: () => [...log],
 		},
 	};
 	const end = async (params: Record<string, unknown> = {}) =>
@@ -213,8 +213,70 @@ describe("the first answer of a session's own end, on a worker machine", () => {
 		const said = await end();
 
 		expect(said).toMatch(
-			/^Nothing ended: this hypha's record names a cell as who asked for its work, but /u,
+			/^Nothing ended: this hypha's record names a cell only as the one its work split from, and its node names no cell /u,
 		);
+		expect(toldTheirs(flowFolder(), session, QUEST)?.held).toBe("start");
+		await fire("agent_end");
+		expect(quits, "nothing ends").toEqual([]);
+	});
+});
+
+/** A line the person typed, as a log keeps it, after the words its start handed it. */
+const TYPED = [
+	{
+		type: "message",
+		message: { role: "user", content: "Read the ferry logs." },
+	},
+	{
+		type: "message",
+		message: {
+			role: "assistant",
+			stopReason: "stop",
+			content: [{ type: "text", text: "Read." }],
+		},
+	},
+	{
+		type: "message",
+		message: { role: "user", content: "and the tide tables" },
+	},
+];
+
+/** A message of the session's that ended as `stopReason` says. */
+const ended = (stopReason: string) => ({
+	type: "message",
+	message: {
+		role: "assistant",
+		stopReason,
+		content: [{ type: "text", text: "The tide tables are read." }],
+	},
+});
+
+describe("a session a cell asked for that the person typed a line in", () => {
+	it("ends as its asker's where that line had its finished reply", async () => {
+		onQuest();
+		record("asker: HARBOR\n");
+		const { end } = await ending(HARBORS, [...TYPED, ended("stop")]);
+
+		const said = await end();
+
+		expect(said).not.toMatch(/their say|no row is written/u);
+		expect(toldTheirs(flowFolder(), session, QUEST)).toBeUndefined();
+	});
+
+	it("is held where that line's run was cut short, and is told so", async () => {
+		onQuest();
+		record("asker: HARBOR\n");
+		const { end, fire, quits } = await ending(HARBORS, [
+			...TYPED,
+			ended("aborted"),
+		]);
+
+		const said = await end();
+
+		expect(said).toMatch(
+			/^Nothing ended: a cell asked for this hypha's work, but the newest line the person typed in this session has no finished reply: /u,
+		);
+		expect(toldTheirs(flowFolder(), session, QUEST)?.held).toBe("line");
 		await fire("agent_end");
 		expect(quits, "nothing ends").toEqual([]);
 	});

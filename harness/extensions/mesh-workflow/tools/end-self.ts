@@ -132,7 +132,11 @@ export interface OwnEnding {
 	whose(): Promise<{
 		readonly whose: "person" | "cell" | "nobody";
 		readonly serves: boolean;
+		/** What held work a cell asked for as theirs, where that did. */
+		readonly held?: "line" | "start";
 	}>;
+	/** Its hypha's title, where it is known. */
+	readonly title?: string;
 	/** What it asks the person now, which leaves their list as it ends. */
 	readonly asks?: readonly PersonAsk[];
 	/** The folder of the machine's fallow record. */
@@ -220,6 +224,10 @@ function remainsOf(own: OwnEnding, params: OwnEndParams): Remains {
 		...(own.asks === undefined ? {} : { asks: own.asks }),
 	};
 }
+
+/** How the row for a line of the person's with no finished reply opens. */
+const LINE_UNANSWERED =
+	"The newest line you typed in this session got no finished reply: its run failed, was cut short or never began.";
 
 /** What to say in `undelivered`, as each ask for it says. */
 const UNDELIVERED_ASK =
@@ -445,11 +453,13 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	let why =
 		"this hypha's record says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row.";
 	let named = own.reading.asker.by;
+	let line = false;
 	if (laid === undefined) {
 		const before = await beforeRow(own);
 		if (!("theirs" in before)) return before;
 		why = before.theirs.why ?? why;
 		named = before.theirs.named;
+		line = before.theirs.held === "line";
 	} else {
 		const { asker } = own.reading;
 		const aCells = asker.by === "cell" && asker.address !== undefined;
@@ -483,7 +493,10 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	if (undelivered === "") {
 		return { waits: `Nothing ended: ${why} ${UNDELIVERED_ASK}` };
 	}
-	const row = await own.row.lay(undelivered);
+	// A row held for a line of theirs alone says so before all else.
+	const row = await own.row.lay(
+		line ? `${LINE_UNANSWERED} ${undelivered}` : undelivered,
+	);
 	if (!row.written) {
 		return {
 			waits: `Nothing ended: the row for the person's say is not where they can read it (${row.said}), and nothing of theirs is closed without it.`,

@@ -30,6 +30,7 @@ const judged = (
 		node: undefined,
 		told: false,
 		wrote: () => undefined,
+		unanswered: () => undefined,
 		unread: UNREAD,
 		...over,
 	});
@@ -53,13 +54,24 @@ describe("whose a hypha's work is", () => {
 		});
 	});
 
-	it("is the person's where a line of theirs stands in a log of a cell's hypha, and a maybe where a log can't be read", () => {
+	it("stays a cell's where the person wrote in its session and every line of theirs was answered", () => {
 		expect(judged({ named: "cell" }, { wrote: () => "wrote" })).toEqual({
-			whose: "person",
-			by: "wrote",
-			wrote: "wrote",
+			whose: "cell",
 		});
-		expect(judged({ named: "cell" }, { wrote: () => UNREAD })).toEqual({
+	});
+
+	it("is the person's where the newest line they typed in a cell's session has no finished reply, and a maybe where its log can't be read", () => {
+		const line = { unanswered: () => "no reply" };
+
+		expect(judged({ named: "cell" }, line)).toEqual({
+			whose: "person",
+			by: "unanswered",
+			wrote: "no reply",
+		});
+		expect(judged({ named: "split" }, { node: NAMES_A_CELL, ...line })).toEqual(
+			{ whose: "person", by: "unanswered", wrote: "no reply" },
+		);
+		expect(judged({ named: "cell" }, { unanswered: () => UNREAD })).toEqual({
 			whose: "maybe",
 			wrote: UNREAD,
 		});
@@ -123,10 +135,13 @@ describe("whose a hypha's work is", () => {
 			whose: "person",
 			by: "asked",
 		});
-		expect(judged(serving, { wrote: () => "wrote" })).toEqual({
+		expect(judged(serving, { wrote: () => "wrote" }), "answered lines").toEqual(
+			{ whose: "cell" },
+		);
+		expect(judged(serving, { unanswered: () => "no reply" })).toEqual({
 			whose: "person",
-			by: "wrote",
-			wrote: "wrote",
+			by: "unanswered",
+			wrote: "no reply",
 		});
 	});
 

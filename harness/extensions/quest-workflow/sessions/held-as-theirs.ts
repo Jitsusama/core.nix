@@ -98,6 +98,11 @@ export const HELD_AS_THEIRS = {
 			`The person has their say on ${named} first: mesh_end told this session so as it meant to end, and a line written into its record since frees nothing alone`,
 		since: "its session was told you have your say before it ends",
 	},
+	unanswered: {
+		opens: (named: string) =>
+			`The newest line the person typed in the session of ${named} has no finished reply: its run failed, was cut short or never began`,
+		since: "the newest line you typed in its session got no finished reply",
+	},
 	unread: {
 		opens: (named: string) =>
 			`The person may have written in a session of ${named}: one of its sessions has no log this machine can read`,

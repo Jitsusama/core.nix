@@ -435,6 +435,12 @@ export interface ToldTheirs {
 	readonly serves: boolean;
 	/** Whether it has said since that it carries on. */
 	readonly carried: boolean;
+	/**
+	 * What held work a cell asked for as theirs: a `line` they typed
+	 * that has no finished reply, or a `start` its node names no cell
+	 * for. Nothing where the record named the person or nobody.
+	 */
+	readonly held?: "line" | "start";
 }
 
 /**
@@ -491,6 +497,9 @@ export function toldTheirs(
 		quest: on,
 		serves: kept.serves === true,
 		carried: kept.carried === true,
+		...(kept.held === "line" || kept.held === "start"
+			? { held: kept.held }
+			: {}),
 	};
 }
 

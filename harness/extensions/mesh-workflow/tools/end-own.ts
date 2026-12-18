@@ -255,6 +255,8 @@ export async function endingOf(
 	at: Local,
 	own: Pick<OwnEnding, "close" | "stay" | "typed"> & {
 		readonly wrote?: string;
+		/** That the newest line they typed in it has no finished reply. */
+		readonly unanswered?: string;
 	},
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
 	reach: () => Promise<ReachKept | undefined> = () => reachKept(),
@@ -309,6 +311,7 @@ export async function endingOf(
 		aliases,
 		quest,
 		reading,
+		...(left?.title === undefined ? {} : { title: left.title }),
 		open: left?.open,
 		web,
 		mayBeTheirs: () =>
@@ -327,11 +330,15 @@ export async function endingOf(
 						: undefined,
 				told: false,
 				wrote: () => own.wrote,
+				unanswered: () => own.unanswered,
 			});
+			const by = judged.whose === "person" ? judged.by : undefined;
 			return {
 				// A log that may hold a line of theirs is said as one that does.
 				whose: judged.whose === "maybe" ? "person" : judged.whose,
 				serves: says.serves,
+				...(by === "unanswered" ? { held: "line" as const } : {}),
+				...(by === "start" ? { held: "start" as const } : {}),
 			};
 		},
 		asks: at.peer.asks,

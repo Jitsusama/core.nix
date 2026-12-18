@@ -33,9 +33,14 @@
  *   on a worker machine nothing shows who asked, and it is nobody's;
  * - a record read by the cell its work split from is theirs where the
  *   node names no cell as who asked the session's start;
- * - whatever cell a record names, a line of the person's own in a log
- *   of its sessions makes it theirs, and a log that can't be read
- *   makes it a maybe, which is no reason to ask them.
+ * - a record that names nobody, and nothing else, is theirs where a
+ *   line of the person's own stands in a log of its sessions;
+ * - a line of theirs in a session a cell asked for does not make that
+ *   cell's work their ask. What is theirs there is the line, so such
+ *   work is held only where the newest line they typed in the session
+ *   has no finished reply ({@link WorkFacts.unanswered}), and a log
+ *   that can't be read makes it a maybe, which is no reason to ask
+ *   them.
  *
  * What no record keeps: a hypha's title and summary as germinated. So
  * they are read as they stand at the first call, before a session has
@@ -159,16 +164,30 @@ export interface WorkFacts<W> {
 	 * has their say first, and nothing it did not write has freed it.
 	 */
 	readonly told: boolean;
-	/** What its sessions' logs say of the person writing; read last. */
+	/**
+	 * What its sessions' logs say of the person writing; read last, and
+	 * only for a record that names nobody.
+	 */
 	readonly wrote: () => W | undefined;
-	/** What `wrote` answers where a log can't be read and may hold a line. */
+	/**
+	 * What holds work a cell asked for: that the newest line the person
+	 * typed in the session has no finished reply, or, where a caller
+	 * reads them, a line of theirs in another session's log, which does
+	 * not say how its reply ended. Read last, and only for such work.
+	 */
+	readonly unanswered: () => W | undefined;
+	/** What either answers where a log can't be read and may hold a line. */
 	readonly unread?: W;
 }
 
 /** Whose a hypha's work is, and by what. */
 export type Whose<W> =
 	| { readonly whose: "person"; readonly by: "asked" | "start" | "told" }
-	| { readonly whose: "person"; readonly by: "wrote"; readonly wrote: W }
+	| {
+			readonly whose: "person";
+			readonly by: "wrote" | "unanswered";
+			readonly wrote: W;
+	  }
 	| { readonly whose: "maybe"; readonly wrote: W }
 	| { readonly whose: "cell" }
 	| { readonly whose: "nobody" };
@@ -180,12 +199,14 @@ export function whoseWork<W>(facts: WorkFacts<W>): Whose<W> {
 	const asked = { whose: "person", by: "asked" } as const;
 	if (named === "person") return asked;
 	if (facts.told) return { whose: "person", by: "told" };
-	// A line of theirs in a log makes any cell's work theirs; with none,
-	// it is what the record alone makes it.
+	// A line of theirs makes nobody's work theirs, and holds a cell's
+	// only where it has no finished reply; with none, the work is what
+	// the record alone makes it.
 	const byLine = (alone: "cell" | "nobody"): Whose<W> => {
-		const wrote = facts.wrote();
+		const by = alone === "cell" ? "unanswered" : "wrote";
+		const wrote = facts[by]();
 		if (wrote === undefined) return { whose: alone };
-		if (wrote !== facts.unread) return { whose: "person", by: "wrote", wrote };
+		if (wrote !== facts.unread) return { whose: "person", by, wrote };
 		return alone === "nobody" ? { whose: alone } : { whose: "maybe", wrote };
 	};
 	if (named === "nobody") {

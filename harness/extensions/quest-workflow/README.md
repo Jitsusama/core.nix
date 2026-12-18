@@ -1177,11 +1177,18 @@ while it waits its turn leaves without running.
   closes on a worker machine its node is asked once more who
   asked the session's start, and it is held as theirs where the
   node may say they did or gives no answer: the stricter of the
-  two readings. And a hypha a cell asked for is held as theirs
-  where a line of their own stands in the log of the session
-  that closes it, so work they took up after it was made is not
-  closed without them. The logs of the hypha's other sessions
-  are read for one too
+  two readings. A line of theirs in a session a cell asked for
+  does not make that cell's work their ask: the line is what is
+  theirs, and it is delivered once the run it began ends on a
+  finished reply. So a hypha a cell asked for is held as theirs
+  by the session that closes it only where the newest line they
+  typed there has no finished reply (its run failed, was cut
+  short or never began), and the row says so
+  (`lib/internal/session/line-unanswered.ts`); a session's own
+  end by `mesh_end` holds for the same, by the one judge of
+  whose a hypha's work is (`lib/mesh/whose-work.ts`). The logs
+  of the hypha's other sessions are read without how each reply
+  ended, so a line of their own in one holds the close as before
   (`lib/internal/quest/sessions/wrote-in-another.ts`): each
   its record lists and each another machine keeps beside its
   README. A line that only answered what its session asked them

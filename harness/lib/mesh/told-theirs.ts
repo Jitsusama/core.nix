@@ -43,11 +43,18 @@ export interface EndingTold {
 	 * names, as a clause; nothing where nothing does.
 	 */
 	mayBeTheirs(): Promise<string | undefined>;
-	/** Whose its work is, as the one judge reads it, and whether its words name a session it serves. */
+	/**
+	 * Whose its work is, as the one judge reads it, whether its words
+	 * name a session it serves, and what `held` work a cell asked for
+	 * as theirs.
+	 */
 	whose(): Promise<{
 		readonly whose: "person" | "cell" | "nobody";
 		readonly serves: boolean;
+		readonly held?: ToldTheirs["held"];
 	}>;
+	/** Its hypha's title, where it is known. */
+	readonly title?: string;
 	/** Write a line into its hypha's Journey; false where it could not. */
 	journal(line: string): boolean;
 }
@@ -68,9 +75,26 @@ const NAMED_THEN = {
 	cell: "a cell whose work may be theirs",
 } as const;
 
-/** Why a record that names a cell is theirs all the same, at a first call. */
-const CELL_NAMED_THEIRS =
-	"this hypha's record names a cell as who asked for its work, but a line of the person's in this session's log, or its node's word on who asked its start, says the work may be theirs, and nothing it holds is known to have reached them, so they have their say first, once, from one row.";
+/**
+ * Why work a cell asked for is held for the person all the same, by
+ * what held it: what the session is told, and the line its hypha's
+ * Journey keeps, which the count of such holds reads by its case.
+ */
+const CELL_ASKED_THEIRS = {
+	line: {
+		why: "a cell asked for this hypha's work, but the newest line the person typed in this session has no finished reply: its run failed, was cut short or never began. That line is theirs and is not delivered, so they have their say on it first, once, from one row, which says so: put in `undelivered` what that line asked for.",
+		journal: "held for an unanswered line of the person's",
+	},
+	start: {
+		why: "this hypha's record names a cell only as the one its work split from, and its node names no cell as who asked this session's start, which they may then have asked. Nothing it holds is known to have reached them, so they have their say first, once, from one row.",
+		journal: "held for a split with no cell named by its node",
+	},
+} as const;
+
+/** What a call says of why such work is `held`, where something held it. */
+function heldWhy(held: ToldTheirs["held"]) {
+	return held === undefined ? {} : { held, why: CELL_ASKED_THEIRS[held].why };
+}
 
 /** A time as the hour and minute of its UTC day, as «08:00Z». */
 const clock = (at: string) => `${at.slice(11, 16)}Z`;
@@ -90,6 +114,7 @@ export type BeforeRow =
 			readonly theirs: {
 				readonly named: ToldTheirs["named"];
 				readonly why?: string;
+				readonly held?: ToldTheirs["held"];
 			};
 	  };
 
@@ -144,9 +169,8 @@ export async function beforeRow(own: EndingTold): Promise<BeforeRow> {
 	if (by === "no-quest") return { had: false };
 	const told = toldTheirs(own.dir, own.session, own.quest);
 	if (told !== undefined) {
-		return by === "cell" && told.named !== "cell"
-			? toldStands(own, told)
-			: { theirs: { named: told.named } };
+		if (by === "cell" && told.named !== "cell") return toldStands(own, told);
+		return { theirs: { named: told.named, ...heldWhy(told.held) } };
 	}
 	if (!hisSayFirst(own.reading, own.web.length, "person")) {
 		return { had: false };
@@ -156,16 +180,22 @@ export async function beforeRow(own: EndingTold): Promise<BeforeRow> {
 	// A record that names nobody raises nothing where nothing shows
 	// they asked.
 	if (judged.whose === "nobody") return { waits: NAMES_NOBODY };
+	const { held } = judged;
 	keepTold(own.dir, own.session, {
 		at: new Date(own.now()).toISOString(),
 		named: by,
 		quest: own.quest ?? "",
 		serves: judged.serves,
 		carried: false,
+		...(held === undefined ? {} : { held }),
 	});
-	return {
-		theirs: { named: by, ...(by === "cell" ? { why: CELL_NAMED_THEIRS } : {}) },
-	};
+	if (held !== undefined) {
+		// One line a hold, by its case, for the count of such holds.
+		own.journal(
+			`Its cell ${own.cell} is ${CELL_ASKED_THEIRS[held].journal}${own.title ? `: «${own.title}»` : ""}.`,
+		);
+	}
+	return { theirs: { named: by, ...heldWhy(held) } };
 }
 
 /**

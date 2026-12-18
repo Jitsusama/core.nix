@@ -224,17 +224,50 @@ describe("the first answer a session's own end gives", () => {
 		expect(seen.rows).toEqual([]);
 	});
 
-	it("holds a hypha that names a cell where the judge reads it as the person's, and says why", async () => {
-		const { own, seen } = cell({ reading: REWRITTEN });
+	it("holds a cell's hypha for a line of the person's with no finished reply, counts it by its case and says so in the row", async () => {
+		const { own, seen } = cell({
+			reading: REWRITTEN,
+			title: "Calm Water",
+			whose: async () => ({ whose: "person", serves: false, held: "line" }),
+		});
 
 		const said = await ownEnd(own, {});
 
 		expect(said).toMatch(
-			/^Nothing ended: this hypha's record names a cell as who asked for its work, but /u,
+			/^Nothing ended: a cell asked for this hypha's work, but the newest line the person typed in this session has no finished reply: /u,
 		);
 		expect(said).toContain("Call mesh_end again with `undelivered`");
-		expect(toldTheirs(dir, SESSION, QUEST)?.named).toBe("cell");
+		expect(toldTheirs(dir, SESSION, QUEST)).toMatchObject({
+			named: "cell",
+			held: "line",
+		});
+		expect(seen.journal).toEqual([
+			"Its cell SKIFF1 is held for an unanswered line of the person's: «Calm Water».",
+		]);
 		expect(seen.closed).toEqual([]);
+
+		await ownEnd(own, { undelivered: "The ferry timetable is not checked." });
+
+		expect(seen.rows).toEqual([
+			"The newest line you typed in this session got no finished reply: its run failed, was cut short or never began. The ferry timetable is not checked.",
+		]);
+	});
+
+	it("holds a hypha split from a cell its node does not name, and counts it by its case", async () => {
+		const { own, seen } = cell({
+			reading: REWRITTEN,
+			whose: async () => ({ whose: "person", serves: false, held: "start" }),
+		});
+
+		const said = await ownEnd(own, {});
+
+		expect(said).toMatch(
+			/^Nothing ended: this hypha's record names a cell only as the one its work split from, and its node names no cell as who asked this session's start/u,
+		);
+		expect(seen.journal).toEqual([
+			"Its cell SKIFF1 is held for a split with no cell named by its node.",
+		]);
+		expect(toldTheirs(dir, SESSION, QUEST)?.held).toBe("start");
 	});
 
 	it("writes no row and ends nothing where nothing shows who asked", async () => {

@@ -313,7 +313,7 @@ describe("the first hypha made by a session a cell started", () => {
 // record names the cell for good, so the session's log is read as it
 // closes, as it was read as the hypha was made.
 describe("a cell's hypha whose session the person then wrote in", () => {
-	it("is held for their word at a conclude with an item of its plan unchecked, which says they wrote in its session", async () => {
+	it("is held for their word at a conclude with an item of its plan unchecked, which says their newest line there has no finished reply", async () => {
 		await node(() => [cellAsked()]);
 		const { state, act, row, makes, types } = session();
 		const readme = await makes("Calm Water");
@@ -335,10 +335,12 @@ describe("a cell's hypha whose session the person then wrote in", () => {
 		expect(held.ok, "it concluded on the session's word").toBe(false);
 		expect(state.questStatus).not.toBe("concluded");
 		const told = refused(held).guidance;
-		expect(told).toContain("The person wrote in the session of");
+		expect(told).toContain(
+			"The newest line the person typed in the session of",
+		);
 		expect(told).not.toContain("The person asked for");
 		expect(row()?.said).toContain("Held for your word");
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).toContain("got no finished reply");
 	});
 
 	it("is held for their word at a retire", async () => {
@@ -468,7 +470,7 @@ describe("a hypha a cell-started session made before its record named an asker",
 		expect(made.row(), "a row was raised with no reason").toBeUndefined();
 	});
 
-	it("is held for their word where the person wrote in its session", async () => {
+	it("is held for their word where the newest line the person typed in its session has no finished reply", async () => {
 		await node(() => [cellAsked()]);
 		const made = session();
 		const id = await madeBefore(made);
@@ -477,7 +479,7 @@ describe("a hypha a cell-started session made before its record named an asker",
 		const held = await made.act({ action: "retire", id, reason: WHY });
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(made.row()?.asked).toContain("since you wrote in its session");
+		expect(made.row()?.asked).toContain("got no finished reply");
 	});
 });
 
