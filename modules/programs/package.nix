@@ -17,27 +17,17 @@
 rustPlatform.buildRustPackage rec {
   pname = "programs";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./tests
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./tests ];
+    beside = [
       ../ready-rows/Cargo.toml
-      ../ready-rows/src
       ../daemon-client/Cargo.toml
-      ../daemon-client/src
       ../daemon-serve/Cargo.toml
-      ../daemon-serve/src
       ../chrome/session/Cargo.toml
-      ../chrome/session/src
       ../repos/Cargo.toml
-      ../repos/src
       ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
       ../test-pace/Cargo.toml
-      ../test-pace/src
     ];
   };
   sourceRoot = "${src.name}/programs";
