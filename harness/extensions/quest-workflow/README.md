@@ -1285,7 +1285,13 @@ while it waits its turn leaves without running.
   short or never began), and the row says so
   (`lib/internal/session/line-unanswered.ts`); a session's own
   end by `mesh_end` holds for the same, by the one judge of
-  whose a hypha's work is (`lib/mesh/whose-work.ts`). The logs
+  whose a hypha's work is (`lib/mesh/whose-work.ts`). The
+  first such hold of a close, and its first for a split its
+  node names no cell for, writes one line in the hypha's
+  Journey, the line `mesh_end`'s first telling writes, to the
+  letter (`heldCounted` in `lib/mesh/told-theirs.ts`): one
+  line a hold, by its case, whichever of the two holds first,
+  so the count of such holds reads both. The logs
   of the hypha's other sessions are read without how each reply
   ended, so a line of their own in one holds the close as before
   (`lib/internal/quest/sessions/wrote-in-another.ts`): each
