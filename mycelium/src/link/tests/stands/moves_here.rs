@@ -92,19 +92,41 @@ async fn moves_asked_of_skiff(
 ) -> (Vec<Value>, Vec<Value>) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let starting = steering(dir.path());
-    let mut node = node_answering(&starting.node, answer);
-    let (mut lines, mut far) = skiff_opened_by_tern(came, dir.path(), Some(starting)).await;
+    let node = node_answering(&starting.node, answer);
+    let (lines, far) = skiff_opened_by_tern(came, dir.path(), Some(starting)).await;
+    super::answers_of_skiff(lines, far, node, asked, asks).await
+}
+
+/// What skiff's node, heard by `node`, is handed once tern asks by
+/// `far`, as the ask numbered `ask`, for the moves of `hours`.
+async fn handed_for(
+    far: &mut WriteHalf<DuplexStream>,
+    node: &mut mpsc::UnboundedReceiver<Value>,
+    ask: u64,
+    hours: u32,
+) -> Option<Value> {
+    let asked = asking(ask, hours);
     far.write_all(asked.as_bytes()).await.expect("it asks");
-    let mut answers = started_for(&mut lines, asks).await;
-    let answers = asks
-        .iter()
-        .map(|ask| answers.remove(ask).expect("answered"))
-        .map(|reply| serde_json::to_value(reply).expect("a reply is JSON"))
-        .collect();
-    // Each ask is answered only once its node answered or its end
-    // refused it, so all the node was asked is heard by now.
-    let node_asked = std::iter::from_fn(|| node.try_recv().ok()).collect();
-    (answers, node_asked)
+    let heard = tokio::time::timeout(PATIENCE, node.recv()).await;
+    heard.expect("its node is asked in time")
+}
+
+/// Skiff's end, keeping what it keeps in `kept` and asking its node
+/// as `starting` says, once tern, a worker it made, asked it for a
+/// day's moves and `node` heard that ask handed on: what the end
+/// says, and where it is told.
+async fn skiff_asked_of_a_day(
+    kept: &std::path::Path,
+    starting: Starting,
+    node: &mut mpsc::UnboundedReceiver<Value>,
+) -> (FarLines, WriteHalf<DuplexStream>) {
+    let (lines, mut far) = skiff_opened_by_tern(ITS_WORKER, kept, Some(starting)).await;
+    assert_eq!(
+        handed_for(&mut far, node, 1, 24).await,
+        Some(handed(24)),
+        "the first is handed to its node"
+    );
+    (lines, far)
 }
 
 /// What skiff's log says of tern's asks refused for `why`, since it
@@ -249,17 +271,8 @@ async fn a_second_ask_of_the_moves_is_refused_while_the_first_is_with_its_node()
     let dir = tempfile::tempdir().expect("a temporary folder");
     let starting = steering(dir.path());
     let (mut node, answers) = node_answering_once_told(&starting.node);
-    let (mut lines, mut far) = skiff_opened_by_tern(ITS_WORKER, dir.path(), Some(starting)).await;
+    let (mut lines, mut far) = skiff_asked_of_a_day(dir.path(), starting, &mut node).await;
 
-    far.write_all(asking(1, 24).as_bytes())
-        .await
-        .expect("it asks");
-    let first = tokio::time::timeout(PATIENCE, node.recv()).await;
-    assert_eq!(
-        first.expect("its node is asked in time"),
-        Some(handed(24)),
-        "the first is handed to its node"
-    );
     let before = crate::lines::said().len();
     far.write_all(asking(2, 24).as_bytes())
         .await
@@ -282,12 +295,8 @@ async fn a_second_ask_of_the_moves_is_refused_while_the_first_is_with_its_node()
         Some(two_moves()),
         "the first is answered as its node answered"
     );
-    far.write_all(asking(3, 48).as_bytes())
-        .await
-        .expect("it asks");
-    let third = tokio::time::timeout(PATIENCE, node.recv()).await;
     assert_eq!(
-        third.expect("its node is asked in time"),
+        handed_for(&mut far, &mut node, 3, 48).await,
         Some(handed(48)),
         "and the next is handed to its node"
     );
@@ -302,17 +311,8 @@ async fn an_ask_of_the_moves_its_node_never_answers_is_let_go_and_the_next_hande
     let dir = tempfile::tempdir().expect("a temporary folder");
     let starting = steering(dir.path());
     let (mut node, answers) = node_answering_once_told(&starting.node);
-    let (mut lines, mut far) = skiff_opened_by_tern(ITS_WORKER, dir.path(), Some(starting)).await;
+    let (mut lines, mut far) = skiff_asked_of_a_day(dir.path(), starting, &mut node).await;
 
-    far.write_all(asking(1, 24).as_bytes())
-        .await
-        .expect("it asks");
-    let first = tokio::time::timeout(PATIENCE, node.recv()).await;
-    assert_eq!(
-        first.expect("its node is asked in time"),
-        Some(handed(24)),
-        "the first is handed to its node"
-    );
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(31)).await;
     tokio::time::resume();
@@ -329,12 +329,8 @@ async fn an_ask_of_the_moves_its_node_never_answers_is_let_go_and_the_next_hande
 
     // The node says its late word of the first, which nobody reads.
     answers.send(two_moves()).expect("its node answers late");
-    far.write_all(asking(2, 24).as_bytes())
-        .await
-        .expect("it asks");
-    let second = tokio::time::timeout(PATIENCE, node.recv()).await;
     assert_eq!(
-        second.expect("its node is asked in time"),
+        handed_for(&mut far, &mut node, 2, 24).await,
         Some(handed(24)),
         "and the next is handed to its node"
     );

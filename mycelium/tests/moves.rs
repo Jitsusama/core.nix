@@ -254,11 +254,6 @@ fn an_hour_with_no_move_prints_nothing() {
 /// A stand-in worker socket under `home`, whose node answers each
 /// connection's one line with `answer`, and every line it was asked.
 fn worker_answering(home: &Path, answer: &Value) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(home.join("r"))
-        .expect("its runtime folder is made");
     let path = home.join("worker.sock");
     let listener = UnixListener::bind(&path).expect("a worker socket");
     let asked = Arc::new(Mutex::new(Vec::new()));
@@ -278,9 +273,14 @@ fn worker_answering(home: &Path, answer: &Value) -> (PathBuf, Arc<Mutex<Vec<Stri
 
 /// What `mycelium timings --moves`, with `more` said after it,
 /// prints as a session held in the realm `work` on a worker machine
-/// asks it: under `home`, where no node's socket is, told the worker
-/// socket at `worker`.
+/// asks it: under `home`, where no node's socket is and its runtime
+/// folder is made its own alone, told the worker socket at `worker`.
 fn asked_on_a_worker(home: &Path, worker: &Path, more: &[&str]) -> Output {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
     Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "timings", "--moves"])
         .args(more)

@@ -64,35 +64,32 @@ fn an_ask_of_moves_is_put_to_no_end_whose_hello_says_no_moves() {
 // connected, which a link of this build says.
 #[test]
 fn an_ask_of_moves_is_handed_to_no_link_that_said_no_moves() {
-    let asked = || {
-        let carried: Carried = serde_json::from_value(said_of_a_day()).expect("the ask reads");
-        (carried, ())
+    // Whether the ask is handed to tern's link, which connected by
+    // `line`, or what its asker is told in its place.
+    let handed = |line: &Request| {
+        let ask: Carried = serde_json::from_value(said_of_a_day()).expect("the ask reads");
+        let (_, link) = Carries::asked(line).expect("a link's line");
+        link.reads((ask, ()), "tern").map(|_| ())
     };
-    let said_by = |line: Value| {
-        let line: Request = serde_json::from_value(line).expect("the line reads");
-        Carries::asked(&line).expect("a link's line").1
+    // The line of a link that says `word` and no other as it connects.
+    let saying = |word: &str| -> Request {
+        let line = json!({"Carry": {"machine": "tern", word: true}});
+        serde_json::from_value(line).expect("the line reads")
     };
-    let before = said_by(json!({"Carry": {"machine": "tern", "settles": true}}));
+    let why = "tern's link here is from before this ask, so tern was asked nothing of the moves \
+               it holds";
     assert_eq!(
-        before.reads(asked(), "tern").map(|_| ()),
-        Err(
-            "tern's link here is from before this ask, so tern was asked nothing of the \
-             moves it holds"
-                .to_owned()
-        ),
+        handed(&saying("settles")),
+        Err(why.to_owned()),
         "a link that said no `moves` is handed none"
     );
-    let newer = said_by(json!({"Carry": {"machine": "tern", "moves": true}}));
     assert_eq!(
-        newer.reads(asked(), "tern").map(|_| ()),
+        handed(&saying("moves")),
         Ok(()),
         "a link that said the word is handed the ask"
     );
-    let this = Carries::asked(&carries("tern", false))
-        .expect("a link's line")
-        .1;
     assert_eq!(
-        this.reads(asked(), "tern").map(|_| ()),
+        handed(&carries("tern", false)),
         Ok(()),
         "a link of this build says the word as it connects"
     );
