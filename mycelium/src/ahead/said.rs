@@ -50,7 +50,8 @@ pub struct Unpacked {
 
 impl Unpacked {
     /// One that says nothing of a whole pass.
-    fn of(why: String) -> Self {
+    #[must_use]
+    pub const fn of(why: String) -> Self {
         Self {
             why,
             whole_next: false,

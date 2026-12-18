@@ -83,7 +83,14 @@ mod tests {
             json!({"act": "ordered-carry", "to": "tern", "why": "memory",
                    "by": "QUAY", "from": "QUAY", "ahead": ahead})
         };
-        for odd in [json!(0), json!(-1), json!(2.5), json!("3"), json!(true), json!(null)] {
+        for odd in [
+            json!(0),
+            json!(-1),
+            json!(2.5),
+            json!("3"),
+            json!(true),
+            json!(null),
+        ] {
             assert_eq!(
                 written(&order(odd.clone())),
                 None,

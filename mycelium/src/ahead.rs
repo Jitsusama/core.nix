@@ -40,6 +40,7 @@
 //! node, no harness and no clock: a node's own road runs the harness
 //! in its session's fence and asks itself the rest.
 
+pub mod quiet;
 pub mod refusals;
 mod said;
 #[cfg(test)]
@@ -89,16 +90,10 @@ pub struct Laid {
     pub no_scratch: bool,
 }
 
-/// A part of a pass as the session's ahead file names it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Named {
-    /// The part's file, a bare name.
-    pub file: String,
-    /// How many bytes it holds.
-    pub bytes: u64,
-    /// Their SHA-256, in lower-case hex.
-    pub sha256: String,
-}
+/// A part of a pass as the session's ahead file names it: its
+/// file, how many bytes it holds and their SHA-256, as the bulk
+/// road reads a file that names parts.
+pub use crate::bulk::done::Named;
 
 /// What the hands of a pass ask, each of the machine the session
 /// runs on unless it says otherwise.

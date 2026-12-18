@@ -15,9 +15,16 @@
 //! this node carried on has ended. It is kept in memory alone, so a
 //! node started again holds none, and an order laid with none has
 //! the scratch carried whole, which is slower and right.
+//!
+//! One pass of a session is in hand at a time ([`StandsAhead::begins`]):
+//! two that ran together would each bind the landing's folder and
+//! the later would be kept, whichever stood. A pass in hand as a
+//! carry of its session ends keeps nothing at its own end
+//! ([`InHand::keep`]), since what it took went to where the session
+//! no longer leaves from.
 
 use std::collections::VecDeque;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// The most sessions a pass is kept for at once: past it the one
 /// kept longest is forgotten, so a session that ended with no carry
@@ -31,17 +38,90 @@ struct Stood {
     pass: u64,
 }
 
-/// The pass that stands whole where each session will land, by its
-/// session, the one kept longest first.
+/// A session whose pass is in hand.
+struct Taken {
+    session: String,
+    /// Whether what was kept of the session was forgotten since the
+    /// pass began, so its end keeps nothing.
+    forgotten: bool,
+}
+
+/// What is kept of every session's passes.
 #[derive(Default)]
-pub(in crate::node) struct StandsAhead(Mutex<VecDeque<Stood>>);
+struct Kept {
+    /// The pass that stands whole where each session will land, the
+    /// one kept longest first.
+    stood: VecDeque<Stood>,
+    /// The sessions a pass is in hand for: as many as passes run at
+    /// once, each gone at its pass's end.
+    taken: Vec<Taken>,
+}
+
+/// The pass that stands whole where each session will land, by its
+/// session, and the sessions a pass is in hand for.
+#[derive(Default)]
+pub(in crate::node) struct StandsAhead(Mutex<Kept>);
+
+/// A pass in hand for a session, until this is dropped: no other of
+/// that session begins meanwhile.
+pub(in crate::node) struct InHand {
+    stands: Arc<StandsAhead>,
+    session: String,
+}
+
+impl InHand {
+    /// Keeps that the pass in hand ended with pass `pass` standing
+    /// whole on the machine `to`; nothing where what was kept of its
+    /// session was forgotten since it began.
+    pub(in crate::node) fn keep(&self, to: &str, pass: u64) {
+        let kept = self.stands.kept();
+        let its = |one: &&Taken| one.session == self.session;
+        let forgotten = kept.taken.iter().find(its).is_none_or(|one| one.forgotten);
+        drop(kept);
+        if !forgotten {
+            self.stands.keep(&self.session, to, pass);
+        }
+    }
+}
+
+impl Drop for InHand {
+    fn drop(&mut self) {
+        let mut kept = self.stands.kept();
+        kept.taken.retain(|one| one.session != self.session);
+    }
+}
 
 impl StandsAhead {
+    /// What is kept, held: by what a holder that panicked left too,
+    /// each change to it being whole.
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Begins a pass of `session`, forgetting what was kept of it;
+    /// none where one is in hand, with nothing forgotten.
+    pub(in crate::node) fn begins(stands: &Arc<Self>, session: &str) -> Option<InHand> {
+        let mut kept = stands.kept();
+        if kept.taken.iter().any(|one| one.session == session) {
+            return None;
+        }
+        kept.stood.retain(|one| one.session != session);
+        kept.taken.push(Taken {
+            session: session.to_owned(),
+            forgotten: false,
+        });
+        Some(InHand {
+            stands: Arc::clone(stands),
+            session: session.to_owned(),
+        })
+    }
+
     /// Keeps that pass `pass` of `session`'s scratch stands whole on
     /// the machine `to`, in the place of whatever was kept of that
     /// session.
     pub(in crate::node) fn keep(&self, session: &str, to: &str, pass: u64) {
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut kept = self.kept();
+        let kept = &mut kept.stood;
         kept.retain(|one| one.session != session);
         if kept.len() >= KEPT_MOST {
             kept.pop_front();
@@ -54,25 +134,99 @@ impl StandsAhead {
     }
 
     /// Forgets what was kept of `session`: no pass of it stands
-    /// anywhere that an order may number.
+    /// anywhere that an order may number, and one in hand keeps
+    /// none at its end.
     pub(in crate::node) fn forget(&self, session: &str) {
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.retain(|one| one.session != session);
+        let mut kept = self.kept();
+        kept.stood.retain(|one| one.session != session);
+        for one in &mut kept.taken {
+            one.forgotten |= one.session == session;
+        }
     }
 
     /// The pass of `session`'s scratch that stands whole on the
     /// machine `to`: none where none is kept of that session, or
     /// the one kept stands on another machine.
     pub(in crate::node) fn at(&self, session: &str, to: &str) -> Option<u64> {
-        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let kept = self.kept();
         let its = |one: &&Stood| one.session == session && one.to == to;
-        kept.iter().find(its).map(|one| one.pass)
+        kept.stood.iter().find(its).map(|one| one.pass)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::{KEPT_MOST, StandsAhead};
+
+    #[test]
+    fn a_pass_that_begins_forgets_the_one_kept_and_keeps_its_own_at_its_end() {
+        let stands = Arc::new(StandsAhead::default());
+        stands.keep("0193-ab", "tern", 3);
+
+        let in_hand = StandsAhead::begins(&stands, "0193-ab").expect("no pass is in hand");
+
+        assert_eq!(
+            stands.at("0193-ab", "tern"),
+            None,
+            "the pass kept is still said while the next is in hand"
+        );
+
+        in_hand.keep("tern", 4);
+
+        assert_eq!(
+            stands.at("0193-ab", "tern"),
+            Some(4),
+            "the pass in hand isn't kept at its end"
+        );
+    }
+
+    #[test]
+    fn one_pass_of_a_session_is_in_hand_at_a_time_and_the_next_begins_once_it_ended() {
+        let stands = Arc::new(StandsAhead::default());
+        let in_hand = StandsAhead::begins(&stands, "0193-ab").expect("no pass is in hand");
+        in_hand.keep("tern", 4);
+
+        assert!(
+            StandsAhead::begins(&stands, "0193-ab").is_none(),
+            "a second pass of a session begins while one is in hand"
+        );
+        assert_eq!(
+            stands.at("0193-ab", "tern"),
+            Some(4),
+            "a pass refused forgot what the one in hand kept"
+        );
+        assert!(
+            StandsAhead::begins(&stands, "0193-cd").is_some(),
+            "a pass of one session holds up another session's"
+        );
+
+        drop(in_hand);
+
+        assert!(
+            StandsAhead::begins(&stands, "0193-ab").is_some(),
+            "no pass begins though the one in hand ended"
+        );
+    }
+
+    // A carry of the session that ended while its pass was in hand
+    // took the session away: the pass went to where it no longer
+    // leaves from.
+    #[test]
+    fn a_pass_in_hand_as_its_session_is_forgotten_keeps_nothing_at_its_end() {
+        let stands = Arc::new(StandsAhead::default());
+        let in_hand = StandsAhead::begins(&stands, "0193-ab").expect("no pass is in hand");
+
+        stands.forget("0193-ab");
+        in_hand.keep("tern", 4);
+
+        assert_eq!(
+            stands.at("0193-ab", "tern"),
+            None,
+            "a pass forgotten while in hand is kept at its end"
+        );
+    }
 
     #[test]
     fn a_pass_is_kept_for_its_session_and_its_landing_alone() {
@@ -134,7 +288,10 @@ mod tests {
             "the first kept stays past the most"
         );
         assert_eq!(
-            (stands.at("s-1", "tern"), stands.at(&format!("s-{KEPT_MOST}"), "tern")),
+            (
+                stands.at("s-1", "tern"),
+                stands.at(&format!("s-{KEPT_MOST}"), "tern")
+            ),
             (Some(1), Some(1)),
             "another than the one kept longest was forgotten"
         );

@@ -49,6 +49,7 @@ fn a_landing_that_says_only_a_whole_pass_can_be_laid_next_has_the_pass_taken_aga
             pass: None,
             whole_next: true,
             why: Some("the pass it follows doesn't stand here".to_owned()),
+            ..Laid::default()
         }),
         laid(5),
     ]
@@ -100,6 +101,7 @@ fn a_whole_pass_the_landing_cant_lay_fails_in_the_landings_words_and_no_third_is
             pass: None,
             whole_next: true,
             why: Some("its disk is past its line".to_owned()),
+            ..Laid::default()
         })
     };
     let mut road = Told::packing([packed(4, 0), packed(5, 0)]);

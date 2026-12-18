@@ -19,7 +19,7 @@ impl<S: Store> Shared<S> {
     /// way it keeps there carries a bulk stream now, and the pass
     /// ahead of the session's scratch that stands whole there, where
     /// this run of the node took one to its end.
-    pub(in crate::node) fn lays(&self, session: &str, to: &str) -> Lays {
+    pub(in crate::node) fn order_lays(&self, session: &str, to: &str) -> Lays {
         Lays {
             carried: self.carries_bulk_to(to),
             ahead: self.run.ahead.at(session, to),

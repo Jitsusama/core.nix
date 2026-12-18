@@ -2,7 +2,7 @@
 //! file that names them says.
 
 use super::super::{Outcome, pass, refusals};
-use super::{HERE, Told, asked, fared, laid, named, packed};
+use super::{HERE, Told, asked, fared, named, packed};
 
 // A look that finds no byte more than the one before says so to the
 // wait, which gives the pass up once its parts stood still too long.

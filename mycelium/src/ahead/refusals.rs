@@ -76,6 +76,33 @@ pub fn another_pass(here: &str, of: &Asked, pass: u64) -> String {
     )
 }
 
+/// What `here` says where it holds no ahead file of the session
+/// that names the parts of pass `pass`, though its harness said it
+/// packed that pass.
+#[must_use]
+pub fn unnamed(here: &str, of: &Asked, pass: u64) -> String {
+    let (here, session) = (short(here, MACHINE), short(&of.session, SESSION));
+    format!("{here} holds no ahead file of {session} that stands at pass {pass}; {WAY}")
+}
+
+/// What `here` says where a pass of the session is in hand as
+/// another is asked: one is taken at a time, and nothing is asked
+/// for the second.
+#[must_use]
+pub fn in_hand(here: &str, of: &Asked) -> String {
+    let (here, session) = (short(here, MACHINE), short(&of.session, SESSION));
+    format!("{here} has a pass of {session} in hand already and takes one at a time; {WAY}")
+}
+
+/// What `here` says where a pass ended at none of its ends: what
+/// took it broke off, or its node answered a step with what is no
+/// answer to it.
+#[must_use]
+pub fn broke_off(here: &str, of: &Asked) -> String {
+    let (here, session) = (short(here, MACHINE), short(&of.session, SESSION));
+    format!("{here} broke off a pass ahead of {session} before its end; {WAY}")
+}
+
 /// What `here` says where the parts of pass `pass` stood still for
 /// as long as a pass waits on them, or whoever asked it stopped.
 #[must_use]

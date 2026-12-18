@@ -110,6 +110,7 @@ fn a_landing_that_lays_none_fails_the_pass_in_its_words_and_it_isnt_kept_or_pack
         pass: None,
         whole_next: false,
         why: Some("another process lays a pass of this session's".to_owned()),
+        ..Laid::default()
     })]
     .into();
 
@@ -186,10 +187,16 @@ fn each_refusal_of_the_hands_names_a_machine_first_ends_on_a_way_and_keeps_its_b
     let each = [
         (refusals::unpacked(&here, &of, &long), &from_here),
         (refusals::unlaid(&of, most, &long), &from_there),
-        (refusals::another_laid(&here, &of, (most, most)), &from_there),
+        (
+            refusals::another_laid(&here, &of, (most, most)),
+            &from_there,
+        ),
         (refusals::another_pass(&here, &of, most), &from_there),
         (refusals::stood_still(&here, &of, most), &from_here),
         (refusals::unkept(&here, &of, most, &long), &from_here),
+        (refusals::unnamed(&here, &of, most), &from_here),
+        (refusals::in_hand(&here, &of), &from_here),
+        (refusals::broke_off(&here, &of), &from_here),
     ];
     for (refusal, machine) in each {
         let length = refusal.chars().count();

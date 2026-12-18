@@ -76,7 +76,12 @@ async fn a_pass_is_forgotten_once_the_carry_it_stood_for_has_ended() {
     let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
     skiff.run.ahead.keep("s-harbour", "tern", 3);
 
-    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it was refused"));
+    let failing = carry_fails(
+        &skiff,
+        (&session, began),
+        "WCJQSG",
+        ("push", "it was refused"),
+    );
     tokio::time::timeout(PATIENCE, failing)
         .await
         .expect("it ends, nothing to wait for");
