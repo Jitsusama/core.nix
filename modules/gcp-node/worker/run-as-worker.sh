@@ -79,7 +79,10 @@
 # ends. It is taken only as exactly those nine words, behind a hold's
 # shell or not, the script mycelium's own letter for letter: a word
 # more or fewer, or a script any letter off, is no parked arrival and
-# goes where it went, so no other work comes in behind one. A machine
+# goes where it went, so no other work comes in behind one. They are
+# read where an arrival's are but behind no sprout's guard, a check
+# never dropped unrun for one: a parked arrival needs none, so behind
+# a guard the nine words are a plain run and the guard runs. A machine
 # that doesn't say so runs the nine words as any command, as every
 # machine did, and the beside launcher refuses one as it refuses an
 # arrival.
@@ -515,7 +518,7 @@ if [[ -n "${session-}" ]] || ((beside)); then
     # src/carry/arrival/parked.rs.
     parks="exec pi-carry arrive \"\$1\" --from \"\$2\" --session \"\$3\""
     parks+=" --by=\"\$4\" --why=\"\$5\" --parked"
-    if [[ "${landsParked:?}" == 1 ]] && ((${#carried[@]} == 9)) &&
+    if [[ "${landsParked:?}" == 1 ]] && ((guardedSprout == 0 && ${#carried[@]} == 9)) &&
       [[ "${carried[1]}" == -c && "${carried[2]}" == "${parks}" ]] &&
       [[ "${carried[3]}" == pi-carry ]]; then
       besideRefuses
