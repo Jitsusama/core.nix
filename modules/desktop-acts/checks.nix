@@ -67,7 +67,9 @@ onLinux {
   # the seconds for it: that one takes no word of its asker, whose own
   # address its node hands it, for a session written to within its own
   # seconds or the machine's, whichever are fewer, a few seconds after
-  # its last run. No act is declared for what another names. A desktop
+  # its last run. It declares the three acts that show what a session
+  # sent, as text, a diff or markdown, once it names the most bytes one
+  # may be fed. No act is declared for what another names. A desktop
   # with no node takes what is named and declares nothing.
   a-desktop-declares-the-acts-it-sets-limits-for =
     let
@@ -83,6 +85,7 @@ onLinux {
         };
         copy-text.bytes = 65536;
         raise-window.typedWithin = 120;
+        open-sent.bytes = 262144;
       };
       desk =
         limits:
@@ -164,6 +167,25 @@ onLinux {
         && actsDeclared.raise-window.typed_within_s == 120
         && (declared (every // { typedWithin = 60; })).raise-window.typedWithin == 60
         && !(declared { } ? raise-window)
+        &&
+          lib.all
+            (
+              kind:
+              let
+                name = "open-sent-${kind}";
+              in
+              unfenced acts.${name}
+              && acts.${name}.typedWithin == 1800
+              && !acts.${name}.asker
+              && acts.${name}.command == runs ./open-sent.nix ++ [ kind ]
+              && actsDeclared.${name}.takes == { input = 262144; }
+              && !(pages ? ${name})
+            )
+            [
+              "text"
+              "diff"
+              "markdown"
+            ]
         && !(declared { raise-window.typedWithin = 120; } ? open-page)
         && !(alone.options.jitsusama ? mycelium)
         && alone.config.jitsusama.desktop-acts.open-page.https == hosts

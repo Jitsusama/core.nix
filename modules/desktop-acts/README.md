@@ -56,8 +56,11 @@ machine names a count only where its node holds each ask to a session
 its person is at. `raise-window` takes the seconds within which the
 person wrote to the session that asks
 (`jitsusama.desktop-acts.raise-window.typedWithin`), and runs within
-those or the shared seconds, whichever are fewer.
-No machine declares the programs that open a file yet.
+those or the shared seconds, whichever are fewer. `open-sent` is three
+acts, `open-sent-text`, `open-sent-diff` and `open-sent-markdown`, each
+fed the asking session's input to the bytes the machine names
+(`jitsusama.desktop-acts.open-sent.bytes`) and showing it as that kind.
+No machine declares `open-file` yet.
 
 A NixOS desktop and a Mac declare from the one file, so each names the
 same things and its node is told the same. A Mac has no niri, and needs
