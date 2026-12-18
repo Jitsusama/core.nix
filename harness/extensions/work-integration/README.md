@@ -647,6 +647,33 @@ the trunk's lines are the merge's own whatever the tree holds and
 whichever parent comes first. Its way on is the branch's own commits
 replayed onto the trunk, with no merge among them.
 
+## A Push the Remote's Host Never Took Up
+
+A host may refuse a connection before a word is said on it, or
+answer a push's first ask with a status of its own breaking. Git
+then ends at once, having sent nothing. On 18 December 2026 a
+host's older front turned away about half the new connections from
+an address some sixty machines left by, and answered others 503,
+while its status page read all operational: five pushes were
+refused in two sessions within four minutes, and one went on its
+fourth asking.
+
+Where git's own push ends so (`lib/core/work/unreached.ts`: a
+connection refused over https or ssh, or a first ask answered 502,
+503 or 504), `work push` makes the same push again after one, two,
+four and eight seconds, five tries in all. The answer says at which
+try it went and how many the host turned away. Turned away every
+time, the refusal says that nothing reached the remote and that
+neither the branch nor the sign-in is at fault, then git's last
+words. A try that ends any other way is the last and is said as it
+ended.
+
+A connection that timed out is not tried again, since each try of
+one may cost minutes. Nor is a push that broke with its commits on
+their way, which git says as an RPC that failed, since the remote
+may hold them. A push its road or the person's own machine carried
+is theirs to try.
+
 ## A Snapshot the Host Refuses This Machine
 
 A snapshot is cut from a checkout this machine keeps, and a commit

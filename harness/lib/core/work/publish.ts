@@ -28,7 +28,8 @@
  * A push stopped on this machine, as a hook run before the push stops
  * one, is tried once more where the tree lacked the tip of the
  * remote's trunk and it was fetched (`trunk-held.ts`), and the answer
- * says that too.
+ * says that too. One its remote's host never took up is made again,
+ * spaced (`unreached.ts`).
  */
 
 import { quote } from "../../shell/parse.ts";
@@ -45,6 +46,7 @@ import type { RoadOutcome, RoadPush } from "./push-road.ts";
 import { boundedTail, lastLines, TAIL_LINES } from "./said-tail.ts";
 import { ask, WHOLE_IDS } from "./tree-git.ts";
 import { type BringsTrunk, stoppedHere } from "./trunk-held.ts";
+import { type Reached, reaching, type Waits } from "./unreached.ts";
 
 /** Where a branch went, or why it did not. */
 export type PushOutcome =
@@ -78,6 +80,8 @@ export type PushOutcome =
 			 * went.
 			 */
 			trunkBrought?: string;
+			/** How many tries the remote's host never took up before one went. */
+			turnedAway?: number;
 			/** Why the branch was pushed but could not be given its upstream. */
 			untracked?: string;
 	  }
@@ -140,6 +144,8 @@ export interface PublisherDeps {
 	 * git's own push was stopped on this machine (`trunk-held.ts`).
 	 */
 	trunk?: BringsTrunk;
+	/** Waits between tries of a push its host never took up (`unreached.ts`). */
+	waits?: Waits;
 }
 
 /** How a push the person's own machine was asked for fared. */
@@ -444,6 +450,7 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 		road,
 		home,
 		trunk,
+		waits,
 	} = deps;
 
 	return {
@@ -650,7 +657,12 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 				checked === undefined ? branch : `${checked}:refs/heads/${branch}`,
 			);
 
-			let result = byRoad ? CARRIED : await exec("git", args);
+			// A host that never took the push up was sent nothing, so the
+			// same push is made again, spaced, until one is taken up.
+			const reached: Reached = byRoad
+				? { result: CARRIED, turnedAway: 0 }
+				: await reaching(() => exec("git", args), waits);
+			let result = reached.result;
 			// A hook run before a push may read what it sends against the
 			// remote's tips the tree holds, so a trunk moved since the last
 			// fetch has its own merges read as the branch's, and the push is
@@ -724,6 +736,9 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 					);
 				}
 
+				if (reached.means !== undefined && result === reached.result) {
+					return refused(`${reached.means}\n\n${said}`);
+				}
 				return refused(said || `git push exited ${result.code}`);
 			}
 
@@ -767,6 +782,7 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 				...(roadFailed !== undefined ? { roadFailed } : {}),
 				...(byHome !== undefined ? { byHome } : {}),
 				...(trunkBrought !== undefined ? { trunkBrought } : {}),
+				...(reached.turnedAway > 0 ? { turnedAway: reached.turnedAway } : {}),
 			};
 		},
 	};
