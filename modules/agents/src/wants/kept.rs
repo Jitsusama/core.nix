@@ -84,6 +84,7 @@ use crate::pained::{self, Pain};
 
 mod afar;
 mod ended;
+mod held;
 mod left;
 mod let_by;
 mod let_go;
@@ -116,11 +117,21 @@ const PARKED: &str = "heldThroughPark";
 const BEYOND: &str = "keptForReach";
 
 /// How long an ask whose session was unheard still stands once that
-/// session is heard again without it: a session started again says its
-/// presence before it raises again what it was asking, and the shell
-/// gives a seat started again these thirty seconds too before it lets
-/// go what he took out of For You (ForYouGone.js's `ENDED_AFTER`).
+/// session is heard again without it, at rest: a session started again
+/// says its presence before it raises again what it was asking, and the
+/// shell gives a seat started again these thirty seconds too before it
+/// lets go what he took out of For You (ForYouGone.js's `ENDED_AFTER`).
+/// One starting or in a run has not reached what it asked yet, and
+/// its ask stands on meanwhile (held.rs).
 pub const BACK_FOR_MS: i64 = 30_000;
+
+/// How long at the most an ask stands from when its session, unheard
+/// until then or begun again, is first heard without it, where that
+/// session is starting or in a run all the while (held.rs): a session
+/// begun again inside a call starts, takes its turn up and reaches
+/// the call again, which took one 41 s (2026-12-18) and which nothing
+/// bounds, so no ask that was taken back stands unheard for longer.
+pub const HELD_AT_MOST_MS: i64 = 5 * 60_000;
 
 /// How long no session record of the node's, its listing whole, has
 /// to name an ask's address before the ask says so (`unlistedSince`):
@@ -200,7 +211,7 @@ pub enum Heard {
     /// and another began there, or its own harness began again in
     /// another run, and either says the ask again seconds on, if at
     /// all. Its ask stands as one whose session came back without it,
-    /// from now.
+    /// from now (held.rs).
     Anew,
     /// A presence under the address names the ask as one its session
     /// holds for its wake (the harness's `heldAsks`), that session
@@ -224,7 +235,8 @@ struct Stood {
     /// only `unheard` may be one no session says any more. Once so,
     /// it is so for as long as it is kept.
     reach: Reach,
-    /// Since when its session, unheard before, is heard without it.
+    /// Since when its session, unheard before, is heard without it
+    /// and at rest (held.rs).
     back_at: Option<i64>,
     /// His answer, owed its session or taken for it by the node:
     /// `{ want, value | other, at }`.
@@ -269,6 +281,8 @@ struct Stood {
     /// The answers handed for it by their talks, and the mark of one
     /// its session turned back (turned.rs).
     turned: turned::Tie,
+    /// How it stands by its session beginning again (held.rs).
+    hold: held::Hold,
 }
 
 /// The sessions known to have asked an ask kept, and when another
@@ -628,6 +642,7 @@ impl Stood {
             listing: Listing::Named,
             askers: Askers::default(),
             turned: turned::Tie::default(),
+            hold: held::Hold::default(),
         }
     }
 
@@ -977,6 +992,7 @@ impl Kept {
                     entry["unlistedAt"] = json!(since);
                 }
                 one.turned.written(&mut entry);
+                one.hold.written(&mut entry);
                 entry
             })
             .collect();
@@ -998,8 +1014,11 @@ impl Kept {
     /// go at once, he having answered in its window or it having taken
     /// the ask back, unless the session was unheard until then, which
     /// keeps it for `BACK_FOR_MS`, as does another session having begun
-    /// under its address (`Heard::Anew`). One whose answer is owed is never
-    /// let go for being asked no more, but a yes past `YES_STANDS_MS`,
+    /// under its address (`Heard::Anew`): counted from when that session
+    /// is first heard at rest, the ask standing on while it is starting
+    /// or in a run, `HELD_AT_MOST_MS` at the longest (held.rs). One
+    /// whose answer is owed is never let go for being asked no more,
+    /// but a yes past `YES_STANDS_MS`,
     /// which is said: one to a question is handed its session as words
     /// once that session has stood `Heard::Without` for `BACK_FOR_MS`
     /// (`settled`), and one to a gate stays owed. One whose answer the
@@ -1044,6 +1063,7 @@ impl Kept {
                 one.park = Park::Held { parked };
                 one.unheard = true;
                 one.back_at = None;
+                one.hold.unheard();
                 one.woke_at = None;
                 // His answer goes now, which wakes its session, and
                 // again a minute on where the node missed it.
@@ -1076,6 +1096,7 @@ impl Kept {
             ) {
                 one.unheard = true;
                 one.back_at = None;
+                one.hold.unheard();
                 one.owed_again();
                 return true;
             }
@@ -1113,9 +1134,11 @@ impl Kept {
                 (_, true) => one.owed_on(stands, now_ms, &mut lines),
                 (false, false) => one.leaves(self.steered.how(one, left::NO_MORE), &mut lines),
                 (true, false) => {
-                    let back = *one.back_at.get_or_insert(now_ms);
                     let how = self.steered.how(one, left::BACK);
-                    now_ms - back < BACK_FOR_MS || one.leaves_back(how, &mut lines, &mut self.pains)
+                    one.held_on(now_ms) || {
+                        lines.extend(one.held_out(now_ms));
+                        one.leaves_back(how, &mut lines, &mut self.pains)
+                    }
                 }
             }
         });
@@ -1147,7 +1170,10 @@ impl Kept {
             let due = one
                 .tried_at
                 .is_none_or(|tried| now_ms - tried >= WORDS_AGAIN_MS);
-            if !one.owed() || !settled || !due {
+            // A yes that waits on a session begun under its address is
+            // to that session's gate alone, and never goes as words,
+            // however long that session is in a run (kept/unreached.rs).
+            if !one.owed() || !settled || !due || one.yes_waits_until().is_some() {
                 return true;
             }
             if held.contains(&one.address) {
@@ -1182,7 +1208,10 @@ impl Kept {
     /// its id, or, before that, one kept with an answer owed, or lost
     /// with a daemon, that says the same, whatever id or raising it
     /// had: a session moved or started again raises what it asked
-    /// anew. That one is weighed as `Stood::said_again` has it, and
+    /// anew. Else it is one with no answer of his whose session began
+    /// again, saying and showing the same under another id, which is
+    /// that ask said again and no other (held.rs). That one is
+    /// weighed as `Stood::said_again` has it, and
     /// each other kept under the address against what the record says
     /// beside its first (`Stood::said_beside`), so only the ask last
     /// made is a record of its own under an address. One answer for an
@@ -1197,7 +1226,11 @@ impl Kept {
                 && (one.owed() || one.lost_at.is_some())
                 && sums_alike(&one.record, record)
         });
-        let kept = owed.map_or_else(|| id.clone(), |one| self::id(&one.record));
+        // Else one its session, begun again, says under another id
+        // (held.rs).
+        let anew = |one: &&Stood| one.address == address && one.said_anew_in(record);
+        let again = owed.or_else(|| self.asks.iter().find(anew));
+        let kept = again.map_or_else(|| id.clone(), |one| self::id(&one.record));
         let mut busy = self
             .asks
             .iter()
@@ -1208,6 +1241,7 @@ impl Kept {
             .position(|one| one.address == address && self::id(&one.record) == kept);
         let mut lines = Vec::new();
         let first = if let Some(at) = at {
+            lines.extend(self.asks[at].said_from_hold(record, now_ms));
             lines.extend(self.asks[at].said_again(record, &mut busy, now_ms));
             at
         } else {
@@ -1355,7 +1389,9 @@ impl Kept {
     /// (`asked` makes what is kept say the raising made), what it
     /// asks beside that served in its place (`moved_up`); and each ask
     /// kept whose session is unheard, said so (`unheard`) and ringing
-    /// for nothing, as what stands beside it does (`also`), the oldest
+    /// for nothing, as what stands beside it does (`also`), and as one
+    /// does that its session, begun again, said again in place of a
+    /// raising that went by the bell before (held.rs), the oldest
     /// ask first as the records come, one that offers no answers taking
     /// his own words (`own_words`). One of either whose answer went
     /// with a daemon, or was let go, says when he gave it
@@ -1370,10 +1406,11 @@ impl Kept {
     #[must_use]
     pub fn standing(&self, made: Vec<Value>) -> Vec<Value> {
         let asking: Vec<String> = made.iter().map(address).collect();
-        // One said again that stood held through a park rang before it.
+        // One said again that stood held through a park rang before
+        // it, as did one its session said again once it began again.
         let quiet = |record: &Value| {
             let stood = |one: &&Stood| one.address == address(record) && same(&one.record, record);
-            let rang = |one: &Stood| one.park != Park::Never;
+            let rang = |one: &Stood| one.park != Park::Never || one.hold.rang();
             self.asks.iter().find(stood).is_some_and(rang)
         };
         let mut all: Vec<Value> = made
@@ -1876,11 +1913,22 @@ impl Stood {
             let again = handed.map(|tried| tried + WORDS_AGAIN_MS);
             return woke.or(again).or_else(|| self.owed().then_some(now_ms));
         }
-        let back = self.back_at? + BACK_FOR_MS;
+        // A yes that waits on a session in a run is due once that
+        // wait's longest is out (kept/unreached.rs).
+        if let Some(until) = self.yes_waits_until() {
+            return Some(until);
+        }
+        // One held while its session is in a run is due at the end
+        // its hold has at the latest (held.rs).
+        let ends = self.hold_ends();
+        let Some(back) = self.back_at.map(|back| back + BACK_FOR_MS) else {
+            return ends;
+        };
         // A yes to a gate never goes as words, so a handing of it the
         // node missed puts off nothing that is due.
         let again = self.tried_at.filter(|_| self.owed() && self.wordable());
-        Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
+        let due = again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS));
+        Some(ends.map_or(due, |ends| ends.min(due)))
     }
 }
 
@@ -2011,6 +2059,7 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
             Park::Never
         },
         turned: turned::Tie::read(said),
+        hold: held::Hold::read(said),
         listing: said["unlistedAt"]
             .as_i64()
             .map_or(Listing::Named, |since| Listing::Unnamed {

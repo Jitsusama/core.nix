@@ -581,9 +581,11 @@ impl Inputs {
     /// Keeps what the sessions ask at `ms`, a turn that moved
     /// (`keep_wants_read`), unless all that moved was the sessions,
     /// lightly (weighed.rs's `lightly`), with none of their answers
-    /// read `whole` and nothing owed a whole reading. Nothing they ask
-    /// reads otherwise then, and it is kept before the next making
-    /// instead (`weighed`). A time that brings something is said due,
+    /// read `whole`, nothing owed a whole reading and no ask held
+    /// while its session works its way back to it, which is weighed
+    /// by whether that session is in a run. Nothing they ask reads
+    /// otherwise then, and it is kept before the next making instead
+    /// (`weighed`). A time that brings something is said due,
     /// and is kept here. Four things no wait says come as late as
     /// that making: an answer of his the node missed, handed again at
     /// the first keeping a minute on; an answer handed again that the
@@ -592,7 +594,11 @@ impl Inputs {
     fn keep_wants_unless_spared(&mut self, whole: bool, ms: i64, paths: &Paths) {
         let moved = Moved::of(&self.weighing, true);
         let lightly = matches!(moved, Moved::Paced | Moved::Stands);
-        self.spared.behind = lightly && !whole && !self.spared.owed;
+        // An ask held while its session works its way back to it is
+        // weighed by whether that session is in a run (held.rs), so
+        // no turn that says it began or ended one is left unkept.
+        let held = self.kept_wants.holds_on();
+        self.spared.behind = lightly && !whole && !self.spared.owed && !held;
         if !self.spared.behind {
             self.keep_wants_read(ms, paths);
         }
@@ -640,7 +646,14 @@ impl Inputs {
     /// That is said of the address once (`Heard::Anew`),
     /// so its ask stands on his list, said unheard, for as long as one
     /// whose session came back without it, and an answer the node took
-    /// for the session that ended is owed again. The keep is told who
+    /// for the session that ended is owed again. Who asked is held on
+    /// while the address is heard of no live session and its ask is
+    /// kept, so a session back in another run is told as begun again
+    /// whether its record read ended between or not, and whether it is
+    /// heard without the ask or already saying it; and the keep is
+    /// told which addresses a session is starting or in a run under
+    /// (`listed_turning`), since such a one has yet to reach what it
+    /// asked (wants/kept/held.rs). The keep is told who
     /// says a presence under each address too (`begun`), since a yes
     /// kept for reach waits on such a session whenever it begins, the
     /// address having asked at the making before or not.
@@ -648,6 +661,7 @@ impl Inputs {
         let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
+        let turning = listed_turning(&live);
         let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
         // The addresses a presence names a kept ask under as held for
         // its session's wake, and whether every such session is parked.
@@ -689,11 +703,11 @@ impl Inputs {
             .filter_map(|record| record["address"].as_str())
             .map(capitals)
             .collect();
-        let anew = begun_anew(&self.want_askers, &asking, &runs);
         // A session that said it ended took back what its last word
         // names no more, where no session heard says a newer one.
         let heard_now =
             |address: &str| heard.contains_key(address) || asking.iter().any(|one| one == address);
+        let began = begun_again(&self.want_askers, &runs, &heard_now);
         let words = last_words(&self.sessions, &heard_now);
         // His answer kept for a session that ended reaches nobody: it
         // is let go first, so an ask its last word takes back goes at
@@ -711,7 +725,7 @@ impl Inputs {
             if let Some(parked) = holding.get(address) {
                 return wants::kept::Heard::Holding { parked: *parked };
             }
-            if anew.iter().any(|one| one == address) {
+            if began.iter().any(|one| one == address) {
                 return wants::kept::Heard::Anew;
             }
             let stands = heard.get(address).filter(|_| !beyond.contains(address));
@@ -723,6 +737,7 @@ impl Inputs {
         };
         self.kept_wants.near(&near_listed(&self.sessions));
         self.kept_wants.begun(&saying, ms);
+        self.kept_wants.runs(&began, &turning);
         // A line of a row that left unanswered is a pain, said as
         // one entry the machine's count hears (pained.rs).
         let lines = self.kept_wants.heard(&made, stands, ms);
@@ -732,15 +747,19 @@ impl Inputs {
         // person answered and no other (wants/kept/unreached.rs).
         let beyond: Vec<String> = beyond.into_iter().collect();
         self.kept_wants.beyond(&beyond);
-        self.want_askers = asking
-            .into_iter()
-            .filter_map(|address| {
-                let said = saying.remove(&address)?;
-                self.kept_wants.said_by(&address, &said);
-                let runs = runs.remove(&address)?;
-                Some((address, runs))
-            })
-            .collect();
+        // Who asked is held on for an address no live session is heard
+        // under, while its ask is kept: one back in another run began
+        // again, however long its record read ended between.
+        let unheard = |address: &String| !heard.contains_key(address);
+        let mut askers = std::mem::take(&mut self.want_askers);
+        askers.retain(|address, _| unheard(address) && self.kept_wants.keeps(address));
+        askers.extend(asking.into_iter().filter_map(|address| {
+            let said = saying.remove(&address)?;
+            self.kept_wants.said_by(&address, &said);
+            let runs = runs.remove(&address)?;
+            Some((address, runs))
+        }));
+        self.want_askers = askers;
         self.write_kept_wants(paths);
     }
 
@@ -1436,21 +1455,56 @@ fn run_of(key: &str, presence: &Value) -> String {
     )
 }
 
-/// The addresses that asked at the making before (`askers`, each
-/// with the runs under it then), ask nothing now (`asking`) and have
-/// a presence said under them by none of those runs (`runs`): the
-/// session that asked ended and another began there, or it began
-/// again itself, and either says the ask again only seconds on
-/// (`Heard::Anew`). A session heard without its ask in the run it
-/// asked in took the ask back, and is none of these.
-fn begun_anew(askers: &Saying, asking: &[String], runs: &Saying) -> Vec<String> {
+/// The addresses that asked when they last did (`askers`, each with
+/// the runs under it then), are heard of a live session now (`heard`)
+/// and have a presence said under them by none of those runs
+/// (`runs`): the session that asked ended and another began there,
+/// or it began again itself, and either says the ask again only once
+/// it has worked its way back to it (`Heard::Anew` where it asks
+/// nothing yet, and the keep's `runs` either way). A session heard
+/// without its ask in the run it asked in took the ask back, and is
+/// none of these; nor is an address only an ended record names,
+/// whose ask stands as an unheard session's does.
+fn begun_again(askers: &Saying, runs: &Saying, heard: &impl Fn(&str) -> bool) -> Vec<String> {
     let other = |(address, askers): &(&String, &Vec<String>)| {
         let now = runs.get(*address);
-        !asking.contains(address)
-            && now.is_some_and(|now| !askers.iter().any(|asker| now.contains(asker)))
+        heard(address) && now.is_some_and(|now| !askers.iter().any(|asker| now.contains(asker)))
     };
-    let anew = askers.iter().filter(other);
-    anew.map(|(address, _)| address.clone()).collect()
+    let again = askers.iter().filter(other);
+    again.map(|(address, _)| address.clone()).collect()
+}
+
+/// How long after its run began a session that is in no run reads
+/// as starting still: its harness stamps when it last began or ended
+/// a run (`changed`) as its peer is made too, an instant after it
+/// reads when the run began (`began`, its lib/mesh/peer.ts), so the
+/// two stand milliseconds apart until its first run begins.
+const STARTING_WITHIN_MS: i64 = 1_000;
+
+/// Whether a session's `presence` says it is in a run (`busy`), or
+/// starting: in none, and none begun or ended since its run began.
+/// One at rest after a run has a later `changed`. So has one whose
+/// harness was loaded again inside its run before any turn, which
+/// then reads as at rest; and a harness that says neither time reads
+/// as at rest whenever it is in no run, as every session did before
+/// this was read.
+fn turning(presence: &Value) -> bool {
+    let at = |field: &str| presence.get(field).and_then(clock::ms_of);
+    let starting = || match (at("began"), at("changed")) {
+        (Some(began), Some(changed)) => changed - began < STARTING_WITHIN_MS,
+        _ => false,
+    };
+    presence.get("busy") == Some(&Value::Bool(true)) || starting()
+}
+
+/// The addresses under which a session of `live`, those that run or
+/// are parked in reach, is starting or in a run (`turning`): what it
+/// asked before its harness began again it has yet to reach, so the
+/// keep holds that ask on (wants/kept/held.rs).
+fn listed_turning(live: &[Session<'_>]) -> Vec<String> {
+    let turns = |one: &&Session<'_>| one.presence().is_some_and(turning);
+    let under = live.iter().filter(turns);
+    under.map(|one| capitals(one.address())).collect()
 }
 
 /// Whether the session of a record says its end was chosen
@@ -3089,6 +3143,215 @@ pub(crate) mod tests {
              time one back without it has; at once, its session heard without it in the \
              run it asked in; and, held first, as its session begun again ends by choice \
              naming it no more"
+        );
+    }
+
+    /// SKIFF's session as the node lists it in the run that began at
+    /// `began`, its key the same in each and its presence saying how
+    /// it does as the harness says it: in a run (`busy`) or in none,
+    /// since `changed`, which a peer stamps as it is made and a
+    /// session as a run of its begins or ends. Where `asks` it asks
+    /// his leave for a call, raised since that time under that count.
+    fn skiff_doing(began: i64, (busy, changed): (bool, i64), asks: Option<(i64, u64)>) -> Value {
+        let mut one = skiff_anew();
+        one["key"] = json!("session:a");
+        let presence = &mut one["presence"];
+        presence["began"] = json!(clock::text_of(began));
+        presence["changed"] = json!(clock::text_of(changed));
+        presence["busy"] = json!(busy);
+        if let Some((since, raised)) = asks {
+            presence["wants"] = json!({"kind": "approval", "said": "May I push?",
+                "since": clock::text_of(since),
+                "ask": {"raised": raised, "choices": [{"value": "yes", "label": "Yes"}]}});
+        }
+        one
+    }
+
+    /// When SKIFF's session, begun again, was first heard without its
+    /// ask, when that run began, and when it was first in a run, each
+    /// from noon: a session's seconds on 2026-12-18, begun again
+    /// inside a call's approval that had stood 83 minutes.
+    const LEFT: i64 = 4_997_564;
+    const BEGAN: i64 = LEFT - 3_000;
+    const TURNED: i64 = LEFT + 1_530;
+
+    /// The approval that session said again 33.7 s after it was first
+    /// heard without it: when it raised it, and under which count.
+    const AGAIN: (i64, u64) = (LEFT + 33_484, 9);
+    const SAID_AGAIN: i64 = LEFT + 33_676;
+
+    /// SKIFF's session in the run it began again in: in a run since
+    /// `ms` from noon where `busy`, else in none since then, asking as
+    /// `asks`.
+    fn skiff_again(busy: bool, ms: i64, asks: Option<(i64, u64)>) -> Value {
+        skiff_doing(NOON + BEGAN, (busy, NOON + ms), asks)
+    }
+
+    /// SKIFF's session as it asked at noon, inside a call, in a run
+    /// an hour old.
+    fn skiff_asked() -> Value {
+        skiff_doing(NOON - 3_600_000, (true, NOON - 1_000), Some((NOON, 3)))
+    }
+
+    /// What is served of SKIFF as it asks at noon and then once each
+    /// of `after` is heard, in turn, by a daemon that keeps in a folder
+    /// named for `name`.
+    fn skiff_heard_each(name: &str, after: Vec<(i64, Value)>) -> Vec<Option<Value>> {
+        let folder =
+            std::env::temp_dir().join(format!("agents-kept-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let listed = |one: Value| Heard::Sessions(json!({"records": [one]}));
+        let mut inputs = Inputs::default();
+        let _ = heard_at(&mut inputs, &paths, listed(skiff_asked()), NOON);
+        let mut each = vec![skiff_want(&inputs, NOON)];
+        for (ms, one) in after {
+            let _ = heard_at(&mut inputs, &paths, listed(one), NOON + ms);
+            each.push(skiff_want(&inputs, NOON + ms));
+        }
+        let _ = fs::remove_dir_all(&folder);
+        each
+    }
+
+    /// The same, that session first heard in its next run as that run
+    /// started, without the ask.
+    fn skiff_held_through(name: &str, after: Vec<(i64, Value)>) -> Vec<Option<Value>> {
+        let starting = skiff_again(false, BEGAN, None);
+        let all = std::iter::once((LEFT, starting)).chain(after);
+        skiff_heard_each(name, all.collect())
+    }
+
+    /// Whether a record is served that says its session unheard and
+    /// rings nothing.
+    fn held_silent(one: Option<&Value>) -> bool {
+        one.is_some_and(|one| one["unheard"] == true && one["rings"] == false)
+    }
+
+    /// What a session asks him stands, said unheard and silent, for as
+    /// long as that session, its harness begun again, is starting or
+    /// in a run without it; and the same ask said again, under another
+    /// start and count as a call run again raises it, is the one row
+    /// still, ringing nothing. The session whose seconds these are was
+    /// heard without its approval first as it started, in a run two
+    /// seconds on, and saying the approval again 33.7 s after that
+    /// first hearing, when the thirty seconds had run out and the ask
+    /// had left his list, to come back as another that rang. An ask
+    /// its session says otherwise then is another, and rings. One its
+    /// session says again before any making heard it without, its
+    /// record read ended between or not, is that ask too.
+    #[test]
+    fn what_a_session_asks_stands_while_it_works_its_way_back_to_it() {
+        let in_run = || skiff_again(true, TURNED, None);
+        let saying = || skiff_again(true, TURNED, Some(AGAIN));
+        let said = skiff_held_through(
+            "hold-said",
+            vec![
+                (TURNED, in_run()),
+                (LEFT + wants::kept::BACK_FOR_MS, in_run()),
+                (SAID_AGAIN, saying()),
+            ],
+        );
+        let back = said[4].clone().unwrap_or_default();
+        let before = said[0].clone().unwrap_or_default();
+        let held = |one: &Option<Value>| held_silent(one.as_ref());
+        assert_eq!(
+            (
+                said[1..4].iter().map(held).collect::<Vec<_>>(),
+                (&back["unheard"], &back["rings"], &back["answers"]["raised"]),
+                back["sum"] == before["sum"] && before["rings"] == true,
+            ),
+            (
+                vec![true, true, true],
+                (&Value::Null, &json!(false), &json!(9)),
+                true
+            ),
+            "an ask whose session began again, was heard starting without it, then in a run, \
+             and said it again 33.7 s on under another start and count, as (whether it stood \
+             unheard and silent as its session started, in its run and thirty seconds on; \
+             how it reads said again: heard, silent, at the count its session says; whether \
+             that is the ask that rang before): {said:?}"
+        );
+        let mut other = saying();
+        other["presence"]["wants"]["said"] = json!("May I force it?");
+        let otherwise =
+            skiff_held_through("hold-said", vec![(TURNED, in_run()), (SAID_AGAIN, other)]);
+        let at_once = skiff_heard_each("hold-said", vec![(SAID_AGAIN, saying())]);
+        let mut ended = skiff_asked();
+        ended["presence"]["ended"] = json!(clock::text_of(NOON + LEFT - 7_190));
+        ended["state"] = json!("ended");
+        ended["standing"] = Value::Null;
+        let between = skiff_heard_each(
+            "hold-said",
+            vec![(LEFT - 5_000, ended), (SAID_AGAIN, saying())],
+        );
+        let rings = |one: &Option<Value>| one.as_ref().map(|one| one["rings"] == true);
+        assert_eq!(
+            (
+                rings(&otherwise[3]),
+                (rings(&at_once[1]), held(&between[1]), rings(&between[2])),
+            ),
+            (Some(true), (Some(false), true, Some(false))),
+            "an ask whose session began again, as: whether one that session says otherwise \
+             rings; (whether one it says again before it is ever heard without it rings, \
+             whether it stands unheard and silent while that session's record reads ended, \
+             whether it rings said again after that)"
+        );
+    }
+
+    /// An ask held while its session began again goes once that
+    /// session has rested without it: thirty seconds from when it is
+    /// first heard at rest after its run, counted anew where it is in
+    /// a run again between. And it goes five minutes after it was
+    /// first heard without it whatever that session does, so one a
+    /// session took back by beginning again stands unheard no longer.
+    #[test]
+    fn what_a_session_rests_without_after_it_began_again_goes() {
+        let in_run = |ms: i64| skiff_again(true, ms, None);
+        let at_rest = |ms: i64| skiff_again(false, ms, None);
+        let back_for = wants::kept::BACK_FOR_MS;
+        let rested = TURNED + 40_000;
+        let rests = skiff_held_through(
+            "hold-ends",
+            vec![
+                (TURNED, in_run(TURNED)),
+                (rested, at_rest(rested)),
+                (rested + back_for - 1, at_rest(rested)),
+                (rested + back_for, at_rest(rested)),
+            ],
+        );
+        let (once_more, last) = (rested + 20_000, rested + 45_000);
+        let turns = skiff_held_through(
+            "hold-ends",
+            vec![
+                (rested, at_rest(rested)),
+                (once_more, in_run(once_more)),
+                (last, at_rest(last)),
+                (last + back_for - 1, at_rest(last)),
+                (last + back_for, at_rest(last)),
+            ],
+        );
+        let most = LEFT + wants::kept::HELD_AT_MOST_MS;
+        let long = skiff_held_through(
+            "hold-ends",
+            vec![
+                (TURNED, in_run(TURNED)),
+                (most - 1, in_run(TURNED)),
+                (most, in_run(TURNED)),
+            ],
+        );
+        let held = |one: &Option<Value>| held_silent(one.as_ref());
+        assert_eq!(
+            (
+                (held(&rests[4]), rests[5].is_none()),
+                (held(&turns[5]), turns[6].is_none()),
+                (held(&long[3]), long[4].is_none()),
+            ),
+            ((true, true), (true, true), (true, true)),
+            "an ask held while its session began again, as: (whether it stands to the end \
+             of thirty seconds from its session first resting without it, whether it goes \
+             then); the same where its session was in a run again between, counted from \
+             its last rest; and the same of five minutes from when it was first heard \
+             without it, its session in a run throughout"
         );
     }
 
