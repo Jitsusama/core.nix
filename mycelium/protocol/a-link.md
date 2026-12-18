@@ -1288,14 +1288,21 @@ The lines are:
    answered, it is passed over, its id and its names both. The
    end asks
    its node with `{"StartedBy": [held]}` apart from the link's other
-   work, sending each presence with the starters known
-   so far and again once one more is named; a hold named none is asked
+   work. A held session never said on a link is left out of a
+   pass of every session while its node's first answer of it is
+   out, and said by the pass that answer makes, so its first
+   presence names its starter and the other end keeps it once;
+   nothing else the link says waits on the ask. One said already
+   goes with the starters known so far and again once one more is
+   named; a hold named none is asked
    about again after 30 seconds, with the next presence or the next
    minute's keep, and a node that can't say is told of once on the
-   end's standard error, and told again once it answers. A link opened
-   afresh knows no starter until its node first answers, so the other
-   end says none for that long: about 5 seconds, or for a node that
-   can't answer, until it can. An end older than `started_by` says none.
+   end's standard error, and told again once it answers. A node
+   that takes the ask and never answers holds such a session back
+   the 5 seconds an ask waits and no more; it is then said with
+   no starter until the node can say. An end from before this says
+   each at once, with none, and again as its node answers. An end
+   older than `started_by` says none.
    `held_before` is the holds that machine's node says the session
    stood in before the one it is held by now, their ids alone, newest
    first, and `returning` how bringing it back after a boot stands,
@@ -1458,7 +1465,7 @@ The lines are:
    `ownWindow`, only where it is `true`: that the session is the
    person's own window, by which whoever puts a question to it is
    told to send it to the person; any other value under the name
-   goes with no stub, and a sending node of an older build cuts
+   goes with no stub, and a sending node from before this cuts
    it away, so its asker is told nothing. Of
    `mission`, a stub says what its session said where that is a
    mission of the one shape a node keeps
