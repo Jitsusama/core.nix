@@ -2,8 +2,9 @@
 //! worse than its median over them by a fifth and by its floor, and a
 //! crash or failure of something not seen in them, each becomes a finding
 //! the day it appears; so does a file every change queues on, once it
-//! queues a fifth and its floor more than it did. The note says them in a
-//! few plain lines.
+//! queues a fifth and its floor more than it did. A figure that stands on
+//! too few (`Day::thin`) is held to its bar alone, and is no day before
+//! to a later one. The note says them in a few plain lines.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,6 +41,9 @@ pub struct Judged {
     /// How many figures were read, and how many had days enough to judge.
     pub read: usize,
     pub held: usize,
+    /// Figures said and not judged against the days before, each standing
+    /// on too few (`Day::thin`), in the words the day's record keeps.
+    pub thin: Vec<String>,
 }
 
 /// Judges `day` against `before`, the days ahead of it, any order.
@@ -53,13 +57,19 @@ pub fn judge(day: &Day, before: &[Day]) -> Judged {
             .map(move |(key, now)| (measure, key, now))
     }) {
         judged.read += 1;
+        // A day whose figure stood on too few is no day to hold another
+        // to, and a figure on too few is held to none: 78 drawers read
+        // 37 ms on 17 December against a week of 172 to 638 near 26.
+        let thin = day.thin(key);
         let past: Vec<f64> = before
             .iter()
+            .filter(|d| d.thin(key).is_none())
             .filter_map(|d| d.figures.get(key).copied())
             .collect();
         let says = measure.said(key);
         let worse = measure.worse();
-        let middle = (past.len() >= ENOUGH).then(|| median(&past)).flatten();
+        let enough = past.len() >= ENOUGH && thin.is_none();
+        let middle = enough.then(|| median(&past)).flatten();
         if middle.is_some() {
             judged.held += 1;
         }
@@ -72,6 +82,14 @@ pub fn judge(day: &Day, before: &[Day]) -> Judged {
                 .strip_prefix(key)
                 .is_some_and(|rest| rest.starts_with(".on."))
         });
+        // Said only of a figure the days before would else have judged.
+        if let Some((count, least)) = thin.filter(|_| !by_screen) {
+            judged.thin.push(format!(
+                "{says} was {} over {count}, under the {least} it takes to be held against \
+                 the days before",
+                said(now)
+            ));
+        }
         if let Some(bar) = measure.bar.filter(|bar| now > *bar) {
             let words = format!("{says} was {}, past its bar of {}", said(now), said(bar));
             judged.worse.push(Finding {
@@ -178,8 +196,15 @@ fn judge_names(day: &Day, before: &[Day], judged: &mut Judged) {
 /// on them in `late`, what got worse, what got better, and how much was read.
 #[must_use]
 pub fn note(day: &Day, judged: &Judged, before: usize, late: &[String]) -> String {
+    // Only a day with a figure on too few says so, in its count alone:
+    // the day's record keeps each one's words, which ask nothing.
+    let thin = match judged.thin.len() {
+        0 => String::new(),
+        thin => format!(", {thin} on too few to judge"),
+    };
     let mut lines = vec![format!(
-        "Day to {}: {} worse, {} better, of {} figures read ({} held against {} days before).",
+        "Day to {}: {} worse, {} better, of {} figures read ({} held against {} days \
+         before{thin}).",
         day.date,
         judged.worse.len(),
         judged.better.len(),
@@ -225,6 +250,9 @@ pub(crate) fn round(value: f64) -> String {
 }
 
 #[cfg(test)]
+mod thin;
+
+#[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
 
@@ -242,6 +270,7 @@ mod tests {
             to: 0,
             figures: figures.iter().map(|(k, v)| ((*k).to_owned(), *v)).collect(),
             named,
+            counted: BTreeMap::new(),
         }
     }
 

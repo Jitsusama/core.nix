@@ -2978,9 +2978,13 @@ carry's hypha it spoke of, the one in its scratch folder and one
 that lies apart from it alike, as `{"path", "did", "bytes",
 "why"}`, `did` being `let go`, `listed` or `stays`, and is left
 out where it spoke of none. `let` is how many trees it let go.
-Each `why` is said with no control character as itself and cut to
-240 characters, and a line of a tree or a folder in words this
-build doesn't read is left out, the log saying how many. Where
+A `did` this build doesn't know, as a `pi-carry` of a later build
+may say, is answered as it was said where it is a word of 64 bytes
+at the most that holds no control character: the tree or folder is
+settled by the time the word is read. Each `why` is said with no
+control character as itself and cut to 240 characters, and a line
+of a tree or a folder this build can't read, or whose `did` is no
+such word, is left out, the log saying how many. Where
 `pi-carry` settled nothing the answer is a refusal that opens with
 the machine and says which: it didn't run, a signal ended it, it
 refused the ask as put, exiting 2 or 64 as one from before `--tree`
@@ -2991,15 +2995,21 @@ way on, where the refusal says one, stands whole before it.
 
 The session's node hands on an answer only where it is a `Settled`
 of 1024 trees and 1024 folders at the most, each path within 4096
-bytes and each `why` within 1024: one that says more is `MACHINE
-answered more than a settling says, past 1024 trees or folders or a
-why past 1024 bytes, so HERE hands none of it on; look at what
-trees stand there before asking again`, and any other answer
-`MACHINE answered what is no settling's answer, so HERE can't say
-what it let go; look at what trees stand there before asking
-again`. A refusal is handed on in the words of the machine or the
-link that refused, with no control character as itself and cut to
-480 characters. A node from before this word answers `Settle` and
+bytes, each `why` within 1024 and each `did` it doesn't know a word
+of 64 bytes at the most, as above. Such a `did` it hands on as it
+was said, so a session whose node is the older reads what a machine
+of a later build did, and no ask that was carried out is refused.
+An answer that says more is `MACHINE answered more than a settling
+says, past 1024 trees or folders or a why past 1024 bytes, so HERE
+hands none of it on; look at what trees stand there before asking
+again`, and any other answer `MACHINE answered what is no
+settling's answer, so HERE can't say what it let go; look at what
+trees stand there before asking again`. KNOWN WRONG: that first
+refusal names neither a path past 4096 bytes nor a `did` that is no
+such word, though it is said of an answer that holds either. A
+refusal is handed on in the words of the machine or the link that
+refused, with no control character as itself and cut to 480
+characters. A node from before this word answers `Settle` and
 `SettleAsked` as it answers any line it can't read.
 
 ### A Machine Easing Itself

@@ -50,7 +50,13 @@ import {
 	tablesOf,
 	topOf,
 } from "./rebuild.ts";
-import { firstGuardsAndViews, firstTables, NUMBERED_AS } from "./shape.ts";
+import {
+	addColumns,
+	firstGuardsAndViews,
+	firstTables,
+	NUMBERED_AS,
+	SESSION_COLUMNS,
+} from "./shape.ts";
 
 /** What the new file is named after the ledger, until it is put in its place. */
 export const NUMBERED_SUFFIX = ".numbered";
@@ -84,8 +90,19 @@ const RESHAPED = ["tool_calls", "inner_calls", "dropped_calls", "turns"];
 /** The tables a numbered ledger holds that the first shape does not, or holds otherwise. */
 const NUMBERED_ONLY = ["sessions", "accounts", ...Object.values(ROWS)];
 
-/** The session's own columns, which stand in either shape. */
-const SESSION_FACTS = ["cwd", "repo", "quest", "first_seen", "last_seen"];
+/**
+ * The session's own columns, which stand in either shape: those it was
+ * first made with, and those added since, which a ledger no harness of
+ * this version has opened does not hold.
+ */
+const SESSION_FACTS = [
+	"cwd",
+	"repo",
+	"quest",
+	"first_seen",
+	"last_seen",
+	...SESSION_COLUMNS.map(({ column }) => column),
+];
 
 /** How a ledger's shape is changed. */
 export interface NumberOptions extends RebuildAsks {
@@ -243,12 +260,18 @@ async function agreeWhole(
 	return is;
 }
 
-/** Copy the old ledger's sessions into the new file, or what they say now where it holds them. */
+/**
+ * Copy the old ledger's sessions into the new file, or what they say
+ * now where it holds them: each of a session's columns the old ledger
+ * holds.
+ */
 async function sessionsCopied(db: Db): Promise<void> {
-	const facts = SESSION_FACTS.join(", ");
-	const said = SESSION_FACTS.map((fact) => `${fact} = excluded.${fact}`).join(
-		", ",
+	const held = await columnsIn(db, "old", "sessions");
+	const copied = SESSION_FACTS.filter((fact) =>
+		held.some(({ name }) => name === fact),
 	);
+	const facts = copied.join(", ");
+	const said = copied.map((fact) => `${fact} = excluded.${fact}`).join(", ");
 	await db.exec(
 		`INSERT INTO main.sessions (session_id, ${facts})
 			SELECT session_id, ${facts} FROM old.sessions WHERE true ORDER BY rowid
@@ -292,6 +315,7 @@ async function number(
 			thing.name !== "sessions",
 	);
 	await db.exec(NUMBERED_TABLES);
+	await addColumns(db, "sessions", SESSION_COLUMNS);
 	await db.exec(turnRowsTable(turns));
 	for (const table of kept) await db.exec(table.sql);
 	await db.exec(`PRAGMA main.user_version = ${NUMBERED_SHAPE}`);

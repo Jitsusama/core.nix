@@ -66,6 +66,14 @@ export interface KeptWant {
 	 */
 	readonly writtenTo?: string;
 	/**
+	 * When a line of its person's first came for it since it rose,
+	 * kept as the mark `writtenTo` leaves: an ask said in its place
+	 * after that is a new one (`changedAfterPersonsWord`, first-since.ts).
+	 */
+	readonly heardAt?: string;
+	/** When what of theirs it changed after came, where it says so. */
+	readonly changedAfterPersonsWord?: string;
+	/**
 	 * It says only that a reply answered the person unseen, so their
 	 * looking at it settles it.
 	 */
@@ -130,6 +138,12 @@ function fileOf(dir: string, session: string): string {
 	return join(dir, `${session.replace(/[^A-Za-z0-9._-]/g, "_")}.json`);
 }
 
+/** `value` where it reads as a time, as it was written. */
+function timeIn(value: unknown): string | undefined {
+	const reads = typeof value === "string" && !Number.isNaN(Date.parse(value));
+	return reads ? value : undefined;
+}
+
 /** A kept want read from a file's entry, or nothing when it isn't one. */
 function keptFrom(data: unknown): KeptWant | undefined {
 	if (!isRecord(data) || typeof data.kind !== "string") return undefined;
@@ -146,6 +160,9 @@ function keptFrom(data: unknown): KeptWant | undefined {
 	const { writtenTo } = data;
 	const written =
 		typeof writtenTo === "string" && !Number.isNaN(Date.parse(writtenTo));
+	const asks = kind === "question";
+	const heardAt = asks ? timeIn(data.heardAt) : undefined;
+	const changed = asks ? timeIn(data.changedAfterPersonsWord) : undefined;
 	return {
 		kind,
 		said,
@@ -154,6 +171,8 @@ function keptFrom(data: unknown): KeptWant | undefined {
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
 		...(written ? { writtenTo } : {}),
+		...(heardAt === undefined ? {} : { heardAt }),
+		...(changed === undefined ? {} : { changedAfterPersonsWord: changed }),
 		// Only a question is kept as an answer: a block is never only read.
 		...(answered === true && kind === "question" ? { answered } : {}),
 		...(kind === "question" ? lookFrom(look) : {}),

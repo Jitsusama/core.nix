@@ -77,7 +77,7 @@ async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, 
 /// `lines` lines: each end keeps how a run ended once it has handed
 /// that on, and nothing says when, so this looks again every few
 /// milliseconds.
-async fn kept(socket: &Path, lines: usize) -> (String, Vec<Value>) {
+pub(super) async fn kept(socket: &Path, lines: usize) -> (String, Vec<Value>) {
     let record = socket.with_file_name("runs.jsonl");
     tokio::time::timeout(PATIENCE, async {
         loop {

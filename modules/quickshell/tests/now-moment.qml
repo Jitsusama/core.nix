@@ -5806,6 +5806,30 @@ ShellRoot {
             heardUnmarked.side === "needs your answer \u00b7 2 choices"
                 && !heardUnmarked.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([heardUnmarked.side, heardUnmarked.drawer().facts]));
+        // An ask its session raised in place of another, saying something else after a
+        // word of his reached it, says so on its row: he has reason to think it done
+        // (VV0WMB's ruling, 2026-12-17). The daemon says when his word came on the want
+        // it serves (wants.rs's `changedAfterPersonsWord`); the row says it at its side and
+        // in its drawer, with every act it had, and a mark that is no time says nothing.
+        agents.wants = { WANTB: { answers: twoWays,
+            changedAfterPersonsWord: new Date(heardLostAt).toISOString() } };
+        const changedAfter = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        const changedFacts = (changedAfter?.drawer().facts ?? [])
+            .map(one => [one.label, one.value]);
+        agents.wants = { WANTB: { answers: twoWays,
+            changedAfterPersonsWord: "after his line" } };
+        const changedUnmarked = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("an ask raised changed after his word says so, at its side and in its drawer",
+            changedAfter !== heardAsking
+                && changedAfter.side === `changed since your word ${heardLostSaid} \u00b7 needs`
+                    + " your answer"
+                && JSON.stringify(changedFacts.slice(-2)) === JSON.stringify([["Changed",
+                    `asks something else since your word in its session, ${heardLostSaid}`],
+                    ["Session", "Session B"]])
+                && JSON.stringify(actsOf(changedAfter)) === JSON.stringify(actsOf(heardAsking))
+                && changedUnmarked.side === "needs your answer \u00b7 2 choices"
+                && !changedUnmarked.drawer().facts.some(one => one.label === "Changed"),
+            JSON.stringify([changedAfter?.side, changedFacts, changedUnmarked?.side]));
         // One the daemon let go says why it could not be given, in the daemon's own
         // line (wants/kept.rs's `answerRefused`), at its side and whole in its drawer,
         // read as lost with a daemon, he would give the same answer to an ask that had

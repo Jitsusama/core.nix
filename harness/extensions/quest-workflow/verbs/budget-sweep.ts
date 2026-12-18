@@ -31,6 +31,7 @@ import { resolve } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { FolderBudget, WorkBudget } from "../../../lib/budget/host.ts";
 import type { WorkToBudget } from "../../../lib/budget/provider.ts";
+import { opensAsHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import {
 	discoverQuests,
 	type QuestEntry,
@@ -317,8 +318,8 @@ function workOf(entry: QuestEntry, folder: string | undefined): WorkToBudget {
 		.trim()
 		.slice(0, LONGEST_SUMMARY);
 	const names = doc.frontMatter.aliases
-		// A quest's own branch names only the quest.
-		.filter((alias) => !alias.value.startsWith("qest-"))
+		// A hypha's own branch, its id in small letters, names only the hypha.
+		.filter((alias) => !opensAsHyphaId(alias.value.toUpperCase()))
 		.map((alias) => `${alias.type}:${alias.value}`)
 		.slice(0, MOST_NAMES);
 	return {

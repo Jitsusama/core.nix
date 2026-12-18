@@ -24,6 +24,34 @@ const SAID: usize = 160;
 /// docs/design.md's Latency Budgets set it: the day's bar for it.
 pub const USABLE_WITHIN: f64 = 30.0;
 
+/// The day's launcher figures, and how many each stands on.
+#[derive(Debug, Default, PartialEq)]
+pub struct Read {
+    /// Each figure, keyed as `MEASURES` names it.
+    pub figures: BTreeMap<String, f64>,
+    /// How many openings, keys, changes or drawers each figure is the
+    /// middle or the share of, by the figure's key: 78 drawers on 17
+    /// December read 37 ms where the week's 172 to 638 a day read 20 to
+    /// 32, so a day's figure is weighed by what it stands on (`judge`).
+    pub counted: BTreeMap<String, u32>,
+}
+
+impl Read {
+    /// Keeps `value` at `key` with the `count` it stands on; a figure
+    /// with no lines behind it is left out, and its count with it.
+    fn put(&mut self, key: &str, value: Option<f64>, count: u32) {
+        if let Some(value) = value {
+            self.figures.insert(key.to_owned(), value);
+            self.counted.insert(key.to_owned(), count);
+        }
+    }
+}
+
+/// How many `times` were read, stopping at the most a count holds.
+fn many(times: &[f64]) -> u32 {
+    u32::try_from(times.len()).unwrap_or(u32::MAX)
+}
+
 /// The day's launcher figures, from `journalctl --user -u quickshell -o
 /// cat`, each keyed as `MEASURES` names it. A figure with no lines behind
 /// it is left out. Only the launcher's own lines are read (see `own`),
@@ -50,7 +78,7 @@ pub const USABLE_WITHIN: f64 = 30.0;
 /// modules/call-under-load/src/launcher.rs reads the hour's with its
 /// lines' times, and lets the word lapse a minute on.
 #[must_use]
-pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
+pub fn launcher(journal: &str) -> Read {
     let mut presented = Vec::new();
     let mut usable = Vec::new();
     let mut over_a_viewer = false;
@@ -59,6 +87,7 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     let mut changes = Batches::default();
     let mut changed_on: BTreeMap<String, Batches> = BTreeMap::new();
     let mut drawers = Batches::default();
+    let mut drawn_on: BTreeMap<String, Batches> = BTreeMap::new();
     for line in journal.lines() {
         let line = plain(line);
         let Some(said) = own(&line) else {
@@ -95,44 +124,48 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
                 }
             } else if said.contains(" drawer in ") || said.contains(" drawers in ") {
                 // "N drawers in programs presented ...": a row's details
-                // following the key that landed on it.
+                // following the key that landed on it, its screen's too
+                // by the tail every such line ends with.
                 drawers.add(said);
+                if let Some(screen) = screens_of(said) {
+                    drawn_on.entry(screen).or_default().add(said);
+                }
             }
         }
     }
-    let mut figures = BTreeMap::new();
-    let mut put = |key: &str, value: Option<f64>| {
-        if let Some(value) = value {
-            figures.insert(key.to_owned(), value);
-        }
-    };
-    put("launcher.opening.presented", median(&presented));
-    put("launcher.opening.usable", median(&usable));
-    put("launcher.keys.presented", keys.middle());
+    let mut read = Read::default();
+    read.put(
+        "launcher.opening.presented",
+        median(&presented),
+        many(&presented),
+    );
+    read.put("launcher.opening.usable", median(&usable), many(&usable));
+    read.put("launcher.keys.presented", keys.middle(), keys.all);
     // A day across screens has no one share to judge, so only a day whose
     // keys name no screen, as before the shell named them, keeps one.
     if screens.is_empty() {
-        put("launcher.keys.late", keys.late());
+        read.put("launcher.keys.late", keys.late(), keys.all);
     }
     // A screen's median beside the day's: a frame at 60 Hz is twice one
     // at 120 Hz, so the day's moves with the screen he was at, and only a
     // screen's own days say whether the launcher slowed (`judge`).
     for (screen, keys) in &screens {
-        put(&format!("launcher.keys.late.on.{screen}"), keys.late());
-        put(
-            &format!("launcher.keys.presented.on.{screen}"),
-            keys.middle(),
-        );
+        let late = format!("launcher.keys.late.on.{screen}");
+        read.put(&late, keys.late(), keys.all);
+        let presented = format!("launcher.keys.presented.on.{screen}");
+        read.put(&presented, keys.middle(), keys.all);
     }
-    put("launcher.changes.presented", changes.middle());
-    for (screen, changes) in &changed_on {
-        put(
-            &format!("launcher.changes.presented.on.{screen}"),
-            changes.middle(),
-        );
+    for (what, whole, on) in [
+        ("changes", &changes, &changed_on),
+        ("drawers", &drawers, &drawn_on),
+    ] {
+        let key = format!("launcher.{what}.presented");
+        read.put(&key, whole.middle(), whole.all);
+        for (screen, its) in on {
+            read.put(&format!("{key}.on.{screen}"), its.middle(), its.all);
+        }
     }
-    put("launcher.drawers.presented", drawers.middle());
-    figures
+    read
 }
 
 /// What to say of a `journal` whose lines came back and of which none
@@ -347,20 +380,57 @@ frame began and 20 from its frame's start; on DP-4 at 60 Hz
 followed, in the key's frame; on DP-4 at 60 Hz
   INFO qml: launcher: \"↓\" took 4 ms to its frame, 2 ms searching
 ";
-        let figures = launcher(journal);
-        let want: BTreeMap<String, f64> = [
-            ("launcher.opening.presented", 65.0),
-            ("launcher.opening.usable", 312.0),
-            ("launcher.keys.presented", 60.0),
-            ("launcher.keys.late", 75.0),
-            ("launcher.changes.presented", 30.0),
-            ("launcher.drawers.presented", 24.0),
-        ]
-        .map(|(k, v)| (k.to_owned(), v))
-        .into();
+        let read = launcher(journal);
+        let want = [
+            ("launcher.opening.presented", 65.0, 3),
+            ("launcher.opening.usable", 312.0, 1),
+            ("launcher.keys.presented", 60.0, 4),
+            ("launcher.keys.late", 75.0, 4),
+            ("launcher.changes.presented", 30.0, 3),
+            ("launcher.drawers.presented", 24.0, 4),
+            ("launcher.drawers.presented.on.DP-4@60Hz", 24.0, 4),
+        ];
         assert_eq!(
-            figures, want,
+            read.figures,
+            want.map(|(key, figure, _)| (key.to_owned(), figure)).into(),
             "an opening, a key or a change was misread, or a line that isn't one was read"
+        );
+        assert_eq!(
+            read.counted,
+            want.map(|(key, _, count)| (key.to_owned(), count)).into(),
+            "a figure wasn't kept with how many it stands on, or a count was kept alone"
+        );
+    }
+
+    #[test]
+    fn a_screens_drawers_are_timed_by_their_own_median_and_count() {
+        // On 17 December the day's drawers read 37 ms over 78, 68 of them
+        // on the panel and 10 on the monitor, against days of 172 to 638.
+        let journal = "\
+  INFO qml: launcher: 68 drawers in home presented a median 37 ms from the key, the \
+slowest 60 ms, the p99 60 ms, 60 within 50 ms; on eDP-1 at 120 Hz
+  INFO qml: launcher: 9 drawers in home presented a median 46 ms from the key, the \
+slowest 70 ms, the p99 70 ms, 6 within 50 ms; on DP-4 at 60 Hz
+  INFO qml: launcher: 1 drawer in on presented a median 20 ms from the key, the slowest \
+20 ms, the p99 20 ms, 1 within 50 ms; on DP-4 at 60 Hz
+";
+        let read = launcher(journal);
+        let timed = |key: &str| {
+            let key = format!("launcher.drawers.presented{key}");
+            (
+                read.figures.get(&key).copied(),
+                read.counted.get(&key).copied(),
+            )
+        };
+        assert_eq!(
+            [timed(""), timed(".on.eDP-1@120Hz"), timed(".on.DP-4@60Hz")],
+            [
+                (Some(37.0), Some(78)),
+                (Some(37.0), Some(68)),
+                (Some(46.0), Some(10))
+            ],
+            "a screen's drawers weren't timed and counted on their own, or the day's \
+             across its screens was lost: {read:?}"
         );
     }
 
@@ -386,7 +456,7 @@ waiting for a frame and 2 drawing it, 3 rows made (a, over b 3); 20 ms from the 
   INFO qml: launcher: opening presented 24 ms from the chord
   INFO qml: launcher: opening usable 25 ms from the chord
 ";
-        let figures = launcher(journal);
+        let figures = launcher(journal).figures;
         assert_eq!(
             figures.get("launcher.opening.usable"),
             Some(&23.0),
@@ -413,7 +483,7 @@ waiting for a frame and 2 drawing it, 3 rows made (a, over b 3); 20 ms from the 
   INFO qml: launcher: opening presented 18 ms from the chord
   INFO qml: launcher: opening usable 21 ms from the chord
 ";
-        let figures = launcher(journal);
+        let figures = launcher(journal).figures;
         assert_eq!(
             (
                 figures.get("launcher.opening.presented"),
@@ -440,7 +510,7 @@ sessions: x, its folder, /a qml: launcher: opening usable 900 ms /b, is gone
   INFO qml: launcher: opening not usable 2133 ms from the chord, its longest stall 9 ms
 launcher: opening usable 21 ms from the chord
 ";
-        let figures = launcher(journal);
+        let figures = launcher(journal).figures;
         let figure = |key: &str| figures.get(key).copied();
         assert_eq!(
             (
@@ -514,7 +584,7 @@ launcher: opening usable 21 ms from the chord
   INFO qml: launcher: 100000 keys presented a median 20 ms from the key, the slowest 20 ms, \
 100000 within 50 ms
 ";
-        let figures = launcher(journal);
+        let figures = launcher(journal).figures;
         assert_eq!(
             (
                 figures.get("launcher.keys.presented"),
@@ -542,7 +612,10 @@ launcher: opening usable 21 ms from the chord
             "{six}  INFO qml: launcher: 4 keys presented a median 90 ms from the key, the \
              slowest 90 ms, 0 within 50 ms\n"
         );
-        let middle = |journal: &str| launcher(journal).get("launcher.keys.presented").copied();
+        let middle = |journal: &str| {
+            let figures = launcher(journal).figures;
+            figures.get("launcher.keys.presented").copied()
+        };
         assert_eq!(
             (middle(six), middle(&ten)),
             (Some(30.0), Some(60.0)),
@@ -583,7 +656,7 @@ the p99 30 ms, 4 within 50 ms; on eDP-1 at 120 Hz
   INFO qml: launcher: 1 keys presented a median 60 ms from the key, the slowest 60 ms, \
 0 within 50 ms; on DP 4 at sixty Hz
 ";
-        let figures = launcher(journal);
+        let figures = launcher(journal).figures;
         let late = |key: &str| figures.get(key).copied();
         assert_eq!(
             (
@@ -629,7 +702,7 @@ slowest 41 ms, 3 within 50 ms; on DP-4 at 60 Hz
   INFO qml: launcher: 1 change in agents presented a median 18 ms from the line, the \
 slowest 18 ms, 1 within 50 ms
 ";
-        let figures = launcher(journal);
+        let figures = launcher(journal).figures;
         let timed = |key: &str| figures.get(key).copied();
         assert_eq!(
             (
@@ -662,9 +735,10 @@ slowest 18 ms, 1 within 50 ms
 
     #[test]
     fn a_day_without_the_launcher_has_no_launcher_figures() {
-        assert!(
-            launcher("  INFO qml: notices: shown\n").is_empty(),
-            "a day with no launcher lines gave it figures"
+        assert_eq!(
+            launcher("  INFO qml: notices: shown\n"),
+            Read::default(),
+            "a day with no launcher lines gave it figures, or counts of none"
         );
     }
 }

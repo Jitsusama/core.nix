@@ -7,10 +7,20 @@
  * off. `tie` with no `ref` reads the web around that hypha: the one it
  * branched from, the ties it keeps, and the ties every other hypha
  * here keeps to it, which no reader of its own README would find.
+ *
+ * A tie is its keeper's claim, so the hypha it names need not have a
+ * record here: named by its whole long id it is written as given, and
+ * said as kept and unread here wherever the tie is said. A bare tag
+ * still needs a record, since nothing here can say which hypha it is,
+ * unless the hypha's own ties already keep one under it, which `untie`
+ * then takes off. No node is asked whether any machine holds the id:
+ * the ask may wait a minute and three quarters, and its no does not
+ * tell a hypha nobody keeps from one this machine may not read.
  */
 
-import { saidId, tagOf } from "../../../lib/core/quest/said.ts";
+import { isTag, saidId, tagOf } from "../../../lib/core/quest/said.ts";
 import { commaList } from "../../../lib/core/quest/verbs/shared.ts";
+import { isHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import {
 	discoverQuests,
 	type QuestIndex,
@@ -18,6 +28,8 @@ import {
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
+	heldAs,
+	saidOwnTie,
 	saidTie,
 	saidTieBack,
 	TIE_CAUSES,
@@ -42,24 +54,15 @@ import {
 /** How a tie is asked for, as a refusal says it. */
 const USAGE = `Name each tie in \`ref\` as \`cause:ID\`, the cause one of ${TIE_CAUSES} and the ID a hypha's tag or long id (\`nourishes:F0BKO3\`); separate several with commas.`;
 
-/** A tie as asked: its cause and the hypha it names, by its record's id. */
-type Asked = Pick<Tie, "cause" | "to">;
+/**
+ * A tie as asked: its cause and the hypha it names, by its record's id
+ * or, where this machine holds no record of it (`unread`), as given.
+ */
+type Asked = Pick<Tie, "cause" | "to"> & { readonly unread?: true };
 
 /** The ties a hypha's front matter keeps. */
-export function tiesOf(fm: Pick<QuestFrontMatter, "_extra">): Tie[] {
+function tiesOf(fm: Pick<QuestFrontMatter, "_extra">): Tie[] {
 	return tiesFrom(fm._extra?.[TIES]);
-}
-
-/**
- * A hypha's own ties on one line, as `show` says them under where it
- * stands, or nothing where it keeps none.
- */
-export function tiesSaid(
-	fm: Pick<QuestFrontMatter, "_extra">,
-): string | undefined {
-	const ties = tiesOf(fm);
-	if (ties.length === 0) return undefined;
-	return ties.map((tie) => saidTie(tie, saidId(tie.to))).join(", ");
 }
 
 /** Tie the hypha `id` names to the ones `ref` names, or read its web. */
@@ -90,15 +93,17 @@ function hyphaNamed(
 }
 
 /**
- * The ties `ref` asks for, each naming a hypha this machine holds a
- * record of by that record's id, or why one can't be read. A tie to a
- * hypha nothing here knows would be a name no reader could follow.
+ * The ties `ref` asks for on the hypha `own`, or why one can't be read.
+ * Each names a hypha this machine holds a record of by that record's
+ * id, or one it holds none of by the whole long id given.
  */
 function asked(
 	ref: string | undefined,
 	index: QuestIndex,
 	own: string,
+	how: "tie" | "untie",
 ): Asked[] | { refusal: string } {
+	const kept = tiesOf(index.quests.get(own)?.doc.frontMatter ?? {});
 	const ties: Asked[] = [];
 	for (const token of commaList(ref)) {
 		const at = token.indexOf(":");
@@ -108,28 +113,50 @@ function asked(
 				refusal: `Nothing changed: "${token}" names no cause. ${USAGE}`,
 			};
 		}
-		const to = recordId(token.slice(at + 1).trim(), index);
-		if (!to) {
-			return {
-				refusal: `Nothing changed: "${token}" names no hypha this machine holds a record of. ${USAGE}`,
-			};
-		}
+		const said = token.slice(at + 1).trim();
+		const to = heldAs(said, index.quests);
 		if (to === own) {
 			return {
 				refusal: `Nothing changed: ${saidId(own)} is the hypha itself, and a hypha ties to another.`,
 			};
 		}
-		ties.push({ cause, to });
+		if (to) {
+			ties.push({ cause, to });
+			continue;
+		}
+		const far = farNamed(said, kept, cause, how);
+		if (far) {
+			ties.push({ cause, to: far, unread: true });
+			continue;
+		}
+		return {
+			refusal:
+				how === "tie" && isTag(said)
+					? `Nothing changed: this machine holds no record of a hypha tagged ${said}, and a tag alone doesn't say which hypha it is. Name it by its whole long id in the tag's place, and the tie is written with no record of it here.`
+					: `Nothing changed: "${token}" names no hypha. ${USAGE}`,
+		};
 	}
 	return ties.length > 0 ? ties : { refusal: `Nothing changed. ${USAGE}` };
 }
 
-/** The id of the record `said` names, by its long id or its tag alone. */
-function recordId(said: string, index: QuestIndex): string | undefined {
-	if (index.quests.has(said)) return said;
-	const tag = tagOf(said);
-	if (!tag) return undefined;
-	return [...index.quests.keys()].find((id) => tagOf(id) === tag);
+/**
+ * The hypha `said` names where this machine holds no record of it: a
+ * whole long id as given, which names one hypha wherever it is kept,
+ * or, for a tie being taken off, a bare tag as the hypha's own ties of
+ * that `cause`, `kept`, name it, else as given, which takes nothing
+ * off. Nothing for any other word, or for a bare tag in a tie being
+ * written.
+ */
+function farNamed(
+	said: string,
+	kept: readonly Tie[],
+	cause: TieCause,
+	how: "tie" | "untie",
+): string | undefined {
+	if (isHyphaId(said)) return said;
+	if (how === "tie" || !isTag(said)) return undefined;
+	const own = kept.find((one) => one.cause === cause && tagOf(one.to) === said);
+	return own?.to ?? said;
 }
 
 /** Write or take off the ties `ref` names, journalling each change. */
@@ -141,7 +168,7 @@ function change(
 	const target = hyphaNamed(state, params);
 	if ("refusal" in target) return refuse(target.refusal);
 	const { index } = discoverQuests(state.questsRoot);
-	const ties = asked(params.ref, index, target.questId);
+	const ties = asked(params.ref, index, target.questId, how);
 	if ("refusal" in ties) return refuse(ties.refusal);
 	const since = new Date().toISOString();
 	const changed: Asked[] = [];
@@ -182,10 +209,26 @@ function change(
 	);
 	return ok(
 		how === "tie"
-			? `${own} now ${said(changed)}. Each hypha named is told nothing of it and owes nothing by it; \`tie\` with its id reads the tie from its end.`
+			? `${own} now ${said(changed)}.${unreadSaid(changed)}`
 			: `${own} no longer ${said(changed)}.`,
 		{ ties: changed, changed: true },
 	);
+}
+
+/**
+ * What follows the ties just written: that each hypha named owes
+ * nothing by one, and, of those this machine holds no record of, that
+ * the tie is kept all the same and how it comes off.
+ */
+function unreadSaid(written: readonly Asked[]): string {
+	const owes =
+		"Each hypha named is told nothing of it and owes nothing by it; `tie` with its id reads the tie from its end";
+	const unread = [
+		...new Set(written.filter((one) => one.unread).map((one) => one.to)),
+	];
+	if (unread.length === 0) return ` ${owes}.`;
+	const whose = unread.length === 1 ? "its tie" : "each one's tie";
+	return ` This machine holds no record of ${unread.join(" or ")}, so ${whose} is kept as written and unread here; \`untie\` with the same long id takes it off. ${owes} on a machine that holds both records.`;
 }
 
 /** The causes in the order a web lists them. */
@@ -201,7 +244,7 @@ function web(state: QuestState, params: QuestToolParams): QuestResult {
 	const { index } = discoverQuests(state.questsRoot);
 	const own = index.quests.get(target.questId)?.doc.frontMatter;
 	if (!own) return refuse(`Could not read ${target.questId}'s README.`);
-	const out = byCause(tiesOf(own)).map((one) => saidTie(one, saidId(one.to)));
+	const out = byCause(tiesOf(own)).map((one) => saidOwnTie(one, index.quests));
 	const back: string[] = [];
 	for (const [id, entry] of index.quests) {
 		if (id === target.questId) continue;

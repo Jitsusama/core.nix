@@ -118,9 +118,9 @@ keyed, and costs its ask that word alone.
 | `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"EndedFrom": {"from", "ended"}}` | `"Noted"` where this node's book keeps each end the node of the machine `from` said of its own holds, on the start this node counted, from the end of its link with `from` alone, or an `Err` saying why not (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
-| `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
+| `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree`, `handed_back`, `pushed`, `clean` or `drop`, is read, and nothing is judged or kept by it (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since (A Held Session) |
-| `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
+| `{"EndOrphan": {"held", "from", "orphaned"}}` | an `Err`: a node ends nothing for the orchestrator of a starter that has ended, whom `orphaned` names, and reads the ask as an ask of its own, so that a client from before this is refused in words (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
@@ -12354,7 +12354,22 @@ KiB each, then `{"Exited": code}`, 128 and the signal where one ended
 it, or `{"Failed": why}`. Each line is written before the next is
 taken, so a client that reads slowly slows the run. A client that hangs
 up stops it: its process group is sent the terminate signal, then the
-kill signal if any of it still runs 10 seconds on. Each machine a run
+kill signal if any of it still runs 10 seconds on. A node asked to
+stop while it tells of a run stops it too, and writes its client one
+last line first, `{"Failed": why}`, since the node's process ends
+with its stop and the connection with it: `<machine>'s node is
+stopping, so it says no more of this run and stops it. What came so
+far is all that was told: run it again once the node answers`, the
+machine the one whose node stops. An ask of a run laid before is
+written instead that the run goes on as it was laid, and to ask of
+its end again; a laying not yet answered its one line, which may be
+laid or not, that it is stopped unless it was laid, and both ways
+on. A run not yet answered `"Running"` is refused in the same
+words, an `Err`, and placed no further.
+The stop waits for those lines to be written, five seconds at
+the most, past which a client that reads nothing is written none;
+a node killed outright writes none either, and its client reads
+only the end of its connection. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
 line: `{"run", "at", "by", "sessions", "from", "on", "folder",
 "command", "spared", "untold", "asked_by", "asked_on", "quest",
@@ -12380,7 +12395,12 @@ and `"commit"`, `{"repository", "id"}`, only of a run at a commit,
 and `"stranger": true` only of a stranger's run, on each machine
 that took it as one,
 then `{"run", "at", "ended"}`, the last `Ran`
-or `{"Stopped": why}` where its asker let go. A word of `"command"`
+or `{"Stopped": why}`, its `why` `its asker let go` where the asker
+did and `its node stopped` where the node's own stop ended the run.
+A node of a build from before it kept the second, and one killed
+outright, writes no last line for a run its end cut, so a run that
+runs no more and has none is read as cut the same way.
+A word of `"command"`
 past 512 bytes, such as a lent job's script, is kept as its first 512
 or fewer, cut on a character's edge, then `... (N bytes, blake3
 HASH)`, its whole length and hash, so the record stays small.
