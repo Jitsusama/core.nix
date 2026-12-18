@@ -5,10 +5,13 @@
  * no lane began for it.
  */
 
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { ramusOver } from "../../../../extensions/mesh-workflow/tools/sprout-ramus.ts";
 import { answerRamusAsks } from "../../../../extensions/quest-workflow/sessions/ramus-asked.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { twinOf } from "../../../../lib/internal/quest/creation/id.ts";
 import { discoverQuests } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import {
 	askRamus,
@@ -81,6 +84,42 @@ describe("a ramus asked for over the bus", () => {
 
 		if (!("ramus" in first)) throw new Error(JSON.stringify(first));
 		expect(again).toEqual({ ramus: first.ramus, under: at.lead, made: false });
+	});
+
+	it("names a ramus that names the hypha above it by the id it had", async () => {
+		const at = await extending();
+		const first = await wanted(at);
+		if (!("ramus" in first)) throw new Error(JSON.stringify(first));
+		const readme = join(at.dir(first.ramus), "README.md");
+		const text = readFileSync(readme, "utf8");
+		writeFileSync(
+			readme,
+			text.replace(`parent: ${at.lead}`, `parent: ${twinOf(at.lead)}`),
+		);
+
+		const again = await wanted(at);
+
+		expect(again).toEqual({ ramus: first.ramus, under: at.lead, made: false });
+	});
+
+	it("names the newest of them by the day each was made, whatever its id opens with", async () => {
+		const at = await extending();
+		const first = await wanted(at);
+		if (!("ramus" in first)) throw new Error(JSON.stringify(first));
+		const [oldest, newest] = ["QEST-20200101-AAA111", "HYPH-20991231-BBB222"];
+		for (const id of [oldest, newest]) {
+			const dir = join(dirname(at.dir(first.ramus)), id);
+			cpSync(at.dir(first.ramus), dir, { recursive: true });
+			const text = readFileSync(join(dir, "README.md"), "utf8");
+			writeFileSync(
+				join(dir, "README.md"),
+				text.replace(`id: ${first.ramus}`, `id: ${id}`),
+			);
+		}
+
+		const again = await wanted(at);
+
+		expect(again).toEqual({ ramus: newest, under: at.lead, made: false });
 	});
 
 	it("germinates another for another title", async () => {
