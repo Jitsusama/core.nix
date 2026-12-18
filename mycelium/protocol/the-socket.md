@@ -2222,10 +2222,10 @@ one it gives the mark already. A name that is no text, or could be
 no machine's, is passed over, a reader takes eight, and a node
 from before the key reads `looked` and passes the rest over.
 Emptyings are judged apart from stops and starts. A node that a
-file of root's has empty machines says `empties` beside `looked`,
+file of root's tells to empty machines says `empties` beside `looked`,
 armed or not: the names of the machines it asks to empty or is
 emptying, eight at the most, a list of none where it asks nothing
-now, and left out by a node no such file has empty. It is not
+now, and left out by a node no such file tells to. It is not
 `cordons` said twice. A machine cordoned to be stopped where it
 stands, one emptied that waits for its stop, and each one
 cordoned while its node is not the one to empty are under
@@ -2760,9 +2760,9 @@ is, and it is said to every end that takes facts, a worker's too.
 
 Its `emptied_by` names the machine whose node it takes as the one
 that empties it, said by its own node alone and absent while it
-takes none, from a machine only measured and from a node too old
-to say. A node asks by naming the machine under `empties` of its
-`stops_and_starts` (above), and the machine's node takes one that
+takes none, from a machine only measured and from a node from
+before the key. A node asks by naming the machine under `empties`
+of its `stops_and_starts` (above), and the machine's node takes one that
 says there that it is armed, that a link spoke of since the node
 began, and that is the machine it reads as its maker or one whose
 record says under `made_by` that the same maker made it; a machine
@@ -9644,7 +9644,7 @@ by OTHER's node, which alone moves its sessions until that ends:
 ask again once MACHINE's own record names no emptier``, and the
 log says
 so once for each machine named. A machine that names none takes
-its maker's as before, and an order taken back (below) is taken
+its maker's, and an order taken back (below) is taken
 from its maker whichever node is named, since it moves nothing.
 So a machine that names a node other than its maker has no
 program's carry taken at all: the first asker is not the one

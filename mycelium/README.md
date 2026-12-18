@@ -733,7 +733,7 @@ The harness mesh's messages and presence, carried between machines:
   `{"unemptied": {"code": N, "said": WORDS}}` with the code the
   program ended at and its last words.
   Which node empties is judged apart from which stops and starts.
-  A node that the file at `/etc/mycelium/empties` has empty
+  A node that the file at `/etc/mycelium/empties` tells to empty
   machines says `empties` in its machine's record, armed or not,
   and of the nodes that say it the one to empty is one on a
   machine some machine made before one on a machine no machine
@@ -745,13 +745,13 @@ The harness mesh's messages and presence, carried between machines:
   emptied; the machine's own node takes one node that names it
   and says which under `emptied_by` in its own record; and a node
   begins its program only at a look where that record names it.
-  The machine keeps the node it took while that names it and is
-  heard, and takes another once it names it no more or its word
+  The machine keeps the node it took while that node names it and
+  is heard, and takes another once it names it no more or its word
   has stood three minutes. A node keeps naming a machine while
   its program runs there, though it stands down meanwhile, so an
   emptying is left whole, and while its file of what stayed holds
   a path of that machine that may be needed. No node stops a
-  machine that names another node, which it is kept by as
+  machine that names another node, whose keep word is then
   `emptied_by`, and the machine's node refuses a program's carry
   asked from any machine but the one it names. A node that
   empties a machine it holds no way to stop leaves the stop to
