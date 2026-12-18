@@ -12,6 +12,7 @@ use crate::stream::{records, settled};
 use crate::todo::{ToDo, in_file};
 
 mod back;
+mod borne;
 mod clear;
 mod drawn;
 mod owed;
@@ -57,6 +58,8 @@ fn saying(of: &str, raised: u64) -> Sayer {
         named: true,
         gone: false,
         said,
+        known: None,
+        since: String::new(),
     }
 }
 

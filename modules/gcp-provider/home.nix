@@ -380,9 +380,9 @@ in
         The program that says the token of `actsAs` for Compute
         Engine's API, asked as `auth print-access-token
         --impersonate-service-account=NAME`: a start and a stop then
-        ask the cloud over HTTPS, and start no gcloud, and a make
-        reads the cloud so around its create, which is gcloud's
-        still. None leaves every call to gcloud.
+        ask the cloud over HTTPS, and start no gcloud, and so does
+        a make, its create among what it asks. None leaves every
+        call to gcloud.
       '';
     };
     gcloudPath = mkOption {

@@ -12,13 +12,15 @@
 //! ([`super::super::marks`]): in memory alone, so a node that
 //! started again refuses until they next write.
 //!
-//! Known wrong, each said where the key is declared too. A line the
+//! Known wrong, each said where the key is declared too. A key the
 //! person types in a window joined to a session on another machine
-//! is seen by no program of this node's, so it lets nothing run: such
+//! is seen by one program of this machine's alone, the one that
+//! hands it on, so it lets an act run only where that program says
+//! so and the machine declares it (`../marks/keyed.rs`): else such
 //! a session is vouched only by a line sent it from a surface this
-//! machine proves. The proof of a surface, and of a pi, holds against
-//! habit and mistake and not against a process of the person's
-//! account that no fence holds. A line vouches for every act held
+//! machine proves. The proof of a surface, of a pi and of that
+//! program holds against habit and mistake and not against a
+//! process of the person's account that no fence holds. A line vouches for every act held
 //! so that its session asks within the seconds, not for the one
 //! thing the line asked for. And this node reads every ask of a
 //! worker it dialled as a strictly fenced agent's, so such a

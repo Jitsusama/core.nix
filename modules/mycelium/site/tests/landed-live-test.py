@@ -8,6 +8,8 @@ landings alone, cut to when and by whom, and carries them to the page, whose
 mark then wears one cap for a cell that landed work today and none for one
 whose last landing was yesterday; that a screen reader hears how many
 changes the cell landed today, and the opened cell says when the last did;
+that the canvas counts the caps, as it must where a map past 400 marks
+paints them and no element is left to count;
 that what landed and where never reach the page; and that the cap goes once
 the node lets the landing go.
 """
@@ -63,6 +65,8 @@ def test_a_cell_that_landed_today_wears_one_cap_said_in_words(page: Page, node: 
         1, timeout=SOON_MS
     )
     expect(capped, "a cap stood on a cell that landed nothing").to_have_count(1)
+    canvas = page.locator("canvas")
+    expect(canvas, "the canvas doesn't count the cap").to_have_attribute("data-caps", "1")
     expect(mark(page, CELL), "a screen reader isn't told what it landed").to_have_attribute(
         "aria-label", re.compile(", landed 1 change today$")
     )
@@ -71,6 +75,7 @@ def test_a_cell_that_landed_today_wears_one_cap_said_in_words(page: Page, node: 
     assert WHERE not in content, "where it landed reached the page"
     node.tell("landing", gone=[KEY])
     expect(capped, "the cap stayed once the landing was let go").to_have_count(0, timeout=SOON_MS)
+    expect(canvas, "the canvas still counts a cap let go").to_have_attribute("data-caps", "0")
 
 
 def test_an_opened_cell_says_when_it_last_landed(page: Page, node: StandIn) -> None:

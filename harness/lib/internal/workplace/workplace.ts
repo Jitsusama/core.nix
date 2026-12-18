@@ -16,7 +16,8 @@
  *       "changeHostToken": { "command": ["PROGRAM"], "variables": {} },
  *       "tokenCommand": ["PROGRAM", "WORD"],
  *       "modelProxy": "https://HOST/PATH",
- *       "room": { "root": "/PATH", "store": "NAME" }
+ *       "room": { "root": "/PATH", "store": "NAME" },
+ *       "publicCommits": { "remotes": ["HOST/OWNER/"], "refuse": [] }
  *     } }
  *
  * and handed to whatever reads it as an argument, never read as a
@@ -28,7 +29,9 @@
  * key; the host its changes live on by `change-host.ts`, how that
  * host's token is asked for by `change-host-token.ts`, and its
  * launcher's command for the gateway key by `token-command.ts`, and
- * how its cloud machines are laid out by `room.ts`, by the same rule. Each machine that asks needs it in its own config: a
+ * how its cloud machines are laid out by `room.ts`, and which remotes
+ * are public with what a commit bound for one may not hold by
+ * `public-commits.ts`, by the same rule. Each machine that asks needs it in its own config: a
  * spawn reads the config of the machine it is asked on. A machine told
  * nothing does without: a sentence that would name the machine says
  * its role instead, never an empty name, and that the config names

@@ -397,7 +397,7 @@ fn may_merge_with(
     let said = &ready::writers::lent::beside(said);
     let merges = |marked| {
         let answer = ready::stands::merges(commit, files, said, marked);
-        ready::pull::tools::beside(commit, main, files);
+        ready::pull::beside(commit, main, files);
         answer
     };
     let yes = |marked| ready::pull::host::then(commit, || merges(marked));

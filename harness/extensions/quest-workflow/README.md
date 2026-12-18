@@ -244,9 +244,10 @@ shipped and tested.
   any detach clears the mark. A session that detaches itself from
   the hypha it has loaded, or still waits to load, puts that hypha
   down too, since each start attaches a session to the hypha it has
-  loaded. Its log then says which hypha it left, so a later start
-  standing in that hypha's folder or tree leaves it down; loading
-  any hypha, or a spawn for that one, takes the word back.
+  loaded. Its log then says which hypha it left, as the log of a
+  session that retracts does, so a later start standing in that
+  hypha's folder or tree leaves it down; loading any hypha, or a
+  spawn for that one, takes the word back.
 - **Working trees**: `tree-add`, `tree-adopt`, `tree-list`,
   `tree-release`, `tree-expand`. `tree-add` scaffolds a fresh
   worktree the hypha owns and auto-prunes on conclude; `tree-adopt`
@@ -391,7 +392,13 @@ shipped and tested.
   counts where its record reads live here or a cell present on the
   mesh, on any machine, says it extends the hypha; a handover, a
   record nothing can probe and an `inoculate` that only reaches the
-  live session go on. Sessions already sharing a tip are left.
+  live session go on. Sessions already sharing a tip are left. A
+  session that retracts holds the tip no longer: the hypha's list
+  says it detached, its own record is moved off the hypha, so its
+  presence says none (`sessions/put-down.ts`; `sessions/README.md`
+  says how), and its later starts leave the hypha down. A refusal
+  over a cell on another machine names that machine and says to
+  ask again.
 - **Terminal spawn**: `inoculate`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
@@ -1185,11 +1192,16 @@ while it waits its turn leaves without running.
   with `tree-adopt` guidance. See
   [guard-policy-workflow](../guard-policy-workflow/README.md).
 - The hypha's one line above the editor: its kind and status
-  glyphs, its title, the focused document's stage, the step
-  count and the next item, with the hypha id right-aligned and
-  dimmed. Short of room, the next item goes first, then the
-  document, then the title shortens; the glyphs, the step count
-  and the id always stay.
+  glyphs, its title, what its cell is for where the hypha states
+  a mission, the focused document's stage, the step count and the
+  next item, with the hypha id right-aligned and dimmed. Short of
+  room, the next item goes first, then the document, then the
+  purpose is cut at a whole word and goes, then the title
+  shortens; the glyphs, the step count and the id always stay.
+  The purpose is read from the hypha's README
+  (`wiring/purpose-shown.ts`), so no session writes it: on
+  18 December Joel asked a cell at its window what it was for,
+  of a hypha that stated it where the window didn't.
 - Auto-load on session start when the cwd is inside a
   hypha's directory tree.
 - A hypha says in its front matter the realm it was made in, its
@@ -1285,12 +1297,24 @@ while it waits its turn leaves without running.
   short or never began), and the row says so
   (`lib/internal/session/line-unanswered.ts`); a session's own
   end by `mesh_end` holds for the same, by the one judge of
-  whose a hypha's work is (`lib/mesh/whose-work.ts`). The logs
-  of the hypha's other sessions are read without how each reply
-  ended, so a line of their own in one holds the close as before
-  (`lib/internal/quest/sessions/wrote-in-another.ts`): each
-  its record lists and each another machine keeps beside its
-  README. A line that only answered what its session asked them
+  whose a hypha's work is (`lib/mesh/whose-work.ts`). The
+  first such hold of a close, and its first for a split its
+  node names no cell for, writes one line in the hypha's
+  Journey, the line `mesh_end`'s first telling writes, to the
+  letter (`heldCounted` in `lib/mesh/told-theirs.ts`): one
+  line a hold, by its case, whichever of the two holds first,
+  so the count of such holds reads both. The logs
+  of the hypha's other sessions are read the same way
+  (`unansweredInAnother` in
+  `lib/internal/quest/sessions/wrote-in-another.ts`): each its
+  record lists and each another machine keeps beside its
+  README holds the close only where the newest line they typed
+  there has no finished reply, and the refusal and the row name
+  that session by its address; a line that had its reply holds
+  nothing, whatever it said, and one whose log this machine
+  can't read leaves the hypha open with no row, as before. In a
+  hypha whose record names nobody, a line that only answered
+  what its session asked them
   takes nothing up and holds no close: an answer picked from
   their look list, and a plain yes or a plain no said while an
   ask of the session's stood, which a reply marked `Needs you:`

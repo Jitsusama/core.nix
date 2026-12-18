@@ -2,10 +2,10 @@
  * Changes this session sent to a merge queue, said landed once they merge.
  *
  * A change merged when asked is said landed at once (offer-merge.ts). One sent to
- * a queue, as every World change is, by a `/merge` comment or a merge the
+ * a queue, as a heavy checkout's every change is, by a `/merge` comment or a merge the
  * backend answers as enqueued, merges minutes or hours later, after its
  * batch's checks. Nothing said those: on 8 November the landings record
- * held 320 changes and not one of World's, though one World quest alone had
+ * held 320 changes and not one of a heavy checkout's, though one such quest alone had
  * put up 32 (80ECO2 [a624bb26]), so tokens per landing couldn't be measured
  * for most of the spend.
  *

@@ -20,8 +20,8 @@ import { WORK_READY } from "../../../lib/core/work/events.ts";
 import { packageConfigPath } from "../../../lib/internal/paths.ts";
 import { stubPi } from "../support/review-extension.ts";
 
-const WORLD = "https://github.com/Harbour/world.git";
-const WRITE = ["api", "--method", "POST", "repos/Harbour/world/pulls"];
+const WHARF = "https://github.com/Harbour/wharf.git";
+const WRITE = ["api", "--method", "POST", "repos/Harbour/wharf/pulls"];
 
 let home = "";
 /** Each folder's origin, as git answers it. */
@@ -83,11 +83,11 @@ const write = async (repo: { key: string; localPath?: string }) =>
 
 describe("where the review tools' writes to a host run", () => {
 	it("is the checkout the call named, where its origin is the repository", async () => {
-		origins["/named"] = WORLD;
+		origins["/named"] = WHARF;
 		sessionHolds("/tree");
-		origins["/tree"] = WORLD;
+		origins["/tree"] = WHARF;
 
-		await write({ key: "github:Harbour/world", localPath: "/named" });
+		await write({ key: "github:Harbour/wharf", localPath: "/named" });
 
 		expect(ranIn).toEqual(["/named"]);
 	});
@@ -100,26 +100,26 @@ describe("where the review tools' writes to a host run", () => {
 				version: 1,
 				sections: {
 					review: {
-						repos: [{ match: "github:Harbour/world", path: "/settled" }],
+						repos: [{ match: "github:Harbour/wharf", path: "/settled" }],
 					},
 				},
 			}),
 		);
-		origins["/settled"] = WORLD;
+		origins["/settled"] = WHARF;
 		sessionHolds("/tree");
-		origins["/tree"] = WORLD;
+		origins["/tree"] = WHARF;
 
-		await write({ key: "github:Harbour/world" });
+		await write({ key: "github:Harbour/wharf" });
 
 		expect(ranIn).toEqual(["/settled"]);
 	});
 
 	it("is a tree the session asked for, where no checkout was named", async () => {
 		sessionHolds("/tree");
-		origins["/tree"] = WORLD;
-		machineKeeps("world", WORLD);
+		origins["/tree"] = WHARF;
+		machineKeeps("wharf", WHARF);
 
-		await write({ key: "github:Harbour/world" });
+		await write({ key: "github:Harbour/wharf" });
 
 		expect(ranIn).toEqual(["/tree"]);
 	});
@@ -127,15 +127,15 @@ describe("where the review tools' writes to a host run", () => {
 	it("is the checkout the machine keeps, where the session holds no tree of it", async () => {
 		sessionHolds("/tree");
 		origins["/tree"] = "https://github.com/Harbour/other.git";
-		const kept = machineKeeps("world", WORLD);
+		const kept = machineKeeps("wharf", WHARF);
 
-		await write({ key: "github:Harbour/world" });
+		await write({ key: "github:Harbour/wharf" });
 
 		expect(ranIn).toEqual([kept]);
 	});
 
 	it("is wherever a command runs, where the machine names no checkout of it", async () => {
-		await write({ key: "github:Harbour/world" });
+		await write({ key: "github:Harbour/wharf" });
 
 		expect(ranIn).toEqual([undefined]);
 	});

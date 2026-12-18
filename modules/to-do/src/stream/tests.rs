@@ -666,6 +666,47 @@ fn only_a_plain_file_of_a_looks_size_is_read() {
 }
 
 #[test]
+fn two_sayings_of_a_to_do_ask_apart_only_by_what_it_asks_of_him() {
+    let first = json!({"title": "Sign in", "why": "Only you can.", "minutes": 2,
+        "ready": false, "steps": ["Open it"], "at": "2026-12-19T09:00:00Z"});
+    let mut reworded = first.clone();
+    reworded["why"] = json!("Nobody else may.");
+    reworded["minutes"] = json!(5);
+    reworded["ready"] = json!(true);
+    let mut otherwise = first.clone();
+    otherwise["title"] = json!("Sign in again");
+    otherwise["steps"] = json!(["Open it", "Type"]);
+    otherwise["at"] = Value::Null;
+    otherwise["deadline"] = json!("2026-12-20T09:00:00Z");
+    let (first, reworded, otherwise) = (said(&first), said(&reworded), said(&otherwise));
+    let person = Some("person");
+    assert_eq!(
+        [
+            asks_apart((&first, person), (&reworded, person)),
+            asks_apart((&first, None), (&reworded, Some("check"))),
+            asks_apart((&first, person), (&first, None)),
+        ],
+        [(); 3].map(|()| Some(Vec::new())),
+        "why it waits, how long it takes and whether it is ready are not of its ask, \
+         and a saying that names no way it is known done counts as unchanged"
+    );
+    assert_eq!(
+        asks_apart((&first, person), (&otherwise, Some("check"))),
+        Some(vec!["title", "steps", "at", "deadline", "done"]),
+        "each thing it asks that reads otherwise is named, in the order his word's \
+         `changed` names them"
+    );
+    assert_eq!(
+        [
+            asks_apart(("not what a to-do says", person), (&first, person)),
+            asks_apart((&first, person), ("{", person)),
+        ],
+        [None, None],
+        "a saying that can't be read asks nothing that can be told the same"
+    );
+}
+
+#[test]
 fn nothing_waiting_still_counts_none() {
     let records = records(&[], &BTreeMap::new(), &[], &Settled::default(), None);
     assert_eq!(

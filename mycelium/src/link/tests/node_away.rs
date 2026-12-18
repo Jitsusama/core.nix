@@ -59,7 +59,7 @@ pub(super) fn node_that(
                     return;
                 };
                 let reply: Reply = match serde_json::from_str(&line) {
-                    Ok(crate::wire::Request::Relayed { .. }) => {
+                    Ok(crate::wire::Request::Relayed(_)) => {
                         let _ = heard.send(tokio::time::Instant::now());
                         if !answers {
                             return;

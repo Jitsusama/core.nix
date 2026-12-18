@@ -35,7 +35,7 @@ const ENDS =
 	"its title naming the piece and its words saying the work: it germinates a ramus of that title under the hypha this session extends, or names a live one of that title there, and the cell extends that ramus; given no title, the cell makes a hypha of its own. Either is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.";
 
 /** A machine's name as a sentence may carry it. */
-const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
+export const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 
 /** What a spawn that starts a new session was asked for, as the road reads it. */
 export interface RoadFor {

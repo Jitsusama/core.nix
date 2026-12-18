@@ -18,6 +18,7 @@ use daemon_serve::watch::Held;
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
+use crate::changes::Changes;
 use crate::holder::Holder;
 use crate::order;
 use crate::parts::{self, Part, Parts};
@@ -133,9 +134,18 @@ fn row(quest: Quest, holder: Option<&Holder>, beside: &Beside, inputs: &Inputs) 
             })
         })
         .collect();
+    // How many of its parts ended, and how far its changes came, which
+    // only an open one's record lists.
+    let ended = if open {
+        beside.parts.ended(quest.id())
+    } else {
+        0
+    };
+    let changes = Changes::of(quest.0).filter(|_| open);
     let own = stands::reads(mission, stood, quest.summary(), inputs.words);
-    let of_parts = parts::reads(&under, inputs.words);
-    let reads = [own, of_parts]
+    let of_changes = changes.map_or_else(String::new, |changes| changes.reads(inputs.words));
+    let of_parts = parts::reads(&under, ended, inputs.words);
+    let reads = [own, of_changes, of_parts]
         .into_iter()
         .filter(|said| !said.is_empty())
         .collect::<Vec<_>>()
@@ -148,7 +158,8 @@ fn row(quest: Quest, holder: Option<&Holder>, beside: &Beside, inputs: &Inputs) 
         "also": format!("{} {} {kind_said}", quest.id(), quest.kind()),
         "session": session, "parent": parent,
         "stands": stands::held(mission, stood),
-        "asked": asked, "parts": parts::held(&under),
+        "changes": changes.map(|changes| changes.said(inputs.words)),
+        "asked": asked, "parts": parts::held(&under, ended),
     });
     json!({
         "key": format!("row:{PLACE}:{}", quest.id()), "thing": format!("quest:{}", quest.id()),
@@ -272,6 +283,51 @@ mod tests {
     }
 
     #[test]
+    fn an_open_row_says_how_far_its_changes_came_as_its_record_lists_them() {
+        let changes = json!({"proposed": 4, "onMain": 3,
+            "reached": 1, "notReached": 2, "notKnown": 0});
+        let open = [
+            quest(
+                "QEST-1-MERGED",
+                &json!({"status": "active", "summary": "What he asked for.",
+                    "changes": changes}),
+            ),
+            quest("QEST-2-NOTHING", &json!({"status": "active"})),
+        ];
+        let ended = [quest(
+            "QEST-3-SEALED",
+            &json!({"status": "concluded", "changes": changes}),
+        )];
+        let (rows, _) = making(&open, &ended, &[]);
+        let row = |id: &str| {
+            let key = format!("row:quests:{id}");
+            rows.iter().find(|row| row["key"] == key.as_str())
+        };
+        let merged = row("QEST-1-MERGED").expect("its row");
+        assert_eq!(
+            merged["held"]["changes"], "3 of 4 merged, 2 not on your machines yet",
+            "what the drawer says of them"
+        );
+        assert_eq!(
+            merged["reads"],
+            "What he asked for. Changes: 3 of 4 merged, 2 not on your machines yet.",
+            "read after what it says of itself"
+        );
+        let nothing = row("QEST-2-NOTHING").expect("its row");
+        assert_eq!(
+            nothing["held"]["changes"],
+            Value::Null,
+            "one that proposed none says nothing of them"
+        );
+        let sealed = row("QEST-3-SEALED").expect("its row");
+        assert_eq!(
+            sealed["held"]["changes"],
+            Value::Null,
+            "nor does one that ended, whose row says when"
+        );
+    }
+
+    #[test]
     fn a_row_lists_its_parts_those_held_up_first_and_says_who_asked_for_it() {
         let open = [
             quest(
@@ -308,12 +364,13 @@ mod tests {
         let asked = &rows[0];
         assert_eq!(
             asked["held"]["parts"],
-            json!({"parts": ["QEST-3-SPROUT", "QEST-4-NOBODY", "QEST-2-RAMUS0"], "more": 0}),
+            json!({"parts": ["QEST-3-SPROUT", "QEST-4-NOBODY", "QEST-2-RAMUS0"],
+                "more": 0, "ended": 1}),
             "one whose cell is parked and one no cell is on, before one at work"
         );
         assert_eq!(
-            asked["reads"], "What he asked for. Parts: 3, 2 held up.",
-            "after what it reads of itself"
+            asked["reads"], "What he asked for. Parts: 3 open, 2 held up, 1 ended.",
+            "after what it reads of itself, the one sealed counted and not listed"
         );
         assert_eq!(asked["held"]["asked"], json!({"person": true}));
         let sprout = rows
@@ -325,7 +382,10 @@ mod tests {
             json!({"id": "QEST-1-ASKED0", "name": "Title QEST-1-ASKED0"}),
             "the quest whose cell asked for it"
         );
-        assert_eq!(sprout["held"]["parts"], json!({"parts": [], "more": 0}));
+        assert_eq!(
+            sprout["held"]["parts"],
+            json!({"parts": [], "more": 0, "ended": 0})
+        );
         let sealed = rows
             .iter()
             .find(|row| row["key"] == "row:quests:QEST-5-SEALED");

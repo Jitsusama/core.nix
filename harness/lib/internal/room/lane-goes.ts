@@ -29,14 +29,34 @@
  * written before it does, says where the capture is and how it comes
  * back.
  *
+ * The machine's sweep takes the folders of sessions that ended before
+ * this rule ran on their machine, by the same going
+ * (`extensions/quest-workflow/sessions/lanes-swept.ts`). It has the folder
+ * moved aside whole first, into a folder no fenced command writes, so
+ * nothing comes to stand in it while it is captured: the capture is
+ * made from there, and whatever keeps the folder puts it back whole
+ * under its name. It asks again at each pass, so it says a stay in
+ * its own list and the Journey takes only the line that a folder
+ * goes.
+ *
  * Known wrong: a session that comes to stand in the folder between
  * the second asking and the removal finds it gone, its files in the
- * capture; a folder kept is not asked after again, and waits for the
- * machine's sweep; and a removal cut short leaves what it didn't
- * reach under the folder's name, said in the Journey.
+ * capture; a folder kept at a session's end is not asked after again
+ * by that end, and waits for the machine's sweep; a removal cut short
+ * leaves what it didn't reach under the folder's name, or where it
+ * was moved aside to, said in the Journey; and a folder moved aside
+ * that can't be put back, since something came to lie at its name,
+ * stays where it was moved to, said with where.
  */
 
-import { existsSync, lstatSync, mkdtempSync, realpathSync } from "node:fs";
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	renameSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
@@ -86,6 +106,14 @@ export interface LaneGoing {
 	readonly journal?: (record: string, line: string) => boolean;
 	/** Removes the one name from the folder of trees; this machine's removal unless said. */
 	readonly remove?: (trees: string, name: string) => void;
+	/**
+	 * A folder on the trees' own disk that no fenced command writes,
+	 * into which the folder is moved whole before its capture; captured
+	 * where it stands unless given.
+	 */
+	readonly aside?: string;
+	/** That a stay is its caller's to say, so the Journey takes none. */
+	readonly staysUnsaid?: true;
 	readonly now?: () => Date;
 	readonly bounds?: Partial<LaneBounds>;
 }
@@ -153,10 +181,13 @@ function freeAt(wanted: string): string {
 	}
 }
 
-/** Who stands in the folder, a reading that fails standing for somebody. */
-async function standing(going: LaneGoing): Promise<string | undefined> {
+/** Who stands in the folder at `path`, a reading that fails standing for somebody. */
+async function standing(
+	going: LaneGoing,
+	path: string = going.folder,
+): Promise<string | undefined> {
 	try {
-		return await going.standsIn(going.folder);
+		return await going.standsIn(path);
 	} catch (error) {
 		return `this machine couldn't say who stands in it (${oneLine(messageOf(error))})`;
 	}
@@ -173,13 +204,14 @@ function heldSaid({ files, clones }: LaneCapture): string {
 }
 
 /**
- * Captures the lane and keeps the capture at `into`, in the hypha's
- * record, for its group to read as the rest of the record is; answers
- * what it holds, or why nothing is kept. It is written first to a
- * folder of this run's own, which goes either way.
+ * Captures the lane, which lies at `from`, and keeps the capture at
+ * `into`, in the hypha's record, for its group to read as the rest of
+ * the record is; answers what it holds, or why nothing is kept. It is
+ * written first to a folder of this run's own, which goes either way.
  */
 async function capturedInto(
 	going: LaneGoing,
+	from: string,
 	into: string,
 ): Promise<LaneCapture | { readonly why: string }> {
 	const bounds = { ...LANE_BOUNDS, ...going.bounds };
@@ -189,7 +221,7 @@ async function capturedInto(
 		const raw = join(stage, "raw");
 		const captured = await captureLane({
 			exec: going.exec,
-			folder: going.folder,
+			folder: from,
 			into: raw,
 			session: going.session,
 			at: (going.now ?? (() => new Date()))(),
@@ -207,6 +239,62 @@ async function capturedInto(
 		};
 	} finally {
 		if (stage !== undefined) tidyTree(stage);
+	}
+}
+
+/**
+ * Moves the lane `name` whole into the folder its going names for
+ * that, and answers where it lies now: where it stood, where none is
+ * named. Why it couldn't be moved otherwise, the folder then standing
+ * where it was. What was moved is looked at again where it lies: a
+ * link put in the folder's place between the look at it and the move
+ * is put back, since a capture and a removal would follow it.
+ */
+function movedAside(
+	going: LaneGoing,
+	name: string,
+): { readonly at: string } | { readonly why: string } {
+	const { aside, folder } = going;
+	if (aside === undefined) return { at: folder };
+	const at = join(aside, name);
+	try {
+		mkdirSync(aside, { recursive: true });
+		if (existsSync(at)) {
+			return {
+				why: `something lies already at ${at}, where it is moved aside`,
+			};
+		}
+		renameSync(folder, at);
+		if (!lstatSync(at).isDirectory()) {
+			const unput = putBack(folder, at);
+			return {
+				why:
+					unput ??
+					`what stood at ${folder} when it was moved aside was no real folder, and it was put back`,
+			};
+		}
+		return { at };
+	} catch (error) {
+		return {
+			why: `it couldn't be moved aside to ${at} (${oneLine(messageOf(error))})`,
+		};
+	}
+}
+
+/**
+ * Puts a lane moved aside to `at` back whole under its name, and
+ * answers nothing; or, where it can't be, what a line says of that.
+ * Nothing lies at its name unless something was made there since, and
+ * a rename onto that would hide it, so then it stays aside.
+ */
+function putBack(folder: string, at: string): string | undefined {
+	if (at === folder) return undefined;
+	try {
+		if (existsSync(folder)) throw new Error("something lies at its name now");
+		renameSync(at, folder);
+		return undefined;
+	} catch (error) {
+		return `it was moved aside to ${at} and couldn't be put back (${oneLine(messageOf(error))}), so it stays there whole`;
 	}
 }
 
@@ -238,42 +326,59 @@ export async function laneGoes(going: LaneGoing): Promise<LaneWent> {
 	const stays = (why: string): LaneWent => ({
 		kind: "stays",
 		why,
-		said: says(
-			`The folder ${folder} on ${machine}, which a spawn made for session ${session}, stays there though that session's work has ended (${going.ended}): ${why}. Nothing of it was taken.`,
-		),
+		said:
+			going.staysUnsaid !== true &&
+			says(
+				`The folder ${folder} on ${machine}, which a spawn made for session ${session}, stays there though that session's work has ended (${going.ended}): ${why}. Nothing of it was taken.`,
+			),
 	});
 	const held = heldByAnother(going);
 	if (held !== undefined) return stays(held);
 	const stood = await standing(going);
 	if (stood !== undefined) return stays(stood);
+	const moved = movedAside(going, name);
+	if ("why" in moved) return stays(moved.why);
+	const from = moved.at;
+	/** The folder stays, put back under its name where it was moved aside. */
+	const staysBack = (why: string): LaneWent => {
+		const unput = putBack(folder, from);
+		return stays(unput === undefined ? why : `${why}; ${unput}`);
+	};
 	const into = freeAt(join(record, "attachments", "lanes", name));
-	const captured = await capturedInto(going, into);
-	if ("why" in captured) return stays(captured.why);
-	const since = heldByAnother(going) ?? (await standing(going));
+	const captured = await capturedInto(going, from, into);
+	if ("why" in captured) return staysBack(captured.why);
+	const since =
+		heldByAnother(going) ??
+		(await standing(going)) ??
+		(from === folder ? undefined : await standing(going, from));
 	if (since !== undefined) {
 		tidyTree(into);
-		return stays(since);
+		return staysBack(since);
 	}
+	const first = from === folder ? "" : `, moved aside whole to ${from} first`;
 	const goes = says(
-		`A spawn made the folder ${folder} on ${machine} for session ${session}, whose work there has ended (${going.ended}), so the folder is taken. What was only in it is kept in this hypha's attachments/lanes/${basename(into)}/, as ${CAPTURE_NOTE} there names it: ${heldSaid(captured)}. Each file of it is kept there as it was where it is text, and as base64 in parts where not, which the note names in order. It comes back by decoding those, copying its files/ into a folder and, for each repository, cloning its origin, fetching its bundle and applying its patch, as the note says step by step. What lay in .tmp outside a repository, and what git ignores, went with the folder.`,
+		`A spawn made the folder ${folder} on ${machine} for session ${session}, whose work there has ended (${going.ended}), so the folder is taken${first}. What was only in it is kept in this hypha's attachments/lanes/${basename(into)}/, as ${CAPTURE_NOTE} there names it: ${heldSaid(captured)}. Each file of it is kept there as it was where it is text, and as base64 in parts where not, which the note names in order. It comes back by decoding those, copying its files/ into a folder and, for each repository, cloning its origin, fetching its bundle and applying its patch, as the note says step by step. What lay in .tmp outside a repository, and what git ignores, went with the folder.`,
 	);
 	if (!goes) {
 		tidyTree(into);
+		const unput = putBack(folder, from);
+		const why = "its hypha's Journey didn't take the line that it goes";
 		return {
 			kind: "stays",
-			why: "its hypha's Journey didn't take the line that it goes",
+			why: unput === undefined ? why : `${why}; ${unput}`,
 			said: false,
 		};
 	}
 	try {
-		(going.remove ?? removeHere)(trees, name);
+		(going.remove ?? removeHere)(dirname(from), name);
 	} catch (error) {
 		const why = `it didn't go whole (${oneLine(messageOf(error))})`;
+		const left = from === folder ? "under its name" : `at ${from}`;
 		return {
 			kind: "stays",
 			why,
 			said: says(
-				`The folder ${folder} on ${machine} was being taken and ${why}: what is left of it stays under its name, and what was only in it is in the capture the line before this names.`,
+				`The folder ${folder} on ${machine} was being taken and ${why}: what is left of it stays ${left}, and what was only in it is in the capture the line before this names.`,
 			),
 		};
 	}
