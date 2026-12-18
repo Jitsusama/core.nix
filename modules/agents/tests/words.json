@@ -828,7 +828,10 @@
         "stuckUnsaid": "it says it is stuck, and not why",
         "toFind": "{count} more · type to find",
         "toReopen": "{count} to reopen",
-        "writtenTo": "written to {time} · waiting for its reply"
+        "writtenTo": "written to {time} · waiting for its reply",
+        "writtenToParked": "answered {time} · its session is parked",
+        "writtenToPaused": "answered {time} · its session is paused",
+        "writtenToUnreached": "answered {time} · its session is out of reach"
       },
       "term": "Agents/cell",
       "verb": "more"

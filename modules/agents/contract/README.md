@@ -346,18 +346,23 @@ and its folder's name), the door finds no row of Code's.
 - `note`, of a cell he has written to about the want it leads with:
   one item, "written to {time} · waiting for its reply", `at` when his
   line came as its session said it and `as` `moment`. It is read by
-  the one function For You's record of a want is made with: a question
-  whose `writtenTo` is text that reads as a time, for as long as the
-  presence says it. A cell that runs then stands as it would wanting
-  nothing and is counted so, and its page's Standing row carries the
-  same `note`, which stands only on a cell moving or quiet. A cell
-  keeps needing him, and notes nothing of his line, where it can make
-  no reply (parked or paused) or where another want of his stands
-  beside the first and unwritten to (`wanting`: his, no act of the
-  launcher's and no secret, another asking than the first). One whose
-  ask he put off keeps the ask as its note; one stuck says why; one
-  ended or out of reach says nothing of his line. Two readers still
-  differ. The shell alone knows an answer of his put and not yet
+  the one function For You's record of a want is made with: a
+  question, or a run that ended blocked, whose `writtenTo` is text
+  that reads as a time, for as long as the presence says it. The cell
+  then stands as it would wanting nothing and is counted so, and its
+  page's Standing row carries the same `note`. Of a cell that runs
+  nothing the note says so instead, never that it waits for a reply:
+  "answered {time} · its session is parked" of one dormant, and the
+  same ending "is paused" of one paused and "is out of reach" of one
+  out of reach. A cell keeps needing him, and notes nothing of his
+  line, where another want of his stands beside the first and
+  unwritten to (`wanting`: his, no act of the launcher's and no
+  secret, another asking than the first). One whose ask he put off
+  keeps the ask as its note; one stuck says why; one ended says
+  nothing of his line. That no session runs his answer is said in the
+  journal, once as its session parks or goes unheard and once as it
+  is heard running again (`src/wants/kept/unrun.rs`). Two readers
+  still differ. The shell alone knows an answer of his put and not yet
   taken, so a cell he answered from the launcher counts as needing him
   until its session says his line came. And the session rows made
   before these places know nothing of `writtenTo`, so such a row
