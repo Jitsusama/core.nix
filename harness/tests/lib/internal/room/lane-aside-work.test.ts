@@ -46,34 +46,32 @@ describe("the work in a folder set aside that no remote has", () => {
 		});
 	});
 
-	it("keeps it aside for a commit no remote's branch holds", async () => {
+	// What git is run with over a file written in the clone, and what it then holds.
+	it.each<[string, string[][], string]>([
+		[
+			"a commit no remote's branch holds",
+			[
+				["add", "work.txt"],
+				["commit", "-q", "-m", "work no remote has"],
+			],
+			"holds commits no remote's branch it views holds, 1 in all",
+		],
+		["an uncommitted change", [], "holds uncommitted changes"],
+		[
+			"a stash",
+			[
+				["add", "work.txt"],
+				["stash", "-q"],
+			],
+			"holds a stash",
+		],
+	])("keeps it aside for %s", async (_what, steps, held) => {
 		const { at, clone } = await aside();
-		writeFileSync(join(clone, "work.txt"), "unpushed\n");
-		await git(clone, "add", "work.txt");
-		await git(clone, "commit", "-q", "-m", "work no remote has");
+		writeFileSync(join(clone, "work.txt"), "only here\n");
+		for (const step of steps) await git(clone, ...step);
 
 		expect(await looseOnly(exec, at)).toContain(
-			`the repository at ${clone} holds commits no remote's branch it views holds, 1 in all`,
-		);
-	});
-
-	it("keeps it aside for an uncommitted change", async () => {
-		const { at, clone } = await aside();
-		writeFileSync(join(clone, "work.txt"), "uncommitted\n");
-
-		expect(await looseOnly(exec, at)).toContain(
-			`the repository at ${clone} holds uncommitted changes`,
-		);
-	});
-
-	it("keeps it aside for a stash", async () => {
-		const { at, clone } = await aside();
-		writeFileSync(join(clone, "work.txt"), "stashed\n");
-		await git(clone, "add", "work.txt");
-		await git(clone, "stash", "-q");
-
-		expect(await looseOnly(exec, at)).toContain(
-			`the repository at ${clone} holds a stash`,
+			`the repository at ${clone} ${held}`,
 		);
 	});
 

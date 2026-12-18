@@ -584,10 +584,15 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 		return { ask, place, set, journey };
 	}
 
-	/** Has the note of the room's folder set aside say the passes before counted `days` quiet days. */
-	function countedIs(at: ReturnType<typeof room>, place: string, days: number) {
-		const path = noteAt(place, basename(at.ended));
-		writeFileSync(path, JSON.stringify({ ...noteRead(path), quietDays: days }));
+	/** A pass a day over the room for `days` days after `from`, each finding nothing standing in what is set aside. */
+	async function passedDaily(
+		at: ReturnType<typeof room>,
+		from: number,
+		days: number,
+	) {
+		for (let day = 1; day <= days; day += 1) {
+			await lanesPass(passOver(at, from + (day * QUIET_FOR_MS) / 7).ask);
+		}
 	}
 
 	it("is set aside whole with its note, and listed so, in place of staying at every pass", async () => {
@@ -623,8 +628,8 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 	it("is listed among the folders set aside at the passes after, and stays until seven days have passed", async () => {
 		const at = room();
 		await lanesPass(passOver(at, MOVED).ask);
-		const { ask, place, set } = passOver(at, MOVED + QUIET_FOR_MS - 1);
-		countedIs(at, place, 6);
+		await passedDaily(at, MOVED, 6);
+		const { ask, set } = passOver(at, MOVED + QUIET_FOR_MS - 1);
 
 		const passed = await lanesPass(ask);
 
@@ -645,8 +650,8 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 	it("goes whole once seven quiet days have passed, said in its hypha's Journey and counted with its bytes", async () => {
 		const at = room();
 		await lanesPass(passOver(at, MOVED).ask);
+		await passedDaily(at, MOVED, 6);
 		const { ask, place, set, journey } = passOver(at, MOVED + QUIET_FOR_MS);
-		countedIs(at, place, 6);
 
 		const passed = await lanesPass(ask);
 
@@ -685,7 +690,7 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 		const stood = passOver(at, due);
 
 		await lanesPass({ ...stood.ask, busy: async () => new Set([stood.set]) });
-		countedIs(at, stood.place, 6);
+		await passedDaily(at, due, 6);
 		const before = await lanesPass(passOver(at, due + QUIET_FOR_MS - 1).ask);
 		const after = await lanesPass(passOver(at, due + QUIET_FOR_MS).ask);
 

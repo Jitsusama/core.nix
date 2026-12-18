@@ -180,6 +180,19 @@ export function noteRead(path: string): LaneNote | undefined {
 const noteText = (note: LaneNote): string =>
 	`${JSON.stringify(note, null, 2)}\n`;
 
+/** Writes `note` as the note of the folder `name` set aside in `place`, durably. */
+const noteKept = (place: string, name: string, note: LaneNote): void =>
+	writeWhole(noteAt(place, name), noteText(note), { durable: true });
+
+/** The folder `name` set aside in `place` as its note has it at `now`, where it lies there. */
+const asideNamed = (
+	place: string,
+	name: string,
+	now: number,
+	quietMs?: number,
+): AsideRow | undefined =>
+	asidesRead(place, now, quietMs).find((one) => one.name === name);
+
 /**
  * Moves the folder lying at `from` whole into `place` under `name`,
  * its note written beside it first; answers where both lie, or why
@@ -308,16 +321,12 @@ export function quietAgain(
 ): string | undefined {
 	if (row.note === undefined) return undefined;
 	try {
-		writeWhole(
-			noteAt(place, row.name),
-			noteText({
-				...row.note,
-				quietSince: new Date(now).toISOString(),
-				quietDays: 0,
-				countedOn: dayOf(now),
-			}),
-			{ durable: true },
-		);
+		noteKept(place, row.name, {
+			...row.note,
+			quietSince: new Date(now).toISOString(),
+			quietDays: 0,
+			countedOn: dayOf(now),
+		});
 		return undefined;
 	} catch (error) {
 		return oneLine(messageOf(error));
@@ -343,19 +352,9 @@ export function quietDayCounted(
 	const last = note.countedOn ?? dayOf(Date.parse(note.quietSince));
 	if (today <= last) return row;
 	try {
-		writeWhole(
-			noteAt(place, row.name),
-			noteText({
-				...note,
-				quietDays: (note.quietDays ?? 0) + 1,
-				countedOn: today,
-			}),
-			{ durable: true },
-		);
-		const [counted] = asidesRead(place, now, quietMs).filter(
-			(one) => one.name === row.name,
-		);
-		return counted ?? row;
+		const quietDays = (note.quietDays ?? 0) + 1;
+		noteKept(place, row.name, { ...note, quietDays, countedOn: today });
+		return asideNamed(place, row.name, now, quietMs) ?? row;
 	} catch (error) {
 		return {
 			...row,
@@ -419,9 +418,7 @@ export async function asideGoes(
 			};
 		}
 		const now = going.now();
-		const [fresh] = asidesRead(place, now, going.quietMs).filter(
-			(one) => one.name === row.name,
-		);
+		const fresh = asideNamed(place, row.name, now, going.quietMs);
 		if (fresh?.note === undefined || fresh.is !== "due") {
 			return kept(fresh?.says ?? "it lies there no more");
 		}
