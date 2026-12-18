@@ -67,16 +67,23 @@ fn launchd_says(dir: &Path, said: &str) {
     );
 }
 
-/// What `launchctl` prints of a job, `runs` standing where it names
-/// the process launchd runs as it: what the program was given and
-/// what its environment holds, a tab deeper, hold the same words of
-/// other numbers.
+/// What `launchctl` prints of a job it runs now, `runs` standing
+/// where it names the process launchd runs as it ([`a_job`]).
 fn a_job_run_as(runs: &str) -> String {
+    a_job("running", runs)
+}
+
+/// What `launchctl` prints of a job in the state `state`, `runs`
+/// standing where it names the process launchd runs as it: what the
+/// program was given and what its environment holds, a tab deeper,
+/// hold the same words of other numbers and another state.
+fn a_job(state: &str, runs: &str) -> String {
     format!(
-        "gui/501/{LABEL} = {{\n\tactive count = 1\n\tstate = running\n\n\tprogram = /bin/agents\n\
+        "gui/501/{LABEL} = {{\n\tactive count = 1\n\tstate = {state}\n\n\tprogram = /bin/agents\n\
          \targuments = {{\n\t\t/bin/agents\n\t\tpid = 1\n\t}}\n\n\tinherited environment = {{\n\
          \t\tSSH_AUTH_SOCK => /private/tmp/listeners\n\t}}\n\n\tenvironment = {{\n\
-         \t\tpid => 1\n\t\tXPC_SERVICE_NAME => {LABEL}\n\t}}\n\n\tdomain = gui/501 [100015]\n\
+         \t\tpid => 1\n\t\tstate => spawned\n\t\tXPC_SERVICE_NAME => {LABEL}\n\t}}\n\n\
+         \tdomain = gui/501 [100015]\n\
          \truns = 1\n{runs}\n\timmediate reason = speculative\n\tforks = 0\n}}\n"
     )
 }
@@ -327,7 +334,7 @@ async fn a_surface_is_dropped_where_launchd_knows_no_job_of_the_declared_label()
 #[tokio::test]
 async fn a_surface_is_dropped_where_launchd_runs_no_process_as_the_declared_label() {
     let dropped = dropped_once(|dir| {
-        launchd_says(dir, &a_job_run_as("\tstate = not running"));
+        launchd_says(dir, &a_job("not running", ""));
     })
     .await;
     assert_eq!(
@@ -353,6 +360,41 @@ async fn a_surface_is_dropped_where_launchds_word_names_a_process_twice() {
         dropped,
         launchd_untold(),
         "wanted lines that name more than one process told as no word"
+    );
+}
+
+// A job launchd holds and doesn't run has no line of launchd's that
+// names a process, so a line break in what its environment holds
+// would begin the only one. The number is taken only of a job
+// launchd says it runs now, so such a line names nothing, though it
+// names the asker.
+#[tokio::test]
+async fn a_surface_is_dropped_where_a_job_launchd_doesnt_run_holds_a_line_naming_the_asker() {
+    let dropped = dropped_once(|dir| {
+        launchd_says(dir, &a_job("not running", &format!("\tpid = {ASKER}")));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        launchd_untold(),
+        "wanted no process named of a job launchd doesn't run"
+    );
+}
+
+// The line of a job's state is held to being the one of its kind as
+// the line that names its process is: where two say a state, nothing
+// tells which is launchd's, though both say it runs.
+#[tokio::test]
+async fn a_surface_is_dropped_where_launchds_word_says_a_jobs_state_twice() {
+    let dropped = dropped_once(|dir| {
+        let twice = format!("\tpid = {ASKER}\n\tstate = running");
+        launchd_says(dir, &a_job_run_as(&twice));
+    })
+    .await;
+    assert_eq!(
+        dropped,
+        launchd_untold(),
+        "wanted lines that say a job's state more than once told as no word"
     );
 }
 
