@@ -1,8 +1,8 @@
 //! The quests a node read from another machine: which machine each
 //! was read from, and its record as that machine answered it.
 //!
-//! A room's node holds the quests its room was given. One it asked
-//! the machine it hangs from for, or a machine beside it, it knows
+//! An agents' machine's node holds the quests its machine was given. One it
+//! asked the machine it hangs from for, or a machine beside it, it knows
 //! only by having read it, so this is all its list can say of a quest
 //! it doesn't hold, and from which machine. It is kept in memory
 //! alone, so it is gone as the node stops, and it is bounded: the

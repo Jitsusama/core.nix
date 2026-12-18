@@ -793,9 +793,10 @@ the change's head. The plan is compiled here without the diff,
 as one review of a verdict, a summary and line remarks, and is
 held to the same prose and workings gates and the same publish
 gate. The session's node is then asked for the act
-`review-post` on the machine that made this one, with the
-change's page as the act's one word and the draft, as JSON, on
-its standard input. A strict session asks no act: it is told to
+`review-post` on the machine that made this one
+(`mycelium act review-post --on HOME --input -- PAGE`), with
+the change's page as the act's one word and the draft, as JSON,
+on its standard input. A strict session asks no act: it is told to
 hand its review to the session that asked for the work.
 
 Whether the review is posted is judged on the person's machine,
@@ -813,8 +814,11 @@ goes on a change at a head by this road, and where this road
 approved a change, a later approval or request for changes is
 posted only where the host says the person is asked again. A
 remark whose line is not in the diff goes into the summary
-there. What was posted is a line in that machine's own record
-(`posted-for-machines.jsonl`, in the review state folder).
+there. What is posted is a line in that machine's own record
+(`posted-for-machines.jsonl`, in the review state folder),
+written before the post: where the line can't be written nothing
+is posted, and where the host then takes no review the line is
+taken back.
 
 A review that is not posted leaves the draft whole, and its
 refusal says the machine, the cause and a way on. One held
@@ -824,6 +828,33 @@ host answers; no row is laid for the person and no word is
 asked of them. Only the review goes by this road: a reply, a
 resolution, a reaction and every read of the change still ask
 the host from the refused machine, and are refused there.
+
+## A Pull's Branch Brought Up From Its Base
+
+No tool here brought a pull's branch up from its base, so a
+session ran the host's CLI for it in its shell. On 17 December
+one did so on a machine the host refuses by its address, was
+refused, and the person's steward ran it by hand from another
+machine.
+
+`review_offer update` asks the host for it
+(`tools/offer-update.ts`, `lib/core/review/posting/home/update.ts`),
+at the head the host was just read to hold, so a branch that
+moved meanwhile is refused. It is held to the person's own work:
+the host says the pull is open and its author is the account
+signed in, or the host is asked for nothing. Where the host
+refuses this machine, the session's node is asked for the act
+`pull-update` on the machine that made this one, with the pull's
+page as its one word, and the program that act runs
+(`scripts/pi-pull-update-at-home.ts`) judges the same way there.
+A strict session asks no act and is told so. Each pass and
+refusal is a line of `written-for-machines.jsonl` in the review
+state folder of the machine that asked the host.
+
+The answer says the commit the branch stood at. Its new head is
+the host's to say, and a checkout on a machine the host refuses
+can't fetch it: a push from that checkout afterwards names a head
+the host no longer holds, and is refused as moved.
 
 ## A Round While It Runs
 

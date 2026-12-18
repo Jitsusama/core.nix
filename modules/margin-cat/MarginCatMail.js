@@ -153,13 +153,19 @@ const TUG = 10;
 // at her, and its hind paw raised to its ear and then each stroke of the
 // scratch, five a second. Its head down at the lip before each tug, a
 // forepaw's wind-up before each sweep, and its breath after a shove.
-// Each drawing of its slide down, the second longer as its weight
-// settles, and back up the other way about.
+// Each drawing of its slide down, and back up the other way about.
+// Nothing it does in place shows under 125 ms, eight frames, the floor
+// of her plays in place, a wag's drawing longer and the drawing it
+// comes back to; its squat is her crouch's 110 ms (Joel, 2026-12-17:
+// "the puppy currently has way less care and attention than the kitty
+// in so many ways, timing, sizing, animation quality": on the spot it
+// was two and three times quicker than she is). A turn's drawings are
+// hers; a shove's and a slide's step with what moves, as a stride's.
 const HELD = {
-    lowers: [6, 8], lets: 8, stands: 6, crouches: 4, gathers: [10, 12], pushes: 4, shoves: 3,
-    rests: 10, settles: 10, sits: 30, wags: 6, glances: 24, slides: 2,
-    shoulders: [8, 6], turns: 5, veers: 4, squats: 4, halts: 6, looks: 72, scratches: [10, 6],
-    tugs: 5, sweeps: 4, eases: 6, sinks: [5, 7]
+    lowers: [8, 8], lets: 8, stands: 8, crouches: 8, gathers: [10, 16], pushes: 4, shoves: 3,
+    rests: 10, settles: 10, sits: 30, wags: [12, 8], glances: 24, slides: 2,
+    shoulders: [8, 8], turns: 5, veers: 4, squats: 7, halts: 8, looks: 72, scratches: [10, 8],
+    tugs: 8, sweeps: 8, eases: 8, sinks: [8, 8]
 };
 
 // The ledge with nothing on it: the `side` of her it's on, 0 for neither;

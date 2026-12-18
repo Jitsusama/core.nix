@@ -1,9 +1,8 @@
-//! A room's parked seat woken by its node for a line that lands: only
-//! one that gives it a turn as its sender would judge at home, through
-//! the wake of the hold the node's own mark names for it, six a
-//! minute with the rest owed, and a line that landed before it parked
-//! as one that lands after, unless the seat ran on long enough since
-//! to have taken it.
+//! A worker's parked session woken by its node for a line that lands: only
+//! one that gives it a turn as its sender would judge at home, through the
+//! wake of the hold the node's own mark names for it, six a minute with the
+//! rest owed, and a line that landed before it parked as one that lands
+//! after, unless the session ran on long enough since to have taken it.
 //!
 //! A line that lands is looked at away from the thread that took it,
 //! and this thread's log holds only what this thread said. So a test
@@ -78,8 +77,7 @@ pub(super) async fn parked_worker_machine(dir: &Path) -> (Shared<Memory>, Holdin
     (shared, holdings)
 }
 
-/// Keeps `line` in the room's store, as one that landed. Answers its
-/// id.
+/// Keeps `line` in the machine's store, as one that landed. Answers its id.
 pub(super) fn kept(shared: &Shared<Memory>, line: &Value) -> String {
     let id = line["id"].as_str().expect("a line's id").to_owned();
     let kept = shared.store.put_message(&id, line);
@@ -87,9 +85,8 @@ pub(super) fn kept(shared: &Shared<Memory>, line: &Value) -> String {
     id
 }
 
-/// Lands `line` on the room: its store keeps it, its node reads it
-/// as one that landed, and the look that asks has ended. Answers its
-/// id.
+/// Lands `line` on the machine: its store keeps it, its node reads it as
+/// one that landed, and the look that asks has ended. Answers its id.
 pub(super) async fn lands(shared: &Shared<Memory>, line: &Value) -> String {
     let id = kept(shared, line);
     shared.read_message(&id);
@@ -97,7 +94,7 @@ pub(super) async fn lands(shared: &Shared<Memory>, line: &Value) -> String {
     id
 }
 
-/// Lands `line` on the room from a thread no runtime runs on, so the
+/// Lands `line` on the machine from a thread no runtime runs on, so the
 /// look it asks is made on that thread before it returns. Answers
 /// the line's id, and how many lines the log of that thread holds
 /// that say `what` and that id: a look made away from a test's
@@ -131,7 +128,7 @@ pub(super) fn woken_for(wake: &Path) -> Option<String> {
     Some(said["messageId"].as_str()?.to_owned())
 }
 
-/// Parks `count` more seats on the room, each in a hold of its own
+/// Parks `count` more sessions on the machine, each in a hold of its own
 /// that its node marked: session `07sN`, which goes by `HELDN`, N
 /// in hexadecimal. Answers each one's wake file. The node reads them
 /// as it next judges its sessions.
@@ -229,7 +226,7 @@ async fn a_line_that_lands_wakes_the_parked_session_it_gives_a_turn_and_no_other
     assert_eq!(woken_for(&wake), Some(answered));
 
     // A wake file that stands already is its holder's to take: it is
-    // not written again, and the seat is owed that line no more.
+    // not written again, and the session is owed that line no more.
     fs::remove_file(&wake).expect("the wake is taken");
     parks_again(&shared, &holdings).await;
     fs::write(&wake, "as another left it").expect("a wake stands");
@@ -325,7 +322,7 @@ async fn a_session_is_woken_only_through_the_hold_its_nodes_own_mark_names_for_i
     assert_eq!(says(&format!("woke 05f6, parked here, for {asked}")), 1);
 
     // Nor by a mark that outlived the machine's start: a park an
-    // earlier boot wrote is no seat this node keeps.
+    // earlier boot wrote is no session this node keeps.
     if crate::store::folders::boot_id().is_none() {
         eprintln!("skipped: this machine names no boot, so no park reads as an earlier one's");
         return;
@@ -368,17 +365,16 @@ async fn parks_after(
     asked
 }
 
-// A seat decides to park, a question lands, and only then does the
-// node keep its park: the seat never took the line, and nothing
-// lands after to wake it. A seat's harness weighs a line it heard
-// for some seconds before it holds it as handed over, past which no
-// park passes it. So a line that gives a seat a turn is owed to it
-// from when it landed here, by the node's clock, until a judgement
-// of the sessions begun thirty seconds after still reads the seat
-// running; a seat that parks with one owed is woken as the node
-// marks its park, with no judgement of the sessions after, be it a
-// millisecond after the line or a millisecond short of the thirty
-// seconds, whatever turn it was read in between.
+// A session decides to park, a question lands, and only then does the node
+// keep its park: the session never took the line, and nothing lands after
+// to wake it. A session's harness weighs a line it heard for some seconds
+// before it holds it as handed over, past which no park passes it. So a
+// line that gives a session a turn is owed to it from when it landed here,
+// by the node's clock, until a judgement of the sessions begun thirty
+// seconds after still reads the session running; a session that parks with
+// one owed is woken as the node marks its park, with no judgement of the
+// sessions after, be it a millisecond after the line or a millisecond short
+// of the thirty seconds, whatever turn it was read in between.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_parks_with_a_line_it_may_not_have_taken_is_woken_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -404,10 +400,9 @@ async fn a_session_that_parks_with_a_line_it_may_not_have_taken_is_woken_at_once
 
 // A session's presence is written, and a line lands for it before a
 // judgement of the sessions has read it: the look that line asks
-// finds no seat going by its address. The line is kept until a
-// judgement that began after it landed has ended, which reads the
-// seat, so it is owed the seat, and wakes it where it parks without
-// having taken it.
+// finds no session going by its address. The line is kept until a judgement
+// that began after it landed has ended, which reads the session, so it is
+// owed the session, and wakes it where it parks without having taken it.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_lands_for_a_session_no_judgement_has_read_is_owed_it_once_one_does() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -467,8 +462,8 @@ async fn a_line_for_a_session_no_judgement_has_read_is_owed_it_long_after_its_no
 
 // A node marks a park on its own thread and tells of it after, and
 // a look made away from that thread may run between the two: it
-// reads the mark, wakes the seat from that very park, and only then
-// hears of the park. The seat is being started all the same, so a
+// reads the mark, wakes the session from that very park, and only then
+// hears of the park. The session is being started all the same, so a
 // further line for it writes no second wake, which a park marked
 // after it was woken does.
 #[tokio::test(start_paused = true)]
@@ -492,11 +487,11 @@ async fn a_session_woken_from_a_park_before_its_node_told_of_it_is_still_being_s
     assert_eq!(woken_for(&wake), Some(after), "it parked anew since");
 }
 
-// One count holds for the node, whoever sent the lines: six seats a
-// minute, the seat owed its line longest first, whatever its name.
-// A wake past it is owed, never dropped: the log says once how many
-// wait, and each is woken as the count next allows, with no new
-// line landing for it and none woken twice.
+// One count holds for the node, whoever sent the lines: six sessions a
+// minute, the session owed its line longest first, whatever its name. A
+// wake past it is owed, never dropped: the log says once how many wait, and
+// each is woken as the count next allows, with no new line landing for it
+// and none woken twice.
 #[tokio::test(start_paused = true)]
 async fn a_node_wakes_six_sessions_a_minute_the_one_owed_longest_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -542,7 +537,7 @@ async fn a_node_wakes_six_sessions_a_minute_the_one_owed_longest_first() {
     assert_eq!(woken(), 7, "the seventh is dropped, or waits on a line");
 
     // Each holder takes its wake; none is written again, though
-    // the five minutes a seat woken is read as being started pass.
+    // the five minutes a session woken is read as being started pass.
     for wake in &wakes {
         fs::remove_file(wake).expect("the wake is taken");
     }
@@ -553,11 +548,11 @@ async fn a_node_wakes_six_sessions_a_minute_the_one_owed_longest_first() {
 }
 
 // A wake counts against the six for a minute from when it was made,
-// not from when the first of them was: three seats woken, and three
-// half a minute later, leave seven waiting, of which three are
-// woken as the first three's minute ends, three as the next three's
-// does, and the last a minute after the wakes before it, each by
-// the node's own timer, set again for as long as one waits.
+// not from when the first of them was: three sessions woken, and three half
+// a minute later, leave seven waiting, of which three are woken as the
+// first three's minute ends, three as the next three's does, and the last a
+// minute after the wakes before it, each by the node's own timer, set again
+// for as long as one waits.
 #[tokio::test(start_paused = true)]
 async fn a_wake_counts_for_a_minute_from_when_it_was_made() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -587,8 +582,8 @@ async fn a_wake_counts_for_a_minute_from_when_it_was_made() {
 // On a machine whose sessions run as the node's own account, the
 // sender and the link wake a parked session from its own marker, as
 // they always did: its node wakes nothing, keeps no line as owed and
-// writes nothing beside its holds. A room's node, which the same
-// one read as is, wakes for the next.
+// writes nothing beside its holds. A worker's node, which the same one read
+// as is, wakes for the next.
 #[tokio::test]
 async fn a_node_whose_sessions_run_as_its_own_account_wakes_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -618,10 +613,10 @@ async fn a_node_whose_sessions_run_as_its_own_account_wakes_none() {
     assert_eq!(woken_for(&wake), Some(asked));
 }
 
-// A wake file that can't be written leaves the seat owed its line:
-// the log says so once a seat, however often the node looks, the
-// try spends none of the minute's six, and the seat is woken as its
-// folder is the node's alone again.
+// A wake file that can't be written leaves the session owed its line: the
+// log says so once a session, however often the node looks, the try spends
+// none of the minute's six, and the session is woken as its folder is the
+// node's alone again.
 #[tokio::test]
 async fn a_wake_that_cannot_be_written_is_said_once_and_made_once_it_can() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -663,13 +658,12 @@ async fn a_wake_that_cannot_be_written_is_said_once_and_made_once_it_can() {
     assert_eq!(says(unwoken), 0, "it is said once more as it mends");
 }
 
-// A seat woken still reads as parked while its holder waits its turn
-// to start it. A further line for it in that time is settled as the
-// first was: no second wake is written, which would start it once
-// more for nothing after it next parks, and none is counted against
-// the minute's six. It is woken again once its hold's record has
-// said it started, or five minutes on, where its holder never took
-// the first.
+// A session woken still reads as parked while its holder waits its turn to
+// start it. A further line for it in that time is settled as the first was:
+// no second wake is written, which would start it once more for nothing
+// after it next parks, and none is counted against the minute's six. It is
+// woken again once its hold's record has said it started, or five minutes
+// on, where its holder never took the first.
 #[tokio::test(start_paused = true)]
 async fn a_session_woken_is_not_woken_again_while_its_holder_waits_to_start_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");

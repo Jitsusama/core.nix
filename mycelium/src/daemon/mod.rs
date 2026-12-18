@@ -234,10 +234,10 @@ pub trait Steers: Send + Sync + 'static {
     /// Carries `quest`'s sessions to the machine `to` as the person asks,
     /// from whichever machine runs them, answering where each went, or
     /// why it wasn't carried: only the person's own login asks it. Said
-    /// with `why`, it is a program's ask that the room the quest's seat
-    /// runs on carry it to the room `to`, answered once that room's
-    /// node has told its seat, or why it didn't; `standing` says how
-    /// long that order stands, or that the program takes it back.
+    /// with `why`, it is a program's ask that the machine the quest's
+    /// session runs on carry it to the machine `to`, answered once that
+    /// machine's node has told its session, or why it didn't; `standing`
+    /// says how long that order stands, or that the program takes it back.
     fn carry(
         &self,
         quest: &str,

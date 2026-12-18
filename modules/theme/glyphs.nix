@@ -2388,6 +2388,9 @@ in
   # disappearing at a window edge instead of a screen edge"): fallen in from over
   # the screen's top with his legs out and his ear flown up, his legs down for
   # the ground, squashed onto it, and sprung up off it with his fore legs tucked.
+  # Falling he's one size (Joel, 2026-12-17 23:10Z: "sizing, animation quality"):
+  # legs out he was 359 lit and legs down 428, a fifth bigger and his head four
+  # rows higher between two drawings of one fall; they're 385 and 412, a row apart.
   puppyDroppingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2437,6 +2440,38 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyWaitingLanding;
   };
+  # Shaking that fall off where he landed (the same words of Joel's), sat as he fell,
+  # side on or facing: two drawings each, his head tossed a column toward his shoulder
+  # and then a column away, his eyes squeezed to a line, the ear on the side he tosses
+  # from flung out level and the other hanging, two tufts on his crown changing places,
+  # and his tail's knob and a tuft on his haunch a beat behind his head, his body and
+  # his feet still. In B the flung ear's tip or the knob's lies a column past his sit's
+  # ink, columns 4 to 27, which touches nothing. Landed, he sat up as if he hadn't
+  # fallen, where she shakes.
+  puppySettlingShakingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingShakingA;
+  };
+  puppySettlingShakingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingShakingB;
+  };
+  puppyWaitingShakingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingShakingA;
+  };
+  puppyWaitingShakingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingShakingB;
+  };
   puppySpringing = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2444,7 +2479,7 @@ in
     pixels = animals.puppySpringing;
   };
   # The same four with his pack on, and with his pack and a letter, its top edge ending
-  # at column 10 and at row 21, 17, 21 and 15 in turn; and after each four his gather
+  # at column 10 and at row 19, 18, 21 and 15 in turn; and after each four his gather
   # before the spring, his rump down under his pack as puppySquatting's is, the letter
   # where he stands with it.
   puppyPostingDroppingA = {

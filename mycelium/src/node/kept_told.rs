@@ -183,7 +183,7 @@ impl<S: Store> Shared<S> {
     /// What it gives: a hand, or a shell, reads what a boot would
     /// bring back and what it would not, and what the boot before
     /// this one ended that is not back yet, without reading the
-    /// folder, which on a room is the node's account's alone.
+    /// folder, which on an agents' machine is the node's account's alone.
     ///
     /// # Errors
     ///

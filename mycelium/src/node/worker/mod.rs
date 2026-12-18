@@ -8,10 +8,10 @@
 //! hold or its end, hears the groups its presence lists and what
 //! the machine's says, and pivots nothing. It sprouts a lane below its
 //! hold ([`sprout`]), borrows a builder of the machine that made it
-//! ([`lend`]) and runs a command on a room beside it ([`run`]), each for
+//! ([`lend`]) and runs a command on a worker beside it ([`run`]), each for
 //! the session the kernel's word names, and reads its machine's cells
 //! ([`cells`]), or, from a hold the node started looser than strict on a
-//! room, the realm ([`reads`]). A node started to say so says a room's
+//! worker, the realm ([`reads`]). A node started to say so says a worker's
 //! reader what its cells want of outside sources ([`wanted`]), takes what
 //! it found and says a lane what its cell was told ([`sensed`]).
 

@@ -1021,9 +1021,8 @@ cheek, through the middle (`battingMid`) and out low. A swat at the pointer towa
 tail is her right fore paw (`battingRight`). A play in place keeps one pace throughout,
 drawn once for the whole of it, where each drawing's time was drawn apart.
 
-After a fall, when a window closes under her, she "shook it off" by turning to face him
-and freezing a third of a second in the drawing she washes in: the same cleaning, where
-none belongs. She shakes on her feet now, in profile as she landed (`MarginCatFalls.js`'s
+After a fall she "shook it off" turned to him, frozen a third of a second in the drawing
+she washes in. She shakes on her feet now, in profile as she landed (`MarginCatFalls.js`'s
 `shakes()`): from her crouch, two drawings of her stand turn and turn about six times,
 her eyes shut, her head and ears tossed one way and her tail the other, the fur along her
 back up in tufts (`shakingA`, `shakingB`), and she walks on from there.
@@ -1365,7 +1364,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-rounds.qml`: "he lands beside her a quarter of a second"
 - Held by `margin-cat-rounds.qml`: "he lands clear of her by his own width"
 - Held by `margin-cat-rounds.qml`: "he lays the pile out again in one shove"
-- Held by `margin-cat-rounds.qml`: "is held out again inside two seconds"
+- Held by `margin-cat-rounds.qml`: "is held out again inside 2.2 seconds"
 - Held by `margin-cat-follows.qml`: "he packs in one rake and stands, his bag on"
 - Held by `margin-cat-follows.qml`: "he runs after her along the tops"
 - Held by `margin-cat-follows.qml`: "never within 62 pixels of her as she walks"
@@ -1564,8 +1563,8 @@ bottom of the screen where it disappears. the yarn ball itself looks too much li
 ball."
 
 At 19:24Z: "the bag on his back doesn't look great". It's a canvas bag now, across his
-back, bigger than a letter. At 16:33Z: "he holds a letter smaller than the ones that
-are put down which looks like shit". It's drawn over him now, whole.
+back. At 16:33Z: "he holds a letter smaller than the ones that are put down which looks
+like shit". It's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
@@ -1604,7 +1603,9 @@ or off him."
 
 - Held by `margin-cat-pets.qml`: "his bag is the laid bag's own pixels wherever he has it"
 - Held by `margin-cat-pets.qml`: "sat, his every sit is one height and no smaller than he stands"
-- Owed since 2026-12-17: timing, his holds on her beat; animation quality, his set-off, his
-  halt, and his bag carried down in sight.
+- Held by `margin-cat-pets.qml`: "falling, he is one size legs out and legs down"
+- Held by `margin-cat-pets.qml`: "shaking a fall off, his head tosses a column each way"
+- Owed since 2026-12-17: timing, his holds on her beat; animation quality, his set-off,
+  his halt, his bag carried in sight.
 
 [design]: ../../docs/design.md

@@ -41,8 +41,8 @@ fn not_its_maker(why: &str) -> Value {
     json!({"not-its-maker": {"why": why}})
 }
 
-/// Skiff, a room [`MAKER`] made that no person works on, asked by the
-/// end of a link, keeping stops in the folder that comes second.
+/// Skiff, an agents' machine [`MAKER`] made that no person works on, asked
+/// by the end of a link, keeping stops in the folder that comes second.
 fn skiff_a_machine(dir: &Path) -> (Shared<Memory>, PathBuf) {
     let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
     let stops = dir.join("stops");
@@ -184,7 +184,8 @@ async fn a_stops_record_is_kept_and_dropped_at_the_word_its_makers_link_hands_on
     );
 }
 
-/// Why a room refuses an asker that hands on no word of its maker's.
+/// Why an agents' machine refuses an asker that hands on no word of its
+/// maker's.
 const NO_MAKERS: &str = "skiff keeps and drops a stop's record only at the word of the \
                          machine that made it, handed on by the end of its link with that \
                          machine, and this asker isn't believed to hand on that machine's \
@@ -205,7 +206,7 @@ async fn a_stops_record_is_kept_and_dropped_for_no_asker_but_the_end_of_its_make
         )),
         "asked at its own socket, it says where to ask"
     );
-    // A room beside it, which its record doesn't name.
+    // A machine beside it, which its record doesn't name.
     assert_eq!(
         asked_of_stops(&machine, keep(&stop_1(), BESIDE)).await,
         Ok(not_its_maker(NO_MAKERS))
@@ -446,8 +447,8 @@ async fn a_machines_stops_folder_holds_so_many_records_and_a_record_is_only_so_l
 
 // The desk's second pin: a record is staged under a name made anew
 // and never through a link. And a drop takes the name away whoever
-// laid what is under it: a record a command run on the room as the
-// person's wrote, on a room whose node came to keep the folder
+// laid what is under it: a record a command run on the machine as the
+// person's wrote, on an agents' machine whose node came to keep the folder
 // since, is ended by this road, where one that took away only its
 // own left that stop standing for good, asked each minute.
 #[tokio::test]
@@ -661,7 +662,7 @@ async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
 }
 
 // What asks resumes a stop by keeping its record again, so the order
-// it was sent in stays read on the room. Left to pile up, the resumed
+// it was sent in stays read on the machine. Left to pile up, the resumed
 // would have the bound refuse a stop that stands for the sake of
 // ones that hold nobody.
 #[tokio::test]

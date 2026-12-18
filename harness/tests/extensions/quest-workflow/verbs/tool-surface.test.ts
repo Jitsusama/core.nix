@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { initTheme } from "@earendil-works/pi-coding-agent";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
@@ -86,6 +87,21 @@ describe("the hypha tool", () => {
 
 		expect(tool.name).toBe("hypha");
 		expect(tool.promptGuidelines?.join("\n")).toContain("`germinate`");
+	});
+
+	// A session told only where temporary files go kept a result there
+	// and lost it when it was moved: the rule and its skill say the one
+	// thing a move does with that folder, in the same words.
+	it("says a move leaves $TMPDIR behind, as its skill says it", () => {
+		const said =
+			"A move to another machine takes the scratch folder and leaves $TMPDIR behind, so put what a later step reads in the scratch folder.";
+		const skill = readFileSync(
+			new URL("../../../../skills/hypha-convention/SKILL.md", import.meta.url),
+			"utf8",
+		);
+
+		expect(registered().promptGuidelines?.join("\n")).toContain(said);
+		expect(skill.replace(/\s+/g, " ").replaceAll("`", "")).toContain(said);
 	});
 
 	it("declares no word the mycelium's replaced", () => {

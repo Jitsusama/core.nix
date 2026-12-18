@@ -6,7 +6,7 @@
 //! (PROTOCOL.md's `Joined`).
 //!
 //! A join in a terminal is at it for as long as it runs. One that
-//! is a hold's own program, as a window's seat is, runs on with no
+//! is a hold's own program, as a window's session is, runs on with no
 //! terminal joined to its hold, and nobody is at it then: it is said
 //! only while that hold counts a terminal ([`Windows`]).
 

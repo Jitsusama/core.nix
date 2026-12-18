@@ -1,7 +1,7 @@
-//! A run a room's seat asks to its end on the room beside it, over a
-//! link whose two ends are both real: asked of its own node's worker
-//! socket, carried by the end of the link the other room dialled, let
-//! by that room's own end, and said back whole.
+//! A run an agents' machine's session asks to its end on the machine beside
+//! it, over a link whose two ends are both real: asked of its own node's
+//! worker socket, carried by the end of the link the other machine dialled,
+//! let by that machine's own end, and said back whole.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -14,7 +14,7 @@ use super::*;
 /// runtime.
 type OwnEnd = BufReader<UnixStream>;
 
-/// The quest skiff's seat works on, as its presence says.
+/// The quest skiff's session works on, as its presence says.
 pub(super) const QUEST: &str = "QEST-20261106-KP0L6A";
 
 /// How many bytes tern's node says of each run it is handed: far more
@@ -24,8 +24,8 @@ const FLOOD: usize = 4 * 1024 * 1024;
 /// The bytes of one piece of that.
 const PIECE: usize = 1 << 16;
 
-/// Declares, beside `socket`, a room as its image does: paid for,
-/// cutting a tree for a start's zone, with an agent fence beside the
+/// Declares, beside `socket`, an agents' machine as its image does: paid
+/// for, cutting a tree for a start's zone, with an agent fence beside the
 /// strict one that opens no forge and no secret, whose launcher
 /// makes an arrival a session.
 pub(super) fn declares_a_machine(socket: &Path) {
@@ -42,9 +42,9 @@ pub(super) fn declares_a_machine(socket: &Path) {
         .expect("what it declares is written");
 }
 
-/// Where the room at `socket` keeps what it shares, kestrel kept as
-/// the machine that made it, which said `beside` was given [`QUEST`]
-/// and whose share of it laid its folder here.
+/// Where the machine at `socket` keeps what it shares, kestrel kept as the
+/// machine that made it, which said `beside` was given [`QUEST`] and whose
+/// share of it laid its folder here.
 pub(super) fn shares_of_a_machine(socket: &Path, beside: &str) -> Places {
     let folder = socket.with_file_name("places");
     let state = folder.join("state");
@@ -161,9 +161,9 @@ fn linked(skiff: (&Memory, &Path, &Path), tern: &Path, shares: Places) {
     });
 }
 
-/// Skiff as a room's node judges and answers, its record of runs and
-/// what it declares beside `socket`: its sessions run as an account
-/// of their own, it keeps kestrel as the machine that made it, and
+/// Skiff as an agents' machine's node judges and answers, its record of
+/// runs and what it declares beside `socket`: its sessions run as an
+/// account of their own, it keeps kestrel as the machine that made it, and
 /// the one session in the hold this process runs below, which it
 /// started in the agent fence, says it works on [`QUEST`]. Its own
 /// socket takes each client there as a node's does.
@@ -204,13 +204,13 @@ fn skiff_given_a_session(dir: &Path, socket: &Path, store: &Memory) -> Shared<Me
     skiff
 }
 
-/// What skiff's seat is answered the run of `command` on tern, asked
-/// of `machine`'s worker socket again until its node takes it, since
-/// nothing tells a test when a link carries what a node asks: how
-/// many bytes the run said on its output, and how it ended. The session
-/// asks on the case's own runtime, whose clock is paused: the wait
-/// from one ask to the next passes no time of the wall's, and the
-/// clock moves only once nothing here has work left.
+/// What skiff's session is answered the run of `command` on tern, asked of
+/// `machine`'s worker socket again until its node takes it, since nothing
+/// tells a test when a link carries what a node asks: how many bytes the
+/// run said on its output, and how it ended. The session asks on the case's
+/// own runtime, whose clock is paused: the wait from one ask to the next
+/// passes no time of the wall's, and the clock moves only once nothing here
+/// has work left.
 async fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
     let asked = format!("{}\n", json!({"Run": {"on": "tern", "command": command}}));
     let began = tokio::time::Instant::now();

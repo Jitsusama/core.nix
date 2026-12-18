@@ -244,7 +244,7 @@ fn furnished(home: &Path, kept: &[(&str, &str)], there: &[(&str, &str)]) {
         .mode(0o700)
         .create(home.join("r").join("mycelium"))
         .expect("its runtime folder is made");
-    // A worker, as a room is: one paid for.
+    // A worker, as an agents' machine is: one paid for.
     let config = home.join("c").join("mycelium");
     fs::create_dir_all(&config).expect("its configuration's folder is made");
     let fence = json!({"builders": [], "forges": [], "secrets": []});

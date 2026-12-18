@@ -1,7 +1,7 @@
-//! A run a room's session asks of a room beside its own through the
-//! worker socket: asked of that room for the quest its session's
-//! presence says, refused where it names any other machine, and
-//! counted by the room asked alone, never by the hold that asks.
+//! A run a worker's session asks of a worker beside its own through the
+//! worker socket: asked of that machine for the quest its session's
+//! presence says, refused where it names any other machine, and counted by
+//! the machine asked alone, never by the hold that asks.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,10 +33,10 @@ mod through;
 /// How long a test waits on an answer before failing.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// The quest the room's session works on, as its presence says.
+/// The quest the machine's session works on, as its presence says.
 const QUEST: &str = "QEST-20261106-KP0L6A";
 
-/// A run asked of a room by this process: what it is answered, a line
+/// A run asked of a worker by this process: what it is answered, a line
 /// each, and the end of the connection that asks it, which hangs up
 /// once dropped.
 struct Asked {
@@ -99,7 +99,7 @@ fn on(machine: &str) -> Value {
     json!({"on": machine, "command": ["true"]})
 }
 
-/// Each run `runs` holds, as its room was asked it.
+/// Each run `runs` holds, as its machine was asked it.
 fn asked_of(runs: &Mutex<Vec<(Run, mpsc::Sender<Ran>)>>) -> Vec<Run> {
     let runs = runs.lock().expect("what the room was asked");
     runs.iter().map(|(run, _)| run.clone()).collect()
@@ -128,7 +128,7 @@ async fn a_session_runs_a_command_on_a_machine_beside_its_own_for_the_quest_its_
     let said = vec![Ran::Out("cmFuCg==".to_owned()), Ran::Exited(3)];
     let tern = machine.asks.running_as("tern", said);
     let kestrel = machine.asks.running_as("kestrel", Vec::new());
-    // Pi's own record of the session names another quest: on a room a
+    // Pi's own record of the session names another quest: on a worker a
     // fenced shell may write it, so no run asked here reads it.
     let records = &machine.runs.trees.sessions;
     fs::create_dir_all(records).expect("pi's records");
@@ -238,8 +238,8 @@ async fn a_run_names_a_worker_machine_beside_this_one_and_no_other_machine() {
             ),
         );
     }
-    // A machine that keeps none as having made it is no room: one it
-    // made would take its run as its maker's.
+    // A machine that keeps none as having made it is no agents' machine:
+    // one it made would take its run as its maker's.
     let mut unshared = skiff.clone();
     unshared.shares = None;
     fs::remove_file(dir.path().join("state").join("made-by")).expect("its maker's record goes");
@@ -517,7 +517,7 @@ async fn a_run_is_asked_only_from_a_hold_its_machines_node_says_it_started_loose
     );
     fs::remove_file(&said).expect("what said its fence goes");
     crate::hold::say_fenced(&machine.held, "5e551011", Kind::Strict).expect("said strict");
-    // A machine that is no room beside is asked, and nothing says so.
+    // A machine that is no worker beside is asked, and nothing says so.
     assert_eq!(
         refused(&machine, on("gull")).await,
         format!("this node says 5e551011 runs strictly fenced, {none}"),
@@ -583,8 +583,8 @@ async fn a_run_takes_a_command_of_eight_kibibytes_at_most_and_not_of_none() {
 }
 
 // A run ends when its asker stops waiting, on the worker socket as on
-// the node's own: a seat that gives up must leave nothing running on
-// the room beside.
+// the node's own: a session that gives up must leave nothing running on the
+// worker beside.
 #[tokio::test]
 async fn an_asker_that_hangs_up_or_says_more_stops_its_run() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -614,8 +614,8 @@ async fn an_asker_that_hangs_up_or_says_more_stops_its_run() {
 }
 
 // The worker socket takes it as it takes a sprout: the first and only
-// ask of a connection of its own, with a room and a command and
-// nothing else, so nothing a session adds names a quest or a folder.
+// ask of a connection of its own, with a worker and a command and nothing
+// else, so nothing a session adds names a quest or a folder.
 #[tokio::test]
 async fn the_worker_socket_takes_a_run_as_a_connections_first_ask_with_nothing_added() {
     let dir = tempfile::tempdir().expect("a temporary folder");

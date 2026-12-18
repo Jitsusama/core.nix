@@ -1,9 +1,9 @@
 //! The tests of what a carry's own line lends its arrival
 //! ([`Shared::admits_arriving`]): the bookings of the address that
 //! line names and nothing wider, so no weighing of the start, early
-//! or late, takes a room for agents that another's make booked; and
-//! the log says when a line read ahead of a start's waits lends it
-//! nothing at its placing.
+//! or late, takes a machine for agents that another's make booked; and the
+//! log says when a line read ahead of a start's waits lends it nothing at
+//! its placing.
 
 use super::*;
 
@@ -36,7 +36,7 @@ fn harbours_line() -> (String, String) {
 }
 
 /// Books tern anew for `asker`, as a make of skiff's would once the
-/// room was let go.
+/// machine was let go.
 fn tern_booked_anew_for(skiff: &Shared<Memory>, asker: &str) {
     let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
     let mut made = made_by("/usr/bin/lend", "tern", stays);
@@ -131,7 +131,7 @@ async fn the_log_says_a_line_read_ahead_lends_nothing_at_the_placing() {
 }
 
 // A machine nobody booked is every start's, so a line read while
-// its room stood unbooked is neither lent nor said withheld.
+// its machine stood unbooked is neither lent nor said withheld.
 #[tokio::test]
 async fn a_line_to_a_machine_nobody_booked_is_neither_lent_nor_said() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -217,10 +217,10 @@ async fn a_machine_its_asker_takes_is_neither_lent_nor_said_withheld() {
     assert!(!says_of_the_line(&said), "so nothing is said: {said:?}");
 }
 
-// And a room made for agents to share is every agent's start's,
-// whoever booked it: an agent's arrival there is its asker's to
-// place, the line lending and withholding nothing, where the
-// person's is still held from it.
+// And a machine made for agents to share is every agent's start's, whoever
+// booked it: an agent's arrival there is its asker's to place, the line
+// lending and withholding nothing, where the person's is still held from
+// it.
 #[tokio::test]
 async fn a_machine_for_agents_is_an_agent_askers_own_whatever_the_line_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -40,7 +40,6 @@
  * written, and goes back where that fails (stage.ts).
  */
 
-import { createHash } from "node:crypto";
 import { basename } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { bundleTree } from "../../core/work/carry.ts";
@@ -49,6 +48,7 @@ import type { CarriedAbove } from "./above.ts";
 import { BRANCHES_BUNDLE, branchesAlong } from "./branches-along.ts";
 import { patchChanges } from "./changes.ts";
 import type { RanBehind } from "./current-code.ts";
+import { nameFor } from "./handed-name.ts";
 import {
 	doneFileOf,
 	type HandedTree,
@@ -102,11 +102,12 @@ import { handoverMade, type Stage, staged } from "./stage.ts";
 import { packedAway } from "./start-fenced.ts";
 import {
 	handedAs,
+	type Placing,
+	placedBy,
 	ranIn,
 	type StartPlaced,
 	type StartStays,
 	startAt,
-	startGoing,
 } from "./start-placed.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch, timedAs } from "./timings.ts";
@@ -146,6 +147,8 @@ export interface Carrying extends StandingCarried, Lays {
 	 * One that stays is no tree of this carry's.
 	 */
 	readonly start?: StartPlaced | StartStays | undefined;
+	/** Those of its hypha's trees among `trees` named at a place of their own too (along-placed.ts). */
+	readonly placed?: readonly StartPlaced[] | undefined;
 	/**
 	 * The cloud room this machine is, where a fenced command writes a
 	 * tree's own settings: each tree's git runs with them put aside
@@ -296,6 +299,7 @@ async function carryAll(
 			: await watch.step("session", () =>
 					logBeside(file, stage.folder, largest, carrying),
 				);
+	const start = placedBy(carrying.start, carrying.placed);
 	const trees = await stageTrees(
 		exec,
 		paths,
@@ -307,7 +311,7 @@ async function carryAll(
 		pins,
 		carrying.room?.store,
 		false,
-		startGoing(carrying.start),
+		start,
 	);
 	const optional = new Set(
 		(carrying.optional ?? []).map((path) => folderNamed(path, home)),
@@ -322,7 +326,6 @@ async function carryAll(
 		const untried = last.filter((one) => !trees.includes(one));
 		throw new CarryNotWhole([...trees, ...untried]);
 	}
-	const start = startGoing(carrying.start);
 	const handed = trees.flatMap((one) =>
 		one.kind === "carried" ? [handedAs(one.tree, one.path, home, start)] : [],
 	);
@@ -550,8 +553,8 @@ export async function carryQuestTrees(
  * Each tree at `paths` carried into the staging folder `stage`, each
  * timed on `watch`, which hears of every one refused; one of `pinned`,
  * the snapshots the work tool pinned, stays here where its checkout is
- * gone ({@link carryTreeAway}). The checkout `start` names is staged
- * under its place's name, as its done file names it.
+ * gone ({@link carryTreeAway}). Each tree `start` names at a place of
+ * its own is staged under that place's name, as its done file names it.
  */
 async function stageTrees(
 	exec: Exec,
@@ -564,7 +567,7 @@ async function stageTrees(
 	pins: Pins,
 	store: string | undefined,
 	untilRefused = false,
-	start?: StartPlaced,
+	start?: Placing,
 ): Promise<TreeCarried[]> {
 	const trees: TreeCarried[] = [];
 	for (const path of paths) {
@@ -774,26 +777,4 @@ export async function carryTreeAway(
 		...(others === undefined ? {} : { others }),
 	};
 	return { kind: "carried", path, tree, ...(never ? { never } : {}) };
-}
-
-/**
- * What a tree's files are named in the handover: its folder's name, for
- * a person reading the folder, and a short hash of its whole path and
- * its `owner`, the session or quest whose done file names them. So two
- * trees of one name never share one, and nor do two sessions of one
- * quest carrying one tree: the handover is the quest's, and a carry
- * writing over another session's bundle would leave that session's done
- * file naming bytes it never carried. The hash is 64 bits, since a
- * clash would put one tree's bundle under another's name and nothing
- * checks for one.
- */
-export function nameFor(path: string, owner: string): string {
-	const readable = basename(path)
-		.replace(/[^A-Za-z0-9._-]/g, "-")
-		.replace(/^[.-]+/, "");
-	const hash = createHash("sha256")
-		.update(`${owner}\0${path}`)
-		.digest("hex")
-		.slice(0, 16);
-	return `${readable || "tree"}-${hash}`;
 }

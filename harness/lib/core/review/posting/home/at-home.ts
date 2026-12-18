@@ -73,8 +73,14 @@ const SHAPE =
 const PULL_PAGE =
 	/^https:\/\/([a-z0-9.-]+)\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)$/;
 
-/** The words read: the row's, then the page last. */
-export function asked(words: readonly string[]): Asked {
+/**
+ * The words read: the row's, then the page last. `does` says what
+ * this machine does on a listed host for another machine.
+ */
+export function asked(
+	words: readonly string[],
+	does = "a review is posted on",
+): Asked {
 	const hosts: string[] = [];
 	const rows = words.slice(0, -1);
 	for (let at = 0; at < rows.length; at += 2) {
@@ -96,7 +102,7 @@ export function asked(words: readonly string[]): Asked {
 	if (!hosts.includes(host)) {
 		return {
 			ok: false,
-			why: `${host} is not on this machine's list of hosts a review is posted on for another machine`,
+			why: `${host} is not on this machine's list of hosts ${does} for another machine`,
 		};
 	}
 	return { ok: true, page, host, owner, repo, number };
@@ -199,7 +205,14 @@ export function keptIn(file: string): KeptPost[] {
 		const pull = text(one, "pull");
 		const head = text(one, "head");
 		const verdict = text(one, "verdict");
-		if (pull !== undefined && head !== undefined && isVerdict(verdict)) {
+		if (pull === undefined || head === undefined) continue;
+		if (isRecord(one) && one.undone === true) {
+			// A post the host did not take: the line written before it goes.
+			const at = kept
+				.map((post) => post.pull === pull && post.head === head)
+				.lastIndexOf(true);
+			if (at >= 0) kept.splice(at, 1);
+		} else if (isVerdict(verdict)) {
 			kept.push({ pull, head, verdict });
 		}
 	}
@@ -304,30 +317,62 @@ async function post(
 	};
 }
 
-/** Write down that this road posted `draft` on `page`. Never throws. */
+/**
+ * Write one line of this road's record of `draft` on `page`: that it
+ * is being posted, or, with `undone`, that the host did not take it.
+ *
+ * @throws Where the record can't be written.
+ */
 function keep(
 	deps: HomeDeps,
 	page: string,
 	draft: HomeDraft,
-	bytes: number,
-	on: LetBy,
+	said: { bytes: number; on: LetBy } | { undone: true },
 ): void {
+	mkdirSync(dirname(deps.record), { recursive: true });
+	appendFileSync(
+		deps.record,
+		`${JSON.stringify({
+			at: new Date((deps.now ?? Date.now)()).toISOString(),
+			pull: page,
+			head: draft.head,
+			verdict: draft.verdict,
+			...said,
+		})}\n`,
+		{ mode: 0o600 },
+	);
+}
+
+/**
+ * Post `draft` with its line of the record written first, so a
+ * record that can't be written posts nothing: one review a head and
+ * an approval that stays are read from it. A post the host did not
+ * take has its line taken back; where that can't be written either,
+ * the line stands and this road posts no second review at that head.
+ */
+async function recorded(
+	deps: HomeDeps,
+	page: string,
+	draft: HomeDraft,
+	said: { bytes: number; on: LetBy },
+	posts: () => Promise<{ url?: string; inBody: number }>,
+): Promise<{ url?: string; inBody: number }> {
 	try {
-		mkdirSync(dirname(deps.record), { recursive: true });
-		appendFileSync(
-			deps.record,
-			`${JSON.stringify({
-				at: new Date((deps.now ?? Date.now)()).toISOString(),
-				pull: page,
-				head: draft.head,
-				verdict: draft.verdict,
-				bytes,
-				on,
-			})}\n`,
-			{ mode: 0o600 },
+		keep(deps, page, draft, said);
+	} catch (error) {
+		throw new Error(
+			`this machine's record of what it posts could not be written, so nothing was posted: ${error instanceof Error ? error.message : String(error)}`,
 		);
-	} catch {
-		// The review has landed, and the pull's page shows it.
+	}
+	try {
+		return await posts();
+	} catch (error) {
+		try {
+			keep(deps, page, draft, { undone: true });
+		} catch {
+			// The line stands: closed, as the comment above says.
+		}
+		throw error;
 	}
 }
 
@@ -378,8 +423,14 @@ export async function postAtHome(
 		if (!verdict.posts) return { code: verdict.ends, why: verdict.why };
 		const refused = gated(draft, deps.workings);
 		if (refused !== undefined) return { code: ENDS.gate, why: refused };
-		const landed = await post(deps, change, draft, await diff());
-		keep(deps, ask.page, draft, Buffer.byteLength(input), verdict.on);
+		const read = await diff();
+		const landed = await recorded(
+			deps,
+			ask.page,
+			draft,
+			{ bytes: Buffer.byteLength(input), on: verdict.on },
+			() => post(deps, change, draft, read),
+		);
 		const posted: HomePosted = {
 			...landed,
 			author: pull.author,

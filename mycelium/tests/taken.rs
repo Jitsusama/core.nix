@@ -395,7 +395,7 @@ fn a_node_whose_unit_names_a_record_not_whole_from_the_root_starts_told_of_none(
     );
 }
 
-// A unit names the queue's record its room's worker keeps in the node's
+// A unit names the queue's record its machine's worker keeps in the node's
 // environment, since a build from before the flag refuses it. The node
 // starts itself again with the file as its flag and the variable gone,
 // so nothing it starts reads as told of a record, and says on its log

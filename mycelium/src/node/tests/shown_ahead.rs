@@ -1,13 +1,12 @@
-//! A room's word of a session on the room beside it
-//! ([`super::shown_alone`]), said in one breath with the facts that
-//! say which rooms it links. The node hears what an end says of its
-//! sessions ahead of the facts that wait before it, so such a word
-//! is weighed before those facts are heard. These hold which links
-//! it is weighed by then: those of the facts it was said after, as
-//! hearing them in their order would weigh it, and no others.
-//! The first case is the one that failed, and the last two failed
-//! once it was mended; the rest held before each mend and hold what
-//! neither must lend.
+//! An agents' machine's word of a session on the machine beside it
+//! ([`super::shown_alone`]), said in one breath with the facts that say
+//! which machines it links. The node hears what an end says of its sessions
+//! ahead of the facts that wait before it, so such a word is weighed before
+//! those facts are heard. These hold which links it is weighed by then:
+//! those of the facts it was said after, as hearing them in their order
+//! would weigh it, and no others. The first case is the one that failed,
+//! and the last two failed once it was mended; the rest held before each
+//! mend and hold what neither must lend.
 
 use super::shown_alone::{Home, PlayedMachine, home, names, said_of, tells};
 use super::*;
@@ -98,9 +97,9 @@ async fn one_said_in_a_breath_with_the_facts_that_first_name_its_worker_machine_
     assert!(names(&all, "s-gull"), "it is listed: {all:?}");
 }
 
-// The facts said ahead of a word lend it no room they don't name:
-// one of a session on heron, said in a breath with facts that add
-// gull, is let go in the words it is let go by when heard in turn.
+// The facts said ahead of a word lend it no machine they don't name: one of
+// a session on heron, said in a breath with facts that add gull, is let go
+// in the words it is let go by when heard in turn.
 #[tokio::test]
 async fn one_said_in_a_breath_with_facts_that_name_another_machine_is_let_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -125,9 +124,9 @@ async fn one_said_in_a_breath_with_facts_that_name_another_machine_is_let_go() {
     );
 }
 
-// Only an end's own facts say which rooms it links: facts it says
-// under another machine's name are kept of no machine, and lend
-// the word said after them nothing.
+// Only an end's own facts say which machines it links: facts it says under
+// another machine's name are kept of no machine, and lend the word said
+// after them nothing.
 #[tokio::test]
 async fn one_said_in_a_breath_with_facts_of_another_machines_name_is_let_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -170,10 +169,10 @@ async fn one_said_in_a_breath_with_facts_of_another_machines_name_is_let_go() {
     );
 }
 
-// Facts say more rooms than an end keeps of them
-// (`link::stubs::MOST`), and those past the cut are rooms the end
-// never heard it links: a word of a session on one is let go,
-// said in a breath with those facts as said after them.
+// Facts say more machines than an end keeps of them (`link::stubs::MOST`),
+// and those past the cut are agents' machines the end never heard it links:
+// a word of a session on one is let go, said in a breath with those facts
+// as said after them.
 #[tokio::test]
 async fn one_said_in_a_breath_with_facts_that_name_its_worker_machine_past_the_cut_is_let_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -193,9 +192,9 @@ async fn one_said_in_a_breath_with_facts_that_name_its_worker_machine_past_the_c
 
     let all = skiff.lists().await;
     assert!(!names(&all, "s-gull"), "it is listed nowhere: {all:?}");
-    // Those facts, heard in their turn, take a row of a room past
-    // the cut off the list whatever the word was weighed by: that
-    // it was let go as it was weighed is what the log says.
+    // Those facts, heard in their turn, take a row of an agents' machine
+    // past the cut off the list whatever the word was weighed by: that it
+    // was let go as it was weighed is what the log says.
     let said = said_of(before, "s-gull");
     assert_eq!(said.len(), 1, "and the log says so once: {said:?}");
     assert!(
@@ -240,7 +239,8 @@ async fn one_said_between_facts_that_name_its_machine_and_facts_that_dont_is_lis
 
 // Of two facts said before a word, the last are the ones it was
 // said after: «links gull», «links gull no more» and then a word
-// of a session on gull is a word of a room the end links no more.
+// of a session on gull is a word of an agents' machine the end links no
+// more.
 #[tokio::test]
 async fn one_said_after_two_facts_is_weighed_by_the_last_of_them() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -262,9 +262,9 @@ async fn one_said_after_two_facts_is_weighed_by_the_last_of_them() {
     assert!(!names(&all, "s-gull"), "it is listed nowhere: {all:?}");
 }
 
-// A room says each session of the room beside it after the one
-// `Machine` that names that room, so the words that pass those
-// facts are many: each is weighed by them, not the first alone.
+// An agents' machine says each session of the machine beside it after the
+// one `Machine` that names that machine, so the words that pass those facts
+// are many: each is weighed by them, not the first alone.
 #[tokio::test]
 async fn each_said_in_a_breath_after_the_facts_that_name_its_worker_machine_is_listed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -352,8 +352,8 @@ async fn facts_of_another_machines_name_that_wait_keep_no_row_the_facts_heard_ta
     assert!(names(&all, "s-wren"), "wren's row stands: {all:?}");
 }
 
-/// What moved of `session` since its room last said it whole: its
-/// title, now `title`, as a room that takes patches is told it.
+/// What moved of `session` since its machine last said it whole: its title,
+/// now `title`, as an agents' machine that takes patches is told it.
 fn retitled(session: &str, title: &str) -> link::Frame {
     link::Frame::Patch {
         session: session.to_owned(),
@@ -367,8 +367,8 @@ fn retitled(session: &str, title: &str) -> link::Frame {
     }
 }
 
-// A room says a session whole once and what moved of it after, and
-// both go ahead of the facts they were said after. The mend above
+// An agents' machine says a session whole once and what moved of it after,
+// and both go ahead of the facts they were said after. The mend above
 // weighed the whole word by those facts and what moved by the links
 // heard before them, so of «links gull», a session on gull and its
 // new title in one breath the first was listed and the second took
@@ -408,7 +408,7 @@ async fn what_moved_of_one_said_in_a_breath_with_the_facts_that_name_its_machine
 // first and listed by the facts it was said after, and then the
 // first facts, which name no gull: they took its row off, and the
 // facts that name gull, heard after the share, brought none back.
-// Facts heard take no row of a room that facts of the same end,
+// Facts heard take no row of an agents' machine that facts of the same end,
 // still waiting, name.
 #[tokio::test]
 async fn one_said_after_facts_that_wait_behind_a_share_stays_listed_through_the_facts_before_it() {
@@ -486,13 +486,12 @@ fn those_said_before_facts_that_wait(tern: &PlayedMachine) -> Vec<link::Frame> {
         .collect()
 }
 
-// Facts that wait lend a sweep the rooms they name, and a word
-// nothing: one said before them is weighed by the facts it was
-// said after, heard or passed. Of «links wren», twenty words of
-// sessions on gull, a share and «links wren and gull» in one
-// breath, the first sixteen words pass the first facts and the
-// rest are heard after them, while the facts that name gull still
-// wait behind the share: each is let go, and none is listed once
+// Facts that wait lend a sweep the machines they name, and a word nothing:
+// one said before them is weighed by the facts it was said after, heard or
+// passed. Of «links wren», twenty words of sessions on gull, a share and
+// «links wren and gull» in one breath, the first sixteen words pass the
+// first facts and the rest are heard after them, while the facts that name
+// gull still wait behind the share: each is let go, and none is listed once
 // those facts are heard.
 #[tokio::test]
 async fn those_said_before_facts_that_wait_are_lent_no_worker_machine_those_facts_name() {

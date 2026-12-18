@@ -23,8 +23,8 @@
 //! The node says nothing of a gate's start or a lend's
 //! ([`crate::gate::asked`]) that its asker left the word out of: one
 //! begins no session and asks nobody, and it is relayed to the
-//! machine that made a room, whose node may be from before the word
-//! and would be asked no start that says it.
+//! machine that made an agents' machine, whose node may be from before the
+//! word and would be asked no start that says it.
 
 use std::time::Duration;
 
@@ -271,10 +271,10 @@ impl<S: Store> Shared<S> {
     /// names of itself ([`own_hold`]), or, where that names none
     /// and this node launches its machine's sessions, the hold this
     /// node's own word sees that presence in ([`Self::hold_by_wake`]),
-    /// if its record seats the session there. Another session's
-    /// seat of the same hold moves nothing, unlike a starter's
-    /// reading ([`Self::hold_left`]): a hold nobody attends is so
-    /// for each session in it.
+    /// if its record places the session there. Another session's place of
+    /// the same hold moves nothing, unlike a starter's reading
+    /// ([`Self::hold_left`]): a hold nobody attends is so for each session
+    /// in it.
     fn held_in<'a>(&self, session: &'a Session) -> Option<&'a str> {
         if let Some(held) = own_hold(session) {
             return Some(held);

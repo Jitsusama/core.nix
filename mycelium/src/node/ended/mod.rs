@@ -353,7 +353,7 @@ fn no_end(machine: &str, held: &str) -> String {
 }
 
 /// What this node keeps of a session it saw running here, on a
-/// machine whose sessions have no seats ([`Ran`]).
+/// machine whose sessions have no places ([`Ran`]).
 #[derive(Debug, Clone)]
 struct Sight {
     /// The latest look that saw it running.

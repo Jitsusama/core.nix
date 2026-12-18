@@ -39,7 +39,7 @@
 use std::collections::HashSet;
 
 use ready_rows::money::{dollars, maybe_about};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::cell_spend::{self, Untrusted};
 use crate::page::{self, Row};
@@ -203,7 +203,10 @@ pub fn rows(survey: &Survey, place: &str, cells: &[&Cell], seen: SpendSeen) -> V
         };
         // A figure short of a cell is else a dead end: its drawer says
         // what stands between it and the whole.
-        let mut acts = vec![json!({"key": "verb:copy", "copy": said})];
+        // A mark copies nothing: its one act opens why.
+        let copy = json!({"key": "verb:copy", "copy": said});
+        let copies = said != spoken.unread();
+        let mut acts: Vec<Value> = copies.then_some(copy).into_iter().collect();
         let drawer = why.map(|why| {
             acts.push(page::peek());
             json!({"title": name, "facts": [{"name": name, "said": why}]})
@@ -435,12 +438,15 @@ mod tests {
             let made = contract::made_of(&inputs, &place, &[]);
             let row = &made[&format!("row:{place}:spend:month")]["row"];
             let acts = row["acts"].as_array().map_or(0, Vec::len);
-            let peeks = if said.is_null() { 1 } else { 2 };
+            // A drawer brings its peek, and the unread mark takes the
+            // copy away, since a mark is nothing to paste.
+            let marked = row["side"] == json!([{"said": "\u{2026}"}]);
+            let peeks = usize::from(!said.is_null()) + usize::from(!marked);
             assert_eq!(
                 (&row["drawer"]["facts"][0]["said"], acts),
                 (&said, peeks),
-                "{case}: Month's drawer on {machine}'s page, and Peek beside Copy only \
-                 where it has one"
+                "{case}: Month's drawer on {machine}'s page, Peek only where it has \
+                 one and Copy only of an amount"
             );
         }
     }
@@ -655,9 +661,9 @@ mod tests {
         };
         assert_eq!(
             said(&survey, SpendSeen::Unread),
-            all(json!([{"said": "\u{2026}"}]), 2),
-            "a collection that read no day says no amount, whatever it holds, and its \
-             drawer says why"
+            all(json!([{"said": "\u{2026}"}]), 1),
+            "a collection that read no day says no amount, whatever it holds: its \
+             drawer says why, a peek away, and the mark copies nothing"
         );
         assert_eq!(
             said(&survey, SpendSeen::Hidden),
@@ -670,7 +676,7 @@ mod tests {
         };
         assert_eq!(
             said(&unbooked, SpendSeen::Read),
-            all(json!([{"said": "\u{2026}"}]), 2),
+            all(json!([{"said": "\u{2026}"}]), 1),
             "with no book of spans held, no amount and no none is said"
         );
         let mut quiet = read.spend().clone();
@@ -689,7 +695,7 @@ mod tests {
             said(&short, SpendSeen::Read),
             [
                 ("This Hour".to_owned(), json!([{"said": "$4.10+"}]), 2),
-                ("Week".to_owned(), json!([{"said": "\u{2026}"}]), 2),
+                ("Week".to_owned(), json!([{"said": "\u{2026}"}]), 1),
                 ("Month".to_owned(), json!([{"said": "about $1,350+"}]), 2),
             ],
             "a cell the book names nowhere is unread over every span: what the others \

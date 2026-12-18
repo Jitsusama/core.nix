@@ -30,7 +30,7 @@ import {
 	type WantKind,
 	wantId,
 } from "../../../../lib/internal/session/wants.ts";
-import { inboxOf } from "../../../../lib/mesh/steer.ts";
+import { inboxOf, type Steer } from "../../../../lib/mesh/steer.ts";
 import { talkFile } from "../../../../lib/mesh/talk.ts";
 
 const ADDRESS = "A1B2C3";
@@ -154,7 +154,12 @@ export function answered(
 	one: ReturnType<typeof session>,
 	want: string,
 	given: GivenAnswer,
-	over: { from?: string; raised?: number; page?: true } = {},
+	over: {
+		from?: string;
+		raised?: number;
+		page?: true;
+		asked?: Steer["asked"];
+	} = {},
 ): { stage: string; text?: string; why?: string }[] {
 	const root = mkdtempSync(join(tmpdir(), "steerer-own-words-"));
 	roots.push(root);
@@ -168,6 +173,7 @@ export function answered(
 			given,
 			...(over.raised === undefined ? {} : { raised: over.raised }),
 			...(over.page === undefined ? {} : { page: over.page }),
+			...(over.asked === undefined ? {} : { asked: over.asked }),
 			at: ANSWERED,
 			file: "f",
 			id: TALK,

@@ -80,7 +80,8 @@
  * this machine's logs and by the presences it holds (`cell-load.ts`),
  * then what the most-addressed cells were sent that day, by what it
  * asks of them, and how much of the day a program wrote
- * (`talk-sorted.ts`).
+ * (`talk-sorted.ts`), and which hyphae a cell is on stand with no
+ * end, as keeper, owner or lead (`hyphae-standing.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -120,6 +121,7 @@ import { loadSection } from "./cell-load.ts";
 import { contextSection } from "./context-count.ts";
 import { type Counted, type LeftOut, shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
+import { standingOfDay } from "./hyphae-standing.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
@@ -343,10 +345,13 @@ async function daysEnd(
 	const runs = runsOfDay(now);
 	const left = leftOfDay(day);
 	const talk = talkOfDay(day);
+	const standing = await standingOfDay(day, { now });
 	return [
 		(await loadSection(now)).trimEnd(),
 		"",
 		talk.section.trimEnd(),
+		"",
+		standing.section.trimEnd(),
 		"",
 		runs.section.trimEnd(),
 		"",
@@ -360,7 +365,7 @@ async function daysEnd(
 		"",
 		shareCounts(
 			day,
-			[runs.counted, left.counted, talk.counted, ...above],
+			[runs.counted, left.counted, talk.counted, standing.counted, ...above],
 			runs.machines,
 		).trimEnd(),
 		"",

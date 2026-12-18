@@ -551,8 +551,8 @@ impl Record {
     /// record is told, as of one that holds a name and isn't the
     /// sense's own; and none where a unit `held` that the sense
     /// takes moved after the count the record last rested live at,
-    /// as one does that another sense or a room held while this one
-    /// waited its turn: the record was told nothing of that move, so
+    /// as one does that another sense or an agents' machine held while this
+    /// one waited its turn: the record was told nothing of that move, so
     /// taking it up would keep the move from its cell for good. The
     /// sense is then newly taken, and told how things stand.
     pub(super) fn taken_again(

@@ -1,9 +1,8 @@
-//! The tests of a run a room beside asks naming a quest the machine
-//! that made this one gave it no part in: let by its link's end on
-//! the word of which machine made both rooms, taken where the node
-//! reads its own maker for itself, begun in a scratch kept for the
-//! asking room alone, for no quest, and counted and held as any run
-//! a room beside asks.
+//! The tests of a run a machine beside asks naming a quest the machine that
+//! made this one gave it no part in: let by its link's end on the word of
+//! which machine made both machines, taken where the node reads its own
+//! maker for itself, begun in a scratch kept for the asking machine alone,
+//! for no quest, and counted and held as any run a machine beside asks.
 
 use super::makers::{BESIDE, Keeps, a_machine};
 use super::runs_beside::{
@@ -12,10 +11,10 @@ use super::runs_beside::{
 use super::*;
 
 /// A run of `script` on skiff as its link's end hands on one that
-/// `machine`, a room beside it, asked naming [`QUEST`], which the
-/// machine that made skiff gave that room no part in: marked as let
-/// on the word of which machine made both rooms, in the wire's own
-/// words, as an end that knows that word says it.
+/// `machine`, a machine beside it, asked naming [`QUEST`], which the
+/// machine that made skiff gave that machine no part in: marked as let on
+/// the word of which machine made both machines, in the wire's own words,
+/// as an end that knows that word says it.
 fn let_alike(machine: &str, script: &str) -> Run {
     let asked = Run {
         folder: None,
@@ -68,8 +67,8 @@ async fn a_worker_machine_runs_what_its_links_end_let_on_the_word_of_which_machi
         !dir.path().join("scratch").join(QUEST).exists(),
         "nothing is made in the scratch of the quest it names, which skiff shares"
     );
-    // The record of runs names the room, and the quest only as the
-    // word its asker gave: it ran for none.
+    // The record of runs names the machine, and the quest only as the word
+    // its asker gave: it ran for none.
     let begun = begun(&link);
     assert_eq!(begun.len(), 1, "one line says it began: {begun:?}");
     assert_eq!(
@@ -77,7 +76,7 @@ async fn a_worker_machine_runs_what_its_links_end_let_on_the_word_of_which_machi
         (&json!(BESIDE), &json!(QUEST), &Value::Null),
         "naming the room beside, and its quest as named alone: {begun:?}"
     );
-    // A second room's begins in its own, apart from the first's.
+    // A second machine's begins in its own, apart from the first's.
     let (_, said) = (link.run(let_alike("osprey", "pwd -P")).await).expect("it is taken");
     let theirs = dir.path().join("scratch").join("beside.osprey").join("tmp");
     let theirs = fs::canonicalize(theirs).expect("the second room's scratch was made");
@@ -88,9 +87,9 @@ async fn a_worker_machine_runs_what_its_links_end_let_on_the_word_of_which_machi
     );
 }
 
-// The mark is one word, and a link's end says it of no run it says a
-// room was given a part in: a node from before the word reads a run
-// marked both as one given, and begins it in the scratch of the quest
+// The mark is one word, and a link's end says it of no run it says an
+// agents' machine was given a part in: a node from before the word reads a
+// run marked both as one given, and begins it in the scratch of the quest
 // named. So a node that knows the word takes one marked both as no
 // end's, and runs nothing of it.
 #[tokio::test]
@@ -113,11 +112,11 @@ async fn a_run_marked_both_as_given_and_as_made_alike_runs_nothing() {
 }
 
 // The word is this machine's own maker held against the asking
-// room's, so it is taken only where the node reads its maker for
-// itself, on the reading it grants its maker's own run by: not on a
-// record kept on the first word of an end that said it made this
-// machine, which a room beside says as readily as its maker, nor on
-// one it can't read or doesn't keep.
+// machine's, so it is taken only where the node reads its maker for itself,
+// on the reading it grants its maker's own run by: not on a record kept on
+// the first word of an end that said it made this machine, which a machine
+// beside says as readily as its maker, nor on one it can't read or doesn't
+// keep.
 #[tokio::test]
 async fn a_run_let_as_made_alike_is_taken_only_where_the_node_reads_its_maker() {
     let first = tempfile::tempdir().expect("a temporary folder");
@@ -164,9 +163,9 @@ async fn a_run_let_as_made_alike_is_taken_only_where_the_node_reads_its_maker() 
     );
 }
 
-// It is a room beside's run all the same: counted with those its
-// link's end let as given, four at once for one room, and it runs
-// where this machine puts it or nowhere.
+// It is a machine beside's run all the same: counted with those its link's
+// end let as given, four at once for one machine, and it runs where this
+// machine puts it or nowhere.
 #[tokio::test]
 async fn a_run_let_as_made_alike_is_counted_and_held_as_a_machine_besides() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -200,10 +199,10 @@ async fn a_run_let_as_made_alike_is_counted_and_held_as_a_machine_besides() {
     );
 }
 
-// The eight a room runs at once for all the rooms beside it are one
-// eight, whichever word let each: a room given a quest and a room
-// let on which machine made it fill it together, so the second word
-// buys no room a place the first wouldn't.
+// The eight an agents' machine runs at once for all the machines beside it
+// are one eight, whichever word let each: a machine given a quest and a
+// machine let on which machine made it fill it together, so the second word
+// buys no machine a place the first wouldn't.
 #[tokio::test]
 async fn runs_let_as_made_alike_and_as_given_fill_the_same_eight() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -222,11 +221,11 @@ async fn runs_let_as_made_alike_and_as_given_fill_the_same_eight() {
     }
 }
 
-// The scratch kept for a room is that room's to begin in only as a
-// plain folder of that very name, as a quest's is for a run given
-// it: through a link planted at its `tmp`, or where a session here
-// holds the room's folder as a work tree, it runs nothing, and is
-// told of its room's scratch, since it has no quest's.
+// The scratch kept for an agents' machine is that machine's to begin in
+// only as a plain folder of that very name, as a quest's is for a run given
+// it: through a link planted at its `tmp`, or where a session here holds
+// the machine's folder as a work tree, it runs nothing, and is told of its
+// machine's scratch, since it has no quest's.
 #[tokio::test]
 async fn a_run_let_as_made_alike_begins_only_in_its_machines_scratch_itself() {
     let planted = tempfile::tempdir().expect("a temporary folder");

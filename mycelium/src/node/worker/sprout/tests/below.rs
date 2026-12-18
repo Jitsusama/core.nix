@@ -1,12 +1,11 @@
-//! The fence a lane sprouted below its own hold declares on a room
-//! whose node was started as a machine's a person may work at, as
-//! every room's is while none runs unattended: the room's agent
-//! fence where the node reads for itself the machine that made it,
-//! or where the machine declares itself a worker whose strict fence
-//! holds no session of the agent's; and strict, or refused in words,
-//! wherever neither holds, the agent fence opens something of the
-//! person's, or the hold wasn't started looser than strict by the
-//! node's word, with the log saying which.
+//! The fence a lane sprouted below its own hold declares on a worker whose
+//! node was started as a machine's a person may work at, as every machine's
+//! is while none runs unattended: the machine's agent fence where the node
+//! reads for itself the machine that made it, or where the machine declares
+//! itself a worker whose strict fence holds no session of the agent's; and
+//! strict, or refused in words, wherever neither holds, the agent fence
+//! opens something of the person's, or the hold wasn't started looser than
+//! strict by the node's word, with the log saying which.
 
 use super::super::super::super::Shared;
 use super::beside::{a_machine, fenced_by, skiff_beside_machines, sprouts};
@@ -52,8 +51,7 @@ fn kestrel_made(machine: &mut Shared<Memory>, dir: &Path) -> PathBuf {
 }
 
 /// Has `machine` declare that its strict fence holds no session of the
-/// agent's, as a room's image does, its agent fence saying no such
-/// thing.
+/// agent's, as a worker's image does, its agent fence saying no such thing.
 fn strict_holds_no_agent(machine: &Shared<Memory>) {
     declares(machine, |said| {
         let fences = said.fence.as_mut().expect("its fences");
@@ -93,12 +91,12 @@ async fn a_sprout_below_its_hold_on_a_machine_its_maker_made_begins_at_its_fence
     );
 }
 
-// The same seats: few rooms keep a record of their maker, laid by a
-// hand. Every room's image comes to declare that its strict fence
-// holds no session of the agent's, so a strict lane there is refused
-// every time, in words now. Its asker's hold is already looser than
-// strict by the node's own word, and the agent fence opens nothing,
-// so the lane begins at its asker's level rather than nowhere.
+// The same sessions: few workers keep a record of their maker, laid by a
+// hand. Every machine's image comes to declare that its strict fence holds
+// no session of the agent's, so a strict lane there is refused every time,
+// in words now. Its asker's hold is already looser than strict by the
+// node's own word, and the agent fence opens nothing, so the lane begins at
+// its asker's level rather than nowhere.
 #[tokio::test]
 async fn a_sprout_below_its_hold_begins_at_its_fence_level_where_strict_holds_no_agent() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -177,7 +175,7 @@ fn opens_a_secret(machine: &Shared<Memory>, opens: bool) {
     });
 }
 
-// The reading that tells a room is the one a node grants its maker's
+// The reading that tells a worker is the one a node grants its maker's
 // relay on, never the one that only denies: a record it shares
 // nothing to keep, kept on the first word of an end that said it made
 // this machine, missing, or past reading, and a declaration that is
@@ -224,10 +222,9 @@ async fn a_sprout_below_its_hold_is_strict_where_its_node_reads_no_maker_for_its
     );
 }
 
-// Neither word of a room makes a lane looser than its asker's hold
-// or lets it into a fence that opens something of the person's:
-// where the node reads its maker the lane is strict, as it was where
-// no person works.
+// Neither word of a worker makes a lane looser than its asker's hold or
+// lets it into a fence that opens something of the person's: where the node
+// reads its maker the lane is strict, as it was where no person works.
 #[tokio::test]
 async fn a_sprout_below_its_hold_on_a_machine_its_maker_made_is_no_looser_than_its_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -296,11 +293,11 @@ async fn a_sprout_below_its_hold_is_refused_where_strict_holds_none_and_it_may_b
     assert!(!given.exists(), "and nothing began");
 }
 
-// Both words of a room stand behind the same bars, so neither lets a
-// lane below past one: a hold whose fence another account may say,
-// sessions that run as the node's own account, and an agent fence
-// that opens a forge each leave the lane strict where the node reads
-// its maker, and refused where the strict fence holds none.
+// Both words of a worker stand behind the same bars, so neither lets a lane
+// below past one: a hold whose fence another account may say, sessions that
+// run as the node's own account, and an agent fence that opens a forge each
+// leave the lane strict where the node reads its maker, and refused where
+// the strict fence holds none.
 #[tokio::test]
 async fn neither_word_of_a_machine_lets_a_lane_below_past_a_bar_on_its_hold_or_its_fence() {
     use std::os::unix::fs::PermissionsExt as _;
@@ -351,8 +348,8 @@ async fn neither_word_of_a_machine_lets_a_lane_below_past_a_bar_on_its_hold_or_i
 // it of its agent fence alone says nothing of its strict one, so its
 // lane is no looser than it was. One declaring what can't be read
 // starts no lane at all: an agent fence nobody can read opens what
-// it may, so the lane is held strict before any word of a room is
-// asked for, and no launcher is read to start it.
+// it may, so the lane is held strict before any word of a worker is asked
+// for, and no launcher is read to start it.
 #[tokio::test]
 async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
