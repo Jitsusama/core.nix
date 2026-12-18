@@ -111,7 +111,7 @@ import {
 } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import { BOUNDS, type Bounds, WHY } from "./scratch-goes.ts";
-import { gzippedNameOf } from "./scratch-gzipped.ts";
+import { gzippedNameOf, isGzippedName } from "./scratch-gzipped.ts";
 import {
 	type ArchiveSaid,
 	type Flush,
@@ -127,6 +127,7 @@ import {
 	type ScratchLaid,
 } from "./scratch-laid.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
+import { unreadHere } from "./scratch-unzipped.ts";
 import { unlinked } from "./stage.ts";
 
 /** What a record says of an archive held against its scratch, taken, or kept. */
@@ -313,6 +314,10 @@ export function takeLaid(
 	const write = at.write ?? recordArrival;
 	const when = new Date(at.now).toISOString();
 	const before = standing.record[KEPT];
+	// Named where it crossed gzipped, so its telling says where it lies
+	// by this record's word and not by what stands there since.
+	const crossed = basename(standing.archive);
+	const file = isGzippedName(crossed) ? { file: crossed } : {};
 	const kept = (why: string): Took => {
 		const since =
 			isRecord(before) && before.why === why && typeof before.at === "string"
@@ -320,7 +325,7 @@ export function takeLaid(
 				: when;
 		const anew = {
 			...without(standing.record, [KEPT]),
-			[KEPT]: { at: since, why },
+			[KEPT]: { at: since, why, ...file },
 		};
 		try {
 			write(standing.scratch, session, anew as unknown as ArrivalRecord);
@@ -336,7 +341,9 @@ export function takeLaid(
 	try {
 		const named = namedIn(folder.at, standing.asked);
 		// Named under another form since it was found is a later carry's.
-		if (named?.name !== basename(standing.archive)) return undefined;
+		if (named?.name !== crossed) return undefined;
+		// One this process can't unzip is neither taken nor kept by it.
+		if (unreadHere(standing)) return undefined;
 		const lies = join(folder.at, named.name);
 		const proof = held({
 			archive: lies,
@@ -408,14 +415,12 @@ export function takesLaid(at: {
  * reading written in the same instant isn't taken for it. It says
  * where the archive lies, since one kept for a file its session
  * removed is never taken by asking again: under the name it crossed
- * gzipped by where such a file stands in the hypha's scratch
- * `scratch`, and under its own where none does or no scratch is
- * named.
+ * gzipped by where the record names that file as kept, and under
+ * its own where it names none.
  */
 export function keptSaid(
 	session: string,
 	record: Readonly<Record<string, unknown>>,
-	scratch?: string,
 ): { readonly said: string; readonly at: string } | undefined {
 	const kept = record[KEPT];
 	if (!isRecord(kept) || typeof kept.why !== "string") return undefined;
@@ -424,12 +429,7 @@ export function keptSaid(
 	const plain = scratchArchiveOf(session);
 	const gzipped = gzippedNameOf(plain);
 	const from = isMachineName(record.from) ? record.from : undefined;
-	const crossed =
-		scratch !== undefined &&
-		from !== undefined &&
-		existsSync(join(scratch, HANDOVER, from, gzipped))
-			? gzipped
-			: plain;
+	const crossed = kept.file === gzipped ? gzipped : plain;
 	const lies =
 		from === undefined
 			? "beside its done file"

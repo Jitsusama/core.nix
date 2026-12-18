@@ -49,7 +49,11 @@
  * (scratch-gzipped.ts): a pi-carry older than the key reads that
  * file's name as no archive's and says nothing of a scratch, so a
  * machine a session leaves gzips one only for a machine that says
- * so ({@link scratchGzippedSaid}). Whatever else the
+ * so ({@link scratchGzippedSaid}). It is this pi-carry's word and
+ * not that of the pi that starts the session: one started on an
+ * older harness awaits no gzipped archive that lands after its
+ * session came, which then waits for a newer pi or an asking of
+ * `pi-carry lays`. Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another
  * number, one that is no such line, one longer than any pi-carry

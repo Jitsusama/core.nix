@@ -22,7 +22,13 @@
  * A process stopped while it reads leaves its copy. Each reading
  * first takes away the copies of processes that are gone from this
  * machine, which the folder's name says: the machine, the process
- * and a name of its own.
+ * and a name of its own. One whose hypha gets no later reading
+ * stands until its staging folder is taken away.
+ *
+ * A command inside a session's fence makes no folder there, so an
+ * asking that runs inside one reads no gzipped archive: it leaves
+ * the archive and its record as it found them ({@link unreadHere}),
+ * for the session's pi, which asks outside every fence.
  */
 
 import { randomUUID } from "node:crypto";
@@ -60,8 +66,8 @@ const UNZIPPED = "unzipped-";
 
 /**
  * What parts a copy's folder's name: its machine from its process
- * from a name of its own. A machine whose name holds one has its
- * copies read as no process's, and left.
+ * from a name of its own. The last two hold none, so a name is read
+ * from its end, whatever its machine's name holds.
  */
 const BETWEEN = "_";
 
@@ -91,10 +97,11 @@ function runs(pid: number): boolean {
  * away is left for the next reading.
  */
 function leftGone(staging: string): void {
-	const own = `${UNZIPPED}${hostname()}${BETWEEN}`;
 	for (const name of readdirSync(staging)) {
-		if (!name.startsWith(own)) continue;
-		const pid = Number(name.slice(own.length).split(BETWEEN)[0]);
+		if (!name.startsWith(UNZIPPED)) continue;
+		const parts = name.slice(UNZIPPED.length).split(BETWEEN);
+		const pid = Number(parts.at(-2));
+		if (parts.slice(0, -2).join(BETWEEN) !== hostname()) continue;
 		if (!Number.isSafeInteger(pid) || pid === process.pid || runs(pid)) {
 			continue;
 		}
@@ -144,11 +151,33 @@ function there(path: string): boolean {
 }
 
 /**
+ * Whether this process can't read the archive at `at.archive`: one
+ * that crossed gzipped, where no folder can be made for its copy
+ * beside the hypha's scratch `at.scratch`, as inside a session's
+ * fence. What asks of such an archive leaves it and its record as
+ * they stand, since nothing it could say would be the archive's own
+ * state. An arrival runs inside no fence, and asks no such thing.
+ */
+export function unreadHere(at: {
+	readonly archive: string;
+	readonly scratch: string;
+}): boolean {
+	if (!isGzippedName(basename(at.archive))) return false;
+	try {
+		rmdirSync(folderBeside(at.scratch));
+		return false;
+	} catch {
+		return true;
+	}
+}
+
+/**
  * Lays the archive `laying` names as scratch-laid.ts's `layScratch`
  * does, unzipped first where it crossed gzipped. One that isn't
- * there is said as `layScratch` says one; one that is there and
- * doesn't unzip isn't laid, and is named by the archive's own name
- * with why.
+ * there, or goes as it is opened, is said as `layScratch` says one;
+ * one that is there and doesn't unzip isn't laid, and is named by
+ * the archive's own name with why. Nothing is thrown: an arrival is
+ * never stopped by one.
  */
 export function layCrossed(laying: Laying): ScratchLaid {
 	const name = basename(laying.archive);
@@ -177,7 +206,14 @@ export function layCrossed(laying: Laying): ScratchLaid {
 	try {
 		const most = (laying.bounds ?? BOUNDS).archiveBytes;
 		const why = unzipFile(laying.archive, archive, most);
-		return why === undefined ? layScratch({ ...laying, archive }) : unlaid(why);
+		if (why === undefined) return layScratch({ ...laying, archive });
+		// Gone since it was looked at: awaited again, as one not there.
+		if (!there(laying.archive)) {
+			return layScratch({ ...laying, archive: nowhere });
+		}
+		return unlaid(why);
+	} catch (error) {
+		return unlaid(`it couldn't be read (${messageOf(error)})`);
 	} finally {
 		gone(archive);
 	}
@@ -190,7 +226,7 @@ export function layCrossed(laying: Laying): ScratchLaid {
  * `at.most` bytes at the most and taken away after. Why, where it
  * crossed gzipped and wasn't unzipped.
  */
-export function readPlain<T>(
+export function withPlain<T>(
 	held: Opened,
 	at: {
 		readonly name: string;

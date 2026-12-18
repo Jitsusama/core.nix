@@ -128,7 +128,7 @@ import { scratchArchiveOf } from "./scratch-packed.ts";
 import { type Part, partsFolderOf, partsNamedIn } from "./scratch-parts.ts";
 import { keptSaid, standsLaid, takesLaid } from "./scratch-taken.ts";
 import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
-import { layCrossed } from "./scratch-unzipped.ts";
+import { layCrossed, unreadHere } from "./scratch-unzipped.ts";
 
 /** What a note of a scratch's archive read late is typed as in a session's log. */
 export const LAID_LATE_TOLD = "carry-scratch-laid-late";
@@ -371,7 +371,7 @@ export function layLanded(
 		readonly ended?: () => number;
 	},
 ): LaidLate | undefined {
-	if (!landed(awaited)) return undefined;
+	if (!landed(awaited) || unreadHere(awaited)) return undefined;
 	const { parts } = awaited;
 	const laid = withPacked(
 		parts === undefined
@@ -751,7 +751,7 @@ export function lateArchives(at: {
 				watch.tells = isRecord(record)
 					? [
 							laidLateSaid(session, watch.from, watch.scratch, record),
-							keptSaid(session, record, watch.scratch),
+							keptSaid(session, record),
 						].filter((said) => said !== undefined)
 					: [];
 			}

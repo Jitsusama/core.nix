@@ -50,7 +50,7 @@ import {
 	readHeader,
 	type TarEntry,
 } from "./scratch-tar.ts";
-import { readPlain } from "./scratch-unzipped.ts";
+import { withPlain } from "./scratch-unzipped.ts";
 
 /**
  * The most files standing newer that a record names; an archive
@@ -374,7 +374,7 @@ export function held(
 		const file = basename(holding.archive);
 		// Summed and looked at as it crossed, and held against the
 		// scratch as the plain archive it is (scratch-unzipped.ts).
-		const against = readPlain(
+		const against = withPlain(
 			{ fd, size: stood.size },
 			{ name: file, scratch: holding.scratch, most: bounds.archiveBytes },
 			(plain) => heldAgainst(plain.fd, plain.size, holding),

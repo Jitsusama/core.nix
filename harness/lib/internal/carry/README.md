@@ -35,7 +35,10 @@ goes only to a machine whose word says its arrival unzips one
 (`scratchGzipped` in `arrival-takes.ts`), `scratch-unzipped.ts` for
 the plain copy a landing unzips of one to lay it and to hold it
 against its scratch, in a folder of its own beside the scratch that
-no fenced command writes, taken away once it is read,
+no fenced command writes (`.carrying/<hypha>/unzipped-…` beside the
+scratches), taken away once it is read, or by the next such reading
+where its process was stopped first: one found there with no carry
+running holds nothing a scratch lacks,
 `scratch-folders.ts` for the folders its walk reads, each through
 no link, and the trees a carry left there, `scratch-going.ts` for
 the entries that go, the order they go in (a hidden name below the

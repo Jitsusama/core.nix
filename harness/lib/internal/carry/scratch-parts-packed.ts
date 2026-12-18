@@ -122,6 +122,8 @@ interface Leaving extends Lays {
 interface InOne extends ScratchPacked {
 	/** Why it went in no parts, where its carry might have packed some. */
 	readonly partsNot?: string;
+	/** Why it crossed plain, where the machine it leaves for unzips one. */
+	readonly gzippedNot?: string;
 }
 
 /** A done file's word of a scratch that went in parts. */
@@ -241,7 +243,9 @@ export function archivesOf(session: string): string[] {
  * its size and the carry may pack parts, whole in parts under the
  * scratch, with nothing to place. What its done file says of it, and
  * the archive's name where one is to be placed: the name it crosses
- * gzipped under, where the carry may gzip it.
+ * gzipped under, where the carry may gzip it. One that gzips no
+ * smaller, or whose gzipping fails, goes plain, and its done file
+ * says why under `gzippedNot`.
  */
 export async function packedWhole(
 	carrying: Leaving,
@@ -258,12 +262,19 @@ export async function packedWhole(
 		return packed;
 	}
 	const crosses = gzippedNameOf(name);
-	try {
-		await gzipFile(join(into, name), join(into, crosses));
-	} catch {
-		// It goes as it was packed: plain, which every machine lays.
+	// It goes as it was packed: plain, which every machine lays.
+	const plain = async (gzippedNot: string) => {
 		await rm(join(into, crosses), { force: true }).catch(() => undefined);
-		return packed;
+		return { ...packed, said: { ...packed.said, gzippedNot } };
+	};
+	try {
+		const wrote = await gzipFile(join(into, name), join(into, crosses));
+		// No smaller, it would cross no sooner and be unzipped for nothing.
+		if (wrote >= (await lstat(join(into, name))).size) {
+			return plain("it gzips no smaller");
+		}
+	} catch (error) {
+		return plain(`its gzipping failed: ${messageOf(error)}`);
 	}
 	// Unplaced, the plain one goes with the folder it was packed in.
 	await rm(join(into, name), { force: true }).catch(() => undefined);
