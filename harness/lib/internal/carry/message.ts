@@ -4,6 +4,8 @@
  * one there would escape in place of the failure it was saying.
  */
 
+import { oneLine } from "../../mesh/one-line.ts";
+
 /** Said where what was thrown can't say itself. */
 const UNSAID = "something was thrown that can't be put in words";
 
@@ -23,4 +25,12 @@ export function messageOf(error: unknown): string {
 		// What was thrown can't say itself; the failure it stands for still is.
 		return UNSAID;
 	}
+}
+
+/**
+ * The same on one line, for a line that names it among other things:
+ * what was thrown may say itself over several, as a command's output does.
+ */
+export function lineOf(error: unknown): string {
+	return oneLine(messageOf(error));
 }

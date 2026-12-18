@@ -632,3 +632,30 @@ fn a_hello_says_whether_its_end_reads_a_hyphas_rename() {
         "wanted a hello from before the word read as reading no rename"
     );
 }
+
+// An end reads a hello's words by name, in whatever order they come,
+// so the order this build writes them in is the one that keeps two
+// changes apart: after its machine, realm and version, alphabetical.
+// A word added out of its place fails here.
+#[test]
+fn a_hello_writes_its_words_after_its_version_in_alphabetical_order() {
+    let written =
+        serde_json::to_string(&realm("work", "kestrel").hello()).expect("a hello is written");
+    let words: Vec<&str> = (written.split('"').skip(1).step_by(2))
+        .filter(|word| !["kestrel", "work"].contains(word))
+        .collect();
+    let [machine, realm, version, rest @ ..] = words.as_slice() else {
+        panic!("a hello says its machine, realm and version: {written}");
+    };
+    assert_eq!(
+        [*machine, *realm, *version],
+        ["machine", "realm", "version"],
+        "wanted who the end is said first: {written}"
+    );
+    let mut ordered = rest.to_vec();
+    ordered.sort_unstable();
+    assert_eq!(
+        rest, ordered,
+        "wanted each word after the version written at its alphabetical place"
+    );
+}

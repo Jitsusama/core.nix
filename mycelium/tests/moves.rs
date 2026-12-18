@@ -5,11 +5,17 @@
 //! and a line a move, that an hour with none prints nothing, and that
 //! a carry a machine it made told its node of is said from the folder
 //! that node keeps what it is told in, landing as the machine it went
-//! to said where that node keeps such words.
+//! to said where that node keeps such words; and that on a worker
+//! machine it asks its node at the worker socket and prints what
+//! that says.
 
 use std::fs;
-use std::path::Path;
-use std::process::{Command, Output};
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::os::unix::fs::DirBuilderExt as _;
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
@@ -242,5 +248,181 @@ fn an_hour_with_no_move_prints_nothing() {
         two[0].starts_with("1 move in the last 2 hours, 1 begun by software and 0 asked: "),
         "and its one line counts it over the two hours: {}",
         two[0]
+    );
+}
+
+/// A stand-in worker socket under `home`, whose node answers each
+/// connection's one line with `answer`, and every line it was asked.
+fn worker_answering(home: &Path, answer: &Value) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
+    let path = home.join("worker.sock");
+    let listener = UnixListener::bind(&path).expect("a worker socket");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (heard, answer) = (asked.clone(), answer.to_string());
+    std::thread::spawn(move || {
+        for stream in listener.incoming().map_while(Result::ok) {
+            let mut writing = stream.try_clone().expect("the socket clones");
+            let mut line = String::new();
+            if BufReader::new(stream).read_line(&mut line).is_ok() {
+                (heard.lock().expect("what was asked")).push(line.trim_end().to_owned());
+                let _ = writeln!(writing, "{answer}");
+            }
+        }
+    });
+    (path, asked)
+}
+
+/// What `mycelium timings --moves`, with `more` said after it,
+/// prints as a session held in the realm `work` on a worker machine
+/// asks it: under `home`, where no node's socket is and its runtime
+/// folder is made its own alone, told the worker socket at `worker`.
+fn asked_on_a_worker(home: &Path, worker: &Path, more: &[&str]) -> Output {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "timings", "--moves"])
+        .args(more)
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
+        .env("XDG_CACHE_HOME", home.join("cache"))
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env("MYCELIUM_WORKER_SOCKET", worker)
+        .env("MYCELIUM_REALM", "work")
+        .stdin(Stdio::null())
+        .output()
+        .expect("mycelium runs")
+}
+
+/// The two moves a node answers, as the machine that made the
+/// workers holds them.
+fn two_moves() -> Value {
+    json!({"by": "kestrel",
+           "line": "2 moves in the last 24 hours, 1 begun by software and 1 asked",
+           "moves": ["clock kind=move of=01b2 at=2026-11-28T20:00:00Z end=ok by=asked landed=whole",
+                     "clock kind=move of=01b3 at=2026-11-28T21:00:00Z end=unsaid by=software"]})
+}
+
+// A session on a worker machine runs as an account whose folders
+// hold no timings, so the command read nothing there, printed
+// nothing and ended well: an hour in which nothing moved, by every
+// sign. It asks its node at the worker socket, hours and nothing
+// else, and prints the lines that node answers, which are the lines
+// the machine that made the workers prints.
+#[test]
+fn on_a_worker_the_hours_moves_are_asked_of_its_node_and_printed_as_home_prints_them() {
+    let home = tempfile::tempdir().expect("a folder");
+    let said = two_moves();
+    let (worker, asked) = worker_answering(home.path(), &json!({"Ok": {"Moves": said}}));
+
+    let ran = asked_on_a_worker(home.path(), &worker, &["--hours", "48"]);
+
+    let printed = lines(&ran);
+    let moves = said["moves"].as_array().expect("its moves");
+    assert_eq!(
+        printed,
+        [&said["line"], &moves[0], &moves[1]].map(|line| line.as_str().expect("a line")),
+        "the one line, then a line a move, as the node said them"
+    );
+    assert_eq!(
+        *asked.lock().expect("what was asked"),
+        [r#"{"Moves":{"hours":48}}"#],
+        "its node is asked once, for the hours and nothing else"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stderr),
+        "",
+        "and nothing is said beside lines that are the whole realm's"
+    );
+}
+
+// With the machine that made this one out of reach the node answers
+// its own lines, and what it left out for length. The command
+// prints the lines as ever and says each of those in a line of its
+// own on the other stream, so a reader of the lines alone is never
+// told a worker's own moves are the realm's.
+#[test]
+fn on_a_worker_a_nodes_own_lines_are_printed_and_said_to_be_its_own() {
+    let home = tempfile::tempdir().expect("a folder");
+    let why = "kestrel, which made skiff, wasn't reached, so these are the moves skiff's own \
+               node holds and no other machine's: no link reaches kestrel now";
+    let mut said = two_moves();
+    said["by"] = json!("skiff");
+    said["alone"] = json!(true);
+    said["why"] = json!(why);
+    said["left_out"] = json!(7);
+    let (worker, _asked) = worker_answering(home.path(), &json!({"Ok": {"Moves": said}}));
+
+    let ran = asked_on_a_worker(home.path(), &worker, &[]);
+
+    assert_eq!(
+        lines(&ran).len(),
+        3,
+        "its own lines are printed all the same"
+    );
+    let beside = String::from_utf8_lossy(&ran.stderr).into_owned();
+    let beside: Vec<&str> = beside.lines().collect();
+    assert_eq!(
+        beside,
+        [
+            "mycelium: skiff left the 7 oldest moves of these hours out of the lines above, \
+             which its one line counts; ask for fewer hours to read each",
+            &format!("mycelium: {why}"),
+        ],
+        "what was left out, then why they are one machine's alone, why last"
+    );
+}
+
+// A refusal is the node's to word, and the command fails with it
+// and prints no line, so nothing reads it as an hour without moves.
+// A node from before the ask refuses in words that name an ask no
+// session typed: the command says what that means and what to do.
+// And a state folder named is read as ever, no node asked.
+#[test]
+fn on_a_worker_a_refusal_fails_the_command_and_a_folder_named_is_read_with_no_node_asked() {
+    let home = tempfile::tempdir().expect("a folder");
+    let refused = "5e551011 runs in the strict fence, so it reads its own machine's cells alone";
+    let (worker, _asked) = worker_answering(home.path(), &json!({ "Err": refused }));
+    let ran = asked_on_a_worker(home.path(), &worker, &[]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && ran.stdout.is_empty() && said.contains(refused),
+        "the node's refusal fails the command, in its words: {ran:?}"
+    );
+
+    let older = tempfile::tempdir().expect("a folder");
+    let unknown = "not an ask of the worker socket: unknown variant `Moves`, expected one of \
+                   `Presence`, `Cells`";
+    let (worker, _asked) = worker_answering(older.path(), &json!({ "Err": unknown }));
+    let ran = asked_on_a_worker(older.path(), &worker, &[]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success()
+            && ran.stdout.is_empty()
+            && said.contains(
+                "this machine's node is from before this ask of the hour's moves, so none \
+                 are printed; ask again once it runs a build that takes the ask"
+            ),
+        "a node from before the ask is said so, with what to do: {ran:?}"
+    );
+
+    let kept = tempfile::tempdir().expect("a folder");
+    held(
+        kept.path(),
+        &line("kestrel", "7KX2QD", "01b2", 20),
+        &line("elsewhere", "node@skiff", "01b3", 5),
+    );
+    let (worker, asked) = worker_answering(kept.path(), &json!({ "Err": refused }));
+    let state = kept.path().join("state");
+    let state = state.to_str().expect("a path of text");
+    let named = ["--hours", "1", "--machine", "kestrel", "--state", state];
+    let read = lines(&asked_on_a_worker(kept.path(), &worker, &named));
+    assert_eq!(read.len(), 3, "a state folder named is read: {read:?}");
+    assert_eq!(
+        *asked.lock().expect("what was asked"),
+        [""; 0],
+        "and no node is asked"
     );
 }

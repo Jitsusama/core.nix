@@ -21,6 +21,8 @@
   "Mark.qml"
   "Pixels.js"
   "PixelMark.qml"
+  # A drawing that changes, its last dozen kept laid: the margin's cat's.
+  "PixelCells.qml"
   "Columns.js"
   # How long the notice and talk lines ask for a frame niri dropped.
   "Asks.js"

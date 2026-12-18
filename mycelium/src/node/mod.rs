@@ -2597,8 +2597,7 @@ where
     }
     let (to_dial, mut made) = mpsc::unbounded_channel();
     let sent = redial_standing(&given.book, &given.providers, &store, &to_dial);
-    let eases = given.eases.clone();
-    let eases_onto = given.eases_onto.clone();
+    let (eases, eases_onto) = (given.eases.clone(), given.eases_onto.clone());
     let looking = given.state.join("stops-and-starts");
     let rests = given.rests;
     // Asked before any task is spawned, so a store that can't tell its
@@ -2611,6 +2610,7 @@ where
         to_dial,
     );
     carried::counted::at_start(&shared.carries, &shared.machine);
+    run_at_commit::at_start(&shared);
     let sockets = [
         Some(&socket.path),
         serving.as_ref().map(|worker| &worker.socket),
@@ -13604,7 +13604,7 @@ impl<S: Store> Shared<S> {
     /// no link rests by it. Read one after another, as
     /// [`Self::business`] reads its own.
     fn rests(&self) -> crate::wire::Rests {
-        self.rests_at(jiff::Timestamp::now())
+        rests::looked(self.rests_at(jiff::Timestamp::now()), self.shares.as_ref())
     }
 
     /// The machines the carries this node asks of other nodes, and
@@ -21668,8 +21668,8 @@ impl<S: Store> Shared<S> {
             // gone, not once it is asked to stop: one that goes on past
             // that word keeps its place until it is killed.
             let run = (words, folder, (session, temporary));
-            let (how, to) = ((by, unset, bounds), (ran, beside));
-            self.begins(asked.laid.take(), run, how, input, to, &mut started);
+            let (how, to) = ((by, unset, bounds), (ran, beside, laid));
+            let laid = self.begins(asked.laid.take(), run, how, input, to, &mut started);
             run_at_commit::ends(laid, said)
         } else if bounds {
             // Its needs pin it here ([`run_beside::misses`]), where it
@@ -22711,7 +22711,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of) if joins::back::is_one(&of) => shared.joined_or_used(of).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(of) if asked_carry::is_one(&of) => shared.carry_said(of).await.into(),
-        Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
+        Ok(of) if elsewhere::is_an_ends(&of) => shared.of_an_end(of).await.into(),
         Ok(of) if marks::is_one(&of) => shared.of_a_mark(of).await.into(),
         Ok(take @ Request::Take(_)) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
@@ -67552,9 +67552,9 @@ esac
         );
     }
 
-    /// Waits, no longer than ten seconds, until `done`.
+    /// Waits, no longer than [`PATIENCE`], until `done`.
     async fn eventually(what: &str, done: impl Fn() -> bool) {
-        let waited = tokio::time::timeout(Duration::from_secs(10), async {
+        let waited = tokio::time::timeout(PATIENCE, async {
             while !done() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }

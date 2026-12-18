@@ -43,6 +43,8 @@ pub(super) struct Looks {
     /// Whether the look now made was woken ahead of the link's pace
     /// ([`Self::woken`]).
     woken: bool,
+    /// How many looks read the marks ([`Self::read`]).
+    read: u64,
 }
 
 impl Looks {
@@ -61,11 +63,19 @@ impl Looks {
         let moved = places.gifts_moved();
         let read = anew || moved != self.moved;
         let look = if read { 0 } else { self.taken };
+        self.read += u64::from(look == 0);
         self.moved = moved;
         if look == 0 || !self.woken {
             self.taken = (look + 1) % GIVEN_LOOKED_EVERY;
         }
         look
+    }
+
+    /// How many looks [`Self::next`] named as reading the marks, so
+    /// a look that asked it tells whether it was one, for the count
+    /// of a link's looks ([`Places::looks_counted`]).
+    pub(super) const fn read(&self) -> u64 {
+        self.read
     }
 
     /// Keeps whether the look now made was `woken` ahead of the

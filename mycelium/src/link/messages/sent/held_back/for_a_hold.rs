@@ -94,7 +94,7 @@ impl HeldBack {
         id: String,
         aim: Option<usable::Aim>,
     ) {
-        if matches!(self.held.get(&id), Some(HeldBy::Hold)) {
+        if matches!(self.held.get(id.as_str()), Some(HeldBy::Hold)) {
             return;
         }
         if self.for_a_hold.held == MOST_FOR_A_HOLD {
@@ -103,7 +103,7 @@ impl HeldBack {
         }
         self.dropped(&id);
         self.for_a_hold.held += 1;
-        self.held.insert(id, HeldBy::Hold);
+        self.held.insert(usable::One::of(id), HeldBy::Hold);
         // One held before may be one an hour had set aside, which no
         // record names: the next names each held so.
         self.changed = true;
@@ -116,7 +116,7 @@ impl HeldBack {
     pub(in crate::link::messages::sent) fn turn_to_a_hold(&mut self, id: &str) {
         if self.for_a_hold.held < MOST_FOR_A_HOLD && self.dropped(id).is_some() {
             self.for_a_hold.held += 1;
-            self.held.insert(id.to_owned(), HeldBy::Hold);
+            self.held.insert(usable::One::of(id), HeldBy::Hold);
             self.changed = true;
         }
     }

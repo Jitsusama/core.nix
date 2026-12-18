@@ -496,6 +496,42 @@ export async function sectionOf(
 export const readyHere: Listed = () => readyIn(machinesListed());
 
 /**
+ * A count's day over the realm, both ways it is said: `report`, of
+ * the machines it is given, and `section`, of those `listed` gives,
+ * as a section of the daily measure under `title`. Each machine is
+ * asked for its file of the count `name`, read by `read`, and what
+ * they gave is said by `render`.
+ */
+export function realmCount<Day>(
+	name: string,
+	title: (day: string) => string,
+	read: (answer: string, day: string) => Day | string,
+	render: (day: string, reads: readonly ReadOf<Day>[]) => string,
+): {
+	readonly report: (
+		day: string,
+		machines: readonly string[],
+		ask?: AskMachine,
+	) => Promise<string>;
+	readonly section: (
+		day: string,
+		listed?: Listed,
+		ask?: AskMachine,
+	) => Promise<string>;
+} {
+	const report = async (
+		day: string,
+		machines: readonly string[],
+		ask?: AskMachine,
+	) => render(day, await readEach(machines, day, name, read, ask));
+	return {
+		report,
+		section: (day, listed = readyHere, ask) =>
+			sectionOf(title(day), listed, (machines) => report(day, machines, ask)),
+	};
+}
+
+/**
  * The realm's `day` as a section of the daily measure: the machines
  * `listed` gives, each asked through `ask`.
  */

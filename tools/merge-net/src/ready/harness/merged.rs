@@ -339,33 +339,58 @@ fn made_of(repo: &Path, commit: &str, main: &str) -> Result<Option<(String, Stri
     Ok(Some((tree, folder)))
 }
 
+/// What a run merged with an older main still speaks for, once
+/// origin's main has moved the harness's folder past that one.
+struct Past {
+    /// The folder git makes of the older main and the head.
+    made: String,
+    /// How many paths of the folder main has moved since.
+    moved: usize,
+    /// Those of them the head moved too, each given to the rules alone
+    /// by main's list, in order.
+    by_rules: Vec<String>,
+}
+
 /// What a run merged with `older`, a main that origin's `main` has
 /// moved the harness's folder past, still speaks for in the repository
-/// at `repo`: the folder git makes of `older` and `commit`, and how
-/// many paths of the folder main has moved since. What is wrong with
-/// the run where it speaks for nothing that would land.
+/// at `repo` ([`Past`]), `given` being the pathspecs that leave out
+/// what main's list gives to the rules alone. What is wrong with the
+/// run where it speaks for nothing that would land.
 ///
 /// Until 16 December such a run let no head by, and every landing
 /// under `harness/` sent each head waiting beside it back for another
 /// run: twelve heads that day were passed by the keeper's hand on a
 /// run made with an older main. The run stands where `older` is a
 /// commit origin's main was at since the head left it, and main has
-/// since moved no path of the folder that the head moved. Each file
-/// that lands is then as the run weighed it or as a later landing's
-/// own gate judged it. A path main's list gives to the rules alone
-/// (`by_rules.rs`) is not left out here: the rules read the head's
-/// copy beside main's at `older`, never beside the one main has now.
-/// Nor is one given to the tests that reach it (`by_tests.rs`), which
-/// ran over what git made of the head and `older`.
+/// since moved no path of the folder that the head moved, but those
+/// main's list gives to the rules alone (`by_rules.rs`). Each other
+/// file that lands is then as the run weighed it or as a later
+/// landing's own gate judged it. A path given to the tests that reach
+/// it (`by_tests.rs`) is not left out: its tests ran over what git
+/// made of the head and `older`, and a file a program loads is judged
+/// by nothing else.
+///
+/// Until 18 December a path given to the rules alone let the run go
+/// too, since the rules read the head's copy beside main's at `older`
+/// and never beside the one main has now. That day a head was turned
+/// back twice in eighteen minutes, the second time for a folder's note
+/// main moved after the head's run of eleven minutes had passed, and
+/// main moved the folder six times in those eleven: a head in a busy
+/// folder lost that race without end.
 ///
 /// What this gives up is a rule that reads the folder whole and fails
 /// only on the head's files beside a later landing's, each passing
-/// alone. The net after the merge is the first to see that.
+/// alone, and now also one that fails only on what git makes of the
+/// head's copy and main's newer one of a path so given: two rows for
+/// one file, an order, a count. No rules ran over that file, which a
+/// head let by is told. The net after the merge is the first to see
+/// either.
 fn since(
     repo: &Path,
     (commit, main): (&str, &str),
     older: &str,
-) -> Result<(String, usize), String> {
+    given: &[String],
+) -> Result<Past, String> {
     let unread = |why: String| format!("git didn't say what one would: {why}");
     let left = crate::git_at(repo, &["merge-base", main, commit]).map_err(unread)?;
     if !stacked::on_line(repo, older, (&left, main)).map_err(unread)? {
@@ -375,7 +400,12 @@ fn since(
         ));
     }
     let mains = moved(repo, older, main, &[]).map_err(unread)?;
-    let both = shared(&mains, &moved(repo, &left, commit, &[]).map_err(unread)?);
+    let mut by_rules = shared(&mains, &moved(repo, &left, commit, &[]).map_err(unread)?);
+    let both = shared(
+        &moved(repo, older, main, given).map_err(unread)?,
+        &moved(repo, &left, commit, given).map_err(unread)?,
+    );
+    by_rules.retain(|path| !both.contains(path));
     if let Some(such) = both.first() {
         return Err(format!(
             "it was merged with the main {}, and origin's main has since moved {} path(s) \
@@ -389,20 +419,47 @@ fn since(
     let Some((_, made)) = made_of(repo, commit, older).map_err(unread)? else {
         return Err("git makes no one tree of the main it names and the head".to_owned());
     };
-    Ok((made, mains.len()))
+    Ok(Past {
+        made,
+        moved: mains.len(),
+        by_rules,
+    })
+}
+
+/// How a head let by on a run with an older main is told of what
+/// main has moved since, as `past` says it.
+fn moved_since(past: &Past) -> String {
+    let moved = past.moved;
+    if past.by_rules.is_empty() {
+        return format!(
+            ", since which origin's main has moved {moved} path(s) of {JUDGED}/, none of \
+             them the head's nor what its gate judges by"
+        );
+    }
+    let plain = |path: &String| super::super::plainly(path);
+    let named: Vec<String> = past.by_rules.iter().map(plain).collect();
+    format!(
+        ", since which origin's main has moved {moved} path(s) of {JUDGED}/: {} the head \
+         moved too, {}, each given to the rules alone by main's {}, whose rules ran before \
+         main moved it again and not since; none of them is what its gate judges by",
+        named.len(),
+        named.join(", "),
+        by_rules::LIST
+    )
 }
 
 /// Whether `weighed`, what a merged run's file names, is of `commit`
 /// and of what would land on `main` in the repository at `repo`, by
-/// main's `rules` and the folder git `made` of the two: how many paths
-/// of the folder main has moved since the run's own main, where it has
-/// moved any, and what is wrong with the run where it isn't.
+/// main's `rules` and the folder git `made` of the two: what the run
+/// still speaks for past its own main, where main has moved the
+/// folder since ([`since`], which `given` is handed to), and what is
+/// wrong with the run where it isn't.
 fn stands(
     repo: &Path,
     (commit, main): (&str, &str),
     (rules, made): (&str, &str),
-    weighed: &Weighed,
-) -> Result<Option<usize>, String> {
+    (weighed, given): (&Weighed, &[String]),
+) -> Result<Option<Past>, String> {
     if weighed.head != commit {
         return Err(format!(
             "it names the head {}, not this one",
@@ -419,7 +476,7 @@ fn stands(
     let past = if weighs == mains {
         None
     } else {
-        Some(since(repo, (commit, main), weighed.main)?)
+        Some(since(repo, (commit, main), weighed.main, given)?)
     };
     if weighed.rules != rules {
         return Err(format!(
@@ -430,7 +487,7 @@ fn stands(
     }
     let (made, of) = match &past {
         None => (made, "origin's main"),
-        Some((made, _)) => (made.as_str(), "the main it names"),
+        Some(past) => (past.made.as_str(), "the main it names"),
     };
     if weighed.made != made {
         return Err(format!(
@@ -446,7 +503,7 @@ fn stands(
             short(weighed.main)
         )
     })?;
-    Ok(past.map(|(_, moved)| moved))
+    Ok(past)
 }
 
 /// Whether a merged run lets `commit`, which `main` moved the harness
@@ -511,19 +568,16 @@ pub fn lets(
              `tests N rc=0` before the last"
         ))
     })?;
-    let past = stands(repo, (commit, main), (&rules, &made), &weighed).map_err(not)?;
+    let past = stands(repo, (commit, main), (&rules, &made), (&weighed, &given)).map_err(not)?;
     if let Some(why) = miscounted(&file, weighed.tests, &both.by_tests) {
         return Err(not(why));
     }
     let (over, after) = past.map_or_else(
         || ("the two".to_owned(), String::new()),
-        |moved| {
+        |past| {
             (
                 format!("main {} and the head", short(weighed.main)),
-                format!(
-                    ", since which origin's main has moved {moved} path(s) of {JUDGED}/, \
-                     none of them the head's nor what its gate judges by"
-                ),
+                moved_since(&past),
             )
         },
     );

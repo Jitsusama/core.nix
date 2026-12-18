@@ -1,6 +1,7 @@
 //! Cases of what a rehearsal asks: its record, what the journal says
 //! of it and who may answer it. Those of the keep it is kept by are
-//! in `tests/keep.rs`.
+//! in `tests/keep.rs`, and those of whose an answer is beside an ask
+//! of the person's in `tests/whose.rs`.
 
 use serde_json::json;
 
@@ -8,6 +9,7 @@ use super::*;
 use crate::joels::JoelCan;
 
 mod keep;
+mod whose;
 pub(crate) use keep::answered_parked;
 
 /// Noon on 18 December, as a want says its start and in milliseconds.
@@ -59,10 +61,11 @@ fn unheard(mut record: Value) -> Value {
     record
 }
 
-/// What the wants `held` hold once they hold `records` at noon.
-fn holding(records: &[Value]) -> Wants {
-    let held = Wants::default();
-    let _ = held.hold_rehearsed(records.iter(), &[], NOON);
+/// The asks held once rehearsals ask `records` at noon and the person
+/// is asked nothing.
+fn holding(records: &[Value]) -> Asks {
+    let held = Asks::default();
+    let _ = held.theirs.hold_rehearsed(records.iter(), &[], NOON);
     held
 }
 
@@ -477,7 +480,10 @@ fn only_an_answer_to_a_rehearsals_ask_is_taken_as_one() {
         "the loop was told of one"
     );
     assert_eq!(
-        (held.asks_under("SKIFF"), held.asks_under("DORY")),
+        (
+            held.theirs.asks_under("SKIFF"),
+            held.theirs.asks_under("DORY")
+        ),
         (true, false),
         "as (a rehearsal's ask is held of SKIFF, one is held of DORY)"
     );

@@ -363,7 +363,7 @@ Scope {
     // for less. Being at it reads nothing: its row then says he was there
     // and is still unread (seen), and a line he types there is what reads it
     // (typed). Nothing says a portal changed what it shows (Sessions.qml's
-    // focusShows), so it's asked a stay after the keys move, a stay after a
+    // windowShows), so it's asked a stay after the keys move, a stay after a
     // cell is first left, and as he opens the launcher, where he'd meet the
     // row: a portal typed where the keys already were is seen by then.
     readonly property bool cells: shown.some(each => each.one.address !== undefined)
@@ -396,12 +396,16 @@ Scope {
     }
     // Those the window the keys are in, or were as a layer took them, shows
     // are ones he's been at, which each keeps the time of (StartsLeft.wentTo).
+    // Asked of the window alone (Sessions.qml's windowShows), never of
+    // whether it is in front of him now (focusShows): it's asked as he
+    // opens the launcher, whose layer then holds his keys, of where he was
+    // before it; and being there rings nothing and reads nothing.
     function seen() {
         const cell = Sessions.focusCell();
         const all = sessions();
         keep(StartsLeft.wentTo(held, StartsLeft.shown(held, address => all.some(session =>
             StartsLeft.capitals(session.address) === StartsLeft.capitals(address)
-            && Sessions.focusShows(session, cell))), Date.now()));
+            && Sessions.windowShows(session, cell))), Date.now()));
     }
     // A line he typed in a cell's own window since it was left reads its row,
     // by when its session says he last wrote in it (StartsLeft.typedIn), on

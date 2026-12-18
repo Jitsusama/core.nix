@@ -29,11 +29,15 @@ use crate::wrote;
 mod branch;
 mod here;
 mod read;
+mod why;
+mod writing;
 
 pub(in crate::record) use branch::Branch;
 pub(in crate::record) use here::Gained;
 pub use here::{Before, Stretch};
-pub use read::{Said, Talk, Why};
+pub use read::{Said, Talk};
+pub use why::Why;
+pub use writing::Writing;
 
 /// One entry of a record.
 #[derive(Clone, Debug, PartialEq)]

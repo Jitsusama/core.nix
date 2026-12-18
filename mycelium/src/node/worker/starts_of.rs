@@ -28,6 +28,10 @@ use crate::starts_of::{Answered, Asked, Ended, Of, word};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
+/// What an ask of a machine's starts is refused with on a connection
+/// that holds a presence, which is kept for its session's lines.
+pub(super) const OPENS: &str = "a machine's starts are asked on a connection of their own";
+
 /// Answers on `writing` a connection whose first ask is `asked`, of
 /// a machine's starts, for the process `client` ([`starts_of`]).
 pub(super) async fn answer<S: Store>(

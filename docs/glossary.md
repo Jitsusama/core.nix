@@ -204,6 +204,7 @@ session's `seat`: prose and what is shown say machine and session.
 | offered work | words a page's mycelium: link puts in Start New Work's From a Link, which start only on Joel's own Return once he has checked them; the session the page says they're from is its claim, never vouched for | suggested work | `newWork`, Sprouting.js's `offered` |
 | the Cloud | where Start New Work's In the Cloud starts work: a machine that costs money, one already up with room or one the node's providers make for it, which the node picks | | the need `cloud`, Cloud.js |
 | talk line | one line at the top of the screen, on Super+S, to say something to the focused window's session, else The Void, without opening the launcher | | `agents:line`, TalkLine.qml |
+| Your Words | words Joel typed for a session that lives on another machine, which the launcher keeps since none reaches it from here: marked on its row and read and copied on its page while that row stands, and on a row of their own after Agents' parts once it is gone, a row for each such session; each is kept until Joel forgets it, which only Forget Your Words does | drafts | `agents:kept`, `keptStanding`, launcher/Drafts.js |
 | pause | Joel stopping a session after its turn, from outside its window, until he resumes it, talks to it or types in it | | presence `paused` |
 | resume | Joel letting a paused session carry on where it left off | | |
 | Pause All Agents | Joel's own stop on every agent, from the launcher, here and on each machine that stops with this one, until he resumes them from its row in For You | | `agents:pause-all`, `pineapple serve`'s `pause` |
@@ -737,6 +738,7 @@ now, and keep or stop keeping a folder.
 | nearly full | the disk guard's second band, under a tenth free, when it takes more | urgent | `nearly-full`, a config's `nearly_full` |
 | critically full | the disk guard's last band, under 4% free, when it may freeze what fills the disk | critical | `critically-full`, a config's `critically_full` |
 | forecast | how long a filesystem has until it's full, at the rate it's filling, or while above Nix's floor until it reaches that | | |
+| held rate | the least a filesystem's rate of filling has been at any reading of the last fifteen minutes, by which the disk guard judges whether a profile's generations under a week old go | | `Fill::sustained`, `decide::judged` |
 | Nix's floor | the free space Nix keeps on its store's filesystem by collecting its own garbage | | Nix's `min-free`, a status's `nix_floor` and `floor_at` |
 | holder | a folder the disk guard names as taking a filesystem's room, with whose it is | | `holders` |
 | store's holder | a kind of root that keeps paths in the Nix store from a collection, as a machine declares it, with who makes it and what for; never a holder alone, which is a folder | | `account.store.holders`, an account's `store`, a walk of step `store` |

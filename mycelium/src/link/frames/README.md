@@ -16,7 +16,8 @@ to the machine that keeps copies, and what is counted of them.
   its tests are in `kinds/`, as that folder's note says.
 - `queued.rs`: the other end's frames taken off the link and yet to
   be heard. How many are looked through and heard ahead, what became
-  of those held past their turn, and the taking of the next.
+  of those held past their turn, and the taking of the next. A queue
+  heard out lets go of the space a burst took.
 - `read_and_sent.rs`: the reading of the other end's lines and the
   writing of this end's. The task that reads frames off a link until
   it ends, and the sending of one, which ends a link that takes none
@@ -47,7 +48,7 @@ folder above. Those of `kinds.rs`, in `kinds/`, read and write
 `stuck`, `Away` and `Back`, and say how `tally.rs`, `turns.rs` and
 `copies.rs` name, order and cross the two frames; what a running
 end does with one it hears is proved in the folder above.
-`queued.rs` holds one case of its own, in the file. The other
+`queued.rs` holds cases of its own, in the file. The other
 cases of these files are in the folder above, in the `tests`
 module of `mod.rs` and in `tests/` beside it, until they move in.
 And the repository's `tests/sources/links.rs` opens `copies.rs` and

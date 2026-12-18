@@ -38,6 +38,8 @@ mod cli_waits;
 mod clock;
 #[cfg(target_os = "linux")]
 mod collecting;
+#[cfg(target_os = "linux")]
+mod collecting_young;
 mod commands;
 mod config;
 mod config_rests;
@@ -217,6 +219,7 @@ mod survey_spares;
 mod survey_trees;
 #[cfg(target_os = "linux")]
 mod surveying;
+mod sustained;
 mod swap;
 mod telling;
 mod temp;

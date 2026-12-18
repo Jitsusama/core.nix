@@ -75,6 +75,9 @@ in its own `tests`, under `tests/`, and:
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+  And what stands as another machine's file other than this end
+  holds it, kept in the node's own folder before that machine's
+  copy is laid over it or its deletion taken.
 - `ended_carried.rs`: a session carried to a worker beside the one
   it rests on, of a quest that ended there: the quest's handover,
   and nothing else of its scratch, crossing on the two machines'
@@ -116,7 +119,9 @@ in its own `tests`, under `tests/`, and:
   under the hash the other end named as it was queued, takes no
   turn on any link, so no body of it is sent, and is said held in
   place of the ask to that machine alone: a link keeps that hash
-  for each file it waits to ask its other end for.
+  for each file it waits to ask its other end for. One whose bytes
+  this end lacks (`../ledger/lacked.rs`) is not held, and takes
+  its turn.
 - `kept_beside.rs`: what a worker beside this one said it holds
   before this machine took it from that worker, kept on their link
   for the mark made after. Its handover's files and its record's,
@@ -167,6 +172,10 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `reader_asked.rs`: what is asked of a worker given a quest only
+  to read: its own journal of a day, the one file of the record
+  taken from it, and its copy of a file this end is about to say
+  its own over, which is kept here and never taken.
 - `removed.rs`: a file of a record that a worker given its quest to
   write removes: taken away here, kept first, where a session of the
   quest lives on that worker, only workers ever changed the file and
@@ -181,7 +190,8 @@ in its own `tests`, under `tests/`, and:
   And what wakes a link for a look ahead of its pace: a gift to
   its other end, the coming due of a ledger that a word it heard
   left held back, and, for one link of the node, a folder of
-  ledgers or of marks made.
+  ledgers or of marks made. `rests/` holds the count of each
+  link's looks, by what each was and what made a whole one whole.
 - `said_over.rs`: the version this end says its copy of a file
   over, to a worker holding a count of its own that no ledger here
   takes: kept as the worker says it holds this end's copy, and kept
@@ -189,6 +199,15 @@ in its own `tests`, under `tests/`, and:
   the worker's and is counted as none of a worker that only reads.
   A worker that only reads and names an earlier copy of this end's
   after its link began again is said this end's copy over that.
+  One that names a count of this end's own above the one held
+  here, under another hash, names a copy this end lost count of:
+  this end's is counted past that count and said over it, and the
+  log says the worker's copy gave way. Where the worker's version
+  names a change of its own, its copy is asked for and written
+  through to mycelium's folder of what was before anything is
+  counted or said, and the log says where it is kept; one that
+  can't be kept has nothing counted. One that names a count of a
+  third machine above this end's is left out.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where another
   account keeps the machine's scratches, by that account, asked

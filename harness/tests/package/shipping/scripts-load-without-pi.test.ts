@@ -84,6 +84,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/lent-check-errors.ts"),
 	"scripts/lent-check-failed.ts": () =>
 		import("../../../scripts/lent-check-failed.ts"),
+	"scripts/lent-check-left.ts": () =>
+		import("../../../scripts/lent-check-left.ts"),
 	"scripts/lint.ts": () => import("../../../scripts/lint.ts"),
 	"scripts/load-check.ts": () => import("../../../scripts/load-check.ts"),
 	"scripts/measure.ts": () => import("../../../scripts/measure.ts"),
@@ -123,6 +125,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/pi-sweep-carried-trees.ts"),
 	"scripts/pi-sweep-hypha-trees.ts": () =>
 		import("../../../scripts/pi-sweep-hypha-trees.ts"),
+	"scripts/pi-sweep-temps.ts": () =>
+		import("../../../scripts/pi-sweep-temps.ts"),
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
 	"scripts/purpose-count.ts": () => import("../../../scripts/purpose-count.ts"),
 	"scripts/readings-day.ts": () => import("../../../scripts/readings-day.ts"),

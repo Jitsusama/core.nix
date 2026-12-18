@@ -322,9 +322,11 @@ in
   # ruling, 2026-12-18), as modules/quickshell/tests/heard-of.qml holds
   # HeardOf.js to in Qt's own engine, over the launcher's own vocabulary, so
   # each sentence is held beside what makes it true (Y2YBTS, 2026-12-18). Words
-  # laid back are kept as typed, which tests/drafts.qml holds launcher/Drafts.js
-  # to (a-talks-words-outlive-the-shell), and the launcher keeps them in its
-  # field on niri (an-agents-return-does-its-harmless-act-on-niri).
+  # laid back are kept as typed, and stand with no row once their session's is
+  # gone, which tests/drafts.qml holds launcher/Drafts.js to
+  # (a-talks-words-outlive-the-shell), and the launcher keeps them in its field
+  # and stands them on a row of their own on niri
+  # (an-agents-return-does-its-harmless-act-on-niri).
   a-far-session-loses-no-words =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -506,13 +508,15 @@ in
       # Kept in Nix because it only stands in for what StartsLeft.qml reads
       # of the sessions: who runs and who is parked, that they were heard,
       # and the cell the window with the keys shows, as a case says it.
+      # It asks of the window alone (windowShows), since the launcher's
+      # own layer holds his keys as it asks.
       sessions = singleton "Sessions.qml" ''
         property var running: []
         property var parked: []
         property bool heard: true
         property string shown: ""
         function focusCell() { return shown; }
-        function focusShows(session, cell) { return cell !== "" && session.address === cell; }
+        function windowShows(session, cell) { return cell !== "" && session.address === cell; }
       '';
     in
     # Kept in Nix because each line copies a file Nix gives it beside the

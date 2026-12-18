@@ -11,7 +11,10 @@
 //! `scripts/both-moved-by-rules.txt` among its gate's scripts, one
 //! pattern a line, each a path under `harness/`, a blank line and one
 //! opening `#` passed over. A path so named is left out of what both
-//! moved and of what stands as neither left it.
+//! moved and of what stands as neither left it. It is left out too of
+//! what lets a run made with an older main go, where main moved it
+//! again since and the head moved it as well: no rules ran over what
+//! git makes of those two, which the head is told (`merged.rs`).
 //!
 //! The list is main's and never the head's, so a head gives no file
 //! of its own to the rules. Each pattern is handed to git as a

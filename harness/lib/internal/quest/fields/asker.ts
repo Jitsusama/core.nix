@@ -8,7 +8,10 @@
  * the person's takes, and what a session is told of its own record
  * (lib/mesh/own-record.ts). So the reading is here once. It answers
  * what the record says and judges nothing: a reader takes a quest
- * that names nobody as the person's, since unsure is theirs.
+ * that names nobody as the person's, since unsure is theirs. What
+ * closes a ramus reads one more thing of it, that a ramus naming the
+ * person is its leading hypha's while that stands
+ * (./ramus-leading.ts).
  *
  * A quest led by another is part of that quest's work, so one whose
  * own record names no asker is read as asked for by the quest that

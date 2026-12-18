@@ -147,7 +147,7 @@ export function personAskedIn(answer: unknown): PersonAsked | undefined {
 const COMMAND = "command";
 
 /** What `from` says where the session's own node counted the start. */
-const THIS_MACHINE = "this machine";
+export const THIS_MACHINE = "this machine";
 
 /**
  * The hold a start was asked from, as a `StartedOwn` answer says a
@@ -184,6 +184,38 @@ function saidBehindIn(answer: unknown): SaidBehind | undefined {
 	const started = isRecord(done) ? done.StartedOwn : undefined;
 	if (!isRecord(started) || started.behind !== true) return undefined;
 	return askingHold(started);
+}
+
+/**
+ * Who a node said is behind a start, as a session's log kept the
+ * word ({@link BehindSaid}'s `who`): the person's ask, or the asking
+ * session's word that they are behind it. Each field is held to the
+ * shape it was first read by, since a log is a file and what it
+ * names is said back to the session. Nothing where it reads as
+ * neither whole.
+ */
+export function whoKept(kept: unknown): PersonAsked | SaidBehind | undefined {
+	if (!isRecord(kept)) return undefined;
+	const { at, from, cell, words, surface } = kept;
+	if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) {
+		return undefined;
+	}
+	if (
+		typeof from !== "string" ||
+		!(from === THIS_MACHINE || MACHINE.test(from))
+	) {
+		return undefined;
+	}
+	if (cell !== undefined) {
+		return typeof cell === "string" && isAddress(cell)
+			? { cell, at, from }
+			: undefined;
+	}
+	if (typeof words !== "string" || !HASH.test(words)) return undefined;
+	if (surface === undefined) return { at, words, from };
+	return typeof surface === "string" && SURFACES.includes(surface)
+		? { at, words, from, surface }
+		: undefined;
 }
 
 /**

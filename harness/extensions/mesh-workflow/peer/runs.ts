@@ -33,7 +33,12 @@ import {
 	presenceToKeep,
 } from "../../../lib/mesh/worker-presences.ts";
 import { GLANCE, NOTED, noted } from "../delivery.ts";
-import { parkHeavyCalls, parkWaitingCalls, reloading } from "../leases.ts";
+import {
+	parkAskingCalls,
+	parkHeavyCalls,
+	parkWaitingCalls,
+	reloading,
+} from "../leases.ts";
 import { assistantText, endsForGood, userText } from "../talks.ts";
 import { typedRunEnded } from "../tools/end-typed.ts";
 import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
@@ -380,6 +385,7 @@ export function onRuns(
 			m.own?.releaseAll(RUN_KINDS);
 			parkHeavyCalls(f.heavyCalls.held());
 			parkWaitingCalls(m.waitingCalls);
+			parkAskingCalls(m.askingCalls);
 		} else {
 			// Any other end stops the session's jobs, and its heavy work with them.
 			m.own?.releaseAll(new Set([...RUN_KINDS, "heavy" as const]));

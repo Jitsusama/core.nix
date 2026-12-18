@@ -422,6 +422,7 @@ impl Guard {
         }
         (self.kept, self.survey_said, self.ledgers_noted) = (kept, Some(said), ledger_notes);
         self.offered = Some(offered(&offers));
+        self.offers_young();
         offers.extend(self.generation_offers(tick));
         offers.extend(self.garbage_offers(tick));
         offers.extend(self.asked_offers());
