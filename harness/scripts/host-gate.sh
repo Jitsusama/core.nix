@@ -181,7 +181,8 @@ if [[ ${#crossed[@]} != 0 ]]; then
   was=$(generation_at "$main_id")
   now=$(generation_at "$head_id")
   if [[ -z $now ]] || { [[ -n $was ]] && ((now <= was)); }; then
-    echo "host-gate: $sha changes $(printf '%q' "${crossed[0]}" | shown), part of the seam between a host and the conversations it holds, and host/generation names ${now:-no number} where main names ${was:-none}." >&2
+    crossing=$(printf '%q' "${crossed[0]}" | shown)
+    echo "host-gate: $sha changes $crossing, part of the seam between a host and the conversations it holds, and host/generation names ${now:-no number} where main names ${was:-none}." >&2
     echo "A host keeps its own code for hours while its conversations follow the install, and only that number makes a swap wait for the host to restart with it. Raise host/generation to $((${was:-0} + 1)) in the same change, then merge again; a change every older host still answers costs one swap that waits." >&2
     exit 1
   fi
