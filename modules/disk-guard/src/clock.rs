@@ -42,6 +42,15 @@ pub fn minute_of_day(wall: f64) -> Option<u32> {
     Some(local.minute_of_day())
 }
 
+/// The local day a wall time falls in, as its year, month and day of the
+/// month, through the C library as `stamp` reads it; none for a time it
+/// can't place, which is then of one day with every other it can't.
+pub fn day(wall: f64) -> Option<(i32, u32, u32)> {
+    let whole = std::time::Duration::try_from_secs_f64(wall).ok()?.as_secs();
+    let local = terminal_kit::local::at(i64::try_from(whole).ok()?)?;
+    Some((local.year, local.month, local.day))
+}
+
 /// One reading of the clocks, in seconds: wall time, time since boot
 /// without suspends, time spent suspended since boot, and the boot's id.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

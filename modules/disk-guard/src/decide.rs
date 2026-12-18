@@ -6,6 +6,7 @@ use crate::band::{Band, Thresholds};
 use crate::clock::Awake;
 use crate::moments::{MemoryLevel, Power, Pressure};
 use crate::units::float;
+use std::collections::VecDeque;
 
 /// What a filesystem's trend says comes next, in seconds: it's full, or it
 /// reaches the floor Nix keeps, never both.
@@ -47,12 +48,17 @@ pub struct Forecast {
 /// pass can answer a band before it arrives; and over about two hours, the
 /// trend a person is told, since a disk whose builds write and free
 /// gigabytes every few minutes swings by tens of gigabytes an hour over
-/// two.
+/// two. Between them is the rate that has held (`sustained`), which says
+/// whether a profile's young generations go.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fill {
     rate: Option<f64>,
     last: Option<(f64, u64)>,
     trend: Trend,
+    /// When each reading of the last fifteen minutes was taken and the
+    /// rate it left, oldest first, with the one reading before them.
+    /// It begins again at a reading over five minutes after the last.
+    rates: VecDeque<(f64, f64)>,
 }
 
 /// The two-hour average, its weights summed so that before two hours have
@@ -80,6 +86,15 @@ impl Fill {
     /// few minutes' swing.
     const TREND_FIRST: f64 = 600.0;
 
+    /// How long a rate is read to hold before it has, in seconds.
+    const SUSTAINED: f64 = 900.0;
+
+    /// The longest two readings may lie apart for a rate to have held
+    /// from one to the next. A pass steps nothing while it runs, so the
+    /// reading after a long one measures all it ran for as one rate,
+    /// and what was written in it may have come in its first minute.
+    const APART: f64 = 300.0;
+
     /// Takes a reading of free space at a monotonic time. One too soon
     /// after the last counted is passed over, and the next is measured
     /// from the last.
@@ -102,6 +117,14 @@ impl Fill {
             trend.weighted = trend.weighted * kept + sample * (1.0 - kept);
             trend.weight = trend.weight * kept + (1.0 - kept);
             trend.watched += seconds;
+            if seconds > Self::APART {
+                self.rates.clear();
+            }
+            self.rates.extend(self.rate.map(|rate| (now, rate)));
+            let before = |&(at, _): &(f64, f64)| now - at >= Self::SUSTAINED;
+            while self.rates.get(1).is_some_and(before) {
+                self.rates.pop_front();
+            }
         }
         self.last = Some((now, free));
     }
@@ -109,6 +132,32 @@ impl Fill {
     /// Bytes a second being used up; negative while space is coming back.
     pub fn rate(&self) -> Option<f64> {
         self.rate
+    }
+
+    /// Bytes a second the disk has been used up at for fifteen minutes:
+    /// the least the rate has been at any reading of the last fifteen
+    /// minutes, or none where they weren't all read, no two of them
+    /// over five minutes apart. It is what tells a disk that fills
+    /// from one a burst was written to. On 18 December 2026 a laptop's
+    /// disk took 18 GiB in 41 seconds, a quarter of the way to its
+    /// filling line, and gave them back three minutes on: the rate
+    /// forecast the line, and a hundred system generations went for it.
+    /// A burst leaves this where the rate stood before it, and fifteen
+    /// minutes after a burst of a minute began the rate has fallen to
+    /// a thousandth of where the burst left it. An average over as
+    /// long wouldn't tell the two apart: it reads a burst as its bytes
+    /// over the span, which forecasts a band as far off as a pass is
+    /// long, and a reach may take two hours.
+    pub fn sustained(&self) -> Option<f64> {
+        let (&(first, _), &(last, _)) = (self.rates.front()?, self.rates.back()?);
+        let rates = self.rates.iter().map(|&(_, rate)| rate);
+        (last - first >= Self::SUSTAINED).then(|| rates.fold(f64::INFINITY, f64::min))
+    }
+
+    /// Seconds until free space falls below `below` at the rate that
+    /// has held, or none where none has or it isn't falling.
+    pub fn sustained_until(&self, free: u64, below: u64) -> Option<f64> {
+        at_rate(self.sustained(), free, below)
     }
 
     /// Bytes a second being used up over the last two hours or so,
@@ -193,13 +242,19 @@ impl Fill {
     /// Seconds until free space falls below `below` at the present rate,
     /// or none while it isn't falling.
     pub fn until(&self, free: u64, below: u64) -> Option<f64> {
-        if free < below {
-            return Some(0.0);
-        }
-        match self.rate {
-            Some(rate) if rate > 0.0 => Some(float(free - below) / rate),
-            _ => None,
-        }
+        at_rate(self.rate, free, below)
+    }
+}
+
+/// Seconds until `free` falls below `below` at `rate` bytes a second,
+/// or none while it isn't falling.
+fn at_rate(rate: Option<f64>, free: u64, below: u64) -> Option<f64> {
+    if free < below {
+        return Some(0.0);
+    }
+    match rate {
+        Some(rate) if rate > 0.0 => Some(float(free - below) / rate),
+        _ => None,
     }
 }
 
@@ -237,19 +292,39 @@ const FORECAST_MARGIN: f64 = 300.0;
 /// How often routine upkeep comes round.
 pub(crate) const UPKEEP_EVERY: f64 = 6.0 * 3600.0;
 
-pub fn decide(situation: &Situation) -> Decision {
-    let next = match situation.band {
-        Band::Healthy => Some((Band::Filling, situation.thresholds.filling)),
-        Band::Filling => Some((Band::NearlyFull, situation.thresholds.nearly_full)),
-        Band::NearlyFull => Some((Band::CriticallyFull, situation.thresholds.critically_full)),
-        Band::CriticallyFull => None,
+/// The band after the one `situation`'s disk is in, where there is one,
+/// if free space reaches it within a pass and its margin by `until`,
+/// which says how long it takes to fall below a band's start.
+fn arriving(situation: &Situation, until: impl Fn(u64, u64) -> Option<f64>) -> Option<Band> {
+    let (band, start) = match situation.band {
+        Band::Healthy => (Band::Filling, situation.thresholds.filling),
+        Band::Filling => (Band::NearlyFull, situation.thresholds.nearly_full),
+        Band::NearlyFull => (Band::CriticallyFull, situation.thresholds.critically_full),
+        Band::CriticallyFull => return None,
     };
-    if let Some((band, start)) = next
-        && situation
-            .fill
-            .until(situation.free, start)
-            .is_some_and(|until| until < situation.pass_seconds + FORECAST_MARGIN)
-    {
+    until(situation.free, start)
+        .is_some_and(|until| until < situation.pass_seconds + FORECAST_MARGIN)
+        .then_some(band)
+}
+
+/// The band a disk's young generations are judged in: the one it's in
+/// by its free space, or the next where the rate that has held brings
+/// it there within a pass (`Fill::sustained`). A forecast by the
+/// two-minute rate alone sends a pass that takes what regenerates; a
+/// generation is a way back to a system, which nothing makes again, so
+/// it waits for a disk that fills. That costs a disk filling too fast
+/// for a rate to have held the forecast's lead, and no more: its young
+/// generations go as it reaches its band, a pass and five minutes
+/// later than the forecast's pass at most. One that takes over twenty
+/// minutes to its band loses nothing (`tests/guard/sustained.rs` holds
+/// the figures).
+pub fn sustained(situation: &Situation) -> Band {
+    let held = |free, start| situation.fill.sustained_until(free, start);
+    arriving(situation, held).unwrap_or(situation.band)
+}
+
+pub fn decide(situation: &Situation) -> Decision {
+    if let Some(band) = arriving(situation, |free, start| situation.fill.until(free, start)) {
         return Decision::Reach(band);
     }
     if situation.band > Band::Healthy {

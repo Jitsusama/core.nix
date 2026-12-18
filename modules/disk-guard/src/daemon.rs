@@ -80,6 +80,10 @@ pub struct Senses {
 struct Watched {
     path: PathBuf,
     band: Band,
+    /// The band its young generations are judged in, as the last step
+    /// that measured it found: its own, or the next where a rate that
+    /// has held brings it there (`decide::sustained`).
+    sustained: Band,
     fill: Fill,
     space: Option<Space>,
     /// After a pass that fell short: no other until this monotonic time,

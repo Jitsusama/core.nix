@@ -404,6 +404,7 @@ pub(super) fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watche
     Watched {
         path: PathBuf::from(path),
         band,
+        sustained: band,
         fill: Fill::default(),
         space,
         rest: None,

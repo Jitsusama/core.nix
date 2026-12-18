@@ -52,7 +52,8 @@ name.
 - **Bands.** Each filesystem a source or the store lies on is healthy,
   filling, nearly full or critically full by its free space (25%, 10% and 4% by
   default), and a pass reclaims towards the target (35%). A forecast starts a pass
-  before the next band arrives. Btrfs pools are one filesystem however many
+  before the next band arrives; a profile's generations under a week old
+  go by a rule of their own («Young generations», below). Btrfs pools are one filesystem however many
   subvolumes they hold. A writable subvolume reached through the same mount, as
   the work broker clones each tree, is walked into and reclaimed from as any
   folder is, and one that is what goes or lies in it, as each hypha's
@@ -1934,7 +1935,8 @@ name.
   batch runs at most half an hour over all its Nix runs, and keeps the
   paths it deleted when stopped, as Nix deletes each in turn. It expires
   generations, never the current, running or booted one, the
-  newest five, or one with a boot entry. It links the store's identical
+  newest five, or one with a boot entry, and one under a week old only
+  as «Young generations», below, says. It links the store's identical
   files weekly in a scope of its own at idle priority, only while nothing
   stalls on the disk or memory, since it can wait without cost, stopping
   when the moment ends. It runs only in the night's hours, 01:30 to 07:00
@@ -1951,6 +1953,63 @@ name.
   An account's guard on the same filesystem asks it to
   collect rather than collecting itself; with no system daemon answering, it
   collects with `nix store gc --max` once nearly full.
+- **Young generations.** A generation under a week old
+  (`nix.generations.young`) is a way back to a system or a home, which
+  nothing makes again, so it goes by what the guard's own last step read
+  of its store's disk and never by the band a pass is aimed in or an
+  account asks a collect in. It stays while that disk is healthy, and
+  goes once the disk is past its filling line by its free space, or once
+  the rate that has held brings it there within a pass and five minutes.
+  The rate that has held is the least the two-minute rate has been at
+  any reading of the last fifteen minutes, no two of them over five
+  minutes apart (`Fill::sustained` in `src/decide.rs`), since a pass
+  steps nothing while it runs and the reading after a long one can't say
+  when in it the bytes came. A forecast by the two-minute rate alone
+  still sends its pass, which takes everything else a filling disk
+  takes. On 18 December 2026 a memory trial wrote 18 GiB to a laptop's
+  disk in 41 seconds, at 62% used with its filling line at 70%, and
+  deleted them three minutes on. The two-minute rate forecast filling,
+  the account's guard asked the machine's to collect as a filling disk's
+  does, and every system generation under a week old but the newest five
+  went, about a hundred, on a disk that never passed 63.4% used. A burst
+  leaves the least rate where the rate stood before it, and fifteen
+  minutes after a burst of a minute began the two-minute rate is a
+  thousandth of where the burst left it: a burst nine tenths of the way
+  to the line holds no rate, beside a guard whose passes take two hours
+  too. An average over fifteen minutes would read a burst as its bytes
+  over the span, and beside such a guard forecast the line from a burst
+  a tenth of the way there.
+
+  What that costs a disk that truly fills is the forecast's lead, a pass
+  and five minutes, for its young generations alone, and only where it
+  fills too fast for a rate to have held. A disk of 1000 GiB still for
+  twenty minutes and then written steadily from 62% used, its line at
+  70%, beside a guard whose passes take a minute, in seconds from the
+  first byte:
+
+  | Written at | Its pass is sent | Its young generations go | It is at its line |
+  | ---------- | ---------------- | ------------------------ | ----------------- |
+  | 10 MB/s    | 8230             | 8230                     | 8590              |
+  | 20 MB/s    | 3935             | 3935                     | 4295              |
+  | 50 MB/s    | 1360             | 1370                     | 1720              |
+  | 80 MB/s    | 715              | 955                      | 1075              |
+  | 100 MB/s   | 505              | 860                      | 860               |
+  | 440 MB/s   | 60               | 200                      | 200               |
+
+  A disk that takes over twenty minutes to its line loses nothing. A
+  faster one's young generations go as it reaches its line, at most a
+  pass and five minutes after the pass its forecast sent, 355 seconds
+  here, and a disk whose builds write and free gigabytes between
+  readings holds no rate, so its young generations go at its line too.
+  `tests/guard/sustained.rs` holds these figures.
+
+  Of those under a week old, the last made in each local day stays
+  until the disk is nearly full, by the same reading, so a disk that
+  sits past its filling line keeps a way back to each day it was
+  switched in: at most seven more than the newest five. On 9 December
+  2026 eleven passes on a laptop each took every generation under a week
+  old but the newest five, on a disk read that day at 22.4% free against
+  a line at 25%.
 - **Footprint.** A file's size and blocks are what it holds once read; on a
   compressed disk it can take a third of that or less, as Go's build cache
   does. Only root can read what each run of a file takes, from the extent

@@ -10,7 +10,7 @@ use crate::anchor::Dir;
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::config::Config;
-use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy};
+use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy, sustained};
 use crate::finished::Answers;
 use crate::garbage::Listing;
 use crate::holders::{LastMeasure, Taken};
@@ -318,7 +318,7 @@ impl Guard {
             watched.fill.observe(tick.monotonic, space.free);
             (watched.space, watched.measured_since) = (Some(space), true);
             forgot |= healthy_ends_rest(watched, &mut self.memory);
-            let decision = decide(&Situation {
+            let situation = Situation {
                 band: watched.band,
                 free: space.free,
                 thresholds,
@@ -327,7 +327,9 @@ impl Guard {
                 upkept: self.memory.upkept,
                 now: tick.wall,
                 spare,
-            });
+            };
+            let decision = decide(&situation);
+            watched.sustained = sustained(&situation);
             // The spell a cut reach belonged to is over, and what it judged
             // kept may be free to clear when the disk fills again; not while
             // a healthy disk still reaches, as it does when forecast to fill.
