@@ -413,6 +413,10 @@ QtObject {
                 const runs = [5670, 2120].map(left => frames(Posts.shows(start,
                     want("there waits to drop"), told(head.legs, Object.assign({}, waits,
                         { left })))));
+                // She on his row yet, a hundred pixels out from him on his way to its end.
+                const barred = frames(Posts.shows(start, want("there waits to drop"),
+                    told(head.legs, Object.assign({}, waits, { her: start.puppy.x + 100,
+                        over: head.puppy.lifted }))));
                 const again = Comes.climbs(lies, laidOn(d, e, {}), one.done.puppy,
                     { tiles: thirds, perch: from.perch, floor: tiles.floor });
                 const two = Posts.shows(one.done, want("there waits"), told(again.legs, waits));
@@ -432,6 +436,9 @@ QtObject {
                 const fell = dropped.filter(on => on.up < dropped[0].up - 12 && on.up > low + 12);
                 return { kinds: [kinds(head).join(), kinds(again).join()], side: head.side,
                     took: [dropped.length, frames(two).length, all.length, went.length],
+                    squats: dropped.some(on => /Squat|Leaping|Tucked/.test(on.pose)),
+                    bars: barred.map(on => [on.x - start.puppy.x, on.up - dropped[0].up])
+                        .filter((on, nth, all) => nth === all.length - 1 || on[1] !== 0),
                     arc: runs[0].slice(runs[0].findIndex(on => on.up > dropped[0].up) - 1),
                     ran: runs.map(run => {
                         const air = run.filter(on => [dropped[0].up, low, 0]
@@ -459,7 +466,7 @@ QtObject {
             chained.map(way => way.ran),
             [[[395, false, false, true, 0, "8,8,8", 44, 0],
                 [395, false, false, true, 0, "8,8,8", 44, 0]],
-            [[361, false, true, true, 0, "1,8,8", 104, -868],
+            [[243, false, false, true, 0, "1,8,8", 104, -868],
                 [354, false, false, true, 0, "8,8,8", 44, 0]]]);
         // Off the end he's thrown: up his stride's four pixels and on down, never
         // still in the air (E6N55C, 2026-12-18: "the cure is an arc").
@@ -483,14 +490,18 @@ QtObject {
             chained.map(way => [way.kinds, way.side]),
             [[["runs,drops,leaves,out,runs", "leaves,out,runs"], 1],
                 [["runs,drops,leaves,out,runs", "leaves,out,runs"], -1]]);
-        expect("he rises no more than his hop's ten pixels, falls in the gap alone, never "
-            + "springs, waits sat on the floor and halts at his bag's place on her top",
-            chained.map(way => way.held),
-            [[10, 0, "Sat", false, 44, 0], [10, 0, "Sat", false, 44, 0]]);
-        expect("where he'd be by her before she sits he waits on the floor: 5.2 s from his "
+        expect("waiting too he's off his row's end the one way, no squat: he rises no more "
+            + "than his stride's four pixels, falls in the gap alone, never springs, "
+            + "waits sat on the floor and halts at his bag's place on her top",
+            chained.map(way => way.held.concat(way.squats)),
+            [[4, 0, "Sat", false, 44, 0, false], [4, 0, "Sat", false, 44, 0, false]]);
+        expect("never past her: she on his row yet between him and its end, he goes after "
+            + "her as far as that end and doesn't drop while she's there",
+            chained.map(way => way.bars), [[[142, 0]], [[263, 0]]]);
+        expect("where he'd be by her before she sits he waits on the floor: 3.7 s from his "
             + "set-off to sat there up the stack, and from her whole on her top to his "
             + "halt 5.2 s and 4.1, where his spring took 4.6 and 4.2",
-            chained.map(way => way.took), [[311, 14, 312, 278], [361, 14, 247, 252]]);
+            chained.map(way => way.took), [[219, 14, 312, 278], [243, 14, 247, 252]]);
         const air = /Springing|Dropping|Squatting|Landing/;
         const halves = [gone(packed("under", 300, { side: 1 }), "over", 240, glass),
             gone(packed("over", 300, { side: 1 }), "under", 240, glass)];

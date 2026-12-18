@@ -533,7 +533,8 @@ the corner, up at 4.2 s, 4.9 s after. Only where it would be
 by her before she sits does it wait: on the floor, at its run-up
 short of the screen's edge, the last place in sight before its round
 (`Leaps.drops`), sat and looking up at her, its way found anew from
-there, and out once she's whole on her top. Stopped short of its
+there, and out once she's whole on her top; it's off its row's end
+the one way it has, waiting or not. Stopped short of its
 row's end for her, she on its ground yet, it waits there and goes the
 whole way once she's up. Where her own top reaches no edge either, and
 down a middle column's stack, it hops yet:
