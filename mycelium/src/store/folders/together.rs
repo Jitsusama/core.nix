@@ -73,8 +73,12 @@ use crate::store::held_back::since;
 pub(super) const TOGETHER: &str = "moved.together";
 
 /// How long a word may stand unwritten before the store's next call
-/// writes all that is unwritten out.
-const UNWRITTEN_FOR: Duration = Duration::from_secs(30);
+/// writes all that is unwritten out. A link keeps its machine's
+/// records each minute, so each minute holds one word of every
+/// machine linked, and the file is paid for whole at each write: a
+/// wait as long as a keep writes each minute's words once, and one
+/// half as long would write the file twice a minute for them.
+const UNWRITTEN_FOR: Duration = Duration::from_secs(60);
 
 /// The longest file read, in bytes: many times what a thousand
 /// machines' five records come to, each said within its bound.

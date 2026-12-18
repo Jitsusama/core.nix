@@ -502,7 +502,7 @@ fn what_moved_past_its_bound_has_the_held_back_record_written_whole() {
     assert_eq!(held(&apart(&dir)), ids[..700], "which a store apart reads");
 }
 
-// What a link does again over records half a minute old: a message
+// What a link does again over records a minute old: a message
 // let go in the time lost is held back again, so its link judges it
 // again and may send it twice, and the mark is the one written out,
 // so its link takes the catch-up to have stood no longer than that.
