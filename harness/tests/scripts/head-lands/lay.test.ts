@@ -7,12 +7,7 @@
  * holds a stand-in for the run.
  */
 
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { git } from "../../support/git-fixture.ts";
@@ -123,10 +118,7 @@ describe("a writer's lay of its own head", SLOW, () => {
 		const head = await pushed(on, MINE);
 		const says = `# road ${on.road}\n# carried ${on.carried}\nexport MACHINE_KEEPS=tools\n`;
 		mkdirSync(join(on.state, ".config", "head-lands"), { recursive: true });
-		writeFileSync(
-			join(on.state, ".config", "head-lands", "machine.sh"),
-			says,
-		);
+		writeFileSync(join(on.state, ".config", "head-lands", "machine.sh"), says);
 		const unsaid = { HEAD_LANDS_ROAD: "", HEAD_LANDS_CARRIED: "" };
 		const ended = await lay(on, head, { env: unsaid });
 		expect(ended.code).toBe(3);

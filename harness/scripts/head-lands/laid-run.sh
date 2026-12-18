@@ -18,7 +18,11 @@
 #           head (hgate-run.sh told MAIN_SHA), in ./g1, and beside it
 #   two     `nix-offload there --changed --here`, the checks the
 #           change moved; both are waited for, so a writer hears of
-#           both in one run
+#           both in one run, but for a gate that refuses the head
+#           while the checks still build: those are stopped, since
+#           the head that mends it is judged whole again, and its
+#           writer hears in a minute what the checks took thirteen
+#           to say
 #   needs   `merge-net needs`; each VM test it names to run whole is
 #           run whole, one after another
 #   merged  only where origin's main has moved harness/ since the
@@ -179,15 +183,23 @@ gate() {
 stopped() {
   why=$(grep -a '^stopped: ' "$out/gate$1/result.txt" 2> /dev/null | tail -n 1 | plain) || why=
 }
+# Ends the process `$1` and all it started, the last started first.
+fell() {
+  local kids kid
+  kids=$(pgrep -P "$1" 2> /dev/null) || kids=
+  for kid in $kids; do fell "$kid"; done
+  kill "$1" 2> /dev/null
+}
 # Ends the run for the gate's run `$gates`, which ended `$gated`
-# other than 0 at the main `$gate_main`; `$1` opens why.
+# other than 0 at the main `$gate_main`; `$1` opens why and `$2`,
+# where there is one, closes it.
 gate_failed() {
   local of="gate$gates"
   stopped "$gates"
   case $gated in
-    94) ended RED "$1git makes no one tree of origin's main $gate_main and the head: take main in by one merge, mend what out/$of/conflict.txt names, push and lay a run at that head" "$of/result.txt" ;;
+    94) ended RED "$1git makes no one tree of origin's main $gate_main and the head: take main in by one merge, mend what out/$of/conflict.txt names, push and lay a run at that head${2-}" "$of/result.txt" ;;
     96) ended "NOT RUN" "$1the gate judged nothing of the head in $gates run(s): $why" "$of/result.txt" ;;
-    *) ended RED "$1the harness's gate ended $gated at what git makes of main $gate_main and the head" "$of/result.txt" "$of/check-failed.txt" "$of/test-host-failed.txt" ;;
+    *) ended RED "$1the harness's gate ended $gated at what git makes of main $gate_main and the head${2-}" "$of/result.txt" "$of/check-failed.txt" "$of/test-host-failed.txt" ;;
   esac
 }
 
@@ -195,10 +207,20 @@ gates=1
 gate_main=$main
 gate 1 "$gate_main" &
 gating=$!
-step two nix-offload there --changed --here
-two=$?
+step two nix-offload there --changed --here &
+checking=$!
 wait "$gating"
 gated=$?
+# A gate that refuses the head while the checks still build ends the
+# run there: the head that mends it is judged whole again.
+if [[ $gated != 0 && $gated != 96 ]] && kill -0 "$checking" 2> /dev/null; then
+  fell "$checking"
+  wait "$checking"
+  said "two stopped unwaited, the gate having refused the head"
+  gate_failed "" "; the checks the change moved were stopped unwaited"
+fi
+wait "$checking"
+two=$?
 # A gate that judged nothing of the head, since main moved a judge as
 # it began or the machine failed it, runs again on main as it now is.
 while [[ $gated == 96 && $gates -lt $GATES ]]; do

@@ -32,10 +32,11 @@ const GATE = readFileSync(
 );
 /**
  * A stand-in that writes its words and the two folders it was named,
- * says what the case has it say, and ends as told.
+ * says what the case has it say, stays as long as the case has it
+ * stay, and ends as told.
  */
 const tool = (name: string): string =>
-	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
+	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nsleep "\${FAKE_STAYS:-0}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
 /** nix's stand-in, which builds nothing, so the machine's own tools run. */
 const NIX = "#!/usr/bin/env bash\nexit 1\n";
 /** What a landing under the package does on a clone of its own, as a gate's run that main moves under. */
@@ -121,6 +122,23 @@ describe("a head's one run", SLOW, () => {
 		expect(done.first).toMatch(/^RED: the harness's gate ended 1 /);
 		expect(done.result).toContain("-- the end of out/gate1/result.txt");
 		expect(done.asked).toEqual([]);
+	});
+
+	it("stops the checks still building once the gate refuses the head", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const began = Date.now();
+		const done = await ran(on, head, {
+			FAKE_GATE_ENDS_1: "1",
+			FAKE_STAYS: "600",
+		});
+		expect(done.first).toMatch(
+			/^RED: the harness's gate ended 1 .* and the head; the checks the change moved were stopped unwaited$/,
+		);
+		expect(read(join(on.run, "out", "steps.txt"))).toContain(
+			"two stopped unwaited, the gate having refused the head",
+		);
+		expect(Date.now() - began).toBeLessThan(60_000);
 	});
 
 	it("sends a head git can't join back to its writer", async () => {
