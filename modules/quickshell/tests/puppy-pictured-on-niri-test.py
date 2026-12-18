@@ -673,6 +673,12 @@ def test_his_ground_changes_under_him(shell: Shell) -> None:
         waited(heard, rests(taken, 1), 60 + 60 * SLOW, "the letter lies on the taken window")
         time.sleep(2)
         note("g windows: " + shell.as_account("niri msg --json windows").strip())
+        waited(
+            heard,
+            lambda at: bool(at and at.get("walk") and at.get("window") == taken["id"]),
+            20 * SLOW,
+            "she is on a wander along the taken window's top",
+        )
         shell.as_account("niri msg action consume-or-expel-window-left")
         burst(shell, heard, "g1-taken-into-a-column", lies(1, 300), 30 + 30 * SLOW)
         time.sleep(2)
