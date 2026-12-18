@@ -7354,13 +7354,19 @@ finding from `mycelium@<machine>`, listing at most 20 lanes, each by
 its address, machine, held id and idle minutes, and counting the
 rest, with how to end one: `mycelium holds <held> end`, told to the
 cell its `started_by` names, for a lane on
-the node's own machine or one its book started on the lane's machine,
-which ends a start for its starter only where its own book took it as
-relayed from there. Any other lane's line says it ends only itself, and
+the node's own machine or one on another machine that its book names
+a starter of and one session claims, as it judges an end asked of it;
+that machine ends a start for its starter only where its own book took
+it as relayed from there. Any other lane's line says it ends only
+itself, and
 the cell is told to ask it to run `mycelium holds self end`; so does
 every lane's line in what its `owner` is told, where that is another
-cell than its starter, since a node ends a hold by its id for its
-starter and for no other session. A lane on
+cell than its starter, since a node ends a hold by its id for the
+session that runs in it and for its starter, and for no other; and so
+does a lane's line in what its starter is told where no session on the
+node's machine has that cell as the first address its presence lists,
+since an end is judged by that address alone. A finding whose every
+lane ends only itself names `mycelium holds self end` alone. A lane on
 another machine whose presence names, as its hold, an id a holder
 could have that a record or a socket among the node's own held
 sessions bears, or names such an id while that folder can't be looked
