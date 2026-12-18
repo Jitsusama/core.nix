@@ -176,6 +176,7 @@ describe("a script", () => {
 				kind: "codemode",
 				label: "await tools.bash({command: 'x'})",
 				toolCallId: "call-1",
+				waitsOn: expect.any(Function),
 			},
 		]);
 		vi.useRealTimers();

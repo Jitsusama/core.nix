@@ -1189,7 +1189,7 @@ make_machine() {
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
   local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named='' cloned_of='' data_at
   local data_fill data_of took the_filled clones_of='' cloned tidy_by unmade strays=()
-  local todo=() nth=0 first spent='' again=''
+  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over
   as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
@@ -1417,8 +1417,17 @@ make_machine() {
     # zone is asked to keep the one filled disk it should.
     data_fill=${data}
     cloned_of=
+    filled_over=
     if [[ "${zone}" = "${again}" ]] && ((nth > first)); then
       again=
+      # The second ask comes a clone's own seconds after the first,
+      # where the make has them: asked at once, as where the zone
+      # skipped is the last tried, it would meet the refusal the first
+      # met, of a disk the cloud is making still.
+      now=$(date +%s)
+      left=$((skipped_at + clone_within - now))
+      ((left <= 0 || now + left + 20 >= make_by)) ||
+        sleep "${left}" # a clone's seconds, for the cloud to end it
       unclone "${name}" "${zone}" "${by}" "${as}" || {
         tried+=("${zone}: not asked again, ${name}-${data_disk} may still stand there")
         continue
@@ -1433,12 +1442,16 @@ make_machine() {
       # so the zones after fill: a cloud slow to clone in each would
       # else take the make's whole time and make nothing.
       [[ "${cloned}" = 0 || -z "${clone_asked}" ]] || spent=yes
+      # One asked for whose end and whose delete went unheard is
+      # filled over, and may stand all the same.
+      [[ "${cloned}" != 1 || -z "${clone_asked}" ]] || filled_over=${zone}
       # A clone that may still stand holds the name the fill's disk
       # would take, so this zone is asked for no create until the
       # others are tried.
       [[ "${cloned}" != 2 ]] || {
         tried+=("${zone}: not asked, ${name}-${data_disk} may still stand there, ${clone_left}")
         again=${zone}
+        skipped_at=$(date +%s)
         todo+=("${zone}")
         continue
       }
@@ -1578,6 +1591,14 @@ make_machine() {
     fi
     answer=$(cat "${dir}/answer")
     tried+=("${zone}: ${answer//$'\n'/ }")
+    # A fill refused for its disk's name, in the zone whose clone this
+    # make filled over, says the clone stands after all. The cloud
+    # made no VM of such a create, so the next zone is tried, as past
+    # one out of stock, and the clone asked after at the make's end.
+    if [[ "${filled_over}" = "${zone}" && "${answer}" = *"/disks/${name}-${data_disk}' already exists"* ]]; then
+      strays+=("${zone}")
+      continue
+    fi
     out_of_stock "${answer}" || break
     # A zone out of stock made no VM, so the clone made there is no
     # VM's to go with: deleted here, before another zone is asked.

@@ -626,8 +626,9 @@ create)
   fills_as=$(flag create-disk "$@" | tr ',' '\n' | sed -n 's/^name=//p')
   cloned_in=$(sed -n 1p "${CLOUD:?}-beside/clones/${fills_as:-none}" 2>/dev/null) || cloned_in=
   if [[ -n "${fills_as}" && "${cloned_in}" = "${zone}" ]]; then
-    printf "ERROR: (gcloud.compute.instances.create) The resource 'disks/%s' already exists in %s\n" \
-      "${fills_as}" "${zone}" >&2
+    asked_of=$(flag project "$@")
+    printf "ERROR: (gcloud.compute.instances.create) The resource 'projects/%s/zones/%s/disks/%s' already exists\n" \
+      "${asked_of}" "${zone}" "${fills_as}" >&2
     exit 1
   fi
   wait_said create

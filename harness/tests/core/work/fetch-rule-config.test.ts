@@ -128,7 +128,7 @@ describe("running a command behind a rule", () => {
 	});
 
 	it("runs nothing when the rule exits first, as it does during a call", async () => {
-		// Shaped as World's rule is: the exit in braces, so the command's
+		// Shaped as Wharf's rule is: the exit in braces, so the command's
 		// words land after the `exec` that would run it.
 		const rule = "true && { echo 'a call is on' >&2; exit 75; }; exec env";
 		const ran = await exec(

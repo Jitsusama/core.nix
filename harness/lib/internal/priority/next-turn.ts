@@ -59,7 +59,7 @@ export const RAMP_MS = 60_000;
  * class, those of the sessions `awaited` names first, then those of the
  * quests `first` names. Never ahead of its class, so only bulk work is
  * ever behind a build. A job still planning has no place yet. Walks of
- * World's objects wait among themselves as walk-order.ts orders them at
+ * a heavy checkout's objects wait among themselves as walk-order.ts orders them at
  * `now`.
  */
 export function waitingInOrder(
@@ -120,7 +120,7 @@ function lightAndQuick(job: Job): boolean {
  * while memory is short (see {@link startsPressed}), but for one heavy
  * job other than a VM while the lane is open (see {@link oneLaneOpen}).
  * A guest keeps every page it has touched until it stops, so a VM is
- * the last thing to let in while memory is short. A walk of World's
+ * the last thing to let in while memory is short. A walk of a heavy checkout's
  * objects is held by the switch's lines instead, where they are read
  * (see {@link walkHeldByMemory}).
  */
@@ -327,7 +327,7 @@ function memoryWaitedMs(job: Job, now: number): number {
  * pass one memory has held past {@link PASS_AFTER_MS} and the running
  * jobs can't free room for (see {@link lineKept}). 5: past
  * {@link KEEPS_LINE_FOR_MS}, a job memory holds back holds only the work
- * that would still run when its memory is due back. 6: walks of World's
+ * that would still run when its memory is due back. 6: walks of a heavy checkout's
  * objects, a kind older code can't read, held to {@link WALKS_AT_ONCE}.
  * 7: pushes and fetches of main first among the walks, and a fetch of
  * main waiting for one running, then answered by it (fetched.ts). 8:
@@ -339,10 +339,10 @@ function memoryWaitedMs(job: Job, now: number): number {
  * older code can't read, goes first with only the capped build beside.
  * 11: builds held on the minute's CPU and on IO too, capped from 40%,
  * and a changed-checks sent whole to a builder spared the holds. 12: a
- * push of World that leaves out its LFS scan is quick work, held to
+ * push of a heavy checkout that leaves out its LFS scan is quick work, held to
  * needs.ts's `PUSH_GIB` or what it was seen to hold, and quick work held to
  * {@link LIGHT_GIB} or less, builds aside, starts while memory is short.
- * 13: walks of World's objects one at a time from needs.ts's
+ * 13: walks of a heavy checkout's objects one at a time from needs.ts's
  * `ONE_WALK_FROM_PRESSURE`, and git's rebase, cherry-pick, merge and
  * sparse-checkout in a heavy checkout read as walks. 14: no walk starts
  * beside one started within {@link WALK_SETTLES_MS}, and git's revert in
@@ -365,8 +365,8 @@ function memoryWaitedMs(job: Job, now: number): number {
  * so does one of pi's installed packages or session logs, or a folder
  * holding them. 23: a Mac is pressed under 35% available or on a
  * swap-out in the last minute, read from one history the machine's
- * sessions share. 24: walks of World's objects wait among themselves by
- * the class their caller gave World's push gate (push-class.ts), 0
+ * sessions share. 24: walks of a heavy checkout's objects wait among themselves by
+ * the class their caller gave a heavy checkout's push gate (push-class.ts), 0
  * first. 25: a quick push running holds no walk's place (job.ts's
  * `isQuick`), so another walk starts beside it. 26: a job waiting past
  * when it was due to start is marked so once, in its job, its `.late`
@@ -378,10 +378,10 @@ function memoryWaitedMs(job: Job, now: number): number {
  * lone `&` sends its whole list to the background (steps.ts), and a
  * walk's class is read past `if`, `elif`, `while` and `until` and
  * cleared by `exec -c` or `sudo` (step-variable.ts). 28: a running walk
- * whose shell's git waits in World's push gate's line while a live
+ * whose shell's git waits in a heavy checkout's push gate's line while a live
  * ticket holds its turn holds no walk's place, and a turn held there by
  * a process no running walk started counts as a walk (gate-line.ts).
- * 29: a walk of World's objects waits on memory only by the switch's
+ * 29: a walk of a heavy checkout's objects waits on memory only by the switch's
  * lines, MemAvailable under 12 GiB or the person's programs all
  * stalling past 1%, and a cgroup within 1% of its own memory.high is
  * set aside from the pressure every other job reads (bounds.ts,
@@ -641,9 +641,9 @@ export function judgeWaits(
 }
 
 /**
- * Whether a walk of World's objects must wait for another to end: the
+ * Whether a walk of a heavy checkout's objects must wait for another to end: the
  * walks allowed at once are running, a quick push and a walk waiting
- * for World's push gate's own turn counting as none (job.ts's `isQuick`,
+ * for a heavy checkout's push gate's own turn counting as none (job.ts's `isQuick`,
  * gate-line.ts), or it fetches main while a fetch
  * of main runs, which will answer it as it ends (fetched.ts). On the
  * evening of 5 November four fetches of main waited up to 75 minutes
@@ -666,22 +666,22 @@ function walkWaits(
 }
 
 /**
- * How long after its start a walk of World's objects keeps a second from
+ * How long after its start a walk of a heavy checkout's objects keeps a second from
  * starting beside it, however the minute's pressure reads: the figure is
  * an average over a minute, so a walk asking seconds after another would
  * read the calm from before it.
  */
 export const WALK_SETTLES_MS = 60_000;
 
-/** The walks of World's objects running, and whether one is settling. */
+/** The walks of a heavy checkout's objects running, and whether one is settling. */
 interface Walks {
 	/**
 	 * Those that map packs: every one but a quick push or one waiting in
-	 * World's push gate's line, and the gate's turns held outside the queue.
+	 * a heavy checkout's push gate's line, and the gate's turns held outside the queue.
 	 */
 	readonly running: number;
 	/**
-	 * One started within {@link WALK_SETTLES_MS}, or World's push gate
+	 * One started within {@link WALK_SETTLES_MS}, or a heavy checkout's push gate
 	 * gave its turn within it: a walk that waited in the gate's line maps
 	 * its packs from its turn, long after its job started.
 	 */
@@ -698,7 +698,7 @@ interface Walks {
 export const JOINS_FOR_MS = 20 * 60_000;
 
 /**
- * Whether a fetch of World's main runs that the fetches of main waiting
+ * Whether a fetch of a heavy checkout's main runs that the fetches of main waiting
  * may join: started on these rules, not itself answered, and running
  * under {@link JOINS_FOR_MS}.
  */
@@ -715,7 +715,7 @@ function fetchingMain(jobs: readonly Job[], now: number): boolean {
 /**
  * What running work holds: memory still growing, VMs, how many builds
  * may start beside a VM check (all of them, with none running), how
- * many quick jobs run and may start, and the walks of World's objects.
+ * many quick jobs run and may start, and the walks of a heavy checkout's objects.
  */
 function standing(
 	jobs: readonly Job[],
@@ -763,7 +763,7 @@ function standing(
 	const quickRunning = running.filter(stillQuick).length;
 	// A quick push maps no packs, so it holds no walk's place and has no
 	// pressure to settle (job.ts's `isQuick`), nor does a walk waiting for
-	// World's push gate's own turn; one holding the gate's turn that no
+	// a heavy checkout's push gate's own turn; one holding the gate's turn that no
 	// job here runs walks all the same (gate-line.ts).
 	const walking = running.filter(
 		(job) => job.kind === WALK && !isQuick(job) && job.inGateLine !== true,

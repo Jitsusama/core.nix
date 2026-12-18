@@ -122,7 +122,7 @@ keyed, and costs its ask that word alone.
 | `{"EndedFrom": {"from", "ended"}}` | `"Noted"` where this node's book keeps each end the node of the machine `from` said of its own holds, on the start this node counted, from the end of its link with `from` alone, or an `Err` saying why not (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree`, `handed_back`, `pushed`, `clean` or `drop`, is read, and nothing is judged or kept by it (A Held Session) |
-| `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since (A Held Session) |
+| `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since, or a hold a carry's arrival began whose line says its session left started by `cell`, heard standing on `from` (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | an `Err`: a node ends nothing for the orchestrator of a starter that has ended, whom `orphaned` names, and reads the ask as an ask of its own, so that a client from before this is refused in words (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?, "cores"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on", "with"?}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone, or `with` the one word its row says it takes; any other word is refused as no request |
@@ -1009,7 +1009,10 @@ relayed, the cell the relay named, where a link's key proved the
 relay; and of a start that brought a session in or back, none. It
 says that cell as the hold's starter, to its own readers and to a
 link's end that asks, and weighs nothing by it: it ends no hold for
-that cell, tells it of none and counts no start toward it. So a
+that cell, tells it of none and counts no start toward it. A carry
+of the session in that hold keeps the cell on its line as the
+starter the session leaves with, and the machine it lands on books
+it the starter of the hold there (A Held Session). So a
 reader takes no `started_by` it reads as leave for anything: which
 cell may end a hold, read what it holds or have a start counted
 toward it is a node's to answer, by its own book. A held session says
@@ -1426,6 +1429,40 @@ home. `log_bytes` is that file's length, read with the scope and kept
 as long, and `null` where no such file is found, several go by the
 id, or what is named so is a link: it is never nought. A hidden file
 is no log, and no other folder is looked in.
+
+Beside them too `uses` says `trees`, what the session's work trees
+hold on its machine's disk, as `{"at", "bytes", "whole"}`. A node
+walks no tree: it reads the one file the machine's disk guard keeps
+its counts in, 4 MiB of it at the most, and the records the sessions'
+harness keeps of each tree its broker cut and the sessions holding
+it. A session's trees are those a record names it a holder of,
+which is the word of the account the sessions run as and holds no
+session to anything: the figure is to be shown, and nothing decided by
+it. Each tree is counted as the folder that is the tree or holds it,
+the deepest such, among those a class of the guard's that declares the
+part `trees` counts apart, each a folder straight in the class's one
+root; a folder is counted once however many of the session's trees lie
+in it. `bytes` is what the guard says those folders hold of their own,
+summed: a tree two sessions hold, or a folder a tree of each lies in,
+is in each one's, and where the guard counts apart what folders share,
+what a tree shares with another folder is in none. `at` is when the
+oldest count that holds one of them ended, which may be a day old or
+more, and of a session no count holds a tree of, when the oldest count
+of trees read ended. `whole` is `false` where `bytes` is a floor:
+a count that holds one of them says it isn't whole, a tree is in
+no count, as one cut since the count is, or the records name less
+than is there, as where one wasn't read or names a tree that stands
+and can't be made a work tree of. A session that holds no tree says
+`bytes` 0, and a tree that is gone is no tree. `trees` is `null`,
+which is not nought, where the machine's guard keeps no such file,
+the file is past reading, no class it counts declares the part
+`trees` or no reading is made yet; it is absent from a node from
+before the key, and `null` where a later node passes that node's
+answer on. A reading of the file and the records is made on a thread
+of its own and kept a minute, and a list asked inside it says that
+reading again. The list that finds none so young has the next made
+and waits a quarter of a second for it at the most: one that takes
+longer is said by a later list, and the last is said until then.
 
 A
 held session of this machine's has as its `window` the latest window
@@ -5033,7 +5070,8 @@ When a day's file is
 first written, and as a node keeps its first line, the files of days
 more than 3 before it are let go, so the log holds about three days;
 `mycelium placements` asked for more hours than that judges what is
-kept.
+kept. Only a plain file named as a day goes, and the node's log says
+each one that goes and how many bytes it held.
 A processor reading that isn't a number counts as none, so every
 `headroom` is a number.
 
@@ -9710,6 +9748,8 @@ otherwise the steer is refused whole, saying
 ``only words ask no turn, as `"no_turn": true` ``,
 ``words are said now or ask no turn, never both`` or
 ``only words are said now, as `"now": true` ``.
+A `no_turn` that isn't `true`, or that is said beside `now`, is
+refused only on words that don't claim the person.
 Words that ask no turn are written to the inbox
 saying so, by the node first asked and by each link's far end they
 cross. A node wakes no parked session for them and counts them as no
@@ -9722,6 +9762,22 @@ the steer was first asked: the words are written without it, wake a
 parked session and take a turn, as any words do, and nothing is
 refused, so whoever says them can't tell. A holder from before it
 wakes its session for words that say it.
+Words that claim the person keep their turn. Where a steer of words
+whose `from` names nobody, `joel` or `person`, in any case, says
+`no_turn`, whatever the field's value, the node whose socket takes the
+steer drops the field and tells the words as it would without it. They
+wake a parked session and take a turn, and nothing is refused for the
+field. A link's far end drops it too where a node from before this
+handed the steer on. The log counts each such steer on a line opening
+`` `no_turn` dropped from words that claim the person `` that names the
+surface the node proved asked it, or that a link handed it over: each
+of the first twenty since the node began is said, and each hundredth
+after, with its count. A node from before this keeps the field on such
+words. A writer leaves `no_turn` out of words whose `from` claims the
+person, whether it says them to a node or lays them as an inbox file
+itself. A parked session's holder reads an inbox file as the harness
+does (A Held Session), and wakes its session for none that says
+`"no_turn": true` with no `act`, whoever the file says it is from.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps

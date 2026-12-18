@@ -261,6 +261,7 @@ fn keeps(served: &Served) {
         kept_bytes: 0,
         notes: vec!["/home/someone/unread wasn't counted".to_owned()],
         walked_of: None,
+        whole: true,
     };
     disk_guard::accounting::keep(machines, counted).expect("the case keeps a count");
 }

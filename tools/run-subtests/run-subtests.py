@@ -4,7 +4,11 @@ A VM test's driver builds in seconds once its machines are built. Every VM
 test hands its tests to pytest inside the driver (tests/lib/vm_pytest.py),
 so this builds the check's driver and runs its script in a runtime folder of
 its own, so two runs at once don't share the driver's network switch or
-machine state, with pytest told which tests to pick.
+machine state, with pytest told which tests to pick. That folder holds the
+machines' disks, gigabytes each, so outside a Nix build it lies on a disk,
+in the person's cache folder, never in their runtime folder, which is
+memory: machines_folder.py, the module beside this, says where, what a run
+that begins removes from it, and when it refuses to begin.
 
     run-subtests [options] <check> [<words>...]
 
@@ -29,7 +33,6 @@ lists, and they are read together, each failure said with its own owner.
 
 import argparse
 import ast
-import contextlib
 import json
 import os
 import platform
@@ -43,16 +46,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, cast
 
+from machines_folder import USAGE, CantBeginError, runtime_folder
+
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Sequence
-
-# The driver puts its network switch's socket a few names under
-# XDG_RUNTIME_DIR, and a socket's path can't pass 108 bytes, so a runtime
-# folder longer than this is swapped for one under /tmp.
-LONGEST_RUNTIME_BASE = 40
-
-# What a run asked for is refused with, as sysexits.h numbers it.
-USAGE = 64
+    from collections.abc import Iterable, Sequence
 
 # What a run that ran and failed exits with: pytest's and nix's own failure,
 # and Nix's for a build that failed. Anything else, such as nix-offload's 75
@@ -179,35 +176,6 @@ def build_driver(flake: str, check: str) -> Path:
     return Path(nix("build", "--no-link", "--print-out-paths", target))
 
 
-@contextlib.contextmanager
-def runtime_folder(check: str, *, keep: bool) -> Iterator[Path]:
-    """Give a short runtime folder for one run.
-
-    Kept machines live in one named for the check under the person's own
-    runtime folder, so the check's next run finds them. Otherwise each run
-    has a new one, under /tmp when the person's is too long, gone when the
-    run ends.
-    """
-    base = os.environ.get("XDG_RUNTIME_DIR", "")
-    short = 0 < len(base) <= LONGEST_RUNTIME_BASE
-    if keep:
-        if not short:
-            sys.exit(f"keeping machines needs a short XDG_RUNTIME_DIR, not {base!r}")
-        folder = Path(base) / f"vm.{check}"
-        folder.mkdir(mode=0o700, exist_ok=True)
-        yield folder
-        return
-    # A Nix build has no runtime folder and maybe no /tmp, but a short TMPDIR.
-    build = os.environ.get("TMPDIR", "")
-    # mkdtemp makes a new folder only its owner can enter, so /tmp is safe.
-    fallback = build if 0 < len(build) <= LONGEST_RUNTIME_BASE else "/tmp"  # noqa: S108
-    folder = Path(tempfile.mkdtemp(prefix="vm.", dir=base if short else fallback))
-    try:
-        yield folder
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
-
-
 def run(driver: Path, script: str, out: Path, options: Options, pytest: str = "") -> int:
     """Run the script on the driver, its pictures kept in out, pytest given those options.
 
@@ -215,7 +183,9 @@ def run(driver: Path, script: str, out: Path, options: Options, pytest: str = ""
     the tests pytest collects there too, for the run that asked, unless it
     is at the person's terminal, fails or names none.
     """
-    with runtime_folder(options.check, keep=options.keep_machine_state) as runtime:
+    with runtime_folder(
+        options.check, keep=options.keep_machine_state, boots=pytest != LISTING
+    ) as (runtime, locks):
         script_path = runtime / "test-script.py"
         script_path.write_text(script)
         command = [
@@ -246,6 +216,7 @@ def run(driver: Path, script: str, out: Path, options: Options, pytest: str = ""
             return subprocess.run(  # noqa: S603
                 command,
                 env=environment,
+                pass_fds=locks,
                 check=False,
             ).returncode
         # Echoed line by line, the driver unbuffered, since the build's log
@@ -255,7 +226,12 @@ def run(driver: Path, script: str, out: Path, options: Options, pytest: str = ""
         names: list[str] = []
         # The same driver, run the same way, with its output read for the names.
         with subprocess.Popen(  # noqa: S603
-            command, env=environment, stdout=subprocess.PIPE, text=True, errors="replace"
+            command,
+            env=environment,
+            pass_fds=locks,
+            stdout=subprocess.PIPE,
+            text=True,
+            errors="replace",
         ) as running:
             for line in running.stdout or ():
                 sys.stdout.write(line)
@@ -299,7 +275,7 @@ def arguments(argv: Sequence[str]) -> Options:
         "-K",
         "--keep-machine-state",
         action="store_true",
-        help="keep the machines' disks for the next run of the check",
+        help="keep the machines' disks for the check's next run, seven days unwritten at most",
     )
     parser.add_argument(
         "--there",
@@ -662,7 +638,11 @@ def ran(options: Options) -> int:
             file=sys.stderr,
         )
         return USAGE
-    return run_pytest(driver, script, options)
+    try:
+        return run_pytest(driver, script, options)
+    except CantBeginError as unbegun:
+        print(f"run-subtests: {unbegun}", file=sys.stderr)
+        return unbegun.status
 
 
 def run_pytest(driver: Path, script: str, options: Options) -> int:
@@ -683,7 +663,13 @@ def run_pytest(driver: Path, script: str, options: Options) -> int:
     print(f"running the tests pytest picks with {chosen}", file=sys.stderr)
     out = options.out or Path(tempfile.mkdtemp(prefix=f"{options.check}."))
     out.mkdir(parents=True, exist_ok=True)
-    status = run(driver, script, out, options, chosen)
+    try:
+        status = run(driver, script, out, options, chosen)
+    except CantBeginError:
+        # A run that never began took no pictures, so it leaves no folder for them.
+        if options.out is None:
+            shutil.rmtree(out, ignore_errors=True)
+        raise
     print(f"pictures: {out}", file=sys.stderr)
     return status
 

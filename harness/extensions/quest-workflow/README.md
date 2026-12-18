@@ -382,8 +382,12 @@ shipped and tested.
 - **One live session at a tip**: `extend` and `inoculate` refuse to
   put a second live session on a hypha, and say to germinate a ramus
   for a piece of its work, or on a room to start it with
-  `mesh_sprout` (`sessions/one-at-the-tip.ts`, judged by
-  `sessions/at-the-tip.ts`). A session
+  `mesh_sprout` and the piece's title (`sessions/one-at-the-tip.ts`,
+  judged by `sessions/at-the-tip.ts`). That call asks here, over the
+  bus, for the ramus: a live one of that title under the session's
+  hypha, else one germinated as the tool's own `germinate` makes it,
+  and for it to be regressed where no lane began for it
+  (`sessions/ramus-asked.ts`). A session
   counts where its record reads live here or a cell present on the
   mesh, on any machine, says it extends the hypha; a handover, a
   record nothing can probe and an `inoculate` that only reaches the
@@ -774,7 +778,15 @@ shipped and tested.
   and `pi-fence census` says it. Said with the id of a hypha
   whose session was begun fenced by default, it begins that
   session again with none, on its own conversation and log, from
-  its next start. A reopen, a start on another machine, a room,
+  its next start. Where that session has ended, so the call itself
+  starts it, its node is first asked to lower the fence it kept
+  for it (`lib/internal/fence/fence-begun-again.ts`), by which it judges the
+  session's senses: a no starts nothing and leaves the session
+  listed as it was, and the answer quotes a lowering for its
+  caller to send the risk desk, or says what stays refused where
+  the node is older than the ask or none answers. A session a
+  host or a holder still has is reached as before, its node
+  asked nothing. A reopen, a start on another machine, a room,
   a machine whose declaration says pi fences itself
   (`lib/internal/fence/fence-machine-says.ts`)
   and a command that isn't pi are as they were. One the launcher

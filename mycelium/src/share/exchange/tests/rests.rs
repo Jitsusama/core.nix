@@ -43,7 +43,7 @@ fn looked_of(near: &mut Exchange, looks: usize) -> usize {
 
 /// Has `near` look until a look rests, and says whether one did
 /// within the few looks a link takes to say all it found.
-fn rested(near: &mut Exchange) -> bool {
+pub(super) fn rested(near: &mut Exchange) -> bool {
     (0..8).any(|_| looked_of(near, 1) == 0)
 }
 
@@ -52,7 +52,7 @@ fn rested(near: &mut Exchange) -> bool {
 /// state's own is told by its watch. What the watcher was
 /// to tell of the quest's record being made has come before it is
 /// answered, so nothing late ends a rest.
-fn linked_to(skiff: &Machine, other: &Machine) -> Exchange {
+pub(super) fn linked_to(skiff: &Machine, other: &Machine) -> Exchange {
     skiff.write("README.md", "# Shared\n");
     share(skiff, QUEST);
     let mut near = skiff.exchange(other);

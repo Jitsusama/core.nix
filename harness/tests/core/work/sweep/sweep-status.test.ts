@@ -1,7 +1,7 @@
 /**
  * What a sweep asks git's status of. On 25 November each hourly sweep
  * asked it of every worktree beside the ones it judged, about 2,000
- * across core.nix, the harness and World, eight at once, while Joel's
+ * across core.nix, the harness and Wharf, eight at once, while Joel's
  * browser waited up to 11 s on the file system's commits.
  */
 

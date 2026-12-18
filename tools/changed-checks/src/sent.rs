@@ -28,12 +28,14 @@
 //! told that `--here` runs it.
 
 use std::env;
+use std::fs::File;
+use std::path::Path;
 use std::process::Command;
 
 use terminal_kit::{Exit, Failure};
 
 use crate::building::clean_commit;
-use crate::{HERE, ORIGIN_MAIN, Options, first};
+use crate::{HERE, ORIGIN_MAIN, Options, first, turn};
 
 /// What `nix-offload there --changed` exits with when nowhere took the
 /// run.
@@ -76,8 +78,12 @@ pub enum Went {
     /// here outside the turns it was kept from.
     TurnedAway(Failure),
     /// This machine holds sessions, which no run is evaluated beside,
-    /// and what the run ends as.
+    /// and turned it away or was asked to run it, and what the run
+    /// ends as.
     Held(Failure),
+    /// It wasn't sent, or no builder took it, on a machine that holds
+    /// sessions, so it runs nowhere, and what the run ends as.
+    Unsent(Failure),
 }
 
 impl Went {
@@ -96,7 +102,7 @@ impl Went {
             Self::Ended(_) => Err("the far side's run failed".to_owned()),
             // Not sent at all, for a reason that holds as long as the
             // head does, so it waits as long as a failure.
-            Self::Nowhere => Err("it wasn't sent to a builder".to_owned()),
+            Self::Nowhere | Self::Unsent(_) => Err("it wasn't sent to a builder".to_owned()),
             // No ask in minutes finds the sessions gone, and each one
             // fetches and names the checks beside them.
             Self::Held(_) => {
@@ -124,6 +130,34 @@ fn held_here() -> Failure {
         "this machine holds sessions, so --here evaluates nothing on it",
     )
     .because("leave --here out, and nix-offload says where the run goes")
+}
+
+/// A run that went nowhere, for the reason said as it was found, on a
+/// machine that holds sessions where `held`.
+fn unsent(held: bool) -> Went {
+    if held {
+        Went::Unsent(held_unsent())
+    } else {
+        Went::Nowhere
+    }
+}
+
+/// The turn a run asked to evaluate on this machine takes (`turn.rs`),
+/// or how it ends where it waited for one and the machine holds
+/// sessions by then. A run let through while a mark stood waits as long
+/// as the run ahead of it evaluates, on a machine whose sessions come
+/// and go, and evaluated beside those laid since.
+pub fn turn_here(lock: &Path) -> Result<File, Failure> {
+    let mut waited = false;
+    let turn = turn::taken(lock, || {
+        waited = true;
+        eprintln!("changed-checks: another run evaluates on this machine, so this waits its turn");
+    })
+    .map_err(crate::broke)?;
+    if waited && holds_sessions_now() {
+        return Err(held_here());
+    }
+    Ok(turn)
 }
 
 /// How a run ends that went nowhere on a machine that holds sessions,
@@ -158,10 +192,7 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
             Went::Nowhere
         });
     }
-    Ok(match offered(options, root, base, system, takes)? {
-        Went::Nowhere if held => Went::Held(held_unsent()),
-        went => went,
-    })
+    offered(options, root, base, system, takes)
 }
 
 /// [`elsewhere`], for a run that isn't the far side's and wasn't asked
@@ -174,6 +205,7 @@ fn offered(
     system: &str,
     takes: String,
 ) -> Result<Went, String> {
+    let held = takes.lines().any(|line| line == HOLDS_SESSIONS);
     // The far side fetches origin's main, so it has any commit main holds,
     // and the merge base is what the comparison starts from either way.
     let holds = Command::new("git")
@@ -185,17 +217,17 @@ fn offered(
             "changed-checks: origin's main doesn't hold {}, so the run isn't sent",
             base.get(..12).unwrap_or(base)
         );
-        return Ok(Went::Nowhere);
+        return Ok(unsent(held));
     }
     let Some(takes) = taken(options, takes) else {
         eprintln!("changed-checks: this machine's nix-offload doesn't take the run");
-        return Ok(Went::Nowhere);
+        return Ok(unsent(held));
     };
     // The far side checks a commit, so edits not yet in one would be passed
     // over for the last commit's checks.
     if clean_commit()?.is_none() {
         eprintln!("changed-checks: uncommitted changes aren't sent; commit to send the run");
-        return Ok(Went::Nowhere);
+        return Ok(unsent(held));
     }
     // A cgroup that can't be read names no unit, so the run isn't the
     // net's and one asked to go first is told it waits its turn instead.
@@ -209,7 +241,6 @@ fn offered(
         }
     };
     let itself = said_builds_itself(&takes);
-    let held = takes.lines().any(|line| line == HOLDS_SESSIONS);
     // Council 000053, F2: set to no word, as a wrapper's `"${WAIT:-}"`
     // sets it, the variable asks nothing, which is how nix-offload reads
     // it. Read here as asked, a gate so started was sent with no wait
@@ -253,10 +284,15 @@ fn offered(
     }
     // A base kept ahead waits with the kept as well, and is told nothing:
     // its asker reads no words of it.
-    if held {
+    if held && itself {
         eprintln!(
             "changed-checks: this machine holds sessions, so none of the run is evaluated \
              here and nix-offload says where it goes"
+        );
+    } else if held {
+        eprintln!(
+            "changed-checks: sending the run elsewhere; this machine holds sessions, so \
+             --here evaluates nothing on it"
         );
     } else if itself && (waits_behind || (kept && options.build && !options.keep_base)) {
         eprintln!(
@@ -290,16 +326,41 @@ fn offered(
     let status = offload
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
-    Ok(match status.code() {
-        Some(NOT_TAKEN) if held => Went::Held(turned_away(true)),
-        Some(NOT_TAKEN) if itself => Went::TurnedAway(turned_away(false)),
+    Ok(went(status.code(), itself, holds_sessions_now))
+}
+
+/// Whether nix-offload says this machine holds sessions now, asked
+/// afresh, or not where it can't be asked.
+fn holds_sessions_now() -> bool {
+    takes().is_some_and(|takes| takes.lines().any(|line| line == HOLDS_SESSIONS))
+}
+
+/// Where a run went that nix-offload ended with `code`, on a machine
+/// that builds for itself where `itself`. One nothing took is sorted by
+/// whether the machine holds sessions now, `held`, asked only then: the
+/// run may have waited an hour for its turn, or minutes for a builder,
+/// on a machine whose sessions come and go, so what the machine said
+/// before the run was sent told a keep turned away for sessions that it
+/// got no turn, and one turned away for the turns that sessions held
+/// it. nix-offload ends each the same, so this sorts by what the
+/// machine holds and not by why the run ended: one cut short as the
+/// sessions came reads as turned away for them.
+fn went(code: Option<i32>, itself: bool, held: impl FnOnce() -> bool) -> Went {
+    match code {
+        Some(NOT_TAKEN) if itself => {
+            if held() {
+                Went::Held(turned_away(true))
+            } else {
+                Went::TurnedAway(turned_away(false))
+            }
+        }
         Some(NOT_TAKEN) => {
             eprintln!("changed-checks: no builder took the run");
-            Went::Nowhere
+            unsent(held())
         }
         Some(code) => Went::Ended(u8::try_from(code).unwrap_or(1)),
         None => Went::Ended(1),
-    })
+    }
 }
 
 /// How the run is told to wait for a turn where it runs, or none where
@@ -404,7 +465,7 @@ mod tests {
         // is, it fetched and named the checks beside the sessions each
         // time, and was said to have got no turn.
         let held = "this machine holds sessions, so no head is kept on it";
-        for ended in [held_here(), held_unsent(), turned_away(true)] {
+        for ended in [held_here(), turned_away(true)] {
             let what = ended.what.clone();
             assert_eq!(
                 Went::Held(ended).kept(),
@@ -417,5 +478,40 @@ mod tests {
             Ok(false),
             "a keep turned away for the turns isn't sent again in minutes"
         );
+        // One no builder took isn't kept for want of a builder, which
+        // is so whatever the machine holds.
+        assert_eq!(
+            Went::Unsent(held_unsent()).kept(),
+            Err("it wasn't sent to a builder".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_run_turned_away_is_sorted_by_what_the_machine_holds_after_it() {
+        // What a keep that went so is told, which is all a keeper reads
+        // of it: sent again in minutes, or why it waits as a failure.
+        let soon = Ok(false);
+        let sessions = Err("this machine holds sessions, so no head is kept on it".to_owned());
+        let untaken = Err("it wasn't sent to a builder".to_owned());
+        let failed = Err("the far side's run failed".to_owned());
+        let unasked = || -> bool { panic!("the machine was asked what it holds") };
+        assert_eq!(went(Some(75), true, || true).kept(), sessions);
+        assert_eq!(went(Some(75), true, || false).kept(), soon);
+        // One no builder took is told what the machine holds now too,
+        // since `--here` runs it only where it holds none.
+        assert!(
+            matches!(went(Some(75), false, || true), Went::Unsent(_)),
+            "a run no builder took, beside sessions, wasn't left unsent"
+        );
+        assert!(
+            matches!(went(Some(75), false, || false), Went::Nowhere),
+            "a run no builder took, beside no sessions, wasn't left to run here"
+        );
+        assert_eq!(went(Some(75), false, || true).kept(), untaken);
+        // Only a run nothing took is worth a second ask.
+        assert_eq!(went(Some(0), true, unasked).kept(), Ok(true));
+        assert_eq!(went(Some(69), true, unasked).kept(), soon);
+        assert_eq!(went(Some(1), true, unasked).kept(), failed);
+        assert_eq!(went(None, true, unasked).kept(), failed);
     }
 }

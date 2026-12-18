@@ -145,23 +145,9 @@ fn a_told_carry_is_taken_only_as_its_own_machines_and_in_plain_names() {
         "a line that names another machine as left, anything unplainly, no quest by its id \
          or no session is no move, nor is one this machine told of itself: {moves:?}"
     );
-    let named: Vec<&str> = moves[0]
-        .steps
-        .iter()
-        .map(|took| took.step.as_str())
-        .collect();
     assert_eq!(
-        named,
-        [
-            "find",
-            "push.told",
-            "push.session",
-            "push.tree",
-            "push.tree",
-            "start",
-            "close",
-            "answer"
-        ],
+        steps_named(&moves[0]),
+        NAMED_PLAINLY,
         "and a step named unplainly is left out"
     );
 }

@@ -44,7 +44,8 @@
 //! A source may say `stays`, a list of words: a unit whose first part
 //! is one of them is told to cells of this machine, and to a machine
 //! this one made only of a session the node shows to be its realm's
-//! work ([`Sources::stays`]). It is for what is read of the person
+//! work ([`Sources::stays`]), and never with a sum of what it is of
+//! ([`Sources::sums`]). It is for what is read of the person
 //! on the machine they sit at, as that they typed a line there, where
 //! a made machine's own table would otherwise be the only judge of
 //! whether to ask. Each word is one a first part of some shape of the
@@ -426,6 +427,17 @@ impl Sources {
             .get(unit.source())
             .zip(first)
             .is_some_and(|(shaped, first)| shaped.stays.contains(&first[..]))
+    }
+
+    /// Whether `field` of `unit`'s source holds a sum, its kind
+    /// `hex`. Of a unit that stays a sum is of the thing itself, as
+    /// of the words of a line typed, and whoever holds what it was
+    /// made with can try a guess against it: so no machine this one
+    /// made is told one.
+    #[must_use]
+    pub fn sums(&self, unit: &Unit, field: &str) -> bool {
+        let shaped = self.said.get(unit.source());
+        shaped.is_some_and(|shaped| shaped.fields.get(field) == Some(&Kind::Hex))
     }
 
     /// Whether `unit` holds a name: it is, whole, a shape of a source

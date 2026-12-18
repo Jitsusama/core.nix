@@ -8,9 +8,11 @@
 {
   # run-subtests runs a VM test whole with pytest picking the tests named, and
   # refuses a script that doesn't hand its tests to pytest, so what it runs is
-  # what was asked for, and that only a failure main's quarantine lists
-  # blocks nothing (tools/run-subtests/run-subtests-test.py and
-  # run-subtests-quarantine-test.py, against stand_ins.py's stand-ins for
+  # what was asked for, that only a failure main's quarantine lists
+  # blocks nothing, and that outside a Nix build a run's machines lie on a
+  # disk, never in the person's runtime folder, which is memory
+  # (tools/run-subtests/run-subtests-test.py, run-subtests-quarantine-test.py
+  # and run-subtests-folder-test.py, against stand_ins.py's stand-ins for
   # nix, nix-offload, git and a check's driver, run from the folder so each
   # finds conftest.py's fixtures).
   run-subtests-keeps-what-is-named =
@@ -22,7 +24,8 @@
       cd ${./.}
       RUN_SUBTESTS=${lib.getExe run-subtests} PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 \
         ${python}/bin/python -m pytest -p no:cacheprovider --import-mode=importlib \
-        --quiet run-subtests-test.py run-subtests-quarantine-test.py
+        --quiet run-subtests-test.py run-subtests-quarantine-test.py \
+        run-subtests-folder-test.py
       touch $out
     '';
 

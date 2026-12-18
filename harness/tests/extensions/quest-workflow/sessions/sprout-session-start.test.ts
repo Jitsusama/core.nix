@@ -250,11 +250,14 @@ it("keeps the person's ask its node says, taken by the very words it sends", asy
 	delete process.env.MYCELIUM_WORKER_SOCKET;
 
 	// Once for the ask the start keeps, and twice as its quest is made:
-	// for the cell it split from, and for who asked for it.
+	// for the cell it split from, and for who asked for it. Then once as
+	// the desktop's lists are written with that quest in them, for what
+	// the person's machines are built from.
 	expect(asks, "what its node was asked").toEqual([
 		{ StartedOwn: {} },
 		{ StartedOwn: {} },
 		{ StartedOwn: {} },
+		"Machines",
 	]);
 	const ref = { sessionManager: { getSessionId: () => SESSION } };
 	const taken = withSession(SESSION, () =>
