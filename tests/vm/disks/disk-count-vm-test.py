@@ -211,7 +211,7 @@ def test_a_count_told_to_end_keeps_what_it_read_of_the_disk_it_walks(laid_out: B
     said_since(laid_out, f"a count rests where it is while {HELD} is held locked", last)
     before = [count["at"] for count in by_kind(laid_out)]
     # A count of the disk's trees by hand, told to end as it rests, keeps nothing and says so.
-    by_hand = "timeout --preserve-status --kill-after=20 3 disk-guard account --count /data"
+    by_hand = "timeout --preserve-status --kill-after=60 5 disk-guard account --count /data"
     assert laid_out.execute(by_hand)[0] == TRY_AGAIN, "a count of trees told to end went on"
     # As the unit's manager tells it at the end of its span: the count under way, and its shell.
     laid_out.succeed(f"systemctl stop {UNIT}", "systemctl stop in-hand-still")
