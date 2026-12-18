@@ -160,6 +160,14 @@ fn a_yes_its_session_read_is_spent_and_the_gate_raised_anew_is_handed_nothing() 
         "the gate raised anew after a yes its session read (what is served and said, \
          what is handed the node, the passings served)"
     );
+    // An ask he answered is said held and so kept off what waits on
+    // him (answer_held.rs): the gate raised anew is no such ask.
+    assert!(
+        kept.served_with_held(anew.to_vec())
+            .iter()
+            .all(|one| one["kind"] != "answer-held"),
+        "the gate raised anew after a spent yes was said held, so off what waits on him"
+    );
 }
 
 /// What its session asked beside a gate is his to answer still
