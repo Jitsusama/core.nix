@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{ArrivalKept, Asked, Behind, Maker, NoneJoined, Unattended};
+use super::{ArrivalKept, Asked, Behind, LinesSettled, Maker, NoneJoined, Unattended};
 use crate::placement::Work;
 
 /// A program to start held, and where.
@@ -137,6 +137,21 @@ pub struct Start {
     /// Whether the node relaying it kept a carry it is the arrival of, held as `starter` is.
     #[serde(default, skip_serializing_if = "ArrivalKept::unsaid")]
     pub arrival_kept: ArrivalKept,
+    /// The lines the session this start carries in took on the
+    /// machine it leaves, by id, where it is the arrival of a session
+    /// that lands parked: what that machine's node settled for it
+    /// within the hour a link holds a line back for a session that
+    /// moves. Never the asker's word: the node that kept the carry
+    /// says its own in place of whatever is here, and a node the
+    /// start is relayed to keeps it by the proof it keeps
+    /// `arrival_kept` by, of an arrival that lands parked alone, and
+    /// wakes the session for none of those lines. Left out where
+    /// none, read as a list of at most [`super::SETTLED_MOST`] and
+    /// never a reason to refuse the start. A node from before it
+    /// reads past it and writes none on a start it relays, so the
+    /// session is woken once for each line the link sends after it.
+    #[serde(default, skip_serializing_if = "LinesSettled::unsaid")]
+    pub settled: LinesSettled,
     /// Asked of the node that keeps the session, not of the machine
     /// it starts on: that nobody attends the session this starts, so
     /// whatever it would put to the person it holds back. The node
@@ -191,6 +206,7 @@ impl Start {
             asked: None,
             starter: None,
             arrival_kept: false.into(),
+            settled: LinesSettled::default(),
             unattended: Unattended::Unsaid,
             behind: false.into(),
         }

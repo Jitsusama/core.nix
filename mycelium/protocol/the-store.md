@@ -809,7 +809,11 @@ parked hold: the node writes `{"session", "messageId", "at"}` whole
 as that hold's wake file, the one its own mark beside the hold names
 for the session, in its own folder of holds. Nothing a line or a
 presence says chooses the file, and one that stands already is left
-for the holder that takes it.
+for the holder that takes it. A hold that bears its node's claim for
+a carry (see A Held Session) is woken for no line and has none
+settled: what its session is owed stays owed while the mark stands,
+and wakes it here where the mark is lifted with the session parked
+in that hold.
 
 A session may park before it took a line that landed a moment earlier:
 its harness weighs a line it heard for some seconds before it holds

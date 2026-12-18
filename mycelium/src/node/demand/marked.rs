@@ -110,6 +110,7 @@ pub(super) fn said_nothing() -> Declared {
         trees: None,
         carry_takes: None,
         takes_bulk: crate::declared::TakesBulk::Unsaid,
+        lands_parked: crate::declared::LandsParked::Unsaid,
         proves_surfaces: None,
         proves_keys: None,
         leaves_by: None,

@@ -11,6 +11,12 @@
 //! file without the key, or one an earlier carry left, says nothing,
 //! and its part of the line is left out: never a zero.
 //!
+//! A session its node packed at rest was told nothing, so its entry
+//! says who packed it in the place of how long it took to hear, and
+//! whether its node asked the arrival that lands it parked. What the
+//! carry first saw it as where it went, and when the presence it
+//! read says it was written, are taken from the carry's own line.
+//!
 //! The arrival's file reaches only the machine that takes the landing
 //! machine's outbox, so the line of a machine another made never
 //! holds an arrival. That machine's line stays on it, too, and it may
@@ -36,6 +42,19 @@ use crate::timings::{CARRIED, CARRIED_KEPT as KEPT, Carry, Log, Moved, Record, T
 /// be stamped and still be this carry's: it is stamped by the clock
 /// of the machine it arrived on, and two clocks differ.
 const CLOCKS_APART: jiff::SignedDuration = jiff::SignedDuration::from_mins(1);
+
+/// What a done file says, as a plain true, where a run its node laid
+/// packed the session at rest, for the arrival that lands it parked.
+const LANDS_PARKED: &str = "landsParked";
+
+/// Who packed a session its node packed, as its line says it.
+const BY_ITS_NODE: &str = "node";
+
+/// The key of a line the carry says that holds what it first saw a
+/// session as where it went: its `session`, `as` the word `parked`
+/// or `running`, and `presence_at`, when the presence read says it
+/// was written.
+const SIGHTING: &str = "sighting";
 
 /// What the file `session` names in `folder` holds, its name ending
 /// `ending`, read as a carry reads a done file: none where the
@@ -83,6 +102,12 @@ pub(in crate::node) struct Moves {
     made: bool,
     /// Whether the answer step was heard begun.
     answering: bool,
+    /// Whether the machine carried to lands a session parked, as the
+    /// node read it for this carry.
+    lands_parked: bool,
+    /// What the carry said it first saw each session as where it
+    /// went: its id, the word, and when its presence says.
+    seen: Vec<(String, String, Option<String>)>,
 }
 
 impl Moves {
@@ -108,7 +133,16 @@ impl Moves {
             by: by.to_owned(),
             made: places.maker().ok().flatten().is_some(),
             answering: false,
+            lands_parked: false,
+            seen: Vec::new(),
         }
+    }
+
+    /// This carry, where the machine it goes to lands a session
+    /// parked or not, as its node read it.
+    pub(in crate::node) fn landing_parked(mut self, lands: bool) -> Self {
+        self.lands_parked = lands;
+        self
     }
 
     /// What the files of `session` on this machine say of its carry.
@@ -120,8 +154,13 @@ impl Moves {
             .and_then(|done| Some((time(&done, "at").filter(|at| *at >= self.asked)?, done)));
         let handover =
             (done.as_ref()).and_then(|(_, done)| Timed::said(&done["timed"]["handover"]));
+        // Only a pack its node ran writes a done file that says so:
+        // its session was told nothing, so no time is its hearing.
+        let packed = (done.as_ref()).is_some_and(|(_, done)| done[LANDS_PARKED] == true);
+        let seen = self.seen.iter().find(|(one, ..)| one == session);
         let told = done
             .as_ref()
+            .filter(|_| !packed)
             .zip(handover.as_ref())
             .and_then(|((at, _), packed)| {
                 let since = u64::try_from(at.duration_since(self.asked).as_millis()).ok()?;
@@ -142,7 +181,32 @@ impl Moves {
             told,
             handover,
             arrive,
+            packed: packed.then(|| BY_ITS_NODE.to_owned()),
+            lands_parked: (packed && self.lands_parked).then_some(true),
+            seen: seen.map(|(_, seen, _)| seen.clone()),
+            presence_at: seen.and_then(|(.., at)| at.clone()),
         }
+    }
+
+    /// Keeps what `line`, one the carry says, says it first saw a
+    /// session as where it went ([`SIGHTING`]): the first said of
+    /// each session, since one that lands parked and is woken is
+    /// seen running after. A word other than the two, or a time
+    /// that reads as none, is left out.
+    fn sighted(&mut self, line: &Value) {
+        let sighting = &line[SIGHTING];
+        let (Some(session), Some(seen)) = (sighting["session"].as_str(), sighting["as"].as_str())
+        else {
+            return;
+        };
+        let said_before = self.seen.iter().any(|(one, ..)| one == session);
+        if said_before || !["parked", "running"].contains(&seen) {
+            return;
+        }
+        let at = sighting["presence_at"].as_str();
+        let at = at.filter(|at| at.parse::<jiff::Timestamp>().is_ok());
+        self.seen
+            .push((session.to_owned(), seen.to_owned(), at.map(str::to_owned)));
     }
 
     /// The carry `record` records, with what each session's files say
@@ -162,6 +226,7 @@ impl Moves {
     /// `so_far` records it for its maker. Each session here has ended
     /// by then, so the machine may be stopped before the carry ends.
     pub(in crate::node) fn heard(&mut self, line: &Value, so_far: impl FnOnce() -> Record) {
+        self.sighted(line);
         if !self.made || self.answering || line["step"] != "answer" || line["state"] != "doing" {
             return;
         }
@@ -243,6 +308,9 @@ mod tests {
     use super::{CARRIED, KEPT, Moves};
     use crate::timings::{Act, Log, Record, STEP_MOST as NAME_MOST, STEPS_MOST, Timed, Took};
 
+    // A session its node packed at rest, and what the carry saw.
+    mod packed;
+
     /// The quest carried.
     const QUEST: &str = "QEST-20261128-HARBOR";
 
@@ -264,6 +332,8 @@ mod tests {
             by: "node@skiff".to_owned(),
             made,
             answering: false,
+            lands_parked: false,
+            seen: Vec::new(),
         }
     }
 

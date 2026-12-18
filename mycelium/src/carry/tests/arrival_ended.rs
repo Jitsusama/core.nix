@@ -246,7 +246,7 @@ fn only_the_arrival_with_no_done_file_is_ended_of_two_that_still_run() {
 
 // A session that lands parked is begun where it landed: its hold
 // there is parked, and the node of that machine says so in its no
-// (the words of `HOLD_PARKED` in `node/unbegun.rs`). A carry reads
+// (ending as `HOLD_PARKED` does, by which it words it). A carry reads
 // that no as neither a hold that runs nor an arrival that began no
 // session, so it ends no arrival on it, begins no wait afresh, and
 // its failure names no machine it arose on, which would have the
@@ -255,8 +255,10 @@ fn only_the_arrival_with_no_done_file_is_ended_of_two_that_still_run() {
 // read, of its own ask.
 #[test]
 fn a_no_of_a_hold_parked_there_ends_no_arrival_and_starts_none_again() {
-    let parked = "tern can't say that arrival began no session: the hold h1 here, parked, is \
-                  its arrival's or names it";
+    let parked = format!(
+        "tern can't say that arrival began no session: the hold h1 here, {}",
+        crate::carry::HOLD_PARKED
+    );
     let none: [(&str, &str); 0] = [];
     for (which, realm) in [
         ("on a machine served its handover at once", slow(&[])),
@@ -266,7 +268,7 @@ fn a_no_of_a_hold_parked_there_ends_no_arrival_and_starts_none_again() {
         ),
     ] {
         let mut realm = Realm {
-            arrival_said: vec![Some(parked.to_owned())],
+            arrival_said: vec![Some(parked.clone())],
             ..realm
         };
         let (done, lines) = carried(&mut realm, "tern");

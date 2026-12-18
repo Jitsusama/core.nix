@@ -97,7 +97,7 @@ impl<S: Store> Shared<S> {
     /// any name it goes by, as [`steer::unread`] counts them. A name
     /// whose inbox can't be listed, or that names no inbox, counts as
     /// one where a steer waits.
-    fn nothing_wakes(&self, session: &Session, wake: &Path) -> bool {
+    pub(super) fn nothing_wakes(&self, session: &Session, wake: &Path) -> bool {
         let parked = || {
             let id = wake.file_stem()?.to_str()?;
             steer::its_holder_among(id, &hold::held(wake.parent()?))

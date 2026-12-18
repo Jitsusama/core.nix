@@ -14,6 +14,14 @@ use crate::store::Store;
 use crate::wake::Parked;
 
 impl Sensing {
+    /// Whether the cell of `session` held a sense as sensing was
+    /// last judged: one that does is woken by what it senses, so its
+    /// wants stand on this node while it rests.
+    pub(in crate::node) fn senses(&self, session: &str) -> bool {
+        let held = self.lock();
+        (held.cells.get(session)).is_some_and(|cell| !cell.taken.is_empty())
+    }
+
     /// The fence each cell held as sensing anything was judged at, by
     /// its session: what the last gathering kept of each cell any of
     /// whose senses it took.

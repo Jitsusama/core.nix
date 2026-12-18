@@ -37,6 +37,7 @@ use rustix::fs::{Mode, OFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::super::rouse::claimed;
 use super::super::stands;
 use crate::node::Shared;
 use crate::store::Store;
@@ -171,12 +172,21 @@ fn due(held: &Path, now: i64) -> Vec<String> {
 }
 
 impl<S: Store> Shared<S> {
+    /// Whether the time the hold `id` named as it parked has come:
+    /// what a look would wake it for, were it not claimed.
+    pub(in crate::node) fn falls_due(&self, id: &str) -> bool {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let file = self.held.join(format!("{id}.wakes"));
+        kept(&file).is_some_and(|(at, _)| at <= now)
+    }
+
     /// Wakes, at `now`, the one parked hold here whose kept time came
     /// first, by its own wake file, for the session its node's own
     /// mark names ([`stands::kept_for`]), and takes its time away.
     /// None is woken inside [`APART`] of the last or past the day's
     /// most, and a hold whose wake stands already is its holder's to
-    /// take. The time of a hold that is gone is taken away; one that
+    /// take. One claimed for a carry keeps its time, which goes with
+    /// its session ([`claimed`]). The time of a hold that is gone is taken away; one that
     /// runs keeps its own until it parks again. A wake that can't be
     /// written is said in the log and takes the turn, so it is tried
     /// again no sooner than [`APART`] on.
@@ -221,7 +231,7 @@ impl<S: Store> Shared<S> {
             let Some(session) = kept_as.map(|said| said.trim().to_owned()) else {
                 continue;
             };
-            if wake.symlink_metadata().is_ok() {
+            if wake.symlink_metadata().is_ok() || claimed::stands(held, &id) {
                 continue;
             }
             let resting = Parked {

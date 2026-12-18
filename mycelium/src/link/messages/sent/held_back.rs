@@ -40,7 +40,7 @@ mod for_a_hold;
 /// one to a machine this end reached as a worker, and an answer is
 /// some of what it holds, so it keeps that much more of each such
 /// hour's lines.
-pub(in crate::link) const HELD_FOR: Duration = Duration::from_secs(60 * 60);
+pub(crate) const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 
 /// The ten minutes, in milliseconds, at whose turn an answer held
 /// past its hour is set aside: the folders keep what is held from

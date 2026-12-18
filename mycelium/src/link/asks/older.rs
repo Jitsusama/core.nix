@@ -1,6 +1,7 @@
 //! What an end is too old to be asked: what each ask needs the other
 //! end to have said in its hello.
 
+use crate::carry::parked_arrival;
 use crate::hold::end::Asker;
 use crate::link::asks::{lay_ahead, moves, regrows, roads};
 use crate::link::membership::Hello;
@@ -43,6 +44,16 @@ pub(in crate::link) fn link_from_before_a_starters_carry(machine: &str) -> Strin
          carry, so {machine} was asked nothing; ask again once that link is made afresh"
     )
 }
+
+/// What an end that never said it lands a session parked can't do
+/// ([`cannot_carry`]): it would weigh the nine words of an arrival
+/// that lands parked (`carry::parked_arrival`) as any start a
+/// machine asks, so it is asked none. The node a session leaves
+/// reads the word off the link first ([`Asks::lands_parked`]); this
+/// answers one whose asks an end that didn't say it took since.
+///
+/// [`Asks::lands_parked`]: crate::link::starts::Asks::lands_parked
+pub(in crate::link) const LANDS_NONE_PARKED: &str = "land a session parked";
 
 /// What no end is asked, whatever its hello says ([`cannot_carry`]):
 /// the end a start's starter passed, once it had ended, to its
@@ -120,10 +131,16 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
 /// a steer for another machine only where it says it passes one on,
 /// since an older one writes it into an inbox of its own machine,
 /// and a carry its lane's starter asks only where it says its node
-/// takes one ([`CARRIES_FOR_NO_STARTER`]).
+/// takes one ([`CARRIES_FOR_NO_STARTER`]), and the start of an
+/// arrival that lands parked only where it says it lands one, since
+/// an older one weighs its words as any start
+/// ([`LANDS_NONE_PARKED`]).
 pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
     let (carries, cannot) = match asked {
         Asked::Start(_) if !said.starts => (false, "start sessions"),
+        Asked::Start(start) if !said.lands_parked && parked_arrival(&start.command).is_some() => {
+            (false, LANDS_NONE_PARKED)
+        }
         Asked::Reopen(_) if !(said.starts && said.reopens) => (false, "judge a reopening"),
         Asked::Start(start) | Asked::Reopen(start) => (
             start.unattended.unsaid() || said.unattended,
@@ -220,6 +237,15 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
         _ => "",
     };
     format!("{why}: {}{meanwhile}", roads::of_an_older_end(other))
+}
+
+/// Whether `refused` is what the asker of an arrival that lands
+/// parked hears of an end that never said it lands one
+/// ([`LANDS_NONE_PARKED`], as [`too_old_for`] says it): read by
+/// what it holds and not by its end, since a cell's ask is told
+/// after it what its asker does ([`refusal`]).
+pub(in crate::link) fn too_old_to_land_parked(refused: &str) -> bool {
+    refused.contains(&format!("'s mycelium is too old to {LANDS_NONE_PARKED}"))
 }
 
 /// Whether `asked` says a cell made it, by a word a node proved or

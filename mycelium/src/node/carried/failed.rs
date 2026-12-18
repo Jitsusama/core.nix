@@ -133,6 +133,8 @@ impl<S: Store> Shared<S> {
         // The hold each word was written under is kept for a session
         // brought back, and let go here for one only at rest.
         let mut said = self.say_failed(&handover);
+        // One the node claimed to pack rests in its hold still.
+        self.rest_claimed(sessions, &said, (to, step), &mut here);
         // One this failing said no word of has its note taken
         // back at once: whatever word of it may stand is none
         // this failing left. Judged by what
@@ -239,6 +241,10 @@ impl<S: Store> Shared<S> {
                 continue;
             }
             gone.push(id);
+            // One the node packed rests parked, and closes nothing.
+            if self.claimed_for(id).is_some() {
+                continue;
+            }
             // One that just wrote its done file may still be closing.
             match self.waits_here(id, |runs, _| !runs).await {
                 Ok((false, _)) => back.push((id, address)),
@@ -291,7 +297,7 @@ impl<S: Store> Shared<S> {
     /// the session's own claim, and one that claims falsely is
     /// refused its own log, as before. One whose carry's line keeps
     /// none, as one kept before this was, is started by nobody.
-    fn opens_on(&self, id: &str, step: &str) -> bool {
+    pub(super) fn opens_on(&self, id: &str, step: &str) -> bool {
         if step != crate::carry::START_UNSENT {
             return true;
         }

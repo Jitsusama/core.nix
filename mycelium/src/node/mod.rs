@@ -8791,7 +8791,7 @@ fn prompts(text: &str) -> bool {
 /// word for word. Anything else, a shell, a script, pi by a path, or
 /// pi told to load code or approve its own asks, isn't.
 fn fences_itself(command: &[String], agent: &str) -> bool {
-    if crate::carry::ordered_arrival(command).is_some()
+    if crate::carry::arrives_ordered(command).is_some()
         || crate::carry::unordered_arrival(command).is_some()
     {
         return true;
@@ -10199,8 +10199,8 @@ impl<S: Store> Shared<S> {
     /// outlives a conversation and the line names it as it was when
     /// the carry was ordered; for the same reason the newest carry
     /// naming a hold judges it alone, so a session carried on from it
-    /// later and held nowhere yet keeps it. So does one whose program
-    /// runs: the look
+    /// later and held nowhere yet keeps it. So does one claimed for a
+    /// carry, which that carry ends, and one whose program runs: the look
     /// passes it over, and the end, run off the node's loop, reads it
     /// again and keeps one that no longer says parked or has a wake
     /// beside it (`hold::end::end_parked`). A look says each hold it
@@ -10211,7 +10211,7 @@ impl<S: Store> Shared<S> {
         if !self.processes.is_unattended() {
             return;
         }
-        let holds = hold::held(&self.held);
+        let holds = self.holds_unclaimed();
         if !holds.iter().any(|one| one.parked) {
             return;
         }
@@ -18961,7 +18961,7 @@ impl<S: Store> Shared<S> {
     /// [`ARRIVES_PLACED_WITHIN`], the longest a carry's line
     /// places its arrival, and never dated ahead
     /// of now; an ordered carry's where the start is word for word
-    /// its arrival (`carry::ordered_arrival`), by the one its command
+    /// its arrival (`carry::arrives_ordered`), by the one its command
     /// names and for the reason it gives, whoever asks it; else the
     /// person's, and only where the person asks. It is read off the
     /// carry's line and never off the session, which has ended here
@@ -18995,7 +18995,7 @@ impl<S: Store> Shared<S> {
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return None;
         };
-        let asked_by = match crate::carry::ordered_arrival(&asked.command) {
+        let asked_by = match crate::carry::arrives_ordered(&asked.command) {
             Some(ordered) => (ordered.by, Some(ordered.why)),
             None if by == By::Person => ("person", None),
             None => return None,
@@ -19233,7 +19233,7 @@ impl<S: Store> Shared<S> {
         };
         // Read off its words first, which costs no file: most starts
         // are no arrival.
-        let (arrives, asked_by) = match crate::carry::ordered_arrival(&asked.command) {
+        let (arrives, asked_by) = match crate::carry::arrives_ordered(&asked.command) {
             // Only the person's own asking is the person's carry's.
             Some(ordered) if ordered.by.eq_ignore_ascii_case(made::PERSON) => return None,
             Some(ordered) => (ordered.arrives, (ordered.by, Some(ordered.why))),
@@ -19585,7 +19585,7 @@ impl<S: Store> Shared<S> {
     /// The session `asked` starts uncounted as the arrival of a carry its
     /// own cell ordered from here: an agent's start asked of this node,
     /// word for word the start such a carry gives its session
-    /// (`carry::ordered_arrival`), counted toward the very cell it says
+    /// (`carry::arrives_ordered`), counted toward the very cell it says
     /// ordered it, and matching the newest carry this node kept of that
     /// session, ordered from here within the last
     /// [`crate::carry::ORDERED_ARRIVES_WITHIN`] and never dated ahead of
@@ -19608,7 +19608,7 @@ impl<S: Store> Shared<S> {
         if !matches!(by, By::Agent(_)) || whither != Whither::Placed {
             return None;
         }
-        let ordered = crate::carry::ordered_arrival(&asked.command)?;
+        let ordered = crate::carry::arrives_ordered(&asked.command)?;
         let cell = started_by.filter(|cell| cell.eq_ignore_ascii_case(ordered.by))?;
         let [Need::Machine(to)] = asked.work.needs.as_slice() else {
             return None;
@@ -20440,12 +20440,12 @@ impl<S: Store> Shared<S> {
     /// Whether `asked`, relayed by `from`, is a carry of a session from
     /// there: word for word the start [`crate::carry::arriving`] gives
     /// one, ordered or not, whose script starts pi only once `pi-carry
-    /// arrive` has taken the carry, so the carry judges it: answering the
-    /// session that arrives. One only shaped as a carry, as
-    /// [`crate::carry::arrives`] reads one, may start pi whatever
+    /// arrive` has taken the carry, or the one that lands it parked and
+    /// starts none, so the carry judges it: answering the session that
+    /// arrives. One only shaped as a carry may start pi whatever
     /// `pi-carry` says, so it is no carry here.
     fn carried_back(from: &str, asked: &Start) -> Option<String> {
-        crate::carry::ordered_arrival(&asked.command)
+        crate::carry::arrives_ordered(&asked.command)
             .map(|ordered| ordered.arrives)
             .or_else(|| crate::carry::unordered_arrival(&asked.command))
             .filter(|arrives| {

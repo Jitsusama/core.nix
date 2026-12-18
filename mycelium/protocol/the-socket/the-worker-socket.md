@@ -828,8 +828,11 @@ and 24 in a UTC day on a machine, and takes the time away as it
 wakes the hold, so a time wakes a hold once. A time that had come
 already when the park was taken wakes its hold at the first look
 after that hour. A hold that runs is woken by no time, and names
-one again as it next parks; the time of a hold that is gone is
-taken away. Nothing is said to the session and no line is sent.
+one again as it next parks; one that bears its node's claim for a
+carry (see A Held Session) keeps its time while the mark stands,
+since a carry that packs its session takes that time with it; the
+time of a hold that is gone is taken away. Nothing is said to the
+session and no line is sent.
 What the node woke and when is kept beside the holds as
 `its-time.woke`, so a node started again keeps the pace. A node
 from before this passes `wakes_at` over and wakes no hold by a

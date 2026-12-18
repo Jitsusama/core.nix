@@ -193,6 +193,62 @@ pub(in crate::link) fn refused_alike(
     said.filter(|line| line.contains(why)).collect()
 }
 
+/// What skiff's end says to its node as it asks to carry what the
+/// node asks of tern, whose link a key a hand pinned proved and
+/// which says `opening` as it connects: started with the word that
+/// tern keeps copies of the hyphae shared with it where `keeps`.
+pub(in crate::link) async fn carry_said(keeps: bool, opening: &[Frame]) -> Value {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path().join("worker");
+    std::fs::create_dir_all(&kept).expect("its folder");
+    let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+    std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+    let starting = Starting {
+        asking: Some(Asking::Dialled),
+        ..steering(&kept)
+    };
+    let mut asks = standing_node(&starting.node);
+    let shares = places_in(&kept);
+    std::fs::create_dir_all(&shares.state).expect("its state");
+    let (near, far_end) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let _end = tokio::spawn(async move {
+        let end = connection(reading, writing);
+        let (store, shares, starting) = (Memory::default(), Some(shares), Some(starting));
+        let proven = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        if keeps {
+            let keeping = membership::KeepsCopies(proven);
+            run(store, &keeping, end, shares, starting).await
+        } else {
+            run(store, &proven, end, shares, starting).await
+        }
+    });
+    let (_far_reading, mut far_writing) = tokio::io::split(far_end);
+    says(&mut far_writing, opening).await;
+    loop {
+        let asked = tokio::time::timeout(Duration::from_secs(30), asks.recv()).await;
+        let asked = asked.expect("its node is asked in time");
+        let asked = asked.expect("the node hears on");
+        if asked.get("Carry").is_some() {
+            return asked;
+        }
+    }
+}
+
+/// Waits until no link reaches tern through `asks`.
+pub(in crate::link) async fn tern_unreached(asks: &starts::Asks) {
+    tokio::time::timeout(PATIENCE, async {
+        while asks.there("tern").is_some() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the link to tern ends");
+}
+
 /// A presence of `session` as `machine` said it, living and in
 /// reach, or this machine's own where it names none.
 pub(in crate::link) fn presence(session: &str, machine: Option<&str>) -> store::Presence {

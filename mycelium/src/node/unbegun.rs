@@ -50,6 +50,7 @@ use crate::store::Store;
 use crate::wire::{Reply, Response, Unbegun};
 
 mod at_start;
+mod parked_there;
 mod was_here;
 
 /// How long after it was ordered a carry that failed at its answer
@@ -232,12 +233,6 @@ impl Asking {
         self.keep_only_linked(standing);
     }
 }
-
-/// How a no ends that says a hold whose holder is parked is the
-/// arrival's or names its session ([`Shared::began_none`]); of one
-/// whose holder runs it ends as a carry waiting to see its start run
-/// reads it ([`HOLD_RUNS`]).
-const HOLD_PARKED: &str = "parked, is its arrival's or names it";
 
 impl<S: Store> Shared<S> {
     /// What `to`'s node says, asked through this node's link with it
@@ -451,9 +446,7 @@ impl<S: Store> Shared<S> {
                 .is_some_and(|arrives| arrives.session == session);
             let names = arrives || hold::turn::resumes(&one.command, session);
             if names || held == Some(one.id.as_str()) {
-                let how = if one.parked { HOLD_PARKED } else { HOLD_RUNS };
-                let why = format!("the hold {} here, {how}", one.id.escape_debug());
-                return Err(("a hold", why));
+                return Err(("a hold", parked_there::held_no(&one.id, one.parked)));
             }
         }
         if self.start_in_hand(session) {
@@ -603,7 +596,9 @@ impl<S: Store> Shared<S> {
             let lives = (sessions.iter())
                 .any(|one| one.id == session && stands(one) && one.machine != self.machine);
             let other = only.is_some_and(|ids| !ids.contains(&carry.id));
-            if other || runs || held.is_some() || self.unbegun.began(&carry.id, lives) {
+            // One claimed here stands here only as the copy its carry left.
+            let stands = || runs || held.is_some() || self.unbegun.began(&carry.id, lives);
+            if other || (!self.claimed_by(&carry) && stands()) {
                 continue;
             }
             let waits = !self.unbegun.due(&carry.id, at) || self.start_waited_on(&carry, &said);
@@ -635,11 +630,13 @@ impl<S: Store> Shared<S> {
             let runs = matches!(&answered, Ok(Err(no)) if no.ends_with(HOLD_RUNS));
             self.unbegun.answered(&carry.id, runs);
             let why = match answered {
-                Ok(Ok(Response::Noted)) => {
+                Ok(Ok(Response::Noted)) if !self.lives_away(&carry) => {
                     self.back_unbegun(&carry).await;
                     continue;
                 }
+                Ok(Ok(Response::Noted)) => "it said so of a session that lives elsewhere".into(),
                 Ok(Ok(other)) => format!("it answered {other:?}, which is no yes"),
+                Ok(Err(why)) if self.landed_parked(&carry, &why).await => continue,
                 Ok(Err(why)) => why,
                 Err(unsent) => {
                     if !unsent.sent {

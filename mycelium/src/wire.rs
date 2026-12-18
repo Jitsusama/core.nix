@@ -94,6 +94,8 @@ mod none_joined;
 pub use none_joined::NoneJoined;
 mod offers;
 pub use offers::Offers;
+mod lines_settled;
+pub use lines_settled::{LinesSettled, SETTLED_MOST};
 mod open;
 pub use open::{CELL, CELLS, Cell, Cells, Holder, OPEN, Open, OpenItem, Opened, View};
 mod or_none;

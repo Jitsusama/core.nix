@@ -4,6 +4,7 @@
 mod arrange;
 mod as_said;
 mod asker;
+mod bare;
 mod behind;
 mod bid;
 mod bulk;
@@ -14,6 +15,7 @@ mod event;
 mod fared;
 mod folders;
 mod join_back;
+mod lines_settled;
 mod made_said;
 mod marked;
 mod offers;
