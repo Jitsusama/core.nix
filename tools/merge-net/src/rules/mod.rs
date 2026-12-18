@@ -683,7 +683,11 @@ mod tests {
         }
         // The rest of the daemon's source owes the rows' two alone.
         let found = needs(&areas(), &words("modules/agents/src/rested.rs"), Some(&all));
-        assert_eq!(found.subtests, words(rows), "a row's source names the third");
+        assert_eq!(
+            found.subtests,
+            words(rows),
+            "a row's source names the third"
+        );
     }
 
     #[test]
