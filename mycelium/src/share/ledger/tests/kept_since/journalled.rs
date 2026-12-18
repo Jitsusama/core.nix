@@ -53,7 +53,7 @@ fn line_journalled(dir: &Path, count: u64, text: &str) {
 }
 
 /// What a look at the quest's ledger finds [`NOTES`] to hold.
-fn notes_looked(ledgers: &Ledgers) -> Option<Entry> {
+pub(super) fn notes_looked(ledgers: &Ledgers) -> Option<Entry> {
     let read = ledgers.look(QUEST).ok();
     read.and_then(|read| read.files.get(NOTES).cloned())
 }
