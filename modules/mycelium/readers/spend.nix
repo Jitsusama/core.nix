@@ -232,6 +232,11 @@ in
         today = "count";
         month = "count";
       };
+      about = "What the account's AI use has cost, in whole dollars: spend/WORD is the whole account, as the machine WORD names keeps it, and spend/WORD/hyphae/TAG one hypha by the last part of its id, at least what it cost and nothing of a ramus under it. No budget's name, session or sentence is said, and a figure summed more than eleven minutes ago isn't said.";
+      means = {
+        today = "The dollars spent since the local day began, cut down to a whole number.";
+        month = "The dollars spent since the month's first day, cut down to a whole number.";
+      };
     };
   };
 
