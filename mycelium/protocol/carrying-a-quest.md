@@ -682,14 +682,19 @@ nothing.
 
 A made machine tells so too of a quest a sprout of its gave a made
 machine beside it on its own word, for a lane begun there (A Shared
-Quest). Once the lane's start is answered in any words but that
-nothing started, and that machine is given the quest to write, its
-node keeps a line in `carries-given.jsonl` beside `carries.jsonl`,
-as `carries-asked.jsonl` is kept and let go: `at` when it was kept,
-`sprout` the name the gift was noted under, where a carry's line
-names its `session`, the `quest`, `from` this machine, `to` the
-machine given, and `left` true. It tells the line among its carries
-for a day, the newest alone of each machine and quest. The machine
+Quest), where its node was one from before this. No sprout gives
+so now (The Worker Socket, a sprout's `quest`), and a node keeps no
+line of one. A node from before this, once the lane's start was
+answered in any words but that nothing started, and that machine
+was given the quest to write, kept a line in `carries-given.jsonl`
+beside `carries.jsonl`: `at` when it was kept, `sprout` the name
+the gift was noted under, where a carry's line names its `session`,
+the `quest`, `from` this machine, `to` the machine given, and
+`left` true. A node tells each line that stands in that file among
+its carries for a day from its `at`, the newest alone of each
+machine and quest, so what a session begun under such a gift writes
+comes home as it did; the file is written by no node and read
+until it is removed. The machine
 that made both gives by it as by a carry that left its teller, under
 the same marks, and its log says a sprout of it and the sprout's
 name. Nothing that reads a carry by its session reads such a line,

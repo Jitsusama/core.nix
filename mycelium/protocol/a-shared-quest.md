@@ -1585,17 +1585,19 @@ that made the two by none where that machine hears of the carry
 neither way; an attachment past a worker's sizes stays where it was
 written.
 
-A lane a worker's session sprouts of its own quest on a worker
-beside it (The Worker Socket) is brought the record the same way
-and on the same two words: the worker that sprouted it gave the
-quest to write for the lane, and the worker it begins on holds the
-quest on that worker's word before the lane starts (A Link). No
-handover crosses for it. What the lane writes of the quest reaches
-the machine that made the two once that machine gives the worker
-it runs on the quest, which it does on hearing of the gift from
-the worker that sprouted it, told as a carry that left that worker
-(Carrying a Quest). Known wrong: it reaches the worker that
-sprouted it by no road but that machine.
+A lane a worker's session sprouted of its own quest on a worker
+beside it, where that worker's node was one from before this, was
+brought the record the same way and on the same two words: the
+worker that sprouted it gave the quest to write for the lane, and
+the worker it began on held the quest on that worker's word before
+the lane started (A Link). No handover crossed for it. No node
+begins such a lane now, since a quest takes no second session (The
+Worker Socket, a sprout's `quest`). What a lane begun so writes of
+the quest reaches the machine that made the two once that machine
+gives the worker it runs on the quest, which it does on hearing of
+the gift from the worker that sprouted it, told as a carry that
+left that worker (Carrying a Quest). Known wrong: it reaches the
+worker that sprouted it by no road but that machine.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a

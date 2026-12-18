@@ -42,9 +42,12 @@ no need or dates it at no ISO time is passed over alone, and at most
 
 #### Doubles
 
-Every cell is meant to have a purpose of its own, so where more than
-one living session works on one quest the node flags it and refuses
-none. A session lives while it runs, busy or idle, and its presence
+Every cell is meant to have a purpose of its own. A second session
+asked onto a quest a session extends is refused where it is asked
+for (The Worker Socket, a sprout's `quest`), and where more than
+one living session works on one quest all the same the node flags
+it and ends none. A session lives while it runs, busy or idle, and
+its presence
 doesn't say it parked; one ended or parked is no double. Identity is
 the session's id, so one id on two machines, as a carry's two places
 are, is one cell moving and never a double. Each of the living cells
@@ -52,7 +55,14 @@ says the others' ids as `doubles`, on its forage and on its `cell`
 record. A forage is served by its cell's own node alone, but the
 `cell` record is made of every session a node holds, whatever machine
 runs it, so home's node, which holds every session of the realm, says
-every double in it. The quest's `purpose` is said on one forage alone,
+every double in it. A line that draws a doubled session, as
+`mycelium cells` and `mycelium networks` draw one, says in its
+title's place what the session says it works on, where that is
+neither its title nor what a double of its says; else its title
+and, where its machine's node's book says a cell started it,
+`TITLE · started by ADDRESS`, so the one the others were started
+by reads bare. The record says its `title` and `doubles` as it
+did. The quest's `purpose` is said on one forage alone,
 its holder's: of the living sessions, one that declares a subject,
 else any, and of several the least by its machine and then its id.
 Each other forage says the holder's cell as `borrows` in its place.
