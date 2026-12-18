@@ -24,6 +24,19 @@
 //! nothing; a span one from before that word leaves out is one it is
 //! older than. One that ends further off than a span is long was
 //! written by no clock near this one's, and says nothing.
+//!
+//! A span holds the spans inside it, so what a cell spent over it is
+//! never less than what it spent over one of those, and no floor of
+//! it is said below theirs (B3QV1X's ruling, 2026-12-18, of a harness
+//! that said a day's $104 over a week's $90): today says the greater
+//! of its own count and this hour's, the week the greater of its own
+//! and today's, and the month the greater of its own and the week's,
+//! or of its own and today's where the week began before the month
+//! did. A span its harness counts nothing over, or has no word of,
+//! says the floor inside it too, which is a figure in hand. Every
+//! reader takes a span through `over`, so a page, a sum and a lens
+//! say one floor of it, and `within` names the span a floor was
+//! taken from, for a drawer to say.
 
 use serde_json::Value;
 
@@ -41,6 +54,8 @@ pub const TODAY: &str = "today";
 const LEAST: f64 = 0.005;
 
 const HOUR_MS: i64 = 60 * 60 * 1000;
+
+const DAY_MS: i64 = 24 * HOUR_MS;
 
 /// What a cell's own harness says of one span of its own calls.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -96,9 +111,63 @@ fn amount(cost: &Value) -> Option<f64> {
 }
 
 /// What `usage` says its own calls cost over `span`, one of
-/// spend-watch's names for a span, at `now_ms`.
+/// spend-watch's names for a span, at `now_ms`: what it counts over
+/// the span, or the floor of a span inside it where that is more.
 #[must_use]
 pub fn over(usage: &Value, span: &str, now_ms: i64) -> Own {
+    held(usage, span, now_ms).0
+}
+
+/// The span inside `span` whose count `over` says as `span`'s floor,
+/// where it says one that isn't `span`'s own: what a drawer names, so
+/// no figure is taken for a count of the span it stands under.
+#[must_use]
+pub fn within(usage: &Value, span: &str, now_ms: i64) -> Option<&'static str> {
+    held(usage, span, now_ms).1
+}
+
+/// What `over` says of `span`, and the span that was counted over
+/// where it isn't `span` itself.
+fn held(usage: &Value, span: &str, now_ms: i64) -> (Own, Option<&'static str>) {
+    let own = counted(usage, span, now_ms);
+    // The week holds today, and the month holds the week only where
+    // the week began inside it; the month's first days hold today
+    // alone.
+    let inner = match span {
+        TODAY => "hour",
+        "month" if week_in_month(usage) => "week",
+        "week" | "month" => TODAY,
+        _ => return (own, None),
+    };
+    let (Own::Floor(inside), from) = held(usage, inner, now_ms) else {
+        return (own, None);
+    };
+    match own {
+        Own::Floor(cost) if cost >= inside => (own, None),
+        _ => (Own::Floor(inside), Some(from.unwrap_or(inner))),
+    }
+}
+
+/// Whether the week `usage` counts began inside the month it counts,
+/// by when each ends: a week is seven days long, and a month as many
+/// as its last day's number, read thirteen hours before its end so a
+/// clock up to twelve hours either side of UTC reads that day. Each
+/// begins at a midnight, so half a day's slack takes in an hour a
+/// clock's change adds or drops. A usage that says no end of either
+/// says nothing to tell by, and the week is taken as begun before.
+fn week_in_month(usage: &Value) -> bool {
+    let ends = |span: &str| clock::ms_of(&usage[COST][span]["until"]);
+    let Some((week, month)) = ends("week").zip(ends("month")) else {
+        return false;
+    };
+    let last = date(month - 13 * HOUR_MS);
+    let days = last.get(8..).and_then(|day| day.parse::<i64>().ok());
+    days.is_some_and(|days| week - 7 * DAY_MS >= month - days * DAY_MS - DAY_MS / 2)
+}
+
+/// What `usage` counts of its own calls over `span` alone, whatever
+/// a span inside it says.
+fn counted(usage: &Value, span: &str, now_ms: i64) -> Own {
     if !usage.is_object() {
         return Own::Unsaid;
     }
@@ -160,7 +229,7 @@ pub fn counts(usage: &Value) -> bool {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{HOUR_MS, Own, counts, date, floor, last, over};
+    use super::{HOUR_MS, Own, counts, date, floor, last, over, within};
     use crate::clock;
 
     /// A usage as a harness that says every span writes it, each span
@@ -318,17 +387,29 @@ mod tests {
         said["pi.cost.usd"] = json!({"last": 0.1637, "today": 193.82});
         assert_eq!(
             ["today", "hour", "week", "month"].map(|span| over(&old, span, NOW)),
-            [Own::Floor(193.82), Own::Older, Own::Older, Own::Older],
-            "today while its day is now's, and no span it has no word of"
+            [
+                Own::Floor(193.82),
+                Own::Older,
+                Own::Floor(193.82),
+                Own::Floor(193.82)
+            ],
+            "today while its day is now's, which the week and the month hold, and no hour"
+        );
+        assert_eq!(
+            ["today", "hour", "week", "month"].map(|span| within(&old, span, NOW)),
+            [None, None, Some("today"), Some("today")],
+            "and the two it has no word of are named as today's count"
         );
         let day = 24 * 60 * 60 * 1000;
         assert_eq!(
             (
                 over(&old, "today", NOW + day),
-                floor(&old, "today", NOW + day)
+                floor(&old, "today", NOW + day),
+                over(&old, "week", NOW + day)
             ),
-            (Own::Older, None),
-            "a day later its day says nothing of today, which is unread and never none"
+            (Own::Older, None, Own::Older),
+            "a day later its day says nothing of today, which is unread and never none, \
+             and so nothing of the week"
         );
         // The day is matched to UTC's date and no other clock's.
         for other in [NOW - day, NOW + day] {
@@ -339,6 +420,132 @@ mod tests {
                 "a day either side of UTC's date is not today's"
             );
         }
+    }
+
+    /// A usage whose spans run and cost `[today, hour, week, month]`,
+    /// the week ending at `week` and the month at `month`.
+    fn spans(now: i64, costs: [f64; 4], week: &str, month: &str) -> Value {
+        let mut usage = usage(now, 60_000);
+        let [today, hour, weeks, months] = costs;
+        usage["pi.cost.usd"]["today"] = json!(today);
+        usage["pi.cost.usd"]["hour"]["cost"] = json!(hour);
+        usage["pi.cost.usd"]["week"] = json!({"until": week, "cost": weeks});
+        usage["pi.cost.usd"]["month"] = json!({"until": month, "cost": months});
+        usage
+    }
+
+    // A cloud cell's harness said $104 of today and $90 of the week and
+    // the month that hold it, and its page said each as counted: a week
+    // below its own day (optimus, 2026-12-18).
+    #[test]
+    fn a_span_never_says_a_floor_below_one_of_a_span_inside_it() {
+        let at = |text: &str| clock::ms_of(&json!(text)).expect("a time");
+        let all = ["today", "hour", "week", "month"];
+        // Friday 18 December: the week began on Monday the 14th.
+        let now = at("2026-12-18T09:00:00.000Z");
+        let (week, month) = ("2026-12-21T00:00:00.000Z", "2027-01-01T00:00:00.000Z");
+        let said = spans(now, [104.0, 3.0, 90.0, 90.0], week, month);
+        assert_eq!(
+            all.map(|span| over(&said, span, now)),
+            [104.0, 3.0, 104.0, 104.0].map(Own::Floor),
+            "the week and the month say today's floor, which is more than their own"
+        );
+        assert_eq!(
+            all.map(|span| within(&said, span, now)),
+            [None, None, Some("today"), Some("today")],
+            "each named as today's count, the month's through the week's"
+        );
+        let risen = spans(now, [2.0, 3.0, 2.5, 90.0], week, month);
+        assert_eq!(
+            (
+                all.map(|span| over(&risen, span, now)),
+                all.map(|span| within(&risen, span, now))
+            ),
+            (
+                [3.0, 3.0, 3.0, 90.0].map(Own::Floor),
+                [Some("hour"), None, Some("hour"), None]
+            ),
+            "today says this hour's where that is more, the week after it, and a \
+             month that counts more says its own"
+        );
+        // A span that has ended counts nothing, and lifts none over it.
+        let mut ended = spans(now, [104.0, 3.0, 90.0, 90.0], week, month);
+        ended["until"] = json!(clock::text_of(now));
+        ended["pi.cost.usd"]["hour"]["until"] = json!(clock::text_of(now));
+        assert_eq!(
+            all.map(|span| over(&ended, span, now)),
+            [
+                Own::Nothing,
+                Own::Nothing,
+                Own::Floor(90.0),
+                Own::Floor(90.0)
+            ],
+            "a day that ended says nothing of the week, which says its own"
+        );
+        // A week or a month the harness leaves out counted no call, and
+        // holds today's all the same.
+        let mut left = spans(now, [104.0, 3.0, 90.0, 90.0], week, month);
+        left["pi.cost.usd"]["week"] = Value::Null;
+        left["pi.cost.usd"]["month"] = Value::Null;
+        assert_eq!(
+            (
+                all.map(|span| over(&left, span, now)),
+                floor(&left, "month", now)
+            ),
+            ([104.0, 3.0, 104.0, 104.0].map(Own::Floor), Some(104.0)),
+            "a span it counts nothing over says the floor inside it, to a sum too"
+        );
+    }
+
+    // The month was said to hold the week whatever day the week began.
+    #[test]
+    fn a_month_holds_the_week_only_where_the_week_began_inside_it() {
+        let at = |text: &str| clock::ms_of(&json!(text)).expect("a time");
+        let month = "2027-01-01T00:00:00.000Z";
+        let months = |now: &str, week: &str| {
+            let said = spans(at(now), [4.0, 1.0, 90.0, 5.0], week, month);
+            (
+                over(&said, "month", at(now)),
+                within(&said, "month", at(now)),
+            )
+        };
+        assert_eq!(
+            months("2026-12-02T12:00:00.000Z", "2026-12-07T00:00:00.000Z"),
+            (Own::Floor(5.0), None),
+            "a week begun on Monday 30 November spent some of its $90 before December, \
+             so December says its own, which is more than today's"
+        );
+        assert_eq!(
+            months("2026-12-09T12:00:00.000Z", "2026-12-14T00:00:00.000Z"),
+            (Own::Floor(90.0), Some("week")),
+            "one begun on Monday 7 December is inside it, and December says the week's"
+        );
+        // A machine seven hours behind UTC ends each at its own midnight.
+        let west = |now: &str, week: &str| {
+            let month = "2027-01-01T07:00:00.000Z";
+            let said = spans(at(now), [4.0, 1.0, 90.0, 5.0], week, month);
+            over(&said, "month", at(now))
+        };
+        assert_eq!(
+            [
+                west("2026-12-02T12:00:00.000Z", "2026-12-07T07:00:00.000Z"),
+                west("2026-12-09T12:00:00.000Z", "2026-12-14T07:00:00.000Z")
+            ],
+            [Own::Floor(5.0), Own::Floor(90.0)],
+            "and is read the same by where its ends fall"
+        );
+        // A week begun on the month's first day is inside it.
+        let february = spans(
+            at("2027-02-03T12:00:00.000Z"),
+            [4.0, 1.0, 90.0, 5.0],
+            "2027-02-08T00:00:00.000Z",
+            "2027-03-01T00:00:00.000Z",
+        );
+        assert_eq!(
+            over(&february, "month", at("2027-02-03T12:00:00.000Z")),
+            Own::Floor(90.0),
+            "Monday 1 February begins both, by February's twenty-eight days"
+        );
     }
 
     #[test]

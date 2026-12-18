@@ -186,6 +186,106 @@ fn a_cell_the_watch_says_no_figure_of_says_what_its_own_calls_cost_as_a_floor() 
     contract::page_caused(&running, "cell/SKIF01");
 }
 
+/// What a floor taken from the span `within` it ends its cause with,
+/// each as the cause says it.
+fn taken(span: &str, within: &str) -> String {
+    format!(
+        "its harness counts no more {span} than {within}, which is inside it and whose \
+         count this is"
+    )
+}
+
+// A cloud cell's harness said $104 of today and $90 of the week and the
+// month, and its page said the three as counted: a week and a month
+// below the day they hold (optimus, 2026-12-18).
+#[test]
+fn a_longer_span_says_no_floor_below_the_floor_of_a_span_inside_it() {
+    let mut usage = counted(contract::now_ms() + 60_000);
+    usage["pi.cost.usd"]["today"] = json!(104.0);
+    usage["pi.cost.usd"]["week"]["cost"] = json!(90.0);
+    usage["pi.cost.usd"]["month"]["cost"] = json!(90.0);
+    let low = using("s-skif01", usage);
+    assert_eq!(
+        sides(&low, "SKIF01")[..5].to_vec(),
+        [
+            "about $104+ today",
+            "about $104+",
+            "about $4.50+",
+            "about $104+",
+            "about $104+"
+        ]
+        .map(Value::from)
+        .to_vec(),
+        "the week and the month say today's floor, each still a floor"
+    );
+    let own = dotted(UNSAID, OWN);
+    assert_eq!(
+        ["spend:today", "spend:week", "spend:month"].map(|id| drawn(&low, "SKIF01", id)),
+        [
+            own.clone(),
+            dotted(&own, &taken("this week", "today")),
+            dotted(&own, &taken("this month", "today"))
+        ],
+        "and each says last that it is today's count, which today's own drawer doesn't"
+    );
+    // A machine's sum over the cell reads the same floor.
+    let (week, month) = (
+        side_at(&low, "machine/harbour", "spend:week"),
+        side_at(&low, "machine/harbour", "spend:month"),
+    );
+    let plain = using("s-skif01", counted(contract::now_ms() + 60_000));
+    assert_ne!(
+        (week, month),
+        (
+            side_at(&plain, "machine/harbour", "spend:week"),
+            side_at(&plain, "machine/harbour", "spend:month")
+        ),
+        "its machine's week and month count $104 of it, not the $810 and $900 of \
+         a usage that says more"
+    );
+    contract::page_caused(&low, "cell/SKIF01");
+    // Where the watch says today and no longer span, the week and the
+    // month are weighed against its today, which then speaks alone.
+    let day = |week: f64| {
+        let mut usage = counted(contract::now_ms() + 60_000);
+        usage["pi.cost.usd"]["week"]["cost"] = json!(week);
+        usage["pi.cost.usd"]["month"]["cost"] = json!(90.0);
+        contract::inputs_but(|realm| {
+            realm["session"]["s-skif01"]["presence"]["usage"] = usage.clone();
+            realm["spend"]["sessions"]["s-skif01"] = json!("$1,250.00");
+        })
+    };
+    let (under, over) = (day(90.0), day(1250.01));
+    assert_eq!(
+        (
+            sides(&under, "SKIF01")[..5].to_vec(),
+            sides(&over, "SKIF01")[3..5].to_vec()
+        ),
+        (
+            [
+                "$1,250.00 today",
+                "$1,250.00",
+                "about $4.50+",
+                "$1,250.00+",
+                "$1,250.00+"
+            ]
+            .map(Value::from)
+            .to_vec(),
+            ["about $1,250+", "about $1,250+"].map(Value::from).to_vec()
+        ),
+        "a week and a month its harness counts less over say the watch's today as a \
+         floor, and its harness's where that counts a cent more"
+    );
+    let told = "this is what the spend watch says of today, which is inside it; no more is \
+                known of this week";
+    assert_eq!(
+        drawn(&under, "SKIF01", "spend:week"),
+        dotted(UNSAID, told),
+        "and the floor says whose figure it is"
+    );
+    contract::page_caused(&under, "cell/SKIF01");
+}
+
 // A figure its harness wrote of a span that has ended says nothing of
 // the span now, and one that has made no call counts nothing: neither
 // is none, since what the cell's runs cost is unknown. The page said
@@ -251,7 +351,7 @@ fn a_span_its_harness_counts_nothing_over_waits_and_an_older_harness_says_its_da
         "a harness that counts cost and has counted no answer is not older than a turn"
     );
     // A harness from before `until` says the day it counts and no span
-    // but today.
+    // but today, which the week and the month hold.
     let old = |day: String| {
         let cost = json!({"last": 0.1637, "today": 193.82});
         using("s-skif01", json!({"day": day, "pi.cost.usd": cost}))
@@ -267,14 +367,20 @@ fn a_span_its_harness_counts_nothing_over_waits_and_an_older_harness_says_its_da
                 "about $194+ today",
                 "about $194+",
                 "\u{2026}",
-                "\u{2026}",
-                "\u{2026}",
+                "about $194+",
+                "about $194+",
                 "about $0.16"
             ]
             .map(Value::from),
             vec![Value::from("\u{2026}"); 5],
         ),
-        "today while its day is now's in UTC and no other span; of another day, nothing"
+        "today while its day is now's in UTC, the week and the month as its floor, and \
+         no hour; of another day, nothing"
+    );
+    assert_eq!(
+        drawn(&on_its_day, "SKIF01", "spend:week"),
+        dotted(&dotted(UNSAID, OWN), &taken("this week", "today")),
+        "a week it has no word of says whose count its floor is"
     );
     assert!(
         drawn(&later, "SKIF01", "spend:today").ends_with(OLDER)
@@ -424,24 +530,31 @@ fn a_cell_the_book_is_trusted_to_have_left_out_says_none_whatever_its_harness_co
 fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
     let now = contract::now_ms();
     // Its harness has counted a call this hour and this week, and none
-    // over the month it says nothing of.
+    // over the month it says nothing of, which holds today all the
+    // same.
     let mut usage = counted(now + 60_000);
     usage["pi.cost.usd"]["month"] = Value::Null;
     let running = using("s-skif01", usage.clone());
-    let plain = contract::inputs();
     // The watch says what another of harbour's cells spent over each
     // span, and nothing of any cell of the charts' network: the cell's
     // own is counted beside the one and alone in the other.
-    let harbour = ["its cells about $198+", "about $5.40+", "about $841+"];
-    let charts = ["about $194+ today", "about $4.50+", "about $810+"];
+    let harbour = [
+        "its cells about $198+",
+        "about $5.40+",
+        "about $841+",
+        "about $289+",
+    ];
+    let charts = [
+        "about $194+ today",
+        "about $4.50+",
+        "about $810+",
+        "about $194+",
+    ];
     for (place, floors) in [
         ("machine/harbour", harbour),
         ("network/repo.charts", charts),
     ] {
-        let (made, before) = (
-            contract::made_of(&running, place, &[]),
-            contract::made_of(&plain, place, &[]),
-        );
+        let made = contract::made_of(&running, place, &[]);
         let row = |id: &str| made[&format!("row:{place}:{id}")]["row"].clone();
         let said = |id: &str| -> Vec<String> {
             let side = row(id)["side"].as_array().cloned().unwrap_or_default();
@@ -452,28 +565,20 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
             let said = row(id)["drawer"]["facts"][0]["said"].clone();
             said.as_str().unwrap_or_default().to_owned()
         };
+        let ids = ["spend", "spend:hour", "spend:week", "spend:month"];
         assert_eq!(
-            ["spend", "spend:hour", "spend:week"].map(said),
+            ids.map(said),
             floors.map(|floor| vec![floor.to_owned()]),
-            "{place}: today and each span the cell says count its floor"
+            "{place}: today and each span the cell says count its floor, and the month \
+             it counts nothing over counts today's, which it holds"
         );
-        for id in ["spend", "spend:hour", "spend:week"] {
+        for id in ids {
             assert!(
                 why(id).ends_with(COUNTED),
                 "{place}: {id} says how many say their own calls: {}",
                 why(id)
             );
         }
-        assert_eq!(
-            row("spend:month")["side"],
-            before[&format!("row:{place}:spend:month")]["row"]["side"],
-            "{place}: and a span its harness counts nothing over says what it did"
-        );
-        assert!(
-            why("spend:month").ends_with(&none_counted("this month")),
-            "{place}: with that it counts nothing in its cause: {}",
-            why("spend:month")
-        );
         assert_eq!(
             said("spend:cell:SKIF01"),
             ["about $194+"],
@@ -634,9 +739,11 @@ fn a_row_and_a_drawer_say_no_floor_where_the_cells_page_says_none() {
         realm["session"]["s-skif01"]["presence"]["usage"] = running.clone();
     });
     contract::vouching(&mut vouched);
-    let mut older = running.clone();
-    older["day"] = json!("2026-12-13");
-    older["until"] = Value::Null;
+    // A harness from before `until` says its day and no span.
+    let older = json!({
+        "day": "2026-12-13",
+        "pi.cost.usd": {"last": 0.1637, "today": 193.82},
+    });
     let under = contract::inputs_but(|realm| {
         realm["session"]["s-skif01"]["presence"]["usage"] = running.clone();
         realm["spend"]["sessionsOver"]["s-skif01"] =
