@@ -14,6 +14,9 @@
 //! waiting holder's connection go, and each holder takes that as its turn
 //! and starts its program, as it does when no node answers at all. A
 //! restart's sessions come back all at once then, as they did before.
+//!
+//! A turn is over as the turns are looked at, which a holder asking one
+//! or waiting on one does, and as the hold that asked it ends ([`held`]).
 
 use tokio::sync::oneshot;
 use tokio::time::{Duration, Instant};
@@ -21,6 +24,7 @@ use tokio::time::{Duration, Instant};
 use crate::record::{Session, State};
 
 mod asked;
+mod held;
 mod short;
 
 /// What says an ask for a turn is answered apart from every ask
@@ -124,6 +128,9 @@ struct Waiting {
     session: String,
     rank: Rank,
     go: oneshot::Sender<()>,
+    /// Whether the node has seen a hold that lives resume its session
+    /// ([`held`]).
+    held: bool,
 }
 
 #[derive(Debug)]
@@ -139,6 +146,9 @@ struct Running {
     heard_working: bool,
     /// When its new process was first heard idle, not yet working.
     idle_since: Option<Instant>,
+    /// Whether the node has seen a hold that lives resume its session,
+    /// so that hold's end is its turn's ([`held`]).
+    held: bool,
 }
 
 impl Turns {
@@ -157,6 +167,7 @@ impl Turns {
             session: session.to_owned(),
             rank: Rank::of(known),
             go,
+            held: false,
         });
         self.pass(sessions, now);
         Asked::Wait { ticket, go: gone }
@@ -231,6 +242,7 @@ impl Turns {
                     resumes_work: waiting.rank != Rank::Rest,
                     heard_working: false,
                     idle_since: None,
+                    held: waiting.held,
                 });
             }
         }
