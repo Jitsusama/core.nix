@@ -148,10 +148,10 @@ fn name(cgroups: &Path, dir: &Path) -> String {
         .to_string()
 }
 
-/// How long the program in `dir` has waited for memory. One that ended
-/// since its folder was listed, or that the kernel keeps no pressure
-/// for, waited for nothing to name.
+/// How long the program in `dir` has waited for memory, where it says.
 fn wait(dir: &Path) -> Option<u64> {
+    // A program that ended since its folder was listed, or one the
+    // kernel keeps no pressure for, waited for nothing to name.
     let pressure = fs::read_to_string(dir.join("memory.pressure")).ok()?;
     Some(pressure::totals(&pressure)?.some)
 }
