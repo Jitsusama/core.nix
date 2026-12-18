@@ -16,6 +16,7 @@
 use super::*;
 
 mod at_a_worker;
+mod passed;
 mod started;
 mod steered;
 mod typed;

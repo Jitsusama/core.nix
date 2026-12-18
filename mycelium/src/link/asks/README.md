@@ -85,9 +85,11 @@ folder for each thing asked.
 - `passed_on.rs`: a steer for a session that lives on another
   machine than the one its link reaches, which the far end's node
   is to pass on. Why only a pick goes this way, and what the end
-  that hears one answers: nothing of it is written on its own
+  that hears one does: nothing of it is written on its own
   machine, one for a session it told no stub of from that machine
-  is refused, and none is passed on yet.
+  is refused, and any other is handed to its machine's node with
+  what only the end knows of it, the node's answer said back as it
+  came.
 - `quests.rs`: a quest the other end asks of this machine's node.
   How an end that asks stands to this one, why one is answered no
   quest, and the end's answer, handed on to what answers by what
@@ -152,10 +154,10 @@ folder for each thing asked.
   with, as the end sees to them. Which talks a link opens telling of,
   the replies kept of one, the talks asked for again once they can
   be, whether a talk is a worker's own to reply in, and the following
-  that waited on what the other end declares. The end's file still holds the taking of the frames
-  that ask a following and bring replies, the refusal of a following,
-  and the look that carries replies back. The rules of a steer and of
-  a talk followed are in
+  that waited on what the other end declares. The end's file still holds
+  the taking of the frames that ask a following and bring replies, the
+  refusal of a following, and the look that carries replies back. The
+  rules of a steer and of a talk followed are in
   `steers.rs` in the folder above until it moves in.
 - `told_home.rs`: what a machine tells the machine that made it of
   the carries that left it, and what that machine's end keeps of

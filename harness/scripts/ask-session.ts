@@ -131,7 +131,12 @@ export type LogEvent =
 			readonly failed: boolean;
 	  }
 	| { readonly is: "taken-back"; readonly at: number }
-	| { readonly is: "held-first"; readonly at: number }
+	| {
+			readonly is: "held-first";
+			readonly at: number;
+			/** The ask's line as the entry kept it, where it kept one. */
+			readonly asked?: string;
+	  }
 	| { readonly is: "picked"; readonly at: number; readonly text: string };
 
 /** A call to one of the tools that put something before him. */
@@ -187,8 +192,12 @@ export function eventOf(entry: unknown): LogEvent | undefined {
 		}
 		if (entry.customType === "away-ask-taken-back")
 			return { is: "taken-back", at };
-		if (entry.customType === SETTLE_FIRST_ENTRY)
-			return { is: "held-first", at };
+		if (entry.customType === SETTLE_FIRST_ENTRY) {
+			const asked = isRecord(entry.data) ? entry.data.asked : undefined;
+			return typeof asked === "string" && asked !== ""
+				? { is: "held-first", at, asked }
+				: { is: "held-first", at };
+		}
 		return undefined;
 	}
 	if (entry.type === "custom_message") {
@@ -490,8 +499,10 @@ export function sessionReader(
 				closing = undefined;
 			} else if (event.is === "held-first") {
 				// The reply before it asked, and the harness kept the ask
-				// from him: said again, the next reply raises it.
-				const said = closing?.ask.said ?? "";
+				// from him: said again, the next reply raises it. An ask of
+				// an earlier reply, weighed as he returns, stands nowhere
+				// here, so the entry's own line says what was asked.
+				const said = event.asked ?? closing?.ask.said ?? "";
 				if (closing) asks.splice(asks.indexOf(closing.ask), 1);
 				closing = undefined;
 				answering = {

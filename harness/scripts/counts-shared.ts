@@ -95,6 +95,44 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"kept-home",
 		"another-realm",
 	],
+	"readings-day": [
+		// Its columns: a day's sayings of a session's own record, the bars
+		// they are held to, and the day's ends by each session's last one.
+		"kind",
+		"day",
+		"readings",
+		"sessions",
+		"cells",
+		"landing",
+		"idle",
+		"said-elsewhere",
+		"said-unchanged",
+		"landings-fell",
+		"fell-not-judged",
+		"unstated-told",
+		"stated-within-a-day",
+		"ends",
+		"ended",
+		"ended-never-told",
+		"ended-with-work-open",
+		"ended-open-for-a-cell",
+		"ended-undelivered-only",
+		"holds",
+		// A row that names a cell: a fall of its landings, or its end.
+		"cell",
+		"from",
+		"to",
+		"undelivered",
+		"open",
+		"hours-since-told",
+		// Whether the day's ends were read, and whether its bars hold.
+		"read",
+		"not-kept",
+		"yes",
+		"no",
+		// A cell under an address of other than six characters.
+		"another cell",
+	],
 	"runs-by-pair": [
 		// Its columns.
 		"kind",
@@ -152,6 +190,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"heard",
 		"alone",
 		"said",
+		"said-by-program",
 		"askers",
 		"most-in-an-hour",
 		"news",
@@ -173,7 +212,32 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"lane-idle",
 		"stands-as",
 		"landing-note",
+		"passed-on",
+		"stall",
+		"disk-watch",
+		"program-to-cell",
+		"asked-of-you",
 		"other-line",
+	],
+	"hyphae-standing": [
+		// Its columns: the hyphae a cell is on, those that state an end,
+		// those that stand with none and those that state no mission; the
+		// cells on no hypha; then each standing hypha's cells.
+		"kind",
+		"day",
+		"hyphae",
+		"ends",
+		"standing",
+		"unstated",
+		"on-none",
+		"hypha",
+		"as",
+		"cells",
+		"parked",
+		// What a hypha with no end stands as, each a column of the day too.
+		"keeper",
+		"owner",
+		"lead",
 	],
 	"waits-on-one": [
 		// Its columns.
@@ -199,10 +263,13 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"longest-hours",
 		// What a row is.
 		"asked",
+		"day-act",
 		// A cell asked under an address of other than six characters.
 		"another cell",
 		// The acts a cell or machine is waited on for.
 		"key",
+		"gate",
+		"home-lay",
 		"lay",
 		"merge",
 		"restart",

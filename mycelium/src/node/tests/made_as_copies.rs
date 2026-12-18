@@ -10,12 +10,11 @@
 //! machine's. One its provider doesn't release still stands, so
 //! the book keeps it until its time, when it is let go in the book
 //! whatever the realm lists under the name, which the log says
-//! once the book does. The name is named no room, which the log
-//! says as it does of any ask refused, one that stood among the
-//! rooms from before is taken out as the node finds its make, or
-//! said to stay where the rooms can't be written again, and
-//! only the name as the node was told it, letter for letter, is one
-//! the ledgers never let go of.
+//! once the book does. The name is named no agents' machine, which the log
+//! says as it does of any ask refused, one that stood among the agents'
+//! machines from before is taken out as the node finds its make, or said to
+//! stay where the machines can't be written again, and only the name as the
+//! node was told it, letter for letter, is one the ledgers never let go of.
 //!
 //! The row of our own review of the change that guarded that name
 //! by the node's word of it (8 December 2026): the page said nothing
@@ -480,7 +479,7 @@ async fn a_start_refused_for_that_name_is_answered_before_its_make_is_released()
     assert!(released.exists(), "which its provider was asked for");
 }
 
-// A make named a room before its node was told that name: every
+// A make named an agents' machine before its node was told that name: every
 // agent's work would else be sent to a machine this node links no
 // more, until its time.
 #[test]
@@ -488,8 +487,8 @@ fn a_make_under_that_name_that_was_a_machine_is_one_no_longer_as_the_node_finds_
     let dir = tempfile::tempdir().expect("a temporary folder");
     let book = book_in(dir.path());
     // Named in other letters, as a provider may say it. The make
-    // beside it names no asker, so no start names it a room anew:
-    // it stays one only where it was left one.
+    // beside it names no asker, so no start names it an agents' machine
+    // anew: it stays one only where it was left one.
     for name in ["Wren", "tern"] {
         book.made(&made_by(LENDER, name, a_day_out()))
             .expect("the make is kept");
@@ -498,7 +497,8 @@ fn a_make_under_that_name_that_was_a_machine_is_one_no_longer_as_the_node_finds_
     let store = told_wren_keeps_copies();
     let (to_dial, _dials) = mpsc::unbounded_channel();
 
-    // A second start finds it a room no more, and says nothing again.
+    // A second start finds it an agents' machine no more, and says nothing
+    // again.
     for _start in 0..2 {
         redial_standing(&book, &[LENDER.to_owned()], &store, &to_dial);
     }
@@ -515,9 +515,8 @@ fn a_make_under_that_name_that_was_a_machine_is_one_no_longer_as_the_node_finds_
     assert_eq!(told.count(), 1, "which the log says, once: {said:?}");
 }
 
-// A rooms file that reads and can't be written again, as a link to
-// one is: the name stays, and the log says so, since nothing else
-// would.
+// A machines file that reads and can't be written again, as a link to one
+// is: the name stays, and the log says so, since nothing else would.
 #[test]
 fn a_make_under_that_name_that_cant_be_taken_out_of_the_machines_is_said_to_stay_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");

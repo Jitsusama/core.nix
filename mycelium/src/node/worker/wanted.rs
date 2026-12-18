@@ -1,4 +1,4 @@
-//! The cover as a room's reader asks it, where it can't open the node's
+//! The cover as a worker's reader asks it, where it can't open the node's
 //! own socket: the units this machine's cells are taken to sense
 //! (`sensing`), and nothing of which cell wants one, what it waits for
 //! or anything else a presence holds.

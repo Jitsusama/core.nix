@@ -1,9 +1,9 @@
 //! How cells stand, read through the worker socket by a session in a
-//! hold, as any read of the realm is: a room's node answers itself
-//! for its own machine's cells, in the view's fields alone, and asks
-//! the machine it hangs from, alone, for any other. Whether a cell
-//! still holds a process is said only of a hold the node keeps, never
-//! of a number a session says.
+//! hold, as any read of the realm is: a worker's node answers itself for
+//! its own machine's cells, in the view's fields alone, and asks the
+//! machine it hangs from, alone, for any other. Whether a cell still holds
+//! a process is said only of a hold the node keeps, never of a number a
+//! session says.
 
 use std::fs;
 use std::path::Path;
@@ -324,8 +324,8 @@ async fn a_process_is_said_only_of_a_holds_program_the_kernel_calls_its_holders_
     );
 }
 
-// A room hears of most of the realm's sessions only as stubs, which
-// are no rows: the machine it hangs from holds each one's own word.
+// A worker hears of most of the realm's sessions only as stubs, which are
+// no rows: the machine it hangs from holds each one's own word.
 #[tokio::test]
 async fn a_worker_machine_asks_the_machine_it_hangs_from_alone_for_any_cell_but_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -355,7 +355,7 @@ async fn a_worker_machine_asks_the_machine_it_hangs_from_alone_for_any_cell_but_
         "read as osprey said it, and said to be osprey's"
     );
 
-    // One cell this room holds none of is asked of osprey too.
+    // One cell this machine holds none of is asked of osprey too.
     let mut read = asking(&machine, cell("KESTRL"));
     let asked = handed(&mut lines, &mut read).await;
     assert_eq!(asked["asked"]["Hypha"]["document"], json!("cell"));

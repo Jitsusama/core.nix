@@ -16,11 +16,11 @@ import {
 	ORDER_STANDS_MOST_MS,
 } from "../../../extensions/mesh-workflow/peer/order-stands.ts";
 import type { RefusalKept } from "../../../extensions/mesh-workflow/peer/refusal-kept.ts";
-import { ORDER } from "./support/ordering.ts";
+import { GOING } from "./support/ordering.ts";
 
 const NOW = Date.parse("2026-12-17T07:12:00.000Z");
 const UNTIL = new Date("2026-12-17T07:42:00.000Z");
-const STANDS = { ...ORDER, by: "node@kestrel", standsUntil: UNTIL };
+const STANDS = { ...GOING, by: "node@kestrel", standsUntil: UNTIL };
 const LEASE = "it holds a lease on the build queue";
 const FULL = "its work couldn't be carried: the store is full";
 const OPENS = "A carry to skiff that the mycelium node on kestrel chose";
@@ -166,7 +166,7 @@ describe("an order that stands, once refused", () => {
 
 	it("is spent where its order says no time it stands until, as before", async () => {
 		const one = session();
-		await one.ordering.order({ ...ORDER, by: "node@kestrel" });
+		await one.ordering.order({ ...GOING, by: "node@kestrel" });
 
 		one.at.holds = undefined;
 		await one.ordering.look();
@@ -363,7 +363,7 @@ describe("an order that stands, once refused", () => {
 		});
 		await writing.promise;
 
-		await one.ordering.order({ ...ORDER, by: "node@kestrel", to: "osprey" });
+		await one.ordering.order({ ...GOING, by: "node@kestrel", to: "osprey" });
 		written.settle();
 		await first;
 		one.at.holds = undefined;
@@ -457,7 +457,7 @@ describe("an order that stands, once refused", () => {
 	it("is replaced by a later order, which stands or is spent by its own word", async () => {
 		const one = session();
 		await one.ordering.order(STANDS);
-		await one.ordering.order({ ...ORDER, by: "node@kestrel", to: "osprey" });
+		await one.ordering.order({ ...GOING, by: "node@kestrel", to: "osprey" });
 
 		one.at.holds = undefined;
 		await one.ordering.look();
@@ -469,7 +469,7 @@ describe("an order that stands, once refused", () => {
 		const one = session();
 		await one.ordering.order(STANDS);
 		await one.ordering.order({
-			...ORDER,
+			...GOING,
 			by: "node@osprey",
 			to: "osprey",
 			refused: "no node on this machine ordered it",

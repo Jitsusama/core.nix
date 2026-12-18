@@ -1,9 +1,8 @@
 /**
- * How what a carry says reaches who it is said to: the session, in
- * its own conversation before that is carried, and the peer that
- * ordered the carry, in one message sent in the session's name; and
- * what a carry reads and leaves of the session's background jobs, with
- * which of them its presence says a carry loses nothing of.
+ * How what a carry says reaches the session, in its own conversation
+ * before that is carried; and what a carry reads and leaves of the
+ * session's background jobs, with which of them its presence says a
+ * carry loses nothing of.
  */
 
 import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -12,7 +11,6 @@ import { leaveEnds } from "../../../lib/jobs/leaving.ts";
 import { type JobWait, waitsOf } from "../../../lib/jobs/waits.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { OrderedCarryHost } from "../ordered-carry.ts";
-import { type OrderedBy, tellOrderer } from "../tells.ts";
 import type { MeshState } from "./mesh.ts";
 
 /** What a note a carry writes into its conversation is typed as. */
@@ -21,14 +19,17 @@ export const CARRY_NOTE = "mesh-carry-note";
 /**
  * Writes a carry's note where `pi` talks: idle, pi logs it at once; in
  * a run it is written only once that run's turn ends, so nothing that
- * must be kept whatever the run does goes by it.
+ * must be kept whatever the run does goes by it. It starts no turn
+ * but where `asks`: a refusal only its session can end, which an idle
+ * one would else read when its next turn came by itself
+ * (refusal-kept.ts).
  */
 export const carryNoteBy =
 	(pi: Pick<ExtensionAPI, "sendMessage">) =>
-	(text: string): void =>
+	(text: string, asks = false): void =>
 		pi.sendMessage(
 			{ customType: CARRY_NOTE, content: text, display: true },
-			{ triggerTurn: false },
+			{ triggerTurn: asks },
 		);
 
 /**
@@ -100,35 +101,4 @@ export function waitsInPresence(
 				: wait,
 		),
 	);
-}
-
-/** What telling of an ordered carry needs of the session's place on the mesh. */
-type Telling = Pick<MeshState, "peer" | "transport" | "presences" | "seen">;
-
-/**
- * Who an ordered carry tells what it says: the session, by `note`,
- * and whoever ordered it, by `orderer`, whose message the session
- * notes as its own so it is never delivered back to it.
- */
-export function carryTells(
-	pi: Pick<ExtensionAPI, "sendMessage">,
-	m: Telling,
-	ordered: OrderedBy,
-): {
-	readonly note: (text: string) => void;
-	readonly orderer: (text: string) => void;
-} {
-	return {
-		note: carryNoteBy(pi),
-		orderer: (text) => {
-			const message = tellOrderer(
-				m.peer,
-				m.transport,
-				ordered,
-				text,
-				m.presences.all(),
-			);
-			if (message) m.seen.add(message.id);
-		},
-	};
 }

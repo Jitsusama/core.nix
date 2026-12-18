@@ -13,7 +13,8 @@
  * entry is written here, once, as the panel settles: a guard's
  * report (lib/guardian/report.ts) naming the gate, the panel's title
  * and what the gate said it gated, with how long the panel had the
- * screen and the road its answer came by. The road is read from how
+ * screen and the road its answer came by, and that its guard keeps
+ * it to its window, where it does. The road is read from how
  * the panel came down, never from the answer's shape. It holds
  * neither the panel's body nor a word the person typed, and it is
  * drawn nowhere: the panel's own record stands in the transcript.
@@ -201,6 +202,7 @@ export function answering(
 					waitedMs,
 					...namedBy(asked),
 					...(single ? picked(result) : {}),
+					...(inner.atWindow ? { atWindow: true as const } : {}),
 				},
 			});
 		},

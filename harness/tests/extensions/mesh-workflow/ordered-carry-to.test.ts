@@ -12,12 +12,13 @@ import {
 	type OrderedCarryHost,
 } from "../../../extensions/mesh-workflow/ordered-carry.ts";
 
-const ROOM = "v2s-gcp-provider-lane-1";
+const ROOM = "skiff-cloud-room-lane-1";
 
 const ORDER = {
 	to: ROOM,
 	why: "its machine is short of memory",
 	by: "WCJQSG",
+	itself: true as const,
 };
 
 const UNTAKEN = `it holds ~/src/app, which ${ROOM} doesn't take`;

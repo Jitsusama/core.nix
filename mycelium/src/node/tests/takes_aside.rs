@@ -99,7 +99,7 @@ async fn a_machine_standing_aside_is_dialled_once_more_as_a_take_names_it() {
 }
 
 // A passing is the node's own ask: it passes a build its health
-// proved on to the rooms in reach, with nobody asking, so it has no
+// proved on to the machines in reach, with nobody asking, so it has no
 // machine standing aside dialled, and spends nothing of the minute a
 // take's dial is kept to.
 #[tokio::test(start_paused = true)]

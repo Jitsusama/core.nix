@@ -88,7 +88,7 @@ pub(super) fn started_said(started: &Started, here: &str) -> String {
     let began = if started.no_starter {
         format!(
             "{began}; no session is proved to have asked for it, so it has no starter: its own \
-             session, its orchestrator or the person ends it"
+             session or the person ends it"
         )
     } else {
         began

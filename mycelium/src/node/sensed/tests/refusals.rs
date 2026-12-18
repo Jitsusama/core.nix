@@ -1,9 +1,9 @@
-//! Whom a node refuses what a room senses, and what its log says of
-//! it: a room no link of the node's process reaches, a process that
-//! isn't the node's, a tray lanes say into, and an ask past what
-//! one room or the rooms between them may ask of, each said in a
-//! bounded number of lines. What the log says of the bounds past
-//! that is in `bounds.rs`.
+//! Whom a node refuses what an agents' machine senses, and what its log
+//! says of it: a machine no link of the node's process reaches, a process
+//! that isn't the node's, a tray lanes say into, and an ask past what one
+//! machine or the machines between them may ask of, each said in a bounded
+//! number of lines. What the log says of the bounds past that is in
+//! `bounds.rs`.
 
 use std::time::Duration;
 
@@ -18,13 +18,13 @@ fn strangers(from: i32, count: usize) -> Vec<i32> {
     others.take(count).collect()
 }
 
-/// Why a room past what the rooms may ask of between them is
+/// Why an agents' machine past what the machines may ask of between them is
 /// refused, whatever they ask of.
 pub(super) const FULL: &str = "the rooms of this machine ask of at most 4096 units between them, and \
                     this ask would pass that";
 
-/// Why a room past what one room may ask of is refused, whatever it
-/// asks of.
+/// Why an agents' machine past what one machine may ask of is refused,
+/// whatever it asks of.
 pub(super) const SHARE: &str = "one room asks of at most 1024 units over all its sources, \
                                 and this ask would pass that";
 
@@ -166,7 +166,7 @@ async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_machine
     let shared = asked_by_its_link(dir.path());
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    // The rooms ask of 4,095 between them, and siskin of two more.
+    // The machines ask of 4,095 between them, and siskin of two more.
     let refused_again = || {
         for machine in ["wren", "heron", "dipper"] {
             told_to(&shared, machine, &many, 0);
@@ -212,9 +212,9 @@ async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_machine
 async fn a_machine_refused_at_the_machines_bound_is_told_the_bound_and_no_count() {
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    // Why siskin's ask of `asked` units is refused where three rooms
-    // ask of 1,024 each and plover of `plover`, and what a node's
-    // log says of it.
+    // Why siskin's ask of `asked` units is refused where three machines ask
+    // of 1,024 each and plover of `plover`, and what a node's log says of
+    // it.
     let refused_past = |plover: usize, asked: usize| {
         let dir = tempfile::tempdir().expect("a folder");
         let shared = asked_by_its_link(dir.path());
@@ -275,8 +275,8 @@ async fn one_machine_asks_of_1024_units_over_all_its_sources_at_most() {
          until it lapses"
     );
     asks_as(&shared, "heron", "threads", &[channel], 0).expect("another room may ask of it");
-    // Heron asks of 1,024 over two sources, and two more rooms of
-    // 1,024 each: 4,096 between them.
+    // Heron asks of 1,024 over two sources, and two more machines of 1,024
+    // each: 4,096 between them.
     told_to(&shared, "heron", &many[..1023], 0);
     for other in ["dipper", "plover"] {
         told_to(&shared, other, &many, 0);

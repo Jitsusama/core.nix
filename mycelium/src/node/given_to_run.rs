@@ -27,8 +27,8 @@ pub struct Given {
     /// whatever else runs there, so a node standing in for another
     /// machine, as a test's does on its builder, leaves it unsaid.
     pub counts_busy: bool,
-    /// The queue's record another account than its own keeps, as a
-    /// room's worker does, read for what its machine's queue would start
+    /// The queue's record another account than its own keeps, as an agents'
+    /// machine's worker does, read for what its machine's queue would start
     /// now ([`facts::Sources::told_queue`]); none where its own account
     /// keeps the queue.
     pub queue_record: Option<PathBuf>,
@@ -87,9 +87,6 @@ pub struct Given {
     /// Where pi's hosts each keep their record of the sessions they hold,
     /// which proves who owns a session a host holds.
     pub hosts: PathBuf,
-    /// Where it keeps who orchestrates which quests, as each orchestrator
-    /// told it (`carry::chain`).
-    pub orchestrations: PathBuf,
     /// Where pi keeps each session's log, whose first line says which
     /// session it continues.
     pub logs: PathBuf,

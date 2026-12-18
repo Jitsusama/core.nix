@@ -8066,7 +8066,11 @@ Singleton {
     // what the notice of the one rung for last says of its answer.
     property var turnsHeard: ({})
     property var turnCounts: WantTurns.none()
-    property var rungTurn: ({ key: "", why: "" })
+    property var rungTurn: ({ key: "", why: "", gone: false })
+    // The tellings of one turning back that wait for their other, by
+    // row: its session's word and the daemon's letting go (WantTurns.js's
+    // paired).
+    property var turnsPaired: ({})
     // The count is said as it changes and not again while it stands: a
     // bell may say what became of it at once or after the calls program
     // answered, and the journal's reader takes the newest line.
@@ -8138,11 +8142,70 @@ Singleton {
             return false;
         turnsHeard = WantTurns.without(turnsHeard, session.address, thing);
         const row = WantTurns.rowOf(session.address, thing);
-        const what = WantTurns.weighed(turnRows[row] ?? 0, turn,
+        const pair = WantTurns.paired(turnsPaired, row, 1);
+        turnsPaired = pair.pairs;
+        const what = pair.met ? "paired" : WantTurns.weighed(turnRows[row] ?? 0, turn,
             WantTurns.rangSince(raisings, session.address, thing), shows);
-        turnsKeep(WantTurns.again(turnRows, row, turn.times));
-        turnCounts = WantTurns.tallied(turnCounts, what, turn.times);
+        if (!pair.met) {
+            turnsKeep(WantTurns.again(turnRows, row, turn.times));
+            turnCounts = WantTurns.tallied(turnCounts, what, turn.times);
+        }
         console.info(WantTurns.weighedSaid(session.address, thing, wordsShown, what));
+        return turnBelled(session, thing, what, { why: turn.why, gone: false });
+    }
+    // Weighs the answer of his the agents daemon let go that `thing` of
+    // `session` stands again for, if it does for one not weighed yet
+    // (WantTurns.js's letGo and letRow): true where one was, whose bell
+    // is then all the bell that thing has at this look. Once for each
+    // answer let go, kept in the file, and one bell for its row, which
+    // an answer turned back on that row has had already. A bell that
+    // ask had by itself is no bell of this: it rang before he answered,
+    // and what he is told of here came after.
+    function letWeighed(session, thing, shows) {
+        const name = WantTurns.letRow(session.address, thing);
+        if (name === "" || turnRows[name] !== undefined)
+            return false;
+        if (!WantTurns.begun(turnRows) && !reopenKind.answered) {
+            turnsKeep(letsStood([name], false));
+            return false;
+        }
+        const gone = WantTurns.letGo(thing);
+        const row = WantTurns.rowOf(session.address, thing);
+        const pair = gone.by === "turned" ? WantTurns.paired(turnsPaired, row, -1)
+            : { met: false, pairs: turnsPaired };
+        turnsPaired = pair.pairs;
+        const what = pair.met ? "paired"
+            : WantTurns.weighed(turnRows[row] ?? 0, null, false, shows);
+        turnsKeep(WantTurns.weighedAt(
+            pair.met ? turnRows : WantTurns.again(turnRows, row, 1), [name]));
+        turnCounts = WantTurns.letTallied(turnCounts, what, gone.by);
+        console.info(WantTurns.letSaid(session.address, thing, wordsShown, what));
+        return turnBelled(session, thing, what, { why: gone.why, gone: true });
+    }
+    // The rows with each of `names` (WantTurns.js's letRow, one for
+    // each thing asked, "" for most) kept as weighed where no shell
+    // before this one weighed answers let go and the daemon has yet to
+    // answer this one whole: such a one stood so as the first shell to
+    // weigh them began, and rings for nothing, counted (WantTurns.js's
+    // BEGUN has why). `begins` where every thing asked is among them:
+    // the file then says that a shell weighs them from here, once the
+    // daemon has said what stands or has answered whole.
+    function letsStood(names, begins) {
+        if (WantTurns.begun(turnRows))
+            return turnRows;
+        const stood = reopenKind.answered ? []
+            : names.filter(name => name !== "" && turnRows[name] === undefined);
+        if (stood.length > 0) {
+            turnCounts = WantTurns.stoodSo(turnCounts, stood.length);
+            turnsCounted();
+        }
+        return begins && (reopenKind.answered || names.length > 0)
+            ? WantTurns.begunWith(turnRows, stood) : WantTurns.weighedAt(turnRows, stood);
+    }
+    // Asks the bell for `thing` of `session` where an answer of his come
+    // back was weighed as `what` asks it, and has its notice say why it
+    // is back (`word`: the why, and whether the daemon let it go).
+    function turnBelled(session, thing, what, word) {
         const named = WantRaisings.wantKeptBy(session.address, thing);
         if (what === "bell") {
             rung = named;
@@ -8157,7 +8220,7 @@ Singleton {
         // The notice of an ask that came to the bell by itself is up
         // already: it says from now why that ask is back.
         if (what === "bell" || (what === "rang" && rung === named))
-            rungTurn = { key: named, why: turn.why };
+            rungTurn = { key: named, why: word.why, gone: word.gone };
         return true;
     }
     // What the notice of the one rung for says beneath its summary where
@@ -8166,7 +8229,8 @@ Singleton {
     function turnSaid(session, said) {
         if (rung === "" || rungTurn.key !== rung || key(session) !== rung)
             return "";
-        return WantTurns.cardSaid(said, rungTurn.why);
+        return rungTurn.gone ? WantTurns.letCardSaid(said, rungTurn.why)
+            : WantTurns.cardSaid(said, rungTurn.why);
     }
     // The wants that ring, as the daemon serves them, by their session's
     // address, each session's oldest first: none while it doesn't answer,
@@ -8371,10 +8435,45 @@ Singleton {
         }
         return by;
     }
+    // How many asks have gone by the bell that had not before: `told`
+    // is written in place, so what reads it is asked again by this.
+    property int wentBy: 0
+    // The sessions, by address in capitals, an ask of whose he has had
+    // while it stands: one that went by the bell since this shell
+    // began, rung or held from ringing as one shown before him, come
+    // up from beneath one that rang or said again by a start is, or
+    // one he put off. For You asks it of a session whose end hold it
+    // holds back: that to-do rises with no notice of its own only
+    // where its session's ask was the hold's one notice
+    // (WaitingOnYou.qml's hush; VV0WMB, 2026-12-17: "where the
+    // session's `Needs you:` ask rang for it, that was the bell").
+    // An ask that stood before the shell began rang for nothing here
+    // and nothing kept says it rang in a shell before, so its session
+    // is none of these: where it can't be told whether the ask rang,
+    // the hold's own notice rings.
+    readonly property string wantsNoticed: {
+        void wentBy;
+        return Object.keys(wants).filter(address => WantsLeft.everyAsked(wants[address])
+            .some(one => wantHad(address, one))).sort().join(" ");
+    }
+    function wantHad(address, one) {
+        if (one.putOff === true || WantsLeft.isLeft(wantsLeft, address, one, wants[address]))
+            return true;
+        // Gone by the bell as the bell itself asks it (onStoppedChanged),
+        // and not as one that stood before the shell with nothing
+        // raised over it since.
+        const raising = WantRaisings.wantTold(address, one);
+        const went = told[String(one.known ?? "")] === true
+            || (raising !== "" && told[raising] === true)
+            || WantRaisings.wantWent(raisings, address, one);
+        return went && (!(Date.parse(one.since ?? "") < began)
+            || WantRaisings.wantOver(raisings, address, one));
+    }
     onWantsChanged: {
         let heard = raisings;
         let standing = [];
         const rows = [];
+        const lets = [];
         for (const record of Object.values(wants)) {
             for (const thing of WantsLeft.everyAsked(record)) {
                 // One the daemon keeps while its session is unheard goes
@@ -8390,6 +8489,7 @@ Singleton {
                     : WantRaisings.wantHeard(heard, record.address, thing);
                 standing = standing.concat(WantRaisings.wantNames(record.address, thing));
                 rows.push(WantTurns.rowOf(record.address, thing));
+                lets.push(WantTurns.letRow(record.address, thing));
             }
         }
         // What is kept of asks no record asks now is let go, the oldest
@@ -8404,7 +8504,11 @@ Singleton {
         unrung = WantRaisings.wantLinesKept(unrung, standing, held);
         // A row that met an answer turned back is kept past its going as
         // those are: an ask he answers leaves while his answer is kept.
-        turnsKeep(WantRaisings.wantsKept(turnRows, rows));
+        // With them each answer the daemon let go whose ask stands, and
+        // those that stood so as the first shell to weigh them began,
+        // kept as weighed (letsStood).
+        turnsKeep(WantTurns.rowsKept(letsStood(lets, true), rows.concat(lets)));
+        turnsPaired = WantRaisings.wantsKept(turnsPaired, rows);
     }
     // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
     // can't neither waits on him nor rings.
@@ -8491,10 +8595,19 @@ Singleton {
                 told[known] = true;
                 if (raising !== "")
                     told[raising] = true;
+                // Counted here, before an answer turned back is weighed:
+                // that one too has gone by the bell from now.
+                if (!was)
+                    wentBy += 1;
                 // An answer of his to it that its session turned back is
                 // weighed first: it is the ask he answered, said again
                 // or raised anew, and has the one bell (answerTurned).
                 if (turnWeighed(session, thing,
+                    () => focusShows(session, cell = cell ?? focusCell())))
+                    continue;
+                // And so is one the agents daemon let go, which stands
+                // again at the raising it had (letWeighed).
+                if (letWeighed(session, thing,
                     () => focusShows(session, cell = cell ?? focusCell())))
                     continue;
                 if (was)

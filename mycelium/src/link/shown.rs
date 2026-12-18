@@ -11,14 +11,13 @@
 //! for these by a word of their own reads this
 //! ([`crate::wire::Request::Shown`], [`Shown::beside`]): each client
 //! that judges by the node's sessions asks for those, which hold none
-//! of these. A room gone wrong can so add false rows to a list and
-//! nothing more, but this: the node counts a room's rows as it says
-//! which links it would let rest ([`Shown::told_by`]), and a room
-//! that tells of one is kept linked, since its rows go with its
-//! link. A false row so keeps its teller's own link, which the
-//! teller could as well keep by saying it holds a program; and a
-//! room whose link is kept names the rooms its own link stands
-//! with, as it would kept by anything else.
+//! of these. A machine gone wrong can so add false rows to a list and
+//! nothing more, but this: the node counts a machine's rows as it says
+//! which links it would let rest ([`Shown::told_by`]), and a machine that
+//! tells of one is kept linked, since its rows go with its link. A false
+//! row so keeps its teller's own link, which the teller could as well keep
+//! by saying it holds a program; and a machine whose link is kept names the
+//! machines its own link stands with, as it would kept by anything else.
 //!
 //! A row is taken only from a link reached as a worker's, of a machine
 //! that worker said it links itself, that is neither the worker nor
@@ -27,24 +26,22 @@
 //! as a stub does ([`super::stubs`]), with no fence: anything more is
 //! refused whole, as is a row that lists more addresses than a
 //! presence is judged by; one that lists more than a row keeps is
-//! kept by the eight a room of this build would have said
-//! ([`row_says`]). What is kept is built field by field, with the
-//! machine that told it as [`TOLD_BY`] and when this node heard it as
-//! its `at`, which a stub says none of and a list needs. It stands for
-//! no session this node holds: one is refused whose id a record of a
-//! session gone says, or whose id or an address it says is a name a
-//! presence held here goes by, its id or an address, in either case;
-//! and one held is listed no longer where a session comes to be held
-//! by either, or its machine by a link of this node's own. A room's
-//! newest word of a session is the one that stands: where that is
-//! refused, what it said before goes too.
+//! kept by the eight a machine of this build would have said
+//! ([`row_says`]). What is kept is built field by field, with the machine
+//! that told it as [`TOLD_BY`] and when this node heard it as its `at`,
+//! which a stub says none of and a list needs. It stands for no session
+//! this node holds: one is refused whose id a record of a session gone
+//! says, or whose id or an address it says is a name a presence held here
+//! goes by, its id or an address, in either case; and one held is listed no
+//! longer where a session comes to be held by either, or its machine by a
+//! link of this node's own. A machine's newest word of a session is the one
+//! that stands: where that is refused, what it said before goes too.
 //!
-//! A room tells such a word only to the end that made it, and only
-//! where that end said it takes one
-//! ([`super::membership::Hello::lists`], [`stubs::beside`]); and the
-//! node says back to a room which of the machines it links the
-//! node's own links reach too, so it is told of no session it hears
-//! of itself.
+//! A machine tells such a word only to the end that made it, and only where
+//! that end said it takes one ([`super::membership::Hello::lists`],
+//! [`stubs::beside`]); and the node says back to a machine which of the
+//! machines it links the node's own links reach too, so it is told of no
+//! session it hears of itself.
 //!
 //! It leaves as its teller says it ended, says it links the machine no
 //! longer, or ends its link: no end is noted, and its coming takes
@@ -321,9 +318,9 @@ impl Teller {
     }
 
     /// Whether no row of this teller's was said to be cut before, as
-    /// it is from now ([`Told::cut`]): a room that tells more
-    /// addresses than a row keeps tells so of each such session at
-    /// each move of its state, and the log says it once a link.
+    /// it is from now ([`Told::cut`]): a machine that tells more addresses
+    /// than a row keeps tells so of each such session at each move of its
+    /// state, and the log says it once a link.
     pub fn first_cut(&self) -> bool {
         !self.cut_said.swap(true, Ordering::Relaxed)
     }
@@ -384,7 +381,7 @@ pub struct Told {
 /// link, that is in this node's `book`. Answers why not otherwise, in
 /// words that end a log line that began with who told of which
 /// session. Of more addresses than a row says, each one an address
-/// may be, the row keeps those a room of this build would have told
+/// may be, the row keeps those a machine of this build would have told
 /// ([`row_says`], [`Told::cut`]); more than a presence is judged by
 /// are refused uncounted past their number, since no node says so
 /// many and a frame's size would else be all that bounds the walk.
@@ -489,7 +486,7 @@ impl Told {
 
     /// Whether a link of this node's own says who lives on its
     /// machine, where `linked` says one reaches it now: the word is
-    /// let go then with nothing said, since its room tells of each
+    /// let go then with nothing said, since its machine tells of each
     /// machine it links until it hears which this node reaches.
     #[must_use]
     pub fn heard_here(&self, linked: impl Fn(&str) -> bool) -> bool {

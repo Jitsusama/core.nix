@@ -29,6 +29,17 @@ struct Opening {
     window: Option<Window>,
 }
 
+impl Opening {
+    /// What a terminal whose viewer names nothing says first.
+    fn unnamed(size: Size, window: Option<Window>) -> Self {
+        Self {
+            viewers: Vec::new(),
+            size,
+            window,
+        }
+    }
+}
+
 /// The list a join from this process names its viewer by
 /// ([`join_here`]): what its variable has ([`viewer::VARIABLE`]) where
 /// the join is its login's `own`, and none where a machine's key asked
@@ -158,12 +169,27 @@ pub async fn join(
     output: impl AsyncWrite + Unpin,
     sizes: mpsc::UnboundedReceiver<Size>,
 ) -> io::Result<()> {
-    let opening = Opening {
-        viewers: Vec::new(),
-        size,
-        window,
-    };
-    join_as(socket, opening, input, output, sizes).await
+    join_as(socket, Opening::unnamed(size, window), input, output, sizes).await
+}
+
+/// Joins a holder elsewhere through `stream`, what is read of it and
+/// what is written to it, as [`join`] joins one here: the stream's far
+/// end is piped to the holder ([`super::piped`]), which hears each
+/// frame as this says it. The join is marked where the holder is.
+///
+/// # Errors
+///
+/// As [`join`] fails.
+pub async fn join_through(
+    stream: (impl AsyncRead + Unpin, impl AsyncWrite + Unpin),
+    size: Size,
+    window: Option<Window>,
+    input: impl AsyncRead + Unpin,
+    output: impl AsyncWrite + Unpin,
+    sizes: mpsc::UnboundedReceiver<Size>,
+) -> io::Result<()> {
+    let opening = Opening::unnamed(size, window);
+    said_over(stream, opening, input, output, sizes).await
 }
 
 /// Joins the holder serving `socket` as [`join`] does, saying `opening`
@@ -174,14 +200,27 @@ async fn join_as(
     socket: &Path,
     opening: Opening,
     input: impl AsyncRead + Unpin,
-    mut output: impl AsyncWrite + Unpin,
+    output: impl AsyncWrite + Unpin,
     sizes: mpsc::UnboundedReceiver<Size>,
 ) -> io::Result<()> {
     let stream = UnixStream::connect(socket).await?;
     // Kept for as long as this join lives, and let go by the kernel
     // the moment it doesn't, where its holder counts no joins itself.
     let _mark = super::joins::mark(socket);
-    let (mut from, mut to) = stream.into_split();
+    said_over(stream.into_split(), opening, input, output, sizes).await
+}
+
+/// Says a join to the holder at the far end of `from` and `to`:
+/// `opening` first, then what `input` gives and each size from
+/// `sizes`, while what the holder shows goes to `output`, until the
+/// holder lets go.
+async fn said_over(
+    (mut from, mut to): (impl AsyncRead + Unpin, impl AsyncWrite + Unpin),
+    opening: Opening,
+    input: impl AsyncRead + Unpin,
+    mut output: impl AsyncWrite + Unpin,
+    sizes: mpsc::UnboundedReceiver<Size>,
+) -> io::Result<()> {
     if !opening.viewers.is_empty() {
         to.write_all(&Said::Viewers(opening.viewers).encode())
             .await?;

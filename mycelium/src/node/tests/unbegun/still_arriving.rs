@@ -73,3 +73,39 @@ async fn a_carry_kept_as_failed_reads_carrying_while_its_arrivals_hold_runs_wher
         "and still nothing is started here: tern never said that none began"
     );
 }
+
+// A machine whose node has a start of the session in hand says so,
+// in words the node asking has never met. It reads them as it reads
+// every no: nothing is started here, nobody is told again, and the
+// carry is asked after once more a minute on and no sooner.
+#[tokio::test]
+async fn a_no_that_a_start_is_in_hand_starts_none_here_and_is_asked_after_again_a_minute_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, began) = failed_at_its_answer(dir.path(), "tern").await;
+    let (mut lines, mut writing) = carried(&skiff, &terns_end()).await;
+    let in_hand = "tern can't say that arrival began no session: a start of it is in hand here";
+    skiff.settle_carries();
+    tern_says_no(&skiff, (&mut lines, &mut writing), in_hand).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start here"
+    );
+    assert_eq!(
+        stands_as(&skiff),
+        (json!("failed"), json!("answer")),
+        "its carry stands failed at the step it did"
+    );
+    assert_eq!(told_kept(&skiff, began), 1, "nor is anybody told again");
+    passes(Duration::from_secs(55)).await;
+    assert!(
+        a_look_hands_nothing(&skiff, &mut lines).await,
+        "short of a minute on it is asked after by no look"
+    );
+    passes(Duration::from_secs(6)).await;
+    skiff.settle_carries();
+    tern_says_no(&skiff, (&mut lines, &mut writing), in_hand).await;
+    assert!(
+        !dir.path().join("given").exists(),
+        "and asked after again, it is answered the same and nothing is started"
+    );
+}

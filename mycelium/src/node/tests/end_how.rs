@@ -21,6 +21,8 @@ mod asked_twice;
 mod ended_well;
 // And how the session itself said it ended, carried in its record.
 mod said_itself;
+// A starter's end, which asks the lane's session for its own words.
+mod words_first;
 
 /// What the end skiff tells of `session` says of how its hold ended:
 /// how, the code, the signal, and what the node knew its hold by.
@@ -197,10 +199,10 @@ async fn no_how_is_looked_for_of_an_end_older_than_an_outcome_is_kept() {
     );
 }
 
-// On a room every presence is some program's word and a command is
-// whatever a lane typed, so the hold a session ended in is its seat
-// and no other: a hold whose command names the session, ended after
-// its seat's, says nothing of how the session ended.
+// On an agents' machine every presence is some program's word and a command
+// is whatever a lane typed, so the hold a session ended in is its place and
+// no other: a hold whose command names the session, ended after its
+// place's, says nothing of how the session ended.
 #[tokio::test]
 async fn on_a_machine_an_end_says_how_its_sessions_hold_ended_and_no_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");

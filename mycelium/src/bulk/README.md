@@ -45,4 +45,7 @@ any size. `../../protocol/the-bulk-road.md` says what crosses and why;
   socket and carried on apart from its asker: one stream a machine
   at a time, counted among what the machine holds, and how each
   fared kept for who asks after.
+- `awaited.rs`: what a session wrote that it awaits from a machine,
+  the word the landing end takes the one file an act handed on,
+  where a done file stands for a session's parts.
 - `tests/`: its cases.

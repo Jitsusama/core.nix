@@ -31,7 +31,7 @@ pub(super) const SAID_EVERY: Duration = Duration::from_secs(600);
 
 /// How many such lines one link says whole in [`SAID_EVERY`]: more
 /// than a hand at a worker tries, and under two lines a minute for
-/// as long as an old room reads a day back.
+/// as long as an old machine reads a day back.
 pub(super) const WHOLE_MOST: u64 = 16;
 
 /// What one link's log said lately of the other words its worker said

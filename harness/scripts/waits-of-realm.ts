@@ -12,8 +12,10 @@
  * machines side by side and their sum: the waits that day on a named
  * cell or machine for an act any cell could safely do, the hours
  * sessions stood in them, and the same for the acts one place must
- * do. Under them it sums each act's waits over the seven days each
- * machine's file holds.
+ * do. Under them it sums each act's waits on the day itself, from
+ * the machines whose files say them, and over the seven days each
+ * machine's file holds: whoever keeps what an act waits on reads its
+ * day there.
  *
  * What a machine answers is read as a stranger's: its section, its
  * day and every value are held to what such a count may hold
@@ -66,6 +68,8 @@ export interface MachinesDay {
 	readonly onePlaceHours: number;
 	/** Each act's waits and hours over the days the file holds. */
 	readonly acts: readonly ActOver[];
+	/** Each act's waits and hours on the day, where the file says them. */
+	readonly actsOfDay: readonly ActOver[];
 }
 
 /** An act's waits over the days a machine's file holds. */
@@ -134,16 +138,9 @@ export function dayIn(answer: string, day: string): MachinesDay | string {
 	const read = rowsIn(answer, day, SECTION);
 	if (typeof read === "string") return read;
 	const { own, rows: held } = read;
-	return {
-		sessions: amount(own.sessions),
-		needless: amount(own.needless),
-		needlessHours: amount(own["needless-hours"]),
-		onePlace: amount(own["one-place"]),
-		onePlaceHours: amount(own["one-place-hours"]),
-		acts: held.flatMap((row) =>
-			row.kind === "act" &&
-			typeof row.act === "string" &&
-			typeof row.safely === "string"
+	const actsIn = (rows: readonly Record<string, unknown>[]) =>
+		rows.flatMap((row) =>
+			typeof row.act === "string" && typeof row.safely === "string"
 				? [
 						{
 							act: row.act,
@@ -153,8 +150,51 @@ export function dayIn(answer: string, day: string): MachinesDay | string {
 						},
 					]
 				: [],
+		);
+	return {
+		sessions: amount(own.sessions),
+		needless: amount(own.needless),
+		needlessHours: amount(own["needless-hours"]),
+		onePlace: amount(own["one-place"]),
+		onePlaceHours: amount(own["one-place-hours"]),
+		acts: actsIn(held.filter((row) => row.kind === "act")),
+		actsOfDay: actsIn(
+			held.filter((row) => row.kind === "day-act" && row.day === day),
 		),
 	};
+}
+
+/**
+ * Each act's waits and hours summed over `lists`, a machine's each,
+ * as a table under `said`, or no line where no list holds an act.
+ */
+function actsSummed(
+	said: string,
+	lists: readonly (readonly ActOver[])[],
+): string[] {
+	const acts = new Map<string, ActOver>();
+	for (const act of lists.flat()) {
+		const so = acts.get(act.act);
+		acts.set(act.act, {
+			...act,
+			waits: (so?.waits ?? 0) + act.waits,
+			hours: (so?.hours ?? 0) + act.hours,
+		});
+	}
+	if (acts.size === 0) return [];
+	return [
+		said,
+		"",
+		"| Act | Could the waiting cell safely do it | Waits | Hours |",
+		"| --- | --- | --- | --- |",
+		...[...acts.values()]
+			.sort((a, b) => b.hours - a.hours || a.act.localeCompare(b.act))
+			.map(
+				(act) =>
+					`| ${act.act} | ${act.safely} | ${act.waits} | ${hours(act.hours)} |`,
+			),
+		"",
+	];
 }
 
 /** `value` to two places, as a count's hours are said. */
@@ -164,8 +204,9 @@ function hours(value: number): number {
 
 /**
  * The realm's day as a report: a row a machine that gave its day,
- * their sum, each act's sum, and the machines that gave none with
- * why. `reads` is every machine asked.
+ * their sum, each act's sum on the day and over the days the files
+ * hold, and the machines that gave none with why. `reads` is every
+ * machine asked.
  */
 export function renderRealm(day: string, reads: readonly Read[]): string {
 	const gave = reads.flatMap((read) => ("day" in read ? [read] : []));
@@ -191,32 +232,17 @@ export function renderRealm(day: string, reads: readonly Read[]): string {
 		`| **All ${gave.length}** | ${sum((one) => one.sessions)} | ${sum((one) => one.needless)} | ${sum((one) => one.needlessHours)} | ${sum((one) => one.onePlace)} | ${sum((one) => one.onePlaceHours)} |`,
 		"",
 	];
-	const acts = new Map<string, ActOver>();
-	for (const { day: one } of gave) {
-		for (const act of one.acts) {
-			const so = acts.get(act.act);
-			acts.set(act.act, {
-				...act,
-				waits: (so?.waits ?? 0) + act.waits,
-				hours: (so?.hours ?? 0) + act.hours,
-			});
-		}
-	}
-	if (acts.size > 0) {
-		lines.push(
+	const said = gave.filter((read) => read.day.actsOfDay.length > 0);
+	lines.push(
+		...actsSummed(
+			`By act on ${day}, in the ${said.length} of them whose files say it:`,
+			said.map((read) => read.day.actsOfDay),
+		),
+		...actsSummed(
 			"By act, over the seven days each machine's file holds:",
-			"",
-			"| Act | Could the waiting cell safely do it | Waits | Hours |",
-			"| --- | --- | --- | --- |",
-			...[...acts.values()]
-				.sort((a, b) => b.hours - a.hours || a.act.localeCompare(b.act))
-				.map(
-					(act) =>
-						`| ${act.act} | ${act.safely} | ${act.waits} | ${hours(act.hours)} |`,
-				),
-			"",
-		);
-	}
+			gave.map((read) => read.day.acts),
+		),
+	);
 	return [...lines, ...gaveNone(none)].join("\n");
 }
 

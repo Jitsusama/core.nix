@@ -41,10 +41,10 @@ async fn a_take_back_is_said_again_as_its_pace_runs_out_or_what_is_fed_changes()
     }
 }
 
-// A room whose budget is refused is why a take-back carries tokens,
-// and no test passed that arm a machine fed: one that recorded it as
-// fed nothing would say a cut after only as the pace ran out, the
-// room keeping its tokens until then.
+// A machine whose budget is refused is why a take-back carries tokens, and
+// no test passed that arm a machine fed: one that recorded it as fed
+// nothing would say a cut after only as the pace ran out, the machine
+// keeping its tokens until then.
 #[test]
 fn a_refused_budgets_take_back_is_said_again_once_its_machine_is_fed_no_more() {
     let every = Duration::from_secs(3600);

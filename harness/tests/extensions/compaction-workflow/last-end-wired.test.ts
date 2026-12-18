@@ -2,7 +2,8 @@
  * The compaction workflow marks each request where the one before
  * ended ahead of keeping and warming it, so the summary written from
  * the kept request, and a warm, send it as it went; and it has a
- * request taken back from disk at a restart say where it ended.
+ * request taken back from disk at a restart say where it ended, the
+ * one kept for warming as the one kept for a summary.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -35,6 +36,24 @@ vi.mock(
 	},
 );
 
+const warmingWith = vi.fn();
+vi.mock(
+	"../../../extensions/compaction-workflow/warming.ts",
+	async (original) => {
+		const real =
+			await original<
+				typeof import("../../../extensions/compaction-workflow/warming.ts")
+			>();
+		return {
+			...real,
+			registerWarming: (...given: Parameters<typeof real.registerWarming>) => {
+				warmingWith(given[1]);
+				return real.registerWarming(...given);
+			},
+		};
+	},
+);
+
 const { default: compactionWorkflow } = await import(
 	"../../../extensions/compaction-workflow/index.ts"
 );
@@ -56,6 +75,14 @@ describe("the compaction workflow", () => {
 		compactionWorkflow(quietPi());
 
 		expect(keeping).toHaveBeenLastCalledWith({ taken: lastEndOfKept });
+	});
+
+	it("has the request a park kept for warming say where it ended too", () => {
+		compactionWorkflow(quietPi());
+
+		expect(warmingWith).toHaveBeenLastCalledWith(
+			expect.objectContaining({ taken: lastEndOfKept }),
+		);
 	});
 
 	it("marks the last request's end before any request is kept or warmed", () => {

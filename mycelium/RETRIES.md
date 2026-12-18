@@ -515,9 +515,10 @@ asker waits).
 ## 10. Asking After an Arrival
 
 A node that carried a session on, and kept the carry as failed at its
-answer step, asks the node of the machine the carry went to whether the
-arrival began no session there (`Unbegun`), at its own look at its
-carries: each minute, and as a session is seen to move. It dials
+answer step or its start step, asks the node of the machine the carry
+went to whether the arrival began no session there (`Unbegun`), at its
+own look at its carries: each minute, and as a session is seen to move;
+and between two looks as items 8 and 9 say. It dials
 nothing, so it takes no turn of the budget (§4): the ask rides the link
 that stands, under that link's own wait for an answer, and where no link
 stands nothing is asked and nothing is dialled for it. The numbers are
@@ -531,9 +532,9 @@ in `src/node/unbegun.rs`.
 2. A CARRY NOT ANSWERED YES WAITS: 60 s (`AGAIN_AFTER`), doubled each
    time to 15 min (`AGAIN_MOST`), whatever came back: a no, a refusal, a
    node too old for the ask, no link, no answer. So one carry costs its
-   far end seven asks in its first hour and four an hour after. No
-   jitter: no connection is opened, and each node asks at its own look's
-   phase.
+   far end seven asks in its first hour and four an hour after, and
+   what item 9 adds. No jitter: no connection is opened, and each node
+   asks at its own look's phase.
 3. IT ENDS. A carry is asked after for a day from when it was ordered
    (`ASKED_FOR`), about a hundred asks at the most, and then rests
    closed until a person opens it. One answered yes is asked after no
@@ -578,12 +579,45 @@ in `src/node/unbegun.rs`.
    asked again only as the next wait runs out, five minutes on, so 48
    in the four hours at the most; one that ends its hold is the
    carry's last ask. No jitter: nothing is dialled.
+8. A CARRY FAILED AT ITS START WAITS OUT THAT START FIRST: 90 s
+   (`START_ANSWERED_WITHIN`, in `src/link/starts.rs`) from when the
+   node kept the failure, which is no earlier than the start was
+   asked. Inside it the end of a link may still hold that start for a
+   node that is away and hand it on (§9), and a yes then could be
+   followed by the session beginning there. A look inside it asks
+   nothing of that carry, and the asking is woken for that carry as
+   it ends, by one sleep to the soonest such end and no poll. A node
+   started again counts from the time kept, so it waits out what is
+   left and no more. A failure whose line says no time is asked
+   after by none. The asked node says no while a start of the
+   session is in hand there, for as long as it holds one so: 11
+   minutes at the most. WHERE IT DOES NOT HOLD: an asked node from
+   before a start in hand was read answers by its holds and
+   records alone, so where it took such a start and no hold stood
+   of it 65 s on (the 90 s less the 25 s an end of a link holds a
+   start at the most) it may say none began, and the session then
+   runs on both machines. No start's time in hand is measured.
+9. A CARRY NO LINK REACHED IS ASKED AFTER AS A LINK TAKES ITS
+   MACHINE'S ASKS, by no look and no dial. An ask that found no link
+   said nothing to that machine and cost it nothing, so the wait it
+   left (item 2) is cut short once, its length kept for the ask
+   after. Woken so, or as item 8 says, the asking asks after the
+   carries it was woken for and no other, one of a machine and four
+   at the most (item 1): a link that comes back costs its far end
+   one ask, and another carry that went there waits for its look.
 
 Red cases, in `src/node/tests/unbegun.rs`: a carry answered no is asked
 after by no look right after, nor short of its minute, nor then short of
-its two; a carry failed at another step, one whose session a hold here
-names and an end that doesn't say it carries the ask are each asked
-nothing; three asks answered alike are said in the log once. In
+its two; a carry failed at its start step inside that start's wait,
+one whose session a hold here names and an end that doesn't say it
+carries the ask are each asked nothing; three asks answered alike are
+said in the log once. In `src/node/tests/unbegun/failed_start.rs`: a
+carry failed at its start is asked after once its start's wait is
+over, at a look, as that wait ends and as a link takes its machine's
+asks, by a node started again too; its session runs here again on
+the far node's yes and is started by none on its no; woken, the
+asking asks after one carry of a machine and four at the most; and
+a machine says no of an arrival whose start is in hand there. In
 `src/carry/tests/arrival_runs.rs`: a start whose arrival still runs is
 waited for afresh each time its wait runs out, and asked after by the
 hold its start was answered with; one that runs past four hours fails

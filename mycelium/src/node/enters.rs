@@ -384,9 +384,9 @@ impl<S: Store> Shared<S> {
     /// told no temporary folder, begins in it. The node's own is
     /// closed to that account and keeps none of its checkouts: read
     /// as the run's home, one naming no folder,
-    /// as the person's plain run sent to a room, an agent's there, is
-    /// refused as unable to enter a home it never asked for, and a
-    /// checkout named from home is looked for where the account keeps
+    /// as the person's plain run sent to an agents' machine, an agent's
+    /// there, is refused as unable to enter a home it never asked for, and
+    /// a checkout named from home is looked for where the account keeps
     /// none. Where the records give that account no home the node's
     /// stands in still: refused so where that account can't enter
     /// it, and begun in where it can, or where the records don't
@@ -395,8 +395,8 @@ impl<S: Store> Shared<S> {
     /// Whichever folder that is, as its path reads here, is one the
     /// node's own account can enter and that is a folder, or the run
     /// is refused here and the log keeps the refusal
-    /// (`run_stands_in`). A room `beside`'s run alone is not judged
-    /// so: it may name no folder, so words that end on naming one
+    /// (`run_stands_in`). An agents' machine `beside`'s run alone is not
+    /// judged so: it may name no folder, so words that end on naming one
     /// would send its asker to a call that is refused, and what
     /// follows here begins it in the scratch of its quest or refuses
     /// it as beginning nowhere. What a machine beside hands on is

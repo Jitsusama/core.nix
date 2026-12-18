@@ -58,8 +58,8 @@ const ORDER = {
 	act: "ordered-carry",
 	to: "skiff",
 	why: "its build needs more cores",
-	by: "Z9Y8X7",
-	from: "Z9Y8X7",
+	by: "7M6JKG",
+	from: "7M6JKG",
 };
 
 /** A person's Carry of the session to skiff, from outside its window. */
@@ -340,7 +340,7 @@ describe("a whole session carried from a folder that keeps a fact under no quest
 });
 
 describe("an order that holds its room's word, steered into a whole session", () => {
-	const ROOM = "v2s-gcp-provider-lane-1";
+	const ROOM = "skiff-cloud-room-lane-1";
 
 	// The order looks at the session's trees by the word, twice, and
 	// then hands its carry over: handed the room's name alone there, the

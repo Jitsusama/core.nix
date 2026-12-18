@@ -34,16 +34,16 @@ const MARK_ROUNDS: u32 = 4;
 
 /// How many arrivals of the other end's a link's end keeps in hand
 /// at most, their marks being made or waiting their turn
-/// ([`End::hand_on_marked`]). A room carries its sessions one after
-/// another, and several carries at once ask a few together, so one
-/// past this many is a room repeating itself while the gifts are
-/// stuck: it is refused, to be carried again. With the gifts stuck
-/// the last in hand is refused once each round before it has waited
-/// for them as long as a person's word does.
+/// ([`End::hand_on_marked`]). A machine carries its sessions one after
+/// another, and several carries at once ask a few together, so one past
+/// this many is a machine repeating itself while the gifts are stuck: it is
+/// refused, to be carried again. With the gifts stuck the last in hand is
+/// refused once each round before it has waited for them as long as a
+/// person's word does.
 pub(in crate::link) const MARKS_IN_HAND: usize = MARKS_AT_ONCE * MARK_ROUNDS as usize;
 
 // The last arrival in hand is answered, with the gifts stuck, inside
-// half of what the room that asked it waits for a start's answer.
+// half of what the machine that asked it waits for a start's answer.
 const _: () = assert!(
     GIFTS_WAIT.saturating_mul(MARK_ROUNDS).as_secs() * 2 <= starts::START_ANSWERED_WITHIN.as_secs()
 );
@@ -56,8 +56,8 @@ pub(in crate::link) struct Handing {
     /// This machine, and the one at the other end.
     named: (String, String),
     /// Whether this end's key proved the other end or a pinned key
-    /// proved it a sibling room, and whether it is the machine kept
-    /// as having made this one.
+    /// proved it a sibling machine, and whether it is the machine kept as
+    /// having made this one.
     pub(in crate::link) said: (bool, bool),
     /// Where the link's loop takes the answer from, to write it.
     answering: mpsc::UnboundedSender<(u64, Reply)>,
@@ -182,8 +182,8 @@ impl Handing {
     /// Answers `ask` that its arrival is refused for a mark this end
     /// didn't make, and why, in words that open as `opens`, and says
     /// so on the log. `what` says which the mark was for, a carry or
-    /// its seat's own, since what mends the refusal differs: a carry
-    /// is carried again, a seat's own waits on a person.
+    /// its session's own, since what mends the refusal differs: a carry is
+    /// carried again, a session's own waits on a person.
     fn refuse_unmarked(&self, ask: u64, opens: &str, what: &str, error: &str) {
         let (here, machine) = &self.named;
         let why = format!(
@@ -199,16 +199,15 @@ impl Handing {
     }
 }
 
-/// Why an arrival a room beside asked starts nothing here.
+/// Why an arrival a machine beside asked starts nothing here.
 #[derive(Debug)]
 pub(in crate::link) struct Unlet {
-    /// What the asking room is told.
+    /// What the asking machine is told.
     pub(in crate::link) told: String,
     /// What this machine's log keeps besides: what this machine holds
-    /// of the quest, or couldn't read. The asking room isn't told it,
-    /// so its answer reads the same whatever is held here, as what
-    /// a room beside is answered of a quest does
-    /// ([`hyphae::reaches_beside`]).
+    /// of the quest, or couldn't read. The asking machine isn't told it, so
+    /// its answer reads the same whatever is held here, as what a machine
+    /// beside is answered of a quest does ([`hyphae::reaches_beside`]).
     pub(in crate::link) kept: Option<String>,
 }
 
@@ -218,7 +217,7 @@ impl From<String> for Unlet {
     }
 }
 
-/// Why a seat's own arrival isn't let.
+/// Why a session's own arrival isn't let.
 #[derive(Debug)]
 enum NotItsOwn {
     /// By what the arrival says of itself, which its asker said and
@@ -256,7 +255,7 @@ impl<S: Store> End<S> {
 
     /// Whether a worker's start that is no arrival is judged as it's
     /// answered: a gate, of an end that answers them, or a sibling
-    /// room's whole start, of an end that answers no gates.
+    /// machine's whole start, of an end that answers no gates.
     pub(in crate::link) fn gated_or_beside(&self) -> bool {
         (self.gates.is_some() && self.hears_a_worker()) || self.starts_for_a_sibling()
     }
@@ -276,21 +275,20 @@ impl<S: Store> End<S> {
     /// Whether this end vouches that the other end's machine made
     /// this one, as it says of each start it hands its node and of
     /// each run it hands on as a proven machine's (`made`); a run
-    /// weighed as a sibling room's is never said so, whatever the
-    /// record names. The link's key proved that machine, and the
-    /// record of this machine's maker names it, read as each is
-    /// handed on, since a hand may have mended it since. A record
-    /// that can't be read, or that names none or another, vouches
-    /// for none, and so does a link that shares nothing, which keeps
-    /// no such record. It is the test a carry is said `proven` by
-    /// ([`Self::carry`]), with its window: where none is kept as a
-    /// link opens, the first end a key proved to say it made this
-    /// machine is kept, a room beside this one as readily as its
-    /// maker, which writing the record as the machine is made
-    /// closes. A key a way pinned vouches for none either
-    /// ([`membership::FromAWay`]): the record names a machine, and
-    /// such a key under that name is the word of whichever machine
-    /// passed the way on, where the maker's own a hand pinned.
+    /// weighed as a sibling machine's is never said so, whatever the record
+    /// names. The link's key proved that machine, and the record of this
+    /// machine's maker names it, read as each is handed on, since a hand
+    /// may have mended it since. A record that can't be read, or that names
+    /// none or another, vouches for none, and so does a link that shares
+    /// nothing, which keeps no such record. It is the test a carry is said
+    /// `proven` by ([`Self::carry`]), with its window: where none is kept
+    /// as a link opens, the first end a key proved to say it made this
+    /// machine is kept, a machine beside this one as readily as its maker,
+    /// which writing the record as the machine is made closes. A key a way
+    /// pinned vouches for none either ([`membership::FromAWay`]): the
+    /// record names a machine, and such a key under that name is the word
+    /// of whichever machine passed the way on, where the maker's own a hand
+    /// pinned.
     pub(in crate::link) fn vouches_for_its_maker(&self) -> bool {
         self.proven
             && self.pinned == membership::Pinned::ByAHand
@@ -301,7 +299,7 @@ impl<S: Store> End<S> {
     }
 
     /// Answers a start the other end asks, the arrival of a carry
-    /// a sibling room asks ([`Self::answer_arrival`]) or any other
+    /// a sibling machine asks ([`Self::answer_arrival`]) or any other
     /// ([`Self::answer_start`]), keeping first how long its asker
     /// still waits, where its frame said `within` in milliseconds,
     /// for its handing to read ([`Self::handing`]), counted from
@@ -320,14 +318,13 @@ impl<S: Store> End<S> {
     }
 
     /// Answers a start the other end asks that is no arrival of a
-    /// carry. A proven sibling room's goes whole to this machine's
-    /// node ([`Self::starts_for_a_sibling`]), never as the person's
-    /// carry: a sibling's word is no carry's but for the arrival its
-    /// maker told of ([`Self::answer_arrival`]), nor of any quest but
-    /// one it gives ([`Self::answer_beside`]). A worker's is
-    /// answered by the gates alone ([`Self::answer_gate`]), but for
-    /// the arrival of a carry this end asked back
-    /// ([`Self::answer_back`]) and a lane it sprouts here
+    /// carry. A proven sibling machine's goes whole to this machine's node
+    /// ([`Self::starts_for_a_sibling`]), never as the person's carry: a
+    /// sibling's word is no carry's but for the arrival its maker told of
+    /// ([`Self::answer_arrival`]), nor of any quest but one it gives
+    /// ([`Self::answer_beside`]). A worker's is answered by the gates alone
+    /// ([`Self::answer_gate`]), but for the arrival of a carry this end
+    /// asked back ([`Self::answer_back`]) and a lane it sprouts here
     /// ([`Self::answer_sprouted`]); any other's goes whole to the node.
     fn answer_start(&mut self, ask: u64, start: Start) {
         if self.carried_back(&start) {
@@ -360,14 +357,14 @@ impl<S: Store> End<S> {
 
     /// Hands `start` to this machine's node as it stands, its mark as
     /// the person's carry with it ([`Self::answer`]). Beyond a link
-    /// its key proved, only a sibling room's arrival goes so, of a
-    /// carry its maker told of or of a seat's own for a quest its
-    /// maker gave that room ([`Self::answer_arrival`]): the word
-    /// that lets it is the machine's that made this one, not the
-    /// room's, whichever pinned key proved the room. It is said
-    /// `made` where the other end is the machine kept as having made
-    /// this one ([`Self::vouches_for_its_maker`]), which no room
-    /// beside this one is while the record names its maker.
+    /// its key proved, only a sibling machine's arrival goes so, of a carry
+    /// its maker told of or of a session's own for a quest its maker gave
+    /// that machine ([`Self::answer_arrival`]): the word that lets it is
+    /// the machine's that made this one, not the machine's, whichever
+    /// pinned key proved the machine. It is said `made` where the other end
+    /// is the machine kept as having made this one
+    /// ([`Self::vouches_for_its_maker`]), which no machine beside this one
+    /// is while the record names its maker.
     pub(in crate::link) fn hand_on(&self, ask: u64, start: Start) {
         tokio::spawn(self.handing().hand(ask, start));
     }
@@ -411,7 +408,7 @@ impl<S: Store> End<S> {
             let named = arrival
                 .split_once(", ")
                 .map_or(&*arrival, |(named, _)| named);
-            // A carry is carried again; a seat asks its own again.
+            // A carry is carried again; a session asks its own again.
             let again = if marking.is_a_sessions_own() {
                 "ask"
             } else {
@@ -451,7 +448,7 @@ impl<S: Store> End<S> {
         });
     }
 
-    /// Whether `start` is one a sibling room asks that opens as a
+    /// Whether `start` is one a sibling machine asks that opens as a
     /// carried session's arrival does: the other end is no worker of
     /// this machine's by its way in, and both machines have said they
     /// declare themselves workers ([`Homed::siblings`]). Such a start
@@ -466,44 +463,39 @@ impl<S: Store> End<S> {
         !self.worker && self.homed.siblings() && crate::carry::opens_as_an_arrival(&start.command)
     }
 
-    /// Answers the arrival of a carried session a sibling room asks
-    /// ([`Self::asks_an_arrival`]): handed to this machine's node
-    /// whole, its mark as the person's carry with it
-    /// ([`Self::hand_on`]), whatever gates this end answers, where a
-    /// pinned key proved that room, the key its link came in by or
-    /// this node's dial of a line of its SSH file
-    /// ([`Self::hears_a_proven_sibling`]), the start is a carry's arrival
-    /// from it and nothing more ([`crate::carry::sibling_arrival`]),
-    /// and the end that made this machine told of that carry within
-    /// the hour ([`crate::carry::told_by_its_maker`]): only what the
-    /// machine kept as having made this one told is read
-    /// ([`Places::maker`]), so a marked line of any other end lets
-    /// nothing, and none is let where the link shares no quests and
-    /// so keeps no such machine. On that word
-    /// this end first marks the quest's handover as taken from that
-    /// room for a carry
-    /// ([`Places::take_for_a_carry`]), so that room's files of it
-    /// cross this link; the mark is this end's to make and never the
-    /// asking room's. One that misses
-    /// any of these, or whose mark can't be made, is refused saying
-    /// which, never started narrower,
-    /// and the log says either way, naming the room that asked and,
-    /// where it is let, on whose word, as the end or the machine
-    /// that made this one and never by name. The log's words are
-    /// this end's own but for a quest and a session, each held to an
-    /// id's letters, and who it says ordered it: a cell's address,
-    /// or the asking room's node by that room's name, which the line
-    /// says already. What this machine's node then answers of one
-    /// let goes to the room that asked.
+    /// Answers the arrival of a carried session a sibling machine asks
+    /// ([`Self::asks_an_arrival`]): handed to this machine's node whole,
+    /// its mark as the person's carry with it ([`Self::hand_on`]), whatever
+    /// gates this end answers, where a pinned key proved that machine, the
+    /// key its link came in by or this node's dial of a line of its SSH
+    /// file ([`Self::hears_a_proven_sibling`]), the start is a carry's
+    /// arrival from it and nothing more
+    /// ([`crate::carry::sibling_arrival`]), and the end that made this
+    /// machine told of that carry within the hour
+    /// ([`crate::carry::told_by_its_maker`]): only what the machine kept as
+    /// having made this one told is read ([`Places::maker`]), so a marked
+    /// line of any other end lets nothing, and none is let where the link
+    /// shares no quests and so keeps no such machine. On that word this end
+    /// first marks the quest's handover as taken from that machine for a
+    /// carry ([`Places::take_for_a_carry`]), so that machine's files of it
+    /// cross this link; the mark is this end's to make and never the asking
+    /// machine's. One that misses any of these, or whose mark can't be
+    /// made, is refused saying which, never started narrower, and the log
+    /// says either way, naming the machine that asked and, where it is let,
+    /// on whose word, as the end or the machine that made this one and
+    /// never by name. The log's words are this end's own but for a quest
+    /// and a session, each held to an id's letters, and who it says ordered
+    /// it: a cell's address, or the asking machine's node by that machine's
+    /// name, which the line says already. What this machine's node then
+    /// answers of one let goes to the machine that asked.
     ///
-    /// Where the room's end said it carries a seat's own arrival
-    /// (`seats` in its hello), one its maker told of no carry that
-    /// lets it is let on that maker's other word
-    /// ([`Self::let_as_a_sessions_own`]), the log saying what the told
-    /// carries missed beside it, and the mark is made on that word
-    /// as on a told carry's: bounded by no hour and outliving it,
-    /// until a person takes the quest back from that room here,
-    /// which holds against every such ask after
+    /// Where the machine's end said it carries a session's own arrival
+    /// (`seats` in its hello), one its maker told of no carry that lets it
+    /// is let on that maker's other word ([`Self::let_as_a_sessions_own`]),
+    /// the log saying what the told carries missed beside it, and the mark
+    /// is made on that word as on a told carry's: bounded by no hour and
+    /// outliving it, until a person takes the quest back from that machine
+    /// here, which holds against every such ask after
     /// ([`Places::given_by_hand_since`]).
     /// Each refusal here opens with
     /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED): this end
@@ -538,7 +530,7 @@ impl<S: Store> End<S> {
     }
 
     /// Judges the arrival of a carried session `start` asks of this
-    /// end for the sibling room at its other end, as
+    /// end for the sibling machine at its other end, as
     /// [`Self::answer_arrival`] says, marking nothing and handing
     /// nothing on: the arrival as the log names it, on whose word,
     /// with the mark to make before it is handed on; or why it is
@@ -552,7 +544,7 @@ impl<S: Store> End<S> {
         if self.hears_a_proven_sibling() {
             let asked = crate::carry::sibling_arrival(start, machine, here).map_err(Unlet::from);
             asked.and_then(|asked| {
-                // Read only for a proven room's whole arrival, so one
+                // Read only for a proven machine's whole arrival, so one
                 // refused sooner costs no read of what was told.
                 let shares = self.exchange.as_ref().map(Exchange::places);
                 let places = shares.ok_or_else(|| {
@@ -596,9 +588,9 @@ impl<S: Store> End<S> {
                     Err(untold) => return Err(untold.into()),
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
-                // A seat's own is held to a person's gift since a
-                // taking back, looked for again as the mark is made;
-                // and the mark is made away from this link's work
+                // A session's own is held to a person's gift since a taking
+                // back, looked for again as the mark is made; and the mark
+                // is made away from this link's work
                 // ([`Self::hand_on_marked`]).
                 let marking = self.marking_let(places, quest, taken_back, own);
                 let arrival = format!("the arrival of {session} in {quest}, {word}");
@@ -612,45 +604,43 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// The word that lets `asked` start as the arrival of a seat that
-    /// carried itself from the room at the other end, which the end
-    /// that made this machine told of no carry for, or why none does.
-    /// It is such an arrival by what it says
-    /// ([`crate::carry::sessions_own_arrival`]): ordered by a cell, or
-    /// carried by that room's own node, to ease its machine or at
-    /// the asking of a program on the machine that made it, and
-    /// never marked the person's carry, so this machine's node starts
-    /// it as an agent's, in its agent fence or stricter. And the
-    /// machine kept as having made this one said that room was given
-    /// its quest ([`Places::sibling_given`]), the word a run for a
-    /// room beside goes by ([`Self::lets_a_run`]): its maker's, kept
-    /// on this machine's disk, and never the asking room's. That word
-    /// names so many machines a quest and no more, so one past that
-    /// count, as one that word never named, is let only on its own
-    /// word ([`Self::let_on_its_word`]). And this machine shares
-    /// the quest itself, as a sibling's read of one holds it to
-    /// ([`hyphae::reaches_beside`]): that word is kept for a quest
-    /// this machine only reaches too, holding none of it, and one a
-    /// person stopped here, one kept only as the quest above another
-    /// or one whose ledger can't be read starts no seat either.
-    /// And where a person took the quest back from that room on this
-    /// machine (`taken_back`, as [`Self::spent_by_a_take_back`] read
-    /// when), a person has given that room the quest here by hand
-    /// since ([`Places::given_by_hand_since`]): the maker's word
-    /// stands through a taking back here, which is the newer word of
-    /// the two, so without this the room's next ask started a seat
-    /// and put back the mark the person took away. A carry's own
-    /// seat is no person's gift, nor is what a carry out of this
-    /// machine gives that room to write, and a gift that can't be
-    /// read is none.
+    /// The word that lets `asked` start as the arrival of a session that
+    /// carried itself from the machine at the other end, which the end that
+    /// made this machine told of no carry for, or why none does. It is such
+    /// an arrival by what it says ([`crate::carry::sessions_own_arrival`]):
+    /// ordered by a cell, or carried by that machine's own node, to ease
+    /// its machine or at the asking of a program on the machine that made
+    /// it, and never marked the person's carry, so this machine's node
+    /// starts it as an agent's, in its agent fence or stricter. And the
+    /// machine kept as having made this one said that machine was given its
+    /// quest ([`Places::sibling_given`]), the word a run for a machine
+    /// beside goes by ([`Self::lets_a_run`]): its maker's, kept on this
+    /// machine's disk, and never the asking machine's. That word names so
+    /// many machines a quest and no more, so one past that count, as one
+    /// that word never named, is let only on its own word
+    /// ([`Self::let_on_its_word`]). And this machine shares the quest
+    /// itself, as a sibling's read of one holds it to
+    /// ([`hyphae::reaches_beside`]): that word is kept for a quest this
+    /// machine only reaches too, holding none of it, and one a person
+    /// stopped here, one kept only as the quest above another or one whose
+    /// ledger can't be read starts no session either. And where a person
+    /// took the quest back from that machine on this machine (`taken_back`,
+    /// as [`Self::spent_by_a_take_back`] read when), a person has given
+    /// that machine the quest here by hand since
+    /// ([`Places::given_by_hand_since`]): the maker's word stands through a
+    /// taking back here, which is the newer word of the two, so without
+    /// this the machine's next ask started a session and put back the mark
+    /// the person took away. A carry's own session is no person's gift, nor
+    /// is what a carry out of this machine gives that machine to write, and
+    /// a gift that can't be read is none.
     ///
     /// What the arrival says too little of is told its asker
     /// ([`NotItsOwn::Said`]), and so is a taking back, read only once
     /// all else would have let it: a carry told before then is told
     /// the same. What this machine keeps, or couldn't
     /// read, goes to its log alone ([`NotItsOwn::Kept`]): told, it
-    /// would say to a room beside which quests this machine holds
-    /// and which its maker gave that room.
+    /// would say to a machine beside which quests this machine holds and
+    /// which its maker gave that machine.
     fn let_as_a_sessions_own(
         &self,
         places: &Places,
@@ -780,7 +770,7 @@ impl<S: Store> End<S> {
         self.handover.ran |= matches!(reply, Ok(Response::Started(_)));
         let quest = hyphae::chemosense::turn_of(&reply);
         send(writing, &Frame::Started { ask, reply }).await?;
-        // An ask of what a room senses holds its source's place until
+        // An ask of what a machine senses holds its source's place until
         // its answer is written.
         self.sensing.held.retain(|_, (held, _)| *held != ask);
         if let Some(sensed) = quest {

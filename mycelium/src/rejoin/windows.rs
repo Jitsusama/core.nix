@@ -202,7 +202,7 @@ impl Windows {
     /// nothing away that is kept.
     pub(super) fn learns(&mut self, node: &Path, on: &str, target: &Target, again: Duration) {
         // One known here with none kept, or another than is kept,
-        // was seen as its seat could not be written, or is of words
+        // was seen as none could be written, or is of words
         // that are never kept.
         let known = self.session.as_ref().map(|seen| seen.id.clone());
         let kept = self.kept(on, target).map(|seen| seen.id);
@@ -243,7 +243,7 @@ impl Windows {
     }
 
     /// Lets go the watch [`Self::learns`] made, or what it made to
-    /// write a seat again, where it still stands or is to be made
+    /// keep a session again, where it still stands or is to be made
     /// again: a join that waits for a window watches the node
     /// itself, and keeps what it sees, and a try that begins
     /// knowing another session than the one a task is to write has
@@ -325,7 +325,7 @@ impl Windows {
 
 /// A task [`Windows::learns`] made, which nothing waits for.
 pub(super) struct Learning {
-    /// The session whose seat it is to write again, none where it
+    /// The session it is to keep again, none where it
     /// watches the node for one.
     of: Option<String>,
     /// The task itself.

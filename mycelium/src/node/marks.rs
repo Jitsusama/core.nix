@@ -35,6 +35,7 @@ use crate::wire::Request;
 use crate::wire::marked::{SteerMark, TypedMark};
 
 mod own;
+mod passed;
 pub(super) mod started;
 pub(super) use own::{named, within_the_clock};
 
@@ -48,8 +49,9 @@ pub(super) const SHARE_MOST: usize = 256;
 /// answers, which answer none of them.
 pub(super) const ANSWERED_BY: &str = "a mark is answered by `of_a_mark`";
 
-/// Whether `asked` is an ask to lay a mark or of one, each answered
-/// at the node's own socket by [`super::Shared::of_a_mark`].
+/// Whether `asked` is an ask to lay a mark or of one, or to pass on
+/// a pick on the node's own vouch ([`passed`]), each answered at the
+/// node's own socket by [`super::Shared::of_a_mark`].
 pub(super) const fn is_one(asked: &Request) -> bool {
     matches!(
         asked,
@@ -58,6 +60,7 @@ pub(super) const fn is_one(asked: &Request) -> bool {
             | Request::WasSteered(_)
             | Request::WasStarted(_)
             | Request::SteerCrossed(_)
+            | Request::SteerPassed(_)
     )
 }
 

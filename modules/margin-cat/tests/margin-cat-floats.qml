@@ -615,11 +615,11 @@ QtObject {
             [easingAt.atPace, easesFrom(easingAt) > 0, pacedAt.atPace, easesFrom(pacedAt),
                 easingOut.atPace, easesFrom(easingOut) > 0], [false, true, true, 0, false, true]);
         // Set off with nothing drawn yet, as most of the screen's walks are,
-        // it faces neither way, is turned to no side, round no corner, and strides on from
-        // no stride.
+        // it faces neither way, is turned to no side, round no corner, strides on from
+        // no stride and falls on from no fall.
         expect("set off with nothing drawn, it carries nothing", Paths.setOffFrom(null),
             { facing: 0, drawnTurn: 0, rounding: null, drawnIn: null, drawnInto: null,
-                drawnAtPace: false, drawnPast: 0, drawnAboard: false });
+                drawnAtPace: false, drawnPast: 0, drawnAboard: false, drawnFell: 0 });
         // Stepped into a SHOWN early to stop, a stride counts from where it was
         // first drawn, a cell of its six by its last frame, not from the stop.
         const stopping = Paths.walk({ x: 100, y: 7 }, { x: 639, y: 7 }, world({ hurried: true }));

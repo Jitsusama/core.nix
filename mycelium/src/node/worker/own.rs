@@ -44,10 +44,10 @@ const OWN: &[u8] = b"{\"named\":\"own\"}\n";
 /// The program a session names for the hold it runs in to start with
 /// next, as a program allowed into its held folder writes the file
 /// `MYCELIUM_AGAIN` names: a worker's session can't, the folder being
-/// its node's alone, so a bare pi woken on a room came back bare and
-/// none could start again in place. It is a connection's first and
-/// only ask, and a field it doesn't know is refused, so a word meant
-/// as `at_once` and written wrongly never reads as a plain naming.
+/// its node's alone, so a bare pi woken on a worker came back bare and none
+/// could start again in place. It is a connection's first and only ask, and
+/// a field it doesn't know is refused, so a word meant as `at_once` and
+/// written wrongly never reads as a plain naming.
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Naming {
@@ -68,7 +68,7 @@ impl Naming {
     /// word, whole, so one named from outside still wins over it, and
     /// it runs through the hold's launcher as any command of that hold
     /// does. That launcher bounds it only where the node keeps its
-    /// starts `apart`, each run as an account of its own, as a room's
+    /// starts `apart`, each run as an account of its own, as a worker's
     /// are: where they run as the node's own, a hold of pi runs within
     /// no more than the word that has pi fence itself, so a command
     /// named here would start as the account does, and a program there
@@ -192,7 +192,8 @@ impl Naming {
 /// Why a command that isn't pi reopening a session is named for none.
 const NOT_PI: &str = "a command named for a hold is pi, --session and a session's bare id or \
                       its record's whole path, then at most the model it runs (--model, \
-                      --models, --provider, --thinking, each with one word): what the hold \
+                      --models, --provider, --thinking, each with one word) and, last, \
+                      --harness-tree and a harness folder's whole path: what the hold \
                       starts within was chosen for that program and no other";
 
 /// What the name of a session's record ends in, as pi writes one:
@@ -208,6 +209,9 @@ const MODEL_FLAGS: [&str; 4] = ["--model", "--models", "--provider", "--thinking
 /// pattern, so it alone holds `,`, between them, and `*`.
 const LISTS_MODELS: &str = "--models";
 
+/// Given last, with a harness folder's whole path, to a launcher that loads that harness.
+const HARNESS_TREE: &str = "--harness-tree";
+
 /// Whether `command` is pi, named bare, reopening one session and doing
 /// nothing more: `pi --session` and the session's bare id, of letters,
 /// digits, `-` and `_`, or its record's whole path, which opens with
@@ -219,7 +223,7 @@ const LISTS_MODELS: &str = "--models";
 /// and `._-/:`, opening with none of `-`, `/` and `.`, and holding
 /// neither `..` nor `//`. Where it lists models ([`LISTS_MODELS`])
 /// it is such names parted by `,`, each judged so by itself, and
-/// each may hold `*`. An
+/// each may hold `*`; last, once, [`HARNESS_TREE`] and a whole path. An
 /// extension (`-e`), approving its own asks (`-a`), a prompt, a
 /// shell or `env` before it, or pi by a path each loads or runs what
 /// its asker chose within what the hold's launcher was chosen to
@@ -258,21 +262,24 @@ fn reopens_a_session(command: &[String]) -> bool {
         }
     };
     let bare = |word: &str| of(word, b"-_") && !word.starts_with('-');
+    let whole = |word: &str| {
+        word.starts_with('/') && of(word, b"-_./") && !word.contains("..") && !word.contains("//")
+    };
     let recorded = |word: &str| {
         let named = word.strip_suffix(RECORD);
-        word.starts_with('/')
-            && of(word, b"-_./")
-            && !word.contains("..")
-            && !word.contains("//")
-            && named.is_some_and(|path| !path.ends_with('/'))
+        whole(word) && named.is_some_and(|path| !path.ends_with('/'))
+    };
+    let (pairs, odd) = model.as_chunks::<2>();
+    let (pairs, tree) = match pairs {
+        [rest @ .., [flag, word]] if flag == HARNESS_TREE => (rest, Some(word)),
+        _ => (pairs, None),
     };
     program == "pi"
         && flag == "--session"
         && (bare(session) || recorded(session))
-        && model.as_chunks::<2>().1.is_empty()
-        && model
-            .as_chunks::<2>()
-            .0
+        && odd.is_empty()
+        && tree.is_none_or(|word| whole(word))
+        && pairs
             .iter()
             .all(|[flag, word]| MODEL_FLAGS.contains(&flag.as_str()) && named(flag, word))
 }
@@ -418,11 +425,11 @@ pub(super) fn named<S: Store>(
     match asked {
         Asked::AgainOwn(naming) => {
             // What a hold starts next may be its program's own word
-            // from here on, so it seats no session: marked as the
-            // hold and its fence are found, before anything of the
-            // naming is written. But for the hold's own session
-            // named again and nothing more, which begins no other
-            // program ([`resumes_its_own`]).
+            // from here on, so it places no session: marked as the hold and
+            // its fence are found, before anything of the naming is
+            // written. But for the hold's own session named again and
+            // nothing more, which begins no other program
+            // ([`resumes_its_own`]).
             let said = |held: &Held| {
                 let fence = reads::nodes_word(shared, &held.id);
                 let its_own = || resumes_its_own(shared, held, &naming.command);
@@ -521,7 +528,7 @@ fn told_hold(
 /// is answered ([`named`]): the again file the hold `client` runs in
 /// was named ([`Naming::name`]), and the wake a naming at once wrote
 /// beside it, are taken away, so the program's next exit ends or
-/// parks as it would have had it named nothing ([`take_back`]). A seat
+/// parks as it would have had it named nothing ([`take_back`]). A session
 /// whose quit failed after it named itself asks it, since the run it
 /// named for goes on. A wake another wrote, a program's own word that
 /// it parks and a command named from outside are left, each being
@@ -566,20 +573,19 @@ fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
 /// written by the node for the one hold it keeps that the process
 /// `client` runs in, while it is still the one that connected
 /// ([`asker_hold`]), so its holder keeps the run parked however it
-/// ends. A room's session can't write it: the folder of holds is its
-/// node's alone, and one a session's account could write would let
-/// any session of that account mark any hold. A program its holder
-/// may write for is still told the path, and writes it as before.
-/// The holder reads only that the mark stands and takes it away once
-/// that run has ended, so it is written empty, over nothing: one that
-/// stands already is left, a link there isn't followed, and nothing
-/// waits on a pipe in its place. No ask takes the mark back: a seat
-/// whose quit then fails stays marked until its run next ends. Its
-/// log says which hold was marked. The steers that wake the session
-/// presenting in that hold are told its holder then too, before the
-/// program quits ([`steers::tell`]).
-/// The time the ask names is kept first ([`timed::keep`]) and
-/// taken away where the mark can't be written.
+/// ends. A worker's session can't write it: the folder of holds is its
+/// node's alone, and one a session's account could write would let any
+/// session of that account mark any hold. A program its holder may write
+/// for is still told the path, and writes it as before. The holder reads
+/// only that the mark stands and takes it away once that run has ended, so
+/// it is written empty, over nothing: one that stands already is left, a
+/// link there isn't followed, and nothing waits on a pipe in its place. No
+/// ask takes the mark back: a session whose quit then fails stays marked
+/// until its run next ends. Its log says which hold was marked. The steers
+/// that wake the session presenting in that hold are told its holder then
+/// too, before the program quits ([`steers::tell`]). The time the ask names
+/// is kept first ([`timed::keep`]) and taken away where the mark can't be
+/// written.
 pub(super) fn park<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -612,11 +618,11 @@ pub(super) fn park<S: Store>(
 /// [`park`] finds it, so that hold's holder tells each start after
 /// that it cuts no tree and runs where it stands. The words that cut
 /// a start's tree ask it, once, where a cut failed and the command
-/// begins where it stood (`super::super::cut`): on a room they run as
-/// an account that may not write the folder of holds. Any process in
-/// the hold may ask, and marks no hold but its own. Nothing takes the
-/// mark back while the hold lasts: it goes with the hold's other
-/// files. Its log says which hold was marked.
+/// begins where it stood (`super::super::cut`): on a worker they run as an
+/// account that may not write the folder of holds. Any process in the hold
+/// may ask, and marks no hold but its own. Nothing takes the mark back
+/// while the hold lasts: it goes with the hold's other files. Its log says
+/// which hold was marked.
 pub(super) fn stood<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
     let held = &shared.held;
     let id = asker_hold(held, client, &shared.processes)?;

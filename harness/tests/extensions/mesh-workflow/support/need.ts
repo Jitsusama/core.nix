@@ -147,6 +147,13 @@ export function turnedAway(
 	return text;
 }
 
+/** Whom the one message the session wrote went to. */
+export function sentTo(): unknown {
+	const transport = folderTransport(join(fixture.paths.mesh, "messages"));
+	const [id] = transport.ids();
+	return id && transport.read(id)?.to;
+}
+
 /** That nothing was written for any peer to read. */
 export function expectSentToNobody(): void {
 	const transport = folderTransport(join(fixture.paths.mesh, "messages"));

@@ -20,10 +20,17 @@
 //! reads as its sender's taking back: the keep is told of each
 //! steer the node took (`Kept::took`), and what he answered so
 //! leaves as answered (`Steered`).
+//!
+//! One of the four is a pain of the daemon's own, where his answer
+//! was not taken: its session came back without it. He had a row
+//! on his list that went with no answer of his and no word of its
+//! session's that took it back, so its line is marked for the
+//! machine's count to hear (the crate's `pained.rs`).
 
 use serde_json::{Value, json};
 
-use super::{Kept, Stood, capitals, id, quoted, raised, same};
+use super::{Kept, Reach, Stood, capitals, id, quoted, raised, same};
+use crate::pained::{Marked, Pain};
 
 /// How it left: the node took his answer and its session read it.
 pub(super) const TAKEN: &str = "answered by the person and taken";
@@ -56,6 +63,42 @@ impl Stood {
     pub(super) fn leaves(&self, how: &str, lines: &mut Vec<String>) -> bool {
         lines.push(self.left(how));
         false
+    }
+
+    /// As `leaves`, of one whose session, unheard until now, is
+    /// heard without it, marking its line among `pains` where that
+    /// is a pain (`came_back`).
+    pub(super) fn leaves_back(
+        &self,
+        how: &str,
+        lines: &mut Vec<String>,
+        pains: &mut Marked,
+    ) -> bool {
+        let line = self.left(how);
+        if let Some(pain) = self.came_back(how) {
+            pains.mark(&line, pain);
+        }
+        lines.push(line);
+        false
+    }
+
+    /// The pain it is to leave for `how`: a row of his with no
+    /// answer of his, gone as its session came back without it
+    /// (`BACK`), which he neither answered nor saw taken back. One
+    /// kept for reach is said apart: its session ran on out of
+    /// reach and may have settled it another way, which nothing
+    /// here can tell from a question lost. None of one he answered
+    /// (`TAKEN`), nor of one kept beside a first, which stood on no
+    /// list of his.
+    fn came_back(&self, how: &str) -> Option<Pain> {
+        if how != BACK || self.beside() {
+            return None;
+        }
+        Some(if self.reach == Reach::Beyond {
+            Pain::CameBackInReach
+        } else {
+            Pain::CameBack
+        })
     }
 }
 

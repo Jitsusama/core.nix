@@ -29,7 +29,7 @@ const SWEEP = 14;
 // screen's top, unseen, for what its fall doesn't take of that. And the
 // frames its three drawings up off its seat are each held in its hurry.
 const BEAT = 15;
-const UPS = [4, 3, 3];
+const UPS = [4, 7, 8];
 // Its jump over a gap between two tops as it runs after her, in the
 // shape and time of hers (Joel, 2026-12-16: "the puppy, when moving
 // across windows, needs to jump like the kitty instead of disappearing
@@ -371,7 +371,8 @@ function trails(way, wait, her) {
 // and the script may stop (Joel, 2026-12-16: "the puppy, when moving
 // across windows, needs to jump like the kitty instead of disappearing
 // and reappearing"). The `chase` says the `gaps` (heads()), how far out
-// `her` middle is now and the ms `left` till she sits. Turned to her
+// `her` middle is now, the ms `left` till she sits and whether it has just
+// `landed`, when it's up out of its landing with no crouch. Turned to her
 // first where it faced away, it watches her go and sets off so that it's
 // never nearer her than the bag's place and never before her (lacks());
 // while she walks it trails her at her `pace` (Trots.hers), galloping
@@ -397,7 +398,8 @@ function runs(to, chase) {
         const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
         const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
             sits: Math.max(0, (chase.left - turned) / tick) };
-        const paced = Object.assign(Rounds.gaited(bears, to), { starts: true, stops: true,
+        const paced = Object.assign(Rounds.gaited(bears, to), Rounds.stands(bears),
+            chase.landed ? { sets: null } : {}, { starts: true, stops: true,
             slowdown: to.slow, turned: to.steps.length > begun && on !== Mail.TURNED.spot });
         const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
             Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);

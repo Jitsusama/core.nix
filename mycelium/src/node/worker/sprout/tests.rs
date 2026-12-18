@@ -588,6 +588,7 @@ mod gives;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;
+mod kind;
 mod made_as;
 mod made_there;
 pub(in crate::node::worker) mod maker;
@@ -606,6 +607,7 @@ mod refused_early;
 mod regrows;
 mod regrows_refused;
 mod relayed_asker;
+mod relayed_starter;
 mod relayed_told;
 mod repository;
 mod seeded;

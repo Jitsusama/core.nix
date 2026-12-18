@@ -31,11 +31,10 @@ impl<S: Store> End<S> {
     /// Why `asked` is answered at this end and never framed, where it
     /// is a take that says the bare word, and nothing otherwise. This
     /// build's node refuses the bare word and hands a link none. A
-    /// node from before a take named its rooms hands it on as it
-    /// always did, and an end from before reads it as every room, so
-    /// the end that would write it answers it instead, and its log
-    /// says so. The words are this end's own, and name nothing the
-    /// asker chose.
+    /// node from before a take named its machines hands it on as it always
+    /// did, and an end from before reads it as every machine, so the end
+    /// that would write it answers it instead, and its log says so. The
+    /// words are this end's own, and name nothing the asker chose.
     pub(in crate::link) fn frames_no_bare_word(&self, asked: &Asked) -> Option<String> {
         let (Asked::Take(take) | Asked::Passed(take)) = asked else {
             return None;
@@ -60,12 +59,12 @@ impl<S: Store> End<S> {
     /// passed on names its store path and holds the passing's turn
     /// for as long as its hearer may take to restart, so it leaves
     /// for no end whose name is only its hello's word
-    /// ([`Self::proved`]), as a room hears one only of an end
-    /// something proved ([`Self::hears_a_proven_sibling`]). Which
-    /// machines are rooms beside this one is its node's to say, by
-    /// what each declares. A take a client asked is held by none of
-    /// this: the machine that made a room may dial it by a program,
-    /// which proves no name, and the room judges that take itself.
+    /// ([`Self::proved`]), as a machine hears one only of an end something
+    /// proved ([`Self::hears_a_proven_sibling`]). Which machines stand
+    /// beside this one is its node's to say, by what each declares. A take
+    /// a client asked is held by none of this: the machine that made an
+    /// agents' machine may dial it by a program, which proves no name, and
+    /// the one dialled judges that take itself.
     pub(in crate::link) fn passed_no_build_because(&self) -> Option<String> {
         (!self.proved()).then(|| {
             format!(
@@ -79,16 +78,15 @@ impl<S: Store> End<S> {
 
     /// How a take of a build of `kind`, numbered `ask`, is refused an
     /// end weighed as a worker is, or nothing where it isn't refused
-    /// here: a proven sibling room's build of mycelium, which is judged
-    /// as it's handed to this machine's node ([`Self::take_build`]),
-    /// which takes it by its own key and floor. A sibling room nothing
-    /// proved is told which proof it lacked, since its link may be let
-    /// in by a key, or dialled from here, another time; one something
-    /// proved asked a harness, which no room passes on
-    /// ([`crate::take::passed`]); and any other is refused as all else
-    /// it asks is ([`Self::refused`]). What a sibling room is refused
-    /// is said in this end's log too, with the path that `take`, the
-    /// frame that asked it, names.
+    /// here: a proven sibling machine's build of mycelium, which is judged
+    /// as it's handed to this machine's node ([`Self::take_build`]), which
+    /// takes it by its own key and floor. A sibling machine nothing proved
+    /// is told which proof it lacked, since its link may be let in by a
+    /// key, or dialled from here, another time; one something proved asked
+    /// a harness, which no machine passes on ([`crate::take::passed`]); and
+    /// any other is refused as all else it asks is ([`Self::refused`]).
+    /// What a sibling machine is refused is said in this end's log too,
+    /// with the path that `take`, the frame that asked it, names.
     pub(in crate::link) fn build_refused(
         &self,
         ask: u64,
@@ -216,24 +214,23 @@ impl<S: Store> End<S> {
     /// its log for words that say it was turned away, so the log says
     /// why a take was refused in words of its own, never the asker's.
     ///
-    /// A room beside this one is handed on for only where it says its
+    /// A machine beside this one is handed on for only where it says its
     /// node `passed` the build on, having proved it, or where the take
-    /// names this machine among the rooms it goes onward to
-    /// ([`beside`]): what its node was asked at its socket otherwise
-    /// is refused, as an older build of it wouldn't. Either word adds
-    /// to what proved the room and stands in for none of it: it lets
-    /// in no end that wasn't let in without it, and of the machine
-    /// that made this one it is heard as unsaid, so that machine
-    /// moves it as it always did: the one this end reads as such by
-    /// the record of it at each take, whatever a hello says
-    /// ([`Self::take_as_judged`]). This machine's node is
-    /// told of either that a room beside it asks, so its mark holds
-    /// both ([`crate::take::passed::stays`]), and it is told the same
-    /// of a take that says either from any other end but the machine
-    /// that made it: a room's node alone says `passed`, a take that
-    /// names this machine is one its mark is laid against whoever
-    /// asks it, and what this end holds the asker as may be behind
-    /// either ([`beside::named_by_no_worker_machine`],
+    /// names this machine among the machines it goes onward to
+    /// ([`beside`]): what its node was asked at its socket otherwise is
+    /// refused, as an older build of it wouldn't. Either word adds to what
+    /// proved the machine and stands in for none of it: it lets in no end
+    /// that wasn't let in without it, and of the machine that made this one
+    /// it is heard as unsaid, so that machine moves it as it always did:
+    /// the one this end reads as such by the record of it at each take,
+    /// whatever a hello says ([`Self::take_as_judged`]). This machine's
+    /// node is told of either that a machine beside it asks, so its mark
+    /// holds both ([`crate::take::passed::stays`]), and it is told the same
+    /// of a take that says either from any other end but the machine that
+    /// made it: a machine's node alone says `passed`, a take that names
+    /// this machine is one its mark is laid against whoever asks it, and
+    /// what this end holds the asker as may be behind either
+    /// ([`beside::named_by_no_worker_machine`],
     /// [`beside::passed_by_no_worker_machine`]).
     fn take_build(&self, ask: u64, from: &str, take: crate::take::Take, passed: bool) {
         use crate::take::told::handed;
@@ -320,7 +317,7 @@ impl<S: Store> End<S> {
         // What the node refuses of a take told as one passed on is
         // answered with that this end doesn't read the other as the
         // machine that made this one, where it said it did: it is
-        // held, or held as a room beside's, for that alone.
+        // held, or held as a machine beside's, for that alone.
         let unread = self.unread.now && held;
         let (here, other) = between.clone();
         tokio::spawn(async move {

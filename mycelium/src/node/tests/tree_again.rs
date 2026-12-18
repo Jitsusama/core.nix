@@ -1,11 +1,11 @@
-//! A session that ran in a tree its room cut, begun again in that
-//! tree after a boot: its line keeps the tree's name and zone, and
-//! the start that brings it back goes within the cut by that name,
-//! so pi resumes it where its log lies. A line whose tree can't be
-//! believed, or whose machine cuts none now, begins it nowhere, and
-//! one marked as begun with no tree begins as it always did. The
-//! lines are laid as JSON, as a node of any build keeps them, and
-//! the holder is a stand-in that says what it was given.
+//! A session that ran in a tree its machine cut, begun again in that tree
+//! after a boot: its line keeps the tree's name and zone, and the start
+//! that brings it back goes within the cut by that name, so pi resumes it
+//! where its log lies. A line whose tree can't be believed, or whose
+//! machine cuts none now, begins it nowhere, and one marked as begun with
+//! no tree begins as it always did. The lines are laid as JSON, as a node
+//! of any build keeps them, and the holder is a stand-in that says what it
+//! was given.
 
 use super::begins_again::{asked, begun, booted, left_by_a_boot, line, looks_and_begins_none};
 use super::*;
@@ -17,9 +17,9 @@ mod felled;
 const NAME: &str = "sprout-1796900000000-0a1b2c3d";
 const ZONE: &str = "areas/rows";
 
-/// Skiff's node over `dir` after a boot, as a room: its sessions run
-/// apart, as the account its fences' launcher runs them as, so each
-/// fenced start goes within that launcher, where alone a tree is cut.
+/// Skiff's node over `dir` after a boot, as an agents' machine: its
+/// sessions run apart, as the account its fences' launcher runs them as, so
+/// each fenced start goes within that launcher, where alone a tree is cut.
 fn booted_apart(dir: &Path) -> Shared<Memory> {
     let mut skiff = booted(dir);
     skiff.starts_apart = true;
@@ -50,8 +50,8 @@ fn within(given: &[String]) -> Vec<String> {
     }
 }
 
-// On a room every seat runs in a tree cut for its zone, entered by
-// the words its start goes within, and its hold's folder is the
+// On an agents' machine every session runs in a tree cut for its zone,
+// entered by the words its start goes within, and its hold's folder is the
 // worker's home. Until this the tree's name was kept nowhere, so a
 // boot's return began pi's resume at home, where pi finds the log
 // under another folder and asks, of a terminal nobody is at, whether
@@ -254,7 +254,7 @@ async fn a_line_whose_tree_no_node_here_names_begins_its_session_nowhere() {
 }
 
 // Nor is a line another account could have written: it could name
-// another seat's tree, and the session would begin in that.
+// another session's tree, and the session would begin in that.
 #[tokio::test]
 async fn a_line_another_account_could_write_begins_its_session_in_no_tree_it_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -303,7 +303,7 @@ async fn a_line_marked_as_begun_with_no_tree_is_begun_in_its_folder_within_no_cu
     assert_eq!(given_after(&given[0], "--session"), "s-stood");
 }
 
-// A carry's arrival on a room is cut no tree by this node: its
+// A carry's arrival on an agents' machine is cut no tree by this node: its
 // hold's folder is the worker's home and its session stands in a
 // tree its harness cut, so its line keeps none: a hold in the
 // worker's home whose session says a folder under another root.

@@ -111,12 +111,12 @@ pub(super) enum Asked {
     Tends(crate::wire::Tends),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
-    /// A run on a room beside this one ([`run::Running`]).
+    /// A run on a worker beside this one ([`run::Running`]).
     Run(run::Running),
-    /// The asker's own seat carried to a room beside this one, as the
+    /// The asker's own session carried to a worker beside this one, as the
     /// first and only ask of a connection of its own ([`carry::Carrying`]).
     CarryOwn(carry::Carrying),
-    /// A quest made on this room shared by its node, as the first and
+    /// A quest made on this machine shared by its node, as the first and
     /// only ask of a connection of its own ([`share::Sharing`]).
     ShareOwn(share::Sharing),
     /// A builder borrowed of the machine this one borrows from, for the
@@ -133,11 +133,11 @@ pub(super) enum Asked {
     /// nothing, so nothing said narrows or widens what is answered.
     #[serde(deserialize_with = "named")]
     Wanted(serde_json::Map<String, Value>),
-    /// What a room's reader found of a source, on a connection of its
-    /// own that more of the same may follow, taken only by a node
-    /// started to ([`sensed`]).
+    /// What a worker's reader found of a source, on a connection of its own
+    /// that more of the same may follow, taken only by a node started to
+    /// ([`sensed`]).
     Found(sensed::Found),
-    /// How a room's reader stands as a source's receptor, as the first
+    /// How a worker's reader stands as a source's receptor, as the first
     /// and only ask of a connection of its own, taken only by a node
     /// started to take what it found ([`receptor_said`]).
     ReceptorSays(receptor_said::Says),
@@ -314,10 +314,10 @@ pub(super) enum Said {
     /// The lane it sprouted started: where it is held, and the address
     /// a session of it is present as where the node waited for one.
     Sprouted(sprout::Lane),
-    /// Its seat is told to carry its work for `quest` and end, and
-    /// its node carries it on to `to`.
+    /// Its session is told to carry its work for `quest` and end, and its
+    /// node carries it on to `to`.
     Carrying { quest: String, to: String },
-    /// The lane its cell sprouted beside ended: the room and hold asked.
+    /// The lane its cell sprouted beside ended: the machine and hold asked.
     Ended(sprout::Ended),
     /// The builder it borrows is being lent, as the machine it borrows
     /// from started the lend.

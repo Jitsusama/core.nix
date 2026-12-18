@@ -1,12 +1,12 @@
-//! A carry a room's seat asks of itself, on the worker socket, since
-//! a room's session has no node socket to ask one through. The node
-//! tells the seat to carry its work and end, as it tells a session
-//! that asks on its own socket, and carries it on to the room beside:
-//! it shares the quest with its handover, and asks the seat's start
-//! there, which that machine's own end judges for itself: by the word
-//! of the machine that made it, or by this machine's own.
+//! A carry a worker's session asks of itself, on the worker socket, since a
+//! worker's session has no node socket to ask one through. The node tells
+//! the session to carry its work and end, as it tells a session that asks
+//! on its own socket, and carries it on to the worker beside: it shares the
+//! quest with its handover, and asks the session's start there, which that
+//! machine's own end judges for itself: by the word of the machine that
+//! made it, or by this machine's own.
 //!
-//! Only a room's seat asks one, as it asks a run beside
+//! Only a worker's session asks one, as it asks a run beside
 //! ([`super::run`]): a hold the node itself says it started looser
 //! than strict, on a machine whose sessions run as an account of
 //! their own and that keeps which machine made it. Anywhere else a
@@ -15,30 +15,28 @@
 //! Who asks is never what the ask says: the kernel names the asking
 //! process, the node's own record of the holds names the one it runs
 //! below, and the node's own listing names the one session in that
-//! hold. The ask carries a quest, a room and a reason. The quest is
-//! only checked: the node carries the seat for the quest it holds it
-//! in, and refuses one that names another. The machine it names is
-//! taken where the machine that made this one said it was given that
-//! quest ([`Shared::on_whose_word`]), the word the machine asked
-//! starts the session by first. Where that maker said nothing of the
-//! two, it is taken on this machine's own word: a worker machine
-//! beside this one, for a quest of this node's realm
-//! ([`Shared::carries_on_its_word`]), which the machine asked takes
-//! only where it holds nothing of the quest. Either way that machine
-//! is asked first, so a carry it would refuse is refused here,
+//! hold. The ask carries a quest, a worker and a reason. The quest is only
+//! checked: the node carries the session for the quest it holds it in, and
+//! refuses one that names another. The machine it names is taken where the
+//! machine that made this one said it was given that quest
+//! ([`Shared::on_whose_word`]), the word the machine asked starts the
+//! session by first. Where that maker said nothing of the two, it is taken
+//! on this machine's own word: a worker machine beside this one, for a
+//! quest of this node's realm ([`Shared::carries_on_its_word`]), which the
+//! machine asked takes only where it holds nothing of the quest. Either way
+//! that machine is asked first, so a carry it would refuse is refused here,
 //! before the session is told and ends. The reason is held to what
 //! it takes of one ([`crate::carry::sessions_why_holds`]).
 //!
-//! Nor is the seat proved by the owner its presence names: a room's
-//! node keeps each seat's presence itself and writes its own process
-//! as the owner, so no process is proved the session's by it. The
-//! node carries the session it took through this socket from a
-//! process in the asker's own hold ([`fence_proved`]), in the fence it
-//! said it started that hold in, which no session's account writes
-//! and which only ever tightens.
+//! Nor is the session proved by the owner its presence names: a worker's
+//! node keeps each session's presence itself and writes its own process as
+//! the owner, so no process is proved the session's by it. The node carries
+//! the session it took through this socket from a process in the asker's
+//! own hold ([`fence_proved`]), in the fence it said it started that hold
+//! in, which no session's account writes and which only ever tightens.
 //!
 //! Each carry told keeps a line, a steer and a blocking thread until
-//! it ends, and tells the seat's cell how it ended, so a seat that
+//! it ends, and tells the session's cell how it ended, so a session that
 //! asks in a loop is held to one at a time for its hold, and one
 //! told a minute ([`Going`]).
 
@@ -59,36 +57,35 @@ use crate::declared::Kind;
 use crate::store::Store;
 use crate::wire::By;
 
-/// A seat's carry of itself as the worker socket takes it: the quest
-/// it goes for, the room beside this one it goes to and why, nothing
-/// else. Any other field refuses the ask, so nothing a session adds
-/// names another session, a folder or a fence.
+/// A session's carry of itself as the worker socket takes it: the quest it
+/// goes for, the worker beside this one it goes to and why, nothing else.
+/// Any other field refuses the ask, so nothing a session adds names another
+/// session, a folder or a fence.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Carrying {
     /// The quest it says it is carried for.
     quest: String,
-    /// The room beside this one it goes to.
+    /// The worker beside this one it goes to.
     to: String,
     /// Why it carries itself.
     why: String,
 }
 
-/// How long after a hold's seat was told to carry itself this node
-/// tells it no other.
+/// How long after a hold's session was told to carry itself this node tells
+/// it no other.
 const APART: Duration = Duration::from_secs(60);
 
-/// What this node keeps of the carries one hold's seat asked of
-/// itself.
+/// What this node keeps of the carries one hold's session asked of itself.
 #[derive(Default)]
 struct Paced {
     /// Whether it still carries one on.
     going: bool,
-    /// When its seat was last told to carry itself, if it was.
+    /// When its session was last told to carry itself, if it was.
     told: Option<Instant>,
 }
 
-/// The holds whose seat's own carry this node carries on or told of
+/// The holds whose session's own carry this node carries on or told of
 /// within [`APART`]: by the folder its node keeps its holds in, and
 /// its id there.
 type Carried = BTreeMap<(PathBuf, String), Paced>;
@@ -101,17 +98,17 @@ fn going() -> MutexGuard<'static, Carried> {
     GOING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// A hold's one carry of its own seat, counted until this is dropped.
+/// A hold's one carry of its own session, counted until this is dropped.
 struct Going((PathBuf, String));
 
 impl Going {
-    /// Counts, at `now`, the carry of the seat in `hold`, a hold of
-    /// the node keeping its holds in `folder`.
+    /// Counts, at `now`, the carry of the session in `hold`, a hold of the
+    /// node keeping its holds in `folder`.
     ///
     /// # Errors
     ///
     /// Where the node still carries on one it asked before, and where
-    /// its seat was told to carry itself ([`Self::told`]) less than
+    /// its session was told to carry itself ([`Self::told`]) less than
     /// [`APART`] before `now`.
     fn only(folder: &Path, hold: &str, now: Instant) -> Result<Self, String> {
         let key = (folder.to_owned(), hold.to_owned());
@@ -136,14 +133,14 @@ impl Going {
         Ok(Self(key))
     }
 
-    /// Whether this counts the carry of the seat in `hold`, a hold
-    /// of the node keeping its holds in `folder`.
+    /// Whether this counts the carry of the session in `hold`, a hold of
+    /// the node keeping its holds in `folder`.
     fn counts(&self, folder: &Path, hold: &str) -> bool {
         self.0.0 == folder && self.0.1 == hold
     }
 
-    /// Keeps that the seat in `hold` was told to carry itself at
-    /// `now`, whether or not its carry has ended since.
+    /// Keeps that the session in `hold` was told to carry itself at `now`,
+    /// whether or not its carry has ended since.
     fn told(folder: &Path, hold: &str, now: Instant) {
         let key = (folder.to_owned(), hold.to_owned());
         going().entry(key).or_default().told = Some(now);
@@ -153,7 +150,7 @@ impl Going {
 impl Drop for Going {
     fn drop(&mut self) {
         let mut all = going();
-        // A carry refused before its seat was told paces nothing.
+        // A carry refused before its session was told paces nothing.
         if let Some(one) = all.get_mut(&self.0) {
             one.going = false;
             if one.told.is_none() {
@@ -165,7 +162,7 @@ impl Drop for Going {
 
 impl Holdings {
     /// Answers on `writing` a connection whose first ask is the carry
-    /// `asked` of its own seat, for the process `client`, by the
+    /// `asked` of its own session, for the process `client`, by the
     /// presences held here ([`answer`]).
     pub(super) async fn carry<S: Store>(
         &self,
@@ -174,7 +171,7 @@ impl Holdings {
         asked: Carrying,
         mut writing: OwnedWriteHalf,
     ) {
-        // A seat that hung up already hears nothing either way.
+        // A session that hung up already hears nothing either way.
         let said = answer(shared, (client, self), asked).await;
         let _ = write(&mut writing, &said).await;
     }
@@ -226,15 +223,14 @@ impl Holdings {
 
 /// The fence this node itself said it started `hold` in
 /// ([`reads::nodes_word`]), once `session`, the one it lists there,
-/// is proved that hold's seat by the node's own record: it took the
-/// session's presence through the worker socket from a process that
-/// ran in that hold ([`Holdings::presented_in`]). A session that
-/// stands here and was never taken so is none of the hold's,
-/// whatever hold its presence names. The word is read here once
-/// more, after the wait for the carry's turn, and held to what let
-/// the ask in ([`sprout::said_looser`]): the node says strict of a
-/// hold whose presence says so meanwhile, and the fence read here
-/// is the one the seat is carried in.
+/// is proved that hold's session by the node's own record: it took the
+/// session's presence through the worker socket from a process that ran in
+/// that hold ([`Holdings::presented_in`]). A session that stands here and
+/// was never taken so is none of the hold's, whatever hold its presence
+/// names. The word is read here once more, after the wait for the carry's
+/// turn, and held to what let the ask in ([`sprout::said_looser`]): the
+/// node says strict of a hold whose presence says so meanwhile, and the
+/// fence read here is the one the session is carried in.
 ///
 /// # Errors
 ///
@@ -276,9 +272,9 @@ fn fence_proved<S>(
     }
 }
 
-/// The refusal of a carry of the seat in `hold` where this node's
-/// word of the fence it started that hold in can't be read, for
-/// `why`, which the log alone says, as it names this node's files.
+/// The refusal of a carry of the session in `hold` where this node's word
+/// of the fence it started that hold in can't be read, for `why`, which the
+/// log alone says, as it names this node's files.
 fn unread(hold: &str, why: &str) -> String {
     said!(
         "the fence this node started {hold} in can't be read as its seat's carry is asked: \
@@ -291,13 +287,12 @@ fn unread(hold: &str, why: &str) -> String {
 }
 
 /// The fence this node itself said it started `hold` in
-/// ([`reads::nodes_word`]), for a carry of its seat that a program
-/// on the machine that made this room asks
-/// ([`Shared::carry_asked`]): one looser than strict alone, as a
-/// seat that asks its own carry runs in ([`fence_proved`]). What the
-/// refusal of a strict hold gives: nothing has shown a seat arrive
-/// strict on the room beside, and a room's image starts none so, so
-/// no program moves one there on a guess.
+/// ([`reads::nodes_word`]), for a carry of its session that a program on
+/// the machine that made this one asks ([`Shared::carry_asked`]): one
+/// looser than strict alone, as a session that asks its own carry runs in
+/// ([`fence_proved`]). What the refusal of a strict hold gives: nothing has
+/// shown a session arrive strict on the worker beside, and a worker's image
+/// starts none so, so no program moves one there on a guess.
 ///
 /// # Errors
 ///
@@ -318,9 +313,8 @@ pub(in crate::node) fn holds_fence<S>(shared: &Shared<S>, hold: &str) -> Result<
     }
 }
 
-/// The refusal of a carry the seat of `hold` asks of itself, where
-/// `why` says that hold is none this node says it started looser
-/// than strict.
+/// The refusal of a carry the session of `hold` asks of itself, where `why`
+/// says that hold is none this node says it started looser than strict.
 fn asks_none(hold: &str, why: &str) -> String {
     format!(
         "{why}, so {hold}'s seat asks no carry of itself here: only a hold its node says \
@@ -329,35 +323,33 @@ fn asks_none(hold: &str, why: &str) -> String {
 }
 
 /// What a connection whose first ask is the carry `asked` of its own
-/// seat is answered, for the process `client`: the seat in the hold
+/// session is answered, for the process `client`: the session in the hold
 /// that process runs in, while it is still the one that connected
-/// ([`own::asker_hold`]), is told to carry its work and end, and the
-/// node carries it on to the room it names
-/// ([`Shared::carry_its_own`]), asking its start there as an agent in
-/// the agent fence, which is as loose as a hold that may ask one was
-/// started. The room asked starts it in its own agent fence or
-/// stricter whatever this says. The seat's cell is told by a finding
-/// how the carry ended, where it failed.
+/// ([`own::asker_hold`]), is told to carry its work and end, and the node
+/// carries it on to the machine it names ([`Shared::carry_its_own`]),
+/// asking its start there as an agent in the agent fence, which is as loose
+/// as a hold that may ask one was started. The machine asked starts it in
+/// its own agent fence or stricter whatever this says. The session's cell
+/// is told by a finding how the carry ended, where it failed.
 ///
 /// # Errors
 ///
 /// In one line, with nothing kept, told or asked of any machine:
-/// where the reason is blank or more than the room asked takes of one;
+/// where the reason is blank or more than the machine asked takes of one;
 /// where the process runs in no hold here; where that hold is none a
-/// room's node itself says it started looser than strict
-/// ([`sprout::said_looser`]), which is told nothing of the machines
-/// here; where this machine keeps none as having made it, so is no
-/// room; where the node lists no one session in the hold, or that
-/// session doesn't stand here alone by its address; where the node
-/// took that session's presence from no process in that hold, or
-/// says that hold strict, or can't read its word of it, once the
-/// carry's turn has come ([`fence_proved`]); where the quest
-/// named isn't the one the node holds it in; where the machine that
-/// made this one didn't say the room named was given that quest, or
-/// that word can't be read, which the log says why; where the node
-/// still carries on a carry that hold asked before, or told its seat
-/// of one within the minute ([`Going::only`]); where any carry of
-/// that seat from here is on its way still, a program's among
+/// worker's node itself says it started looser than strict
+/// ([`sprout::said_looser`]), which is told nothing of the machines here;
+/// where this machine keeps none as having made it, so is no agents'
+/// machine; where the node lists no one session in the hold, or that
+/// session doesn't stand here alone by its address; where the node took
+/// that session's presence from no process in that hold, or says that hold
+/// strict, or can't read its word of it, once the carry's turn has come
+/// ([`fence_proved`]); where the quest named isn't the one the node holds
+/// it in; where the machine that made this one didn't say the machine named
+/// was given that quest, or that word can't be read, which the log says
+/// why; where the node still carries on a carry that hold asked before, or
+/// told its session of one within the minute ([`Going::only`]); where any
+/// carry of that session from here is on its way still, a program's among
 /// them, or the carries kept here can't be read, which the log
 /// alone says why of ([`Shared::none_on_way`]); and wherever a
 /// session's carry of itself is refused on the node's own socket
@@ -370,9 +362,9 @@ async fn answer<S: Store>(
     let mut first = Owing::default();
     // What counts its hold's one carry, from its first judging until
     // this answers, and on until its carry ends where one is made:
-    // so across the ask of its room, which no lock is held for. A
-    // seat asking again meanwhile is refused here and costs that
-    // room no second ask, however many connections it opens.
+    // so across the ask of its machine, which no lock is held for. A
+    // session asking again meanwhile is refused here and costs that machine
+    // no second ask, however many connections it opens.
     let mut counted = None;
     let came = judged(shared, by, &asked, (&mut first, &mut counted)).await;
     if !shared.asks_first(&mut first).await? {
@@ -382,13 +374,13 @@ async fn answer<S: Store>(
 }
 
 /// [`answer`], judged once from its beginning under the lock carries
-/// are made under, and made where nothing is owed the room it goes
-/// to: `first` says what is, and what that room said yes to
-/// ([`Shared::let_first`]). So the room is asked with no lock held,
-/// and the seat's carry is judged again from here with its yes.
-/// `counted` is what counts its hold's one carry ([`Going::only`]):
-/// taken at its first judging and left there, so its second finds
-/// the hold counted still and counts it no second time.
+/// are made under, and made where nothing is owed the machine it goes to:
+/// `first` says what is, and what that machine said yes to
+/// ([`Shared::let_first`]). So the machine is asked with no lock held, and
+/// the session's carry is judged again from here with its yes. `counted` is
+/// what counts its hold's one carry ([`Going::only`]): taken at its first
+/// judging and left there, so its second finds the hold counted still and
+/// counts it no second time.
 async fn judged<S: Store>(
     shared: &Shared<S>,
     (client, holdings): ((i32, Option<u64>), &Holdings),
@@ -458,11 +450,11 @@ async fn judged<S: Store>(
         None => Arc::new(Going::only(&shared.held, &hold, Instant::now())?),
     };
     *counted = Some(going.clone());
-    // At each judging, so a carry of it told while its room was
-    // asked, at a program's asking, is seen before it is told again;
-    // and past the hold's own count, so a seat that asks again while
-    // its own carry goes on is answered as it was, by that count,
-    // and has the carries kept read at no pace it chooses.
+    // At each judging, so a carry of it told while its machine was asked,
+    // at a program's asking, is seen before it is told again; and past the
+    // hold's own count, so a session that asks again while its own carry
+    // goes on is answered as it was, by that count, and has the carries
+    // kept read at no pace it chooses.
     shared
         .none_on_way(&listed.id, &address)
         .map_err(|held| match held {
@@ -500,8 +492,8 @@ async fn judged<S: Store>(
     Ok(Said::Carrying { quest, to })
 }
 
-/// [`fence_proved`], for the tests of a seat's own carry: what the carry's
-/// turn judges, asked with no socket and no wait before it.
+/// [`fence_proved`], for the tests of a session's own carry: what the
+/// carry's turn judges, asked with no socket and no wait before it.
 #[cfg(test)]
 pub(in crate::node) fn fence_proved_at_its_turn<S>(
     shared: &Shared<S>,
@@ -515,7 +507,7 @@ pub(in crate::node) fn fence_proved_at_its_turn<S>(
 mod tests {
     use super::*;
 
-    // A seat asking in a loop would have its node keep a line, write a
+    // A session asking in a loop would have its node keep a line, write a
     // steer and hold a thread for each ask, and tell its cell of each.
     #[test]
     fn a_holds_session_is_carried_one_at_a_time_and_told_once_a_minute() {
@@ -548,7 +540,7 @@ mod tests {
         let other = only("6f662122", 0).expect("another hold's is its own");
         let elsewhere = Going::only(Path::new("/tern/paced/held"), "5e551011", now)
             .expect("and another node's hold of that name is another");
-        // Refused before its seat was told, it paces nothing.
+        // Refused before its session was told, it paces nothing.
         drop(first);
         let again = only("5e551011", 0).expect("a carry never told paces none");
         Going::told(folder, "5e551011", now);

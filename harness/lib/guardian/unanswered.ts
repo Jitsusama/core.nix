@@ -418,7 +418,8 @@ function seenFromTimer(): number | undefined {
  * guard's is drawn as it was, and that of a gate naming no guard,
  * which was never drawn, is kept to be counted. `since` is when its
  * panel had the screen, where it had: the report then says how long
- * it stood and the road it came down by, since the panel leaves this
+ * it stood, the road it came down by and that its guard keeps it to
+ * its window, where it does, since the panel leaves this
  * entry to its asker (lib/ui/panel/panel-answered.ts).
  */
 function refusalFor(asking: Asking, cause: Cause, since?: number): string {
@@ -428,6 +429,8 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 	}
 	const markdown = asking.guard !== undefined ? asking.body?.() : undefined;
 	const road = cause === "stopped" ? "stop" : "closer";
+	const atWindow = keptToWindow(asking.guard ?? "");
+	const kept = atWindow ? { atWindow: true as const } : {};
 	reportGuard({
 		guard: asking.guard ?? "",
 		kind: "unanswered",
@@ -435,7 +438,7 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 		...(markdown ? { body: markdown } : {}),
 		...(asking.guard === undefined ? { counted: true as const } : {}),
 		...(since !== undefined
-			? { answered: { road, waitedMs: Date.now() - since } as const }
+			? { answered: { road, waitedMs: Date.now() - since, ...kept } as const }
 			: {}),
 	});
 	return takenBackReason(asking, cause);

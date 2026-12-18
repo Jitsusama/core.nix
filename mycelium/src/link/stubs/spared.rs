@@ -29,17 +29,16 @@ pub const SPARED_FOR: Duration = Duration::from_secs(20);
 ///
 /// A machine stops being one as the other end says it links it no
 /// longer, or as more of its sessions are held here than one worker
-/// tells another, and either may turn back a moment on: two rooms
-/// that dial each other lost their link and made it again every few
-/// seconds, each saying the other gone and back, and a machine at
-/// its most crosses it as a session starts or ends. Each turn told
-/// the other end every session of that machine, or ended each there
-/// again, some 240 of each a minute to one room. So one spared
-/// stays spared until every choosing for [`SPARED_FOR`] found it no
-/// such machine, and one found such again meanwhile cost nothing
-/// either way, its time starting over the next it is found none. One
-/// told is spared by the first choosing that finds
-/// it linked, as ever.
+/// tells another, and either may turn back a moment on: two machines that
+/// dial each other lost their link and made it again every few seconds,
+/// each saying the other gone and back, and a machine at its most crosses
+/// it as a session starts or ends. Each turn told the other end every
+/// session of that machine, or ended each there again, some 240 of each a
+/// minute to one machine. So one spared stays spared until every choosing
+/// for [`SPARED_FOR`] found it no such machine, and one found such again
+/// meanwhile cost nothing either way, its time starting over the next it is
+/// found none. One told is spared by the first choosing that finds it
+/// linked, as ever.
 ///
 /// What that costs: an end that truly links a machine no longer is
 /// told its sessions that much later. Until then it knows them by

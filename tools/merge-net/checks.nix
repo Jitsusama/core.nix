@@ -8,6 +8,35 @@
   self,
   ...
 }:
+let
+  # The lines of the list `file` that name anything, trimmed.
+  named =
+    file:
+    lib.filter (line: line != "" && !lib.hasPrefix "#" line) (
+      map lib.trim (lib.splitString "\n" (builtins.readFile file))
+    );
+
+  # The names on a line of a list.
+  names = line: lib.filter (name: name != "") (lib.splitString " " line);
+
+  # The lines of the list `file` that aren't two names of checks the
+  # flake holds, the second named first by no line of that list nor of
+  # one of `beside`: a list of checks left unbuilt before a merge, each
+  # with the twin a gate builds in its place.
+  twinless =
+    file: beside:
+    let
+      left = map (line: lib.head (names line)) (lib.concatMap named ([ file ] ++ beside));
+      held = name: self.checks.x86_64-linux ? ${name};
+      paired =
+        line:
+        let
+          pair = names line;
+        in
+        builtins.length pair == 2 && lib.all held pair && !(lib.elem (lib.last pair) left);
+    in
+    lib.filter (line: !(paired line)) (named file);
+in
 {
   # clippy finds nothing in merge-net, its tests included.
   merge-net-passes-clippy = passesClippy "merge-net-passes-clippy" (
@@ -84,20 +113,7 @@
   # with nothing like it built before a merge. An empty list is no fault.
   every-check-left-to-the-net-has-its-twin =
     let
-      list = builtins.readFile ./left-to-the-net.txt;
-      lines = map lib.trim (lib.splitString "\n" list);
-      named = lib.filter (line: line != "" && !lib.hasPrefix "#" line) lines;
-      names = line: lib.filter (name: name != "") (lib.splitString " " line);
-      left = map (line: lib.head (names line)) named;
-      held = name: self.checks.x86_64-linux ? ${name};
-      paired =
-        line:
-        let
-          pair = names line;
-          twin = lib.last pair;
-        in
-        builtins.length pair == 2 && lib.all held pair && !(lib.elem twin left);
-      wrong = lib.filter (line: !(paired line)) named;
+      wrong = twinless ./left-to-the-net.txt [ ];
     in
     holds "every-check-left-to-the-net-has-its-twin" (
       "tools/merge-net/left-to-the-net.txt holds the line "
@@ -105,6 +121,27 @@
       + ", which isn't two names of checks the flake holds, the second left to the net by no "
       + "line: give it the check left and then its twin, each as `nix flake show` names it, "
       + "or take the line off, since changed-checks leaves a check unbuilt only by such a line."
+    ) (wrong == [ ]);
+
+  # Each line of left-to-the-merge.txt names two checks the flake holds,
+  # the one changed-checks leaves to the merge's own tree where it must
+  # build the crate's tests and the twin it builds in its place, and no
+  # twin is a check that list or the net's leaves unbuilt itself. A line
+  # whose first name is no check leaves nothing, with no word, and one
+  # whose twin is none, or is left too, would leave a check to the main
+  # that holds the merge with nothing like it built before. An empty list
+  # is no fault.
+  every-check-left-to-the-merge-has-its-twin =
+    let
+      wrong = twinless ./left-to-the-merge.txt [ ./left-to-the-net.txt ];
+    in
+    holds "every-check-left-to-the-merge-has-its-twin" (
+      "tools/merge-net/left-to-the-merge.txt holds the line "
+      + lib.concatStringsSep "; and the line " wrong
+      + ", which isn't two names of checks the flake holds, the second left unbuilt by no "
+      + "line of it or of left-to-the-net.txt: give it the check left and then its twin, "
+      + "each as `nix flake show` names it, or take the line off, since changed-checks "
+      + "leaves a check to the merge's own tree only by such a line."
     ) (wrong == [ ]);
 
   # A gate's first line names `nix run .#merge-net -- needs --touched` for

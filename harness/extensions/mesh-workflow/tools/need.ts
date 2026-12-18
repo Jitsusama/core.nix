@@ -25,6 +25,11 @@
  * said to its asker as at rest, never as ended, and not woken. A need
  * only such cells work on starts a cell as one no cell works on does.
  *
+ * Nor does a need take a cell by one word alone where many cells work
+ * on that word (lib/mesh/need-one-word.ts): the cell is passed by,
+ * said to its asker with the word and how many work on it, and the
+ * need goes on to a cell that works on more of it or starts one.
+ *
  * A need sent says what it is on its message (lib/mesh/need-onward.ts),
  * so the cell found for it by shared words can say it is no work of its
  * own, and its asker's harness sends it on (need-sent-on.ts): routed
@@ -57,6 +62,7 @@
 
 import { Type } from "@sinclair/typebox";
 import { needNamed } from "../../../lib/mesh/group.ts";
+import type { OneWordPassed } from "../../../lib/mesh/need-one-word.ts";
 import { MOST_NOT_MINE, type NeedPut } from "../../../lib/mesh/need-onward.ts";
 import { atRest, restedCells } from "../../../lib/mesh/need-passes-by.ts";
 import {
@@ -302,6 +308,7 @@ export async function needRead(
 			`no node answered to say which cell works on it, and a need is passed to nobody in its place. Ask again in a moment; if none answers then, name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
 		);
 	}
+	const { oneWord } = found;
 	const about = saidAs(found.words, written).join(" ");
 	// A cell named as ended that a presence lists was passed by at rest.
 	const passed = (found.ended ?? []).filter((one) => live.has(one));
@@ -317,7 +324,11 @@ export async function needRead(
 			away.length === 0
 				? `${asker} asks it past itself`
 				: `${away.join(", ")} said it is no work of ${away.length === 1 ? "its own" : "theirs"}`;
-		const why = `${said}, ${spent ? "as many as a need is sent on past" : "and no other cell works on a word of it"}.`;
+		const noOther =
+			oneWord === undefined
+				? "and no other cell works on a word of it"
+				: `and no other cell works on more of it than ${oneWord.word}, a word ${oneWord.held} cells work on`;
+		const why = `${said}, ${spent ? "as many as a need is sent on past" : noOther}.`;
 		const holder = await heldAlready(why);
 		if (holder !== undefined) return holder;
 		const cell = await cellFor(saidAs(words, written).join(" "), past);
@@ -326,27 +337,35 @@ export async function needRead(
 			`${why} It is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
 		);
 	}
-	if (found.words.length === 0) {
+	// A need past a cell one word found, left with only words its asker
+	// works on, is one no other cell works on more of, not the asker's.
+	const ownAlone = oneWord !== undefined && found.fit === asker;
+	if (found.words.length === 0 || ownAlone) {
+		// Cells work on a word of it where one was passed by for working
+		// on that word alone, so it is never said that none does.
+		const none =
+			oneWord === undefined
+				? `no word of its ${fromText ? "text" : "about"} is one any cell works on`
+				: `${oneWordClause(oneWord)}, and no cell there to take it works on more of it`;
 		if (fromText) {
 			return refused(
-				`no word of its text is one any cell works on, so it is counted as lost and passed to nobody in its place. Say what it is about in about, or name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
+				`${none}, so it is counted as lost and passed to nobody in its place. Say what it is about in about, or name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
 				true,
 			);
 		}
-		const holder = await heldAlready(
-			"no word of its about is one any cell works on.",
-		);
+		const holder = await heldAlready(`${none}.`);
 		if (holder !== undefined) return holder;
 		const cell = await cellFor(saidAs(words, written).join(" "));
-		if (cell?.holds) {
-			return held("no word of its about is one any cell works on.", cell);
-		}
+		if (cell?.holds) return held(`${none}.`, cell);
 		return refused(
-			`no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Say it in other words of the work, or name the peers it is for by address. ${FIND_WHO_OWNS_IT}${await recorded()}`,
+			`${none}, so it is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Say it in other words of the work, or name the peers it is for by address. ${FIND_WHO_OWNS_IT}${await recorded()}`,
 			true,
 		);
 	}
-	const rested = atRestClauses(passed, rest.sealed);
+	const rested = [
+		...atRestClauses(passed, rest.sealed),
+		...(oneWord === undefined ? [] : [oneWordClause(oneWord)]),
+	];
 	const gone = (found.ended ?? []).filter((one) => !live.has(one));
 	const ended = `${rested.map((clause) => ` ${clause}.`).join("")}${endedText(gone)}`;
 	// On 24 November a need about "dates delivery" went by delivery alone,
@@ -362,13 +381,18 @@ export async function needRead(
 	// numbered id, leg-27, only whole, and its parts not apart from it,
 	// since a leg-26 cell's leg is no work on it. A word kept that only
 	// ended cells work on, which routing says, is said whatever was dropped.
+	// Nor is a word many cells work on, by which alone no cell was taken
+	// (lib/mesh/need-one-word.ts): cells work on it, so it is not said
+	// that none does.
 	const kept = new Set(found.words);
 	const saying = new Set(words);
+	const common = new Set(oneWord?.common ?? []);
 	const unworked = words.filter(
 		(word) =>
 			word.length <= LONGEST_WORD &&
 			!saysWord(word, kept) &&
-			!partOfNumbered(word, saying),
+			!partOfNumbered(word, saying) &&
+			!common.has(word),
 	);
 	// Each list is said in the asker's words: roll back, not roll-back.
 	const unasked = (went: Went) =>
@@ -542,6 +566,15 @@ function atRestClauses(
 			"their hyphae are sealed, so they were passed by",
 		),
 	];
+}
+
+/**
+ * Which cell a need took by no one word that many cells work on, as a
+ * clause with no full stop, in the words a cell at rest is said by
+ * (lib/mesh/need-one-word.ts).
+ */
+function oneWordClause(passed: OneWordPassed): string {
+	return `${passed.cell} works on ${passed.word} alone of it, a word ${passed.held} cells work on, so it was passed by and not woken`;
 }
 
 /** Who was passed over for having ended, as a sentence, or nothing. */

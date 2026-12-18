@@ -24,6 +24,7 @@ import {
 	runSteps,
 	shellSteps,
 } from "../../../../lib/internal/priority/steps.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { PLACE_TOLD } from "./place-told.ts";
 import { job, NOW, ROOMY, startedAgo } from "./queue-line.ts";
 
@@ -63,11 +64,11 @@ describe("a walk of Wharf's objects", () => {
 			"git merge origin/main",
 			"git sparse-checkout add areas/tools",
 		]) {
-			expect(kindOf(walking, inWharf), walking).toBe("world-walk");
+			expect(kindOf(walking, inWharf), walking).toBe(WALK);
 		}
 		expect(
 			kindOf("git push", { ...PLACE_TOLD, cwd: `${home}/wharf`, home }),
-		).toBe("world-walk");
+		).toBe(WALK);
 	});
 
 	it("reads a walk against Wharf from wherever the command names it", () => {
@@ -86,12 +87,12 @@ describe("a walk of Wharf's objects", () => {
 			// Run from outside the tree, naming it.
 			"git -C /home/j/wharf/trees/w-main/src rebase origin/main",
 		]) {
-			expect(kindOf(walking, elsewhere), walking).toBe("world-walk");
+			expect(kindOf(walking, elsewhere), walking).toBe(WALK);
 		}
 		// Named outright, it needs no folder to be read from.
 		expect(
 			kindOf("cd ~/wharf/trees/a/src && git push", { ...PLACE_TOLD, home }),
-		).toBe("world-walk");
+		).toBe(WALK);
 		// The step said is the walk, not the `cd` before it.
 		expect(
 			whatOf("cd ~/wharf/trees/a/src && timeout 3600 git push origin x"),
@@ -149,10 +150,8 @@ describe("a walk of Wharf's objects", () => {
 	});
 
 	it("holds a walk to 6 GiB", () => {
-		expect(
-			needsGibOf(job("walk", { kind: "world-walk", what: "git push" })),
-		).toBe(6);
-		expect(needsGibOfCommand("world-walk", "cd x && git push")).toBe(6);
+		expect(needsGibOf(job("walk", { kind: WALK, what: "git push" }))).toBe(6);
+		expect(needsGibOfCommand(WALK, "cd x && git push")).toBe(6);
 	});
 
 	it("reads a long run of options in time that grows with it, not past it", () => {
@@ -162,7 +161,7 @@ describe("a walk of Wharf's objects", () => {
 		const runs = ["--a-b ".repeat(400), "-c ".repeat(60), "-C x ".repeat(60)];
 		for (const options of runs) {
 			const started = performance.now();
-			expect(kindOf(`git ${options}rebase x`, inWharf)).toBe("world-walk");
+			expect(kindOf(`git ${options}rebase x`, inWharf)).toBe(WALK);
 			expect(kindOf(`git ${options}nothing`, inWharf)).toBeUndefined();
 			expect(kindOf(`git ${options}status`, inWharf)).toBeUndefined();
 			expect(
@@ -177,11 +176,11 @@ describe("a walk of Wharf's objects", () => {
 		// seconds after the first would read the calm from before either.
 		const jobs = [
 			job("one", {
-				kind: "world-walk",
+				kind: WALK,
 				what: "git rebase",
 				started: startedAgo(10_000),
 			}),
-			job("two", { kind: "world-walk", what: "git push" }),
+			job("two", { kind: WALK, what: "git push" }),
 		];
 		const calm = { ...ROOMY, availableGib: 100, memoryFullMinute: 0 };
 		expect(nextTurn(jobs, calm, NOW)).toBeUndefined();
@@ -199,13 +198,13 @@ describe("a walk of Wharf's objects", () => {
 		// them would otherwise keep a rebase waiting a minute at a time.
 		const jobs = [
 			job("push", {
-				kind: "world-walk",
+				kind: WALK,
 				what: "git push",
 				walk: "push",
 				quick: true,
 				started: startedAgo(10_000),
 			}),
-			job("rebase", { kind: "world-walk", what: "git rebase", walk: "branch" }),
+			job("rebase", { kind: WALK, what: "git rebase", walk: "branch" }),
 		];
 		const calm = { ...ROOMY, availableGib: 100, memoryFullMinute: 0 };
 		expect(nextTurn(jobs, calm, NOW)?.id).toBe("rebase");
@@ -216,18 +215,18 @@ describe("a walk of Wharf's objects", () => {
 		// for the rebase: only the quick push's minute keeps it open.
 		const jobs = [
 			job("fetch", {
-				kind: "world-walk",
+				kind: WALK,
 				what: "git fetch",
 				started: startedAgo(RAMP_MS + 60_000),
 			}),
 			job("push", {
-				kind: "world-walk",
+				kind: WALK,
 				what: "git push",
 				walk: "push",
 				quick: true,
 				started: startedAgo(10_000),
 			}),
-			job("rebase", { kind: "world-walk", what: "git rebase", walk: "branch" }),
+			job("rebase", { kind: WALK, what: "git rebase", walk: "branch" }),
 		];
 		const calm = { ...ROOMY, availableGib: 100, memoryFullMinute: 0 };
 		expect(nextTurn(jobs, calm, NOW)?.id).toBe("rebase");
@@ -238,7 +237,7 @@ describe("a walk of Wharf's objects", () => {
 	it("runs at most two at once while memory flows, and lets others past", () => {
 		const long = startedAgo(RAMP_MS + 60_000);
 		const walk = (id: string, over: Partial<Job> = {}) =>
-			job(id, { kind: "world-walk", what: "git push", ...over });
+			job(id, { kind: WALK, what: "git push", ...over });
 		const running = [
 			walk("one", { started: long }),
 			walk("two", { started: long }),
@@ -265,8 +264,8 @@ describe("a walk of Wharf's objects", () => {
 	it("runs one at a time while memory has stalled everything 5% of the last minute", () => {
 		const long = startedAgo(RAMP_MS + 60_000);
 		const jobs = [
-			job("one", { kind: "world-walk", what: "git rebase", started: long }),
-			job("two", { kind: "world-walk", what: "git push" }),
+			job("one", { kind: WALK, what: "git rebase", started: long }),
+			job("two", { kind: WALK, what: "git push" }),
 		];
 		const plenty = { ...ROOMY, availableGib: 100 };
 		const stalled = { ...plenty, memoryFullMinute: ONE_WALK_FROM_PRESSURE };
@@ -286,7 +285,7 @@ describe("a walk of Wharf's objects", () => {
 	});
 
 	it("waits on memory like any job when its 6 GiB isn't free", () => {
-		const jobs = [job("walk", { kind: "world-walk", what: "git fetch" })];
+		const jobs = [job("walk", { kind: WALK, what: "git fetch" })];
 		const tight = { ...ROOMY, availableGib: 5 };
 		expect(nextTurn(jobs, tight, NOW)).toBeUndefined();
 		expect(waitReasons(jobs, tight, NOW).get("walk")).toBe("memory");
@@ -296,7 +295,7 @@ describe("a walk of Wharf's objects", () => {
 		const jobs = [
 			job("check", { kind: "vm-check", started: startedAgo(RAMP_MS + 60_000) }),
 			job("beside", { started: startedAgo(RAMP_MS + 60_000) }),
-			job("walk", { kind: "world-walk", what: "git push" }),
+			job("walk", { kind: WALK, what: "git push" }),
 		];
 		const lending = { ...ROOMY, lendingSince: NOW - 10_000 };
 		expect(nextTurn(jobs, lending, NOW)?.id).toBe("walk");
@@ -315,7 +314,7 @@ describe("walks of Wharf's objects among themselves", () => {
 	const long = startedAgo(RAMP_MS + 60_000);
 	const plenty = { ...ROOMY, availableGib: 100 };
 	const walk = (id: string, over: Partial<Job> = {}) =>
-		job(id, { kind: "world-walk", what: "git fetch", ...over });
+		job(id, { kind: WALK, what: "git fetch", ...over });
 
 	it("reads a plain fetch of origin's main as one, however it is written", () => {
 		// Each as an agent ran it on 4 and 5 November.

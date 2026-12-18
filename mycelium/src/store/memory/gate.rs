@@ -41,15 +41,21 @@ impl Gate {
         if let Some((gate, begun)) = gate {
             // A test no longer counting reads has let them go.
             let _ = begun.send(());
-            if PASSES.get() {
-                return;
-            }
-            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
-            drop(
-                gate.opened
-                    .wait_while(shut, |shut| *shut)
-                    .unwrap_or_else(PoisonError::into_inner),
-            );
+            gate.wait();
         }
+    }
+
+    /// Waits here until the gate is opened, unless the calling
+    /// thread's reads pass ([`super::Memory::pass_reads_here`]).
+    pub(super) fn wait(&self) {
+        if PASSES.get() {
+            return;
+        }
+        let shut = self.shut.lock().unwrap_or_else(PoisonError::into_inner);
+        drop(
+            self.opened
+                .wait_while(shut, |shut| *shut)
+                .unwrap_or_else(PoisonError::into_inner),
+        );
     }
 }

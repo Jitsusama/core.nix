@@ -23,10 +23,9 @@ use crate::node::{ANSWERED_HERE, AS_A_LINE_BEGINS};
 /// How long a case waits for an answer that may never come.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-// A room's sessions reach the node through the worker socket alone,
-// and those answers were still made, and written as JSON, on the
-// thread every link's hearing and sending shares, as the node's own
-// socket's were.
+// A worker's sessions reach the node through the worker socket alone, and
+// those answers were still made, and written as JSON, on the thread every
+// link's hearing and sending shares, as the node's own socket's were.
 #[tokio::test]
 async fn a_read_through_the_worker_socket_is_answered_apart_from_the_nodes_thread() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -1,12 +1,11 @@
-//! What the telling of a seat nothing said again said untruly or to
-//! the seat itself: the log's reason where a seat this node can't
-//! read is told to nobody, a seat that names its own session's id
-//! as its orchestrator, an unread seat the book names as its own
-//! hold's starter, one the book names alone, one that names an
-//! address past those its connection keeps, one whose presence
-//! lists names that other sessions answer to, one that names a lead
-//! no session answers to, and one read while the reading of the
-//! presences is short. Last, each half of whose names are a seat's
+//! What the telling of a session nothing said again said untruly or to the
+//! session itself: the log's reason where a session this node can't read is
+//! told to nobody, a session that names its own id as its orchestrator, an
+//! unread session the book names as its own hold's starter, one the book
+//! names alone, one that names an address past those its connection keeps,
+//! one whose presence lists names that other sessions answer to, one that
+//! names a lead no session answers to, and one read while the reading of
+//! the presences is short. Last, each half of whose names are a session's
 //! own that nothing else held.
 
 use serde_json::json;
@@ -516,7 +515,7 @@ fn answered_more(shared: &Shared<Memory>, holdings: &Holdings) {
 
 // The first address is the one its connection took, not the first
 // its presence lists now: a presence written again with its lead
-// first makes that lead no name of the seat's.
+// first makes that lead no name of the session's.
 #[tokio::test(start_paused = true)]
 async fn a_session_whose_presence_lists_its_lead_first_is_told_of_to_that_lead() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -708,9 +707,9 @@ async fn a_session_the_book_names_as_its_own_starter_is_told_of_at_that_address(
 }
 
 // The first address a connection took is its session's word too:
-// a seat that connected under its hold's starter's address, first
-// of two, was that starter to this node, and nobody was told. The
-// starter is told.
+// a session that connected under its hold's starter's address, first of
+// two, was that starter to this node, and nobody was told. The starter is
+// told.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_connects_under_its_starters_address_first_has_that_starter_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -732,11 +731,11 @@ async fn a_session_that_connects_under_its_starters_address_first_has_that_start
     );
 }
 
-// What a seat answers to is kept with its connection, which stands
-// through a reading that comes up short. An unread seat the book
-// names as its own hold's starter was told to the owner alone, by
-// the first address its connection took. That address is its
-// session's word, so the starter is told beside the owner.
+// What a session answers to is kept with its connection, which stands
+// through a reading that comes up short. An unread session the book names
+// as its own hold's starter was told to the owner alone, by the first
+// address its connection took. That address is its session's word, so the
+// starter is told beside the owner.
 #[tokio::test(start_paused = true)]
 async fn an_unread_session_the_book_names_as_its_own_starter_has_both_its_cells_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
