@@ -27,13 +27,30 @@
 //! between them reads as moved at the next look and is read whole again,
 //! where the other order would keep an old `memory.stat` beside the new
 //! `memory.current` until the piece next moved.
+//!
+//! Of the three cheap files only `memory.current` moves unsaid. The
+//! kernel names a `memory.high` written and a `memory.events` it counted
+//! in to whoever watches the piece's folder (`src/wrote.rs`), and in the
+//! lab of 18 December, 170 pieces beside a thousand processes, reading
+//! the two of every piece each second to find them as they stood was a
+//! tenth of what the sorter cost. So each piece's folder is watched, and
+//! its `memory.high` and `memory.events` are read only at a look the
+//! kernel named one of them before, or where its `memory.current` moved.
+//! A piece whose folder can't be watched has all three read at every
+//! look, as all had. A name the kernel never said is found at the piece's
+//! next whole read, a minute of looks on at most.
 
 use std::collections::HashMap;
+use std::ffi::{OsStr, c_int};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use super::{High, Seen, high, holding, met};
 use crate::kept;
+use crate::wrote::Wrote;
+
+/// The files of a piece the kernel names when they are written.
+const SAID: [&str; 2] = ["memory.high", "memory.events"];
 
 /// How many looks a piece whose cheap files stand goes before it is read
 /// whole all the same: a minute of them.
@@ -48,6 +65,11 @@ struct Open {
     /// Its `memory.current`, `memory.high` and `memory.events`, one after
     /// another, as they read then.
     stood: Vec<u8>,
+    /// How much of that is its `memory.current`.
+    current_stood: usize,
+    /// What its folder's names are taken by, or none where it isn't
+    /// watched.
+    watched: Option<c_int>,
     seen: Seen,
     /// How many looks are left before it is read whole whatever it reads.
     due: u32,
@@ -57,8 +79,10 @@ struct Open {
 
 impl Open {
     /// The files of the piece in `folder`, or none where one can't be
-    /// opened, as of a piece that has ended.
-    fn opened(unit: &str, folder: &Path) -> Option<Self> {
+    /// opened, as of a piece that has ended. Its folder is watched by
+    /// `wrote` before any is read, so what is written after is named.
+    fn opened(unit: &str, folder: &Path, wrote: Option<&mut Wrote>) -> Option<Self> {
+        let watched = wrote.and_then(|wrote| wrote.watch(folder));
         // One that can't be opened has gone, which is seen as unread.
         let open = |file: &str| File::open(folder.join(file)).ok();
         Some(Self {
@@ -67,6 +91,8 @@ impl Open {
             events: open("memory.events")?,
             stat: open("memory.stat")?,
             stood: Vec::new(),
+            current_stood: 0,
+            watched,
             seen: unread(unit),
             due: 0,
             at: 0,
@@ -74,23 +100,36 @@ impl Open {
     }
 
     /// The piece as it reads now, or none where a file of it can't be
-    /// read any more, at the look counted `look`. `cheap` and `text` are
-    /// what the files are read into.
-    fn read(&mut self, look: u64, cheap: &mut Vec<u8>, text: &mut Vec<u8>) -> Option<&Seen> {
+    /// read any more, at the look counted `look`. `said` is whether its
+    /// ceiling or its count of meeting it may have been written since the
+    /// last look, and `cheap` and `text` are what the files are read
+    /// into.
+    fn read(
+        &mut self,
+        look: u64,
+        said: bool,
+        cheap: &mut Vec<u8>,
+        text: &mut Vec<u8>,
+    ) -> Option<&Seen> {
         self.at = look;
         cheap.clear();
-        let mut ends = [0; 3];
-        for (end, file) in ends
-            .iter_mut()
-            .zip([&self.current, &self.high, &self.events])
-        {
+        if !kept::read(&self.current, text, false) {
+            return None;
+        }
+        cheap.extend_from_slice(text);
+        self.due = self.due.saturating_sub(1);
+        let stands = self.stood.get(..self.current_stood) == Some(cheap.as_slice());
+        if !said && self.due > 0 && stands {
+            return Some(&self.seen);
+        }
+        let mut ends = [cheap.len(); 3];
+        for (end, file) in ends[1..].iter_mut().zip([&self.high, &self.events]) {
             if !kept::read(file, text, false) {
                 return None;
             }
             cheap.extend_from_slice(text);
             *end = cheap.len();
         }
-        self.due = self.due.saturating_sub(1);
         if self.due > 0 && *cheap == self.stood {
             return Some(&self.seen);
         }
@@ -104,6 +143,7 @@ impl Open {
         self.seen.met = said(&cheap[ends[1]..ends[2]]).as_deref().and_then(met);
         self.seen.holding = said(text).as_deref().and_then(holding);
         std::mem::swap(&mut self.stood, cheap);
+        self.current_stood = ends[0];
         self.due = WHOLE;
         Some(&self.seen)
     }
@@ -121,7 +161,6 @@ fn unread(unit: &str) -> Seen {
 }
 
 /// Every piece's files, kept open from one look to the next.
-#[derive(Default)]
 pub struct Reads {
     /// Each piece's, by its cgroup's folder, so a unit moved to another
     /// slice is opened where it is now.
@@ -132,13 +171,43 @@ pub struct Reads {
     opened: u32,
     cheap: Vec<u8>,
     text: Vec<u8>,
+    /// What the kernel names of each piece's folder, or none where
+    /// nothing is watched.
+    wrote: Option<Wrote>,
+}
+
+impl Default for Reads {
+    /// Reads that watch each piece's folder, where the kernel gives a
+    /// watch.
+    fn default() -> Self {
+        Self {
+            wrote: Wrote::new(),
+            ..Self::unwatched()
+        }
+    }
 }
 
 impl Reads {
+    /// Reads that watch nothing, and so read every piece's three cheap
+    /// files at every look.
+    fn unwatched() -> Self {
+        Self {
+            open: HashMap::new(),
+            look: 0,
+            opened: 0,
+            cheap: Vec::new(),
+            text: Vec::new(),
+            wrote: None,
+        }
+    }
+
     /// Each of the `pieces` as it reads now. The files of a piece no
     /// longer among them are closed.
     pub fn see(&mut self, pieces: &[(String, PathBuf)]) -> Vec<Seen> {
         self.look += 1;
+        if let Some(wrote) = &mut self.wrote {
+            wrote.drain();
+        }
         let seen = pieces
             .iter()
             .map(|(unit, folder)| self.piece(unit, folder))
@@ -153,15 +222,22 @@ impl Reads {
     /// and another may stand at its path by now.
     fn piece(&mut self, unit: &str, folder: &Path) -> Seen {
         if let Some(open) = self.open.get_mut(folder) {
-            if let Some(seen) = open.read(self.look, &mut self.cheap, &mut self.text) {
+            // What can't be named, as of a folder not watched, is read.
+            let said = self
+                .wrote
+                .as_mut()
+                .zip(open.watched)
+                .and_then(|(wrote, watched)| wrote.take(watched))
+                .is_none_or(|names| SAID.iter().any(|file| names.contains(OsStr::new(file))));
+            if let Some(seen) = open.read(self.look, said, &mut self.cheap, &mut self.text) {
                 return seen.clone();
             }
             self.open.remove(folder);
         }
-        let Some(mut open) = Open::opened(unit, folder) else {
+        let Some(mut open) = Open::opened(unit, folder, self.wrote.as_mut()) else {
             return unread(unit);
         };
-        let read = open.read(self.look, &mut self.cheap, &mut self.text);
+        let read = open.read(self.look, true, &mut self.cheap, &mut self.text);
         let Some(seen) = read.cloned() else {
             return unread(unit);
         };
@@ -283,6 +359,46 @@ mod tests {
         assert_eq!(
             reads.see(&pieces),
             [piece("work.scope", High::At(900), 500, 400, 4)]
+        );
+    }
+
+    /// Moves the ceiling of the piece in `folder` to none through another
+    /// name of its `memory.high`, in a folder of the case's own, so the
+    /// kernel says nothing of it to who watches the piece's.
+    fn lift_unsaid(folder: &Path, name: &str) -> crate::tests::OwnDir {
+        let other = own_dir(name);
+        fs::hard_link(folder.join("memory.high"), other.0.join("high")).unwrap();
+        fs::write(other.0.join("high"), "max\n").unwrap();
+        other
+    }
+
+    #[test]
+    fn a_ceiling_the_kernel_named_nothing_of_is_not_read_until_the_piece_is_read_whole() {
+        let dir = own_dir("jobs-sorter-cache-reads-unsaid");
+        let pieces = one(&dir.0);
+        write(&pieces[0].1, 700, "900", 0, 300);
+        let mut reads = Reads::default();
+        // The second look takes what was written before the first.
+        reads.see(&pieces);
+        reads.see(&pieces);
+        let _other = lift_unsaid(&pieces[0].1, "jobs-sorter-cache-reads-unsaid-other");
+        let lifted = piece("work.scope", High::None, 300, 400, 0);
+        let looks = (2..=WHOLE).find(|_| reads.see(&pieces) == [lifted.clone()]);
+        assert_eq!(looks, Some(WHOLE), "its ceiling was read before it was due");
+    }
+
+    #[test]
+    fn a_piece_whose_folder_is_not_watched_has_its_ceiling_read_at_every_look() {
+        let dir = own_dir("jobs-sorter-cache-reads-unwatched");
+        let pieces = one(&dir.0);
+        write(&pieces[0].1, 700, "900", 0, 300);
+        let mut reads = Reads::unwatched();
+        reads.see(&pieces);
+        reads.see(&pieces);
+        let _other = lift_unsaid(&pieces[0].1, "jobs-sorter-cache-reads-unwatched-other");
+        assert_eq!(
+            reads.see(&pieces),
+            [piece("work.scope", High::None, 300, 400, 0)]
         );
     }
 

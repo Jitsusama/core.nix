@@ -140,6 +140,7 @@ pub mod idle_bounds;
 pub mod install;
 pub mod itself;
 pub mod kept;
+mod lasting;
 pub mod lend;
 pub mod lines;
 pub mod link;

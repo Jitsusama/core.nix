@@ -1,7 +1,8 @@
 // The places of the launcher's own that a look may name by a link, and what
 // a look naming one says of it. A look laid on this machine opens such a
 // link by the desktop's handler (mycelium-link), which asks the launcher
-// for the place from outside. A look a far session raised as its want is
+// for the place from outside. A look a far session raised as its want, or
+// says in its presence once that want is gone (LookStands.js's record), is
 // read here instead, so its row goes to the place inside the launcher, as
 // a door does (Doors.qml's toPlace): its Return runs with the launcher up,
 // and a link from outside opens nothing over a launcher in use. Before,
@@ -55,11 +56,14 @@ function pointing(given) {
         : { title: called, target: given.target, kind: "page", place };
 }
 
-// Whether look `one`'s row goes to a place inside the launcher: a want's
-// alone, since a file's look is opened once the launcher is gone, by the
-// desktop's handler.
-function goesTo(one) {
-    return one?.want !== undefined && one.kind === "page" && typeof one.place === "string";
+// Whether look `one`'s row goes to a place inside the launcher: a want's,
+// and one its session's presence says (`said`, LookStands.js's stood),
+// whose record there held it to a place's link. Never a file's of the
+// looks folder, whatever place it says: it is opened once the launcher is
+// gone, by the desktop's handler.
+function goesTo(one, said) {
+    return (one?.want !== undefined || said === true) && one?.kind === "page"
+        && typeof one.place === "string";
 }
 
 // Which kind of thing `place` names by a step of its link, "cell", "quest"

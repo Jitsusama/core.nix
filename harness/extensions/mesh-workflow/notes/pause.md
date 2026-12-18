@@ -17,9 +17,11 @@ Presence says `paused`, and a reload or a park keeps it.
 ## Left for a Session That Isn't Running
 
 A pause left for a session that isn't running waits in its
-inbox, which a session first takes three seconds after it
-starts; its start reads what waits there before it hands
-anything over, so a message that woke it starts no run either.
+inbox, which a session first takes once every extension has
+started ([When a Start First Looks](steer.md#when-a-start-first-looks));
+its start reads what waits there before it hands anything over
+and before that look is made, so a message that woke it starts
+no run either.
 
 One gone by that first look, taken back or taken by another
 session of the address, held nothing: the session is then asked

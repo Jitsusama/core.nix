@@ -14,7 +14,9 @@ What `../through.rs` keeps apart from itself for its length:
   wait is for: little before a wait's first look and twice as long
   before each after it, up to the steady pace; and the watch on
   their handover that ends a look's sleep the moment a done file
-  or a refusal lands there, where the kernel gives one.
+  or a refusal lands there, where the kernel gives one, kept on
+  the nearest folder above a handover that isn't made, no higher
+  than the scratch and through no link, until it is.
 - `mark_named.rs`: whether a session's name can name a mark in a
   handover, and whether a line is the one line a mark keeps.
 - `may_be_given.rs`: whether a worker may be given a session on a

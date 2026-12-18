@@ -454,12 +454,13 @@ describe("a landing named ahead that is dropped", () => {
 		expect(partsAt(at)).toEqual([...others, `${SESSION}0.ahead`].sort());
 	});
 
-	it("says it had nothing where nothing of the session's stood, scratch or none", async () => {
+	it("says it had nothing where nothing of the session's stood, scratch or none, and makes no scratch to say so", async () => {
 		const at = ends();
+		const empty = folder(made, "empty");
 
 		const none = await drops(at);
 		const nowhere = await asked(
-			folder(made, "empty"),
+			empty,
 			LANDS,
 			{ from: LEFT },
 			{ dropped: true },
@@ -470,6 +471,7 @@ describe("a landing named ahead that is dropped", () => {
 			code: 0,
 		});
 		expect(nowhere).toEqual(none);
+		expect(readdirSync(empty), "no scratch is made").toEqual([]);
 	});
 
 	it("leaves only a pass that holds the scratch whole to be laid after it", async () => {

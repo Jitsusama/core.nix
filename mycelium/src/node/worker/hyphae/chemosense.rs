@@ -11,9 +11,12 @@
 //! says of its own records stands second in the answer under the
 //! name the link knows it by ([`elsewhere`]). No document crosses to
 //! be searched here: the words go, and rows come back. While that
-//! machine answers no other is asked; where it says nothing the
-//! workers beside this one are ([`beside`]). A machine asked passes
-//! the ask on to none.
+//! machine answers no other is asked; where it says nothing, what
+//! this node kept of the quests it read from that machine is read
+//! for the words too (`kept_read`), and said under this machine's
+//! name after that machine's silence, and the workers beside this
+//! one are asked ([`beside`]). A machine asked passes the ask on
+//! to none.
 //!
 //! A node that hangs from no machine holds no worker's records but
 //! those shared with it, so one a worker alone keeps is no file
@@ -48,7 +51,7 @@ use super::super::super::{Shared, write};
 use super::super::reads::{self, Asker};
 use super::super::{Reply, Said};
 use super::own_socket::{self, Own};
-use super::{reader_in, session_in};
+use super::{kept_read, reader_in, session_in};
 use crate::link::starts::Reader;
 use crate::link::starts::chemosense::Sought;
 use crate::store::Store;
@@ -136,8 +139,9 @@ pub(in crate::node) async fn beside_own<S: Store>(
 /// What the machine this node hangs from says of its own records to
 /// `asking`, for the session that runs where `reader` says, or why
 /// it says nothing and,
-/// after that, what the workers beside this one say
-/// ([`beside::asked`]). Where this node hangs from no machine, what
+/// after that, what this node kept of that machine's quests says
+/// ([`kept_read::chemosensed`]), where it keeps any, and what the
+/// workers beside this one say ([`beside::asked`]). Where this node hangs from no machine, what
 /// each machine its links reach says, all asked at once; and none
 /// for an ask that reads only this realm's named quests, which a
 /// link's end puts and no machine passes on.
@@ -169,8 +173,11 @@ async fn elsewhere<S: Store>(
         Err(why) => why,
     };
     let left = MAKER_WITHIN.saturating_sub(began.elapsed());
-    let beside = beside::asked(&shared.asks, Some(&*maker), &sought, left).await;
+    let beside = beside::asked(&shared.asks, Some(&*maker), &sought, left);
+    let kept = kept_read::chemosensed(shared, &sought);
+    let (kept, beside) = tokio::join!(kept, beside);
     let mut machines = vec![OneMachine::silent(maker.to_string(), why)];
+    machines.extend(kept.map(|said| OneMachine::said(shared.machine.clone(), said)));
     machines.extend(beside);
     machines
 }

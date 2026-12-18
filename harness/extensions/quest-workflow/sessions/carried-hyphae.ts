@@ -35,15 +35,13 @@
  * still keeps attached, such a hypha isn't said to be ended: it may
  * be worked there daily. Its sealing says so on every machine.
  *
- * It doesn't ask whether the node is there, as the pass over ended
- * hyphae's trees does before it reads the cells present: the pass it
- * answers asks it only once the node has said, at every socket, how
- * the trees' sessions stand, by the reader, which a node answers from
- * outside every hold. The other ask lists the node's sessions, which
- * a node does for a session's hold alone, so a sweep the machine's
- * timer runs never heard one: on 18 December 2026 two cloud machines'
- * first listings of their carried trees each said only that the node
- * didn't answer.
+ * Whether the node is there is asked as the pass over ended hyphae's
+ * trees asks it, by the reader, which a node answers from outside
+ * every hold, and held to the check of how the node is asked that the
+ * sweep's runner hands in: left out, nothing is said of any hypha, and
+ * the pass this answers takes nothing. A presence file on this
+ * machine's mesh that reads as none, while no node says its session
+ * ended, leaves it unsaid too, as it does there.
  *
  * Known wrong: a hypha keeps a session's record only so long, so a
  * session none names any more is no hypha's here, and its tree stays
@@ -64,11 +62,7 @@ import {
 	sessionsRead,
 } from "../../../lib/internal/quest/sessions/seat-sessions.ts";
 import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
-import {
-	cellsPresent,
-	type EndedTreesAsking,
-	endedHyphae,
-} from "./ended-trees-swept.ts";
+import { type EndedTreesAsking, endedHyphae } from "./ended-trees-swept.ts";
 
 /** A hypha with what it is to the trees asked after. */
 interface Found extends HyphaOfCarried {
@@ -87,16 +81,13 @@ const KEPT_ELSEWHERE =
 /** What is said of a hypha ended only by its quiet days here. */
 const QUIET = "has had no live cell for seven days";
 
-/** The node's answer, which the pass this answers heard before it asked. */
-const NODE_ANSWERED = async (): Promise<unknown> => true;
-
 /**
  * What the hyphae under `questsRoot`, in any realm, say of `trees`:
  * the hyphae of each, and which of them nobody will come back to; or
  * why that can't be told.
  */
 export async function hyphaeOfCarried(
-	asking: Pick<EndedTreesAsking, "questsRoot" | "env" | "sight">,
+	asking: Pick<EndedTreesAsking, "questsRoot" | "env" | "frees" | "sight">,
 	trees: readonly CarriedAsked[],
 ): Promise<HyphaeWord> {
 	const sessions = new Set(trees.flatMap((tree) => tree.sessions));
@@ -135,12 +126,9 @@ export async function hyphaeOfCarried(
 		found.set(id, { id, dir: entry.dir, names, lists, elsewhere });
 		return true;
 	};
-	let ended: Awaited<ReturnType<typeof endedHyphae>>;
+	let judged: Awaited<ReturnType<typeof endedHyphae>>;
 	try {
-		ended = await endedHyphae(
-			{ ...asking, sight: { node: NODE_ANSWERED, ...asking.sight } },
-			asked,
-		);
+		judged = await endedHyphae(asking, asked);
 	} catch (error) {
 		if (!(error instanceof LeftUnread)) throw error;
 		return {
@@ -148,23 +136,9 @@ export async function hyphaeOfCarried(
 			once: "that is mended",
 		};
 	}
-	if (!Array.isArray(ended)) return ended;
-	let present: Set<string>;
-	try {
-		present = new Set(
-			(asking.sight?.presences ?? cellsPresent)().flatMap((one) =>
-				one.session === undefined ? [] : [one.session],
-			),
-		);
-	} catch (error) {
-		const why = error instanceof Error ? error.message : String(error);
-		return {
-			none: `the cells present on its mesh couldn't be read: ${why}`,
-			once: "that is mended",
-		};
-	}
+	if ("none" in judged) return judged;
 	const why = new Map(
-		ended.map((one) => [one.id, one.sealed ? "is sealed" : QUIET]),
+		judged.ended.map((one) => [one.id, one.sealed ? "is sealed" : QUIET]),
 	);
 	const hyphae = [...found.values()].map((one) => {
 		const over = why.get(one.id);
@@ -185,6 +159,7 @@ export async function hyphaeOfCarried(
 			const at = resolvedPath(path);
 			return hyphae.filter((one) => one.lists.includes(at));
 		},
-		present,
+		// Read once, with the cells that keep their hyphae from ending.
+		present: new Set(judged.sessions),
 	};
 }

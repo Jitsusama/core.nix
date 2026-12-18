@@ -147,6 +147,11 @@ fn an_hour_says_what_it_read_from_disk_as_it_ends() {
     let ran = hour(sound.path(), &[]);
     assert!(ran.status.success(), "cadence failed");
     said_once(&ran);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        said.contains("; while these were read: the sessions' calls "),
+        "the hour didn't say what it read while it read the sessions' calls: {said}"
+    );
     let unlocked = account();
     let folder = unlocked.path().join("state/cadence");
     fs::create_dir_all(folder.join("findings.jsonl.lock")).expect("a lock that won't open");

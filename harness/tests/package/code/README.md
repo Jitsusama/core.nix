@@ -7,7 +7,8 @@ go, each catch in the cloud guard is counted for its file, a linter is turned of
 than before, a test is skipped where it is written no more often than
 before, a test imports each shell script it runs, a host case
 marked as one platform's alone names Linux, one script alone runs ssh
-itself, no code asks for the hypha tool by the name it had, and googleapis' types come from each API's own module, so a
+itself, no code asks for the hypha tool by the name it had, no code runs
+mycelium by its bare name past the program its machine's node runs, and googleapis' types come from each API's own module, so a
 typecheck reads six APIs rather than 328, and the model providers'
 SDKs stay out of it. Every Chrome the package starts keeps to the
 pipe, importing the web analysis starts no browser and loads no

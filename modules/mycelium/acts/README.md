@@ -18,6 +18,7 @@ all.
 | `checks.nix`      | what both roads grant, and what an act the account does    |
 |                   | is, read from a machine's evaluation                       |
 | `checks-kept.nix` | of those, what a reaching act writes and is told           |
+| `checks-path.nix` | of those, an act whose one word is a path                  |
 
 An act root does takes nothing from whoever asks. On NixOS its unit starts with
 systemd's own environment, is ended once it outlasts the seconds the act
@@ -88,6 +89,18 @@ its node refuses an ask that hands it one. An act root does takes none:
 a unit is started with nothing, and the sudoers line names no argument.
 A node from before the word leaves the whole act out.
 
+The word may be a file's path instead. The act then names the folders it
+may be under (`takes.path`), each a path from the root, and the node runs
+it only for an ask whose word is a path from the root under one of them,
+every part a name and none `.` or `..`. The node reads the word's
+letters and follows no link. So a link under a listed folder is handed
+on as any name there is, and the command opens it wherever it leads:
+what a listed folder may hold, and who may write there, is the care of
+whoever declares it. A name with a space, a quote, a backslash or a
+letter outside ASCII is no word, so such a file can't be named to the
+act. An act names hosts or folders, never both, and a node from before
+a word could be a path runs such an act for no one.
+
 An act the account does may be fed its asker's input too. It names the
 most bytes of it (`takes.input`, a whole number from 1 to 16777216),
 which the declaration hands the node beside the hosts, under `takes`.
@@ -130,9 +143,11 @@ writes still goes back to whoever asked.
 Such an act keeps nothing it writes but what it names of that home
 (`writes`): each a folder under it, which its program makes where it is
 not there and binds within the fence to be read and changed, after what
-the act sees. So nothing it sees is at or under one. What a steered
-command leaves there stays, for whatever of the account's reads that
-folder next: name only a folder kept for the act.
+the act sees. So nothing it sees is at or under one. Where a link
+stands at such a folder or on the way to it, the program says so and
+the act's command never runs. What a steered command leaves there
+stays, for whatever of the account's reads that folder next: name only
+a folder kept for the act.
 
 And it is told what its fence hides only by a command the machine names
 (`told`), each under a variable's name: the account runs that command
@@ -152,8 +167,9 @@ declaration hands the node as `typed_within_s`. The node then runs it
 only for a session it saw them write to itself, no more than those
 seconds ago, and refuses any other and every strictly fenced asker; the
 person asking at the machine itself is held to no line. Three things
-count as their line: one sent to the session from the launcher, as this
-machine's node proves, one the session's own pi said typed here where
+count as their line: one sent to the session from the launcher or the
+portal, as this machine's node proves, one the session's own pi said
+typed here where
 its commands are fenced away from it, and a key typed in a window joined
 to the session, on the word of the program that hands it on, which the
 machine names to its node (`provesKeys`). Where the machine names none,

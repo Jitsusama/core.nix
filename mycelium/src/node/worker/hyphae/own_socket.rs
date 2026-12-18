@@ -19,16 +19,23 @@
 //! strict agent, a process no one session is proved to ask as, and
 //! the end of a link, which names who asked and whose ask no
 //! machine passes on.
+//!
+//! The end of a link is answered one thing more, of a node that
+//! hangs from a machine: what the node kept of the quests it read
+//! from that machine ([`kept_for_a_link`], [`sensed_with_kept`]),
+//! so a session on a machine beside reads them while that machine
+//! gives no answer. Its link judged who reads which before it
+//! asked.
 
 use super::super::super::asker::host::named;
 use super::super::super::hyphae::Holding;
 use super::super::super::{Shared, runs_in};
 use super::super::{Said, own};
-use super::{Hung, One, beside_alone, hung_for, reader_in, session_in};
+use super::{Hung, One, beside_alone, hung_for, kept_read, reader_in, session_in};
 use crate::declared::Kind;
 use crate::link::starts::Reader;
 use crate::store::Store;
-use crate::wire::{By, Hypha, Reply, Response};
+use crate::wire::{By, Chemosense, Hypha, OneSaid, Reply, Response};
 
 /// A session that asks at this node's own socket and for which
 /// other machines are asked.
@@ -102,6 +109,41 @@ pub(super) async fn asking<S: Store>(shared: &Shared<S>) -> Option<Own> {
     }
     own::still_the_asker(client, &shared.processes).ok()?;
     shared.session_alone().await.ok().map(Own::Alone)
+}
+
+/// What this node kept of the hypha `quest` names, and its
+/// `document` where one is named, for `by`, the end of a link that
+/// asks at the node's own socket ([`kept_read::for_a_link`]): only
+/// of a hypha the node's index holds none of, which its own store
+/// has refused. None where it keeps none of it.
+pub(in crate::node) async fn kept_for_a_link<S: Store>(
+    shared: &Shared<S>,
+    by: &str,
+    quest: &str,
+    document: Option<&str>,
+) -> Option<Hypha> {
+    if !matches!(shared.hyphae.named(quest), Holding::Unheld) {
+        return None;
+    }
+    kept_read::for_a_link(shared, by, quest, document).await
+}
+
+/// `own`, what this node says of its own records to the recall
+/// `asked`, with what it says of the hyphae it kept, as one answer
+/// ([`OneSaid::with`]): for `by`, the end of a link, which lets one
+/// answer cross and that of this machine alone. `own` as it is
+/// where the node keeps none.
+pub(in crate::node) async fn sensed_with_kept<S: Store>(
+    shared: &Shared<S>,
+    by: String,
+    asked: Chemosense,
+    own: OneSaid,
+) -> OneSaid {
+    let most = asked.most;
+    match kept_read::sensed(shared, by, asked).await {
+        Some(kept) => own.with(kept, most),
+        None => own,
+    }
 }
 
 /// What the machines beside this node answer for the hypha `quest`,

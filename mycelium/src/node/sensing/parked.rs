@@ -66,7 +66,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .map(|session| session.id.clone())
             .collect();
         if parked.is_empty() {
-            self.sensing.rousings.hold(Vec::new(), 0);
+            self.sensing.rousings.hold(Vec::new());
             return (sessions, held);
         }
         let (mut parks, _) = super::super::feeding::wakeable(
@@ -110,11 +110,15 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 held.insert(session.id.clone(), last.max(seen));
             }
         }
-        let seq = self.sensing.tray.seq();
-        let roused = parks
-            .into_iter()
-            .filter(|park| ended.contains(&park.session));
-        self.sensing.rousings.hold(roused.collect(), seq);
+        let tray = &self.sensing.tray;
+        let seq = tray.seq();
+        let roused = (parks.into_iter())
+            .filter(|park| ended.contains(&park.session))
+            .map(|park| {
+                let after = tray.unshown_after(&park.session, seq);
+                (park, after)
+            });
+        self.sensing.rousings.hold(roused.collect());
         (sessions, held)
     }
 }

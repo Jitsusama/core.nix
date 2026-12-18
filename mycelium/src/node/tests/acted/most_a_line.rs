@@ -23,7 +23,7 @@ use super::*;
 /// session the person wrote to in the last half hour and at most
 /// `most` times for each line of theirs, beside what it declares
 /// already.
-fn declares_most(skiff: &Shared<Memory>, most: u32) {
+pub(super) fn declares_most(skiff: &Shared<Memory>, most: u32) {
     let declares = fs::read(&skiff.declared).expect("skiff declares");
     let mut declares: Value = serde_json::from_slice(&declares).expect("it is JSON");
     declares["acts"] = json!({ACT: {"runs": [stored("printf"), "skiff ran"],
@@ -46,7 +46,7 @@ async fn person_writes_to(skiff: &Shared<Memory>, address: &str) {
 /// What refuses [`ACT`] to the session at `address` once skiff began
 /// it `times` for the person's newest line to that session, which
 /// is the most its row lets a line.
-fn spent(times: &str, address: &str) -> String {
+pub(super) fn spent(times: &str, address: &str) -> String {
     format!(
         "skiff ran {ACT} {times} for the person's newest line to {address}, its most a \
          line. Tell their steward what it would do, or ask once they write to {address} \

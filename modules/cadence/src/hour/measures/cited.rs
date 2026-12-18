@@ -21,16 +21,19 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
-use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Seek, SeekFrom};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{Class, DAY, Measure, count, seconds, short};
+use crate::hour::reads;
 use crate::mesh::{Mesh, Sent};
 
 pub mod answered;
+mod logs;
 
 /// The key the count of lines citing no owner takes.
 pub const KEY: &str = "lines-uncited";
@@ -54,12 +57,9 @@ const SAID_SINCE: i64 = DAY;
 /// a line.
 const CITES_LAST: i64 = 2 * DAY;
 
-/// Under this many bytes, the stretch of a log left to search for where
-/// the day starts is read through instead.
-const SEARCH_LEAST: u64 = 1 << 16;
-
-/// How many lines past a point in a log are tried for a time.
-const PROBED: usize = 8;
+/// What the hour's line of its reads calls the reading of the writer's
+/// logs.
+const LOGS: &str = "the writer's logs";
 
 /// What the measure counts, as the card says it.
 const SAYS: &str = "lines to Joel in the last day, and items the morning note puts to him, \
@@ -114,7 +114,7 @@ const ASKING: [&str; 12] = [
 ];
 
 /// One message the writer gave Joel, and when, in seconds.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Said {
     pub at: i64,
     pub text: String,
@@ -133,17 +133,25 @@ struct Cite {
 /// has gone by over the day before `now`, the mission's `cited.jsonl`
 /// and today's morning note, named for `today`, with the mesh under
 /// `state_home` saying who sent each message cited and what it said.
+/// Each log is read on from where the hour before read it to, as kept in
+/// `folder`, cadence's own (`logs.rs`).
 /// Whatever can't be read leaves it unjudged, saying why, rather than
 /// reading no lines as none uncited; a line of `cited.jsonl` that can't
 /// be read backs nothing instead, and the card says so. The questions
 /// among those lines another cell had already answered follow it, read
 /// from the same lines.
 #[must_use]
-pub fn read(state_home: &Path, now: i64, today: &str, orchestrator: Option<&str>) -> Vec<Measure> {
+pub fn read(
+    folder: &Path,
+    state_home: &Path,
+    now: i64,
+    today: &str,
+    orchestrator: Option<&str>,
+) -> Vec<Measure> {
     let writer = orchestrator.unwrap_or(WRITER);
-    agent_folder()
-        .ok_or_else(|| "no home here to find pi's logs under".to_owned())
-        .and_then(|agent| gathered(state_home, &agent.join("sessions"), now, today, writer))
+    let logs = agent_folder().map(|agent| agent.join("sessions"));
+    logs.ok_or_else(|| "no home here to find pi's logs under".to_owned())
+        .and_then(|logs| gathered(folder, state_home, &logs, now, today, writer))
         .map_or_else(
             |why| vec![unread(&why), answered::unread(&why)],
             |(cited, questions)| vec![cited.unwrap_or_else(|why| unread(&why)), questions],
@@ -161,11 +169,13 @@ pub fn unread(why: &str) -> Measure {
     }
 }
 
-/// The measures as [`read`] gathers them for `writer`, with pi's session
-/// logs under `logs`, or why neither can be read: this one, or why it
-/// can't be, beside questions-answered, which reads none of its
-/// citations (#7485's fourth round, F98).
+/// The measures as [`read`] gathers them for `writer` at `now`, on the
+/// day named `today`, with pi's session logs under `logs`, or why
+/// neither can be read: this one, or why it can't be, beside
+/// questions-answered, which reads none of its citations (#7485's
+/// fourth round, F98).
 fn gathered(
+    folder: &Path,
     state_home: &Path,
     logs: &Path,
     now: i64,
@@ -193,12 +203,20 @@ fn gathered(
     if !found.iter().any(|(session, _)| *session == newest) {
         return Err(format!("no log of {writer}'s session {newest}"));
     }
-    let mut said = Vec::new();
-    for (_, log) in &found {
-        let read = said_in(log, now - SAID_SINCE, now)
+    let before = reads::from_disk();
+    let mut kept = logs::Kept::load(folder);
+    let read = found.iter().try_fold(Vec::new(), |mut said, (_, log)| {
+        let read = kept
+            .said_in(log, now - SAID_SINCE, now)
             .map_err(|err| format!("{writer}'s log {} can't be read: {err}", log.display()))?;
         said.extend(read);
-    }
+        Ok::<_, String>(said)
+    });
+    // Said however the reading ended: a log that can't be read was read
+    // as far as it could be.
+    reads::of(LOGS, before);
+    let mut said = read?;
+    kept.save(folder);
     said.sort_by_key(|s| s.at);
     let heard = answered::heard(&mesh, &said, now - SAID_SINCE - answered::ANSWERED_WITHIN);
     let questions = answered::answered(&said, &heard, writer);
@@ -250,124 +268,6 @@ fn logs_of(logs: &Path, sessions: &BTreeSet<String>) -> Vec<(String, PathBuf)> {
                 .then(|| (session.to_owned(), log.path()))
         })
         .collect()
-}
-
-/// What the writer said in the session log at `log` after `from` and by
-/// `to`, each assistant message's text. Only lines naming the assistant
-/// are parsed, since the log holds far more than what it said, and the
-/// reading starts near `from`. An assistant entry with no time to read,
-/// or a line holding the assistant's words that isn't whole before the
-/// log's last, leaves the log unread, unless the next message with a
-/// time is from by `from`: messages are written in time order, so the
-/// torn one was too, and a log torn by a crash and then resumed is unread
-/// for a day at most, not for good. Only a message dates it, since a
-/// session's header or an entry carried from another log may hold an
-/// older time than the line before it.
-fn said_in(log: &Path, from: i64, to: i64) -> io::Result<Vec<Said>> {
-    let mut file = File::open(log)?;
-    let start = start_of(&mut file, from)?;
-    file.seek(SeekFrom::Start(start))?;
-    let mut reader = BufReader::new(file);
-    let mut line = Vec::new();
-    if start > 0 {
-        reader.read_until(b'\n', &mut line)?;
-    }
-    let mut said = Vec::new();
-    // A torn line, and whether lines with no time to read came after it.
-    let (mut torn, mut after) = (false, false);
-    loop {
-        line.clear();
-        if reader.read_until(b'\n', &mut line)? == 0 {
-            break;
-        }
-        let text = String::from_utf8_lossy(&line);
-        if torn {
-            let next = serde_json::from_str::<Value>(&text).ok();
-            let message = next.filter(|entry| entry["type"] == "message");
-            match message.and_then(|entry| seconds(&entry["timestamp"])) {
-                Some(at) if at <= from => (torn, after) = (false, false),
-                Some(_) => {
-                    return Err(io::Error::other("a line of the assistant's isn't whole"));
-                }
-                None => {
-                    after |= !text.trim().is_empty();
-                    continue;
-                }
-            }
-        }
-        if !text.contains("\"assistant\"") {
-            continue;
-        }
-        let Ok(entry) = serde_json::from_str::<Value>(&text) else {
-            torn = true;
-            continue;
-        };
-        if entry["type"] != "message" || entry["message"]["role"] != "assistant" {
-            continue;
-        }
-        let at = seconds(&entry["timestamp"])
-            .ok_or_else(|| io::Error::other("an assistant entry has no time to read"))?;
-        if at <= from || at > to {
-            continue;
-        }
-        let words: Vec<&str> = entry["message"]["content"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|block| block["type"] == "text")
-            .filter_map(|block| block["text"].as_str())
-            .collect();
-        said.push(Said {
-            at,
-            text: words.join("\n"),
-        });
-    }
-    // Only the log's last line may still be being written; a torn one
-    // with more after it, none of which dates it, is torn within the day.
-    if torn && after {
-        return Err(io::Error::other("a line of the assistant's isn't whole"));
-    }
-    Ok(said)
-}
-
-/// Where to start reading the log at `file` for what was said after
-/// `from`: a point whose next whole line is an entry at or before it, or
-/// the log's start, found by halving, as a log's entries are in time
-/// order and a session's log grows for weeks. A point with no time near
-/// it is searched before, so nothing after `from` is passed over.
-fn start_of(file: &mut File, from: i64) -> io::Result<u64> {
-    let (mut low, mut high) = (0, file.metadata()?.len());
-    while high - low > SEARCH_LEAST {
-        let mid = low + (high - low) / 2;
-        if time_after(file, mid)?.is_some_and(|at| at <= from) {
-            low = mid;
-        } else {
-            high = mid;
-        }
-    }
-    Ok(low)
-}
-
-/// The time of the first whole line after `offset` in `file` that has
-/// one, among the next few.
-fn time_after(file: &mut File, offset: u64) -> io::Result<Option<i64>> {
-    file.seek(SeekFrom::Start(offset))?;
-    let mut reader = BufReader::new(&mut *file);
-    let mut line = Vec::new();
-    reader.read_until(b'\n', &mut line)?;
-    for _ in 0..PROBED {
-        line.clear();
-        if reader.read_until(b'\n', &mut line)? == 0 {
-            return Ok(None);
-        }
-        let at = serde_json::from_slice::<Value>(&line)
-            .ok()
-            .and_then(|entry| seconds(&entry["timestamp"]));
-        if at.is_some() {
-            return Ok(at);
-        }
-    }
-    Ok(None)
 }
 
 /// The short ids of every message cited in `cited` and the morning note

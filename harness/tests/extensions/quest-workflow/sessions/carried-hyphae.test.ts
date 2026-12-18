@@ -5,11 +5,12 @@
  * and why none of it is said where the reading isn't whole.
  */
 
-import { chmodSync } from "node:fs";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hyphaeOfCarried } from "../../../../extensions/quest-workflow/sessions/carried-hyphae.ts";
 import type { EndedTreesAsking } from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+import type { Exec } from "../../../../lib/core/exec/index.ts";
 import type {
 	CarriedAsked,
 	HyphaeSaid,
@@ -32,23 +33,63 @@ const MADE = Date.now();
 /** A moment past which a hypha made now has had no live cell for the bound. */
 const A_WEEK_ON = MADE + SESSIONLESS_HYPHA_MS + 2 * 24 * 60 * 60 * 1000;
 
+/** A session whose presence file a case leaves holding no presence. */
+const TORN = "01a24551-25de-7528-af05-ab00eba482f1";
+
+/** What a case says of the machine beside the moment it asks at. */
+interface Over extends Partial<NonNullable<EndedTreesAsking["sight"]>> {
+	/** The check of how the node is asked; one that refuses nothing by default. */
+	frees?: EndedTreesAsking["frees"];
+	/** How the node says a session stands, by its id; `unknown` of any other. */
+	stands?: Record<string, unknown>;
+	/** What the node's reader ends as, where it fails. */
+	fails?: { code: number; stderr: string };
+}
+
 /**
- * The hyphae's word of `trees` at `now`, no cell present unless `sight`
- * says. No answer of the node's is handed in, as the sweep's runner
- * hands none: the pass that asks has heard the node already.
+ * The hyphae's word of `trees` at `now`, as a sweep's unit asks it:
+ * the machine lays one worker socket, the node's reader answers
+ * `unknown` of every session, no cell is present and no presence file
+ * unread, unless `over` says.
  */
 async function said(
 	trees: readonly CarriedAsked[],
 	now = MADE,
-	sight: Partial<NonNullable<EndedTreesAsking["sight"]>> = {},
+	{ stands = {}, fails, ...over }: Over = {},
 ) {
 	clearDiscoveryCache();
+	const workers = join(fixture.root, "workers");
+	mkdirSync(workers, { recursive: true });
+	writeFileSync(join(workers, "work-worker.sock"), "");
+	const exec: Exec = async (_command, args) => {
+		if (fails) return { code: fails.code, stdout: "", stderr: fails.stderr };
+		const ids = args.slice(args.indexOf("--") + 1);
+		const each = ids.map((id) => [id, stands[id] ?? { is: "unknown" }]);
+		return {
+			code: 0,
+			stdout: JSON.stringify(Object.fromEntries(each)),
+			stderr: "",
+		};
+	};
+	// A case that names the check as left out hands in none.
+	const { frees, ...sight } = { frees: () => undefined, ...over };
 	return hyphaeOfCarried(
 		{
 			questsRoot: join(fixture.root, "quests"),
+			env: {
+				XDG_RUNTIME_DIR: fixture.root,
+				XDG_STATE_HOME: join(fixture.root, "names-no-realm"),
+			},
+			frees,
 			sight: {
 				now: () => now,
+				node: {
+					reader: () => "/run/current-system/sw/bin/mycelium",
+					workers,
+					exec,
+				},
 				presences: () => [],
+				unread: () => [],
 				records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
 				...sight,
 			},
@@ -225,37 +266,57 @@ describe("what the hyphae say of a tree a carry brought", () => {
 		expect([...word.present]).toEqual(["sess-live"]);
 	});
 
-	it("asks no node whether it is there, which a sweep outside every session's hold is never answered", async () => {
+	it("says nothing where its runner hands it no check of how the node is asked", async () => {
 		await questWithTrees();
-		clearDiscoveryCache();
 
-		// No socket stands in this folder, so an ask of its own would hear none.
-		const word = await hyphaeOfCarried(
-			{
-				questsRoot: join(fixture.root, "quests"),
-				env: { XDG_RUNTIME_DIR: join(fixture.root, "no-sockets") },
-				sight: {
-					presences: () => [],
-					records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
-				},
-			},
-			[carried()],
-		);
+		const word = await said([carried()], MADE, { frees: undefined });
 
-		expect(read(word).naming(SESSION)).toHaveLength(1);
+		expect(word).toMatchObject({
+			none: expect.stringContaining(
+				"its runner handed in no check of how the node is asked",
+			),
+			once: "its node gives that word",
+		});
 	});
 
-	it("says nothing where a node handed in doesn't answer", async () => {
+	it("says nothing where the node's reader gives no word", async () => {
 		await questWithTrees();
 
 		const word = await said([carried()], MADE, {
-			node: async () => undefined,
+			fails: { code: 1, stderr: "no node answers at that socket" },
 		});
 
-		expect(word).toEqual({
-			none: "its node didn't answer, and it alone says which cells live on other machines",
-			once: "the node answers",
+		expect(word).toMatchObject({
+			none: expect.stringContaining(
+				"its node gave no word of how sessions stand",
+			),
+			once: "its node gives that word",
 		});
+	});
+
+	it("says nothing where a presence file reads as none and no node says its session ended", async () => {
+		await questWithTrees();
+		const torn = join(fixture.root, "presence", `${TORN}.json`);
+
+		const word = await said([carried()], MADE, { unread: () => [torn] });
+
+		expect(word).toMatchObject({
+			none: expect.stringContaining(
+				`the presence file ${torn} holds no presence a reader here reads`,
+			),
+		});
+	});
+
+	it("says its word all the same where the node says that file's session ended", async () => {
+		await questWithTrees();
+		const torn = join(fixture.root, "presence", `${TORN}.json`);
+
+		const word = await said([carried()], MADE, {
+			unread: () => [torn],
+			stands: { [TORN]: { is: "ended", by: ["seat", "spoke"] } },
+		});
+
+		expect(read(word).naming(SESSION)).toHaveLength(1);
 	});
 
 	it("says nothing where the cells present can't be read", async () => {

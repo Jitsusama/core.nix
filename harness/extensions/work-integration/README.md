@@ -78,7 +78,25 @@ purpose, that then cuts the tree; a key that spells no remote is
 refused with that call and a checkout to name. On 17 December five
 such asks on one cloud machine were each told nothing was known of
 where the repository lived, with a checkout of it one folder down
-(`lib/core/work/kept-checkout.ts`).
+(`lib/core/work/kept-checkout.ts`). The checkout that refusal asks
+for is one under a home of repositories that stands, each named.
+
+Before a `tree` or `snapshot` checks anything out it asks what
+pi's git asks of a tree (`lib/internal/sandbox/cut-asked.ts`,
+given to the git provider in `broker.ts`): whether that git would
+run in the tree once cut, from the checkout named and the folder
+the tree would lie in. Where it would not, nothing is cut, and the
+refusal says the machine, why, and the way that works there. For
+a session in no sandbox that is `hypha tree-add` with the checkout
+as its cwd, which cuts outside the work tool's folder; for a
+sandboxed one it is a checkout under a home of repositories, since
+`hypha tree-add`'s git is refused there too. On 18 December a
+session told to name a checkout named a room's bare store, and a
+whole worktree of 50 GB was cut from it in which `record` was then
+refused; its release could only set the tree aside whole. One cut
+is let by: a snapshot from the store of commits another machine
+fetched, which is read as files and which nothing else gives the
+machine. Pi's git still reads no such snapshot.
 
 Asked for a branch the tree is already on, as `tree` made it, from a
 remote's branch, `branch` moves it up to the fresh start by a fast
@@ -258,7 +276,8 @@ from gh's settings with no ask of a host, or under one
 `review.posting.own` lists, or `review.own` lists the whole
 repository. And the tree holds the file as trunk does: its copy is
 the one at the tip of origin's default branch, or at the commit
-where the tree's head left it. Any other file is another's text: a
+where the tree's head left it, hashed as its bytes stand with no
+filter of the tree's settings run. Any other file is another's text: a
 stranger's repository, a branch that added or changed the file, a
 checkout with no origin or no trunk to hold it against, a machine
 where gh is signed in as nobody. It is quoted in a fence, as a
@@ -2012,6 +2031,25 @@ in its details, while the folder stands. Left as they are: the
 sweep's own releases, which take a provider's answer as the tree
 gone.
 
+A release asked of a tree that holds uncommitted work was refused
+in the words that guard a repoint, which offered a commit, a stash
+or another tree and no way to give the tree back: on 18 December
+five sessions in a day were each refused so. The work is now put
+aside whole first, as a sweep puts an ended tree's
+(`tools/release-aside.ts`): one commit under `refs/pi-aside/` in
+the tree's repository, noted for the sweep that takes it when its
+days are up, and then the tree goes. The answer says the ref, the
+repository, the days it is kept and the git command that says how
+the tree is brought back; its details carry `aside` and `asideIn`.
+Only a worktree the tool's own git cut goes so, under the record's
+lock, which is held while git stages the work. Another provider's
+tree stands, as does one whose work can't be put aside (a rebase
+part way, a submodule, too many untracked bytes): the refusal says
+a release was asked, why the tree stands, and `record` then `push`
+then the release again. Where the work is kept and git then can't
+take the folder away, the tree stands held with that work staged,
+and the refusal says the commit and the removal to run.
+
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
 another. So a row whose pi had ended still counted as a holder to a
@@ -2373,15 +2411,74 @@ day on and
 said with the provider's own words, as
 `pi-sweep: hypha tree PATH (512 MB), of ID, which is sealed: stays,
 since its provider refused it: WHY`. It takes nothing where this
-machine's node doesn't answer, since the node alone says which cells
-live on other machines, or where a hypha, the cells present on its
-mesh or the list can't be read or written. A cell present in any
+machine's node gives no word of how sessions stand, since the node
+alone says which cells live on other machines, or where a hypha, the
+cells present on its mesh or the list can't be read or written. The
+node is asked by the reader the system's own profile holds, at the
+sockets and under the check a word that frees a tree is held to
+(`node-word-frees.ts`), which the runner hands the pass; it is asked
+how sessions stand since that is the one thing a worker socket says
+to a process in no hold, as the sweep's unit is. Until 18 December
+2026 the pass asked for the node's list of sessions, which a worker
+socket refused it, «this process runs in no hold here», so on a
+cloud machine it took none at any pass. A cell present in any
 realm that says it extends the hypha, or stands at the hypha's own
-address, keeps its trees, the hypha sealed or not. Each take waits as an idle take does, none is begun
+address, keeps its trees, the hypha sealed or not. A presence file
+that holds no presence a reader here reads may be such a cell's, so
+the node is asked of the session it is named for, and unless the
+node says it watched that session leave every tree stays that pass,
+said as `pi-sweep: hypha trees: this machine took none, since the
+presence file PATH holds no presence a reader here reads and its
+node doesn't say its session ended`; that lifts once the file reads
+or is removed, or its session is known ended. A file counts as read
+only by what it holds itself, and one named for no session's id has
+no session a node could say ended. The line each pass ends on says
+how many cells it read present on the machine's mesh, since a pass
+that read none where cells stand keeps no tree for a cell and reads,
+in every other line, like one that read them all. Each take waits as an idle take does, none is begun
 under an armed act or a call the person is on, and `sweep.log` gets
 a line as each is asked (`hyphaTreeAsked`, with its hypha, why and
-size) and as it ends (`hyphaTreeReleased` or `hyphaTreeKept`, with
-why). `node scripts/pi-sweep.ts --hypha-trees=list` makes that pass
+size) and as it ends (`hyphaTreeReleased`, with what its provider
+said, or `hyphaTreeKept`, with why). A provider told a tree's work
+has ended may keep what the tree held uncommitted aside, and says
+where: the line the pass writes in the hypha's Journey as the tree
+goes carries those words, as `The machine's sweep released the tree
+at PATH, since the hypha is sealed. Its provider said: WHERE`, or
+says that its provider said nothing of keeping any of it aside, so
+one line says that a tree went and where its work is.
+
+A machine is held to listing by a file: while
+`hypha-trees-list-only` stands beside `sweep.log`, in the work state
+folder (`~/.local/state/pi/agentic-harness.pi/work/` unless
+`XDG_STATE_HOME` moves the state), every pass that would take only
+lists. It says each tree, counting as an hourly pass counts, writes
+no list, so no tree's day begins, and releases nothing; its first
+line says so, as `pi-sweep: hypha trees: this machine's passes only
+list, writing no list and releasing nothing, while FILE stands`,
+FILE being the file's whole path, with the file's own first line,
+which is for who holds the machine and why. That line is how to
+know the hold is read: a file laid at another name, or under
+another state folder than the one the sweep's unit reads, holds
+nothing and no line says so. A pass asked only to list says the
+hold too, so `--hypha-trees=list` run as the unit runs tells at
+once whether a file just laid holds. The file is looked at again
+before each take, after the wait between two, so one laid while a
+pass releases stops the rest of that pass, said as a pass that stood
+down. Removing the file
+lifts the hold. A day that began before the hold runs on under it,
+since a held pass writes nothing: a tree first listed a day or more
+before is released by the first pass once the file is removed, and
+any other a day after its first listing, and each held pass says of
+each tree which it is. A held pass drops nothing from the list
+either, so a tree listed before the hold that stopped being one to
+release and is one again goes at the first pass after it. Removing
+`hypha-trees-listed.json` beside it starts every tree's day anew. Where it can't be told whether the
+file stands, the machine is held. The file is any session's to lay
+or remove, as the list beside it is any session's to write: it is a
+brake for a machine's owner to read its first list by, and keeps
+out nobody.
+
+`node scripts/pi-sweep.ts --hypha-trees=list` makes that pass
 alone and only lists: each tree, its hypha, why the hypha is
 nobody's, its size walked whole, and what a pass would do; it
 changes nothing and writes no file, and anything else after the

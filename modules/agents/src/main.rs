@@ -413,7 +413,7 @@ fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
     if give.ask["at"].is_string() {
         steer["steer"]["at"] = give.ask["at"].clone();
     }
-    Ok(steer)
+    Ok(give.saying_kept(steer))
 }
 
 /// The launcher opening on Agents asks the daemon nothing: its watch,

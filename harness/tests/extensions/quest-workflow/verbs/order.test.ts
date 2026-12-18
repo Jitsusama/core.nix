@@ -6,11 +6,33 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { twinOf } from "../../../../lib/internal/quest/creation/id.ts";
 import { parseQuestFrontMatter } from "../../../../lib/quest/index.ts";
 import { at } from "../../../support/at.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { fakeCtx } from "../_helpers.ts";
 import { buildState, createQuest, fixture } from "../support/verbs.ts";
+
+/** Germinate a ramus under `lead`, handing back its id and README path. */
+async function below(state: ReturnType<typeof buildState>, lead: string) {
+	const made = await handle(state, fakePi(), fakeCtx(fixture.root), {
+		action: "create",
+		title: "Below",
+		kind: "subquest",
+		parent: lead,
+	});
+	if (!made.ok) throw new Error(made.guidance);
+	return made.details as { id: string; path: string };
+}
+
+/** Have the record at `path` name `lead` above it by its other id. */
+function namesTwin(path: string, lead: string) {
+	const text = readFileSync(path, "utf8");
+	writeFileSync(
+		path,
+		text.replace(`parent: ${lead}`, `parent: ${twinOf(lead)}`),
+	);
+}
 
 describe("reorder verbs", () => {
 	it("top moves the loaded quest to rank 1 and shifts siblings to fixed positions", async () => {
@@ -89,6 +111,25 @@ describe("reorder verbs", () => {
 		expect(readFileSync(a.path, "utf8")).toMatch(/^rank: 2$/m);
 	});
 
+	it("counts as a sibling a hypha that names their leading hypha by the id it had", async () => {
+		const state = buildState();
+		const lead = await createQuest(state, "Lead");
+		const [a, b] = [await below(state, lead.id), await below(state, lead.id)];
+		namesTwin(b.path, lead.id);
+
+		await handle(state, fakePi(), fakeCtx(fixture.root), {
+			action: "load",
+			id: a.id,
+		});
+		const result = await handle(state, fakePi(), fakeCtx(fixture.root), {
+			action: "bottom",
+		});
+
+		expect(result).toMatchObject({ ok: true });
+		expect(readFileSync(b.path, "utf8")).toMatch(/^rank: 1$/m);
+		expect(readFileSync(a.path, "utf8")).toMatch(/^rank: 2$/m);
+	});
+
 	it("before/after needs a target", async () => {
 		const state = buildState();
 		await createQuest(state, "Alpha");
@@ -116,5 +157,16 @@ describe("create rank assignment", () => {
 		expect(new Set(ranks).size).toBe(3);
 		expect(ranks[0]).toBeLessThan(at(ranks, 1));
 		expect(ranks[1]).toBeLessThan(at(ranks, 2));
+	});
+
+	it("ranks a new ramus past one that names their leading hypha by the id it had", async () => {
+		const state = buildState();
+		const lead = await createQuest(state, "Lead");
+		const [a, b] = [await below(state, lead.id), await below(state, lead.id)];
+		namesTwin(b.path, lead.id);
+
+		const c = await below(state, lead.id);
+
+		expect([rankOf(a.path), rankOf(b.path), rankOf(c.path)]).toEqual([1, 2, 3]);
 	});
 });

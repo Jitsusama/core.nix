@@ -31,6 +31,7 @@ import {
 	startedFrom,
 	unreadAnswer,
 } from "./node.ts";
+import { nodesMycelium } from "./nodes-program.ts";
 import { type Ran, type RunProgram, runProgram } from "./run-program.ts";
 import { NOTHING_SHOWN, replyIn, shownLines } from "./shown-line.ts";
 import {
@@ -44,6 +45,13 @@ import {
 	TAKES_NO_HYPHA,
 	takesNoHypha,
 } from "./sprout-ramus.ts";
+import {
+	keysRefused,
+	nodeIsOlder,
+	TAKES_NO_TOLERATE,
+	TOLERATE_FLAG,
+	tolerateArguments,
+} from "./sprout-tolerates.ts";
 
 export { type Ran, type RunProgram, runProgram };
 
@@ -66,6 +74,12 @@ export interface Sprouting {
 	 * named one is placed nowhere.
 	 */
 	readonly needs?: readonly string[];
+	/**
+	 * The keys of the taints its work tolerates, which its node judges:
+	 * each goes as said, and the start is never asked without them
+	 * (sprout-tolerates.ts).
+	 */
+	readonly tolerates?: readonly string[];
 	/**
 	 * A name for this one start, given again when asking again after no
 	 * answer came, so a start already beginning is joined, not begun
@@ -194,6 +208,13 @@ export type SproutAnswer =
 				 * the ask itself before it asked one, so nothing began.
 				 */
 				readonly nothingAsked?: true;
+				/**
+				 * Its node is from before a sprout said what it tolerates and
+				 * refused the whole ask, so nothing began: the reason is the
+				 * command's words whole, and the start is asked no other way,
+				 * since without its keys it is another start.
+				 */
+				readonly toleratesUnread?: true;
 			});
 
 /**
@@ -352,9 +373,9 @@ function patienceFor(sprouting: Sprouting): number {
 /**
  * The arguments `mycelium sprout` is run with: its answer as JSON, each
  * named value joined to its flag by `=`, each need under a flag of its
- * own, and the words after `--`, so no value a model writes that opens
- * with a dash starts an option. A
- * worker's session names no cell it comes from. The session's word
+ * own, each key its work tolerates likewise, and the words after
+ * `--`, so no value a model writes that opens with a dash starts an
+ * option. A worker's session names no cell it comes from. The session's word
  * that the person is behind it goes as a flag alone, and the models
  * they named to it as one list in JSON, neither beside the cell
  * that asks, which mycelium refuses its word with. The id its
@@ -390,6 +411,7 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		...(hyphaArguments(sprouting) ?? named(MADE_AS_FLAG, sprouting.madeAs)),
 		...named("--kind", sprouting.kind),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
+		...tolerateArguments(sprouting.tolerates),
 		...(sprouting.behind && asker.length === 0 ? ["--behind"] : []),
 		...(models?.length && asker.length === 0
 			? [`--persons-model=${JSON.stringify(models)}`]
@@ -413,7 +435,7 @@ export async function sprout(
 	if (unasked) return { ok: false, reason: unasked, nothingAsked: true };
 	const patience = patienceFor(sprouting);
 	const asks = (asked: Sprouting) =>
-		run("mycelium", sproutArguments(asked), {
+		run(nodesMycelium(), sproutArguments(asked), {
 			cwd,
 			timeoutMs: patience,
 			...(signal ? { signal } : {}),
@@ -436,6 +458,16 @@ export async function sprout(
 	// lane, and the start is never asked again without the word.
 	if (sprouting.asker !== undefined && beforeAsker(ran)) {
 		return { ok: false, reason: BEFORE_ASKER, nothingAsked: true };
+	}
+	// Its parser's refusal, or the command's word that its node is
+	// from before the keys: neither began a lane, and a start that
+	// says a key is never asked without it.
+	if (sprouting.tolerates?.length) {
+		if (knowsNo(TOLERATE_FLAG, ran)) {
+			return { ok: false, reason: TAKES_NO_TOLERATE, nothingAsked: true };
+		}
+		const older = nodeIsOlder(replyIn(ran.stdout));
+		if (older) return { ok: false, reason: older, toleratesUnread: true };
 	}
 	const answer = answered(ran, sprouting, patience);
 	if (answer.ok) return { ...answer, ...left };
@@ -537,6 +569,8 @@ function refusedUnasked(sprouting: Sprouting): string | undefined {
 	if (!sprouting.words.trim()) {
 		return "a sprout needs words or a link to start from";
 	}
+	const misshapen = keysRefused(sprouting.tolerates);
+	if (misshapen) return misshapen;
 	const on = sprouting.on?.trim();
 	if (!(on && /^~(?:\/|$)/u.test(sprouting.folder?.trim() ?? ""))) {
 		return undefined;
@@ -684,6 +718,9 @@ function startedOrMayLand(
  * more, each taken only in a name's shape, else what a start's answer
  * reads as (node.ts). The fence it says its node declared is kept
  * where it is one a node declares, and any other word is no fence.
+ * What the judging or a flow refused, `{"Refused": {"code", "why"}}`,
+ * is read as a node's refusal is: its `why` as it shows, and nothing
+ * began, since each such refusal is made before a start is asked.
  */
 function answeredBy(line: string): SproutAnswer {
 	let reply: unknown;
@@ -711,13 +748,33 @@ function answeredBy(line: string): SproutAnswer {
 			},
 		};
 	}
-	return startedFrom(line);
+	const why = whyRefused(reply);
+	if (why === undefined) return startedFrom(line);
+	return {
+		ok: false,
+		reason:
+			shownLines(why, MOST_SAID) ||
+			`the node refused and said ${NOTHING_SHOWN}`,
+		nothingStarted: true,
+	};
 }
 
-/** Whether `line` is the node's own refusal, `{ "Err": ... }`. */
+/** The `why` of what `reply` says was refused as `{"Refused"}`, where it says one in words. */
+function whyRefused(reply: unknown): string | undefined {
+	const refused = isRecord(reply) ? reply.Refused : undefined;
+	return isRecord(refused) && typeof refused.why === "string"
+		? refused.why
+		: undefined;
+}
+
+/**
+ * Whether `line` is the node's own refusal, `{ "Err": ... }`, or what
+ * the judging or a flow refused, `{ "Refused": ... }` with its why.
+ */
 function refusedByNode(line: string): boolean {
 	try {
 		const reply: unknown = JSON.parse(line);
+		if (whyRefused(reply) !== undefined) return true;
 		return isRecord(reply) && typeof reply.Err === "string";
 	} catch {
 		// Not JSON, so not the node's refusal.

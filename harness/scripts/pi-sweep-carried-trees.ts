@@ -48,6 +48,14 @@ export interface CarriedTreesRun {
 	readonly tell: (line: string) => void;
 	/** The pause before each take but the first, as the sweep's idle takes have. */
 	readonly between: () => Promise<void>;
+	/** The store of this realm's hyphae; the machine's own by default. */
+	readonly questsRoot?: () => Promise<string>;
+	/** The pass made; the tree sweep's own by default. */
+	readonly pass?: typeof carriedTreesPass;
+	/** How the node is asked how sessions stand; the hypha workflow's by default. */
+	readonly says?: typeof nodeSays;
+	/** What the hyphae say of the trees; the hypha workflow's by default. */
+	readonly hyphae?: typeof hyphaeOfCarried;
 }
 
 /**
@@ -59,14 +67,20 @@ export async function carriedTreesRun({
 	listOnly,
 	tell,
 	between,
+	questsRoot = questsRootNow,
+	pass = carriedTreesPass,
+	says = nodeSays,
+	hyphae = hyphaeOfCarried,
 }: CarriedTreesRun): Promise<number> {
 	try {
-		const questsRoot = await questsRootNow();
-		await carriedTreesPass({
+		const root = await questsRoot();
+		// Without the check neither word lets a tree go (node-word-frees.ts).
+		const frees = freesNothingFor;
+		await pass({
 			listOnly,
 			tell,
-			node: (sessions) => nodeSays({ env, frees: freesNothingFor }, sessions),
-			hyphae: (trees) => hyphaeOfCarried({ questsRoot, env }, trees),
+			node: (sessions) => says({ env, frees }, sessions),
+			hyphae: (trees) => hyphae({ questsRoot: root, env, frees }, trees),
 			log: logSweep,
 			between,
 			standsDownFor: async () =>

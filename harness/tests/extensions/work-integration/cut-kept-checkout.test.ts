@@ -149,7 +149,7 @@ describe("a tree asked for by a repo key alone", () => {
 		});
 
 		expect(answer.text).toBe(
-			`${GLYPH.refused} This machine can't tell where ferry:quay/tide is kept: its key spells no remote, as github:owner/repo does, and the ask named no checkout. Ask \`work tree\` with repo \`ferry:quay/tide\`, branch \`fix-410\`, purpose \`fix-410\` and checkout \`FOLDER\`, FOLDER being a checkout of it on this machine.`,
+			`${GLYPH.refused} This machine can't tell where ferry:quay/tide is kept: its key spells no remote, as github:owner/repo does, and the ask named no checkout. Ask \`work tree\` with repo \`ferry:quay/tide\`, branch \`fix-410\`, purpose \`fix-410\` and checkout \`FOLDER\`, FOLDER being a checkout of it on this machine, whose settings name no home of repositories that stands: the work tool cuts a tree from it only where pi's git would run in that tree, and says which before anything is checked out.`,
 		);
 	});
 });

@@ -25,7 +25,7 @@ const UNSCREENED: &str = "this session has no screen of pi's";
 
 /// The node's answer that the cell at `address` is opened as its
 /// record: by the window's own program for one and its session.
-fn opens_as_its_record(opened: &Opened, address: &str) -> Told {
+pub(super) fn opens_as_its_record(opened: &Opened, address: &str) -> Told {
     let cell = cells::at(&opened.window.held, address).expect("it's held");
     let mut words = opened.window.recorded.program.clone();
     words.push(cell.session.clone());
@@ -35,7 +35,7 @@ fn opens_as_its_record(opened: &Opened, address: &str) -> Told {
 /// A window on the gate, the mirror its second buffer and shown,
 /// opened as its own record, with what the window sends to be said
 /// kept to read.
-fn on_its_record() -> (Opened, mpsc::Receiver<Say>) {
+pub(super) fn on_its_record() -> (Opened, mpsc::Receiver<Say>) {
     let mut opened = recorded_by("echo the gate; sleep 30", RECORD);
     let (says, said) = mpsc::channel();
     opened.window.beheld.says = Some(says);

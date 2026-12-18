@@ -22,6 +22,7 @@ QtObject {
     Component.onCompleted: {
         const failures = Cases.failed(expect => {
             eases(expect);
+            cuts(expect);
             offers(expect);
             lies(expect);
             heeds(expect);
@@ -48,6 +49,33 @@ QtObject {
     // A blink's drawings, shut quicker than it opens, and the same turned about.
     readonly property var blink: ["puppyOfferingShut", "puppyOfferingLidded", "puppyOffering"]
     readonly property var away: blink.map(pose => `${pose}>`)
+
+    // Her setting off never waits on an idle of his (E6N55C, 2026-12-18:
+    // "let her set-off cut his idle at the next drawing it may stop at").
+    function cuts(expect) {
+        const tick = Trots.TICK;
+        const rolls = Array.from({ length: 50 }, (_, nth) => nth / 50);
+        // The most frames any idle holds him yet, whichever frame of it she sets off at.
+        const holds = from => Math.max(...rolls.map(roll => idle(from, roll)).map(one =>
+            Math.max(...Array.from({ length: Math.round(one.ends / tick) }, (_, nth) =>
+                Math.round((Posts.cut(one, (nth + 0.5) * tick).ends - nth * tick) / tick)))));
+        const cut = (roll, frame) => Posts.cut(idle(sat3, roll), (frame - 0.5) * tick);
+        const [looks, scratches, wags, lain] = [cut(0.85, 10), cut(0.9, 12), cut(0.78, 5),
+            cut(0.97, 20)];
+        expect("she sets off as an idle of his plays: it holds him 20 frames at the most, sat "
+            + "at ease or with a letter out, where a look up at her held him 80",
+            [holds(sat3), holds(waiting)], [20, 20]);
+        expect("his look up is left the frame she goes, for his sit; his scratch at his next "
+            + "leg raised, shown three frames; his wag at his sit between two; lying, he lies",
+            [poses(looks), frames(looks), poses(scratches), frames(scratches), poses(wags),
+                frames(wags), [looks, scratches, wags].map(one => one.done === sat3
+                    || JSON.stringify(one.done) === JSON.stringify(sat3)),
+                frames(lain), lain.done.puppy.set],
+            [["puppyLookingUp", "puppyOffering"], [10, 8],
+                ["puppyScratchingA", "puppyScratchingB", "puppyScratchingA", "puppyOffering"],
+                [10, 8, 3, 8], ["puppyOfferingWag", "puppyOffering"], [12, 8],
+                [true, true, true], [8, 8, 4], "lying"]);
+    }
 
     // At ease it's never still for long, and never busy (ruling 3): most
     // of what it does is small.

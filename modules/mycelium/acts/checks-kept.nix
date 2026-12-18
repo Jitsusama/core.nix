@@ -49,8 +49,10 @@ let
 in
 {
   # An act that reaches hosts and names folders of the account's home
-  # it writes has its program make each before the fence and bind it
-  # there to be written, after what the act sees; one that is told
+  # it writes has its program end first, saying so in at most 240
+  # bytes, where a link stands at one or on the way to it, make each
+  # before the fence and bind it there to be written, after what the
+  # act sees; one that is told
   # something has its program run each command first, in name order,
   # with no environment and nothing on its input, ended at the act's
   # seconds, hold what it wrote open, hand that through reach.py to
@@ -70,12 +72,24 @@ in
       reaches = {
         reaches = [ "pages.example" ];
       };
+      # What the program says of a folder it writes that a link
+      # stands at or before, and the line that says it: the folder as
+      # a shell reads it, whole and under the home's real path.
+      linked =
+        folder:
+        "this act writes ${folder} under the account's home, and a link stands at that folder or on the way to it, so nothing was started: ask again once no link stands there";
+      own =
+        folder: whole: under:
+        "[ \"$(${tools}/realpath -m -- ${whole})\" = \"$home\"/${under} ] || { echo ${lib.escapeShellArg (linked folder)} >&2; exit 1; }";
     in
     holds "mycelium-lays-what-a-reaching-act-writes-and-is-told"
-      "A NixOS machine naming an act that reaches hosts and writes folders of the account's home or is told something runs it with a folder unmade or bound read-only, a command it is told by run with an environment, with input or unended, what that wrote laid elsewhere or unnamed to the act's command, or the act's command run where one failed; says some of it to the node; or either word with no reach, a folder outside the home, something seen at or under a folder written, a name no variable has or the fence reads itself, or a command outside the store is refused nothing or more than its own line."
+      "A NixOS machine naming an act that reaches hosts and writes folders of the account's home or is told something runs it with a folder a link stands at or before made or bound, or unsaid in 240 bytes, a folder unmade or bound read-only, a command it is told by run with an environment, with input or unended, what that wrote laid elsewhere or unnamed to the act's command, or the act's command run where one failed; says some of it to the node; or either word with no reach, a folder outside the home, something seen at or under a folder written, a name no variable has or the fence reads itself, or a command outside the store is refused nothing or more than its own line."
       (
         lines (acts keeping).posts-a-note.asAccount == [
           "cd /"
+          "home=$(${tools}/realpath -- ${home}) || exit"
+          (own ".local/state/a tool" "'${home}/.local/state/a tool'" "'.local/state/a tool'")
+          (own "notes" "${home}/notes" "notes")
           "told=$(${tools}/env -i ${tools}/timeout 900 ${tool} </dev/null) || exit"
           ''exec 3<<<"$told"''
           "told=$(${tools}/env -i ${tools}/timeout 900 ${tool} --bid 'two words; $HOME' </dev/null) || exit"
@@ -95,6 +109,10 @@ in
             + "${tool} </dev/null"
           )
         ]
+        && lib.hasInfix "echo 'this act writes notes under the account'\\''s home, and a link stands" (
+          own "notes" "${home}/notes" "notes"
+        )
+        && builtins.stringLength (linked ".local/state/a tool") <= 240
         &&
           lib.attrNames (said keeping).posts-a-note == [
             "does"

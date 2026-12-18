@@ -36,6 +36,15 @@
  * until a reply ends it, named in each send-back, and handed on in
  * the verdict once the session rests on it, to be listed (here.ts).
  * A start of the session takes it up from the log (forgotten-ask.ts).
+ *
+ * A run no line of the person's began, settling while a `Blocked:`
+ * of the session's stands for them, rests on that block where it
+ * leaves it standing (block-stands.ts): it is not sent back for
+ * ending unmarked, or on a `Done:` or `Waiting:` that says nothing
+ * of the block. One that asks them something is sent back as any is.
+ * A question of the session's that stands through such a run rests
+ * nothing: the run is judged as any is, and what is sent back names
+ * the question (question-stands.ts).
  */
 
 import type { PlanProgress } from "../../lib/internal/away/state.ts";
@@ -45,6 +54,8 @@ import {
 	lastLineOf,
 } from "../../lib/internal/session/ending.ts";
 import { askIn, needsNothing } from "./asking.ts";
+import { blockStandsText, stoodThrough } from "./block-stands.ts";
+import { askedThrough, questionStandsText } from "./question-stands.ts";
 import { absentAskText, restsAskingText } from "./settle-first.ts";
 
 /** Idle runs in a row before the nudging stops. */
@@ -155,6 +166,17 @@ export interface Absence {
 	 * phrase. Left out when nobody asked, and then a resting run rests.
 	 */
 	readonly wakers?: readonly string[];
+	/**
+	 * The `Blocked:` line that stands for the person as the run
+	 * settles, where no line of theirs began the run: a reply to a peer
+	 * or to background work, which is no word on the block.
+	 */
+	readonly block?: string;
+	/**
+	 * The line of the question the session asked them that stands as
+	 * the run settles, where no line of theirs began the run.
+	 */
+	readonly question?: string;
 }
 
 /** What the nudger remembers between runs of one absence. */
@@ -188,7 +210,7 @@ export type Verdict =
 			readonly text: string;
 			readonly ask?: EarlierAsk;
 	  }
-	| { readonly kind: "rest"; readonly why: Ending }
+	| { readonly kind: "rest"; readonly why: Ending | "block stands" }
 	| {
 			readonly kind: "stop";
 			readonly note: string;
@@ -324,6 +346,11 @@ export function afterRun(
 		return ending === "blocked"
 			? { kind: "rest", why: "blocked" }
 			: restsQuiet(memory);
+	// A block that stands through the run is what it rests on, whatever
+	// it answered: nothing is sent back, and nothing counted against it.
+	const stood = stoodThrough(run.lastText, absence.block) !== undefined;
+	if (stood && memory.ask === undefined)
+		return { kind: "rest", why: "block stands" };
 
 	memory.idleRuns = run.toolCalls === 0 ? memory.idleRuns + 1 : 0;
 	if (ending === "blocked" || ending === "waiting") {
@@ -387,6 +414,10 @@ export function afterRun(
 			line === undefined
 				? ""
 				: absentAskText(line, askIn(run.lastText) === undefined),
+			stood && absence.block ? blockStandsText(absence.block) : "",
+			absence.question && askedThrough(run.lastText, absence.question)
+				? questionStandsText(absence.question)
+				: "",
 			opening,
 			RULE,
 			lastChance,

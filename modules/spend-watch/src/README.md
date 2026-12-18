@@ -7,7 +7,9 @@ keeps (`history.rs`, `aged.rs`, `twins.rs`, `findings.rs`), how spend stands
 `standing.rs`, `tokens.rs`, `waste.rs`, `wasted.rs`, `session_turns.rs`), what it finds and
 forecasts (`detect/`,
 `forecast.rs`, `backtest.rs`), and what it says and answers (`status.rs`,
-`notices.rs`, `report/`, `cli/`, `interface.rs`, `acts.rs`). `daemon.rs` is
+`notices.rs`, `report/`, `cli/`, `interface.rs`, `acts.rs`, `split.rs` for
+the top of AI Spend where the account rents, `turns_asked.rs` for a session's
+turns asked of the socket). `daemon.rs` is
 the loop that runs them, and `lib.rs` names each.
 
 Many entries because each module is one thing the daemon's pass or a

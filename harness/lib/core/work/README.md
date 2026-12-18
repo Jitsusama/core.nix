@@ -42,7 +42,21 @@ its folder's name. The remote compared is the one the request
 names, else the one its key spells, as `github:owner/repo` does.
 Nothing is cloned: with no checkout kept, the refusal says the
 clone and the `work` call that then cuts the tree, and a key that
-spells no remote is refused with that call and a checkout to name.
+spells no remote is refused with that call and a checkout to name:
+one under a home of repositories that stands, each named, or the
+word that none stands.
+
+## A Cut Asked Before It Is Made
+
+The git provider takes a question to ask of a cut (`cutRefused`),
+with the checkout, the folder the tree would lie in and whether it
+is a snapshot. It asks once a standing tree has been handed over
+and before any fetch or cut, and a refusal is thrown as it was
+given, with nothing checked out. The work tool answers it with
+the rule pi's git is held to in a tree
+(`lib/internal/sandbox/cut-asked.ts`), so no tree is cut that
+`record`, `status` and `push` would each then be refused in. A
+provider given no question cuts as before.
 
 ## Hosted Holders
 

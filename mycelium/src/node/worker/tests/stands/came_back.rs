@@ -5,7 +5,8 @@
 //! (`carried.rs`). A session that came back within that hour runs in
 //! a hold begun after it left, and the carry that took it says
 //! nothing of a close in that hold: it stands through its program's
-//! start-again, and is kept where it parks, as any session is.
+//! start-again, is kept where it parks, and stands for its last word
+//! where it ends, as any session does.
 
 use std::fs;
 
@@ -14,6 +15,7 @@ use serde_json::json;
 use super::super::presence;
 use super::carried::{carried, carrying_worker_machine};
 use super::kept::rests;
+use super::restarts::{ended, says_ended};
 use super::{connects, records, says, stands};
 use crate::carry::through;
 use crate::node::Shared;
@@ -43,11 +45,17 @@ fn left_at(shared: &Shared<Memory>, session: &str, at: jiff::Timestamp) {
 }
 
 /// Keeps in `shared` that the session was carried to tern half an
-/// hour ago and left for it a second after, and has the hold
-/// 5e551011 say it began half a minute after that order, as the hold
-/// a session arrives in on its way back does.
+/// hour ago and came back ([`came_back_from`]).
 fn came_back(shared: &Shared<Memory>) {
-    let ordered = carried(shared, SESSION, 30);
+    came_back_from(shared, 30);
+}
+
+/// Keeps in `shared` that the session was carried to tern `minutes`
+/// ago and left for it a second after, and has the hold 5e551011 say
+/// it began half a minute after that order, as the hold a session
+/// arrives in on its way back does.
+fn came_back_from(shared: &Shared<Memory>, minutes: i64) {
+    let ordered = carried(shared, SESSION, minutes);
     left_at(
         shared,
         SESSION,
@@ -135,4 +143,42 @@ async fn a_session_back_from_its_carry_stands_through_its_programs_start_again()
         stands(&shared.store, SESSION),
         "and past a look, while that hold lives"
     );
+}
+
+// The same session where it ends for good in the hold it came back
+// in: its program says its end and hangs up, its hold ends a moment
+// after, and the look that finds the hold ended lets the node's hold
+// of the session go. Its end stands on for its last word, as any
+// session's does, so the machine that made this one lists what the
+// session took back before it lists it no more. It does so whether
+// the carry it came back from is half an hour old, or so young that
+// its done file reads as a leaving too.
+#[tokio::test]
+async fn a_session_back_from_its_carry_that_ends_stands_for_its_last_word() {
+    let cases = [
+        ("its carry is half an hour old", 30),
+        ("its carry is five minutes old", 5),
+    ];
+    for (case, minutes) in cases {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = carrying_worker_machine(dir.path());
+        let holdings = Holdings::default();
+        let hold = shared.held.join("5e551011.json");
+        records(&hold, "command", json!(["pi", "--session", SESSION]));
+        came_back_from(&shared, minutes);
+        let present = connects(&shared, &holdings, Some(500));
+        let answer = present.be(presence(SESSION, "3WRKR5"));
+        assert!(answer.is_ok(), "it is present, where {case}: {answer:?}");
+        shared.read_sessions();
+        let answer = present.be(ended(SESSION, "3WRKR5"));
+        assert!(answer.is_ok(), "it ends, where {case}: {answer:?}");
+        present.leave();
+        fs::remove_file(&hold).expect("the hold's record is taken away");
+        holdings.let_go_ended(&shared);
+        assert!(
+            says_ended(&shared.store, SESSION),
+            "its end stands for its last word past the look that finds its hold ended, \
+             where {case}"
+        );
+    }
 }

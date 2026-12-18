@@ -17,6 +17,7 @@
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { nodesMycelium } from "../../../mesh/nodes-program.ts";
 import { isRecord } from "../../record.ts";
 
 /**
@@ -125,7 +126,7 @@ export async function askTakenUp(
 	prints: Prints = byName,
 ): Promise<TakenUp | undefined> {
 	try {
-		return takenUpFrom(JSON.parse(await prints("mycelium", NODE_SAYS)));
+		return takenUpFrom(JSON.parse(await prints(nodesMycelium(), NODE_SAYS)));
 	} catch {
 		// Nothing ran to its end, or what it printed is no JSON.
 		return undefined;

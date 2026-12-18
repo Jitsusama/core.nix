@@ -22,36 +22,56 @@
 }:
 let
   inherit (pkgs) lib;
-  # The harness commit these cases were written against. Its host program
-  # needs nothing beyond pi's own packages but zod, and its park workflow and
-  # scripted model nothing at all, so it runs on pi's node_modules, linked in,
-  # rather than on a build of its whole tree, whose native modules a host
-  # never loads. A host no longer asks git about any pi's harness before it
-  # holds a second conversation, so the tree is fetched without its history.
-  commit = "cb1d1a1828a7b96c1afbe909bf302f9acbc8ce5c";
-  source = pkgs.fetchgit {
-    url = "https://github.com/Jitsusama/agentic-harness.pi";
-    rev = commit;
-    hash = "sha256-HDa5JmV0a3/FTcBdaxoQirin0DOilJxrX/Fl70xfqPg=";
+  # The harness these cases run: this repository's own harness folder, as
+  # the tree being built holds it, so the host, the park workflow and the
+  # scripted model are the ones a machine built from this tree runs, and
+  # nothing is fetched. Until 18 December 2026 it was a commit of the
+  # repository the harness left on 12 December, fetched in the build; that
+  # repository is private, so the fetch failed in every sandbox whose
+  # store didn't already hold it, and the cases were held to a host three
+  # weeks older than the one machines ran.
+  #
+  # Read by its folders, not whole: what a host, an extension or the
+  # scripted model can import or read (lib reads data), and none of the
+  # harness's tests but the scripted model's two folders, its skills, its
+  # documents or its packs, so a merge of those alone builds no machine
+  # here. Of 954 merges that moved the harness in the three days to 18
+  # December, 911 moved one of these folders, so the test still moves
+  # with most; a list of the 674 files the three import today would have
+  # moved with 339, and gone stale at the next import, failing on main
+  # for a head that passed its own gate. A head that leads a host to load
+  # or read from a folder not named here names it here.
+  source = lib.fileset.toSource {
+    root = ../../../harness;
+    fileset = lib.fileset.unions [
+      ../../../harness/data
+      ../../../harness/extensions
+      ../../../harness/host
+      ../../../harness/lib
+      ../../../harness/scripts
+      ../../../harness/package.json
+      ../../../harness/tests/host/end-to-end/support
+      ../../../harness/tests/support
+    ];
   };
-  harness = pkgs.runCommand "agentic-harness-${lib.substring 0 12 commit}" { } ''
+  # The host program imports nothing beyond pi's own packages but zod and
+  # yaml, both among pi's, and sqlite3 only as it opens a database, which
+  # no case here has it do; the park workflow and the scripted model
+  # import nothing more. So it runs on pi's node_modules, linked in,
+  # rather than on a build of its whole tree, whose native modules a host
+  # here never loads.
+  harness = pkgs.runCommand "pi-harness-as-a-host-loads-it" { } ''
     cp -r ${source} $out
     chmod u+w $out
     ln -s ${packageDir}/node_modules $out/node_modules
   '';
-  # The proof the host checks as it starts, naming the runtime its pi is in;
-  # its counts are the harness's record of a run, never read back.
-  proof = builtins.toFile "pi-host-proof.json" (
-    builtins.toJSON {
-      kind = "pi-host-runtime-proof";
-      version = 1;
-      runtime = builtins.unsafeDiscardStringContext "${hostedPi}";
-      harness = commit;
-      files = 36;
-      cases = 152;
-      provenAt = "2026-11-12T09:00:00.000Z";
-    }
-  );
+  # The proof the host checks as it starts, naming the runtime its pi is
+  # in, which is all a host reads of one. No run of the harness's host
+  # tests stands behind it, so it is the stand-in every check that builds
+  # an account with hosts takes, which names no commit and no run's count.
+  proof = import ../../../modules/pi/host-proof.nix {
+    runtime = builtins.unsafeDiscardStringContext "${hostedPi}";
+  };
   # The node pi's own build ran on, which buildNpmPackage takes as nodejs.
   node = lib.getExe pkgs.nodejs;
   ask = ./pi-conversations-come-back-ask.mjs;
@@ -115,7 +135,6 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   values = pkgs.writeText "pi-conversations-come-back-values.json" (
     builtins.toJSON {
       inherit
-        commit
         harness
         ask
         node

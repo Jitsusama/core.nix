@@ -1,13 +1,7 @@
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	auditSessionMembership,
 	planDeadSessions,
@@ -21,28 +15,18 @@ import {
 	serializeQuestFrontMatter,
 } from "../../../../lib/quest/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { homeFolder, recordedCtx } from "../_helpers.ts";
 
-let tmpRoot: string;
+const folder = homeFolder("session-repair-");
 
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: {
-			getSessionId: () => "sess-1",
-			isPersisted: () => true,
-			getEntries: () => [],
-		},
-	} as unknown as Parameters<typeof handle>[2];
-}
 function buildState() {
-	return createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	return createQuestState({ questsRoot: join(folder.root, "quests") });
 }
 async function createQuest(
 	state: ReturnType<typeof buildState>,
 	title: string,
 ) {
-	const r = await handle(state, fakePi(), fakeCtx(), {
+	const r = await handle(state, fakePi(), recordedCtx(folder.root), {
 		action: "create",
 		title,
 	});
@@ -50,7 +34,7 @@ async function createQuest(
 	// A session already on a quest stays there when it creates one, so
 	// these tests, which create one quest after another, load each.
 	const id = String(r.details?.id);
-	const loaded = await handle(state, fakePi(), fakeCtx(), {
+	const loaded = await handle(state, fakePi(), recordedCtx(folder.root), {
 		action: "load",
 		id,
 	});
@@ -115,28 +99,13 @@ function writeLog(sessionId: string, ownerQuestId: string | null): void {
 	writeFileSync(join(dir, `2026-06-04T10-00-00-000Z_${sessionId}.jsonl`), line);
 }
 
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "session-repair-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
-});
-afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
-
 describe("auditSessionMembership", () => {
 	it("counts a status-less legacy record as an active claim", async () => {
 		const state = buildState();
 		const a = await createQuest(state, "Alpha");
 		const b = await createQuest(state, "Bravo");
-		makeActiveNoStatus(join(tmpRoot, "quests", a), "sess-legacy");
-		makeActive(join(tmpRoot, "quests", b), "sess-legacy");
+		makeActiveNoStatus(join(folder.root, "quests", a), "sess-legacy");
+		makeActive(join(folder.root, "quests", b), "sess-legacy");
 		expect(auditSessionMembership(state)).toEqual([
 			{ sessionId: "sess-legacy", questIds: [a, b].sort() },
 		]);
@@ -147,7 +116,7 @@ describe("planDeadSessions", () => {
 	it("lists an active session whose process a probe reads gone", async () => {
 		const state = buildState();
 		const a = await createQuest(state, "Alpha");
-		makeActiveDeadProcess(join(tmpRoot, "quests", a), "sess-dead");
+		makeActiveDeadProcess(join(folder.root, "quests", a), "sess-dead");
 		const dead = await planDeadSessions(state);
 		expect(dead).toEqual([{ sessionId: "sess-dead", questId: a }]);
 	});
@@ -157,7 +126,7 @@ describe("planDeadSessions", () => {
 		const a = await createQuest(state, "Alpha");
 		// No identity and no log: dead only by the recency heuristic, too
 		// uncertain to detach.
-		makeActive(join(tmpRoot, "quests", a), "sess-quiet");
+		makeActive(join(folder.root, "quests", a), "sess-quiet");
 		expect(await planDeadSessions(state)).toEqual([]);
 	});
 });
@@ -167,8 +136,8 @@ describe("planSessionRepair", () => {
 		const state = buildState();
 		const a = await createQuest(state, "Alpha");
 		const b = await createQuest(state, "Bravo");
-		makeActive(join(tmpRoot, "quests", a), "sess-x");
-		makeActive(join(tmpRoot, "quests", b), "sess-x");
+		makeActive(join(folder.root, "quests", a), "sess-x");
+		makeActive(join(folder.root, "quests", b), "sess-x");
 		writeLog("sess-x", b);
 
 		const plan = planSessionRepair(state);
@@ -182,8 +151,8 @@ describe("planSessionRepair", () => {
 		const state = buildState();
 		const a = await createQuest(state, "Alpha");
 		const b = await createQuest(state, "Bravo");
-		makeActive(join(tmpRoot, "quests", a), "sess-y");
-		makeActive(join(tmpRoot, "quests", b), "sess-y");
+		makeActive(join(folder.root, "quests", a), "sess-y");
+		makeActive(join(folder.root, "quests", b), "sess-y");
 		writeLog("sess-y", null); // log cleared the quest
 
 		const plan = planSessionRepair(state);

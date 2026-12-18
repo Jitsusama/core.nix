@@ -67,6 +67,7 @@ import type {
 	RunSummary,
 	RunTokens,
 } from "../../core/observability/types.ts";
+import { sameHypha } from "../quest/creation/id.ts";
 import { isRecord } from "../record.ts";
 import {
 	AHEAD_MOST_MS,
@@ -263,7 +264,9 @@ function sharedRunsIn(
 		return "it isn't JSON";
 	}
 	if (!isRecord(parsed)) return "it isn't an object";
-	if (parsed.quest !== quest) return "it names another hypha, or none";
+	if (typeof parsed.quest !== "string" || !sameHypha(parsed.quest, quest)) {
+		return "it names another hypha, or none";
+	}
 	if (parsed.machine !== machine) {
 		return "it names another machine than its name does, or none";
 	}
@@ -373,7 +376,9 @@ function ownBefore(text: string, quest: string, machine: string): Before {
 		return nothing;
 	}
 	if (!isRecord(parsed)) return nothing;
-	if (parsed.quest !== quest || parsed.machine !== machine) return nothing;
+	const named =
+		typeof parsed.quest === "string" && sameHypha(parsed.quest, quest);
+	if (!named || parsed.machine !== machine) return nothing;
 	const listed = Array.isArray(parsed.runs) ? parsed.runs : [];
 	const runs = listed.flatMap((value) => {
 		const row = sharedRunIn(value);

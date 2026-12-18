@@ -3,6 +3,10 @@
 What `../../wire.rs` keeps apart from itself of a carry, in a
 folder of its own for how many files `..` holds:
 
+- `lay_ahead.rs`: a pass ahead asked laid, as the node of the
+  machine a session runs on is asked it and asks the machine that
+  session will land on, what that machine says came of it, and the
+  bounds of each.
 - `mod.rs`: the parts here, and their names as `../../wire.rs`
   says them.
 - `settle.rs`: a settling asked, as a carried session asks the
