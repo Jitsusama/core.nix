@@ -197,7 +197,8 @@ impl<Out: Write> Window<Out> {
 
     /// The cells held as a list stands them: one that wants him only
     /// so as showing a look (looks/shows.rs), and one whose ask he
-    /// has answered as answered.
+    /// has answered as answered. One that is both shows a look: it
+    /// is there for him to open whatever became of his word.
     pub(super) fn stood(&self) -> Vec<Cell> {
         let mut all = looks::shows::listed(&self.held, &self.waiting.shows);
         let answered = |cell: &&mut Cell| {
@@ -236,13 +237,14 @@ impl<Out: Write> Window<Out> {
     }
 
     /// How the cell shown stands, as its line says it: as the node
-    /// says, but answered where it asks what he has answered.
+    /// says, but answered where it asks what he has answered. A
+    /// wait is read only for a cell the node says needs him
+    /// (`read_waits`), so one at rest is never so.
     pub(super) fn shown_standing(&self) -> Standing {
-        let standing = self.cell.standing;
-        if standing == Standing::NeedsYou && self.answer_kept(&self.cell.address) {
+        if self.answer_kept(&self.cell.address) {
             return Standing::Answered;
         }
-        standing
+        self.cell.standing
     }
 
     /// How many of those looks open from here, read in no cell: the

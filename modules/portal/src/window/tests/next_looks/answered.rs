@@ -201,6 +201,8 @@ fn a_cell_that_only_shows_a_look_he_answered_is_counted_out_once() {
     assert_eq!(counted(&opened), "W 1", "the lanes alone ask");
     keeps(&mut opened, &[held("MIRROR", "2026-12-08T11:00:00Z")]);
     assert_eq!(counted(&opened), "W 1", "one cell took two from the count");
+    let listed = mirror_stands(&opened);
+    assert_eq!(listed, Standing::Shows, "a look is there to open still");
 }
 
 #[test]
