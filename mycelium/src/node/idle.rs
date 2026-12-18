@@ -65,7 +65,10 @@ use serde_json::Value;
 use crate::forage;
 use crate::record::{Session, State};
 
+mod door;
 mod outlasts;
+
+pub use door::Door;
 
 /// How the harness opens the subject of the lease it claims for each
 /// background command a session hands off, given up as the command ends.
@@ -313,22 +316,6 @@ struct Idle<'a> {
     since: jiff::Timestamp,
     /// How it is ended from the machine that tells of it.
     door: Door,
-}
-
-/// How a lane a notice lists is ended from the machine that tells of
-/// it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Door {
-    /// `mycelium holds HELD end` here ends it.
-    ByItsHold,
-    /// Only its own ask ends it.
-    Itself,
-    /// Only its own ask ends it, and the hold its machine names isn't
-    /// repeated: something of a hold on the telling machine bears that
-    /// id, or that machine can't look, so it can't tell the id from
-    /// a hold of its own, which an end asked there by it would end
-    /// where one lives.
-    ItselfUnnamed,
 }
 
 /// The sessions waiting on a command of their own, by id: each whose
