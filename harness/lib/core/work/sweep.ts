@@ -162,6 +162,7 @@ import {
 } from "./sweep-paced.ts";
 import { putAside } from "./sweep-put-aside.ts";
 import { GIT_WONT_RUN, type GitRefusal } from "./sweep-refused.ts";
+import { RELEASE_LEFT_STANDING } from "./sweep-refused-again.ts";
 import { type RefusedTree, setRefusedAside } from "./sweep-refused-aside.ts";
 import { markEnded, restingSince, STOOD_DOWN_REST_MS } from "./sweep-rest.ts";
 import {
@@ -2701,7 +2702,7 @@ async function releaseMarked(
 	if (end === "cleared") {
 		outcome.kept.push({
 			path: tree.path,
-			why: `its release left it standing: ${messageOf(failed)}`,
+			why: `${RELEASE_LEFT_STANDING}: ${messageOf(failed)}`,
 		});
 		return;
 	}

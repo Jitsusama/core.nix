@@ -277,9 +277,9 @@ let
   checks = {
     # The dev shell's cargo, built over a stand-in that says its words, sends
     # only an agent's through nix-offload, and sheds a build folder's stale
-    # incremental sessions after it (cargo-for-agents-test.sh says each
-    # case). On Linux the cases hold a session's lock with flock, as rustc
-    # does.
+    # incremental sessions after it, and passes a stop on to it
+    # (cargo-for-agents-test.sh says each case). On Linux the cases hold a
+    # session's lock with flock, as rustc does.
     agents-cargo-goes-through-nix-offload =
       let
         cargo = pkgs.writeShellScriptBin "cargo" ''printf '%s\n' cargo "$@"'';

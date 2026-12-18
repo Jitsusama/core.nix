@@ -238,6 +238,36 @@ describe("telling an arrived session of its trees", () => {
 		]);
 	});
 
+	it("tells of a branch that gave way as its line is said, once, and as the arrival ends where it couldn't then", () => {
+		const gave = {
+			kind: "tree",
+			path: "/home/w/src/app",
+			gaveWay: "refs/pi-aside/20261218T053000Z-left-0123456789ab",
+		};
+		const root = folder(made, "steer");
+		const { teller, warned } = telling(root);
+
+		expect(teller.said(gave), "the steer's name").toEqual(expect.any(String));
+		expect(steersOf(root)).toEqual([
+			expect.stringContaining(`"/home/w/src/app": ${gave.gaveWay}.`),
+		]);
+		expect(teller.ended([gave]), "told of once already").toEqual([]);
+		expect(warned).toEqual([]);
+
+		// A file where the inboxes go: no steer can be written under it.
+		const shut = join(folder(made, "steer"), "inboxes");
+		writeFileSync(shut, "");
+		const later = telling(shut);
+		expect(later.teller.said(gave), "while it can't be").toBeUndefined();
+		expect(later.warned).toEqual([
+			expect.stringMatching(
+				/^couldn't tell the session which branches here gave way to the ones it came back with: .*ENOTDIR/,
+			),
+		]);
+		rmSync(shut);
+		expect(later.teller.ended([gave])).toHaveLength(1);
+	});
+
 	it("tells of a tree put aside once more as the arrival ends, where it couldn't as its line was said", () => {
 		const root = join(folder(made, "steer"), "inboxes");
 		writeFileSync(root, "");

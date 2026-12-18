@@ -10,7 +10,8 @@ command or one thing several share, and a file a part reads better
 than fewer, longer ones.
 
 - `acting.rs`: `mycelium act`, the act asked of this machine's node,
-  or of the worker socket by a session that has no node's socket.
+  or of the worker socket by a session that has no node's socket,
+  with the one word it takes where one is typed.
 - `agent_machines.rs`: what `mycelium rooms` is asked to do of the
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
@@ -22,7 +23,8 @@ than fewer, longer ones.
   of its providers' programs, what they rent against the node's book.
 - `bulk_landing.rs`: the landing end of a bulk stream, as sshd starts
   it for a pinned key that asked `mycelium bulk`, landing where this
-  machine's node says it keeps its scratch.
+  machine's node says it keeps its scratch, and telling that node
+  as a session's last part lands.
 - `forking.rs`: what `mycelium fork` takes, and the fork it asks
   the node for.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
@@ -110,6 +112,8 @@ than fewer, longer ones.
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
+- `sprout_gives.rs`: what `mycelium sprout --give` asks, and what the
+  command says of a node from before a sprout asked it.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the

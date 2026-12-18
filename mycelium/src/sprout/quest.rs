@@ -22,8 +22,8 @@ use crate::wire::{KindOfWork, PersonsModel, Sprout};
 /// is refused, to say so to
 /// `asker`, the cell that asked, or in its own session where no cell
 /// did, and stop. `what` is the work as the sentence before named it.
-/// Both sockets' sprouts say it by this one sentence. No node shares a
-/// quest or knows who may load one, so the load is the quest's own
+/// Both sockets' sprouts say it by this one sentence. No node knows
+/// who may load a quest, so the load is the quest's own
 /// tool's to refuse, there; a node refuses only the sprout that
 /// would begin a second session of a quest one it holds extends.
 #[must_use]

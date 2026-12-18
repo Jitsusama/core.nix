@@ -338,6 +338,31 @@ pub async fn stands_once_ended(
     }
 }
 
+/// How many bytes of the end of what a run said its last line is
+/// read from.
+const LAST_WITHIN: u64 = 4096;
+
+/// The last line the run `letters` name said that says anything, of
+/// the last [`LAST_WITHIN`] bytes kept of what it said on either
+/// output; nothing where it said none there.
+#[must_use]
+pub fn said_last(kept: &Path, letters: &str) -> Option<String> {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+    let mut said = fs::File::open(file(kept, letters, "out")).ok()?;
+    let long = said.metadata().ok()?.len();
+    let from = long.saturating_sub(LAST_WITHIN);
+    said.seek(SeekFrom::Start(from)).ok()?;
+    let mut tail = Vec::new();
+    said.take(LAST_WITHIN).read_to_end(&mut tail).ok()?;
+    let tail = String::from_utf8_lossy(&tail);
+    let last = tail
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| !line.is_empty());
+    last.map(str::to_owned)
+}
+
 /// Tells `ran` what the run `letters` name said and is kept, oldest
 /// first, a piece at a time as a run's own output.
 ///

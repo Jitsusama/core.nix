@@ -614,6 +614,17 @@ pub fn counts(window: &Window, pi_found: bool) -> bool {
     window.session() || pi_found
 }
 
+/// Whether the window Joel is at still waits on a look: it [`counts`] and
+/// isn't held yet (`holds`) or one of its scopes isn't found, its `own`
+/// or, for a session's window, its `pi`'s. A look by the clock alone finds
+/// those, so the sorter keeps looking each second while one waits
+/// (`src/stirred.rs`). A plain kitty with no pi found waits on none: a
+/// shell alone isn't held, and a pi starting in it is a change in what
+/// runs there.
+pub fn waits(window: &Window, holds: bool, own: bool, pi: bool) -> bool {
+    counts(window, pi) && !(holds && own && (pi || !window.session()))
+}
+
 /// The holds given to each window looked at, as [`held_and_kept`] takes
 /// them, from each in the order Joel was at them: the window, whether
 /// it's wanted ([`Recent::held`]), and its own scope and its pi's, either
@@ -1509,6 +1520,31 @@ mod tests {
                 "app-kitty-mycelium-pi-7.scope"
             ],
             "a held pi's scope is left out, whatever its agents' commands say"
+        );
+    }
+
+    #[test]
+    fn a_sessions_window_waits_until_it_holds_with_both_its_scopes_found() {
+        assert!(waits(&pi(7), false, true, true), "not held yet");
+        assert!(waits(&pi(7), true, false, true), "its own scope unfound");
+        assert!(waits(&pi(7), true, true, false), "its pi's scope unfound");
+        assert!(!waits(&pi(7), true, true, true), "held, with both found");
+    }
+
+    #[test]
+    fn a_plain_kitty_waits_only_once_a_pi_is_found_in_it() {
+        assert!(!waits(&kitty(16), false, true, false), "a shell alone");
+        assert!(
+            waits(&kitty(16), false, true, true),
+            "its pi found, not held"
+        );
+        assert!(
+            waits(&kitty(16), true, false, true),
+            "its own scope unfound"
+        );
+        assert!(
+            !waits(&kitty(16), true, true, true),
+            "held, with both found"
         );
     }
 

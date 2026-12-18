@@ -13768,10 +13768,8 @@ impl<S: Store> Shared<S> {
         claimed: &std::collections::BTreeSet<String>,
         now: jiff::Timestamp,
     ) -> BTreeMap<String, rests::Seen> {
-        let (out, marks) = (
-            self.carries_out(),
-            rests::Marks::read(self.shares.as_deref()),
-        );
+        let out = self.carries_out();
+        let marks = rests::Marks::read(self.shares.as_deref());
         let (held, starting) = {
             let inner = self.lock();
             let placed = |machine: &&String| inner.starts.placed_on(machine, now);
@@ -13824,6 +13822,7 @@ impl<S: Store> Shared<S> {
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => Ok(self.started_by(held)),
+            Request::StartedOn(asked) => self.started_on(asked),
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
             Request::Send(said) => self.sent(&said),
@@ -21762,7 +21761,7 @@ impl<S: Store> Shared<S> {
             }
             let kinds = run_beside::told(bounds, &asked);
             let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
-            let shell = shell_for(asked.asked_by, &home);
+            let shell = run_launcher::shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = (asked.command, input.is_some());
             let words = run::fed::words(launcher, &self.realm, self.kit(), words, shell);
@@ -22798,7 +22797,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Regrow(asked)) => shared.regrow_asked(asked).await.into(),
-        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_))) => {
+        Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_) | Request::BulkLanded(_))) => {
             shared.bulk_asked(of).await.into()
         }
         Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),
@@ -23234,19 +23233,6 @@ fn asked_by(recast: bool, judged: By, run: &Run) -> Option<By> {
         run.asked_by
     } else {
         None
-    }
-}
-
-/// The shell a run here goes through: for the person's run sent here as
-/// an agent's ([`asked_by`]), one that reads no profile of `home`, the
-/// node's own, nor of the `HOME` its launcher gives it, which the agent
-/// may have written, and finds no tool in either; the login shell for
-/// every other.
-fn shell_for(asked_by: Option<By>, home: &Path) -> run::Shell<'_> {
-    if asked_by == Some(By::Person) {
-        run::Shell::Plain { home }
-    } else {
-        run::Shell::Login
     }
 }
 
@@ -55433,14 +55419,14 @@ exec sleep 30 >/dev/null 2>&1
         let home = Path::new("/home/tern");
         assert!(
             matches!(
-                shell_for(Some(By::Person), home),
+                run_launcher::shell_for(Some(By::Person), home),
                 run::Shell::Plain { home: plain } if plain == home
             ),
             "the person's run sent as an agent's goes through the plain shell, in its home"
         );
         for asked in [None, Some(By::Agent(Kind::Fence))] {
             assert!(
-                matches!(shell_for(asked, home), run::Shell::Login),
+                matches!(run_launcher::shell_for(asked, home), run::Shell::Login),
                 "a run asked by {asked:?} goes through the login shell"
             );
         }

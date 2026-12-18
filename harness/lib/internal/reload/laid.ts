@@ -35,6 +35,7 @@ import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { sitsInRemoved } from "../session/remade-folder.ts";
 import { socketName } from "../socket-name.ts";
 import type { LauncherWord, ReadFrom } from "./launcher-says.ts";
+import { type LayMark, layMarkOf } from "./lay-mark.ts";
 
 /** The link a room's node lays its harness under, read as a session starts. */
 export const LAID_HARNESS = "/nix/var/nix/profiles/node-harness";
@@ -336,10 +337,14 @@ function beginsWhereItLies(
 	return answered !== undefined && sessionFolderOf(reads, answered) === lies;
 }
 
-/** What the node answered an ask to start a hold again. */
+/**
+ * What the node answered an ask to start a hold again: a refusal with
+ * the mark its pacing of a newly laid harness put on it, where it put
+ * one (lay-mark.ts).
+ */
 export type AgainAnswer =
 	| { readonly ok: true; readonly held: string }
-	| { readonly ok: false; readonly why: string };
+	| { readonly ok: false; readonly why: string; readonly lay?: LayMark };
 
 /** How long the node gets to answer before the ask is given up. */
 const ANSWERS_WITHIN_MS = 10_000;
@@ -676,12 +681,14 @@ function answered(line: string, ok: Done): AgainAnswer {
 	const held = bare ? undefined : field(field(done, ok), "held");
 	if (typeof held === "string") return { ok: true, held };
 	const why = field(said, "Err");
+	if (typeof why !== "string") {
+		return { ok: false, why: "its node answered what doesn't read" };
+	}
+	const lay = layMarkOf(said);
 	return {
 		ok: false,
-		why:
-			typeof why === "string"
-				? oneLine(why)
-				: "its node answered what doesn't read",
+		why: oneLine(why),
+		...(lay === undefined ? {} : { lay }),
 	};
 }
 

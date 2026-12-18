@@ -255,6 +255,46 @@ async fn a_start_whose_new_pi_loads_a_hypha_a_live_session_extends_is_refused_th
     }
 }
 
+// A gift is a worker machine's to make, for a lane it begins on a
+// worker machine beside it. The node's own socket makes none, and a
+// session begun as if it had would stand where its hypha isn't
+// held, so a sprout that asks one there starts nothing and is told
+// the ask that does.
+#[tokio::test]
+async fn a_sprout_that_asks_a_gift_at_the_nodes_own_socket_is_refused_and_told_to_ask_without() {
+    let told = "skiff gives no hypha on a sprout at its own socket, so nothing was started: ask \
+                again without `give`, and its session is told the hypha all the same";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let mut asked = serde_json::to_value(sprout_on_skiff(dir.path())).expect("a sprout said");
+    asked["quest"] = json!(HYPHA);
+    asked["give"] = json!(true);
+    let asked: Sprout = serde_json::from_value(asked).expect("a sprout may ask a gift");
+
+    let asking = skiff.sprouted_within(asked, PATIENCE);
+    let answered = Box::pin(answered_unstarted(dir.path(), asking)).await;
+
+    let Answer::Err(why) = answered else {
+        panic!("a gift asked at the node's own socket is refused in words: {answered:?}");
+    };
+    assert_eq!(
+        why, told,
+        "the machine first, ending on the ask that starts"
+    );
+    assert_eq!(
+        logged(),
+        format!("a sprout is refused at the node's socket: {told}\n"),
+        "the log says one line, the socket and the refusal, which says no word back"
+    );
+    let longest = told.replace("skiff", &"m".repeat(34));
+    assert!(
+        longest.len() < 240,
+        "in under 240 bytes at its longest: {}",
+        longest.len()
+    );
+}
+
 // A handover is no second session: the session that extended the
 // hypha ended, or its machine is out of reach, and nothing says it
 // runs. A sprout onto its hypha starts, as it did before a second

@@ -77,6 +77,8 @@ use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
 use sharing::{Gift, Sharing, Unsharing};
+#[path = "main/sprout_gives.rs"]
+mod sprout_gives;
 #[path = "main/sprouting.rs"]
 mod sprouting;
 use sprouting::Sprouting;
@@ -1167,7 +1169,9 @@ enum Action {
     /// under a name, for what no account's run may do there, as what
     /// only root may. That machine's node runs the words declared and
     /// no others: nothing said here goes with them, no argument, no
-    /// folder, no variable and no input. What it writes comes back as
+    /// folder, no variable and no input, but the one word after `--`
+    /// where the machine says the act takes one, an https address on
+    /// a host it names. What it writes comes back as
     /// it writes it, and this ends with its exit code, or 255 when it
     /// couldn't run or its end was never heard, saying which: after
     /// the second it may have run. A name the machine doesn't declare
@@ -1182,7 +1186,7 @@ enum Action {
     /// node's to stop, and runs on to its own end while the name may
     /// be asked again.
     #[command(after_help = "Example:\n  mycelium act wake-watcher --on kestrel")]
-    Act(Acted),
+    Act(acting::Acted),
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
@@ -2697,16 +2701,6 @@ struct Shared<'a> {
     attachments: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lifted_taking_back: Option<String>,
-}
-
-#[derive(clap::Args)]
-struct Acted {
-    /// The act's name, as its machine declares it: small letters,
-    /// digits and dashes.
-    name: String,
-    /// The machine that runs it, by name.
-    #[arg(long)]
-    on: String,
 }
 
 /// What `mycelium stops` is asked to do.
@@ -10336,10 +10330,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
-/// as it does of one from before `--unattended`, whose word goes
-/// only where it is said ([`sprouting::below_before_unattended`]),
-/// and of one from before `--tolerate`
-/// ([`sprouting::below_before_tolerate`]).
+/// as it does of one from before `--give`, `--unattended` or
+/// `--tolerate`, each word going only where it is said
+/// ([`sprouting::below_before`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;
     let once = match (&asked.on, &asked.once) {
@@ -10395,11 +10388,8 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     if before_quest(&ask, &answer) {
         return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
     }
-    if sprouting::below_before_unattended(&ask, &answer) {
-        return quest_refused(&asked.output, sprouting::before_unattended());
-    }
-    if sprouting::below_before_tolerate(&ask, &answer) {
-        return quest_refused(&asked.output, sprouting::before_tolerate());
+    if let Some(before) = sprouting::below_before(&ask, &answer) {
+        return quest_refused(&asked.output, before);
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(

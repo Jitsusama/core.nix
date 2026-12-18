@@ -3425,6 +3425,11 @@ pub fn first() -> bool {
 /// four turns, or is turned away with them held (`changed/turns.rs`).
 pub const BUILDS_ITSELF: &str = "builds-itself";
 
+/// The word `there --takes` adds, last, on a machine that builds for
+/// itself and holds sessions now: no changed-checks run is evaluated on
+/// it, one asked `--here` among them (`changed/sessions.rs`).
+pub const HOLDS_SESSIONS: &str = "holds-sessions";
+
 /// The variable, with its value, that keeps a run to the lent builders, as
 /// `there --lent-only` sets it for everything the run starts.
 ///

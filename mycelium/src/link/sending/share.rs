@@ -1,7 +1,8 @@
 //! The share's own acts at one end of a link: the exchange an end is
 //! given, the act that looks at, takes or reads what the two machines
 //! share, away from the link's own work, and the quests the other
-//! end's machine holds a living session of, read before each act.
+//! end's machine holds a living session of, and those this machine
+//! itself holds a session of, read before each act.
 
 use std::collections::BTreeSet;
 use std::io;
@@ -167,15 +168,23 @@ impl<S: Store> End<S> {
         // Read before each act, so a session that ended is believed no
         // longer; unread, the other end is taken to hold none, and what
         // goes at its word is kept.
-        let living = match self.reading().await {
-            Ok(reading) => living_through(&reading.presences, &self.other),
-            Err(_) => BTreeSet::new(),
+        // This machine's own are said only as read: unread, the asking
+        // keeps what it last heard, and frees no scratch on a guess.
+        let (living, here) = match self.reading().await {
+            Ok(reading) => (
+                living_through(&reading.presences, &self.other),
+                Some(standing_here(&reading.presences)),
+            ),
+            Err(_) => (BTreeSet::new(), None),
         };
         let Some(mut exchange) = self.exchange.take() else {
             return Ok(());
         };
         let mut acting = tokio::task::spawn_blocking(move || {
             exchange.living_there(living);
+            if let Some(here) = &here {
+                exchange.held_here(here);
+            }
             let says = act(&mut exchange);
             (exchange, says)
         });
@@ -268,10 +277,70 @@ pub(in crate::link) fn living_through(
     other: &str,
 ) -> BTreeSet<String> {
     let parked = |body: &Value| body.get("state").and_then(Value::as_str) == Some("parked");
-    presences
+    let there = presences
         .iter()
         .filter(|presence| presence.elsewhere.as_deref() == Some(other) && stands(presence))
-        .filter(|presence| !parked(&presence.body))
+        .filter(|presence| !parked(&presence.body));
+    hyphae_of(there)
+}
+
+/// The hyphae this machine itself holds a session of that stands
+/// ([`stands`]), one parked here too: while one does, the account
+/// this machine's sessions run as lets none of the hypha's scratch
+/// go ([`Exchange::held_here`]).
+///
+/// [`stands`]: crate::link::stands()
+fn standing_here(presences: &[store::Presence]) -> BTreeSet<String> {
+    let here = presences
+        .iter()
+        .filter(|presence| presence.elsewhere.is_none() && stands(presence));
+    hyphae_of(here)
+}
+
+/// The hypha each of `presences` names, where it names one.
+fn hyphae_of<'a>(presences: impl Iterator<Item = &'a store::Presence>) -> BTreeSet<String> {
+    presences
         .filter_map(|presence| presence.body["quest"].as_str().map(str::to_owned))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::*;
+
+    /// A session's presence as a store holds it: of `quest`, on
+    /// this machine or on `elsewhere`, living or not.
+    fn presence(
+        session: &str,
+        quest: &str,
+        elsewhere: Option<&str>,
+        lives: bool,
+    ) -> store::Presence {
+        store::Presence {
+            session: session.to_owned(),
+            body: Arc::new(json!({"session": session, "quest": quest})),
+            elsewhere: elsewhere.map(str::to_owned),
+            lives,
+            unreachable_since: None,
+        }
+    }
+
+    #[test]
+    fn the_hyphae_this_machine_holds_a_session_of_are_those_of_its_own_that_stand() {
+        let presences = [
+            presence("skif01", "QEST-SKIFFS", None, true),
+            presence("kest01", "QEST-KESTRELS", Some("kestrel"), true),
+            presence("skif02", "QEST-ENDED", None, false),
+        ];
+        assert_eq!(
+            standing_here(&presences),
+            BTreeSet::from(["QEST-SKIFFS".to_owned()]),
+            "wanted this machine's own session that stands, and neither another \
+             machine's nor one of its own that lives no more"
+        );
+    }
 }

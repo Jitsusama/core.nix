@@ -150,7 +150,7 @@ in
     description = ''
       The account's guard's config: its bands, its sources and how it treats
       the account's Nix generations. A source set to null is dropped, the
-      quests' source (`workspaces`) by `lib.mkForce null`, since a
+      hyphae's source (`workspaces`) by `lib.mkForce null`, since a
       machine's own keys are laid over core's for that one. `keep`
       names what the machine keeps, a reason by path, which the guard never
       offers to clear or asks about. `pain` names the script and the node
