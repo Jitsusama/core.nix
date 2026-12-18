@@ -607,15 +607,16 @@ let shared: readonly KnownSecret[] | undefined;
  * every scrub in it that names none of its own, rather than once a
  * scrub: a record of many fields is read with one listing. It holds
  * only while `work` runs on the thread, and `work` sets no variable, so
- * nothing enters the environment between the listing and a scrub that
- * goes by it, and no other conversation of a host takes a turn while it
- * stands. So `work` answers at once: one that answers with something to
- * wait for is refused, by its type and when it runs. Work begun inside
- * another's goes by that one's listing and ends none, and the listing
- * ends with the outermost, also when it throws. A caller that holds a
- * listing of this environment hands it as `listed`, and none is taken:
- * a folder's files parsed for one ask go by the listing that ask took
- * (scrubbed-reread.ts).
+ * nothing enters the environment between a listing taken here and a
+ * scrub that goes by it, and no other conversation of a host takes a
+ * turn while it stands. So `work` answers at once: one that answers
+ * with something to wait for is refused, by its type and when it runs.
+ * Work begun inside another's goes by that one's listing and ends none,
+ * and the listing ends with the outermost, also when it throws. A
+ * caller that holds a listing of this environment hands it as `listed`,
+ * and none is taken: a folder's files parsed for one ask go by the
+ * listing that ask took, which is as old as that ask and misses what
+ * entered the environment since (scrubbed-reread.ts).
  */
 export function withSecretsListedOnce<T>(
 	work: () => AtOnce<T>,

@@ -66,5 +66,7 @@ describe("a scrubbed file read off the thread", () => {
 
 		expect(await files.readOff(join(dir, "gone.txt"))).toBeUndefined();
 		expect(await files.readOff(torn)).toBeUndefined();
+		// A path no read takes is refused as the read is asked for.
+		expect(await files.readOff(join(dir, "a\0b.txt"))).toBeUndefined();
 	});
 });

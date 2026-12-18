@@ -156,7 +156,7 @@ export function scrubbedFiles<T extends object>(
 			return new Promise((resolve) => {
 				// By a callback, which is handed the text as it is made: one
 				// awaited of a file handle waits, whole, on the handle's close.
-				readFile(path, "utf8", (error, text) => {
+				const landed = (error: unknown, text: string) => {
 					if (error !== null) {
 						// Gone since it was listed: nothing to read.
 						resolve(undefined);
@@ -168,7 +168,13 @@ export function scrubbedFiles<T extends object>(
 						// Torn: nothing to read.
 						resolve(undefined);
 					}
-				});
+				};
+				try {
+					readFile(path, "utf8", landed);
+				} catch {
+					// A path no read takes: nothing to read.
+					resolve(undefined);
+				}
 			});
 		},
 		by,

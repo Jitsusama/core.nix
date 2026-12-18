@@ -206,19 +206,24 @@ describe("the files one ask of a folder reads", () => {
 		expect(listings(), "the ask's, and the read's own").toBe(2);
 	});
 
-	it("list for themselves where the word handed is an ask's before the last", () => {
+	it("list for themselves where the word handed is an ask's before the last", async () => {
 		const token = fresh();
 		const { env } = counting({});
 		const files = sharing(env);
 		const path = laid("a.txt", `sends ${token}`);
 		const before = files.by();
+		// Read off the thread for the first ask, and landing after the next.
+		const landing = files.readOff(path, undefined, before);
 
-		env.KESTREL_TOKEN = token;
+		env.OSPREY_TOKEN = fresh();
 		files.by();
+		// Learnt after the last ask listed: only a read's own listing holds it.
+		env.KESTREL_TOKEN = token;
 
 		expect(files.read(path, undefined, before)).toEqual({
 			line: `sends ${KESTRELS}`,
 		});
+		expect(await landing).toEqual({ line: `sends ${KESTRELS}` });
 	});
 
 	it("show a credential learnt while their ask is under way, which the next ask's word tells", () => {
