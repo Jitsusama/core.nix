@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { NodeSight } from "../../extensions/quest-workflow/sessions/lanes-node.ts";
 import { freesNothingFor } from "../../extensions/work-integration/node-word-frees.ts";
+import { everyRealmsDir } from "../../lib/internal/paths.ts";
 import type { TempsSweptAsking } from "../../lib/internal/quest/workspace/temps-swept.ts";
 import {
 	hyphaeRead,
@@ -67,6 +68,13 @@ describe("the sweeper's pass over sealed hyphae's temporary folders", () => {
 			tempsAsked(["--temp-folders=lst"]),
 			"a mistyped ask to list lists, and takes nothing",
 		).toEqual({ listOnly: true });
+		expect(
+			tempsAsked(["--temp-folders", "list"]),
+			"a word that is no flag after it lists, and takes nothing",
+		).toEqual({ listOnly: true });
+		expect(tempsAsked(["--temp-folders", "--other"])).toEqual({
+			listOnly: false,
+		});
 		expect(tempsAsked([])).toBeUndefined();
 		expect(tempsAsked(["--hypha-trees"])).toBeUndefined();
 	});
@@ -151,6 +159,34 @@ describe("what the sweeper reads of every hypha's record", () => {
 			[DONE, { status: "concluded", records: store, trees: [] }],
 			[LIVE, { status: "active", records: store, trees: [] }],
 		]);
+	});
+
+	it("says a hypha is under way where any store's copy says so, and names its trees whichever machine they say", () => {
+		const store = join(root, "hyphae");
+		hypha(store, DONE, "concluded");
+		const [realm = ""] = everyRealmsDir("data", "quest-workflow");
+		const other = join(realm, "quests");
+		mkdirSync(join(other, DONE), { recursive: true });
+		writeFileSync(
+			join(other, DONE, "README.md"),
+			`---\nid: ${DONE}\nkind: quest\nstatus: active\npriority: active\n` +
+				"rank: 1\nstarted: 2026-07-31\nupdated: 2026-07-31\n" +
+				"trees:\n  - path: /trees/moved\n    providerId: git-worktree\n" +
+				"    repoRoot: /trees/moved\n    origin: scaffolded\n    host: osprey\n" +
+				"---\n\n# A Hypha\n\n## Summary\n\nOne with a tree.\n",
+		);
+
+		try {
+			const read = hyphaeRead(store);
+
+			expect(read instanceof Map ? read.get(DONE) : read).toEqual({
+				status: "active",
+				records: other,
+				trees: ["/trees/moved"],
+			});
+		} finally {
+			rmSync(join(other, DONE), { recursive: true, force: true });
+		}
 	});
 
 	it("says why where the store isn't there, so no hypha reads as one with no record", () => {

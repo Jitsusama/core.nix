@@ -89,11 +89,11 @@ function temp(at: Machine, id: string): string {
 }
 
 /** Writes a session's record naming `quest`, closed on purpose unless `open`. */
-function session(at: Machine, quest: string, open = false): void {
+function session(at: Machine, quest: string, open = false, id = SESSION): void {
 	disk.writeFileSync(
-		join(at.registry, `${SESSION}.json`),
+		join(at.registry, `${id}.json`),
 		JSON.stringify({
-			sessionId: SESSION,
+			sessionId: id,
 			instanceId: "i-1",
 			cwd: at.home,
 			openedAt: "2026-12-03T10:00:00.000Z",
@@ -264,6 +264,67 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 		).toEqual([["00000000-0000-0000-0000-000000000000"]]);
 	});
 
+	it("takes nothing where this run is told no store the scratches lie in, and says so", async () => {
+		const at = machine();
+		hypha(at, SEALED, "concluded");
+		const folder = temp(at, SEALED);
+
+		const { lines } = await pass(at, {}, { roots: [] });
+
+		expect(lines).toEqual([
+			"temporary folders: this machine took none, since this run is told no store its hyphae's scratch folders lie in, so no record of a carry from this machine can be read; a pass once its run is told that store judges them.",
+		]);
+		expect(lies(folder)).toBe("there");
+	});
+
+	it("takes nothing where a realm of this machine may go unnamed, and says so", async () => {
+		const at = machine();
+		hypha(at, SEALED, "concluded");
+		const folder = temp(at, SEALED);
+
+		const { lines } = await pass(
+			at,
+			{},
+			{ realms: () => "the realms' folder can't be listed" },
+		);
+
+		expect(lines).toEqual([
+			"temporary folders: this machine took none, since the realms' folder can't be listed; a pass once that is mended judges them.",
+		]);
+		expect(lies(folder)).toBe("there");
+	});
+
+	it("leaves it where a record names a session of its hypha by what its node can't be asked of", async () => {
+		const at = machine();
+		hypha(at, SEALED, "concluded");
+		const folder = temp(at, SEALED);
+		session(at, SEALED, false, "not-an-id");
+
+		const { lines } = await pass(at);
+
+		expect(lines[0]).toBe(
+			`${named(folder)}: stays. A record on this machine names a session of its hypha by what is no session's id, so its node can't be asked how that session stands. A pass once no session of its hypha runs or is parked here judges it afresh.`,
+		);
+		expect(lies(folder)).toBe("there");
+	});
+
+	it("leaves it where a session's record that names its hypha can't be read", async () => {
+		const at = machine();
+		hypha(at, SEALED, "concluded");
+		const folder = temp(at, SEALED);
+		disk.writeFileSync(
+			join(at.registry, "half.json"),
+			`{"sessionId": "x", "quest": "${SEALED}", `,
+		);
+
+		const { lines } = await pass(at);
+
+		expect(lines[0]).toBe(
+			`${named(folder)}: stays. A session's record on this machine that names its hypha can't be read, so whether one runs here can't be told. A pass once no session of its hypha runs or is parked here judges it afresh.`,
+		);
+		expect(lies(folder)).toBe("there");
+	});
+
 	it("leaves it where a session of its hypha may run on this machine", async () => {
 		const at = machine();
 		hypha(at, SEALED, "concluded");
@@ -274,6 +335,31 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 
 		expect(lines[0]).toBe(
 			`${named(folder)}: stays. Session ${SESSION} of its hypha runs on this machine, or may. A pass once no session of its hypha runs or is parked here judges it afresh.`,
+		);
+		expect(lies(folder)).toBe("there");
+	});
+
+	it("leaves it where a session of its hypha is parked after it was judged, as it goes", async () => {
+		const at = machine();
+		hypha(at, SEALED, "concluded");
+		const folder = temp(at, SEALED);
+		session(at, SEALED);
+		let listings = 0;
+
+		const { lines } = await pass(
+			at,
+			{},
+			{
+				// No marker as it is judged; one as its taking asks.
+				parked: () => {
+					listings += 1;
+					return listings === 1 ? [] : [SESSION];
+				},
+			},
+		);
+
+		expect(lines[0]).toBe(
+			`${named(folder)}: stays. Session ${SESSION} of its hypha runs on this machine, or may.`,
 		);
 		expect(lies(folder)).toBe("there");
 	});
@@ -554,7 +640,7 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 
 		expect(lines).toEqual([
 			`${named(first)}: taken, 4 bytes.`,
-			"temporary folders: this machine stood down for a call the person is on with 1 folder still to take; a pass after it takes the rest.",
+			"temporary folders: this machine stood down for a call the person is on with 1 folder still to judge; a pass after it judges the rest.",
 			counts(
 				at,
 				"took 1, 4 bytes",
@@ -563,6 +649,31 @@ describe("the sweep's pass over hyphae's temporary folders", () => {
 		]);
 		expect(lies(second)).toBe("there");
 		expect(waited, "no wait before the first take").toBe(0);
+	});
+
+	it("lists again where a machine's first pass stood down before it judged every folder", async () => {
+		const at = machine();
+		const mark = join(at.state, ".listed-by-sweep");
+		disk.rmSync(mark);
+		hypha(at, SEALED, "concluded");
+		hypha(at, OTHER, "concluded");
+		const first = temp(at, SEALED);
+		const second = temp(at, OTHER);
+		const downs: (string | undefined)[] = [undefined, "a switch armed"];
+
+		await pass(at, { standsDownFor: async () => downs.shift() });
+
+		expect(lies(mark), "a pass cut short leaves no mark").toBe("gone");
+
+		const { lines } = await pass(at);
+
+		expect(lines.slice(0, 2).map((line) => line.split(":")[2])).toEqual([
+			" listed with 4 bytes and left standing, since no pass of this machine's sweep had listed a temporary folder that would go; the pass after this one takes it where it reads the same then.",
+			" listed with 4 bytes and left standing, since no pass of this machine's sweep had listed a temporary folder that would go; the pass after this one takes it where it reads the same then.",
+		]);
+		expect(lies(first)).toBe("there");
+		expect(lies(second)).toBe("there");
+		expect(lies(mark), "a whole pass leaves its mark").toBe("there");
 	});
 
 	it("waits between two takes as it is handed", async () => {
