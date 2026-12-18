@@ -225,10 +225,13 @@ Field semantics:
   one the whole title stands in, uncut, so sessions read
   apart wherever their windows are listed. The id is
   never in the window title; the status line shows it.
-- `orchestrator`: a mark an older README may still bear,
-  from before 16 December 2026. It places no session above
-  another, nothing sets it, and the tool's `unorchestrate`
-  clears it.
+- `orchestrator`: optional, `true` when the hypha's session
+  orchestrates every hypha below it. Set and cleared with
+  the tool's `orchestrate` and `unorchestrate`, never by
+  hand.
+- `orchestratedBy`: optional id, for a hypha outside an
+  orchestrator's tree that it has taken on. It wins over
+  the nearest orchestrating hypha above.
 - `steward`: optional, `true` when the hypha's session is
   the person's steward: it carries what needs the person
   from every hypha below it, up to the next steward, and

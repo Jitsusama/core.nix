@@ -187,6 +187,8 @@ export interface CarryingPlaces extends StandsFrom, Pick<StartedIn, "reads"> {
 	 * takes with it; with none, nothing is said there.
 	 */
 	readonly note?: (text: string) => void | Promise<void>;
+	/** Tells whoever ordered the carry what it names nowhere; with none, nobody. */
+	readonly orderer?: (text: string) => void | Promise<void>;
 	/**
 	 * How many facts are remembered in a folder under no quest; this
 	 * machine's memory store's by default.

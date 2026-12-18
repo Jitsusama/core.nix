@@ -553,7 +553,7 @@ the person is shown before ending it carries its words bare.
   sender is told.
 - [An Ordered Carry](notes/ordered-carry.md): the one act that
   comes from elsewhere than the person: a carry its steer says
-  the session asked of itself, or this machine's node chose.
+  an orchestrator, or this machine's node, ordered.
 - [A Hypha's Shared Folder](notes/shared-folder.md): the folder
   a hypha's sessions share, and how presence says it.
 - [Retention](notes/retention.md): how long the mesh keeps what
