@@ -584,7 +584,10 @@ session's arrival from `from`, and takes the fence the book says an
 agent's start began that hold in: the one the machine the session
 left vouched it in, which the launcher the hold went through doesn't
 say, since an arrival's hold raises itself to strict past the agent
-fence's launcher. What the session claims where the node lists it,
+fence's launcher. The book keeps that start, with the hold it began,
+as the hold's holder answers, which is before the machine the
+session left hears that its arrival started and so before it sends a
+part. What the session claims where the node lists it,
 and the strictest fence it was seen in, each raise that fence where
 it can be read and say nothing where it can't. Where no such hold
 stands, or the book keeps its start as the person's, which says no
@@ -592,8 +595,13 @@ fence, the fence is the stricter of what a session listed there
 claims and was seen in, and strict where it isn't listed or either
 can't be read. A strictly fenced run writes no hypha's scratch, so
 where the fence comes to strict the node asks no run: its log says
-that the lay wasn't asked and which of the two readings made it
-strict, and the session's own turn lays the scratch.
+that the lay wasn't asked, that the session's own turn lays the
+scratch, and which of the two readings made the fence strict. So a
+scratch whose parts land where no hold of its arrival stands, and
+one whose arrival the book keeps as the person's, are laid by the
+session's own turn unless the node lists the session in a looser
+fence as the word comes: nothing asks the lay a second time once
+the session is listed.
 
 The node's log says what it read and that it asks the lay, then the
 laid run's name, then how that run ended and the last line it said.
