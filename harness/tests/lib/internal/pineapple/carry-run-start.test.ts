@@ -29,10 +29,22 @@ describe("pi-carry's program started by its own file", () => {
 		expect(read(command)).toEqual([{ action, kind: "start" }]);
 	});
 
-	it("reads it as a start in a line it can only read by pattern", () => {
-		const unread = "for i in 1; do node scripts/pi-carry-run.ts arrive Q; done";
+	// An expansion left open is a line no flattening makes readable, so
+	// only the patterns find what it starts, under the name they give it.
+	it.each([
+		"echo ${x:-$(node scripts/pi-carry-run.ts arrive Q",
+		"echo ${x:-$(node scripts/pi-carry.ts arrive Q",
+		"echo ${x:-$(node --disable-warning=X scripts/pi-carry-run.ts arrive Q",
+		"echo ${x:-$(node --no-warnings --disable-warning=X /h/scripts/pi-carry.ts",
+	])("reads `%s`, which only the patterns read, as a start", (unread) => {
+		expect(read(unread)).toEqual([{ action: "pi host move", kind: "start" }]);
+	});
 
-		expect(read(unread).map((write) => write.kind)).toContain("start");
+	it("lets a line only the patterns read go where it starts another file", () => {
+		expect(read("echo ${x:-$(node scripts/pi-carry-runs.ts")).toEqual([]);
+		expect(read("echo ${x:-$(node tool.mjs scripts/pi-carry-run.ts")).toEqual(
+			[],
+		);
 	});
 
 	it("lets a file that only shares the name's start go", () => {
