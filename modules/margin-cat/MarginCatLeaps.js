@@ -127,7 +127,7 @@ function hop(to, leg, bears) {
     const settles = far.falls ? [Rounds.held(to, Rounds.AIRS.settles,
         { pose: air.settles, x: on.x, y: on.up, facing })] : [];
     // Dropped on its way round it lands running, no stand and no settle (drops()).
-    return [stood(squat, air.gathers, off)].concat(flown, leg.faces ? []
+    return [stood(squat, air.gathers, off)].concat(flown, leg.faces && !leg.stops ? []
         : [stood(Rests.spread(to, Rounds.AIRS.lands, 1), air.lands, on)].concat(settles));
 }
 
@@ -323,16 +323,25 @@ function plays(to, chase, wait) {
 // its run-up short of the screen's edge, where its way is found anew and it waits
 // for her: the last place in sight before its round (E6N55C, 2026-12-18).
 function drops(to, chase) {
-    const [, leg, end] = chase.legs;
+    const [first, leg, end] = chase.legs;
+    // Stopped short of that end for her, on its own ground yet, it waits there.
+    if (Math.abs(to.now.puppy.x - first.runs) >= 1) {
+        return;
+    }
     const bears = to.now.held !== null;
     const begun = to.steps.length;
+    // Landed within its run-up of the edge already, it stands where it fell.
+    const runs = end.runs - end.leaves > leg.to.x + Letters.SQUARE;
     Waits.levels(to);
-    const steps = hop(to, leg, bears);
+    const steps = hop(to, Object.assign({ stops: !runs }, leg), bears);
     Rounds.stood(to, leg.to.x, leg.faces ?? -1);
     to.steps.push({ ms: Trots.lasts(steps), beat: "follows", way: steps, past: 1, bears,
         stands: Mail.copied(to.now), rest: false });
-    Waits.strides(to, leg.to.up, end.runs - end.leaves, { gaps: [],
-        lands: chase.pace ?? Trots.STEP, within: Trots.HURRIES + Trots.SLOWS + Trots.QUICKENS });
+    if (runs) {
+        Waits.strides(to, leg.to.up, end.runs - end.leaves, { gaps: [],
+            lands: chase.pace ?? Trots.STEP,
+            within: Trots.HURRIES + Trots.SLOWS + Trots.QUICKENS });
+    }
     Waits.lifts(to, begun, leg.to.up);
     Waits.raised(to.now, leg.to.up);
     to.steps[to.steps.length - 1].rest = true;

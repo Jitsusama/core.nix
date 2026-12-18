@@ -502,8 +502,24 @@ under 0.3 s nor over 0.8 (`Leaps.HIDES`): 0.8 s between his laptop's
 two rows on his halves and where it bounds from a stack alone, its
 bolt taking longer than that over either height,
 since out at the foot and in at the head a fifth of a second later is
-two dogs. Of two edges it takes the nearer. A stack in a middle column
-has no way to an edge from its lower row, and there it hops yet:
+two dogs. Of two edges it takes the nearer.
+
+Up from a ground that reaches no edge, as the lower row of a stack in a
+middle column, it sprang a window's height beside the side. It never
+springs so far up: up is always by going round (E6N55C, 2026-12-18).
+As she sets off it hurries to its row's end, drops forward off it down
+the gap there to the floor (`Hops.sinks`, `Leaps.drops`), lands
+running and gallops along the floor to its run-up short of the
+screen's edge, the last place in sight before its round, where it
+sits and looks up at her; its way is found anew from the floor, and
+once she's whole on her top it's out over the edge and in at her
+level as from any ground. On his laptop's thirds that is 5.4 s from
+its set-off to sat on the floor, after 2.5 s of packing, where her
+climb takes 8.3 s; and from her whole on her top to its halt by her
+5.2 s up the stack, where its spring took 4.6. Stopped short of its
+row's end for her, she on its ground yet, it waits there and goes the
+whole way once she's up. Where her own top reaches no edge either, and
+down a middle column's stack, it hops yet:
 
 - Down or up its own column it goes to the column's end that's the
   shorter way round, turns to face the window and squats with no stand

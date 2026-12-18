@@ -227,11 +227,14 @@ function counted(lies, at, puppy, side) {
 // counted from her seat (counted()), `around` as heads() takes it
 // with the `floor` (Grounds.floor). It gives the `end` it runs to, the
 // `fall` and where it lands `under` her ground. Null from the floor,
-// from over her, among floating windows or with no gap to fall down.
+// from over her, come off that perch already (to her top, where the
+// perch it left is kept yet), among floating windows or with no gap to
+// fall down.
 function sinks(stands, at, around, side) {
     const { next, out, x, lifted } = stands;
     const { floor, tiles, perch } = around;
     if (!floor || !next || perch.floors || at.column.top >= perch.top
+        || Math.abs(lifted - (at.column.top - perch.top) / next.pixel) >= 1
         || tiles.some(tile => tile.floats)) {
         return null;
     }
