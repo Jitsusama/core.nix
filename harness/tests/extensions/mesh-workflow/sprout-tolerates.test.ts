@@ -20,22 +20,13 @@ import type { Ran, RunProgram } from "../../../lib/mesh/sprout.ts";
 import {
 	AT_ITS_NODE,
 	answering,
+	BEGAN,
 	inTurn,
-	SPROUTED,
+	refusing,
 	STARTED,
 	said,
 	seat,
 } from "./support/sprout.ts";
-
-/** A worker's start that began. */
-const BEGAN: Ran = { code: 0, stdout: SPROUTED, stderr: "" };
-
-/** A node's refusal `why`, as `mycelium sprout -o json` prints it. */
-const refusing = (why: string): Ran => ({
-	code: 0,
-	stdout: `${JSON.stringify({ Err: why })}\n`,
-	stderr: "",
-});
 
 /** How a node refuses a start naming a machine that declares two taints. */
 const TWO_TAINTS =
