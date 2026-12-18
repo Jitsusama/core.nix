@@ -1464,7 +1464,7 @@ The lines are:
    `ownWindow`, only where it is `true`: that the session is the
    person's own window, by which whoever puts a question to it is
    told to send it to the person; any other value under the name
-   goes with no stub, and a sending node of an older build cuts
+   goes with no stub, and a sending node from before this cuts
    it away, so its asker is told nothing. Of `ended`, a time the
    node holding a park sets where the park ended, which the link's
    last word of it says in place of its `state`, a stub says the
