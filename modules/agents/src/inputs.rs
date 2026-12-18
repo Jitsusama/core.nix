@@ -1231,7 +1231,7 @@ impl Inputs {
 
     /// Whether what `one` asks waits on Joel no longer at `now_ms`: he
     /// put it off, or he answered it and his answer is kept until its
-    /// session takes it (wants/kept/held.rs), so it stands alike.
+    /// session takes it (wants/kept/answer_held.rs): it stands alike.
     fn off(&self, one: Session, now_ms: u128) -> bool {
         self.put_off.holds_for(one, now_ms) || self.kept_wants.holds_answer_for(one)
     }

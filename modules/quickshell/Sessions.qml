@@ -173,9 +173,9 @@ Singleton {
                 && !putOff[String(session.address).toUpperCase()] && !answerHeld(session))
             .sort(Waiting.askedBefore))
     // The asks he answered whole that the agents daemon keeps his answer to, owed their
-    // session or taken for it (modules/agents's wants/kept/held.rs): each ask's start by
-    // its session's address in capitals, as the daemon says them under a kind of their
-    // own, `answer-held`. It serves no want of such an ask, so nothing draws or rings
+    // session or taken for it (modules/agents's wants/kept/answer_held.rs): each ask's
+    // start by its session's address in capitals, as the daemon says them under a kind
+    // of their own, `answer-held`. It serves no want of such an ask, so nothing draws or rings
     // for one; a presence says its ask on all the same until its session reads the
     // answer, seconds for most and minutes for one compacting.
     readonly property var answersHeld: {

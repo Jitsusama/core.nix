@@ -57,7 +57,7 @@ impl Kept {
     /// its first and each beside it, an answer of his kept for each,
     /// owed or taken (`unanswered`): keyed by its session's address
     /// and the ask's id, so two asks of one session are two records.
-    fn held(&self) -> Vec<Value> {
+    fn answers_held(&self) -> Vec<Value> {
         self.asks
             .iter()
             .filter(|one| self.answered_whole(one))
@@ -80,7 +80,7 @@ impl Kept {
     #[must_use]
     pub fn served_with_held(&self, made: Vec<Value>) -> Vec<Value> {
         let mut served = self.served(made);
-        served.extend(self.held());
+        served.extend(self.answers_held());
         served
     }
 

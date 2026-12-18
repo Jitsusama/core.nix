@@ -56,7 +56,7 @@ pub const LIGHT: [&str; 11] = [
     "kept-places",
     crate::wants::KIND,
     crate::wants::kept::ungiven::KIND,
-    crate::wants::kept::held::KIND,
+    crate::wants::kept::answer_held::KIND,
     crate::windows::KIND,
     crate::cells::KIND,
     crate::starts::KIND,
