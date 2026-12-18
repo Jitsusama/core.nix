@@ -135,6 +135,10 @@ ShellRoot {
     // row draws it within, where it's cut away (MarginCatRow.qml). Half and two
     // of its pixels is its rump past the end of a top too short for the row.
     property int cuts: 0
+    // How many drawings he crouched or nosed in, and how many times his head was
+    // drawn before the lying bag in another drawing, or not in one of those.
+    property int bowed: 0
+    property int unbowed: 0
     // How many runs after her were planned, since last set to none.
     property int runs: 0
     property var failures: []
@@ -190,6 +194,29 @@ ShellRoot {
         Qt.callLater(() => Qt.exit(root.failures.length === 0 ? 0 : 1));
     }
 
+    // What the row draws (MarginCatRow.qml), undermost first, each with its
+    // place in the order.
+    function layers(): var {
+        const drawn = [];
+        for (let nth = 0; nth < ledge.children.length; nth++) {
+            const row = ledge.children[nth];
+            for (let at = 0; row.objectName === "row" && at < row.children.length; at++)
+                drawn.push(`${row.children[at].objectName} ${row.children[at].z}`);
+        }
+        return drawn;
+    }
+
+    // How many of his columns the row draws before the lying bag: his head's as
+    // he bows at its lip, and none otherwise.
+    function headed(): int {
+        for (let nth = 0; nth < ledge.children.length; nth++) {
+            const row = ledge.children[nth];
+            if (row.objectName === "row")
+                return row.children[3].children[0].head;
+        }
+        return -1;
+    }
+
     // At rest: nothing showing, the pile laid and the puppy sat by it.
     function rests(letters: int): bool {
         return ledge.showing === null && ledge.lie.length === letters && ledge.about
@@ -230,6 +257,9 @@ ShellRoot {
                 if (ledge.pose !== "" && lies !== null && middle > 0 && middle < root.across
                     && (middle < ledge.reach.from - slack || middle > ledge.reach.to + slack))
                     root.cuts += 1;
+                const bows = /Crouching|Nosing/.test(ledge.pose);
+                root.bowed += bows ? 1 : 0;
+                root.unbowed += bows === (root.headed() === 20) ? 0 : 1;
                 if (ledge.pose !== "")
                     root.seen.push({ beat: ledge.beat, past: ledge.past, from: ledge.reach.from,
                         to: ledge.reach.to, x: ledge.puppyAt, up: ledge.lifted, pose: ledge.pose });
@@ -302,6 +332,10 @@ ShellRoot {
     // down again, the pile as it lay (Rests.heeds).
     function heeds(): void {
         const turned = () => ledge.stands.puppy?.minds ?? "";
+        expect("the lying bag is drawn over the puppy, and the puppy over the pile, so the bag "
+            + "is seen whole where he stands over it; his head as he crouches and noses the "
+            + "letters in, and the letter in his jaws, are drawn before the bag",
+            [layers(), unbowed, bowed > 0], [["pile 0", "puppy 0", "bag 0", "before 0"], 0, true]);
         doing = does({ place: { x: home.x, y: home.y - 60 } });
         until("his head up at her", () => ledge.showing === null && turned() === "up", () => {
             expect("she hops where she sits: sat at ease, his head goes up at her",

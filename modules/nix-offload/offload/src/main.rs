@@ -167,6 +167,7 @@
 mod archived;
 mod asking;
 mod away;
+mod bring;
 mod busy;
 mod cargo;
 mod carry;
@@ -556,6 +557,9 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
     }
     if arguments.first().map(String::as_str) == Some("keep") {
         return keep::keeping(given("--folder"));
+    }
+    if arguments.first().map(String::as_str) == Some("bring") {
+        return bring::bringing(given("--config"));
     }
     match arguments
         .iter()
@@ -1902,7 +1906,8 @@ fn sent(
             .or_else(|| there::stood_again(dir, waiting, since))
     };
     // Every lent builder signs with the same keys, which the first
-    // lender's folder names, VM builders' included.
+    // lender's folder names, VM builders' included; where it names none,
+    // root brings back what any of them built.
     let first = env::var_os("NIX_OFFLOAD_DIR").map_or_else(|| PathBuf::from(DIR), PathBuf::from);
     let ran = there::run(
         part,
@@ -1911,7 +1916,7 @@ fn sent(
         waiting,
         scratch,
         ["ssh", "nix"],
-        there::signatures(&first),
+        there::taking(&first),
     );
     (ran, stood)
 }

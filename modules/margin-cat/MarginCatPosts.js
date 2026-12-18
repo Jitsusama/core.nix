@@ -399,6 +399,10 @@ function cut(showing, t) {
     return showing;
 }
 
+// Holding a letter out it sits OFFERS further out, where her top has the
+// room: at its seat the letter lies over the bag's end (E6N55C, 2026-12-18),
+// and there it's two clear pixels off the bag.
+const OFFERS = 8;
 // It goes to its seat and sits, side on to him and turned to her and the
 // pile always (Joel, 2026-12-15: "he just starees at me"): at ease with
 // nothing in its jaws, or sat up holding out the letter it has. A few
@@ -406,23 +410,25 @@ function cut(showing, t) {
 // past it, and turns to her as it sits.
 function sits(to) {
     const carrying = to.now.held !== null;
-    const { set } = to.now.puppy;
-    if (set === (carrying ? "offering" : "sat") || (set === "lying" && !carrying)) {
+    const { set, x } = to.now.puppy;
+    const out = carrying && to.ends >= Letters.REACH + OFFERS ? OFFERS : 0;
+    const sat = carrying ? set === "offering" && x === Letters.SEAT + out : set === "sat";
+    if (sat || (set === "lying" && !carrying)) {
         // Sat as it should be already, it stays sat; and lying at ease, it lies on.
         return;
     }
     Mail.rises(to, "sits");
+    const hurried = to.brisk;
     if (!carrying && Mail.STANDS - to.now.puppy.x > Mail.BACKS) {
         // From further off it turns away into its trot, trots out past
         // its seat and comes round to her as it sits, each turn through
         // a step (Mail.TURNED): three quarters round, square on for one
         // drawing, three quarters the other way, and down, its last
         // drawing of the turn where it settles, so the sit is shown once.
-        // Out at a pixel a frame (Trots.PACES): at half that it was two
-        // seconds and more from the row laid to its seat, a third of her
-        // whole walk to it (E6N55C, 2026-12-18).
+        // Out at a pixel a frame (Trots.PACES), as with a letter to hold
+        // out: at half that it was two seconds and more from the row laid
+        // to its seat, a third of her whole walk to it (E6N55C, 2026-12-18).
         Mail.turns(to, "sits", Mail.TURNED.away);
-        const hurried = to.brisk;
         to.brisk = Trots.PACES;
         Mail.steps(to, Mail.SETTLES - (Mail.TURNS - 1) - Mail.TURNED.round[2], "sits", true);
         to.brisk = hurried;
@@ -430,13 +436,15 @@ function sits(to) {
         seats(to);
         return;
     }
-    Mail.walks(to, Mail.STANDS, "sits");
+    to.brisk = carrying ? Trots.PACES : hurried;
+    Mail.walks(to, Mail.STANDS + out, "sits");
+    to.brisk = hurried;
     if (carrying) {
-        const held = Mail.jaws(Mail.STANDS, Mail.OFFERED);
+        const held = Mail.jaws(Mail.STANDS + out, Mail.OFFERED);
         Mail.show(to, Mail.HELD.squats, "sits",
-            { puppy: Mail.posed(Mail.DRAWN.heaves, Mail.SETTLES), held });
-        Mail.show(to, Mail.HELD.sits, "offers",
-            { puppy: Mail.posed(Mail.DRAWN.sits, Letters.SEAT, "offering"), held, offers: true });
+            { puppy: Mail.posed(Mail.DRAWN.heaves, Mail.SETTLES + out), held });
+        Mail.show(to, Mail.HELD.sits, "offers", { puppy: Mail.posed(Mail.DRAWN.sits,
+            Letters.SEAT + out, "offering"), held, offers: true });
         to.steps[to.steps.length - 1].rest = true;
         return;
     }

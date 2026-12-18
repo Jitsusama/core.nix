@@ -11,6 +11,7 @@
  */
 
 import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type AuthoringCapabilities,
@@ -19,7 +20,7 @@ import {
 	clearTargetBindings,
 	registerReviewProvider,
 } from "../../../../lib/core/review/index.ts";
-import { stateDir } from "../../../../lib/internal/paths.ts";
+import { packageConfigPath, stateDir } from "../../../../lib/internal/paths.ts";
 import { ownChangesBeside } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	MERGES_ONLY,
@@ -35,6 +36,8 @@ import {
 	PLAIN_FORGE,
 	proposedHere,
 	remoteBesideCheckout,
+	scratchUnder,
+	settingsName,
 	stands,
 	tidyChange,
 } from "../../support/forge-beside-checkout.ts";
@@ -69,6 +72,7 @@ afterEach(() => {
 	clearTargetBindings();
 	rmSync(root, { recursive: true, force: true });
 	rmSync(ownChangesBeside(stateDir("looks")), { recursive: true, force: true });
+	rmSync(packageConfigPath(), { force: true });
 });
 
 /** What a forge here does beyond closing and opening one change. */
@@ -148,6 +152,80 @@ function keptBy(more: Forge): string {
 function did(action: "close" | "reopen"): Promise<Offered> {
 	return offered({ action, repo: checkout });
 }
+
+/** A folder that is no repository, to ask an act from. */
+const scratch = (): string => scratchUnder(root);
+
+describe("a change closed or opened again from a folder that is no checkout of its repository", () => {
+	it("loses its branch on origin by a checkout the machine's settings name", async () => {
+		proposedHere();
+		registerReviewProvider(forge().provider);
+		settingsName(checkout);
+
+		const { said, details } = await offered({
+			action: "close",
+			repo: scratch(),
+		});
+
+		expect(said).toContain(
+			`Its branch ${BRANCH} (${head.slice(0, 12)}) went from origin, which keeps its commits under ${KEPT}`,
+		);
+		expect(details).toMatchObject({ branchEnded: { remote: true } });
+		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(false);
+	});
+
+	it("has its branch put back by that checkout before it is opened again", async () => {
+		proposedHere();
+		const { provider, seen } = forge();
+		registerReviewProvider(provider);
+		settingsName(checkout);
+		await offered({ action: "close", repo: scratch() });
+
+		const { said } = await offered({ action: "reopen", repo: scratch() });
+
+		expect(said).toContain(
+			`Its branch ${BRANCH} was put back on origin at ${head.slice(0, 12)}, from ${KEPT}.`,
+		);
+		expect(seen.opened, "asked once, and not refused").toBe(1);
+		expect(git("-C", origin, "rev-parse", `refs/heads/${BRANCH}`)).toBe(head);
+	});
+
+	it("keeps its branch where the settings name a checkout of another repository, and says why the folder won't do", async () => {
+		proposedHere();
+		registerReviewProvider(forge().provider);
+		const other = join(root, "other");
+		git("init", "-q", other);
+		git("-C", other, "remote", "add", "origin", join(root, "acme", "skiff"));
+		settingsName(other);
+
+		const { said } = await offered({ action: "close", repo: scratch() });
+
+		expect(said).toContain("acme/tern#7 closed.");
+		expect(said).toContain(
+			`Its branch ${BRANCH} stays, since the checkout's origin couldn't be read (`,
+		);
+		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(true);
+	});
+});
+
+describe("a change closed from a checkout of its repository, where the settings name another", () => {
+	it("has its branch ended in the checkout the close was asked in", async () => {
+		proposedHere();
+		registerReviewProvider(forge().provider);
+		// A second checkout, which has no branch of the change's name.
+		const second = join(root, "second");
+		git("clone", "-q", origin, second);
+		settingsName(second);
+
+		const { said } = await did("close");
+
+		// Only a checkout that has the branch is told its own stays.
+		expect(said).toContain(
+			"This checkout's own stays, since nothing merged it.",
+		);
+		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(false);
+	});
+});
 
 describe("closing a change through the tool", () => {
 	it("takes its branch from origin, keeps the checkout's own, and says so in the answer", async () => {

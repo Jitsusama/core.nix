@@ -8,8 +8,10 @@
  * named each act. "that is not my rule." The rule is that the word
  * is his, typed in the session's own window, whatever its wording:
  * so a refusal for want of his word is kept and said to him there,
- * and his yes is his word for what was held. A yes to nothing held,
- * a yes that is not his and a yes he took back reach nothing.
+ * and his yes is his word for what was held: for one act, the first
+ * held (a-typed-yes-takes-the-row-that-stands.test.ts). A yes to
+ * nothing held, a yes that is not his and a yes he took back reach
+ * nothing.
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -30,7 +32,7 @@ const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 const UNASKED =
 	/^⊘ morgan wrote this change, and no line the person typed in this session's window asks for this of it/;
 const YES_IS_ENOUGH =
-	"a plain yes typed there as their next line is their word for it";
+	"A plain yes typed in this session's window is their word for it";
 const HELD_ANEW = /^Held for your word: /;
 const HOUR = 60 * 60 * 1000;
 
@@ -81,28 +83,27 @@ describe("an act on another's change, refused for want of the person's word", ()
 		]);
 	});
 
-	// No comment is held for a yes: on another's change one is refused
-	// as a comment or goes as a review, and neither waits on their word.
-	it("tells the session to try first the acts a yes of their own is held for, and names no comment among them", async () => {
+	// Until 18 December it was told to try a merge or a close first, so
+	// one yes answered for each: one yes is one act now.
+	it("tells the session that their yes is for this act alone, each held after it on a yes of its own", async () => {
 		const { offer } = over([41]);
 
 		const refused = await offer(41, { action: "edit", title: "Teach It" });
 
 		expect(refused).toContain(
-			"try first any merge or close you also mean to make of it, so one yes answers for each",
+			"and for this act alone: where others are held after it, each waits on a yes of its own",
 		);
+		expect(refused).not.toContain("so one yes answers for each");
 	});
 
-	it("promises nothing of a yes where the session has no window to type one in", async () => {
-		const { hears, offer, writes } = over([41]);
+	it("promises nothing of a yes where the session has no window to type one in, and tells them nothing there", async () => {
+		const { offer, writes } = over([41]);
 
 		const refused = await offer(41, { action: "close" }, HEADLESS);
-		hears("yes");
 
 		expect(refused).toMatch(UNASKED);
 		expect(refused).not.toContain(YES_IS_ENOUGH);
 		expect(told).toEqual([]);
-		expect(await offer(41, { action: "close" }, HEADLESS)).toMatch(UNASKED);
 		expect(writes()).toEqual([]);
 	});
 });
@@ -143,17 +144,15 @@ describe("the person's plain yes to an act held for their word", () => {
 	});
 
 	it("tells them what their yes took, before anything is done on it", async () => {
-		const { hears, offer } = over([43]);
+		const { hears, offer, writes } = over([43]);
 		await offer(43, { ...MERGE });
-		await offer(43, { action: "edit", title: "Teach It" });
 		hears("yes");
 
-		expect(told.at(-1)).toBe(
-			"Your yes takes: merging Harbour/wharf#43; an edit of Harbour/wharf#43.",
-		);
+		expect(told.at(-1)).toBe("Your yes takes: merging Harbour/wharf#43.");
+		expect(writes()).toEqual([]);
 	});
 
-	it("does each act held beside another, on the one yes", async () => {
+	it("does the acts that share a yes on the one yes, and a merge held after them on the next", async () => {
 		const { hears, offer } = over([45]);
 		await offer(45, { action: "edit", title: "Teach It" });
 		await offer(45, { ...MERGE });
@@ -162,12 +161,14 @@ describe("the person's plain yes to an act held for their word", () => {
 		for (const act of [
 			{ action: "edit", title: "Teach It" },
 			{ action: "ready" },
-			{ ...MERGE },
 		]) {
 			expect(await offer(45, act), act.action).not.toContain(
 				"wrote this change",
 			);
 		}
+		expect(await offer(45, { ...MERGE }), "the merge").toMatch(REFUSED);
+		hears("yes");
+		expect(await offer(45, { ...MERGE })).not.toContain("wrote this change");
 	});
 
 	it("stands through a line typed into the run it began", async () => {

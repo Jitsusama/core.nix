@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { messageOf } from "../../../../lib/internal/carry/message.ts";
+import { lineOf, messageOf } from "../../../../lib/internal/carry/message.ts";
 
 describe("saying what was thrown", () => {
 	it("says an error's message", () => {
@@ -21,6 +21,13 @@ describe("saying what was thrown", () => {
 			"something was thrown that said nothing of why",
 		);
 		expect(messageOf("")).toBe("something was thrown that said nothing of why");
+	});
+
+	it("says it on one line where a line names it among other things", () => {
+		expect(lineOf(new Error("fatal: not a tree\n  hint: fetch it"))).toBe(
+			"fatal: not a tree hint: fetch it",
+		);
+		expect(lineOf("")).toBe("something was thrown that said nothing of why");
 	});
 
 	it("says a thrown value that isn't an error as itself", () => {
