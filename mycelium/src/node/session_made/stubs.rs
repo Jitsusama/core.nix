@@ -27,8 +27,18 @@
 //! row. Nor does one a link didn't tell, or one naming this machine:
 //! a session here would write neither of itself, and a node that
 //! lends machines names only those.
+//!
+//! A row that was listed stays listed, wanting nothing, for as long
+//! as its stub is told and lives ([`Listed`]): a desk that keeps an
+//! ask it read of a row tells an ask its session asks no more, as
+//! one the person answered in the session's own window, from one
+//! whose session is told of no more, only where the listing names
+//! the session still. Such a row keeps the time it last said. The
+//! node holds which rows it listed in its memory alone, so one that
+//! restarts lists again only the stubs that say a want or a look.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -87,10 +97,29 @@ fn picked(want: &Want) -> bool {
 /// and the hold the stub names ([`opened::words`]).
 pub(super) type Opens<'node> = &'node dyn Fn(&str, (&str, &str)) -> Option<Vec<String>>;
 
+/// The stubs this node listed a row of that are told still, each
+/// with the time its row last said: what keeps a row listed once
+/// its stub says no want and no look. Made anew at each judgement
+/// ([`moved`]), of the stubs that judgement read alone, so it is
+/// bounded as they are.
+#[derive(Debug, Default)]
+pub(in crate::node) struct Listed(Mutex<HashMap<String, String>>);
+
+impl Listed {
+    fn kept(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
+        // Each change is whole under the lock, whatever a thread
+        // that held it did after.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 /// The row of `presence` on the node of the machine `here`, where
 /// it is a stub a link told that says a want or a look, opened by
-/// the words `opens` says where it says what joins its session.
-fn row(presence: &Presence, here: &str, opens: Opens<'_>) -> Option<Session> {
+/// the words `opens` says where it says what joins its session; or,
+/// where it says neither as an instant, a row wanting nothing that
+/// says the time `stayed`, where one is given: the time its row
+/// last said.
+fn row(presence: &Presence, here: &str, opens: Opens<'_>, stayed: Option<&str>) -> Option<Session> {
     let teller = presence.elsewhere.as_deref()?;
     let body = &*presence.body;
     let said = |word: &str| body.get(word).and_then(Value::as_str);
@@ -100,7 +129,7 @@ fn row(presence: &Presence, here: &str, opens: Opens<'_>) -> Option<Session> {
         .filter(|want| millis_read(&want.since).is_some() && picked(want));
     let at = match &wants {
         Some(want) => want.since.clone(),
-        None => looked(body)?.to_owned(),
+        None => looked(body).or(stayed)?.to_owned(),
     };
     let names = body.get("addresses").and_then(Value::as_array);
     let mut names = names.into_iter().flatten().filter_map(Value::as_str);
@@ -164,21 +193,40 @@ fn presence_of(id: &str, kept: &KeptSession) -> Presence {
     }
 }
 
+/// The time the row of the stub `body`, kept as the session `id`,
+/// last said, where `listed` holds one and the stub `lives`: what
+/// its row stays listed by.
+fn stayed<'kept>(
+    listed: &'kept HashMap<String, String>,
+    (id, body): (&str, &Value),
+    lives: bool,
+) -> Option<&'kept str> {
+    let told = lives && body.get(RELAYED_FROM).is_some();
+    listed.get(id).filter(|_| told).map(String::as_str)
+}
+
 /// The rows of the stubs `last`, the last judgement, read, on the
 /// node of the machine `here`, in the order of their ids: what it
 /// kept of each presence is all a row is made of, so none is read
-/// again for them, with the words `opens` says open each.
+/// again for them, with the words `opens` says open each. A stub
+/// `listed` holds, which says no want and no look now, is listed
+/// still, wanting nothing.
 pub(in crate::node) fn rows(
     last: &KeptSessions,
     here: &str,
     opens: Opens<'_>,
+    listed: &Listed,
 ) -> Vec<Arc<Session>> {
     if !LISTED {
         return Vec::new();
     }
-    let stubs = (last.by_presence.iter()).filter(|(_, kept)| bears(&kept.body));
-    let mut rows: Vec<_> = stubs
-        .filter_map(|(id, kept)| row(&presence_of(id, kept), here, opens))
+    let listed = listed.kept();
+    let mut rows: Vec<_> = (last.by_presence.iter())
+        .filter_map(|(id, kept)| {
+            let stayed = stayed(&listed, (id, &kept.body), kept.lives);
+            let shown = stayed.is_some() || bears(&kept.body);
+            shown.then(|| row(&presence_of(id, kept), here, opens, stayed))?
+        })
         .map(Arc::new)
         .collect();
     rows.sort_unstable_by(|one, other| one.id.cmp(&other.id));
@@ -195,31 +243,53 @@ pub(super) fn told(last: &KeptSessions, here: &str, address: &str) -> Option<(St
     }
     let stubs = (last.by_presence.iter()).filter(|(_, kept)| bears(&kept.body));
     let mut told = stubs.filter_map(|(id, kept)| {
-        let row = row(&presence_of(id, kept), here, &|_, _| None)?;
+        let row = row(&presence_of(id, kept), here, &|_, _| None, None)?;
         Some((kept.elsewhere.clone()?, row))
     });
     told.find(|(_, row)| row.address.eq_ignore_ascii_case(address))
 }
 
-/// Whether the stubs that say a want or a look among `presences`
-/// are other than those `last`, the judgement before, read, or
-/// stand otherwise: what tells the watches of the sessions that a
-/// row came, went or moved, where no session judged did.
-/// A body its store shares anew though it says what it said, as
-/// one read from its file again is, stands as it stood.
-pub(in crate::node) fn moved(presences: &[Presence], last: &KeptSessions) -> bool {
+/// Whether the stubs a row is listed of among `presences`, on the
+/// node of the machine `here`, are other than those `listed` holds,
+/// or stand otherwise than `last`, the judgement before, read
+/// them: what tells the watches of the sessions that a row came,
+/// went or moved, where no session judged did. A body its store
+/// shares anew though it says what it said, as one read from its
+/// file again is, stands as it stood. And `listed` is made anew of
+/// them: each stub that makes a row now, and each it held that is
+/// told and lives still, with the time its row says.
+pub(in crate::node) fn moved(
+    presences: &[Presence],
+    last: &KeptSessions,
+    here: &str,
+    listed: &Listed,
+) -> bool {
     if !LISTED {
         return false;
     }
-    let stands = |one: &&Presence| {
+    let stands = |one: &Presence| {
         last.by_presence.get(&one.session).is_some_and(|kept| {
             (kept.lives, kept.unreachable_since) == (one.lives, one.unreachable_since)
                 && kept.elsewhere == one.elsewhere
                 && (Arc::ptr_eq(&kept.body, &one.body) || kept.body == one.body)
         })
     };
-    let now = presences.iter().filter(|one| bears(&one.body));
-    let (now, stood) = (now.clone().count(), now.filter(stands).count());
-    let was = (last.by_presence.values()).filter(|kept| bears(&kept.body));
-    now != stood || now != was.count()
+    let mut was = listed.kept();
+    let mut now = HashMap::new();
+    let mut moved = false;
+    for one in presences {
+        let stayed = stayed(&was, (&one.session, &one.body), one.lives);
+        if stayed.is_none() && !bears(&one.body) {
+            continue;
+        }
+        let Some(row) = row(one, here, &|_, _| None, stayed) else {
+            continue;
+        };
+        let said = was.get(&one.session).map(String::as_str);
+        moved |= said != Some(row.at.as_str()) || !stands(one);
+        now.insert(one.session.clone(), row.at);
+    }
+    moved |= now.len() != was.len();
+    *was = now;
+    moved
 }

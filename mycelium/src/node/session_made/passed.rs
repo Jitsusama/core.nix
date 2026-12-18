@@ -12,6 +12,13 @@
 //! is refused here in words and goes nowhere, the log saying which
 //! process asked a pick that wasn't seen, and never what it gave.
 //!
+//! The node that passes a pick on takes it only by a surface this
+//! node proved made it. Where this node can prove no surface of any
+//! asker ([`Shared::picks_cross`]) no pick made here crosses, so
+//! each is refused here, handed to nobody, in words that end on the
+//! session's own window; its row says the same before one is made
+//! ([`super::Shown`]).
+//!
 //! A pick that can go nowhere now is not refused but owed
 //! ([`Unsteered::handed_nowhere`]), so whoever made it keeps it and
 //! makes it again as it stands: where the stub says its session's
@@ -46,13 +53,25 @@ fn no_pick(steer: &Steer, said: &Value, on: &str) -> Option<String> {
     })
 }
 
+/// Why a pick made on the machine `here`, for the session going by
+/// `address` on the machine `on`, is handed to nobody where the
+/// node of `here` can prove no surface: the node that would pass
+/// it on takes a pick only by one.
+fn crosses_none(here: &str, address: &str, on: &str) -> String {
+    format!(
+        "{here}'s node can prove no surface of the person's, so it passes no pick on to \
+         {address} on {on}: open that session's window and answer in it"
+    )
+}
+
 impl<S: Store> Shared<S> {
     /// Steers as [`Self::steer_seen`] does, once who asks is judged
     /// ([`Self::may_say`]), but a steer for a session this node
     /// holds only as a stub: that one is passed on through the
     /// node that told the stub ([`Self::passed`]), where it is a
-    /// pick this node saw the person's own login make. One meant
-    /// for a machine alone (`only`) is none of these.
+    /// pick this node saw the person's own login make and a pick
+    /// made here can cross at all. One meant for a machine alone
+    /// (`only`) is none of these.
     pub(in crate::node) async fn steer_judged(
         &self,
         address: &str,
@@ -86,6 +105,9 @@ impl<S: Store> Shared<S> {
             );
             return Err(seen.err().unwrap_or(unseen).into());
         };
+        if !self.picks_cross() {
+            return Err(crosses_none(&self.machine, &steer.address, on).into());
+        }
         steer.seen(said, true)?;
         self.passed(steer, (&teller, &row), asked).await
     }

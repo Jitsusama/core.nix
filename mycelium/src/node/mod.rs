@@ -6575,7 +6575,7 @@ struct Shared<S> {
     names: Arc<tie::names::Names>,
     /// Each session's record as last made, kept until what it says
     /// moves.
-    sessions_made: Arc<daemon::Made<session_made::Shown>>,
+    sessions_made: Arc<session_made::Made>,
     /// Each of the latest messages' record as first made, kept while
     /// the message is among them.
     messages_made: Arc<daemon::Made<Arc<Message>>>,

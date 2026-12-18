@@ -5,16 +5,26 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use super::{Shared, json_of, millis_at, standing};
+use super::{KeptSessions, Shared, json_of, millis_at, standing};
 use crate::daemon;
+use crate::link::stubs::RELAYED_FROM;
 use crate::record::Session;
-use crate::store::Store;
+use crate::store::{Presence, Store};
 
 mod opened;
 mod passed;
 mod stubs;
 
-pub(super) use stubs::moved as rows_moved;
+/// What the node keeps between asks of the sessions it lists: the
+/// record last made of each, and which stubs it listed a row of.
+#[derive(Default)]
+pub(super) struct Made {
+    /// The record last made of each session ([`daemon::Made`]).
+    records: daemon::Made<Shown>,
+    /// The stubs a row was listed of, which stay listed
+    /// ([`stubs::Listed`]).
+    listed: stubs::Listed,
+}
 
 /// What a session's record is made of, and all of it: a record made of
 /// the same says the same.
@@ -35,13 +45,17 @@ pub(super) struct Shown {
     /// That it is stuck, as this node's last look found or its own
     /// machine's node said ([`super::stuck`]).
     stuck: Option<serde_json::Value>,
+    /// Of a stub's row alone: whether a pick made of it on this
+    /// machine can cross to its session ([`Shared::picks_cross`]).
+    picks_cross: Option<bool>,
 }
 
 /// A session as the daemon interface holds it: its fields, whether it
 /// runs here, how it stands (`standing`) where it's shown at all, the
 /// fence it was seen in (`fence_shown`), that it is stuck (`stuck`)
-/// where a node says so, and the digest of what a shut launcher
-/// reads of it (`told`).
+/// where a node says so, whether a pick made here crosses to it
+/// (`picks_cross`) where it is a stub's row, and the digest of what
+/// a shut launcher reads of it (`told`).
 fn session_record(shown: &Shown) -> (String, serde_json::Value) {
     #[cfg(test)]
     super::SESSIONS_MADE.set(super::SESSIONS_MADE.get() + 1);
@@ -57,6 +71,9 @@ fn session_record(shown: &Shown) -> (String, serde_json::Value) {
         }
         if let Some(stuck) = &shown.stuck {
             fields.insert("stuck".to_owned(), stuck.clone());
+        }
+        if let Some(crosses) = shown.picks_cross {
+            fields.insert("picks_cross".to_owned(), crosses.into());
         }
     }
     let told = standing::told(&fields);
@@ -74,15 +91,20 @@ impl<S: Store> Shared<S> {
     /// parked here, the fence the node has seen it in, and whether
     /// a node says it is stuck. What each is made of is read
     /// first, so nothing is asked of the node while the records are
-    /// made.
+    /// made. A stub's row says besides whether a pick made here can
+    /// cross to it, read once for them all and only where one is
+    /// listed.
     pub(super) fn session_records(&self) -> BTreeMap<String, daemon::Record> {
         let parked = self.parks_here();
         let sessions = self.sessions_shown();
+        let crosses = std::cell::OnceCell::new();
         let shown: Vec<(String, Shown)> = sessions
             .into_iter()
             .map(|session| {
                 let here = session.machine == self.machine;
+                let relayed = !here && session.presence.get(RELAYED_FROM).is_some();
                 let shown = Shown {
+                    picks_cross: relayed.then(|| *crosses.get_or_init(|| self.picks_cross())),
                     heard: millis_at(&session.at),
                     here,
                     standing: standing::standing(&session, here, &parked, &self.boot),
@@ -94,7 +116,15 @@ impl<S: Store> Shared<S> {
                 (shown.session.id.clone(), shown)
             })
             .collect();
-        self.sessions_made.records(shown, session_record)
+        self.sessions_made.records.records(shown, session_record)
+    }
+
+    /// Whether the rows listed of the stubs among `presences` are
+    /// other than those listed before, or stand otherwise than
+    /// `last`, the judgement before, read them ([`stubs::moved`]);
+    /// and keeps which are listed now.
+    pub(super) fn rows_moved(&self, presences: &[Presence], last: &KeptSessions) -> bool {
+        stubs::moved(presences, last, &self.machine, &self.sessions_made.listed)
     }
 
     /// The sessions a list of them is made of: those the node
@@ -102,7 +132,9 @@ impl<S: Store> Shared<S> {
     /// the last judgement read that says a want or a look
     /// ([`stubs`]), but one whose session the node judges too. A
     /// row is in no list but this, so what judges this machine's
-    /// sessions never meets one. A row whose stub says what joins
+    /// sessions never meets one. One that was listed stays listed
+    /// while its stub is told and lives, wanting nothing once it
+    /// says no want and no look. A row whose stub says what joins
     /// its session says the words that open it through the node
     /// that told the stub ([`opened`]), while a link of this
     /// node's reaches that one.
@@ -112,7 +144,8 @@ impl<S: Store> Shared<S> {
             let there = self.asks.there(teller)?;
             opened::words(&self.realm, held, (teller, &*there))
         };
-        let rows = stubs::rows(&self.judgements.last(), &self.machine, &opens);
+        let listed = &self.sessions_made.listed;
+        let rows = stubs::rows(&self.judgements.last(), &self.machine, &opens, listed);
         let judged = |row: &Arc<Session>| sessions.iter().any(|one| one.id == row.id);
         let rows: Vec<_> = rows.into_iter().filter(|row| !judged(row)).collect();
         sessions.extend(rows);

@@ -228,7 +228,7 @@ impl<S: Store> Shared<S> {
         let twice = self.asks.twice();
         // Read before the sessions are set, while `last` is still the
         // judgement before this one.
-        let rows_moved = super::session_made::rows_moved(&reading.presences, last);
+        let rows_moved = self.rows_moved(&reading.presences, last);
         let mut inner = self.lock();
         let within = &mut *inner;
         let placing = (
