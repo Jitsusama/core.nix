@@ -134,6 +134,15 @@ export interface Sensed {
 	readonly seq?: number;
 	/** Why the node refused it, when it did. */
 	readonly why?: string;
+	/**
+	 * The node refused it only as things stand: its unit is shut to the
+	 * cell, and the node judges it again by itself and takes it once the
+	 * unit is open. Unsaid by a node from before it said which refusals
+	 * pass, and of one that can't: a line misspelt, a field no source has.
+	 */
+	readonly shut?: true;
+	/** Its reader's mark, never the node's: taken now, where it stood refused. */
+	readonly opened?: true;
 	readonly told: readonly Told[];
 	/**
 	 * How many units it was told of that couldn't be read here: one
@@ -201,7 +210,7 @@ export function sensedFrom(line: string): Sensed | undefined {
 		return undefined;
 	}
 	if (typeof value !== "object" || value === null) return undefined;
-	const { want, said, state, seq, why, told } = value as Record<
+	const { want, said, state, seq, why, shut, told } = value as Record<
 		string,
 		unknown
 	>;
@@ -224,6 +233,7 @@ export function sensedFrom(line: string): Sensed | undefined {
 		...(typeof why === "string" && plainWords(why, WHY_CHARS) !== ""
 			? { why: plainWords(why, WHY_CHARS) }
 			: {}),
+		...(shut === true && stands === "refused" ? { shut } : {}),
 		told: read,
 		unread: tellings.length - read.length,
 	};
@@ -365,11 +375,17 @@ function toldLine(told: Told): string {
 function standing(record: Sensed | undefined): string {
 	if (record === undefined) return "said, no word of it from the node yet";
 	if (record.state === "refused") {
-		return `refused: ${record.why ?? "the node gave no reason"}`;
+		const why = record.why ?? "the node gave no reason";
+		return record.shut
+			? `refused for now, and stands until its unit is open: ${why}`
+			: `refused: ${why}`;
 	}
 	if (record.state === "ended") return "ended";
-	if (record.told.length > 0) return "taken";
-	return record.unread > 0 ? "taken" : "taken, nothing told yet";
+	const taken = record.opened
+		? "taken now that its unit is open (the node refused it before)"
+		: "taken";
+	if (record.told.length > 0 || record.unread > 0) return taken;
+	return `${taken}, nothing told yet`;
 }
 
 /** What is said of units a record told of that couldn't be read here. */
