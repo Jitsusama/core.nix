@@ -155,7 +155,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, or the clearing, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts", "lays_ahead", "settles_landed"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts", "lays_ahead", "settles_landed", "lands_parked"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -864,6 +864,11 @@ before it can't read a `SettleLanded`, and to one that doesn't the
 node answers that ask itself as `<machine>'s link here is from
 before this ask, so <machine> was asked nothing and took no scratch;
 it is asked again once that link is made afresh`.
+A link says `lands_parked` as it connects where the machine it
+reaches said that word in its hello: no kind of ask, the link's own
+word for as long as it carries. A node gives a carry's arrival the
+shape that lands parked only for a machine whose link says it and
+which declares the word itself (`lands_parked`, below).
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
@@ -4094,6 +4099,18 @@ is packed in parts for it; a machine that doesn't say so, and one
 nothing is known of, takes none. Said in any shape but `true`, it is
 read as not said, with all else the machine declares; a node from
 before this reads none and says none.
+Where true, `lands_parked` says the machine's launcher lands a
+carried session parked: given the nine words of an arrival that
+lands parked (Carrying a Quest), it runs `pi-carry arrive` with
+`--parked` where its sessions begin and starts no pi, so whoever
+sets what the machine declares says it only together with a launcher
+that does. A node reads it of the machine it would carry a session
+to, in that machine's own record, before it gives the arrival that
+shape; a machine that doesn't say so, and one nothing is known of,
+lands none parked, and a session carried to it lands awake. Said in
+any shape but `true`, it is read as not said, with all else the
+machine declares; a node from before this word reads none and says
+none.
 Where given, `proves_surfaces` says what this machine's node proves
 a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
 "background.slice/agents.service", "program":

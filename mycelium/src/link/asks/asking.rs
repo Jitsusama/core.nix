@@ -12,7 +12,7 @@ use crate::link::asks::running::knows_no_run;
 use crate::link::asks::senses::Senses;
 use crate::link::runs::RunSaid;
 use crate::link::stands::sessions_here;
-use crate::link::starts::{Ask, Asked, Asking, Starting};
+use crate::link::starts::{Ask, Asked, Asking, Starting, heard};
 use crate::link::tally::Counted;
 use crate::link::{
     End, Frame, cannot_carry, carried, copies, hands, sends_a_quest, settle, stands, unbegun,
@@ -55,11 +55,14 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// Each arrangement it tells goes the same way
 /// ([`arrangements::to_node`]).
 ///
-/// `copies` is whether this link's membership says `machine` keeps
-/// copies of the quests shared with it, which a link `machine`
-/// dialled says to its node as it asks to carry; a link the node
-/// keeps in its own process never says it, since no line of this
-/// machine's let that one in.
+/// `said` is what the link's end heard as it connected
+/// ([`heard::Said`]): whether this link's membership says `machine`
+/// keeps copies of the hyphae shared with it, which a link `machine`
+/// dialled says to its node as it asks to carry and a link the node
+/// keeps in its own process never says, since no line of this
+/// machine's let that one in; and whether `machine` said in its
+/// hello that it lands a session parked, which either kind of link
+/// says for as long as it stands.
 ///
 /// The last it answers says what the asking knows of whether a node
 /// is there, for a link `machine` dialled alone: such a link outlives
@@ -75,7 +78,7 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// [`node_away::Away`]: crate::link::node_away::Away
 pub(in crate::link) async fn asked_of(
     starting: Option<&Starting>,
-    (machine, copies): (&str, bool),
+    (machine, said): (&str, impl Into<heard::Said>),
     (handed, twice): (FromEnd, watch::Receiver<Vec<String>>),
 ) -> (
     Option<mpsc::UnboundedReceiver<Ask>>,
@@ -85,11 +88,12 @@ pub(in crate::link) async fn asked_of(
     let Some(starting) = starting else {
         return (None, None, None);
     };
+    let said = said.into();
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
             // Reached and counted in one step, so the machine is at
             // no moment reached and uncounted.
-            let (asked, reaching, kept) = asks.keep(machine, there.clone());
+            let (asked, reaching, kept) = asks.keep(machine, (there.clone(), said.kept()));
             reaching.hears_twice(twice);
             let handing = hands::to_node(starting.node.clone(), machine, handed.hands);
             let bidding = biddings::to_node(starting.node.clone(), machine, handed.biddings);
@@ -104,7 +108,7 @@ pub(in crate::link) async fn asked_of(
                 arrangements::to_node(starting.node.clone(), machine, handed.arrangements);
             let handed = (handed.hands, twice, handed.woke);
             let (asked, carrying, taken) =
-                carried::from_node(starting.node.clone(), (machine, copies), handed);
+                carried::from_node(starting.node.clone(), (machine, said), handed);
             match tokio::time::timeout(ASKS_TAKEN_WITHIN, taken).await {
                 Ok(Ok(())) => {}
                 Ok(Err(_)) => said!(

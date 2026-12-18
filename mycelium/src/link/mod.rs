@@ -1238,9 +1238,9 @@ async fn run_paced<S: Store>(
     let (handed_on, handed) = asks::biddings::for_end(&other, releases, starting.as_ref());
     let (twice_on, twice) = watch::channel(Vec::new());
     let runless = runs_asked_anew(starting.as_ref(), &other);
-    // The word of the line that let this link in, held to the machine
-    // it admitted and said of this link alone.
-    let asking = (other.machine.as_str(), membership.keeps_copies());
+    // This link's own: its line's word and its hello's of landing parked.
+    let its_word = other.said(membership.keeps_copies());
+    let asking = (other.machine.as_str(), its_word);
     let (mut asked, _reaching, took) = asked_of(starting.as_ref(), asking, (handed, twice)).await;
     // Only once that wait is over, with nothing awaited from here to
     // the end's making: a word it drops is owed a line by that end
@@ -39002,7 +39002,7 @@ mod tests {
     /// process, until what this answers is dropped.
     fn kept_link(asks: &starts::Asks, machine: &str) -> impl Sized + use<> {
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
-        asks.keep(machine, there)
+        asks.keep(machine, (there, false.into()))
     }
 
     /// A runtime with one thread to block on, kept however long a

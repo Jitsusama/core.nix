@@ -2,6 +2,7 @@
 //! node's asks one that said so can read.
 
 use super::Carried;
+use crate::link::starts::heard::Said;
 pub use crate::wire::Newer;
 use crate::wire::Request;
 
@@ -40,10 +41,14 @@ impl Carries {
         Some((&said.machine, Self(said.carries().to_vec())))
     }
 
-    /// Whether the link said its end was started with the word that
-    /// its machine keeps copies of the quests shared with it.
-    pub(super) fn keeps_copies(&self) -> bool {
-        self.0.contains(&Newer::Copies)
+    /// The words the link said that are no kind of ask, as a node
+    /// keeps them with the link: whether its end was started with
+    /// the word that its machine keeps copies of the quests shared
+    /// with it, and whether that machine said in its hello that it
+    /// lands a session parked.
+    pub(super) fn heard(&self) -> Said {
+        let says = |kind| self.0.contains(&kind);
+        Said::of(says(Newer::Copies), says(Newer::LandsParked))
     }
 
     /// Whether the link said it reads the line that says its
@@ -195,12 +200,12 @@ mod tests {
     //! no yes or no is refused whole.
 
     use super::super::says::carries;
-    use super::{Carries, Newer};
+    use super::{Carries, Newer, Said};
     use crate::wire::Request;
 
     /// The word a link says each kind under, in the order it writes
     /// them after its machine.
-    const WORDS: [(&str, Newer); 30] = [
+    const WORDS: [(&str, Newer); 31] = [
         ("reopens", Newer::Reopening),
         ("hyphae", Newer::Hypha),
         ("senses", Newer::Senses),
@@ -231,6 +236,7 @@ mod tests {
         ("carries_starts", Newer::CarriesStarts),
         ("lays_ahead", Newer::LaysAhead),
         ("settles_landed", Newer::SettlesLanded),
+        ("lands_parked", Newer::LandsParked),
     ];
 
     /// The line of a link that reaches osprey and carries nothing, as
@@ -245,7 +251,7 @@ mod tests {
         r#""entries_as":false,"chemosense":false,"regrows":false,"#,
         r#""machine_moved":false,"sessions":false,"settles":false,"#,
         r#""joins_back":false,"carries_starts":false,"lays_ahead":false,"#,
-        r#""settles_landed":false}}"#,
+        r#""settles_landed":false,"lands_parked":false}}"#,
     );
 
     /// The line of a link that reaches osprey, each word of [`WORDS`] in
@@ -284,16 +290,33 @@ mod tests {
     // words and their order are held as they are written.
     #[test]
     fn a_link_of_this_build_writes_each_kind_under_its_word_in_one_order() {
-        let written = |copies| {
-            serde_json::to_string(&carries("osprey", copies)).expect("the ask is written as JSON")
+        let written = |copies, parked| {
+            let said = Said::of(copies, parked);
+            serde_json::to_string(&carries("osprey", said)).expect("the ask is written as JSON")
         };
+        let heard = |one: &str| (one == "copies", one == "lands_parked");
 
         assert_eq!(
-            written(false),
-            line(|word| word != "copies"),
-            "a link started without the word that its machine keeps copies"
+            written(false, false),
+            line(|word| heard(word) == (false, false)),
+            "a link started without the word that its machine keeps copies, whose machine \
+             never said it lands a session parked"
         );
-        assert_eq!(written(true), line(|_| true), "and one started with it");
+        assert_eq!(
+            written(true, false),
+            line(|word| word != "lands_parked"),
+            "one started with that word says it alone of the two"
+        );
+        assert_eq!(
+            written(false, true),
+            line(|word| word != "copies"),
+            "one whose machine said it lands a session parked says that alone"
+        );
+        assert_eq!(
+            written(true, true),
+            line(|_| true),
+            "and one that holds both says each"
+        );
     }
 
     #[test]

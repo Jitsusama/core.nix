@@ -442,6 +442,13 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub settles_landed: bool,
+    /// Whether it weighs the start of an arrival that lands parked
+    /// (`carry::parked_arrival`) as an arrival; an end from before
+    /// the word weighs it as any start, so none is asked of it. It
+    /// says nothing of its machine's launcher, which the machine
+    /// declares ([`crate::declared::lands_parked`]).
+    #[serde(default)]
+    pub lands_parked: bool,
 }
 
 /// Which machines a node links with.
@@ -581,6 +588,7 @@ impl Membership for Realm {
             joins_back: true,
             lays_ahead: true,
             settles_landed: true,
+            lands_parked: true,
         }
     }
 
