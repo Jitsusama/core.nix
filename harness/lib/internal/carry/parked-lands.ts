@@ -34,12 +34,16 @@
  *    hold its node says is another session's own is refused whatever
  *    it was started with.
  * 9. `presence`: its last presence, as its log keeps it, is said to
- *    the node (parked-presence.ts), which judges it as a pi's.
+ *    the node (parked-presence.ts), which judges it as a pi's, the
+ *    addresses it names among the rest.
  * 10. `named`: the node names what a wake starts the hold with, the
  *    session itself, as a parking session names its own.
  * 11. `marker`: its park's marker is written, this boot's, with what
  *     travelled and this machine's own log, folder, wake and process,
- *     and paused where the presence said is.
+ *     paused where the presence said is, and answering to the
+ *     addresses of that presence: those its node took, never the done
+ *     file's, which a fenced command of the hypha could have written
+ *     as another session's.
  * 12. `park`: the node marks the hold parked, until the instant a
  *     timed wake travelled with where one did. It is asked last, since
  *     nothing takes that mark back.
@@ -50,16 +54,23 @@
  * node, which wakes the hold for it once it has parked.
  *
  * Where a step is refused, what the steps before it laid for a park is
- * taken back (the marker, the naming), the step and why are answered,
- * and the caller starts the session's pi: awake and whole, as every
- * arrival landed before. What was laid for the session itself stays:
- * the cache carry is its pi's to take up.
+ * taken back (the marker, the naming, the presence said), the step and
+ * why are answered, and the caller starts the session's pi: awake and
+ * whole, as every arrival landed before. What was laid for the session
+ * itself stays: the cache carry is its pi's to take up.
+ *
+ * One naming is never taken back: where the node never said whether
+ * it parked the hold (it hung up, or stayed silent), it may have
+ * marked it all the same. The pi then started in that hold parks it
+ * by ending, and the wake of a hold so parked must start the session
+ * itself, not the arrival it was started as, which would lay the
+ * session's log over what it wrote since.
  */
 
 import type { Parked } from "../session/park-marker.ts";
 import { messageOf } from "./message.ts";
 import type { SaidPresence } from "./parked-presence.ts";
-import { type ParkedCame, parkedSaidIn } from "./parked-said.ts";
+import { addressesIn, type ParkedCame, parkedSaidIn } from "./parked-said.ts";
 import type { WarmLaid } from "./parked-warm.ts";
 
 /** The step a parked landing was refused at. */
@@ -80,7 +91,12 @@ export type LandingStep =
 /** What a node answered an ask: done, or why not. */
 export type NodeAnswer =
 	| { readonly ok: true }
-	| { readonly ok: false; readonly why: string };
+	| {
+			readonly ok: false;
+			readonly why: string;
+			/** It never said either way: what was asked may be done all the same. */
+			readonly unanswered?: true;
+	  };
 
 /** The asks a parked landing makes of this machine's node. */
 export interface NodeAsks {
@@ -98,6 +114,8 @@ export interface NodeAsks {
 	>;
 	/** Says `presence` on a connection held until this process ends. */
 	present(presence: SaidPresence): Promise<NodeAnswer>;
+	/** Lets that presence go, for a pi started in the landing's place to say its own. */
+	absent(): void;
 	/** Names what a wake starts the hold with, and no sooner. */
 	name(command: readonly string[]): Promise<NodeAnswer>;
 	/** Takes that naming back. */
@@ -226,7 +244,11 @@ async function warmLaid(
 /** How far a landing has come: the step it is at, and what it laid for a park. */
 interface Progress {
 	step: LandingStep;
+	/** Its presence is said, on a connection still held. */
+	present: boolean;
 	named: boolean;
+	/** The naming stays: its node never said whether the hold is parked. */
+	staysNamed: boolean;
 	marker: boolean;
 }
 
@@ -243,12 +265,18 @@ async function takenBack(
 			left.push(`its park's marker: ${messageOf(error)}`);
 		}
 	}
-	if (!laid.named || landing.node === undefined) return left;
-	const unnamed = await landing.node
-		.unname()
-		.catch((error: unknown) => ({ ok: false, why: messageOf(error) }) as const);
-	if (!unnamed.ok)
-		left.push(`what a wake starts its hold with: ${unnamed.why}`);
+	const { node } = landing;
+	if (node === undefined) return left;
+	if (laid.named && !laid.staysNamed) {
+		const unnamed = await node
+			.unname()
+			.catch(
+				(error: unknown) => ({ ok: false, why: messageOf(error) }) as const,
+			);
+		if (!unnamed.ok)
+			left.push(`what a wake starts its hold with: ${unnamed.why}`);
+	}
+	if (laid.present) node.absent();
 	return left;
 }
 
@@ -260,12 +288,22 @@ async function takenBack(
  * taken back as for any.
  */
 export async function landParked(landing: ParkedLanding): Promise<Landed> {
-	const laid: Progress = { step: "said", named: false, marker: false };
+	const laid: Progress = {
+		step: "said",
+		present: false,
+		named: false,
+		staysNamed: false,
+		marker: false,
+	};
+	let landed: Landed;
 	try {
-		return await stepped(landing, laid);
+		landed = await stepped(landing, laid);
 	} catch (error) {
-		return refused(laid.step, messageOf(error), await takenBack(landing, laid));
+		landed = refused(laid.step, messageOf(error));
 	}
+	if (landed.parked) return landed;
+	const left = await takenBack(landing, laid);
+	return left.length === 0 ? landed : { ...landed, left };
 }
 
 /** The steps of {@link landParked}, `laid` saying how far they came. */
@@ -347,6 +385,13 @@ async function stepped(
 			`Its log keeps no presence it last said on ${landing.from}.`,
 		);
 	}
+	const addresses = addressesIn(presence.addresses);
+	if (addresses === undefined) {
+		return refused(
+			"presence",
+			`The presence its log keeps names no address it answers to on ${landing.from}.`,
+		);
+	}
 	const present = await node.present(presence);
 	if (!present.ok) {
 		return refused(
@@ -354,6 +399,7 @@ async function stepped(
 			`Its node refused its presence: ${present.why}.`,
 		);
 	}
+	laid.present = true;
 	laid.step = "named";
 	const named = await node.name(landing.command(parked.flags));
 	if (!named.ok) {
@@ -370,7 +416,7 @@ async function stepped(
 			session: landing.session,
 			sessionFile: log,
 			cwd: landing.cwd,
-			addresses: parked.addresses,
+			addresses,
 			...(presence.paused === true ? { paused: true } : {}),
 			quest: landing.quest,
 			parkedAt: parked.parkedAt,
@@ -386,8 +432,18 @@ async function stepped(
 	}
 	laid.step = "park";
 	const marked = await node.park(wakesAt);
+	if (!marked.ok && marked.unanswered === true) {
+		laid.staysNamed = true;
+		return refused(
+			"park",
+			`Its node never said whether it marked its hold parked (${marked.why}), so what a wake starts that hold with stays named: the session itself.`,
+		);
+	}
 	if (!marked.ok) {
-		throw new Error(`Its node didn't mark its hold parked: ${marked.why}.`);
+		return refused(
+			"park",
+			`Its node didn't mark its hold parked: ${marked.why}.`,
+		);
 	}
 	return {
 		parked: true,

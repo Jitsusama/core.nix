@@ -503,6 +503,20 @@ export function recordArrival(
 	record: ArrivalRecord,
 	durable = false,
 ): void {
+	const folder = arrivalsMade(scratch);
+	writeWhole(arrivalRecordOf(scratch, session), fitting(record), { durable });
+	if (durable) syncFolder(folder);
+	folderStill(
+		folder,
+		"by the time this arrival's record was written, so where that record lies isn't known",
+	);
+}
+
+/**
+ * The folder the arrival records under `scratch` go in, made where it
+ * wasn't there; throws where it is a link or no folder.
+ */
+function arrivalsMade(scratch: string): string {
 	const folder = join(scratch, ARRIVALS);
 	mkdirSync(scratch, { recursive: true });
 	try {
@@ -512,11 +526,22 @@ export function recordArrival(
 		if (errnoOf(error) !== "EEXIST") throw error;
 	}
 	folderStill(folder, "so this arrival isn't recorded through it");
-	writeWhole(arrivalRecordOf(scratch, session), fitting(record), { durable });
-	if (durable) syncFolder(folder);
+	return folder;
+}
+
+/**
+ * Keeps `text` whole as the file `name` beside the arrival records
+ * under `scratch`, for what an arrival's end says of itself (as how a
+ * parked one landed, parked-here.ts): written only where that folder
+ * is itself a folder, as {@link recordArrival} writes a record, and
+ * with what that doesn't do.
+ */
+export function keepBeside(scratch: string, name: string, text: string): void {
+	const folder = arrivalsMade(scratch);
+	writeWhole(join(folder, name), text);
 	folderStill(
 		folder,
-		"by the time this arrival's record was written, so where that record lies isn't known",
+		`by the time ${name} was written, so where it lies isn't known`,
 	);
 }
 

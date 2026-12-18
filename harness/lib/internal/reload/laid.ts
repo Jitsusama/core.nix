@@ -435,16 +435,39 @@ export async function endOwn(
  * time the ask names none, and the node keeps none for the hold: for
  * a carry's landing that parks a session that named none
  * (../carry/parked-node.ts), which asks the node itself either way.
+ *
+ * Only a refusal in the node's own words says the hold isn't parked.
+ * Where it hung up, stayed silent or answered what doesn't read, the
+ * answer is `unanswered`: the node may have marked the hold all the
+ * same, so a caller must leave standing what a parked hold needs.
  */
 export async function parkOwn(
 	socket: string,
 	wakesAt: string | undefined,
 	withinMs: number = ANSWERS_WITHIN_MS,
-): Promise<EndAnswer> {
+): Promise<ParkAnswer> {
 	const ask = { ParkOwn: wakesAt === undefined ? {} : { wakes_at: wakesAt } };
-	const answer = await asked(socket, ask, "Parked", withinMs);
-	return answer.ok ? { ok: true } : answer;
+	let refused = false;
+	const answer = await said<AgainAnswer>(socket, ask, withinMs, (line) => {
+		const read = answered(line, "Parked");
+		refused = !read.ok && refuses(line);
+		return read;
+	});
+	if (answer.ok) return { ok: true };
+	return refused
+		? { ok: false, why: answer.why }
+		: { ok: false, why: answer.why, unanswered: true };
 }
+
+/** What the node answered an ask to park the hold a process runs in. */
+export type ParkAnswer =
+	| { readonly ok: true }
+	| {
+			readonly ok: false;
+			readonly why: string;
+			/** It never said whether it parked the hold. */
+			readonly unanswered?: true;
+	  };
 
 /** What the node answered an ask of who started the hold a process runs in. */
 export type StartedAnswer =
@@ -659,6 +682,16 @@ function said<T>(
 			settle({ ok: false, why: "its node hung up without an answer" }),
 		);
 	});
+}
+
+/** Whether `line`, a node's one line back, is a refusal in its own words. */
+function refuses(line: string): boolean {
+	try {
+		return typeof field(JSON.parse(line), "Err") === "string";
+	} catch {
+		// A line that doesn't read refuses nothing.
+		return false;
+	}
 }
 
 /** The word a node answers an ask done with. */

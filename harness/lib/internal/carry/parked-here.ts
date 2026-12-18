@@ -20,17 +20,22 @@
  *
  * Asked no `--say`, nothing follows it that could start a pi, so this
  * process becomes the session's pi, in place, as the shell a node
- * runs an arrival in becomes it: in the folder it arrived in, and
- * under the fence its done file says where the process itself runs
- * under none. Where it can't be replaced the pi runs as its child,
- * and its end is this one's.
+ * runs an arrival in becomes it (mycelium's carry/arrival.rs): in the
+ * folder it arrived in, told the hypha to load, and under the tighter
+ * of the fence its done file says and the one its hold was started in
+ * ({@link fenceStarted}), so a done file, which a fenced command can
+ * write, never loosens the fence its node placed it in. One whose
+ * fence can't be told is not started: the landing ends 1, as the
+ * shell does. Where the process can't be replaced the pi runs as its
+ * child, and its end is this one's.
  *
  * Either way it says one line, `{"kind": "landed", "parked"}`, with
  * the step refused and why where it isn't parked, and keeps the same
  * in the scratch beside the arrival's record, as
  * `arrivals/<session>.landed.json`: what a hold's program says goes
  * with its screen, and a session found awake or resting unheard after
- * a move is read back from there.
+ * a move is read back from there. It is written as the arrival's
+ * record is, never through a folder made a link.
  *
  * It runs as the arrival does, as the session's account and at the
  * level its own pi runs at, outside any fence. So it writes what a pi
@@ -57,8 +62,7 @@ import { SANDBOX_VARIABLE } from "../sandbox/sandbox.ts";
 import { clearParked, PARKED_EXIT, sayParked } from "../session/park.ts";
 import { markParked } from "../session/park-marker.ts";
 import { wakeNamed } from "../session/park-wake.ts";
-import { writeWhole } from "../write-whole.ts";
-import { ARRIVALS, recordRead } from "./arrival-record.ts";
+import { ARRIVALS, keepBeside, recordRead } from "./arrival-record.ts";
 import { arrivedIn } from "./arrive.ts";
 import { arrivedSays } from "./arrived-says.ts";
 import { doneFileOf, readHandover } from "./handover.ts";
@@ -114,11 +118,33 @@ export interface StartsAt {
 	/** The folder it arrived in. */
 	readonly cwd: string;
 	/**
-	 * What its `PI_SANDBOX` is set to, as its done file says its fence;
-	 * nothing where the done file says none, and it starts as this
-	 * process runs.
+	 * What its `PI_SANDBOX` is set to ({@link fenceStarted}); nothing
+	 * where it starts as this process runs.
 	 */
 	readonly sandbox: string | undefined;
+	/** The hypha it is told to load, as an arrival's shell tells it. */
+	readonly quest: string;
+}
+
+/** What tells a pi the hypha to load as it starts. */
+const LOADS_HYPHA = "QUEST_WORKFLOW_AUTOLOAD_ID";
+
+/**
+ * What a session's pi has `PI_SANDBOX` set to as it starts, given
+ * `holds`, what the hold this process runs in was started with, and
+ * `left`, the fence its done file says: the tighter of the two, as
+ * the shell a node runs an arrival in sets it. Nothing where it is
+ * left as the hold has it: in a strict hold whatever the done file
+ * says, in a fenced one unless the done file says strict, and where
+ * the done file says none.
+ */
+function fenceStarted(
+	holds: string | undefined,
+	left: string,
+): string | undefined {
+	if (holds === "strict") return undefined;
+	if (holds === "fence") return left === "strict" ? "strict" : undefined;
+	return left === "" ? undefined : left;
 }
 
 /** How a program is started in this process's place. */
@@ -130,9 +156,12 @@ export interface Starting {
 	readonly replaces?: boolean;
 }
 
+/** The name a landing's own record goes by, beside the arrival's. */
+const landedName = (session: string): string => `${session}.landed.json`;
+
 /** Where a landing's own record is kept, beside the arrival's. */
 export function landedRecordOf(scratch: string, session: string): string {
-	return join(scratch, ARRIVALS, `${session}.landed.json`);
+	return join(scratch, ARRIVALS, landedName(session));
 }
 
 /** `program` as a file this account may run, found on `path`, or nothing. */
@@ -159,9 +188,11 @@ function onPath(program: string, path: string | undefined): string | undefined {
  * replaced, it runs as its child, wired to this process's terminal,
  * each ending signal passed on. Answers what the child ended with,
  * 128 and the signal's number where a signal ended it, or 127 where
- * it never started: no such program, or a folder that can't be
- * entered, since a pi begun in another folder would not be the
- * session's.
+ * it never started: no such program in a folder its path names whole,
+ * or a folder that can't be entered, since a pi begun in another
+ * folder would not be the session's. The program is only ever run by
+ * the file found so: a path's folder named loosely is read from the
+ * folder the program starts in, which a fenced command can write.
  */
 export function startsInPlace(
 	command: readonly string[],
@@ -170,7 +201,13 @@ export function startsInPlace(
 	const { env, cwd, replaces = true } = starting;
 	const [program = "", ...words] = command;
 	const file = onPath(program, env.PATH);
-	if (file !== undefined && replaces) {
+	if (file === undefined) {
+		process.stderr.write(
+			`pi-carry: ${program} wasn't started: no such program in a folder its path names whole\n`,
+		);
+		return Promise.resolve(127);
+	}
+	if (replaces) {
 		try {
 			if (cwd !== undefined) process.chdir(cwd);
 		} catch (error) {
@@ -184,7 +221,7 @@ export function startsInPlace(
 		replaceInPlace(process.execve?.bind(process), [file, ...words], env);
 	}
 	return new Promise((resolve) => {
-		const child = spawn(file ?? program, words, {
+		const child = spawn(file, words, {
 			env,
 			stdio: "inherit",
 			...(cwd === undefined ? {} : { cwd }),
@@ -290,8 +327,9 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		ms: Math.round(performance.now() - began),
 	};
 	try {
-		writeWhole(
-			landedRecordOf(scratch, session),
+		keepBeside(
+			scratch,
+			landedName(session),
 			`${JSON.stringify({ at: new Date().toISOString(), from, ...line })}\n`,
 		);
 	} catch (error) {
@@ -308,18 +346,28 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 	const said = parkedSaidIn(done);
 	const flags = said.lands === "parked" ? said.parked.flags : [];
 	const fence = arrivedSays("fence", { handover, session, home, scratch });
+	if (fence === undefined) {
+		process.stderr.write(
+			`pi-carry: ${session} wasn't started: no done file in ${handover} says the fence it left under, and it is never started looser than it ran\n`,
+		);
+		return 1;
+	}
 	const starts =
 		arrived.starts ??
 		((words: readonly string[], at: StartsAt) =>
 			startsInPlace(words, {
-				env:
-					at.sandbox === undefined
-						? env
-						: { ...env, [SANDBOX_VARIABLE]: at.sandbox },
+				env: {
+					...env,
+					...(at.sandbox === undefined
+						? {}
+						: { [SANDBOX_VARIABLE]: at.sandbox }),
+					[LOADS_HYPHA]: at.quest,
+				},
 				cwd: at.cwd,
 			}));
 	return starts(command(flags), {
 		cwd,
-		sandbox: fence === undefined || fence === "" ? undefined : fence,
+		sandbox: fenceStarted(env[SANDBOX_VARIABLE], fence),
+		quest,
 	});
 }
