@@ -281,3 +281,232 @@ impl Carries {
         Ok(carried)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! The line a link says what it carries in, as this build writes
+    //! it and as a node reads it. Each kind is said under a word of
+    //! its own, in one order; a word left out or said `false` is a
+    //! kind not carried; a word no build knows is read past; and a
+    //! line that names no machine, says a word twice or says one as
+    //! no yes or no is refused whole.
+
+    use super::super::says::carries;
+    use super::{Carries, Newer};
+    use crate::wire::Request;
+
+    /// The word a link says each kind under, in the order it writes
+    /// them after its machine.
+    const WORDS: [(&str, Newer); 26] = [
+        ("reopens", Newer::Reopening),
+        ("hyphae", Newer::Hypha),
+        ("senses", Newer::Senses),
+        ("runs", Newer::Run),
+        ("takes", Newer::Take),
+        ("stood", Newer::Stood),
+        ("stays", Newer::Stays),
+        ("held", Newer::Held),
+        ("beside", Newer::Beside),
+        ("braked", Newer::Braked),
+        ("copies", Newer::Copies),
+        ("unbegun", Newer::Unbegun),
+        ("weighs", Newer::Weighs),
+        ("stands", Newer::Stands),
+        ("uses", Newer::Uses),
+        ("stops", Newer::Stops),
+        ("starts_of", Newer::StartsOf),
+        ("starts_named", Newer::StartsNamed),
+        ("entries", Newer::Entries),
+        ("feeds", Newer::Feeds),
+        ("entries_as", Newer::EntriesAs),
+        ("chemosense", Newer::Chemosense),
+        ("regrows", Newer::Regrows),
+        ("machine_moved", Newer::MachineMoved),
+        ("sessions", Newer::Sessions),
+        ("settles", Newer::Settles),
+    ];
+
+    /// The line of a link that reaches osprey and carries nothing, as
+    /// this build writes it: each word said, and said `false`.
+    const NONE: &str = concat!(
+        r#"{"Carry":{"machine":"osprey","reopens":false,"hyphae":false,"#,
+        r#""senses":false,"runs":false,"takes":false,"stood":false,"#,
+        r#""stays":false,"held":false,"beside":false,"braked":false,"#,
+        r#""copies":false,"unbegun":false,"weighs":false,"stands":false,"#,
+        r#""uses":false,"stops":false,"starts_of":false,"#,
+        r#""starts_named":false,"entries":false,"feeds":false,"#,
+        r#""entries_as":false,"chemosense":false,"regrows":false,"#,
+        r#""machine_moved":false,"sessions":false,"settles":false}}"#,
+    );
+
+    /// The line of a link that reaches osprey, each word of [`WORDS`] in
+    /// its order with what `carried` says of it.
+    fn line(carried: impl Fn(&str) -> bool) -> String {
+        let mut words = vec![r#""machine":"osprey""#.to_owned()];
+        words.extend(
+            WORDS
+                .iter()
+                .map(|(word, _)| format!("\"{word}\":{}", carried(word))),
+        );
+        format!("{{\"Carry\":{{{}}}}}", words.join(","))
+    }
+
+    /// The machine `line` names and the kinds it says its link carries,
+    /// as a node reads them.
+    fn read(line: &str) -> (String, Vec<Newer>) {
+        let asked: Request = serde_json::from_str(line).expect("a link's line reads as an ask");
+        let (machine, said) = Carries::asked(&asked).expect("the ask is a link's to carry");
+        (machine.to_owned(), said.0)
+    }
+
+    /// Why `line` is refused, as the reader of an ask says it.
+    fn refused(line: &str) -> String {
+        serde_json::from_str::<Request>(line)
+            .expect_err("the line is refused")
+            .to_string()
+    }
+
+    /// The kinds of [`WORDS`], in its order.
+    fn kinds() -> Vec<Newer> {
+        WORDS.iter().map(|(_, kind)| *kind).collect()
+    }
+
+    // An end from before a kind reads the line by its words, so the
+    // words and their order are held as they are written.
+    #[test]
+    fn a_link_of_this_build_writes_each_kind_under_its_word_in_one_order() {
+        let written = |copies| {
+            serde_json::to_string(&carries("osprey", copies)).expect("the ask is written as JSON")
+        };
+
+        assert_eq!(
+            written(false),
+            line(|word| word != "copies"),
+            "a link started without the word that its machine keeps copies"
+        );
+        assert_eq!(written(true), line(|_| true), "and one started with it");
+    }
+
+    #[test]
+    fn a_links_line_that_names_its_machine_alone_carries_nothing() {
+        let bare = r#"{"Carry":{"machine":"osprey"}}"#;
+
+        assert_eq!(
+            read(bare),
+            ("osprey".to_owned(), Vec::new()),
+            "the line read"
+        );
+        let asked: Request = serde_json::from_str(bare).expect("the line reads as an ask");
+        let written = serde_json::to_string(&asked).expect("the ask is written as JSON");
+        assert_eq!(written, NONE, "and written again");
+        assert_eq!(
+            line(|_| false),
+            NONE,
+            "which is the line each case here builds on"
+        );
+    }
+
+    #[test]
+    fn each_word_of_a_links_line_said_alone_reads_as_its_own_kind() {
+        for (word, kind) in WORDS {
+            let alone = format!(r#"{{"Carry":{{"machine":"osprey","{word}":true}}}}"#);
+
+            assert_eq!(
+                read(&alone),
+                ("osprey".to_owned(), vec![kind]),
+                "what `{word}` alone says is carried"
+            );
+        }
+    }
+
+    #[test]
+    fn a_word_of_a_links_line_said_false_is_a_kind_it_does_not_carry() {
+        assert_eq!(
+            read(&line(|word| word == "runs")).1,
+            vec![Newer::Run],
+            "the one kind said `true` among words said `false`"
+        );
+    }
+
+    #[test]
+    fn the_kinds_a_links_line_says_read_in_one_order_whatever_order_its_words_come_in() {
+        let mut backwards: Vec<String> = WORDS
+            .iter()
+            .rev()
+            .map(|(word, _)| format!("\"{word}\":true"))
+            .collect();
+        backwards.push(r#""machine":"osprey""#.to_owned());
+        let backwards = format!("{{\"Carry\":{{{}}}}}", backwards.join(","));
+
+        assert_eq!(
+            read(&line(|_| true)).1,
+            kinds(),
+            "each kind, as its words are written"
+        );
+        assert_eq!(
+            read(&backwards).1,
+            kinds(),
+            "and as they come last word first"
+        );
+    }
+
+    // A link newer than its node says words that node never heard of.
+    #[test]
+    fn a_word_of_a_links_line_no_build_knows_is_read_past_whatever_it_holds() {
+        let later = concat!(
+            r#"{"Carry":{"later":{"deep":[1,null,{"runs":true}]},"#,
+            r#""machine":"osprey","runs":true,"zed":"a word"}}"#,
+        );
+
+        assert_eq!(
+            read(later),
+            ("osprey".to_owned(), vec![Newer::Run]),
+            "the machine and the one kind it knows"
+        );
+    }
+
+    #[test]
+    fn a_links_line_that_names_no_machine_is_refused() {
+        let why = refused(r#"{"Carry":{"runs":true}}"#);
+
+        assert!(
+            why.starts_with("missing field `machine`"),
+            "the refusal names what is missing: {why}"
+        );
+    }
+
+    #[test]
+    fn a_links_line_that_says_a_word_twice_is_refused() {
+        let kind = refused(r#"{"Carry":{"machine":"osprey","runs":true,"runs":true}}"#);
+        let machine = refused(r#"{"Carry":{"machine":"osprey","machine":"tern"}}"#);
+
+        assert!(
+            kind.starts_with("duplicate field `runs`"),
+            "a kind's word said twice is named: {kind}"
+        );
+        assert!(
+            machine.starts_with("duplicate field `machine`"),
+            "and so is its machine said twice: {machine}"
+        );
+    }
+
+    #[test]
+    fn a_links_line_that_says_a_word_as_no_yes_or_no_is_refused() {
+        let kind = refused(r#"{"Carry":{"machine":"osprey","runs":"yes"}}"#);
+        let nothing = refused(r#"{"Carry":{"machine":"osprey","runs":null}}"#);
+        let machine = refused(r#"{"Carry":{"machine":7}}"#);
+
+        assert!(
+            kind.starts_with(r#"invalid type: string "yes", expected a boolean"#),
+            "a kind said in text: {kind}"
+        );
+        assert!(
+            nothing.starts_with("invalid type: null, expected a boolean"),
+            "a kind said as nothing: {nothing}"
+        );
+        assert!(
+            machine.starts_with("invalid type: integer `7`, expected a string"),
+            "a machine that is no name: {machine}"
+        );
+    }
+}
