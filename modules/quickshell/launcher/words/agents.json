@@ -795,7 +795,10 @@
         "starterUnsaid": "its node's record doesn't say who started it",
         "starterUnread": "its node names who started it in a word that isn't read here",
         "startedUnread": "a live cell's record names who started it in a word that isn't read here, so it may be one of these",
-        "writtenTo": "written to {time} \u00b7 waiting for its reply"
+        "writtenTo": "written to {time} \u00b7 waiting for its reply",
+        "writtenToParked": "answered {time} \u00b7 its session is parked",
+        "writtenToPaused": "answered {time} \u00b7 its session is paused",
+        "writtenToUnreached": "answered {time} \u00b7 its session is out of reach"
       }
     },
     { "id": "agents:cells:need-you", "in": "agents:cells", "name": "Need You" },

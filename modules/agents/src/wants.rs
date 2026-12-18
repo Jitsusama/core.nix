@@ -1406,16 +1406,21 @@ pub(crate) fn first_since(wants: &Value) -> Option<&str> {
     (said_again && earlier).then_some(first)
 }
 
-/// When a line of Joel's own reached a question's session, where the
-/// session says one came and its reply hasn't settled the ask yet (the
-/// harness's `writtenTo`): a time, as text. Anything else under that
-/// name says nothing, and none is read on another kind, for the reason
+/// When a line of Joel's own reached the session of a question, or of
+/// a run that ended blocked, where the session says one came and its
+/// reply hasn't settled the ask yet (the harness's `writtenTo`, which
+/// its lib/mesh/want.ts says on those two kinds, each standing through
+/// a line written to it): a time, as text. Read on a question alone, a
+/// block he had typed to stayed counted as needing him until the run
+/// his line began ended (2026-12-18). Anything else under that name
+/// says nothing, and none is read on another kind, for the reason
 /// `first_since` gives: what is served here keeps an ask out of his
 /// pile.
 pub(crate) fn written_to(wants: &Value) -> Option<&str> {
     let came = wants["writtenTo"].as_str()?;
     clock::ms_of(&json!(came))?;
-    (wants["kind"] == "question").then_some(came)
+    let stands_through = matches!(wants["kind"].as_str(), Some("question" | "blocked"));
+    stands_through.then_some(came)
 }
 
 /// When a word of Joel's own reached a question's session, where the
@@ -2512,7 +2517,7 @@ mod tests {
 
     /// A line Joel writes to an asking session doesn't end its ask: the
     /// session says when his line came (the harness's `writtenTo`, on a
-    /// question alone) until its reply settles the ask. The record
+    /// question and on a block) until its reply settles the ask. The record
     /// carries that time, so his list can show the ask as written to
     /// and keep it out of the pile. Who the ask is, its sum, its
     /// answers and its ring are as before his line, so the mark's
@@ -2568,6 +2573,80 @@ mod tests {
         assert_eq!(
             beside[0]["also"][0]["writtenTo"], came,
             "an ask beside its session's first doesn't say when his line came"
+        );
+    }
+
+    /// A line Joel writes to a session that rests blocked ends no block
+    /// either: its harness marks the block as it marks a question, and
+    /// the run his line starts settles it. Read on a question alone, the
+    /// mark left a block he had just typed to in his pile until that run
+    /// ended (PN2VZC's, 2026-12-18, 17:27:00Z to 17:27:32Z). Its record
+    /// carries the time as a question's does, first or beside another,
+    /// and is otherwise the record it was before his line, to the
+    /// letter: who the ask is and its sum with the rest, so what is kept
+    /// of it, a putting off or an answer owed, is kept of the same ask.
+    #[test]
+    fn a_block_he_wrote_to_says_when_his_line_came_and_is_the_ask_it_was() {
+        let came = json!("2026-12-18T17:27:00.000Z");
+        let written = json!({"id": "blocked@2026-12-18T17:20:00.000Z", "kind": "blocked",
+            "said": "on the key only you hold", "since": "2026-12-18T17:20:00.000Z",
+            "ask": {"choices": [], "allowOther": true, "raised": 3},
+            "writtenTo": came});
+        let unmarked = |want: &Value| {
+            let mut plain = want.clone();
+            let _ = plain.as_object_mut().expect("a record").remove("writtenTo");
+            plain
+        };
+        let plain = unmarked(&written);
+        let wants = served(&[asking("SKIFF", "running", &written)]);
+        let as_plain = served(&[asking("SKIFF", "running", &plain)]);
+        assert_eq!(
+            (wants[0].get("writtenTo"), as_plain[0].get("writtenTo")),
+            (Some(&came), None),
+            "a block he wrote to doesn't say when his line came, or one he didn't says one"
+        );
+        assert_eq!(
+            (&wants[0]["known"], &wants[0]["sum"], &wants[0]["rings"]),
+            (
+                &json!("SKIFF blocked@2026-12-18T17:20:00.000Z"),
+                &json!(summed::summed(&plain)),
+                &json!(false)
+            ),
+            "who a block he wrote to is, its sum and that it rings for nothing moved by his line"
+        );
+        assert_eq!(
+            unmarked(&wants[0]),
+            as_plain[0],
+            "his line to a block changed something of its record beside the mark"
+        );
+        for (at, why) in [
+            (json!("a minute ago"), "no time"),
+            (json!(1_797_614_820_000_i64), "a number"),
+            (json!(""), "nothing"),
+            (Value::Null, "null"),
+        ] {
+            let mut want = written.clone();
+            want["writtenTo"] = at;
+            assert_eq!(
+                served(&[asking("SKIFF", "running", &want)]),
+                as_plain,
+                "a block whose time his line came is {why} isn't served as one he never wrote to"
+            );
+        }
+        let lead = json!({"kind": "question", "said": "which tide?",
+            "since": "2026-12-18T17:00:00.000Z"});
+        let beside = |block: &Value| {
+            let all = [standing(&lead, true), standing(block, true)];
+            served(&[asking_all("SKIFF", &lead, &all)])[0]["also"][0].clone()
+        };
+        assert_eq!(
+            (
+                beside(&written)["writtenTo"].clone(),
+                unmarked(&beside(&written))
+            ),
+            (came, beside(&plain)),
+            "a block beside its session's first doesn't say when his line came, or says \
+             something else beside it"
         );
     }
 

@@ -28,6 +28,15 @@
 //! stood (`firstSince`, wants.rs), which only it can: the counted
 //! line says which, so the rows whose age moved can be told apart.
 //!
+//! One ask said again so does ring: one he had answered by a line
+//! (`writtenTo`, unrun.rs) that its session, begun again, says bare
+//! of that mark. It asks after his answer, and he had reason to think
+//! it done, so one bell more is owed it; said with the mark still, it
+//! is the answered ask it was, silent (DM2UB0, 2026-12-18). A harness
+//! that keeps no mark through a start says the old ask bare, which
+//! then rings once for what is the same ask: one bell too many, never
+//! one too few.
+//!
 //! Both ends are counted in the journal, a line each, where its
 //! session is known to have begun again: said again, or left.
 
@@ -198,12 +207,20 @@ impl Stood {
     /// saying it first stood no later than what was kept did
     /// (`aged_as`). The hold ends. A raising other than the one kept
     /// rings nothing where it is said after such a start and says and
-    /// shows what that one did, and as its record says otherwise.
+    /// shows what that one did, unless the kept one bore the mark of a
+    /// line of his (`writtenTo`) and this bears none, which asks after
+    /// his answer; and as its record says otherwise.
     pub(super) fn said_from_hold(&mut self, record: &Value, now_ms: i64) -> Option<String> {
         let was = std::mem::take(&mut self.hold);
         let alike = sums_alike(&self.record, record) && shows_alike(&self.record, record);
         let very = same(&self.record, record);
-        self.hold.again = if very { was.again } else { was.began && alike };
+        let written = |one: &Value| one["writtenTo"].is_string();
+        let asks_after_his_answer = written(&self.record) && !written(record);
+        self.hold.again = if very {
+            was.again
+        } else {
+            was.began && alike && !asks_after_his_answer
+        };
         let (start, now) = (&self.record["since"], &record["since"]);
         if !was.began || (was.since.is_none() && start == now) {
             return None;
@@ -379,6 +396,64 @@ mod tests {
             (&json!(false), Vec::new(), &json!(true)),
             "as (whether it rings at a later making, the lines as its session raises it \
              again, whether that raising rings)"
+        );
+    }
+
+    /// An ask he had answered by a line (`writtenTo`) whose session
+    /// began again and says it under another start: bare of the mark it
+    /// asks after his answer and rings once, as its record says, past a
+    /// start of the daemon too; with the mark still it is the answered
+    /// ask it was, silent, and says when his line came. One no line
+    /// came to stays silent, a restart being no rising.
+    #[test]
+    fn an_answered_ask_said_again_after_a_start_rings_only_where_it_asks_anew() {
+        let start = "2026-12-15T12:00:38.000Z";
+        let came = json!("2026-12-15T12:00:02.000Z");
+        let said_again = |was_marked: bool, marked: bool| {
+            let mut first = asks("SKIFF", AT, "aa");
+            let mut again = asks("SKIFF", start, "aa");
+            again["firstSince"] = json!(AT);
+            if was_marked {
+                first["writtenTo"] = came.clone();
+            }
+            if marked {
+                again["writtenTo"] = came.clone();
+            }
+            let mut kept = Kept::default();
+            let _ = kept.heard(&[first], |_| Heard::Without, NOON);
+            kept.runs(&skiff(), &skiff());
+            let _ = kept.heard(&[], |_| Heard::Anew, NOON + 5_000);
+            let _ = kept.heard(
+                std::slice::from_ref(&again),
+                |_| Heard::Without,
+                NOON + 38_700,
+            );
+            let served = kept.standing(vec![again.clone()]);
+            let (started, _, entry) = started_again(&mut kept, "wants-held-answered");
+            let read = started.standing(vec![again]);
+            (
+                served[0]["rings"].clone(),
+                served[0]["writtenTo"].clone(),
+                entry["saidAgainAfterAStart"].clone(),
+                read[0]["rings"].clone(),
+            )
+        };
+        assert_eq!(
+            [
+                said_again(true, false),
+                said_again(true, true),
+                said_again(false, false)
+            ],
+            [
+                (json!(true), Value::Null, Value::Null, json!(true)),
+                (json!(false), came.clone(), json!(true), json!(false)),
+                (json!(false), Value::Null, json!(true), json!(false)),
+            ],
+            "an ask said again under another start after its session began again, where (he \
+             had answered it and it is said bare, he had and it bears the mark still, no \
+             line came to it), each as (whether it rings, when it says his line came, what \
+             the file keeps of its saying again, whether a daemon started again serves it \
+             ringing)"
         );
     }
 

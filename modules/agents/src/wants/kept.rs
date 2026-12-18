@@ -68,6 +68,13 @@
 //! with it, in memory and in what the manager is handed, so the
 //! answer is handed as a page's past a start too (`by_page.rs`).
 //!
+//! An ask he answered by a line to its session bears the mark of it
+//! (`writtenTo`) for as long as its session says so, and what is kept
+//! and served of it here bears it as last heard, its session parked
+//! or unheard too: an ask he answered never stands again as one he
+//! has not, in place and silent. That no session runs the answer is
+//! said in the journal (unrun.rs).
+//!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
 //! table, and each row of it has a case.
@@ -104,6 +111,11 @@ mod unborne;
 pub mod ungiven;
 mod unreached;
 mod untaken;
+
+// An answer by a line that no session runs (unrun.rs), declared apart
+// from the list above and from what is declared below the names, each
+// a place other heads add a line to.
+mod unrun;
 
 pub use ended::Listed;
 pub use let_go::listed_near;
@@ -294,6 +306,9 @@ struct Stood {
     turned: turned::Tie,
     /// How it stands by its session beginning again (held.rs).
     hold: held::Hold,
+    /// Whether he answered it by a line that no session was found
+    /// running (unrun.rs).
+    unrun: unrun::Unrun,
 }
 
 /// The sessions known to have asked an ask kept, and when another
@@ -431,10 +446,12 @@ fn first_asked(record: &Value) -> Option<&str> {
         .or_else(|| record["since"].as_str())
 }
 
-/// Takes from a record kept that a line of his reached its session
-/// (`writtenTo`): the mark is the session's to say while it runs his
-/// words, and one parked or unheard runs none, so kept it held the
-/// ask out of his pile for as long as the park.
+/// Takes from a copy of a record that a line of his reached its
+/// session (`writtenTo`), for the two records made of an answer of his
+/// and not of an ask that stands: one that reached nobody
+/// (ungiven.rs) and one that passed a gate (passed.rs). Each shows the
+/// ask the answer was to, which no session's reply is awaited under.
+/// An ask kept keeps the mark as its session last said it (unrun.rs).
 fn unwritten(record: &mut Value) {
     if let Some(said) = record.as_object_mut() {
         let _ = said.remove("writtenTo");
@@ -474,13 +491,13 @@ fn next_first(record: &Value) -> Option<Value> {
 }
 
 /// Marks a `record` kept as one of a thing beside a first (`beside`):
-/// it says nothing beside it and no line of his come (`unwritten`),
-/// and is never served itself.
+/// it says nothing beside it and is never served itself. That a line
+/// of his came to it (`writtenTo`) stays as its session last said it,
+/// as on every record kept (unrun.rs).
 fn set_beside(record: &mut Value) {
     if let Some(said) = record.as_object_mut() {
         let _ = said.remove("also");
     }
-    unwritten(record);
     record["beside"] = json!(true);
 }
 
@@ -659,6 +676,7 @@ impl Stood {
             askers: Askers::default(),
             turned: turned::Tie::default(),
             hold: held::Hold::default(),
+            unrun: unrun::Unrun::default(),
         }
     }
 
@@ -1019,6 +1037,7 @@ impl Kept {
                 }
                 one.turned.written(&mut entry);
                 one.hold.written(&mut entry);
+                one.unrun.written(&mut entry);
                 entry
             })
             .collect();
@@ -1171,6 +1190,9 @@ impl Kept {
                 }
             }
         });
+        // An answer by a line whose session runs nothing is said, and
+        // said again as that session runs (unrun.rs).
+        lines.extend(self.unrun(&asking));
         lines.extend(self.settled(now_ms));
         lines.extend(self.bounded(now_ms));
         // What its session says of an answer after its ask left is
@@ -1422,7 +1444,8 @@ impl Kept {
     /// (`asked` makes what is kept say the raising made), what it
     /// asks beside that served in its place (`moved_up`); and each ask
     /// kept whose session is unheard, said so (`unheard`) and ringing
-    /// for nothing, as what stands beside it does (`also`), and as one
+    /// for nothing, as what stands beside it does (`also`), each saying
+    /// still when a line of his came to it (`writtenTo`), and as one
     /// does that its session, begun again, said again in place of a
     /// raising that went by the bell before (held.rs), the oldest
     /// ask first as the records come, one that offers no answers taking
@@ -1496,12 +1519,14 @@ impl Kept {
                 if let Listing::Unnamed { since, long: true } = one.listing {
                     record["unlistedSince"] = json!(clock::text_of(since));
                 }
+                // That a line of his came to it (`writtenTo`) is served as
+                // its session last said it, of the first and of each thing
+                // beside: taken off here, an ask he had answered stood
+                // as one he had not, counted again and silent (unrun.rs).
                 record["rings"] = json!(false);
                 for beside in record["also"].as_array_mut().into_iter().flatten() {
                     beside["rings"] = json!(false);
-                    unwritten(beside);
                 }
-                unwritten(&mut record);
                 all.push(record);
             }
         }
@@ -2156,6 +2181,7 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
         },
         turned: turned::Tie::read(said),
         hold: held::Hold::read(said),
+        unrun: unrun::Unrun::read(said),
         listing: said["unlistedAt"]
             .as_i64()
             .map_or(Listing::Named, |since| Listing::Unnamed {
@@ -2446,13 +2472,16 @@ mod tests {
         );
     }
 
-    /// An ask kept of an unheard session says no line of his came. The
-    /// mark is its session's to say while it runs his words, and a
-    /// session parked or gone runs none: served from what was kept, the
-    /// ask stood as written to, out of his pile, for as long as the
-    /// park.
+    /// An ask kept of an unheard session still says when a line of his
+    /// came, of its first and of each thing beside, as its session last
+    /// said it. The mark was taken off there, a session parked or gone
+    /// running none of his words: so an ask he had answered came back
+    /// counted and silent the moment its session dropped out of reach
+    /// (DM2UB0's ruling, 2026-12-18; that nobody runs the answer is
+    /// said in the journal instead, unrun.rs). Who the ask is and its
+    /// sum are as they were made, so what was kept of it still is.
     #[test]
-    fn an_ask_kept_says_no_line_of_his_came() {
+    fn an_ask_kept_still_says_when_a_line_of_his_came() {
         let mut kept = Kept::default();
         let came = json!("2026-12-15T12:00:30.000Z");
         let mut written = asks("SKIFF", AT, "aa");
@@ -2473,14 +2502,19 @@ mod tests {
         let heard = served(&mut kept, &[written], Heard::Unheard, NOON);
         assert_eq!(
             marks(&heard),
-            [(Value::Null, came.clone(), came)],
+            [(Value::Null, came.clone(), came.clone())],
             "an ask its session says he wrote to isn't served saying so while it is heard"
         );
         let stood = served(&mut kept, &[], Heard::Unheard, NOON + 1_000);
         assert_eq!(
             marks(&stood),
-            [(json!(true), Value::Null, Value::Null)],
-            "an ask kept of an unheard session still says a line of his came"
+            [(json!(true), came.clone(), came)],
+            "an ask kept of an unheard session says no line of his came, or another time"
+        );
+        assert_eq!(
+            (&stood[0]["known"], &stood[0]["sum"]),
+            (&heard[0]["known"], &heard[0]["sum"]),
+            "who a written-to ask is, or its sum, moved as its session went unheard"
         );
     }
 
@@ -2725,8 +2759,9 @@ mod tests {
     /// his answer to what moved up is kept beside his answer to the
     /// first, a second to it is not, and the next thing is served
     /// first, nothing handed the node while its session is unheard.
-    /// What is kept of the thing beside says no line of his came
-    /// (`writtenTo`), as no kept record does. Before, one answer was
+    /// What is kept of the thing beside says when a line of his came
+    /// (`writtenTo`) as it was last said, as every kept record does
+    /// (unrun.rs). Before, one answer was
     /// all an address could hold, so what moved up was his to read and
     /// not to answer (2026-12-16).
     #[test]
@@ -2766,7 +2801,7 @@ mod tests {
                 &json!(true),
                 Some(0),
                 0,
-                vec![Value::Null]
+                vec![json!(AT)]
             ),
             "an unheard session's three asks, as (his answer to the first, to the second \
              and to the second again kept, how many records are served, the name of its \

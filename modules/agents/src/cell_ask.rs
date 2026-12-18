@@ -10,9 +10,17 @@
 //! the options, the one it would choose and what it holds up, each one
 //! line; the cell's drawer said its line and none of them, so he opened
 //! the session to read what he was choosing between. `writtenTo`: when
-//! a line of his own reached the session, until its reply settles the
-//! ask; the cell still read as needing him while it worked on what he
-//! had just said.
+//! a line of his own reached the session, on a question and on a run
+//! that ended blocked, until its reply settles the ask; the cell still
+//! read as needing him while it worked on what he had just said.
+//!
+//! A cell he wrote to that runs nothing, parked, paused or out of
+//! reach, is no cell that needs him either: it stands as it does and
+//! its row says he answered, when, and how its session stands. Held
+//! to needing him there, an ask he had answered came back counted,
+//! with nothing saying it asked again (DM2UB0's ruling, 2026-12-18).
+//! That nobody runs his answer is said in the journal (wants/kept's
+//! unrun.rs), to be counted and cured by a wake of that session.
 //!
 //! Each is read by the function For You's record of a want is made
 //! with (`wants.rs`), so the daemon reads a key of a want one way. Two
@@ -75,11 +83,13 @@ pub fn says_since(session: Session) -> bool {
     wanted(session).is_some_and(|wants| wants.get("since").is_some_and(|at| !at.is_null()))
 }
 
-/// Whether what the session asks him waits on its own reply: a line of
-/// his has reached it about the want it leads with and its reply hasn't
-/// settled that yet (`wants::written_to`), and every other want of his
-/// it lists beside (`wanting`) says the same. One he hasn't written to
-/// about still waits on him, whatever the first says.
+/// Whether what the session asks him waits on that session and not on
+/// him: a line of his has reached it about the want it leads with and
+/// its reply hasn't settled that yet (`wants::written_to`), and every
+/// other want of his it lists beside (`wanting`) says the same. One he
+/// hasn't written to about still waits on him, whatever the first
+/// says. Whether the session runs to make that reply is not weighed
+/// here: one that doesn't is noted so (`note`).
 #[must_use]
 pub fn awaits_reply(session: Session) -> bool {
     let written = |wants: &&Value| wants::written_to(wants).is_some();
@@ -100,19 +110,29 @@ pub fn awaits_reply(session: Session) -> bool {
 
 /// What the row of a cell he has written to about the want it leads
 /// with notes: that he wrote and when, a moment the shell words as its
-/// session said it.
-/// None for a cell that stands any way but moving or quiet: one stuck,
-/// paused, dormant, ended or out of reach makes no reply. None for one
-/// whose ask he put off, whose row keeps the ask.
+/// session said it. Of a cell moving or quiet, that it waits for its
+/// reply; of one that runs nothing, that he answered and how its
+/// session stands, dormant as parked, paused, or out of reach, so no
+/// row reads as if something ran.
+/// None for a cell that needs him, for another want of his beside the
+/// first; for one stuck, whose row says why; and for one ended, which
+/// asks nothing. None for one whose ask he put off, whose row keeps
+/// the ask.
 #[must_use]
 pub fn note(realm: &Realm, cell: &Cell) -> Option<Vec<Value>> {
-    let replies = matches!(cell.stands, Standing::Moving | Standing::Quiet);
-    if !replies || realm.put_off(cell) {
+    let word = match cell.stands {
+        Standing::Moving | Standing::Quiet => "writtenTo",
+        Standing::Dormant => "writtenToParked",
+        Standing::Paused => "writtenToPaused",
+        Standing::Unreachable => "writtenToUnreached",
+        Standing::Needs | Standing::Stuck | Standing::Ended => return None,
+    };
+    if realm.put_off(cell) {
         return None;
     }
     let came = json!(wants::written_to(wanted(cell.session)?)?);
     let at = clock::ms_of(&came)?;
-    let said = realm.inputs.words.cells.word("writtenTo");
+    let said = realm.inputs.words.cells.word(word);
     Some(vec![json!({"said": said, "at": at, "as": "moment"})])
 }
 
@@ -424,8 +444,105 @@ mod tests {
         );
     }
 
+    /// REEF01 resting on a run that ended blocked, on what its question
+    /// asked, its want changed after.
+    fn blocked(change: impl FnOnce(&mut Value)) -> Inputs {
+        asking(|wants| {
+            wants["kind"] = json!("blocked");
+            change(wants);
+        })
+    }
+
+    /// A line of his to a session that rests blocked ends no block: its
+    /// harness marks the block as written to, as it marks a question,
+    /// and the run his line starts settles it. The mark was read on a
+    /// question alone, so a blocked cell he had just typed to was
+    /// counted as needing him until that run ended (PN2VZC's,
+    /// 2026-12-18, 17:27:00Z to 17:27:32Z).
     #[test]
-    fn only_a_question_that_says_a_time_he_wrote_at_is_taken_as_written_to() {
+    fn a_blocked_cell_he_has_written_to_needs_him_no_longer_as_one_asking_does() {
+        let unwritten = blocked(|_| {});
+        let written = blocked(|wants| wants["writtenTo"] = json!(CAME));
+        let rows = |inputs: &Inputs| {
+            let [standing, row, _] = made(inputs);
+            let said = [stands(&standing), stands(&row)].map(str::to_owned);
+            (said, standing.get("note").cloned(), row["note"].clone())
+        };
+        let asks = json!([{"said": "land the survey tonight, or wait for the tide"}]);
+        assert_eq!(
+            (rows(&unwritten), rows(&written)),
+            (
+                (["needs you", "needs you"].map(str::to_owned), None, asks),
+                (
+                    ["quiet", "quiet"].map(str::to_owned),
+                    Some(wrote()),
+                    wrote()
+                ),
+            ),
+            "a blocked cell needs him and notes what holds it; written to, it waits on its own \
+             reply and both rows note when his line came, as (how each stands, its page's \
+             Standing row's note, its row's note beside another cell)"
+        );
+        let cells = |inputs: &Inputs| {
+            let top = contract::made_of(inputs, "mycelium", &[]);
+            top["row:mycelium:cells"]["row"]["side"][0]["said"].clone()
+        };
+        assert_eq!(
+            (cells(&unwritten), cells(&written)),
+            (json!("2 need you"), json!("1 needs you")),
+            "and the mycelium counts one fewer that needs him"
+        );
+        let no_time = [json!("just now"), json!(true), json!(""), Value::Null]
+            .map(|mark| rows(&blocked(|wants| wants["writtenTo"] = mark)));
+        assert_eq!(
+            no_time,
+            [(); 4].map(|()| rows(&unwritten)),
+            "a block whose mark is words that are no time, no text, empty or null still needs \
+             him, as one that says no mark"
+        );
+    }
+
+    /// A session holds one want of a kind, so a block and a question of
+    /// his can stand together, either one leading.
+    #[test]
+    fn a_block_beside_a_question_keeps_the_cell_needing_him_until_he_wrote_to_both() {
+        let (began, since) = ("2026-12-14T11:29:00.000Z", "2026-12-14T11:35:00.000Z");
+        let standing = |lead: &str, other: &str, mark: Value| {
+            let beside = with(|presence| {
+                presence["wants"]["kind"] = json!(lead);
+                presence["wants"]["writtenTo"] = json!(CAME);
+                let mut second = json!({"kind": other, "since": since, "forPerson": true});
+                if !mark.is_null() {
+                    second["writtenTo"] = mark;
+                }
+                presence["wanting"] =
+                    json!([{"kind": lead, "since": began, "forPerson": true}, second]);
+            });
+            stands(&made(&beside)[0]).to_owned()
+        };
+        assert_eq!(
+            [
+                standing("question", "blocked", Value::Null),
+                standing("blocked", "question", Value::Null),
+                standing("question", "blocked", json!("just now")),
+                standing("blocked", "question", json!(true)),
+            ],
+            [(); 4].map(|()| "needs you".to_owned()),
+            "a block beside a question he wrote to, a question beside a block he wrote to, and \
+             either with a mark that is no time each still wait on him"
+        );
+        assert_eq!(
+            [
+                standing("question", "blocked", json!(CAME)),
+                standing("blocked", "question", json!(CAME)),
+            ],
+            [(); 2].map(|()| "quiet".to_owned()),
+            "written to both, whichever leads, the cell waits on its own reply"
+        );
+    }
+
+    #[test]
+    fn only_a_question_or_a_block_that_says_a_time_he_wrote_at_is_taken_as_written_to() {
         let asks = json!([{"said": "land the survey tonight, or wait for the tide"}]);
         let needs = |inputs: &Inputs| {
             let [standing, row, _] = made(inputs);
@@ -447,8 +564,8 @@ mod tests {
         assert_eq!(
             unwritten,
             [(); 4].map(|()| ("needs you".to_owned(), None, asks.clone())),
-            "none said, words that are no time, no text, and a want that is no question each \
-             still need him, their rows noting what they ask"
+            "none said, words that are no time, no text, and a want that is neither a question \
+             nor a block each still need him, their rows noting what they ask"
         );
     }
 
@@ -484,32 +601,74 @@ mod tests {
         );
     }
 
+    /// A cell he wrote to that parks or is paused runs nothing to reply
+    /// with. It stood as needing him there, so an ask he had answered
+    /// was counted again the moment its session parked, and nothing
+    /// said it asked a second time (DM2UB0's ruling, 2026-12-18).
     #[test]
-    fn a_cell_that_can_make_no_reply_still_needs_him_and_notes_no_line_of_his() {
-        let parked = with(|presence| {
-            presence["wants"]["writtenTo"] = json!(CAME);
-            presence["state"] = json!("parked");
-        });
-        let paused = with(|presence| {
-            presence["wants"]["writtenTo"] = json!(CAME);
-            presence["state"] = json!("paused");
-        });
-        for (inputs, how) in [(parked, "parked"), (paused, "paused")] {
-            let [standing, row, _] = made(&inputs);
+    fn a_cell_he_wrote_to_that_runs_nothing_says_he_answered_and_how_it_stands() {
+        let resting = |state: &str| {
+            with(|presence| {
+                presence["wants"]["writtenTo"] = json!(CAME);
+                presence["state"] = json!(state);
+            })
+        };
+        let answered = |said: &str| json!([{"said": said, "at": ms(CAME), "as": "moment"}]);
+        for (state, how, said) in [
+            (
+                "parked",
+                "dormant",
+                "answered {time} \u{b7} its session is parked",
+            ),
+            (
+                "paused",
+                "paused",
+                "answered {time} \u{b7} its session is paused",
+            ),
+        ] {
+            let [standing, row, _] = made(&resting(state));
             assert_eq!(
-                (
-                    stands(&standing),
-                    standing.get("note"),
-                    &row["note"][0]["said"]
-                ),
-                (
-                    "needs you",
-                    None,
-                    &json!("land the survey tonight, or wait for the tide")
-                ),
-                "one {how} runs nothing to reply with, so its ask is still his"
+                (stands(&standing), standing.get("note"), &row["note"]),
+                (how, Some(&answered(said)), &answered(said)),
+                "one {state} he wrote to stands as it does, both rows saying he answered"
             );
         }
+        let cells = |inputs: &Inputs| {
+            let top = contract::made_of(inputs, "mycelium", &[]);
+            top["row:mycelium:cells"]["row"]["side"][0]["said"].clone()
+        };
+        let unwritten = with(|presence| presence["state"] = json!("parked"));
+        assert_eq!(
+            (cells(&unwritten), cells(&resting("parked"))),
+            (json!("2 need you"), json!("1 needs you")),
+            "a parked cell that asks is counted as needing him, and not once he wrote to it"
+        );
+        let beside = with(|presence| {
+            presence["wants"]["writtenTo"] = json!(CAME);
+            presence["state"] = json!("parked");
+            presence["wanting"] = json!([
+                {"kind": "question", "since": "2026-12-14T11:29:00.000Z", "forPerson": true},
+                {"kind": "approval", "since": "2026-12-14T11:35:00.000Z", "forPerson": true}
+            ]);
+        });
+        let [standing, row, _] = made(&beside);
+        assert_eq!(
+            (
+                stands(&standing),
+                standing.get("note"),
+                &row["note"][0]["said"]
+            ),
+            (
+                "needs you",
+                None,
+                &json!("land the survey tonight, or wait for the tide")
+            ),
+            "parked with another ask of his beside the first, unwritten to, it needs him"
+        );
+    }
+
+    #[test]
+    fn a_cell_stuck_or_put_off_notes_no_line_of_his() {
         let stuck = with(|presence| {
             presence["wants"]["writtenTo"] = json!(CAME);
             presence["waits"] = json!([{"job": "j7", "label": "cargo test",
@@ -537,7 +696,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cell_out_of_reach_or_ended_notes_no_line_of_his() {
+    fn a_cell_out_of_reach_says_he_answered_and_one_ended_notes_no_line_of_his() {
         let gone = contract::inputs_but(|realm| {
             for id in ["s-dory01", "s-oldc01"] {
                 realm["session"][id]["presence"]["wants"] = json!({"kind": "question",
@@ -545,15 +704,22 @@ mod tests {
                     "writtenTo": "2026-12-14T09:30:00.000Z"});
             }
         });
-        for address in ["DORY01", "OLDC01"] {
+        let noted = |address: &str| {
             let place = format!("cell/{address}");
             let page = contract::made_of(&gone, &place, &[]);
             let standing = &page[&format!("row:{place}:standing")]["row"];
-            assert_eq!(
-                standing.get("note"),
-                None,
-                "{address}'s want is from before, so its page says nothing of his line"
-            );
-        }
+            (stands(standing).to_owned(), standing.get("note").cloned())
+        };
+        let answered = json!([{"said": "answered {time} \u{b7} its session is out of reach",
+            "at": ms("2026-12-14T09:30:00.000Z"), "as": "moment"}]);
+        assert_eq!(
+            (noted("DORY01"), noted("OLDC01")),
+            (
+                ("out of reach".to_owned(), Some(answered)),
+                ("ended".to_owned(), None)
+            ),
+            "one out of reach he wrote to says he answered and that nothing reaches its \
+             session; one ended asks nothing, so its page says nothing of his line"
+        );
     }
 }

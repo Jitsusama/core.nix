@@ -544,13 +544,15 @@ pub fn stood(
     if said_unreachable(session) {
         return Standing::Unreachable;
     }
-    // An ask he has written to its session about waits on the session's
-    // reply, not on him (`cell_ask.rs`), where the session runs to make
-    // one: parked or paused it makes none, and still needs him.
+    // An ask he has written to its session about waits on that session,
+    // not on him (`cell_ask.rs`), whether the session runs to make a
+    // reply or not: one parked or paused makes none and stands as that,
+    // its row saying he answered. Held to needing him there, an ask he
+    // had answered was counted again the moment its session parked,
+    // with no word that it asked a second time (DM2UB0, 2026-12-18).
     let rests = session.stands_wanting_nothing(jobs);
-    let runs = !matches!(rests, Stands::Parked | Stands::Paused);
-    let replies = runs && crate::cell_ask::awaits_reply(session);
-    if !(put_off || replies) && session.stands_to_joel(joel_can, jobs) == Stands::Needs {
+    let answered = crate::cell_ask::awaits_reply(session);
+    if !(put_off || answered) && session.stands_to_joel(joel_can, jobs) == Stands::Needs {
         return Standing::Needs;
     }
     if out_of_reach(session) {
