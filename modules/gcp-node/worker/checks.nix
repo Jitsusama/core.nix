@@ -22,8 +22,7 @@ let
     modules = [ { jitsusama.gcp-node.worker.landsParked = true; } ];
   };
   # What a machine declares, as its node reads it.
-  declares =
-    machine: builtins.fromJSON machine.config.environment.etc."mycelium/declared.json".text;
+  declares = node: builtins.fromJSON node.config.environment.etc."mycelium/declared.json".text;
   # A launcher's words, built as a machine's repository builds one:
   # a level's five programs and what else is given; and such a
   # launcher built by another machine's module.

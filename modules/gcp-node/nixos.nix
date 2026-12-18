@@ -391,9 +391,7 @@ in
         jitsusama.gcp-node.worker.landsParked, which has each launcher
         take a parked arrival too, and the word is declared from it.
       '';
-      builtins.toJSON (
-        cfg.declared // lib.optionalAttrs cfg.worker.landsParked { lands_parked = true; }
-      );
+      builtins.toJSON (cfg.declared // lib.optionalAttrs cfg.worker.landsParked { lands_parked = true; });
 
     # The mycelium the link's key runs, by the system's path (node-keys
     # below), and the one a login as either account finds.
