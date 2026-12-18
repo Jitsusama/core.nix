@@ -67,6 +67,12 @@ Item {
         { name: "changed once seen, it lasts from the change",
           does: [[20, "shown"], [120, "again"]], from: 1, after: root.lasts, seen: true,
           span: 600 },
+        { name: "taken by another once seen, it waits for the other's frame",
+          does: [[20, "shown"], [120, "afresh"], [500, "shown"]], from: 2, after: root.lasts,
+          seen: true, span: 1000 },
+        { name: "taken by another whose frame never shows, it's spent at its most, unseen",
+          does: [[20, "shown"], [120, "afresh"]], from: 1, after: root.atMost, seen: false,
+          span: 1500 },
         { name: "hidden before it's spent, it's never spent",
           does: [[20, "shown"], [80, "hide"]], after: null, seen: true, span: 1300 },
         { name: "shown again once hidden, it waits for a frame anew",
@@ -123,6 +129,8 @@ Item {
             moment.shown();
         else if (what === "again")
             moment.again();
+        else if (what === "afresh")
+            moment.afresh();
         else
             moment.showing = what === "show";
     }

@@ -7,7 +7,8 @@
 // keys and no pointer, makes no sound, and goes by itself four seconds
 // after niri first shows a frame of it (Moment.qml), long enough to read a
 // session's name and a count. A copy made while it shows takes its place
-// and begins the four seconds again.
+// and begins a moment of its own: its four seconds run from the first
+// frame niri shows of the new line, not from one of the line before it.
 //
 // It stands one frame above where a meter stands, itself above dictation's
 // frame (Meters.qml), so the three never overlap and a level changing
@@ -41,15 +42,19 @@ PanelWindow {
     readonly property string words: sign.line === null ? "" : cut.elidedText + sign.line.rest
 
     visible: sign.line !== null
-    onVisibleChanged: {
-        if (visible)
-            sign.FramePresentation.ask();
-    }
+
+    // The newest frame begun as the sign that's up took the line, as
+    // FramePresentation counts them: only a later one shows it.
+    property int after: 0
 
     // Its moment begins as niri says it showed a frame of it, asked again
     // for one drawn while it couldn't be shown; where the compositor never
-    // tells, at the frame Qt hands it, as a meter's does (Meter.qml).
-    FramePresentation.onPresented: sign.shownBy("presented")
+    // tells, at the frame Qt hands it, as a meter's does (Meter.qml). A
+    // frame begun before this sign took the line was of the sign before.
+    FramePresentation.onPresented: frame => {
+        if (frame > sign.after)
+            sign.shownBy("presented");
+    }
     FramePresentation.onDiscarded: {
         if (sign.visible && !moment.seen)
             sign.FramePresentation.ask();
@@ -65,7 +70,8 @@ PanelWindow {
 
     // Which frame began its moment, niri's presented or Qt's swapped, said
     // with it so a check on niri knows the four seconds began at niri's.
-    // Cleared as it hides, so a later sign never says an earlier one's.
+    // Cleared as it hides and as another sign takes the line, so a later
+    // sign never says an earlier one's.
     property string seenBy: ""
 
     function shownBy(frame) {
@@ -74,13 +80,19 @@ PanelWindow {
         moment.shown();
     }
 
-    // Another copy takes the line while it shows, and its moment begins
-    // again.
+    // A sign takes the line, the first as it shows or another copy's
+    // while one does, and its moment begins afresh: no frame of it has been
+    // seen, so one is asked for.
     Connections {
         target: CopySign
 
         function onRaisedChanged() {
-            moment.again();
+            sign.seenBy = "";
+            // Read once as it's raised, so there's nothing for a notify to
+            // update.
+            sign.after = sign.FramePresentation.framesBegun; // qmllint disable stale-property-read
+            moment.afresh();
+            sign.FramePresentation.ask();
             reported.changed();
         }
     }
@@ -98,12 +110,16 @@ PanelWindow {
         // seconds from that frame, or its most (Meter.qml says the same of
         // a meter).
         onSeenChanged: {
-            if (seen)
-                Report.say(`seen copy-sign ${sign.seenBy}`);
+            if (!seen)
+                return;
+            Report.say(`seen copy-sign ${sign.seenBy}`);
+            CopySign.frameSeen();
         }
+        // Whether it went seen is CopySign's to say, which each sign's
+        // frame is said to.
         onSpent: (wasSeen, lasted) => {
             Report.say(`spent copy-sign ${lasted ? "in its moment" : "at its most"}`);
-            CopySign.spent(wasSeen);
+            CopySign.spent();
         }
     }
 
