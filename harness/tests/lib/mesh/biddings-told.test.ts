@@ -16,18 +16,8 @@ import {
 	TOLD_BIDDINGS,
 	toldReads,
 } from "../../../lib/mesh/biddings-told.ts";
-import { dir, node, useStandInNode } from "../../support/worker-node.ts";
-import { arranged, bid, CHANGE, OF } from "./support/bidden-records.ts";
-
-/** A node that speaks the daemon interface and lists `held` by kind. */
-const lists = (held: Record<string, object[]>) =>
-	node((asked) => {
-		if (asked.ask === "hello") return ['{"id":1,"domain":"node"}'];
-		const records = held[String(asked.kind)];
-		return records === undefined
-			? ['{"id":2,"error":{"code":"unknown-kind","message":"none such"}}']
-			: [JSON.stringify({ id: 2, records })];
-	});
+import { dir, useStandInNode } from "../../support/worker-node.ts";
+import { arranged, bid, CHANGE, lists, OF } from "./support/bidden-records.ts";
 
 /** The files a row's two commands laid, by the path each variable names. */
 const laid = (files: Record<string, string>) => ({
