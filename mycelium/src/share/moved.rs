@@ -52,6 +52,7 @@ use notify::{RecursiveMode, Watcher};
 use tokio::sync::watch;
 
 use super::ledger::since::{Heard, is_journal};
+use super::renamed::marks::FOLDER as RENAMED;
 use super::watch::alters;
 use crate::watching::{self, Answer};
 
@@ -70,8 +71,16 @@ const LEDGERS: &str = "shared";
 
 /// The folders of a state that hold the marks a look reads: who was
 /// given what, what a worker began, what two workers hold between
-/// them, what a session asked, and what its sessions were told.
-const MARKS: [&str; 5] = [GIVEN, "begun", "siblings", "asking", "told-changed"];
+/// them, what a session asked, what its sessions were told, and
+/// which hyphae were renamed.
+const MARKS: [&str; 6] = [
+    GIVEN,
+    "begun",
+    "siblings",
+    "asking",
+    "told-changed",
+    RENAMED,
+];
 
 /// The folder among them that holds who was given what, a folder
 /// a machine.

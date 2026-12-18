@@ -72,12 +72,14 @@ mod began;
 #[path = "main/sprout_drawn.rs"]
 mod sprout_drawn;
 use began::{began_elsewhere, started_said};
+#[path = "main/renaming.rs"]
+mod renaming;
 #[path = "main/sending.rs"]
 mod sending;
 use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
-use sharing::{Gift, SHARE_SAYS_PAST, Sharing, Unsharing};
+use sharing::{Gift, SHARE_SAYS_PAST, Sharing, Unsharing, unshare};
 #[path = "main/sprout_gives.rs"]
 mod sprout_gives;
 #[path = "main/sprout_refused.rs"]
@@ -347,6 +349,14 @@ enum Action {
     /// Prints a JSON line, `{"quest", "stopped", "from"}`.
     #[command(after_help = "Example:\n  mycelium unshare QEST-20261112-HARBOR --from skiff")]
     Unshare(Unsharing),
+    /// Gives a hypha its HYPH id on each machine that shares it.
+    ///
+    /// Asked on a machine no machine made, of a hypha no session lives
+    /// on: what this machine keeps of it goes by the new id at once,
+    /// and each sharer's at its link's next look. Prints a JSON line,
+    /// `{"quest", "was", "mentions", "files", "said"}`.
+    #[command(after_help = "Example:\n  mycelium rename QEST-20261112-HARBOR")]
+    Rename(renaming::Renaming),
     /// Carries a hypha and its sessions to another machine.
     ///
     /// Each of its sessions here carries its work into the hypha's
@@ -3819,6 +3829,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             None => share(sharing, realm, &socket),
         },
         Action::Unshare(unsharing) => unshare(unsharing, realm),
+        Action::Rename(renaming) => renaming::renames(renaming, realm, &socket),
         Action::Carry {
             here,
             quest,
@@ -7558,18 +7569,6 @@ fn writing_left(
     } else {
         "given"
     })
-}
-
-/// Stops sending a quest: to the one machine `--from` names, or to every
-/// machine, printing a JSON line saying so.
-fn unshare(unsharing: Unsharing, realm: String) -> io::Result<()> {
-    let Unsharing { here, quest, from } = unsharing;
-    let (_, _, shares) = open(here, realm)?;
-    match from.as_deref() {
-        Some(from) => shares.take_back(from, &quest)?,
-        None => shares.ledgers().stop(&quest)?,
-    }
-    print_line(&serde_json::json!({"quest": quest, "stopped": true, "from": from}))
 }
 
 /// Where this machine's timings are kept: in the node's state, or the

@@ -12849,7 +12849,7 @@ impl<S: Store> Shared<S> {
         if let_go.is_empty() {
             return;
         }
-        let done = match shares.ledgers().let_go(&let_go) {
+        let done = match shares.let_go(&let_go) {
             Ok(done) => done,
             Err(error) => {
                 said!("the ledgers couldn't let go of machines released: {error}");
