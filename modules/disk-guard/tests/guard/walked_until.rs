@@ -14,11 +14,13 @@ const WHY: &str = "the count was told to end before it came to it";
 
 /// The folders of `made`, whose count is told to end once the folder
 /// `at` has been listed: by what the walk has read, as a signal comes
-/// to a count part of the way through a disk.
+/// to a count part of the way through a disk. `late` says whether a
+/// folder was opened after that.
 struct Told<'a> {
     made: &'a Made,
     at: &'a Path,
-    told: Cell<bool>,
+    ended: Cell<bool>,
+    late: Cell<bool>,
 }
 
 impl Folders for Told<'_> {
@@ -29,6 +31,9 @@ impl Folders for Told<'_> {
     }
 
     fn open(&self, parent: &PathBuf, name: &OsStr) -> io::Result<PathBuf> {
+        if self.ended.get() {
+            self.late.set(true);
+        }
         self.made.open(parent, name)
     }
 
@@ -47,7 +52,7 @@ impl Folders for Told<'_> {
     fn list(&self, folder: &PathBuf, room: usize) -> io::Result<Vec<Entry>> {
         let listed = self.made.list(folder, room);
         if folder == self.at {
-            self.told.set(true);
+            self.ended.set(true);
         }
         listed
     }
@@ -93,10 +98,11 @@ fn a_walk_told_to_end_keeps_what_it_had_listed_and_says_what_it_was_refused() {
     let told = Told {
         made: &made,
         at: Path::new("/a/b"),
-        told: Cell::new(false),
+        ended: Cell::new(false),
+        late: Cell::new(false),
     };
     let declared = classes(&[("a", &["/a"], false), ("z", &["/z"], false)]);
-    let ended = || told.told.get();
+    let ended = || told.ended.get();
     let walked = count(&Until::told(&told, &ended), &declared, &[], 1, WHO, &|| {
         false
     });
@@ -124,6 +130,11 @@ fn a_walk_told_to_end_keeps_what_it_had_listed_and_says_what_it_was_refused() {
          folders it had listed by then; or it opened or listed a folder after; or what \
          it was refused isn't said, by class with the first and a root by name; or its \
          count is said whole"
+    );
+    assert!(
+        !told.late.get(),
+        "a walk told to end opened a folder after, which reads the disk for a folder \
+         it won't list"
     );
 }
 
