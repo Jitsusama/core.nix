@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { saysAskOver } from "../../../../extensions/away-workflow/asking.ts";
 import {
 	freshCarryOn,
-	TAKEN_BACK_ENTRY,
 	takeBackOnNothingLeft,
 } from "../../../../extensions/away-workflow/carry-on.ts";
 import {
@@ -26,17 +25,17 @@ import { QUESTION_STOOD_ENTRY } from "../../../../extensions/away-workflow/quest
 import { AWAY_TOOL } from "../../../../extensions/away-workflow/tool-words.ts";
 import { isAway } from "../../../../lib/internal/away/state.ts";
 import { absentDesk, clearDesk, leaveDesk } from "../support/absent-desk.ts";
-
-const LINE = "say which of the two roads.";
-const ASKED = `There are two roads.\n\nNeeds you: ${LINE}`;
-const TO_PEER = "Told the peer where its branch stands.";
-const WAITING = `${TO_PEER}\n\nWaiting: on the peer's answer to my question.`;
-const DONE = `${TO_PEER}\n\nDone: the peer has what it asked for.`;
-const NOTHING = `${TO_PEER}\n\nNeeds you: nothing, the peer chose the road.`;
-const OVER_WAITING =
-	"The peer chose the road.\n\nWaiting: no longer asked, the peer chose the road; on its merge.";
-const OVER_DONE =
-	"The peer chose the road.\n\nDone: no longer asked, the peer chose the road and the work is out.";
+import {
+	ASKED,
+	DONE,
+	LINE,
+	NOTHING,
+	OVER_DONE,
+	OVER_WAITING,
+	TO_PEER,
+	takesItBackWhereSaid,
+	WAITING,
+} from "../support/asked-then-a-peer.ts";
 
 let session: ReturnType<typeof absentDesk>;
 
@@ -92,30 +91,7 @@ describe("a run a peer's message began, their person away and a question standin
 		);
 	});
 
-	it("takes the question back where a Waiting: line says it is asked no longer, and says so in the log", async () => {
-		await session.ends(OVER_WAITING);
-
-		expect(session.stands()).toEqual([]);
-		expect(session.logged(TAKEN_BACK_ENTRY)).toEqual([
-			{
-				asked: LINE,
-				by: "Waiting: no longer asked, the peer chose the road; on its merge.",
-			},
-		]);
-	});
-
-	it("takes it back where a Done: line says so", async () => {
-		await session.ends(OVER_DONE);
-
-		expect(session.stands()).toEqual([]);
-	});
-
-	it("takes it back on a last line Needs you: nothing, as before", async () => {
-		await session.ends(NOTHING);
-
-		expect(session.stands()).toEqual([]);
-		expect(stood()).toEqual([]);
-	});
+	takesItBackWhereSaid(() => session);
 
 	it("says in the log each run the question stood through, and how that run ended", async () => {
 		await session.ends(TO_PEER);
@@ -204,7 +180,9 @@ describe("the words that take a standing question back", () => {
 		const literal = /`(no longer asked)`/.exec(taught[0] ?? "")?.[1] ?? "";
 
 		expect(taught).toHaveLength(1);
-		expect(taught[0]).toMatch(/^While away, a question of yours /);
+		expect(taught[0]).toMatch(
+			/^Away or not, a question of yours that stands on the person's list stands through every reply to a peer or to background work\./,
+		);
 		expect(taught[0]).toContain("leaves the question standing");
 		expect(
 			saysAskOver(`Waiting: ${literal}, a peer answered it.`),

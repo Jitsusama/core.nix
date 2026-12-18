@@ -7,7 +7,9 @@
 # folder is gone, a line that is no row, rows that aren't there and a
 # pattern ripgrep can't read. A pattern of the
 # shape stands-alone-holds.nix gives, a name on a line that says none of
-# another list's words, counts no line that says one.
+# another list's words, counts no line that says one. Told a list of its
+# own it names that one in a refusal, told a sentence more it ends the
+# way out on it, and told files to read past it counts no line of theirs.
 # usage: stands-alone-holds-test.sh <script>
 set -euo pipefail
 
@@ -19,10 +21,12 @@ printf 'Plum and PLUM\nplum\n' >"${work}/tree/deep/er/two.txt"
 printf 'plum\nplum\nplum\n' >"${work}/tree/other/three.txt"
 printf '(?i:plum)\n' >"${work}/names"
 
-# judged <status wanted> <what the rows are> <the rows' file> [<the names' file>]
+# judged <status wanted> <what the rows are> <the rows' file> [<the names' file>
+#   [<the list's folder> [<a sentence more> [<files read past>...]]]]
 judged() {
   local status=0
-  bash "${script}" "${work}/tree" "${work}/${4:-names}" "${work}/$3" >"${work}/said" 2>&1 ||
+  bash "${script}" "${work}/tree" "${work}/${4:-names}" "${work}/$3" "${@:5}" \
+    >"${work}/said" 2>&1 ||
     status=$?
   if [[ ${status} != "$1" ]]; then
     echo "stands-alone-holds.sh answered ${status} for $2, where $1 was wanted, saying:"
@@ -80,3 +84,32 @@ rm "${work}/tree/tests/repository/another.nix"
 printf 'plum\n' >"${work}/tree/deep/hidden.txt"
 printf 'hidden.txt\n' >"${work}/tree/deep/.ignore"
 judged 1 "a file an ignore file would hide" fits
+rm "${work}/tree/deep/hidden.txt" "${work}/tree/deep/.ignore"
+
+# A list of its own is the one a refusal names, for a row past and for
+# none, and a sentence more is said with it and never without.
+for rows in more unheld; do
+  judged 1 "${rows}, by a list of its own" "${rows}" names rows/of/its-own/ "A plum is a fruit."
+  if ! grep --quiet --fixed-strings "rows/of/its-own/" "${work}/said" ||
+    grep --quiet --fixed-strings "stands-alone-holds-waiting" "${work}/said" ||
+    ! grep --quiet --line-regexp --fixed-strings "A plum is a fruit." "${work}/said"; then
+    echo "stands-alone-holds.sh didn't name the list and the sentence it was given for"
+    echo "${rows}, saying:"
+    cat "${work}/said"
+    exit 1
+  fi
+  judged 1 "${rows}, with no sentence more" "${rows}"
+  if grep --quiet --fixed-strings "A plum is a fruit." "${work}/said" ||
+    grep --quiet --line-regexp --fixed-strings "" "${work}/said"; then
+    echo "stands-alone-holds.sh said a sentence nobody gave it, or an empty line, for"
+    echo "${rows}, saying:"
+    cat "${work}/said"
+    exit 1
+  fi
+done
+# A file read past counts no line, under a row or under none.
+printf 'plum\n' >"${work}/tree/deep/type.rs"
+printf 'plum\n' >"${work}/tree/type.rs"
+judged 1 "files that say a name, read as any are" fits names rows/of/its-own/ ""
+judged 0 "those files, read past" fits names rows/of/its-own/ "" '*.rs'
+judged 1 "those files, with others read past" fits names rows/of/its-own/ "" '*.py'

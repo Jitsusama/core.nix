@@ -14,7 +14,11 @@
 //! stand idle between two runs, and its own record doesn't say
 //! the count: read plainly it is the emptiest, and was stopped
 //! once with the count still on it. One just started is as idle
-//! until what it was started for reaches it. A
+//! until what it was started for reaches it. Both are words of a
+//! machine's own record, so a look is handed the machines as the
+//! node believes them ([`super::believes`]): a list only of a
+//! placer root's file names, and a boot only of a machine the node
+//! itself read stopped. A
 //! machine it asked to stop or to empty, and may ask again no
 //! sooner than [`super::acts::ASKED_AGAIN_AFTER`], is named still:
 //! the watch says a stop only of a machine named for that long

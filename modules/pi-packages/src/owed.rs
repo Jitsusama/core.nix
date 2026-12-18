@@ -7,13 +7,18 @@
 //! status` saying the commit still waits. So the swap is noted first, as
 //! the line that says it went unread, and the next run keeps that line
 //! where `current` names the commit the note was for: a note whose swap
-//! was never made, or was turned back, is dropped.
+//! was never made, or was turned back, is dropped. Where the swap was
+//! never made and the newest line still says it goes, as a run stopped
+//! between that line and the link leaves it, the next run keeps that it
+//! didn't, so status doesn't go on saying a swap is going that never
+//! moved.
 
 use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
-use crate::moves::{self, Move};
+use crate::moves::{self, Move, What};
 use crate::version::Place;
 
 fn file(place: &Place) -> PathBuf {
@@ -53,10 +58,26 @@ pub fn settle(place: &Place) -> Result<(), String> {
         Err(error) => return Err(shown(error)),
     };
     let installed = place.current_commit();
-    if let Some(unread) =
-        moves::read(noted.trim()).filter(|unread| installed.as_deref() == Some(unread.to.as_str()))
-    {
-        moves::keep(place, &unread)?;
+    match moves::read(noted.trim()) {
+        Some(unread) if installed.as_deref() == Some(unread.to.as_str()) => {
+            moves::keep(place, &unread)?;
+        }
+        Some(unmade) => {
+            let going = moves::last(place)?
+                .is_some_and(|last| last.what == What::Goes && last.to == unmade.to);
+            if going {
+                let line = Move::of(
+                    SystemTime::now(),
+                    What::Waits,
+                    unmade.from.as_deref(),
+                    &unmade.to,
+                )
+                .restarting(unmade.restarts)
+                .because("it was to go, and the update ended before current moved");
+                moves::keep(place, &line)?;
+            }
+        }
+        None => {}
     }
     fs::remove_file(&path).map_err(shown)
 }

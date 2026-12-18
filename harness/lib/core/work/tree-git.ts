@@ -26,6 +26,21 @@ import type { Exec } from "../exec/index.ts";
 export const WHOLE_IDS = ["-c", "core.abbrev=no"] as const;
 
 /**
+ * How a remote is asked what it holds of one ref: by protocol 2,
+ * under which it answers with that ref alone where an older protocol
+ * sends every ref it has, and stopping rather than waiting on a link
+ * sending under a kilobyte a second for half a minute.
+ */
+export const ONE_REF = [
+	"-c",
+	"protocol.version=2",
+	"-c",
+	"http.lowSpeedLimit=1024",
+	"-c",
+	"http.lowSpeedTime=30",
+] as const;
+
+/**
  * Read one git value, scoped to the tree, or undefined when git fails
  * or says nothing.
  *

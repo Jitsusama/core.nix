@@ -12,7 +12,9 @@
  * `theirsBy`, in extensions/mesh-workflow/tools/end-self.ts).
  *
  * Apart from that file, which takes the steps of an end in their
- * order: this is the one rule of what a telling holds a session to.
+ * order: this is the one rule of what a telling holds a session to
+ * on the hypha it was told on. What it holds a session to that has
+ * put that hypha down is in told-put-down.ts.
  */
 
 import type { OwnReading } from "./own-reading.ts";
@@ -73,6 +75,13 @@ export interface EndingTold {
  */
 const NAMES_NOBODY =
 	"Nothing ended, and no row is written: nothing shows who asked for this hypha's work. Its record names nobody, the person wrote nothing in this session, and its node doesn't say they asked its start, so nobody is rung. Where a cell asked for this work, write `asker: ADDRESS`, with that cell's address, in the front matter of the hypha's README with your edit tool, and call mesh_end again, which then goes by the cell's road. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.";
+
+/**
+ * What a session says in `undelivered`, as each ask for it ends,
+ * after the words that say to call mesh_end again.
+ */
+export const UNDELIVERED_SAID =
+	"with `undelivered` saying in plain words they can read cold what they asked for that is not delivered and what ending now leaves undone; it is laid as that row, and this session waits on it.";
 
 /** Who a record named when its session was told, as a phrase. */
 const NAMED_THEN = {

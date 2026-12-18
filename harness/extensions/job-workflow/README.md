@@ -31,6 +31,23 @@ The host is found over the event bus, so a producer never imports this
 extension. Stop the work when `job.signal` fires: the person stopped
 it, or the session ended.
 
+A summary is said whole up to 4,000 characters. A producer keeps its
+own under that and names the file the rest is in. One that doesn't is
+cut in the middle, its first and last 2,000 characters said around a
+line counting what was left out, since a summary opens on how the work
+ended and closes on where the rest is kept. The cut once kept only the
+start, which took the file's name off the summaries long enough to
+need one. A call handed to the background fits its own end to 3,600
+characters (`finishedOutcome` in `lib/jobs/hand-off.ts`): its status,
+its last forty lines cut from the front where they are long, and last
+the file all of its output is kept in, which it keeps whenever either
+the count or the length of the lines leaves some out.
+
+A producer that held what its work said gives it too, as `said` on the
+outcome: how it ended, the end of its output and that file. The
+registry keeps it for the last sixteen jobs to end, past the result's
+delivery, for the `jobs` tool's read.
+
 The producers in this package are subagent fan-outs, started review
 rounds, CI checks being watched, away mode's nudges and
 [shell-workflow](../shell-workflow/), which moves a bash command still
@@ -196,6 +213,21 @@ a review round, an ask, and a job from before a reload or a move keep
 none, and `read` says so. Before it a session could tell a long gate
 going well from one stuck on its first step only by having the command
 write a log.
+
+`read` with the id of a job that has ended says how it ended, its last
+lines under the same bounds, and the file all of its output is kept in
+where its end message left some out. A job is let go once its result
+is in the session, and a read then answered only that the session held
+nothing by that id: on 18 December 2026 one machine counted five
+sessions in a day that asked so, each just after an end message cut
+short of its output's end and of the file's name. The registry keeps
+the last sixteen ends for it, in the process that held the jobs, and
+an older end, or one from before a restart, is refused with where to
+look: its own message. A job the agent stopped says no end, and its
+read says what it had said once its work is down, as it does for one
+the person stopped. A fleet, a review round's watch and the like keep
+nothing of what they said, and their read says so. A read of a
+finished job whose result is still on its way says only that.
 
 A producer can tell why its job's signal fired: `jobStopOf(signal)`
 from `agentic-harness.pi/jobs` answers `person` for a stop from

@@ -345,6 +345,9 @@ if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
     ended=0
   else
     echo "host-gate: this room runs no keeper, so test:host runs here at $sha on $runtime"
+    # Said before the run, so a gate that started this one as a lane
+    # can have the rest of the check leave test:host's files to it.
+    gate_lane_starts starts "$runtime"
     set +e
     gate_here "$said" ${gate_tools[@]+"${gate_tools[@]}"} \
       env PI_HOST_RUNTIME="$runtime" MYCELIUM_BIN="$attach" PI_HOST_ASKS_TWICE=1 \

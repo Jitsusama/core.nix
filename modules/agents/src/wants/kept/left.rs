@@ -44,6 +44,12 @@ pub(super) const BACK: &str = "its session came back without it";
 /// How it left: its session asks something else in its place.
 pub(super) const ELSE: &str = "its session asks something else now";
 
+/// Every way one leaves, for the case that holds each to the words
+/// a rehearsal's line says it in (apart.rs): a way added is added
+/// here, and that case then asks its wording.
+#[cfg(test)]
+pub(super) const HOWS: [&str; 4] = [TAKEN, NO_MORE, BACK, ELSE];
+
 impl Stood {
     /// The journal's line of it leaving for `how`: whose it was, its
     /// kind and since when it was asked, each as its session says it

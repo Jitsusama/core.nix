@@ -49,7 +49,7 @@ export interface QuestWorkflowConfig {
 	 */
 	spawnHost?: SpawnHostSetting;
 	/**
-	 * Where the launcher's own Start a Session and Orchestrate open a
+	 * Where the launcher's own Start a Session opens a
 	 * session: `off`, the default, in a window of its own as ever;
 	 * `attended`, in the realm's attended host, with its viewer opened at
 	 * once. Apart from spawnHost, since a person's own sessions move only

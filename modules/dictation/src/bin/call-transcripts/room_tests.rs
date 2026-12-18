@@ -581,8 +581,8 @@ fn a_room_whose_asks_cost_what_a_user_touches_past_the_most_is_left_as_they_left
     );
     assert_eq!(memory.asked, [GIB; 3]);
     // Ended with the model's own size free and its step to spare
-    // not: made, as any round that leaves it so is. The account's own
-    // asks then follow for that step, held to the most anew (ask.rs).
+    // not: made, as any round that leaves it so is, and the account's
+    // own groups are then asked for no more (ask.rs).
     let mut memory = Stood::with(14 * GIB, 20 * GIB);
     memory.most = Ok(2000);
     memory.waits = 1100;
@@ -624,7 +624,16 @@ fn the_machine_reads_what_every_user_touches_has_waited_and_the_most_it_is_told(
     waited_at(&dir.path().join("system.slice"), 99_999);
     assert_eq!(
         machine.waited(),
-        Ok(Some(1500)),
+        Ok(Some(0)),
+        "the first read that found a user's count said a wait since it"
+    );
+    waited_at(&first.join("app.slice"), 1700);
+    waited_at(&second.join("session.slice"), 340);
+    waited_at(&first.join("agents.slice"), 199_999);
+    waited_at(&dir.path().join("system.slice"), 199_999);
+    assert_eq!(
+        machine.waited(),
+        Ok(Some(540)),
         "root's asks take from every user, and not every user's programs and desktop \
          were read, or more than those"
     );

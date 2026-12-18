@@ -30,6 +30,42 @@ that placement sends to another machine is put first to the one
 judge of what leaves a machine, as any run is; an ask of a run laid
 before carries that run's name and no command, and is put to none.
 
+A stranger's run ([The Socket](../the-socket.md#the-socket),
+`--stranger`) is laid by its `Run` saying `"laid_stranger"` in
+`"laid"`'s place, the same three keys inside, beside `"stranger":
+true`. The key is its own because a node that lays runs and knows
+no stranger's laying takes `"stranger"` beside `"laid"` as a run
+to lay in a scratch it removes as the laying's line is answered:
+such a node reads past `"laid_stranger"`, is left a run that names
+no command and refuses it, laying nothing; a link's end from
+before the key does the same. A run that says both keys is no
+run, ``a run lays one command, under `laid` or under
+`laid_stranger`, and this says both, so it is no run: say one of
+them alone``, and neither is
+`"laid_stranger"` said as anything that is no laying, `null` among
+them. No key inside a laying says whose code it runs. The
+stricter of the key and `"stranger"` holds: `"laid_stranger"`
+beside no `"stranger"`, or beside one said false, lays a
+stranger's run, and a node handed `"stranger": true` beside
+`"laid"`, as an ask written by hand may say it, lays it as one
+under `"laid_stranger"`. Each is handed on under that key beside
+`"stranger": true`, never under `"laid"`, and only to a machine
+that says the words a stranger's run goes through. It runs for its
+life at the most, as any laid run does. On the machine that
+runs it those words (`runs_stranger`) follow the holder's own, so
+the stranger's code runs within that fence and its holder outside
+it. It begins in a scratch made for it alone, as any stranger's run
+that names no commit does. The node writes that scratch's path
+beside the run's record before it starts the holder, and the
+scratch is that run's for as long as its holder holds the run's
+lock: both stand in the folder `laid`, which the node's account
+alone opens, so nothing the stranger's code can reach says a
+scratch is held. The holder takes nothing away: the node does,
+of a scratch no running laid run began in, as the node that laid
+the run sees it ended, as a node starts there and as the next
+stranger's run begins there (The Socket). The holder reads its
+record and nothing the run's account can write.
+
 The node of the machine it is placed on starts it through what it
 starts sessions' holders with: where the account has a service
 manager, in a user scope of its own in the slice the machine runs its
@@ -90,8 +126,9 @@ What is kept of each lies under the node's state, in the folder
 `laid` beside `runs.jsonl`, the account's alone, by the name's
 letters: its record, who laid it as the node judged them, its
 command as the record of runs keeps one, and how it went; what it
-said, standard output and error as one, oldest first; and a lock its
-holder holds while it lives. Of what it says the newest 16777216
+said, standard output and error as one, oldest first; a lock its
+holder holds while it lives; and, of a stranger's, the scratch it
+began in. Of what it says the newest 16777216
 bytes (16 MiB) are kept at the most, in two files of half that each,
 the older let go whole as the newer fills, so once any was cut at
 least 8388608 bytes stay; `cut_bytes` counts what went. A machine
@@ -171,13 +208,20 @@ as that. Who asks and for which hypha are the word of the node
 asked, as for any run a link carries.
 
 `mycelium run --lay [--life SECONDS] [--word WORD] -- COMMAND` lays
-a run and prints its line; it takes no `--input`, `--commit` or
-`--stranger`. `mycelium ran NAME [--wait [--within SECONDS]]
+a run and prints its line; it takes no `--input` or `--commit`.
+With `--stranger` it lays a stranger's run, asked only where a
+machine says the words one goes through, as any stranger's run is;
+of a node from before `"laid_stranger"` it says `this machine's
+node is from before a stranger's run could be laid, so it read a
+run that names no command and nothing was laid: ask it without
+`--lay`, or of a machine whose node is newer`.
+`mycelium ran NAME [--wait [--within SECONDS]]
 [--output] [--end]` asks of one, waiting 600 seconds where `--wait`
 names none. A session a worker machine
 holds asks either at its worker socket
 ([The Worker Socket](the-worker-socket.md#the-worker-socket)), as
-`{"Run": {"on", "laid"}}` and `{"Run": {"on", "ran"}}`, of the
+`{"Run": {"on", "laid"}}`, `{"Run": {"on", "laid_stranger"}}` and
+`{"Run": {"on", "ran"}}`, of the
 machines and by the roads a run of its is asked; `on` is the machine
 the run is laid on, which a `ran`'s name must say. A machine takes a
 worker machine beside's laying only as it takes any run of that
@@ -192,6 +236,10 @@ them, where its command asks that queue. A node that starts again
 holds a machine beside's laid run to no place among that machine's
 runs. A link that drops between the laying and the line leaves a run
 laid whose asker holds no name, unless it laid it under a word.
+The scratch of a stranger's laid run that ended after its node
+started again stands until a node starts there or a stranger's run
+begins there. Where a stranger's laid run is held in no scope, what
+it asks at its node's socket is read as above.
 Nothing bounds how many asks wait at once for runs on one machine:
 each is one task of its node, two files looked at a second, and
 where it came over a link, one ask held on that link while it waits.

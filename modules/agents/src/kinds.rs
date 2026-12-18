@@ -33,6 +33,9 @@ pub const KNOWN: &[&str] = &[
     wants::kept::ungiven::KIND,
     wants::kept::PASSED,
     wants::kept::answer_held::KIND,
+    // What a rehearsal asks: no shell's watch names it, and a hand
+    // that answers one watches it by name.
+    wants::rehearsed::KIND,
     "talks",
     cells::KIND,
     starts::KIND,

@@ -44,7 +44,10 @@ PanelWindow {
     visible: sign.line !== null
 
     // The newest frame begun as the sign that's up took the line, as
-    // FramePresentation counts them: only a later one shows it.
+    // FramePresentation counts them: only a later one shows it. A frame is
+    // counted as its drawing begins, after it took what it draws, so one
+    // that had taken the line before and was yet to begin counts as later
+    // though it drew the sign before; the new line's frame follows it.
     property int after: 0
 
     // Its moment begins as niri says it showed a frame of it, asked again
@@ -52,7 +55,7 @@ PanelWindow {
     // tells, at the frame Qt hands it, as a meter's does (Meter.qml). A
     // frame begun before this sign took the line was of the sign before.
     FramePresentation.onPresented: frame => {
-        if (frame > sign.after)
+        if (CopySign.ownFrame(frame, sign.after))
             sign.shownBy("presented");
     }
     FramePresentation.onDiscarded: {

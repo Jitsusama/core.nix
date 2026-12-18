@@ -324,7 +324,7 @@ const CUT_RUNGS: ReadonlySet<NamedFrom> = new Set(["plan", "subject"]);
  * cut short as a project's title is; else the one its window goes by
  * ("Git upkeep" of "π - Git upkeep - kestrel"), else its project's title
  * cut short, else the window's own where it was cut mid-word. A cell with
- * none of those, as a World lane whose only title is pi's window, goes by
+ * none of those, as a heavy checkout's lane whose only title is pi's window, goes by
  * the best it says of itself (RUNGS), and one saying nothing by where it
  * runs, never by its code nor as unnamed.
  */

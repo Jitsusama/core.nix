@@ -639,7 +639,12 @@ when its timer was due and spends no turn on its move.
   written as `python3 -c "... time.sleep(...)"` kept an idle
   session on a machine being emptied, and nothing had told it.
   The readers are no wider for it: a command that sleeps nowhere
-  is told nothing.
+  is told nothing. One that only waits and asks its session's own
+  carry (`lib/internal/priority/asks-carry.ts`) is told that a
+  carry its node chooses is refused while it runs and the carry it
+  asks for is not; one that asks it in words not read so, as a loop
+  that reads the answer with a `case`, is told its own asking is
+  refused for it and the words that go.
 - **A sleep until a clock time is one too**
   (`lib/internal/priority/timed-wait.ts`), since on 16 December the
   wakers that still held their sessions were written that way. Read

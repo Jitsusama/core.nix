@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { spawnExec } from "../../../lib/core/exec/index.ts";
+import { fetchesMayBeRuled } from "../../../lib/core/work/fetch-rule-config.ts";
 import {
 	behindThrough,
 	configuredFetchRule,
@@ -39,6 +40,39 @@ afterEach(() => {
 function configWith(work: unknown): void {
 	writeFileSync(config, JSON.stringify({ version: 1, sections: { work } }));
 }
+
+describe("whether a checkout's fetches may be ruled", () => {
+	it("says so for the checkout the section names, and not for another", async () => {
+		configWith({ fetches: { "/repos/wharf/git": { prefetched: true } } });
+
+		expect(
+			[
+				await fetchesMayBeRuled("/repos/wharf/git", config),
+				await fetchesMayBeRuled("/repos/other/git", config),
+			],
+			"the named checkout, then another",
+		).toEqual([true, false]);
+	});
+
+	it("says none is where no config is there", async () => {
+		expect(
+			await fetchesMayBeRuled("/repos/wharf/git", config),
+			"a checkout no config speaks of",
+		).toBe(false);
+	});
+
+	it("says one may be where the config can't be read, or a rule is written wrong", async () => {
+		writeFileSync(config, "{ not json");
+		const unread = await fetchesMayBeRuled("/repos/other/git", config);
+		configWith({ fetches: { "/repos/wharf/git": "prefetched" } });
+		const wrong = await fetchesMayBeRuled("/repos/other/git", config);
+
+		expect(
+			[unread, wrong],
+			"a config that isn't JSON, then a rule that is no object",
+		).toEqual([true, true]);
+	});
+});
 
 describe("the fetch rule a checkout is read with", () => {
 	it("reads the rule the section names for the checkout's git folder", async () => {
