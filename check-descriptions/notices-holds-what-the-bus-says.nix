@@ -51,5 +51,9 @@
   by the id it named, an answer that would knock
   held to the same one knock and raising nothing that knocks or was kept quiet already, and
   each kept quiet or let knock past the half hour left for the journal by its id with how
-  long since the knock
+  long since the knock; and a burst of changes that holds an arrival is kept before any watch
+  is told of it, while what Joel does with a notice already kept, or its sender taking it back,
+  is told first and kept after, so the row he pressed doesn't wait on the disk, what's handed
+  while the history is being written being written once, the newest, nothing written where
+  nothing kept changed, and one let go still let go after a restart once it was kept
 ''
