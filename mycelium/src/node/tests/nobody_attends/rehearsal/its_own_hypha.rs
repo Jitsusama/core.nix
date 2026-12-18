@@ -289,7 +289,7 @@ fn a_hold_begun_as_a_rehearsal_is_said_in_the_log_with_its_id_and_who_asked() {
         (json!("person"), "the person"),
     ];
     for (at, (by, who)) in askers.into_iter().enumerate() {
-        plain["asked"] = json!({"by": by, "at": 1});
+        plain["asked"] = json!({"by": by, "at": 1, "words": "0".repeat(64)});
         let said: Start = serde_json::from_value(rehearsing(plain.clone()))
             .expect("a start reads that says who asked it");
         let held = book.mints(&said).minted(format!("5e55101{at}"));
