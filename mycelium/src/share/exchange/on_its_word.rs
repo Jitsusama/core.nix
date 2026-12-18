@@ -44,6 +44,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{CARRY, Places, TAKEN_HOME_FOR, gifts_held_still, is_quest, sibling_name};
+use crate::declared::quoted;
 use crate::share::ledger::clock;
 
 /// The mark, among what stands between this machine and a worker
@@ -335,6 +336,25 @@ impl Places {
             }
         }
         Ok((one, all))
+    }
+
+    /// Lets go of quest `id` where this machine holds it on the own
+    /// word of `from` for a pass ahead and nothing more
+    /// ([`Self::hold_for_a_pass`]), answering whether it did.
+    ///
+    /// # Errors
+    ///
+    /// Why not, for this machine's log alone.
+    pub fn let_go_of_a_pass(&self, from: &str, id: &str) -> Result<bool, String> {
+        if !is_quest(id) || !sibling_name(from) {
+            return Err(format!(
+                "\"{}\" and \"{}\" name no hypha and machine beside this one",
+                quoted(&id),
+                quoted(&from)
+            ));
+        }
+        let _ = self.carry_from(from, id);
+        Ok(false)
     }
 }
 
