@@ -3,11 +3,18 @@
 //! again as the carry goes on to wait for something else. Each look
 //! is read from what the share step's own wait gives back to the
 //! carry's, which is exactly what it slept, so no case here is held
-//! to a clock.
+//! to a clock. What ends a look sooner, a done file or a refusal
+//! landing in the handover, is read from what the looks keep of how
+//! each one's sleep ended.
 
+use std::fs;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use serde_json::json;
+
+use super::super::looks::{Woke, woke};
 use super::super::{Hands, LOOK_EVERY, PATIENCE, Through};
 use super::{hands_at, held_of, held_set, held_spans, hold_afresh, hold_wait};
 use crate::carry::{Done, arriving};
@@ -23,6 +30,190 @@ fn look(hands: &mut Through) -> Duration {
     let before = hands.until;
     assert!(hold_wait(hands), "a look within the wait");
     hands.until - before
+}
+
+/// Lands the file `named`, holding `text`, in the handover `at` as
+/// the harness lands one: written whole in a folder beside it and
+/// renamed into place.
+fn lands(at: &Path, named: &str, text: &str) {
+    let writing = at.join(".writing");
+    fs::create_dir_all(&writing).expect("a folder to write in");
+    fs::write(writing.join(named), text).expect("written aside");
+    fs::rename(writing.join(named), at.join(named)).expect("renamed into place");
+}
+
+/// Lands `session`'s done file in the handover `at`.
+fn carries(at: &Path, session: &str) {
+    let done = json!({"session": session, "trees": []});
+    lands(at, &format!("{session}.done.json"), &done.to_string());
+}
+
+/// The sessions whose done files `hands` read in their handover.
+fn carried(hands: &mut Through) -> Vec<String> {
+    let done = hands.done().expect("the handover is read");
+    done.into_iter().map(|one| one.session).collect()
+}
+
+/// Takes the handover `at` away and leaves a link in its place to a
+/// folder beside `places`: a look reads through the link, and no
+/// watch is laid through one.
+fn linked(places: &Path, at: &Path) {
+    let kept = places.join("kept");
+    fs::create_dir(&kept).expect("a folder");
+    fs::remove_dir(at).expect("the handover taken away");
+    std::os::unix::fs::symlink(&kept, at).expect("a link in its place");
+}
+
+// Not every kernel gives a watch, and one that does may refuse it,
+// so what lands in a handover no watch is laid on is found by the
+// looks alone, each ended by its own time and as far from the last
+// as it ever was.
+#[test]
+fn a_handover_no_watch_is_laid_on_is_found_by_the_looks_alone() {
+    let (dir, at, mut hands) = hands_at("QEST-20261218-WOKEN0");
+    linked(dir.path(), &at);
+    let mut slept = vec![look(&mut hands), look(&mut hands)];
+    carries(&at, "s-one");
+    slept.push(look(&mut hands));
+    assert_eq!(
+        woke(),
+        [Woke::Slept; 3],
+        "each look is ended by its own time, the one the done file landed in too"
+    );
+    assert_eq!(
+        slept,
+        [50, 100, 200].map(Duration::from_millis),
+        "and each is slept as long as it was to be"
+    );
+    assert_eq!(
+        carried(&mut hands),
+        ["s-one"],
+        "so the look after it landed finds the done file"
+    );
+}
+
+/// Cases of the watch on a handover, which Linux alone gives.
+#[cfg(target_os = "linux")]
+mod woken {
+    use std::fs;
+    use std::thread;
+    use std::time::Duration;
+
+    use super::{LOOK_EVERY, Woke, carried, carries, hands_at, lands, linked, look, woke};
+
+    // A session takes seconds to write its handover, so its done file
+    // lands once its carry's looks stand as far apart as they come:
+    // found by the look alone, it waits out what is left of one.
+    #[test]
+    fn a_done_file_landing_late_in_a_long_wait_ends_the_look_at_once() {
+        let (_dir, at, mut hands) = hands_at("QEST-20261218-WOKEN1");
+        for _ in 0..6 {
+            look(&mut hands);
+        }
+        assert_eq!(
+            woke(),
+            [Woke::Slept; 6],
+            "a long wait, each look of it ended by its own time"
+        );
+        let slept = thread::scope(|scope| {
+            scope.spawn(|| carries(&at, "s-late"));
+            look(&mut hands)
+        });
+        assert_eq!(
+            woke(),
+            [Woke::Landed],
+            "the one look the done file lands in is ended by it, not by its own time, \
+             {LOOK_EVERY:?} off"
+        );
+        assert!(
+            slept <= LOOK_EVERY,
+            "and gives back no more than it was to sleep: {slept:?}"
+        );
+        assert_eq!(
+            carried(&mut hands),
+            ["s-late"],
+            "so the carry reads the done file at once"
+        );
+    }
+
+    // A handover takes a session's log, each tree's bundle and the
+    // carry's own marks beside the two files a carry's wait is for,
+    // and a look ended by one of those would find nothing new.
+    #[test]
+    fn only_a_done_file_or_a_refusal_landing_ends_a_look() {
+        let (_dir, at, mut hands) = hands_at("QEST-20261218-WOKEN2");
+        lands(&at, "s-one.jsonl.gz", "a log");
+        lands(&at, "s-one.going", "a mark");
+        look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Slept],
+            "neither a log nor a mark ends a look"
+        );
+        let refusal = r#"{"session": "s-one", "why": "busy", "at": "2026-12-18T05:00:00Z"}"#;
+        lands(&at, "s-one.refused.json", refusal);
+        look(&mut hands);
+        assert_eq!(woke(), [Woke::Landed], "a refusal ends one");
+        fs::write(at.join("s-two.done.json"), r#"{"session": "s-two"}"#).expect("written");
+        look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Landed],
+            "and so does a done file written where it stands, once it is closed"
+        );
+    }
+
+    // A carry whose handover takes no watch moves at the looks' own
+    // pace, and nothing else tells whoever reads its seconds why.
+    #[test]
+    fn a_watch_that_cant_be_laid_is_said_once_a_carry() {
+        let (dir, at, mut hands) = hands_at("QEST-20261218-WOKEN3");
+        linked(dir.path(), &at);
+        for _ in 0..3 {
+            look(&mut hands);
+        }
+        let said = crate::lines::said_holding("a watch couldn't be laid");
+        assert_eq!(said.len(), 1, "said once, however many looks: {said:?}");
+        assert!(
+            said[0].contains(&at.display().to_string()) && said[0].contains("2 s"),
+            "naming the handover and how late its looks may find what lands: {said:?}"
+        );
+    }
+
+    // A handover is made as the first session carries into it, which
+    // may be after its carry's hands are: the watch is laid at the
+    // first look that finds the folder, and tells nothing of what
+    // landed before it.
+    #[test]
+    fn a_watch_laid_late_is_followed_by_a_look_at_once() {
+        let (_dir, at, mut hands) = hands_at("QEST-20261218-WOKEN4");
+        fs::remove_dir(&at).expect("no handover yet");
+        look(&mut hands);
+        look(&mut hands);
+        fs::create_dir(&at).expect("the handover made");
+        carries(&at, "s-one");
+        let slept = look(&mut hands);
+        assert_eq!(
+            (slept, woke()),
+            (Duration::ZERO, vec![Woke::Slept, Woke::Slept, Woke::Laid]),
+            "the look the watch is laid at is slept for no time"
+        );
+        assert_eq!(
+            carried(&mut hands),
+            ["s-one"],
+            "so what landed ahead of the watch is read at once"
+        );
+        assert_eq!(
+            look(&mut hands),
+            4 * Duration::from_millis(50),
+            "and the look after it comes no later for it"
+        );
+        let said = crate::lines::said_holding("a watch couldn't be laid");
+        assert!(
+            said.is_empty(),
+            "a handover not yet made is no watch refused: {said:?}"
+        );
+    }
 }
 
 // The second council on the wait for done files (000002 of 8

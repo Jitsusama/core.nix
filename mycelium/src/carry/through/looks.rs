@@ -16,6 +16,25 @@ use std::time::Duration;
 /// How long a wait sleeps before its first look.
 const FIRST: Duration = Duration::from_millis(50);
 
+/// What ended a look's sleep.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Woke {
+    /// A done file or a refusal landed in the handover.
+    Landed,
+    /// Its own time came.
+    Slept,
+    /// The watch on the handover was laid only now.
+    Laid,
+}
+
+/// What ended each look's sleep on this thread since this was last
+/// asked, in order.
+#[cfg(test)]
+pub(super) fn woke() -> Vec<Woke> {
+    todo!("the looks keep what ended each")
+}
+
 /// How long the next look of the wait in hand is slept for.
 #[derive(Debug)]
 pub(super) struct Looks(Duration);
