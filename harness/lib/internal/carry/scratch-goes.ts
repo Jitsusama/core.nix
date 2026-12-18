@@ -90,9 +90,9 @@ const PATH_SAID = 200;
 /**
  * The most of a path a done file wrote that an arrival says on:
  * {@link PATH_SAID} of a name written as codes, eight characters to
- * each at most, and the dots of a cut.
+ * each at most, the dots of a cut and a folder's `/`.
  */
-const PATH_WRITTEN = 8 * PATH_SAID + 3;
+const PATH_WRITTEN = 8 * PATH_SAID + 4;
 
 /** The most of a done file's why that an arrival says on. */
 const WHY_SAID = 120;
@@ -117,6 +117,9 @@ const NAMES_BYTES = 24 * 1024;
  * is needed says its bytes too where its packing weighed it, and a
  * folder how many entries it holds (scratch-weighed.ts): a session
  * can't tell a dot-file from a folder of six gigabytes by a name.
+ * A folder its packing tried and couldn't weigh is `unweighed`,
+ * which a record counts and never writes of one path: a folder that
+ * says no bytes in a record may also be one nothing tried.
  */
 export interface Stayed {
 	readonly path: string;
@@ -124,6 +127,7 @@ export interface Stayed {
 	readonly needed?: boolean;
 	readonly bytes?: number;
 	readonly entries?: number;
+	readonly unweighed?: true;
 }
 
 /**
@@ -188,11 +192,6 @@ export const WHY = {
 /** Whether `why` is that of a path past the entries in all, of whatever bounds. */
 export function isPastEntries(why: string): boolean {
 	return /^past [0-9]+ entries in all$/.test(why);
-}
-
-/** Whether `one` is a folder that stayed and says no bytes. */
-function isUnweighed(one: Stayed): boolean {
-	return one.path.endsWith("/") && one.bytes === undefined;
 }
 
 /** `bytes` as a bound is said: in whole MiB where it is, else in bytes. */
@@ -438,9 +437,16 @@ export function isMadeAgain(why: string, folderOrLink: boolean): boolean {
 
 /** `path` as a record says it: cut, and on one line whatever it holds. */
 function pathSaid(path: string): string {
-	return codesShown(
-		path.length <= PATH_SAID ? path : `${path.slice(0, PATH_SAID)}...`,
-	);
+	return codesShown(cutAt(path, PATH_SAID));
+}
+
+/**
+ * `path` cut to `most` where it is longer, with dots for the rest
+ * and a folder's `/` kept after them: a reader tells a folder by it.
+ */
+function cutAt(path: string, most: number): string {
+	if (path.length <= most) return path;
+	return `${path.slice(0, most)}...${path.endsWith("/") ? "/" : ""}`;
 }
 
 /**
@@ -450,9 +456,7 @@ function pathSaid(path: string): string {
  * rest, since a fenced command can write a done file too.
  */
 function pathSaidOn(path: string): string {
-	return codesShown(
-		path.length <= PATH_WRITTEN ? path : `${path.slice(0, PATH_WRITTEN)}...`,
-	).replaceAll("\\\\", "\\");
+	return codesShown(cutAt(path, PATH_WRITTEN)).replaceAll("\\\\", "\\");
 }
 
 /**
@@ -471,17 +475,22 @@ function namesOf(all: readonly StayedNamed[], uncounted = 0): StayedNames {
 /**
  * Where a needed path that stayed is named among the needed: a
  * folder left whole for its count of entries first, since nothing of
- * it went; then a folder not weighed, which may be the largest; then
- * the rest, the heaviest first. A path that is no folder and says no
- * bytes is a link, or a line that names no path, and holds none.
+ * it went, one of them not weighed ahead of the heaviest; then a
+ * folder its packing couldn't weigh, which may be the largest; then
+ * the rest, the heaviest first. A path nothing weighed, as each is
+ * where a laying says it, a link, or a line that names no path, goes
+ * as holding none, so those are named by path as they were.
  */
 function rankOf(one: Stayed): [kind: number, bytes: number] {
-	if (one.path.endsWith("/") && isPastEntries(one.why)) return [0, 0];
-	return isUnweighed(one) ? [1, 0] : [2, -(one.bytes ?? 0)];
+	const bytes = -(one.bytes ?? 0);
+	if (one.path.endsWith("/") && isPastEntries(one.why)) {
+		return [0, one.bytes === undefined ? Number.NEGATIVE_INFINITY : bytes];
+	}
+	return one.unweighed ? [1, 0] : [2, bytes];
 }
 
 /** The order a record names those that stayed in. */
-function byWeight(a: StayedNamed, b: StayedNamed): number {
+function byWeight(a: Stayed, b: Stayed): number {
 	if (a.needed !== b.needed) return a.needed ? -1 : 1;
 	if (a.needed) {
 		const [kindA, bytesA] = rankOf(a);
@@ -494,23 +503,24 @@ function byWeight(a: StayedNamed, b: StayedNamed): number {
 
 /**
  * `stayed` as a record says it: the needed first, of them a folder
- * left whole for its count of entries, then folders not weighed, then
- * the heaviest, and by path where that says nothing; each path cut
- * and said on one line, whatever its name holds, as many named as
- * {@link namesOf} has room for and the rest counted. By path alone
- * sixty-four dot-names once took every place, ahead of a folder of
- * six gigabytes.
+ * left whole for its count of entries, then folders its packing
+ * couldn't weigh, then the heaviest, and by path where that says
+ * nothing; each path cut and said on one line, whatever its name
+ * holds, as many named as {@link namesOf} has room for and the rest
+ * counted. By path alone sixty-four dot-names once took every place,
+ * ahead of a folder of six gigabytes.
  */
 export function saidOf(stayed: readonly Stayed[]): StayedSaid {
 	const all = stayed
+		.map((one) => ({ ...one, needed: one.needed !== false }))
+		.sort(byWeight)
 		.map(({ path, why, needed, bytes, entries }) => ({
 			path,
 			why,
-			needed: needed !== false,
+			needed,
 			...(bytes === undefined ? {} : { bytes }),
 			...(entries === undefined ? {} : { entries }),
-		}))
-		.sort(byWeight);
+		}));
 	return {
 		...namesOf(all.map((one) => ({ ...one, path: pathSaid(one.path) }))),
 		stayedNeeded: all.filter(({ needed }) => needed).length,
@@ -527,7 +537,7 @@ export function packedSaid(
 ): StayedSaid & StayedWeighed {
 	const needed = stayed.filter((one) => one.needed !== false);
 	const bytes = needed.reduce((sum, one) => sum + (one.bytes ?? 0), 0);
-	const unweighed = needed.filter(isUnweighed).length;
+	const unweighed = needed.filter((one) => one.unweighed).length;
 	return {
 		...saidOf(stayed),
 		...(bytes > 0 ? { stayedNeededBytes: bytes } : {}),

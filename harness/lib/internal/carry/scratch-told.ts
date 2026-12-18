@@ -19,26 +19,33 @@
  * one hidden name steer its session each time it moved. So of that
  * it is told only where much stayed: a mebibyte or more of what it
  * needs, a folder nothing weighed, or a folder left whole for its
- * count of entries, each named with its bytes and entries, the
- * heaviest first as its done file names them (scratch-goes.ts). On
- * 18 December 2026 a session landed 10 GB short of a 14 GB scratch
- * and learnt it by listing the folder. A file kept because the one
- * here is newer isn't told: the session lacks nothing where the
- * later copy stands.
+ * count of entries, each named with its bytes and entries, a folder
+ * left whole first and then the heaviest as its done file names
+ * them (scratch-goes.ts). On 18 December 2026 a session landed
+ * 10 GB short of a 14 GB scratch and learnt it by listing the
+ * folder. A file kept because the one here is newer isn't told: the
+ * session lacks nothing where the later copy stands.
  *
- * The archive lies where a fenced command can write it, and a steer
- * is signed as the machine's. So each path and why is said on one
- * line, cut, inside quotes it can't close, and the steer says the
- * names inside them are the archive's own, which nothing checked:
- * a why of the arrival's quotes the entry it stopped at.
+ * The archive and its done file lie where a fenced command can
+ * write them, and a steer is signed as the machine's. So each path
+ * and why is said on one line, cut, inside quotes it can't close,
+ * and the steer says the names inside them are the archive's own,
+ * which nothing checked: a why of the arrival's quotes the entry it
+ * stopped at. What a done file says its packing left is said as the
+ * done file's word, its sums with its names, and of those it names
+ * only a path of plain names under the scratch is said on, the rest
+ * counted: the steer ends on a way to have one brought, which a
+ * path from the root or one that climbs must not be.
  *
  * What it doesn't do: lay anything later, which only an archive
  * that wasn't there yet is, by the session's own pi
  * (scratch-late.ts), or try an archive that didn't hold up again;
  * tell a session no pi ran as it was carried what its packing left,
- * which only its arrival's record says; say whether the machine it
- * came from still stands; or remember that it told, so a whole
- * arrival started again tells again.
+ * which only its arrival's record says, or one whose scratch is
+ * laid late, whose note is written from a reading of the record
+ * that holds none of it; say whether the machine it came from still
+ * stands; or remember that it told, so a whole arrival started
+ * again tells again.
  */
 
 import { FROM_MACHINE, sessionAddress } from "../../mesh/address.ts";
@@ -109,9 +116,26 @@ function quoted(text: string): string {
 	return `"${plainQuotes(cutWhole(oneLine(text), MOST_SAID))}"`;
 }
 
-/** `one` as it is told: its bytes and entries, or that it has none said. */
+/**
+ * Whether `path`, as a done file names it, is of plain names under
+ * the scratch: not from the root, and climbing nowhere.
+ */
+function isUnder(path: string): boolean {
+	return path
+		.replace(/\/$/, "")
+		.split("/")
+		.every((name) => name !== "" && name !== "." && name !== "..");
+}
+
+/**
+ * `one` as it is told: its bytes and entries; a folder that says
+ * none wasn't weighed, and anything else only has none said, as a
+ * link does.
+ */
 function weightSaid(one: StayedNamed): string {
-	if (one.bytes === undefined) return "not weighed";
+	if (one.bytes === undefined) {
+		return one.path.endsWith("/") ? "not weighed" : "no bytes said";
+	}
 	const bytes = count(one.bytes, "byte");
 	if (one.entries === undefined) return bytes;
 	return `${bytes}, ${count(one.entries, "entry", "entries")}`;
@@ -119,8 +143,10 @@ function weightSaid(one: StayedNamed): string {
 
 /**
  * What a session is told of what its packing left on `from`, where
- * {@link leftMuch} says it left much: how much it weighed, then the
- * first it names, which are the heaviest, and a way to have one
+ * {@link leftMuch} says it left much, all of it as its done file's
+ * word: how much it weighed, then the first it names under the
+ * scratch, a folder left whole ahead of the rest, which a done file
+ * from before any was weighed names by path; and a way to have one
  * brought while that machine stands.
  */
 function leftSaid(laid: ScratchLaid, from: string): string[] {
@@ -130,14 +156,19 @@ function leftSaid(laid: ScratchLaid, from: string): string[] {
 		stayedNeededUnweighed = 0,
 		more,
 	} = laid.packed ?? {};
-	const needed = leftThere(laid);
+	const under = leftThere(laid).filter((one) => isUnder(one.path));
+	const outside = leftThere(laid).length - under.length;
+	const needed = [
+		...under.filter(isWhole),
+		...under.filter((one) => !isWhole(one)),
+	];
 	const told = needed.slice(0, MOST_TOLD).map((one) => {
 		const whole = isWhole(one)
 			? ", a folder left whole with nothing of it brought"
 			: "";
 		return `${quoted(one.path)} (${weightSaid(one)})${whole}, because ${quoted(one.why)}`;
 	});
-	const untold = needed.length - told.length;
+	const untold = needed.length - told.length + outside;
 	const inAll = [
 		...(stayedNeededBytes > 0
 			? [`${count(stayedNeededBytes, "byte")} weighed`]
@@ -146,9 +177,15 @@ function leftSaid(laid: ScratchLaid, from: string): string[] {
 			? [`${count(stayedNeededUnweighed, "folder")} not weighed`]
 			: []),
 	].join(" and ");
+	const sum = inAll === "" ? "" : `that is needed paths of ${inAll}, `;
+	const rest = untold > 0 ? `; and ${untold} more` : "";
+	const names =
+		told.length === 0
+			? "and it names none of them under the scratch"
+			: `the heaviest${inAll === "" ? " of it" : ""}: ${told.join("; ")}${rest}`;
 	return [
-		`${from} still holds what this session's carry left of its hypha's scratch where it packed it${inAll === "" ? "" : `: needed paths of ${inAll}`}.`,
-		`The heaviest, in its done file's words, which nothing checked: ${told.join("; ")}${untold > 0 ? `; and ${untold} more` : ""}.`,
+		`${from} still holds what this session's carry left of its hypha's scratch where it packed it.`,
+		`By its done file, which nothing checked, ${sum}${names}.`,
 		...(more === undefined
 			? []
 			: [`And ${more} more stayed there that it doesn't name, needed or not.`]),

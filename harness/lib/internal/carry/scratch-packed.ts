@@ -311,15 +311,12 @@ export async function planned(
 		return undefined;
 	}
 	const within = inOrder(withinBytes(going, stayed, bounds));
-	if (weigh) {
-		const place = {
-			scratch: packing.scratch,
-			apart: Array.isArray(apart) ? undefined : apart.named,
-		};
-		const weighed = await weighStayed(place, stayed);
-		stayed.splice(0, stayed.length, ...weighed);
-	}
-	return { within, stayed };
+	if (!weigh) return { within, stayed };
+	const place = {
+		scratch: packing.scratch,
+		apart: Array.isArray(apart) ? undefined : apart.named,
+	};
+	return { within, stayed: await weighStayed(place, stayed) };
 }
 
 /**
