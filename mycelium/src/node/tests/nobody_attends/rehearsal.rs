@@ -381,6 +381,28 @@ async fn a_start_that_says_both_words_is_booked_with_both_and_either_alone_with_
     }
 }
 
+// Where no person works, the arrival of a carry home told on a
+// link's word is taken as the person's only where it is word for
+// word the start that carry asks. That it says its session is a
+// rehearsal only makes the start stricter, so one that says it is
+// taken as the person's all the same, and booked with the word.
+#[tokio::test]
+async fn an_arrival_home_that_says_it_is_a_rehearsal_is_still_taken_as_the_persons() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let _held = a_machine_made_by_tern(&store, &socket).await;
+    let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
+    assert!(told.is_ok(), "the carry home is told: {told:?}");
+    let home = a_rehearsal(&arrival_of("s-harbour", "tern"));
+    let (_, booked) = asked_and_booked(&socket, home, "rehearsal").await;
+    assert_eq!(
+        (&booked["by"], booked.get(WORD)),
+        (&json!("Person"), Some(&json!(true))),
+        "the arrival home that says it is a rehearsal is booked as the person's: {booked}"
+    );
+}
+
 /// Why `said` reads as no `T`, or nothing where it reads as one.
 fn refused<T: serde::de::DeserializeOwned>(said: &Value) -> Option<String> {
     serde_json::from_value::<T>(said.clone())

@@ -59,7 +59,7 @@ async fn heard_of_kestrel(
     says(&mut far_writing, &frames).await;
     until(&skiff, held).await;
     (skiff.presences().into_iter())
-        .map(|presence| (presence.session, presence.body))
+        .map(|presence| (presence.session, Value::clone(&presence.body)))
         .collect()
 }
 
