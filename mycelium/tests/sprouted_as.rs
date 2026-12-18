@@ -712,7 +712,7 @@ fn a_sprout_asked_for_json_prints_the_launcher_and_the_tree_as_the_node_said_the
 /// What a sprout says after where it started, of a start its node
 /// answered as having no starter: why, and who ends it.
 const NO_STARTER: &str = "; no session is proved to have asked for it, so it has no starter: its \
-                          own session, its orchestrator or the person ends it";
+                          own session or the person ends it";
 
 /// A program no session's claim proves may ask a sprout, and the
 /// node's book then names no starter of what began: a cell that asks
