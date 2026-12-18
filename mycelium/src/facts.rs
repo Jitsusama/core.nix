@@ -1891,6 +1891,7 @@ mod tests {
     mod keeps_the_word;
 
     // When a machine booted and what its network carried since.
+    mod says_its_agents_slice;
     mod says_its_boot;
 
     // What a machine's node of the realm itself takes of it.
