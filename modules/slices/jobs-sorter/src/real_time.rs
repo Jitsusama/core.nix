@@ -6,11 +6,21 @@
 //! `--no-real-time` cgroup goes back to the ordinary policy, and its
 //! process's real-time limit drops to none, hard limit too, so neither it
 //! nor anything it starts afterwards can take real time again.
+//!
+//! A thread takes real time by asking for it, or runs with what another
+//! gave it, and either way its cgroup uses the processors. So real time is
+//! looked for only in the cgroups that have used them since the last look
+//! ([`Ran`]): on 18 December, with a thousand idle processes under jobs,
+//! listing each one's threads and asking each one's policy was a tenth of
+//! the sorter's time, to find what the look before had found. A thread
+//! given real time as it sleeps runs ahead of nothing until it runs, and
+//! then its cgroup has run.
 
+use std::collections::{HashMap, HashSet};
 use std::ffi::{c_int, c_ulong};
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Looked for on every fifth pass. Reading each thread's policy took 7 ms
 /// of CPU for 523 threads, 0.7% of a core at a pass a second; a fifth of
@@ -21,6 +31,77 @@ use std::path::Path;
 /// sorter's time over 1,068 processes; the kernel is asked for the policy
 /// alone instead, one call a thread.
 pub const EVERY: u32 = 5;
+
+/// How many looks go by before real time is looked for in every cgroup
+/// whatever it has used: a minute of them, so a kernel that counted a
+/// cgroup's use otherwise would leave a thread its real time that long at
+/// most.
+pub const WHOLE: u32 = 12;
+
+/// What each cgroup had used of the processors when real time was last
+/// looked for in it.
+#[derive(Default)]
+pub struct Ran {
+    used: HashMap<PathBuf, u64>,
+    /// How many looks there have been since every cgroup was looked in.
+    looks: u32,
+}
+
+impl Ran {
+    /// Which of `cgroups` have used the processors since each was last
+    /// asked of, `used` saying what one has, in any unit that only grows:
+    /// one not asked of before has, and so has one whose use can't be
+    /// read. Every [`WHOLE`] asks all have. A cgroup not among them is
+    /// forgotten.
+    pub fn since<'a>(
+        &mut self,
+        cgroups: impl IntoIterator<Item = &'a Path>,
+        used: impl Fn(&Path) -> Option<u64>,
+    ) -> HashSet<&'a Path> {
+        self.looks += 1;
+        if self.looks >= WHOLE {
+            self.looks = 0;
+            self.used.clear();
+        }
+        let mut now = HashMap::new();
+        let mut ran = HashSet::new();
+        for cgroup in cgroups {
+            if now.contains_key(cgroup) {
+                continue;
+            }
+            match used(cgroup) {
+                Some(used) => {
+                    if self.used.get(cgroup) != Some(&used) {
+                        ran.insert(cgroup);
+                    }
+                    now.insert(cgroup.to_path_buf(), used);
+                }
+                None => {
+                    ran.insert(cgroup);
+                }
+            }
+        }
+        self.used = now;
+        ran
+    }
+}
+
+/// What the cgroup at `path` has used of the processors, in microseconds,
+/// as its cpu.stat says first.
+pub fn used(path: &Path) -> Option<u64> {
+    // One that can't be read is looked in as one that has run.
+    let stat = fs::read_to_string(path.join("cpu.stat")).ok()?;
+    usage(&stat)
+}
+
+/// The processor time a cgroup's cpu.stat says it has used.
+fn usage(stat: &str) -> Option<u64> {
+    stat.lines()
+        .find_map(|line| line.strip_prefix("usage_usec "))?
+        .trim()
+        .parse()
+        .ok()
+}
 
 const SCHED_FIFO: u64 = 1;
 const SCHED_RR: u64 = 2;
@@ -174,6 +255,69 @@ mod tests {
         assert_eq!(plain(2), Some(SCHED_RR));
         assert_eq!(plain(1 | SCHED_RESET_ON_FORK), Some(SCHED_FIFO));
         assert_eq!(plain(SCHED_OTHER | SCHED_RESET_ON_FORK), Some(0));
+    }
+
+    /// Which of the cgroups a and b have run, a having used `a` and b `b`.
+    fn ran(looked: &mut Ran, a: Option<u64>, b: Option<u64>) -> Vec<&'static str> {
+        let used = |cgroup: &Path| if cgroup == Path::new("/c/a") { a } else { b };
+        let mut ran: Vec<&str> = looked
+            .since(
+                [Path::new("/c/a"), Path::new("/c/b"), Path::new("/c/a")],
+                used,
+            )
+            .into_iter()
+            .filter_map(Path::to_str)
+            .collect();
+        ran.sort_unstable();
+        ran
+    }
+
+    #[test]
+    fn a_cgroup_is_looked_in_at_first_and_again_only_once_it_has_run() {
+        let mut looked = Ran::default();
+        assert_eq!(ran(&mut looked, Some(5), Some(9)), ["/c/a", "/c/b"]);
+        assert_eq!(ran(&mut looked, Some(5), Some(9)), [""; 0]);
+        assert_eq!(ran(&mut looked, Some(6), Some(9)), ["/c/a"]);
+        assert_eq!(ran(&mut looked, Some(6), Some(9)), [""; 0]);
+    }
+
+    #[test]
+    fn a_cgroup_whose_use_cannot_be_read_is_looked_in_every_time() {
+        let mut looked = Ran::default();
+        ran(&mut looked, None, Some(9));
+        assert_eq!(ran(&mut looked, None, Some(9)), ["/c/a"]);
+        assert_eq!(ran(&mut looked, Some(5), Some(9)), ["/c/a"], "read at last");
+        assert_eq!(ran(&mut looked, None, Some(9)), ["/c/a"]);
+    }
+
+    #[test]
+    fn a_cgroup_that_went_and_came_again_is_looked_in_anew() {
+        let mut looked = Ran::default();
+        let used = |_: &Path| Some(5);
+        looked.since([Path::new("/c/a")], used);
+        looked.since([Path::new("/c/b")], used);
+        assert_eq!(
+            looked.since([Path::new("/c/a")], used),
+            HashSet::from([Path::new("/c/a")]),
+            "one of its name that had used as much"
+        );
+    }
+
+    #[test]
+    fn every_cgroup_is_looked_in_again_within_a_minute_of_looks() {
+        let mut looked = Ran::default();
+        let whole: Vec<u32> = (1..=2 * WHOLE)
+            .filter(|_| !ran(&mut looked, Some(5), Some(9)).is_empty())
+            .collect();
+        assert_eq!(whole, [1, WHOLE, 2 * WHOLE]);
+    }
+
+    #[test]
+    fn a_cgroups_use_is_the_first_its_cpu_stat_says() {
+        let stat = "usage_usec 7018853916\nuser_usec 60563\nsystem_usec 3\n";
+        assert_eq!(usage(stat), Some(7_018_853_916));
+        assert_eq!(usage("user_usec 60563\n"), None, "none said");
+        assert_eq!(usage("usage_usec many\n"), None, "no number");
     }
 
     #[test]

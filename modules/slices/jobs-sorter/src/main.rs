@@ -914,6 +914,9 @@ struct Ranks {
     spared: HashSet<String>,
     /// The work put where it goes for the OOM killer (src/oom.rs).
     raised: oom::Raised,
+    /// What each cgroup of work had used of the processors when real time
+    /// was last looked for in it (`src/real_time.rs`).
+    ran: real_time::Ran,
     /// The mesh's presences as last read (src/keep.rs).
     presences: keep::Presences,
     /// Whether Joel is at a window that still waits to be held
@@ -4400,14 +4403,28 @@ fn rank_for_memory(
         };
         keep_windows(looking.under, looking.windows, dir, &ranking, ranks);
     }
-    let mut work = Vec::new();
-    for cgroup in &settings.no_real_time {
-        let dir = looking.root.join(cgroup);
-        let found = census.under(&dir);
-        let pids: Vec<u32> = found.iter().map(|(pid, _)| *pid).collect();
-        real_time::take(&pids, &dir, warned);
-        work.extend(found);
+    let found: Vec<(PathBuf, Vec<census::Found>)> = settings
+        .no_real_time
+        .iter()
+        .map(|cgroup| {
+            let dir = looking.root.join(cgroup);
+            let found = census.under(&dir);
+            (dir, found)
+        })
+        .collect();
+    let listing = found
+        .iter()
+        .flat_map(|(_, found)| found.iter().map(|(_, cgroup)| cgroup.as_path()));
+    let ran = ranks.ran.since(listing, real_time::used);
+    for (dir, found) in &found {
+        let pids: Vec<u32> = found
+            .iter()
+            .filter(|(_, cgroup)| ran.contains(cgroup.as_path()))
+            .map(|(pid, _)| *pid)
+            .collect();
+        real_time::take(&pids, dir, warned);
     }
+    let work: Vec<census::Found> = found.into_iter().flat_map(|(_, found)| found).collect();
     ranks.raised.raise(
         Path::new("/proc"),
         &work,
