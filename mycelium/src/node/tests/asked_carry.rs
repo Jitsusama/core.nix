@@ -26,6 +26,8 @@ mod its_words_bound;
 mod lay_ahead_asked;
 mod lays_ahead;
 mod order_stands;
+// A session at rest, packed by its node with no pi started.
+mod packed;
 mod settle_asked;
 mod taken_back_by;
 mod timed_told;

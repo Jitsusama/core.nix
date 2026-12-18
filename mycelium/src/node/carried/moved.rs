@@ -243,6 +243,9 @@ mod tests {
     use super::{CARRIED, KEPT, Moves};
     use crate::timings::{Act, Log, Record, STEP_MOST as NAME_MOST, STEPS_MOST, Timed, Took};
 
+    // A session its node packed at rest, and what the carry saw.
+    mod packed;
+
     /// The quest carried.
     const QUEST: &str = "QEST-20261128-HARBOR";
 

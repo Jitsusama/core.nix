@@ -10,6 +10,8 @@
 
 use super::*;
 
+mod claimed;
+
 /// What tern's node answers an ask after an arrival whose hold
 /// still runs there.
 pub(super) const HOLD_RUNS_THERE: &str = "tern can't say that arrival began no session: the hold \
