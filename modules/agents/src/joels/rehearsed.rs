@@ -255,7 +255,10 @@ mod tests {
 
     #[test]
     fn the_row_says_the_word_only_set_true_beside_its_presence() {
-        assert!(row_says(&json!({"rehearsal": true, "presence": {}})));
+        assert!(
+            row_says(&json!({"rehearsal": true, "presence": {}})),
+            "the word set true beside the presence isn't read as said"
+        );
         for row in [
             json!({"presence": {"rehearsal": true}}),
             json!({"rehearsal": "true"}),

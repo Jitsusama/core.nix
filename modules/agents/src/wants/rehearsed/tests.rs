@@ -476,7 +476,11 @@ fn only_an_answer_to_a_rehearsals_ask_is_taken_as_one() {
         heard.try_iter().next().is_none(),
         "the loop was told of one"
     );
-    assert!(held.asks_under("SKIFF") && !held.asks_under("DORY"));
+    assert_eq!(
+        (held.asks_under("SKIFF"), held.asks_under("DORY")),
+        (true, false),
+        "as (a rehearsal's ask is held of SKIFF, one is held of DORY)"
+    );
 }
 
 /// An answer to a rehearsal's ask from the launcher, a page or a

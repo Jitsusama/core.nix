@@ -514,7 +514,14 @@ fn a_light_making_tells_a_rehearsals_ask_and_lets_it_go() {
         "as what a light making told and let go: as a rehearsal's ask came, then as its \
          session took it back"
     );
-    assert!(crate::served::LIGHT.contains(&KIND) && crate::kinds::KNOWN.contains(&KIND));
+    assert_eq!(
+        (
+            crate::served::LIGHT.contains(&KIND),
+            crate::kinds::KNOWN.contains(&KIND)
+        ),
+        (true, true),
+        "as (the kind is made light, the kind is one the daemon knows)"
+    );
 }
 
 /// The rows are due the moment a hand's answer kept for a rehearsal

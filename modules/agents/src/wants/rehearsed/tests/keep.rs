@@ -20,13 +20,19 @@ fn the_rehearsals_keep_is_weighed_only_while_a_rehearsal_asks() {
         |rehearsals: &mut Rehearsals, rows: &[Value]| rehearsals.weighed(rows.iter().map(Session));
     let his = rows(&[row("DORY", &question(false), false)]);
     assert_eq!(weighed(&mut rehearsals, &his), (false, vec![]));
-    assert!(!rehearsals.weighs(his.iter().map(Session)));
+    assert!(
+        !rehearsals.weighs(his.iter().map(Session)),
+        "the keep is weighed with no rehearsal asking and none kept"
+    );
     let marked = row("SKIFF", &question(true), true);
     assert_eq!(
         weighed(&mut rehearsals, std::slice::from_ref(&marked)),
         (true, vec![])
     );
-    assert!(rehearsals.weighs(std::iter::once(Session(&marked))));
+    assert!(
+        rehearsals.weighs(std::iter::once(Session(&marked))),
+        "the keep isn't weighed while a rehearsal asks"
+    );
     let mut parked = marked.clone();
     parked["standing"] = json!("parked");
     assert!(
