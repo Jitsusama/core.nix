@@ -29,6 +29,7 @@ use std::time::{Duration, SystemTime};
 use serde::{Deserialize, Serialize};
 
 pub mod asked_by;
+pub mod unstarted;
 
 /// The most of a program's last output kept, in bytes, before it is
 /// read as lines.
@@ -356,17 +357,21 @@ fn cleaned(outcome: &mut Outcome) {
 }
 
 /// Takes away the outcome kept of the hold `id` in `dir`, as a hold
-/// started again as that id does, so it is never read as the new one's.
+/// started again as that id does, so it is never read as the new one's,
+/// and with it who asked its end and what its holder last tried that
+/// didn't start.
 pub fn forget(dir: &Path, id: &str) {
     // One never kept leaves nothing to take away.
     let _ = fs::remove_file(path(dir, id));
     let _ = fs::remove_file(asked_by::path(dir, id));
+    unstarted::forget(dir, id);
     prune(dir, SystemTime::now());
 }
 
 /// Takes away every outcome in `dir` last written before `now` less
-/// [`KEPT_FOR`], and every one a holder killed as it wrote left part
-/// written.
+/// [`KEPT_FOR`], every one a holder killed as it wrote left part
+/// written, and what is kept beside them by their rules: who asked an
+/// end ([`asked_by`]) and what a holder tried ([`unstarted`]).
 fn prune(dir: &Path, now: SystemTime) {
     let Some(before) = now.checked_sub(KEPT_FOR) else {
         return;
@@ -382,8 +387,9 @@ fn prune(dir: &Path, now: SystemTime) {
             .is_ok_and(|written| written < before);
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        let kept = [".ended", ".ended.part", ".asker", ".asker.part"];
-        if old && kept.iter().any(|end| name.ends_with(end)) {
+        let ended = [".ended", ".ended.part", ".asker", ".asker.part"];
+        let kept = ended.into_iter().chain([".unstarted", ".unstarted.part"]);
+        if old && kept.into_iter().any(|end| name.ends_with(end)) {
             // Another holder ending may take it away first.
             let _ = fs::remove_file(path);
         }

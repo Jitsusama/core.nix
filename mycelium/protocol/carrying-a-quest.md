@@ -1380,7 +1380,14 @@ once never interleave.
   whole milliseconds, with `failed` only where it failed and at most
   100 steps, any more summed as one step `cut`. Neither file is
   judged by the key: one without it is read as it was, and a node
-  from before this reads past it.
+  from before this reads past it. The first of an `arrive`'s steps
+  is `loaded` (from the process's own start until its program is
+  loaded and its timer begun), which `ms` counts as it does every
+  step; a `pi-carry` from before the step says none, so its `ms` is
+  that much shorter for the same arrival. A node from before the
+  step reads a line with it as it reads any step: an `answer.loaded`
+  appears among what `mycelium moves` says, and its `answer.pi`
+  falls by as much.
 - `start`: kept by the armed node that asked a stopped machine
   started, once, as the start ends; `from` is that node's machine and
   `to` and its subject the machine started. Its steps are `provider`
@@ -1442,6 +1449,27 @@ one, nothing is laid and the node's log says so. Nothing waits for it
 to be home, so a machine stopped in the second or two it takes to
 cross keeps the line to itself.
 
+An outbox comes home only of a quest the machine that made this one
+began or was given, so a machine another made says what a carry took
+where it tells of its carries too (A Link, `Carries`). Once its
+timings keep the carry's line, the carry it tells of holds `timed`:
+`{"ms", "steps", "failed", "asked", "told", "handover"}`, the first
+three the line's own and the rest as the line's `sessions` say them
+of that session, each left out where the line says none. The line of
+a carry is the one its timings keep of that session going to that
+machine, asked no later than the carry was ordered and ended no
+sooner: so a carry on its way says no `timed`, except in one case.
+The line of a carry that failed is kept only once its session is
+brought back, so a carry of that session to the same machine,
+ordered before then, says what the failed one took and where it
+failed, until its own line is kept. A step is told by the rule a
+line's are kept by, and `timed` comes to at most 768 bytes as JSON:
+past that `handover` is left out, then `told`, then every step of the
+carry's own but its last. The node tells of its carries again as
+each carry it carried on ends, so what one took waits on no look of
+the minute. A machine nothing made says no `timed`, and a node from
+before the key reads past it and keeps the carry as it is told.
+
 When a day's file is first written by mycelium, the files of days more
 than 14 before it are let go. `mycelium timings`
 says, over the last day (`--hours` for more), how many of each act there
@@ -1451,8 +1479,10 @@ and the worst, the same for each step, and the slowest step.
 `mycelium timings --moves` says the moves of those hours instead, a
 move being one session carried from one machine to another, as the
 machine that made the others holds them: the `carry` lines its own
-timings keep, and the newest 8 lines of each `carried.jsonl` in an
-`outbox.from-<machine>/` of a quest's scratch. A line laid there is
+timings keep, the newest 8 lines of each `carried.jsonl` in an
+`outbox.from-<machine>/` of a quest's scratch, and the carries each
+other machine's node told its own of, which its node keeps in
+`claims/<machine>.carries` of its state. A line laid there is
 that machine's claim: it is taken as from the machine its folder names
 and of the quest whose scratch it came home to, whatever it says, and
 a line that names a quest, a machine, a session or the step it failed
@@ -1463,6 +1493,25 @@ that reads, or one its book (`made.jsonl`) says its realm's node made,
 let go since or not; any other is said as `a machine it doesn't know`.
 A line of its own timings names where its own node carried to. A line
 stamped more than a minute ahead is of no hour yet.
+
+A carry a machine told of is that machine's claim as well. It is
+taken as from the machine its file is named for and only where its
+`from` says the same, of a quest it names by an id, `QEST-` or
+`HYPH-`, a date and six capitals or digits, with its `session` and
+its `to` in the letters a line's are held to; one that names no
+`session`, or no `at` that reads, is no carry. One that says `timed`
+with an `ms` and an `asked` that read is the line its node keeps:
+it ended `ms` after `asked`, its steps and its handover are read as
+a line's, and where its `failed` is no step's name it is no carry.
+One that says no such `timed` is a move only where its `left` is
+true and it says no `refused`: a move of the hour it was ordered in
+whose end wasn't said, which took no time anyone said. A move is one
+line however many say it. A told carry with `timed` is the move
+another line says left the same machine as the same session, asked
+at the same instant, and stands in its place only where that line
+was laid as the answer step began; one with none is the move that
+left so for the same machine, ordered between that move's asking and
+its end.
 
 A move took its carry's `ms`, said in seconds to a tenth. Its steps
 are the carry's, two of them opened where a file says what filled
@@ -1496,8 +1545,9 @@ by=software landed=whole
 Each is one line, wrapped here. The middle and the slowest are of the
 moves seen to run where they went; the first line ends `; N failed`
 and `; N whose end wasn't said` where there were any, the second a
-line laid as the answer step began with none after it. In a move's
-line `whole` is how long the whole of it took, `end` is `ok`,
+line laid as the answer step began with none after it, or a carry
+told with no `timed`. In a move's line `whole` is how long the whole
+of it took, left out where no line says, `end` is `ok`,
 `failed:<step>` or `unsaid`, `by` is `software` or `asked`, and a
 step that didn't happen is left out.
 

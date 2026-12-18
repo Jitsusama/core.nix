@@ -38,6 +38,8 @@ describe("a line that asks a cell what it is for", () => {
 		"is that not supposed to be your mandate?",
 		"you need no leave for this, it's why you exist",
 		"do we have anything left for this cell, or is it sidetracked?",
+		"do you have any more work to do towards the aim of this cell's hypha?",
+		"so there is no more work left under your quest?",
 	])("asks after its purpose: %s", (words) => {
 		expect(asksWhatFor(words), words).toBe(true);
 	});
@@ -66,6 +68,8 @@ describe("a line that asks a cell what it is for", () => {
 		"what is the purpose of this function?",
 		"is this the right branch?",
 		"we have nothing left on the list",
+		"is there any more work on the pull request?",
+		"no more work on that branch, then read this session log",
 		"read that script and tell me its purpose",
 		"does the laptop still import its role?",
 		"was your revert on purpose?",

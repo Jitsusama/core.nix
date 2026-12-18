@@ -6,7 +6,8 @@ runs twice: `disk-guard system`, a root service that owns what lies outside
 every home, and `disk-guard user` in each account, which owns the home.
 [`nixos.nix`][1] and [`darwin.nix`][3] fill in the machine's config, which
 [`system.nix`][4] declares and renders for both, and run it under systemd
-or launchd, and [`home.nix`][2] the account's.
+or launchd, and [`home.nix`][2] the account's. A machine that runs no
+guard takes [`count.nix`][7] alone, which counts its disks by a timer.
 
 ## How It Decides
 
@@ -135,7 +136,7 @@ else.
 - A one-shot run of cargo here, a gate's, a council's build or a clippy or
   test sweep, sets `CARGO_INCREMENTAL=0`. Nothing sets it for the run, and
   incremental sessions filled the shared builds folder past its budget.
-- A carry's mark in a quest's handover folder is never removed by hand: the
+- A carry's mark in a hypha's handover folder is never removed by hand: the
   share carries the removal to the machine that may yet read it.
 - Of a store holder's owner, `ended` is a word to read and never leave to
   clear: an owner is told by a path any account may write.
@@ -146,3 +147,4 @@ else.
 [4]: system.nix
 [5]: ../disk-account/AGENTS.md
 [6]: README.md
+[7]: count.nix

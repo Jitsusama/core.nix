@@ -6,11 +6,10 @@
 # something standing to them is asked only onto a machine that says it
 # lays that again, one that holds a to-do only they can say is done
 # is asked onto none, a machine that isn't fit is refused at 77 before
-# anything is asked, a node whose own machine another made, asked to
-# empty a machine whose node is from before it answers of its own
-# sessions, judges nothing, the run ending 78, and a landing machine
-# at work on over half its cores is landed on no more for now. How a
-# session asked is moved is held in empties-a-machine.sh.
+# anything is asked, and a landing machine at work on over half its
+# cores is landed on no more for now. How a session asked is moved is
+# held in empties-a-machine.sh, and whose word it is judged by in
+# empties-a-machine-whole.sh.
 #
 # Usage: tests/empties-a-machine-asks.sh EMPTIES [NODE [KIT]]
 #
@@ -202,7 +201,7 @@ run --all
 ends 0 "a to-do, onto a machine that lays again what stands"
 ordered "share Q-TWO carry Q-TWO" "a to-do, onto a machine that lays again what stands"
 closes "passes over skiff: $holds" "a to-do, onto a machine that lays again what stands"
-closes "passes over wren: its quest goes whole, and skiff of it is passed over: $holds" \
+closes "passes over wren: its hypha goes whole, and skiff of it is passed over: $holds" \
 	"a to-do, onto a machine that lays again what stands"
 
 # One the person spoke to is passed over for that never: it is asked
@@ -255,11 +254,11 @@ listing "$free"
 run --all
 ends 0 "an empty list of what stands"
 says "moved skiff to osprey" "an empty list of what stands"
-passed_over "no quest" "it has no quest" '{}' -
-whole="its quest goes whole, and tern of it on this machine isn't named: name it too"
+passed_over "no quest" "it has no hypha" '{}' -
+whole="its hypha goes whole, and tern of it on this machine isn't named: name it too"
 passed_over "a second of its quest beside it" "$whole" '{}' Q-ONE "$beside"
 passed_over "a second of its quest elsewhere" \
-	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
+	"its hypha has a session on a second machine" '{}' Q-ONE "$elsewhere"
 
 # One of its quest that ended is no session a carry would find, on
 # this machine or a second: a helper that ended on another machine
@@ -295,7 +294,7 @@ parked_beside=$(session tern kestrel Q-ONE "$parked")
 parked_elsewhere=$(session tern heron Q-ONE "$parked")
 passed_over "a parked one of its quest beside it" "$whole" '{}' Q-ONE "$parked_beside"
 passed_over "a parked one of its quest elsewhere" \
-	"its quest has a session on a second machine" '{}' Q-ONE "$parked_elsewhere"
+	"its hypha has a session on a second machine" '{}' Q-ONE "$parked_elsewhere"
 
 # One spoken to more than a day ago and one with any command out are
 # asked, and --with-waits is taken still and changes nothing. So is
@@ -452,91 +451,6 @@ unfit "the landing machine over" \
 unfit "the landing machine saturated" \
 	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
 	osprey '{"room":{"saturated":true}}'
-
-# A worker's node is told some sessions of other machines without
-# what they hold for the person, so where the machine left runs a
-# node from before it answers of its own sessions (one that answers
-# is held in empties-a-machine-whole.sh), a run that asks a worker's
-# node judges
-# nothing: it reads the list of machines, whose first is the node's
-# own, asks the machine left once, says which machine made the
-# node's own and where to run, and ends 78 with no list of sessions
-# read, nothing given, carried or cordoned. The machines named are
-# read for none of it: the node's own may be the machine left, and
-# at the node of the machine that made both the run goes as it did.
-by_harrier='{"made_by":"harrier"}'
-made_kestrel=$(machine kestrel "$by_harrier")
-made_osprey=$(machine osprey "$by_harrier")
-not_here="a worker, is told them cut short, so nothing is judged here; run this on"
-older="kestrel's node is from before it answers of its own sessions and"
-# The node was asked for its list of machines once and the machine
-# left of its own sessions once, and nothing else.
-asked_machines_alone() {
-	local got
-	got=$(tr '\n' '|' <"$WORK/calls")
-	[[ "$got" == "machines -o json|sessions --on kestrel -o json|" ]] ||
-		fail "$1: it asked the node «$got»"
-}
-# CASE and what its last line says, then the list of machines, the
-# node's own first. The run is asked with the words `with` holds, and
-# a file of taints stands for it to name, which is left as it was.
-with=(--all)
-not_judged() {
-	local of=$1 line=$2 taints
-	shift 2
-	fresh
-	made "$@"
-	listing "$one"
-	echo "mycelium: kestrel's node is from before the ask" >"$WORK/older-there"
-	echo "osprey passed-over work disk at 63% or over" >"$WORK/taints"
-	run "${with[@]}"
-	ends 78 "$of"
-	closes "$line" "$of"
-	asked_machines_alone "$of"
-	never_says "skiff" "$of"
-	taints=$(tr '\n' '|' <"$WORK/taints")
-	[[ "$taints" == "osprey passed-over work disk at 63% or over|" ]] ||
-		fail "$of: the file of taints holds «$taints»"
-}
-merlin=$(machine merlin "$by_harrier")
-by_merlin="$older merlin, $not_here harrier"
-not_judged "a worker's node asked" "$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
-not_judged "a worker's node asked of its own machine" \
-	"$older kestrel, $not_here harrier" "$made_kestrel" "$made_osprey"
-not_judged "a worker's node asked of machines that name no maker" \
-	"$by_merlin" "$merlin" "$kestrel" "$osprey"
-# A maker said in a word that is no machine's name is a maker all the
-# same, and the word is not said on.
-for maker in 7 '""' false '{"name":"harrier"}' '"harrier, or so"'; do
-	unnamed=$(machine merlin "{\"made_by\":$maker}")
-	not_judged "a worker's node whose maker is said as $maker" \
-		"$older merlin, $not_here the machine that made it" \
-		"$unnamed" "$made_kestrel" "$made_osprey"
-done
-with=(--only skiff)
-not_judged "a worker's node asked for one session" \
-	"$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
-with=(--all --dry)
-not_judged "a worker's node asked dry" "$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
-never_says "would" "a worker's node asked dry"
-# It cordons nothing: no act is asked, and no line is laid.
-with=(--all --cordons "$WORK/taints")
-not_judged "a worker's node asked to cordon" \
-	"$by_merlin" "$merlin" "$made_kestrel" "$made_osprey"
-# The node of the machine that made both says no maker of its own, in
-# no word or as none, and empties one of them onto the other.
-for own in '{}' '{"made_by":null}'; do
-	fresh
-	harrier=$(machine harrier "$own")
-	made "$harrier" "$made_kestrel" "$made_osprey"
-	listing "$one"
-	echo "mycelium: kestrel's node is from before the ask" >"$WORK/older-there"
-	run --all
-	ends 0 "the node of the machine that made both, its maker said as $own"
-	says "moved skiff to osprey" "the node of the machine that made both, its maker said as $own"
-	never_says "nothing is judged here" \
-		"the node of the machine that made both, its maker said as $own"
-done
 
 # A taint of any other effect on the landing machine refuses nothing.
 fresh

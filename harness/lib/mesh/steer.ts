@@ -56,7 +56,9 @@
  * as the person that reaches the inbox can write either, so the name says
  * whom the steer claims, not who wrote it: a talk, an answer, a close
  * and a carry that claim the person are his only where this machine's
- * node says it laid them (steer-vouch.ts). The
+ * node says it laid them (steer-vouch.ts). An answer the machine's
+ * daemon kept before it could hand it on says so as `kept`
+ * (steer-kept.ts). The
  * session going by that address takes it by renaming it again, so two
  * sessions looking at once deliver it once, then reads and removes it.
  * A file that is not a steer is set aside as `.bad`, never retried.
@@ -83,6 +85,7 @@ import {
 } from "../internal/session/wants.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { saysRegrown } from "./regrown-word.ts";
+import { type KeptAnswer, keptIn } from "./steer-kept.ts";
 import { LAID, laidSteer, saysLaid, TO_DO_WANT } from "./steer-laid.ts";
 import {
 	answersSecretAsk,
@@ -268,6 +271,12 @@ export interface Steer {
 	 * where what it named was no count, which neither says.
 	 */
 	readonly raised?: number;
+	/**
+	 * When the person gave it and the since of the ask it answered,
+	 * where the machine's daemon kept it before it could be handed on
+	 * and the steer claims the person (steer-kept.ts).
+	 */
+	readonly kept?: KeptAnswer;
 	/**
 	 * Whether its words go into the run under way, rather than waiting for
 	 * it to end; only for words, never for an act, and honoured only for a
@@ -479,6 +488,7 @@ export function steerFrom(
 			? { regrown: true as const }
 			: {}),
 		...(quiet ? { noTurn: true as const } : {}),
+		...(isFromPerson(from) ? keptIn(parsed) : {}),
 		file,
 	};
 }
@@ -654,7 +664,7 @@ interface Held {
 }
 
 /** The steers ready to take among an inbox's `names`, by name. */
-function readyOf(names: string[]): string[] {
+export function readyOf(names: string[]): string[] {
 	return names.filter((name) => name.endsWith(READY)).sort();
 }
 

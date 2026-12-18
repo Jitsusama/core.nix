@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFlat } from "../../../../../lib/core/internal/guardian/cloud-shell-beside.ts";
 import { shellReadings } from "../../../../../lib/core/internal/guardian/cloud-shell-readings.ts";
 import { judgeProductionCloud } from "../../../../../lib/core/internal/guardian/production-cloud-gate.ts";
+import { timesLonger } from "../../../support/grows.ts";
 
 const DELETE = "gcloud projects delete acme-prod";
 const LISTED = { projects: [{ id: "acme-prod", number: "111122223333" }] };
@@ -553,19 +554,30 @@ describe("a text read flat", () => {
 	// A redirection's quote that closes is passed once and one left
 	// open is a letter of its word, and a quote is paired in one
 	// walk, so no run of marks, of quotes left open or of names
-	// left open is walked again from each. One clock bounds them
-	// all, so a slow machine fails it together, not by one row.
+	// left open is walked again from each. Walked so, a run eight
+	// times as long costs each of its parts eight times as much. A
+	// bound in seconds said that of a lent room as often as of a
+	// fault, so each run is held to its own length: one text of
+	// 40,000 takes under four times what eight of 5,000 take, both
+	// timed here in the one run (tests/core/support/grows.ts).
 	it("walks a long run of marks before quotes or of quotes left open once", () => {
-		const began = Date.now();
-
 		const runs = ['>"', ">'", '"x', "$'", '$"', ">${", ">\\", "{a"];
-		for (const run of [...runs, '>"\\', ">'\"", '>x"\\"', '>"\\\\']) {
-			readFlat(run.repeat(300_000));
-		}
-		readFlat("# '\n".repeat(200_000));
-		readFlat(`>"${"x".repeat(600_000)}`);
+		const texts = [...runs, '>"\\', ">'\"", '>x"\\"', '>"\\\\', "# '\n"].map(
+			(run): [string, (size: number) => string] => [
+				run,
+				(size) => run.repeat(size),
+			],
+		);
+		texts.push(['>"xx', (size) => `>"${"x".repeat(2 * size)}`]);
 
-		expect(Date.now() - began).toBeLessThan(10_000);
+		const walkedAgain = texts
+			.map(([run, text]): [string, number] => [
+				run,
+				timesLonger((size) => readFlat(text(size)), 5_000, 40_000),
+			])
+			.filter(([, times]) => times >= 4);
+
+		expect(walkedAgain).toEqual([]);
 	}, 30_000);
 
 	it("reads a NUL's code outside a string of codes as gone alone", () => {

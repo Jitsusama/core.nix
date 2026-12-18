@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
 	begunAs,
 	begunHere,
+	FENCED_AT_HOME,
 	sayBegun,
 	settleBegun,
 	wayBack,
@@ -145,6 +146,38 @@ describe("a refusal in a session begun fenced by default", () => {
 		expect(back).toContain("begin it again with none");
 		expect(back).toContain("fence none and the reason");
 		expect(back).toContain("keeps this session and its log");
+	});
+
+	// 18 December: a cell begun again kept the node's refusals, since its
+	// node judges a sense by the strictest fence it ever saw the session
+	// in, and the words had promised it everything back. The node is now
+	// asked to lower that fence, but only for a session that has ended,
+	// and a node older than the ask lowers nothing.
+	it("says what brings back what the node refuses a session once seen fenced, and the way where it doesn't", () => {
+		const back = wayBack({ fence: "default", by: STARTER }) ?? "";
+		expect(back, "what a begin-again always frees").toContain(
+			"its commands run with no fence from its next",
+		);
+		expect(back, "what the node refuses, named").toContain(
+			"senses on a change or a Slack channel",
+		);
+		expect(back, "what brings it back").toContain(
+			"comes back only where the node lowers the fence it kept",
+		);
+		expect(back, "when the node is asked to").toContain(
+			"where the session has ended before it is begun again",
+		);
+		expect(back, "and the way where it didn't").toContain(
+			"Where it didn't, ask for a fresh session with none in its place.",
+		);
+		expect(
+			back,
+			"it no longer says a begin-again never brings it back",
+		).not.toContain("stays refused to this session");
+	});
+
+	it("names the senses among what a cell fenced at home is refused", () => {
+		expect(FENCED_AT_HOME).toContain("senses on changes and Slack");
 	});
 
 	it("names the cell that started it where no address was kept", () => {

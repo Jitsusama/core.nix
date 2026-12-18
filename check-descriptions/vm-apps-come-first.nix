@@ -11,12 +11,12 @@
   systemd's own systemd-run goes back to the scope of the work that started it, and one with a
   memory ceiling stays; each command written into jobs.service gets a scope of its own in
   jobs-work.slice, at weight 100, with its own swap, and the holder stays;
-  one naming a quest pi's sessions weigh goes in that quest's slice under jobs-work.slice at its
+  one naming a hypha pi's sessions weigh goes in that hypha's slice under jobs-work.slice at its
   weight for CPU and disk, which follows the file as it changes, and one naming none or an
-  unlisted quest stays; two quests' work on one CPU shares it four to one by weight, and one
-  alone takes it all; with tiers declared, a quest's work goes in the tier of its nearest ranked
-  quest, through the harness's parents file, or in jobs-work-unranked.slice, each tier weighing
+  unlisted hypha stays; two hyphae's work on one CPU shares it four to one by weight, and one
+  alone takes it all; with tiers declared, a hypha's work goes in the tier of its nearest ranked
+  hypha, through the harness's parents file, or in jobs-work-unranked.slice, each tier weighing
   half the one above from 640, its work's OOM score ten lower for each tier above the
-  unranked one; a quest whose parent changes tier is said to move and its next work follows;
+  unranked one; a hypha whose parent changes tier is said to move and its next work follows;
   and the first tier's work runs about four times the third's on one CPU
 ''

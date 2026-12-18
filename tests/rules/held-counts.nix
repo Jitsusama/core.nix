@@ -612,6 +612,32 @@
 # what jitsusama/start-again-is-pressed adds to the one file
 # tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
 # more, so the room main had stays what it was.
+# The sorter's ceiling for a unit of the background slice is one more
+# test in the file of the sorter's cache ceilings: that the account may
+# write a service's ceiling there, that its list is that slice's own
+# and that the stop lifts it show only with the manager's real cgroups.
+# By the figure's reviewer VM tests' lines are held 13 higher, at 52059,
+# that test in tests/vm/admin/slices/work-cache-vm-test.py and no more.
+# A machine that only counts its disks runs no guard: a timer's unit
+# counts them, and rests while a file it names is held locked. That the
+# unit is there with no guard beside it, that the kernel's list of locks
+# shows the count a lock another unit's program took, that the unit
+# stays starting through the rest and ends well once the lock is let
+# go, and that a disk walked and a disk read by its trees are kept
+# side by side as root's unit left them, are systemd's and the kernel's
+# doing, which no case of the crate's can show; the rest's own logic is
+# in the crate's cases. VM tests' lines are held 124 higher, at 52183:
+# the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
+# disk-account-vm-test.py, where a read-only disk's count is read from
+# the file it kept, and no more, so the room main had stays what it was.
+# On 18 December main counted 36952 repeated lines, 9 over its figure,
+# until a fold of told lines took 15 out. Then 83 crates' packages,
+# which said each its own source cut, took it from one builder,
+# modules/crate-source, and repeated lines are lowered that day to the
+# 36315 main counted at 31efc5b0, below the figure they were held at,
+# with no room: a yes kept for a change counts the figures again once
+# main has moved, so two changes that pass each other can no longer land
+# a count over it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -626,9 +652,9 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36943;
+    duplicated-lines = 36315;
     suppressions = 715;
-    vm-test-lines = 52046;
+    vm-test-lines = 52183;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

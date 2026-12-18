@@ -57,7 +57,7 @@ const LATEST_DUE_MS = 9_999_999_999 * SECOND_MS;
  *   memory holds as stuck and let the work that fits pass it.
  * - VM tests and checks: bounds.ts's {@link VM_SETTLE_MS}, the longest
  *   one VM's settling holds the next back.
- * - Walks of World's objects: next-turn.ts's {@link JOINS_FOR_MS}, the
+ * - Walks of a heavy checkout's objects: next-turn.ts's {@link JOINS_FOR_MS}, the
  *   longest a running fetch of main holds the walks waiting on it.
  *
  * Quick work is due within {@link QUICK_OUTRUN_MS} whatever its kind: it

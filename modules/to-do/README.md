@@ -111,7 +111,7 @@ no to-do that names one waits on a signal here.
 
 ## Records
 
-A to-do's record is `to-do:<quest>:<id>`, with `item`, `verdict`, `joel`,
+A to-do's record is `to-do:<hypha>:<id>`, with `item`, `verdict`, `joel`,
 `state` and `order` as [`src/stream.rs`][stream] says them. Given the
 launcher's words it carries `acts` too, each with the ask that does it.
 
@@ -166,7 +166,7 @@ to-do waits on him again, and its `done` act sends a done anew.
 
 ## Acts
 
-`{"ask": "act", "act": "done" | "notNow", "item": "<quest>:<id>"}` keeps
+`{"ask": "act", "act": "done" | "notNow", "item": "<hypha>:<id>"}` keeps
 Joel's word on a to-do and is answered `{"done": true}` once kept, or an
 error ([`src/acts.rs`][acts]).
 
@@ -219,7 +219,7 @@ put-off with no `raised` holds through any raising.
 
 ### His Clear
 
-`{"ask": "act", "act": "clear", "item": "<quest>:<id>"}` keeps his
+`{"ask": "act", "act": "clear", "item": "<hypha>:<id>"}` keeps his
 clear on a to-do: he will not do it, and it is told done to nobody
 ([`src/acts/clear.rs`][clear]). It is asked, answered and refused as a
 `done` or a `notNow` is, and is a word of its own beside them, written
@@ -249,7 +249,7 @@ a far to-do is told for as long as the session it was given for says a
 to-do under that key.
 
 The journal is told one line of each: `todo: he cleared
-"<quest>:<id>", not done`, or `todo: his clear on "<quest>:<id>" was
+"<hypha>:<id>", not done`, or `todo: his clear on "<hypha>:<id>" was
 not kept:` and why in a few words.
 
 #### Its Owner Told
@@ -262,7 +262,7 @@ address it goes by, the folder's to-dos' too, with his answer to the
 to-do as his done goes, here of another value:
 
 ```json
-{"act": "answer", "want": "to-do:<quest>:<id>", "from": "joel",
+{"act": "answer", "want": "to-do:<hypha>:<id>", "from": "joel",
  "value": "cleared", "raised": 2, "at": "2026-12-14T03:31:00.000Z"}
 ```
 
@@ -271,12 +271,12 @@ it as cleared and not done: nothing is settled and nothing granted.
 
 - It is owed from the telling after the act, once for each saying. The
   same said anew stays cleared, its owner is told `cleared` again, and
-  the journal one line: `todo: "<quest>:<id>" was said anew, the same,
+  the journal one line: `todo: "<hypha>:<id>" was said anew, the same,
   and stays cleared`.
 - It is never let go untold. One the node didn't hand over is sent
   again as a done is, sooner when the node says its session again, and
   each 300 s at the slowest. At the sixth send not handed over the
-  journal is told `todo: his clear on "<quest>:<id>" is not yet told
+  journal is told `todo: his clear on "<hypha>:<id>" is not yet told
   its owner`, once, and it stays owed. It never comes back to him for
   being untold.
 - Where its session has ended it is owed the session that has the
@@ -291,7 +291,7 @@ it as cleared and not done: nothing is settled and nothing granted.
   word is his too, so it is owed as the clear is: kept in `owners`
   until it is handed over, sent on past the sixth send, which the
   journal is told once (`todo: his taking back of his clear on
-  "<quest>:<id>" is not yet told its owner`), and never let go. A
+  "<hypha>:<id>" is not yet told its owner`), and never let go. A
   to-do he clears again meanwhile owes its owner the clear alone.
 - A to-do whose session gives no address and name has nobody to tell,
   and a daemon that follows no node tells nobody and counts none.
@@ -301,7 +301,7 @@ and `todo: clears taken back owed their owner: N`.
 
 ### A Word Taken Back
 
-`{"ask": "act", "act": "notNowBack", "item": "<quest>:<id>"}` takes
+`{"ask": "act", "act": "notNowBack", "item": "<hypha>:<id>"}` takes
 his put-off on that to-do back, and `"act": "clearBack"` his clear.
 Each is answered `{"done": true}` once the word is dropped, or an error
 ([`src/acts/back.rs`][back]). Only his own act does it, on one to-do at
@@ -337,7 +337,7 @@ It is refused, with nothing changed, by the first of these that holds:
    to-do.
 
 The journal is told one line of each: `todo: he took back his not-now
-on "<quest>:<id>"`, or `todo: his not-now on "<quest>:<id>" was not
+on "<hypha>:<id>"`, or `todo: his not-now on "<hypha>:<id>" was not
 taken back:` and why in a few words, and the same of `his clear`. What
 it does not do: it drops the word the daemon keeps and no other, so a
 surface that keeps his put-off on a far to-do in a file of its own, as

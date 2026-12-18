@@ -8,49 +8,17 @@
  * moved to a job, and the round reported the cut as failed.
  */
 
-import {
-	type AgentToolResult,
-	createEventBus,
-} from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
+import { describe, expect, it } from "vitest";
 import { withCallSignal } from "../../../lib/core/exec/call-signal.ts";
 import type { ExecResult } from "../../../lib/core/exec/exec.ts";
 import { EXIT_ABORTED, spawnExec } from "../../../lib/core/exec/spawn.ts";
 import { runOrHandOff } from "../../../lib/jobs/hand-off.ts";
-import { announceJobHost, jobStopReason } from "../../../lib/jobs/index.ts";
-
-/** The conversation calling: one per test process, as each pi has its own. */
-const SESSION = `test-${process.pid}`;
+import { jobStopReason } from "../../../lib/jobs/index.ts";
+import { disposers, SESSION, stoppableHost } from "./support/calls.ts";
 
 /** How long a command gets to show it is still running, or has ended. */
 const SETTLES_WITHIN_MS = 2_000;
-
-const disposers: (() => void)[] = [];
-afterEach(() => {
-	for (const dispose of disposers.splice(0)) dispose();
-});
-
-/** A job host whose jobs can be stopped by the test. */
-function stoppableHost() {
-	const bus = createEventBus();
-	const jobs: AbortController[] = [];
-	disposers.push(
-		announceJobHost(bus, {
-			start() {
-				const controller = new AbortController();
-				jobs.push(controller);
-				return {
-					id: `j${jobs.length}`,
-					signal: controller.signal,
-					finish: () => {},
-					onDelivered: () => {},
-					withdraw: () => false,
-				};
-			},
-		}),
-	);
-	return { bus, jobs };
-}
 
 /** What a run settled as within a short wait, or that it had not. */
 function within<T>(running: Promise<T>): Promise<T | "still running"> {
@@ -89,10 +57,7 @@ async function handedOffCommand(afterMs = 10, after = false) {
 	// Built outside any call, as a provider's exec is.
 	const exec = spawnExec();
 	const call = new AbortController();
-	disposers.push(() => {
-		call.abort();
-		for (const job of jobs) job.abort(jobStopReason("agent"));
-	});
+	disposers.push(() => call.abort());
 	// Held in a box, since a promise resolved with a promise waits for it.
 	let started: (command: { run: Promise<ExecResult> }) => void = () => {};
 	const command = new Promise<{ run: Promise<ExecResult> }>((resolve) => {

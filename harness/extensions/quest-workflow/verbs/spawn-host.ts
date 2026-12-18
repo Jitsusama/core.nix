@@ -29,7 +29,6 @@ import type {
 	ControlRequest,
 	SessionIdentity,
 } from "../../../host/service/protocol.ts";
-import { REPEAT_WINDOW_MS } from "../../../host/service/repeat-key.ts";
 import { unsettledSession } from "../../../host/service/unsettled-open.ts";
 import type { SpawnHostSetting } from "../../../lib/core/quest/config.ts";
 import {
@@ -78,7 +77,7 @@ import {
 	type QuestToolParams,
 	refuse,
 } from "./shared.ts";
-import { clearUnanswered, noteUnanswered, pendingId } from "./spawn-pending.ts";
+import { clearUnanswered, leftUnanswered, pendingId } from "./spawn-pending.ts";
 import { insideSandbox } from "./spawn-stage.ts";
 import { stillOpening } from "./spawn-still-opening.ts";
 
@@ -101,39 +100,56 @@ function knownLevel(value: string | undefined): value is ThinkingLevel {
 /** Errors a connection gives before any request is written. */
 const NEVER_SENT = new Set(["ENOENT", "ECONNREFUSED", "ENOTSOCK"]);
 
+/** The host a call names, if it names one, and the call as it goes on. */
+export interface HostTarget {
+	readonly kind?: HostKind;
+	/** The call, a `machine` that named this one beside `host` dropped. */
+	readonly params: QuestToolParams;
+	/** What the answer says of a `machine` so taken. */
+	readonly note?: string;
+}
+
 /**
- * The host a spawn asks for, or why it can't be one. Undefined when the
- * call names none. A host spawn opens no window, so every parameter that
- * shapes a terminal, places the session elsewhere or runs another command
- * is refused beside it rather than quietly ignored.
+ * The host an inoculate asks for, or why it can't be one. A host opens no
+ * window and runs sessions on its own machine alone, so every parameter
+ * that shapes a terminal, places the session elsewhere or runs another
+ * command is refused beside it rather than quietly ignored. A `machine`
+ * that `here` says names this one places it nowhere else, so the call
+ * goes on as `host` alone and its answer says so: with no needs, since
+ * a machine named stands where the hypha's would, as with no host.
  */
 export function hostTargetOf(
 	params: QuestToolParams,
-): { ok: true; kind?: HostKind } | { ok: false; refusal: string } {
+	here: (machine: string) => boolean,
+): ({ ok: true } & HostTarget) | { ok: false; refusal: string } {
 	const asked = params.host?.trim();
-	if (!asked) return { ok: true };
+	if (!asked) return { ok: true, params };
 	if (asked !== "attended" && asked !== "background") {
 		return {
 			ok: false,
 			refusal: `host is attended or background, not "${asked}".`,
 		};
 	}
-	const clashing = [
-		params.action !== "spawn" ? params.action : undefined,
-		params.terminal?.trim() ? "terminal" : undefined,
-		params.layout?.trim() ? "layout" : undefined,
-		params.nesting?.trim() ? "nesting" : undefined,
-		params.machine?.trim() ? "machine" : undefined,
-		params.needs !== undefined ? "needs" : undefined,
-		params.command?.trim() ? "command" : undefined,
-	].filter((name): name is string => name !== undefined);
+	const { machine: named, ...alone } = params;
+	const machine = named?.trim();
+	if (machine && !here(machine)) {
+		return { ok: false, refusal: onAnotherMachine(machine) };
+	}
+	const clashing = goingItsOwnWay(params);
 	if (clashing.length > 0) {
 		return {
 			ok: false,
-			refusal: `A host spawn opens no terminal and runs the host's own pi on this machine, so ${clashing.join(", ")} can't go with host; use spawn with host alone.`,
+			refusal: `An inoculate with \`host\` opens no terminal and runs the host's own pi on this machine, so ${clashing.join(", ")} can't go with \`host\`; use \`inoculate\` with \`host\` alone.`,
 		};
 	}
-	return { ok: true, kind: asked };
+	if (!machine) return { ok: true, kind: asked, params };
+	const note = `${machine} is this machine, so the call was taken as \`host\` alone.`;
+	return { ok: true, kind: asked, params: { ...alone, needs: [] }, note };
+}
+
+/** Why no host takes a session that goes to `machine`, another one. */
+function onAnotherMachine(machine: string, placed = ""): string {
+	return `${machine} is another machine${placed}, and a host runs sessions on its own machine alone; leave \`host\` out to start on ${machine}.`;
 }
 
 /** What a plain spawn needs to know to follow the spawnHost setting. */
@@ -225,15 +241,14 @@ export async function hostBySetting(
 	}
 	return {
 		kind: setting,
-		note: `${said}, so it went to the host; name a terminal or a layout, or use spawn-tab, to open a window instead.`,
+		note: `${said}, so it went to the host; name a terminal or a layout to open a window instead.`,
 	};
 }
 
 /** What spawn has resolved, for the host it may go to. */
 export interface HostChoice {
-	/** The host the call named, if it named one. */
-	readonly asked?: HostKind;
-	readonly params: QuestToolParams;
+	/** The host the call named, if it named one, and the call. */
+	readonly target: HostTarget;
 	/** The machine the quest's needs place it on, when not this one. */
 	readonly elsewhere?: string;
 	/** Whether the node placed it here, to start held as its cell. */
@@ -254,26 +269,20 @@ export async function spawnByHost(
 	choice: HostChoice,
 	call: ControlCall = controlRequest,
 ): Promise<{ result: QuestResult } | { terminalNote: string }> {
-	const { spawn } = choice;
-	if (choice.asked) {
-		// The host is this machine's, so a quest its needs place elsewhere
-		// can't be hosted here.
+	const { spawn, target } = choice;
+	if (target.kind) {
 		if (choice.elsewhere) {
-			return {
-				result: refuse(
-					`${spawn.questId}'s needs place it on ${choice.elsewhere}, and a host spawn opens here only; spawn it without host to start it there.`,
-				),
-			};
+			const placed = `, where ${spawn.questId}'s needs place it`;
+			return { result: refuse(onAnotherMachine(choice.elsewhere, placed)) };
 		}
-		return {
-			result: await spawnInHost({ ...spawn, kind: choice.asked }, call),
-		};
+		const hosted = await spawnInHost({ ...spawn, kind: target.kind }, call);
+		return { result: noted(hosted, target.note) };
 	}
 	// Read now, so turning it on or off takes at the next spawn.
 	const bySetting = await hostBySetting(
 		{
 			...(await spawnHostSetting()),
-			params: choice.params,
+			params: target.params,
 			placedHere: choice.elsewhere === undefined,
 			...(choice.heldHere ? { heldHere: true } : {}),
 			agent: choice.agent,
@@ -284,25 +293,28 @@ export async function spawnByHost(
 	const note = bySetting.note ? ` ${bySetting.note}` : "";
 	if (!bySetting.kind) return { terminalNote: note };
 	const hosted = await spawnInHost({ ...spawn, kind: bySetting.kind }, call);
-	return {
-		result: hosted.ok
-			? { ...hosted, message: `${hosted.message}${note}` }
-			: { ...hosted, guidance: `${hosted.guidance}${note}` },
-	};
+	return { result: noted(hosted, bySetting.note) };
 }
 
-/** A bare spawn that names nothing a host spawn refuses beside it. */
+/**
+ * What a call names that no host takes, whatever machine it names: a
+ * suffixed verb, what shapes a terminal, needs or another command.
+ */
+function goingItsOwnWay(params: QuestToolParams): string[] {
+	return [
+		params.action !== "spawn" ? params.action : undefined,
+		params.terminal?.trim() ? "terminal" : undefined,
+		params.layout?.trim() ? "layout" : undefined,
+		params.nesting?.trim() ? "nesting" : undefined,
+		params.needs !== undefined ? "needs" : undefined,
+		params.command?.trim() ? "command" : undefined,
+	].filter((name): name is string => name !== undefined);
+}
+
+/** A bare inoculate that names nothing a host refuses beside it. */
 function plainSpawn(params: QuestToolParams): boolean {
-	return (
-		params.action === "spawn" &&
-		!params.host?.trim() &&
-		!params.terminal?.trim() &&
-		!params.layout?.trim() &&
-		!params.nesting?.trim() &&
-		!params.machine?.trim() &&
-		params.needs === undefined &&
-		!params.command?.trim()
-	);
+	const names = params.host?.trim() || params.machine?.trim();
+	return !names && goingItsOwnWay(params).length === 0;
 }
 
 /** What a host spawn needs from the spawn that resolved it. */
@@ -365,7 +377,7 @@ export async function spawnInHost(
 	} catch (error) {
 		return refuse(
 			withRoomsRoad(
-				`No ${spawn.kind} host to spawn into: ${messageOf(error)}.`,
+				`No ${spawn.kind} host to inoculate into: ${messageOf(error)}.`,
 				spawn.env,
 				{ takesUp: spawn.resume !== undefined },
 			),
@@ -412,7 +424,7 @@ export async function spawnInHost(
 		const earlier =
 			request.id === built.request.id
 				? ""
-				: ` An earlier spawn of ${spawn.questId} (id ${request.id}) went unanswered, so check the host's list for it once a host answers.`;
+				: ` An earlier inoculate of ${spawn.questId} (id ${request.id}) went unanswered, so check the host's list for it once a host answers.`;
 		if (neverSent(error)) {
 			return refuse(
 				withRoomsRoad(
@@ -429,10 +441,8 @@ export async function spawnInHost(
 				`This pi couldn't ask the ${key} host anything: ${messageOf(error)}. Nothing was sent, so nothing was opened.${earlier}`,
 			);
 		}
-		const repeat = noteUnanswered(where, request, asked)
-			? request.id
-			: undefined;
-		return refuse(unknownOutcome(key, messageOf(error), repeat));
+		const why = messageOf(error);
+		return refuse(leftUnanswered(where, request, asked, { key, why }));
 	}
 	const { reply, shed } = sent;
 	if (sent.unshed) {
@@ -469,16 +479,8 @@ export async function spawnInHost(
 				: parseOpenResult(reply.result);
 	} catch {
 		// A yes unread is no answer to trust, so its id is kept for a retry.
-		const repeat = noteUnanswered(where, request, asked)
-			? request.id
-			: undefined;
-		return refuse(
-			unknownOutcome(
-				key,
-				"it said yes, but what it opened is unreadable",
-				repeat,
-			),
-		);
+		const why = "it said yes, but what it opened is unreadable";
+		return refuse(leftUnanswered(where, request, asked, { key, why }));
 	}
 	clearUnanswered(where, request, kept);
 	const attach =
@@ -680,7 +682,7 @@ function requestFor(
 		if (spawn.note?.trim()) {
 			return {
 				ok: false,
-				refusal: `Session ${resumed.id} would be adopted, and a host adopts a session without first words, so the note can't reach it; nothing was opened. Spawn without a note, or detach it from the hypha to start fresh.`,
+				refusal: `Session ${resumed.id} would be adopted, and a host adopts a session without first words, so the note can't reach it; nothing was opened. Inoculate without a note, or detach it from the hypha to start fresh.`,
 			};
 		}
 		const found = sessionActivity(resumed.id, spawn.logs ?? sessionsDir());
@@ -865,8 +867,9 @@ function shedSaid(result: QuestResult, shed: Shed, quest: string): QuestResult {
 		: said;
 }
 
-/** A result with a note after what it says. */
-function noted(result: QuestResult, note: string): QuestResult {
+/** A result with a note, where there is one, after what it says. */
+function noted(result: QuestResult, note?: string): QuestResult {
+	if (!note) return result;
 	return result.ok
 		? { ...result, message: `${result.message} ${note}` }
 		: { ...result, guidance: `${result.guidance} ${note}` };
@@ -895,20 +898,6 @@ function ranWith(
 function neverSent(error: unknown): boolean {
 	if (!(error instanceof Error) || !("code" in error)) return false;
 	return typeof error.code === "string" && NEVER_SENT.has(error.code);
-}
-
-/**
- * What a spawn with no answer to trust says. With `repeat`, the id kept
- * for the spawn asked again, which a host answers with what this one
- * opened; the client can't tell a host that restarted since, or runs
- * code from before repeats, which opens another, so the list comes first
- * either way.
- */
-function unknownOutcome(key: string, why: string, repeat?: string): string {
-	const unknown = `The ${key} host gave no answer to trust (${why}), so whether it opened the session is unknown. Nothing else was opened and nothing was retried; check the host's list before spawning again.`;
-	return repeat === undefined
-		? unknown
-		: `${unknown} A spawn asked again within ${REPEAT_WINDOW_MS / 60_000} minutes sends this same request (id ${repeat}), which a host that remembers it answers with what it opened; one that restarted since, or runs code from before it remembered requests, may open another.`;
 }
 
 function messageOf(error: unknown): string {

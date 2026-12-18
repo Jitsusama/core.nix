@@ -129,7 +129,7 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   on Networks would step. `place` and what a link says after its scheme
   opens that place of Agents, by `launcher/Mycelium.js`'s `linked`:
   Agents itself for `/`, Health or Footprint by its name, a cell's page
-  as `cell/<ADDRESS>/page`, and a quest's or a budget's own row where
+  as `cell/<ADDRESS>/page`, and a hypha's or a budget's own row where
   the launcher lists it. `machine` and a machine's name opens
   Machines on its row, selected, by `launcher/RealmMachines.js`'s
   `linked` and `lands`; a name no node lists opens Machines with its

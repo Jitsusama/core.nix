@@ -2,13 +2,15 @@
 //! a session of it is present: the cell that sprouted it is told the
 //! address it began, as one that sprouts beside is, and its answer
 //! leaves no later than what asked gives the whole ask. The wait ends
-//! nothing and refuses nothing.
+//! nothing, and refuses only a lane whose hold ended first where how
+//! it ended reads ([`super::ended_first`]).
 
 use std::time::Duration;
 
 use tokio::time::Instant;
 
 use super::super::super::{Shared, shown_by};
+use super::ended_first;
 use crate::store::Store;
 use crate::wire::Started;
 
@@ -36,9 +38,9 @@ const ANSWERED_WITHIN: Duration = if cfg!(test) {
 };
 
 /// `started`, the lane begun below its asker's hold on this machine
-/// for the cell at `address` whose ask was taken up at `asked`, with
-/// the address a session of it is present as, once one is, before
-/// its answer must leave ([`ANSWERED_WITHIN`]): the cell that
+/// for the cell at `address` whose ask was taken up at `asked`, under
+/// a name where it was `named`, with the address a session of it is
+/// present as, once one is, before its answer must leave ([`ANSWERED_WITHIN`]): the cell that
 /// sprouted it is told whom it began, as one that sprouts beside is
 /// ([`super::beside::present`]), and only where the sessions listed show one
 /// alone in its hold ([`Shared::its_own`]). Where none is present by
@@ -46,14 +48,16 @@ const ANSWERED_WITHIN: Duration = if cfg!(test) {
 /// log says so: it is never refused for it and nothing is ended,
 /// since a lane slow to say itself may live, and whatever read the
 /// answer before the address reads it still. A lane nothing of whose
-/// hold lies here, or whose program has ended, is answered so at
-/// once, since no session of it will be present.
+/// hold lies here, or whose program has ended, is answered at once,
+/// since no session of it will be present: refused, saying how it
+/// ended, where that reads ([`ended_first::refused`]), and as it
+/// began where it doesn't.
 pub(super) async fn present<S: Store>(
     shared: &Shared<S>,
     address: &str,
     mut started: Started,
-    asked: Instant,
-) -> Started {
+    (asked, named): (Instant, bool),
+) -> Result<Started, String> {
     // What its start took is taken off, so the answer leaves on time.
     let left = ANSWERED_WITHIN.saturating_sub(asked.elapsed());
     let stands = || {
@@ -88,7 +92,12 @@ pub(super) async fn present<S: Store>(
             started.held,
             ANSWERED_WITHIN.as_secs()
         ),
-        Err(()) => {}
+        Err(()) => {
+            let waited = (ANSWERED_WITHIN, named);
+            if let Some(why) = ended_first::refused(shared, address, &started, waited).await {
+                return Err(why);
+            }
+        }
     }
-    started
+    Ok(started)
 }

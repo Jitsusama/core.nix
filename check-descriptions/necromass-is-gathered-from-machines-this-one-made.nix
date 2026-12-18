@@ -5,7 +5,8 @@
   stopped at the seconds given, takes no more of a log than its line, says
   what a pass took of a machine in asks and bytes,
   begins each run in a folder every account enters, takes a machine whose fence hides its
-  logs as one out of reach,
+  logs as one out of reach, and so one that lists no log where the humus holds its line or
+  the node lists a session on it, or where it says a home beside its run's holds one,
   asks nothing of a machine another made or of one named as this one is, leaves a running, a
   parked and an unsettled session alone, takes none where a session moved from, though one
   carried from this machine ended where it went, judging another machine's word of a move

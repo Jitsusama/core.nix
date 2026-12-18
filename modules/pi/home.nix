@@ -184,6 +184,7 @@ in
     ./compile-cache.nix
     ./fence.nix
     ./harness-settings.nix
+    ./harness-swap/home.nix
     ./host.nix
     ./recall-reader/home.nix
     ./state-subvolumes/home.nix

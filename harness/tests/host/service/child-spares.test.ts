@@ -3,8 +3,14 @@ import { existsSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { slotOf } from "../../../host/service/child-units.ts";
-import { spareMarks } from "../../../host/service/spare.ts";
 import { until } from "../../support/until.ts";
+import {
+	keepingSpares,
+	SETTLED_MS,
+	SPARE_AFTER_MS,
+	SPARE_CHECK_MS,
+	warmMark,
+} from "./support/kept-spares.ts";
 import {
 	a,
 	b,
@@ -28,37 +34,15 @@ import {
 
 superviseEachTest();
 
-/** How soon a spare starts after an adopt or a take, in these cases. */
-const SPARE_AFTER_MS = 30;
-/** How often the supervisor looks at its spare, in these cases. */
-const SPARE_CHECK_MS = 50;
-/** Long enough for any spare these cases start to have started and warmed. */
-const SETTLED_MS = 600;
 /** How long a turn held 200 ms is given to be given back, and the next to start. */
 const GIVEN_BACK_MS = 5_000;
 
-/** A supervisor keeping spares while `wanted` says so. */
 /** Why a host's install says it moved, as its own words. */
 const MOVED = "the install's two changes the host's own code";
 
 /** Each time the host said it starts no spare for now. */
 const holdsSaid = () =>
 	said.filter((line) => line.includes("starts no warm spare"));
-
-function keepingSpares(wanted: () => boolean = () => true): void {
-	superviseAgain({
-		clocks: {
-			spares: wanted,
-			spareAfterMs: SPARE_AFTER_MS,
-			spareCheckMs: SPARE_CHECK_MS,
-		},
-	});
-}
-
-/** The mark a warm spare in `unit` writes once it is warm. */
-function warmMark(unit: string): string {
-	return spareMarks(slotNamed(unit).file).warm;
-}
 
 /** Wait until the first spare started is warm, and say its unit. */
 async function warmSpare(): Promise<string> {
@@ -333,54 +317,6 @@ describe("a warm spare", () => {
 			).toBe(true);
 		});
 		expect(reported).toEqual([]);
-	});
-
-	it("is let go and replaced once it leaves untaken", async () => {
-		keepingSpares();
-		let first = true;
-		units.traitsOf = () => {
-			const leaves = first;
-			first = false;
-			return { spareLeaves: leaves };
-		};
-		await supervisor.adopt();
-
-		await vi.waitFor(() => expect(units.started).toHaveLength(2));
-		const [left, next] = units.started;
-		await vi.waitFor(() =>
-			expect(
-				existsSync(slotNamed(left ?? "").file),
-				"the left spare's slot is gone",
-			).toBe(false),
-		);
-		expect(
-			said.some((line) => line.includes("left untaken")),
-			`a line says it left untaken: ${said.join(" | ")}`,
-		).toBe(true);
-		await vi.waitFor(() =>
-			expect(
-				existsSync(warmMark(next ?? "")),
-				"the next spare's warm mark is there",
-			).toBe(true),
-		);
-		expect(reported).toEqual([]);
-	});
-
-	it("is given up once three in a row leave soon after starting", async () => {
-		keepingSpares();
-		units.traitsOf = () => ({ spareLeaves: true });
-		await supervisor.adopt();
-
-		await vi.waitFor(() =>
-			expect(
-				said.some((line) => line.includes("keeps no warm spare")),
-				`a line says it keeps no warm spare: ${said.join(" | ")}`,
-			).toBe(true),
-		);
-		// A fixed wait: no fourth start is the claim, so no event marks its
-		// end; past several spare checks, a spare still kept would have started.
-		await pause(SETTLED_MS);
-		expect(units.started).toHaveLength(3);
 	});
 
 	it("is stopped once the policy no longer asks for one", async () => {

@@ -122,3 +122,30 @@ async fn a_rest_forgotten_counts_no_way_by_its_kept_name() {
         "two ways are kept to wren, one by its kept name alone, and one stands aside"
     );
 }
+
+// A start said of a machine is taken up only where a way the node
+// keeps now reaches it. What a node's turns hold is every way kept
+// since it started, and a way kept no longer dials nothing.
+#[test]
+fn the_ways_kept_to_a_machine_now_are_counted_by_its_name() {
+    let at_rest = AtRest::default();
+    let wren = at_rest.kept(|| Some("wren".to_owned()));
+    let _unlinked = at_rest.kept(|| None).named_before(Some("wren".to_owned()));
+    let _unnamed = at_rest.kept(|| None);
+    let _gull = at_rest.kept(|| Some("gull".to_owned()));
+    assert_eq!(
+        at_rest.ways_to("wren"),
+        2,
+        "one way names wren itself and one is kept by wren's name"
+    );
+    assert_eq!(at_rest.ways_to("gull"), 1, "one way names gull");
+    assert_eq!(at_rest.ways_to("tern"), 0, "no way kept reaches tern");
+
+    drop(wren);
+
+    assert_eq!(
+        at_rest.ways_to("wren"),
+        1,
+        "the way that named wren itself is kept no longer"
+    );
+}

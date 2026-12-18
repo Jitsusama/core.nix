@@ -29,12 +29,19 @@
 //! A walk that races a move between cgroups can list a pid twice; the first
 //! is taken and the second left out, and the next look finds it where it
 //! went.
+//!
+//! A command line read at every look is read through a file kept open
+//! ([`Words`]): on 18 December the laptop's queue took in eleven processes
+//! a second, so some fifty-five were young at any look, and each one's
+//! command line was found by its path, opened, read and closed five times
+//! over before it was kept.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 
 use crate::door::{self, Evaluator, heavy};
+use crate::kept;
 
 /// One process as the door weighs it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,14 +73,16 @@ impl Known {
     /// forgotten.
     pub fn look(
         &mut self,
-        found: Vec<(u32, Rc<Path>)>,
+        found: impl IntoIterator<Item = (u32, Rc<Path>)>,
         uptime: u64,
         evaluators: &[Evaluator],
         mut start: impl FnMut(u32) -> Option<u64>,
         mut words: impl FnMut(u32) -> Option<String>,
     ) -> Vec<Seen> {
-        let mut now = HashMap::with_capacity(found.len());
-        let mut seen = Vec::with_capacity(found.len());
+        let found = found.into_iter();
+        let most = found.size_hint().0;
+        let mut now = HashMap::with_capacity(most);
+        let mut seen = Vec::with_capacity(most);
         for (pid, scope) in found {
             if now.contains_key(&pid) {
                 continue;
@@ -107,6 +116,33 @@ impl Known {
         }
         self.last = now;
         seen
+    }
+}
+
+/// The command line of each process the next look reads again, kept open
+/// (`src/kept.rs`).
+#[derive(Default)]
+pub struct Words(kept::Kept<u32>);
+
+impl Words {
+    /// A process's command line as it is now, its words joined by spaces,
+    /// read from its folder under `proc`, or none for one that has gone.
+    pub fn of(&mut self, proc: &Path, pid: u32) -> Option<String> {
+        let path = || proc.join(pid.to_string()).join("cmdline");
+        // One that ended since the walk listed it is left out of the look.
+        let words = self.0.bytes(&pid, path)?;
+        Some(String::from_utf8_lossy(words).replace('\0', " "))
+    }
+
+    /// Closes the command line of each process but those of `seen` that
+    /// a look after `uptime` reads again: the young and the heavy.
+    pub fn keep_read_again(&mut self, seen: &[Seen], uptime: u64) {
+        let again: HashSet<u32> = seen
+            .iter()
+            .filter(|seen| seen.heavy || door::young(uptime, seen.start))
+            .map(|seen| seen.pid)
+            .collect();
+        self.0.keep_only(|pid| again.contains(pid));
     }
 }
 
@@ -148,10 +184,7 @@ mod tests {
         let starts = RefCell::new(Vec::new());
         let lines = RefCell::new(Vec::new());
         let seen = known.look(
-            found
-                .iter()
-                .map(|pid| (*pid, scope("work-1.scope")))
-                .collect(),
+            found.iter().map(|pid| (*pid, scope("work-1.scope"))),
             uptime,
             &[],
             |pid| {
@@ -164,6 +197,62 @@ mod tests {
             },
         );
         (seen, starts.into_inner(), lines.into_inner())
+    }
+
+    /// A stand-in /proc of the case's own whose process 7 runs `words`,
+    /// and what gives it another command line at the same path.
+    fn proc_of_seven(name: &str, words: &[u8]) -> (crate::tests::OwnDir, impl Fn(&[u8])) {
+        let proc = crate::tests::own_dir(name);
+        let folder = proc.0.join("7");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("cmdline"), words).unwrap();
+        let another = move |words: &[u8]| {
+            std::fs::remove_file(folder.join("cmdline")).unwrap();
+            std::fs::write(folder.join("cmdline"), words).unwrap();
+        };
+        (proc, another)
+    }
+
+    #[test]
+    fn a_command_line_is_said_with_spaces_between_its_words_whatever_bytes_it_holds() {
+        let (proc, _) = proc_of_seven("words-said", b"nix\0build\0.#\xff\0");
+        let mut words = Words::default();
+        assert_eq!(
+            words.of(&proc.0, 7).as_deref(),
+            Some("nix build .#\u{fffd} ")
+        );
+        assert_eq!(words.of(&proc.0, 8), None, "one that has gone");
+    }
+
+    #[test]
+    fn a_young_or_heavy_process_keeps_its_command_line_open_and_an_old_light_one_does_not() {
+        let kept_after = |start: u64, heavy: bool| {
+            let (proc, another) = proc_of_seven("words-kept", b"bash\0");
+            let mut words = Words::default();
+            words.of(&proc.0, 7);
+            let seen = Seen {
+                heavy,
+                ..light(7, start, "bash", scope("work-1.scope"))
+            };
+            words.keep_read_again(&[seen], 10_000);
+            // The file kept open is the one that stood there before.
+            another(b"sleep\09\0");
+            words.of(&proc.0, 7)
+        };
+        let (young, old) = (10_000 - door::YOUNG, 9_999 - door::YOUNG);
+        assert_eq!(kept_after(young, false).as_deref(), Some("bash "));
+        assert_eq!(kept_after(old, true).as_deref(), Some("bash "));
+        assert_eq!(kept_after(old, false).as_deref(), Some("sleep 9 "));
+    }
+
+    #[test]
+    fn a_process_no_longer_seen_has_its_command_line_closed() {
+        let (proc, another) = proc_of_seven("words-gone", b"bash\0");
+        let mut words = Words::default();
+        words.of(&proc.0, 7);
+        words.keep_read_again(&[], 10_000);
+        another(b"sleep\09\0");
+        assert_eq!(words.of(&proc.0, 7).as_deref(), Some("sleep 9 "));
     }
 
     #[test]

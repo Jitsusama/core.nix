@@ -21,6 +21,7 @@
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../record.ts";
 import { saysNothing } from "./landing-line.ts";
+import { wrongSaid } from "./landing-wrong.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { oneLine } from "./wants.ts";
 
@@ -75,6 +76,15 @@ export interface Landing {
 	 * without asking, so its person is told this after, with the rest.
 	 */
 	readonly undo?: string;
+	/**
+	 * What its merge said is known wrong with it, in one line, or the
+	 * one word that says nothing is (landing-wrong.ts). The mesh's note
+	 * of the landing says it to the repository's network, in place of
+	 * a line its writer wrote by hand. None on a landing whose road
+	 * asked for none: a queue's note written before it was asked, a
+	 * keeper's loop, or a merge the harness found.
+	 */
+	readonly wrong?: string;
 	/**
 	 * That nobody who merged it said it landed: the harness found the
 	 * change on trunk by reading its host and says the landing itself
@@ -251,6 +261,7 @@ export function isLanding(data: unknown): data is Landing {
 		nothingForPerson,
 		noticeKind,
 		undo,
+		wrong,
 		untold,
 		byFault,
 		byLoop,
@@ -273,6 +284,7 @@ export function isLanding(data: unknown): data is Landing {
 		// count of what landed.
 		(noticeKind === undefined || typeof noticeKind === "string") &&
 		(undo === undefined || typeof undo === "string") &&
+		(wrong === undefined || typeof wrong === "string") &&
 		(untold === undefined || untold === true) &&
 		(byFault === undefined || byFault === true) &&
 		(byLoop === undefined || byLoop === true) &&
@@ -295,6 +307,7 @@ export interface LandingSaid {
 	person?: string;
 	noticeKind?: SaidNoticeKind;
 	undo?: string | undefined;
+	wrong?: string | undefined;
 	untold?: true;
 	byFault?: true;
 	byLoop?: true;
@@ -322,6 +335,7 @@ export function landingFrom(
 	const nothing = saysNothing(landed.person);
 	const person = landed.person && !nothing ? oneLine(landed.person) : "";
 	const undo = landed.undo ? oneLine(landed.undo) : "";
+	const wrong = wrongSaid(landed.wrong);
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";
 	// Anything but a commit id is left out rather than sent on to a
@@ -336,6 +350,7 @@ export function landingFrom(
 		...(nothing ? { nothingForPerson: true } : {}),
 		...(landed.noticeKind ? { noticeKind: landed.noticeKind } : {}),
 		...(undo ? { undo } : {}),
+		...(wrong ? { wrong } : {}),
 		...(landed.untold ? { untold: true } : {}),
 		...(landed.untold && landed.byFault ? { byFault: true } : {}),
 		...(landed.untold && landed.byLoop ? { byLoop: true } : {}),

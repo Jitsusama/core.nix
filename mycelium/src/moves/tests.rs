@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 use super::{End, Held, Landed, Move, read, said};
 use crate::timings::{Carry, Took};
 
+mod told;
+
 /// The quest moved.
 const QUEST: &str = "QEST-20261128-HARBOR";
 
@@ -53,6 +55,25 @@ fn line(by: &str, sessions: &[Value]) -> Value {
     })
 }
 
+/// The steps a move of the carry [`line`] and [`moved`] say keeps,
+/// in order, where its third step and its handover's fourth are
+/// named unplainly.
+const NAMED_PLAINLY: [&str; 8] = [
+    "find",
+    "push.told",
+    "push.session",
+    "push.tree",
+    "push.tree",
+    "start",
+    "close",
+    "answer",
+];
+
+/// The steps `one` says, by name and in order.
+fn steps_named(one: &Move) -> Vec<&str> {
+    (one.steps.iter()).map(|took| took.step.as_str()).collect()
+}
+
 /// `line` as a carry.
 fn carry(line: &Value) -> Carry {
     serde_json::from_value(line.clone()).expect("a carry's line")
@@ -81,13 +102,14 @@ fn quest(dir: &Path) -> PathBuf {
 
 /// The moves of [`hour`] the machine `machine` reads with `own` in
 /// its timings and `dir` its quests' scratch folders, its book naming
-/// no machine it made.
+/// no machine it made and no machine having told it of a carry.
 fn moves(own: &[Carry], dir: &Path, machine: &str) -> Vec<Move> {
     let held = Held {
         own,
         scratch: dir,
         machine,
         made: &BTreeSet::new(),
+        told: &dir.join("told-of-none"),
     };
     read(&held, hour())
 }
@@ -124,7 +146,7 @@ fn a_move_this_machine_carried_says_each_step_that_filled_it() {
     );
     assert_eq!(
         (one.at.as_str(), one.ms),
-        (ASKED, 40_750),
+        (ASKED, Some(40_750)),
         "it took as long as its carry"
     );
     assert_eq!(
@@ -339,23 +361,9 @@ fn another_machines_claim_is_said_on_only_in_plain_names() {
         1,
         "a line that names anything unplainly is no line: {moves:?}"
     );
-    let named: Vec<&str> = moves[0]
-        .steps
-        .iter()
-        .map(|took| took.step.as_str())
-        .collect();
     assert_eq!(
-        named,
-        [
-            "find",
-            "push.told",
-            "push.session",
-            "push.tree",
-            "push.tree",
-            "start",
-            "close",
-            "answer"
-        ],
+        steps_named(&moves[0]),
+        NAMED_PLAINLY,
         "a step named unplainly is left out"
     );
 }
@@ -495,6 +503,7 @@ fn the_hours_line_names_where_a_far_move_went_only_where_it_is_known() {
             scratch: dir.path(),
             machine,
             made: &made,
+            told: &dir.path().join("told-of-none"),
         };
         said(&read(&held, hour()), 1).expect("the hour's line")
     };

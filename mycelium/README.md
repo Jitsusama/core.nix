@@ -1303,7 +1303,12 @@ The harness mesh's messages and presence, carried between machines:
   answers, nor reads an answer without end, and what the asker's own
   account put where the node's socket would stand is passed over for
   another account's worker socket, since no node on a worker machine is
-  a lane's.
+  a lane's. `mycelium senseable --session ADDRESS` prints what may be
+  sensed on the machine: each source, the shapes a unit of it takes,
+  each field and what it holds, and the units open to the session
+  that asks, so a source a machine's table comes to say is one every
+  session there can find. It asks the worker socket on a worker
+  machine too, which answers it however the node was started.
 - `mycelium forage` says what each cell is for: its purpose, the first
   sentence of its quest's Summary, and each of its plans, research and
   reports with its stage and how many steps are ticked. The cells
@@ -1328,10 +1333,12 @@ The harness mesh's messages and presence, carried between machines:
   what the quest leaves open, for a cell that has none of its files:
   each document's stage and the first line of each unticked item,
   the README's Summary, and the sessions working on it. On a worker
-  machine, where the machine it hangs from gives no answer, it may be
-  read of the one machine a line of the worker machine's keys says
-  keeps copies, and then says so first:
-  whose copy, how new, and that it knows only its own sessions.
+  machine, where the machine it hangs from gives no answer, it is
+  read from a copy: that of the one machine a line of the worker
+  machine's keys says keeps copies, or, where no line says so, the
+  worker machine's own or a machine's beside it. It then says so
+  first: whose copy, how new, and that who works on it is said only
+  as that machine knows.
   `mycelium
   hyphae show MACHINE cells` says how each cell of a machine stands,
   as the node that holds its own word says it, for a cell that can't

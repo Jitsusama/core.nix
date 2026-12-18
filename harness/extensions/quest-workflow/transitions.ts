@@ -38,6 +38,10 @@ import {
 	linesAnswer,
 	pageWithLines,
 } from "../../lib/internal/quest/documents/person-lines-said.ts";
+import {
+	untickedAtSeal,
+	untickedPut,
+} from "../../lib/internal/quest/documents/unticked-at-seal.ts";
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
@@ -54,7 +58,7 @@ import {
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
-import { logOf } from "./lifecycle.ts";
+import { appendJourneyEntry, logOf } from "./lifecycle.ts";
 import { ownTreeOf } from "./own-tree.ts";
 import { saidOfTheirLine, takenInLog } from "./sessions/answered-in-log.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
@@ -78,7 +82,7 @@ import {
 	section,
 	tick,
 } from "./verbs/document.ts";
-import { asksNode, loadFar, locateFar, readFar, showFar } from "./verbs/far.ts";
+import { orOfNode } from "./verbs/far/of-node.ts";
 import {
 	create,
 	focus,
@@ -483,40 +487,6 @@ function idsNamed(id: string | undefined): string[] {
 }
 
 /**
- * What `here` came to, or, where it was refused for an id this
- * machine's files hold nothing by and the machine has a node to ask,
- * what the node's answer comes to (verbs/far.ts), for the verbs that
- * only read. `locate` answers that no hypha owns an id rather than
- * refusing it, so it is asked for then.
- */
-async function orOfNode(
-	state: QuestState,
-	params: QuestToolParams,
-	here: QuestResult,
-	signal?: AbortSignal,
-): Promise<QuestResult> {
-	if (params.action === "locate") {
-		return asksNode(state, params.id ?? params.query)
-			? locateFar(state, params, here, undefined, signal)
-			: here;
-	}
-	if (here.ok || !asksNode(state, params.id)) return here;
-	switch (params.action) {
-		case "load":
-			return loadFar(here, params.id);
-		case "show":
-		case "status":
-			return showFar(state, params, here, undefined, signal);
-		case "sessions":
-		case "expand":
-		case "ancestors":
-			return readFar(state, params, here, undefined, signal);
-		default:
-			return here;
-	}
-}
-
-/**
  * A hypha fed or starved: one step where the call names no growth,
  * and straight to the growth it names, in the mycelium's word or the
  * record's. A growth it can't read falls to the step, which refuses it.
@@ -618,6 +588,9 @@ async function dispatch(
 			if (typeof taken === "object") return taken;
 			const said = (result: QuestResult) =>
 				saidOfTheirLine(result, ctx, action, params, taken);
+			// What the loaded hypha would leave unticked, read before the seal
+			// and put to the cell that asked for it once the seal has gone on.
+			const unticked = untickedAtSeal(state, params);
 			// Asked before anything is counted, and first, since a change its
 			// host says has merged is then held against their machines: only
 			// a change read open now, or one whose host won't say, is open.
@@ -678,7 +651,18 @@ async function dispatch(
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
-			return said(saidWithSeal(sealed, undelivered));
+			const whole = saidWithSeal(sealed, undelivered);
+			if (!sealed.ok || !whole.ok || unticked === undefined) {
+				return said(whole);
+			}
+			const put = await untickedPut(unticked, {
+				...(state.questTitle ? { title: state.questTitle } : {}),
+				...(pi.events ? { bus: pi.events } : {}),
+				journal: (line) => appendJourneyEntry(state, line),
+			});
+			return said(
+				put === "" ? whole : { ...whole, message: `${whole.message} ${put}` },
+			);
 		}
 		case "reopen":
 			return reopenQuest(state, params);
