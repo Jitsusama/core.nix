@@ -155,6 +155,36 @@ fn unwritten_for() -> Duration {
     UNWRITTEN_FOR_HERE.get().unwrap_or(UNWRITTEN_FOR)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How much older than the clock says a test has its own thread
+    /// read an unwritten word ([`older_here`]).
+    static OLDER_HERE: std::cell::Cell<Duration> =
+        const { std::cell::Cell::new(Duration::ZERO) };
+}
+
+/// Has the thread that calls it read each unwritten word as `by`
+/// older than the clock says, so a test of how long a word waits
+/// waits for nothing itself.
+#[cfg(test)]
+pub(crate) fn older_here(by: Duration) {
+    OLDER_HERE.set(by);
+}
+
+/// How much older than the clock says this thread reads an unwritten
+/// word: no older.
+#[cfg(not(test))]
+const fn older() -> Duration {
+    Duration::ZERO
+}
+
+/// How much older than the clock says this thread reads an unwritten
+/// word: what a test asked of its own thread.
+#[cfg(test)]
+fn older() -> Duration {
+    OLDER_HERE.get()
+}
+
 /// The name a whole of these bytes goes by in what follows it.
 pub(super) fn named(whole: &[u8]) -> String {
     blake3::hash(whole).to_hex().to_string()
@@ -433,7 +463,8 @@ impl Together {
     /// may.
     pub(super) fn due(&self) -> bool {
         let held = self.held();
-        held.writes && (held.unwritten).is_some_and(|since| since.elapsed() >= unwritten_for())
+        let waited = |since: Instant| since.elapsed() + older() >= unwritten_for();
+        held.writes && held.unwritten.is_some_and(waited)
     }
 
     /// Takes what is unwritten as being written now, and answers
