@@ -2295,6 +2295,28 @@ mod tests {
         Some(served.take(made))
     }
 
+    /// Each way a field is said of a session in the cases below: the
+    /// words a state or a standing may say, and what is no word.
+    fn ways() -> Vec<Value> {
+        let said = [
+            "unreachable",
+            "ended",
+            "parked",
+            "paused",
+            "busy",
+            "waiting",
+            "tide",
+        ];
+        let others = [
+            json!(true),
+            json!(false),
+            json!({"now": 9}),
+            json!(7),
+            Value::Null,
+        ];
+        said.map(Value::from).into_iter().chain(others).collect()
+    }
+
     // No making is let run where sessions say only whether they work
     // or listen and the tree lays no fold it didn't before (sources.rs's
     // `weighed`). So each such field, said each way of each kind of
@@ -2309,23 +2331,7 @@ mod tests {
         let held = held_with_a_fold_to_come;
         let before = held().folds(ms);
         let mut as_served = served_whole(&held(), now);
-        let said = [
-            "unreachable",
-            "ended",
-            "parked",
-            "paused",
-            "busy",
-            "waiting",
-            "tide",
-        ];
-        let said = said.map(Value::from);
-        let others = [
-            json!(true),
-            json!(false),
-            json!({"now": 9}),
-            json!(7),
-            Value::Null,
-        ];
+        let ways = ways();
         let sessions = [
             "session:p",
             "session:e",
@@ -2339,7 +2345,7 @@ mod tests {
             .iter()
             .flat_map(|field| sessions.map(|session| (*field, session)))
         {
-            for value in said.iter().chain(&others) {
+            for value in &ways {
                 // A session going out of reach, or coming back, is named
                 // `reach` by the weighing and made with the rows (turns.rs).
                 if field == "state" && value == "unreachable" {
@@ -2430,23 +2436,7 @@ mod tests {
             "a want, a window and a cell are served, a light making of the same moves \
              none, and a second session that only waits brings a fold: {kinds:?}"
         );
-        let said = [
-            "unreachable",
-            "ended",
-            "parked",
-            "paused",
-            "busy",
-            "waiting",
-            "tide",
-        ];
-        let said = said.map(Value::from);
-        let others = [
-            json!(true),
-            json!(false),
-            json!({"now": 9}),
-            json!(7),
-            Value::Null,
-        ];
+        let ways = ways();
         let sessions = [
             "session:p",
             "session:e",
@@ -2459,7 +2449,7 @@ mod tests {
             .iter()
             .flat_map(|field| sessions.map(|session| (*field, session)))
         {
-            for value in said.iter().chain(&others) {
+            for value in &ways {
                 let inputs = saying(held_with_a_fold_to_come(), session, field, value);
                 if moves(&inputs, &mut as_served) != Some(served::Moved::default()) {
                     brought.push((field, session, value.clone()));
