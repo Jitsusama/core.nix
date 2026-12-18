@@ -5,7 +5,11 @@
 //! reads the realm's balance each [`READ_EVERY`] between its looks
 //! too, and where [`NEED_SAID`] readings together say one more it
 //! asks stopped machines started at once, as many as the reading
-//! says the realm is short ([`Need`]).
+//! says the realm is short ([`Need`]). A placer's word counts once
+//! toward them: its figures are one pass of its own, read many
+//! times over, so a reading that sums a word the last counted one
+//! held, said at the same time, adds nothing ([`words`]), and one
+//! wrong pass starts no machine.
 //!
 //! The machines are those a look would start ([`to_start`],
 //! [`left::before`]), the last the node stopped first, so a
@@ -29,9 +33,11 @@
 //! ([`super::marked`]).
 //!
 //! Nothing here stops a machine: every guard of a stop stands as it
-//! was. What it costs is a start on two readings five seconds apart
-//! that a third would have taken back, which the twenty quiet
-//! minutes of a stop then pay for.
+//! was. What it costs is a start on two readings that a third would
+//! have taken back, five seconds apart where no placer's word is
+//! summed and two words of a placer apart where one is, which the
+//! twenty quiet minutes of a stop then pay for; and a start that
+//! waits for a placer's next word.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -66,35 +72,48 @@ pub(super) const NEED_SAID: u32 = 2;
 /// which what stands up still is up for something else.
 pub(super) const FORGOTTEN_AFTER: Duration = Duration::from_secs(60 * 60);
 
-/// How many readings together said one more, in memory alone.
+/// How many readings together said one more, and the placers'
+/// words the last of them counted summed, in memory alone.
 #[derive(Debug, Default)]
 pub(super) struct Need {
     said: u32,
+    counted: Vec<(String, String)>,
 }
 
 impl Need {
-    /// Takes one reading's `pack`, answering how many machines it
-    /// wants started or starting now: none until [`NEED_SAID`]
-    /// together said one more, then as many as the reading says
-    /// the realm is short, one where it says no count. Any other
-    /// verdict, or none, begins the count again.
+    /// Takes one reading's `pack` that sums no placer's word, as
+    /// the cases ask it ([`Self::read_said`]).
+    #[cfg(test)]
     pub(super) fn read(&mut self, pack: Option<&Pack>) -> usize {
+        self.read_said(pack, &[])
+    }
+
+    /// Takes one reading's `pack` and the placers' `words` it sums
+    /// ([`words`]), answering how many machines it wants started
+    /// or starting now: none until [`NEED_SAID`] together said one
+    /// more, then as many as the reading says the realm is short,
+    /// one where it says no count. A reading is counted toward
+    /// them unless it sums a word the last one counted held, said
+    /// at the same time: that is the same pass of a placer read
+    /// again, which says nothing a second time, though the need
+    /// two said stands while it is read. One that sums no word is
+    /// counted each time. Any other verdict, or none, begins the
+    /// count again and forgets the words.
+    pub(super) fn read_said(&mut self, pack: Option<&Pack>, words: &[(String, String)]) -> usize {
         let Some(short) = pack.filter(|pack| pack.verdict == Some(Verdict::OneMore)) else {
             self.said = 0;
+            self.counted.clear();
             return 0;
         };
-        self.said = self.said.saturating_add(1);
+        let again = self.said > 0 && words.iter().any(|word| self.counted.contains(word));
+        if !again {
+            self.said = self.said.saturating_add(1);
+            self.counted = words.to_vec();
+        }
         if self.said < NEED_SAID {
             return 0;
         }
         short.more.unwrap_or(1).max(1)
-    }
-
-    /// Takes one reading's `pack` as [`Self::read`] does, with the
-    /// placers' `words` it sums.
-    pub(super) fn read_said(&mut self, pack: Option<&Pack>, words: &[(String, String)]) -> usize {
-        let _ = (pack, words);
-        todo!()
     }
 
     /// Whether [`NEED_SAID`] readings together have said one more.
@@ -104,10 +123,23 @@ impl Need {
 }
 
 /// The placers' words `pack` sums that ask for something, each by
-/// its machine and when it was said, as `machines` hold them.
+/// its machine and when its placer said it, as `machines` hold
+/// them: those of the machines the pack says made its sum (its
+/// `said_by`) that hold a run unplaced or whose list is short of a
+/// machine. A word that asks nothing
+/// raises no need, so it holds no reading back. When a word was
+/// said is its placer's to say, and a placer that says one pass
+/// under two times is counted twice.
 pub(super) fn words(pack: Option<&Pack>, machines: &[facts::Machine]) -> Vec<(String, String)> {
-    let _ = (pack, machines);
-    todo!()
+    let held = pack.and_then(|pack| pack.unplaced.as_ref());
+    let said_by = held.map_or(&[][..], |held| held.said_by.as_slice());
+    let asks = |one: &facts::Machine| {
+        let word = one.unplaced.as_deref()?;
+        let asks = word.runs > 0 || word.machines_short.is_some_and(|short| short > 0);
+        asks.then(|| (one.name.clone(), word.said_at.clone()))
+    };
+    let summed = |one: &&facts::Machine| said_by.contains(&one.name);
+    machines.iter().filter(summed).filter_map(asks).collect()
 }
 
 /// The starts an armed node asked at need, in memory alone: a node
@@ -311,7 +343,9 @@ impl<S: Store> Shared<S> {
     /// the placers' lists lack, a look's start so ended is one
     /// machine out and holds back no other, and no more are asked
     /// than may stand named by no list or root's file lets stand
-    /// started for the lists ([`Lists::spare`]). Each
+    /// started for the lists ([`Lists::spare`]). The placers'
+    /// words the reading sums are read from the machines the node
+    /// holds as it is taken ([`words`]). Each
     /// asking is begun here and ends by itself, its line kept in
     /// `folder`. Where those machines give fewer than are wanted
     /// and root's file names a mark, the rest are asked of the
@@ -324,7 +358,8 @@ impl<S: Store> Shared<S> {
         folder: &Path,
     ) {
         let pack = reading.pack.as_deref();
-        let wanted = starting.need.read(pack);
+        let said = words(pack, &self.machines());
+        let wanted = starting.need.read_said(pack, &said);
         if wanted == 0 {
             return;
         }
