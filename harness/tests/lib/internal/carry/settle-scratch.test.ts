@@ -326,7 +326,7 @@ describe("an entry of a scratch a session left", () => {
 				kind: "scratch",
 				path: join(scratch, "runs"),
 				did: "kept",
-				why: "Its removal began and didn't finish, so part of it may be gone (the system's rm refused it). The same asking made again takes what is left of it, once what stopped it is mended.",
+				why: "Its removal began and didn't finish, so part of it may be gone. The same asking made again takes what is left of it: the system's rm refused it",
 			});
 			expect(recorded(at).at(-1)).toMatchObject({ did: "kept" });
 			expect(disk.existsSync(join(closed, "log.txt")), "its log").toBe(true);

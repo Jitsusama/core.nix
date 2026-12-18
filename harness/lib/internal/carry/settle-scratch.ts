@@ -477,7 +477,7 @@ async function shedOne(pass: Pass, name: string): Promise<Became> {
 		// What the system's own tool said names files in the entry, an
 		// earlier writer's choice of words, so only pi's own is passed on.
 		const reason = removalReason(error) ?? "the system's rm refused it";
-		const why = `Its removal began and didn't finish, so part of it may be gone (${reason.replaceAll(folder.at, () => top)}). The same asking made again takes what is left of it, once what stopped it is mended.`;
+		const why = `Its removal began and didn't finish, so part of it may be gone. The same asking made again takes what is left of it: ${reason.replaceAll(folder.at, () => top)}`;
 		said(asked, hypha, now, { ...line, did: "kept", why });
 		return "kept";
 	} finally {
