@@ -178,6 +178,8 @@ LANDINGS = [
         "ref": "core.nix#2138",
         "what": CLOSING,
         "person": TRY,
+        # Said as one to try: a landing that says no kind asks nothing.
+        "noticeKind": "interest",
     },
 ]
 # The three lines the paused session pins above its input, as the harness says them into its
@@ -8263,6 +8265,8 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
         "ref": "core.nix#6051",
         "what": "A Step Keeps Its Landing",
         "person": f"{trying} It stays.",
+        # Said as one to try: said after the daemon started, one of no kind asks nothing.
+        "noticeKind": "interest",
     }
     lay("TRYSTP", "Trying Quest", {"state": "listening", "busy": False, "landings": [landing]})
     try:
