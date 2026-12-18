@@ -142,10 +142,22 @@ fn above(cgroup: &str) -> impl Iterator<Item = &str> {
 }
 
 /// A cgroup by the last two parts of its path, its slice and itself, as
-/// the programs holding most memory are named (src/pressure.rs).
+/// the programs holding most memory are named (src/pressure.rs). One
+/// that isn't below an account's manager is said to be the machine's:
+/// the machine and the account each have a background.slice, and a unit
+/// of the same name in each.
 pub fn short(cgroup: &str) -> String {
     let parts: Vec<&str> = cgroup.rsplit('/').take(2).collect();
-    parts.into_iter().rev().collect::<Vec<_>>().join("/")
+    let name = parts.into_iter().rev().collect::<Vec<_>>().join("/");
+    let managed = above(cgroup).any(|cgroup| {
+        let unit = cgroup.rsplit('/').next().unwrap_or(cgroup);
+        unit.starts_with("user@") && unit.ends_with(".service")
+    });
+    if managed {
+        name
+    } else {
+        format!("the machine's {name}")
+    }
 }
 
 #[cfg(test)]
@@ -305,6 +317,35 @@ mod tests {
 
         let names: Vec<&str> = grew.iter().map(|(name, _)| name.as_str()).collect();
         assert_eq!(names, ["a/5.scope", "a/4.scope", "a/3.scope"]);
+    }
+
+    // The machine and the account each run a guard in a slice named
+    // background.slice, and at 05:45Z on 18 December 2026 a stall named
+    // «background.slice/disk-guard.service» for one of them, which the
+    // guard's keeper couldn't tell from the other.
+    #[test]
+    fn a_cgroup_outside_an_account_s_manager_is_named_as_the_machine_s() {
+        let named: Vec<String> = [
+            format!("{MANAGER}/background.slice/disk-guard.service"),
+            "background.slice/disk-guard.service".to_owned(),
+            format!("{MANAGER}/app.slice/app-dbus.slice/dbus.service"),
+            "system.slice".to_owned(),
+            MANAGER.to_owned(),
+        ]
+        .iter()
+        .map(|cgroup| short(cgroup))
+        .collect();
+
+        assert_eq!(
+            named,
+            [
+                "background.slice/disk-guard.service",
+                "the machine's background.slice/disk-guard.service",
+                "app-dbus.slice/dbus.service",
+                "the machine's system.slice",
+                "the machine's user-1000.slice/user@1000.service",
+            ]
+        );
     }
 
     #[test]
