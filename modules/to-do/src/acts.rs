@@ -396,6 +396,7 @@ impl Acts {
         marked(records, afar);
         back::offered(records, afar);
         self.owing(records, afar);
+        self.awaited(records, afar);
         self.turning(records);
         self.told(records, afar);
     }

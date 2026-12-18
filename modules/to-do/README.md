@@ -431,7 +431,12 @@ carries home and the daemon follows ([`src/acts/turned.rs`][turned]):
   is told that it was turned back, how often, and how long the why is,
   never the why's letters.
 - Neither yet: the done awaits, with no clock. A session heard and
-  silent is never read as a no.
+  silent is never read as a no. The to-do's record says so while it
+  does, `awaiting: {"since": …}` with when he gave it, beside the
+  `owed` one bears whose done hasn't reached its session: its row
+  stays away, and the launcher's History says of his done which it is
+  (DM2UB0, 2026-12-18). A done still owed, or given on a saying its
+  session has since raised anew, bears none.
 
 The mark leaves with the to-do, once its session raises it anew, or
 once it asks something else of him (its title, steps, time or deadline,
