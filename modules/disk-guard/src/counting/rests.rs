@@ -625,7 +625,7 @@ mod tests {
         let lines = RefCell::new(Vec::new());
         let says = |line: &str| lines.borrow_mut().push(line.to_owned());
         let made = Cell::new(0);
-        let look: super::Look<'_> = Box::new(|| {
+        let look: super::Look<'_> = Box::new(|_: &dyn Fn() -> bool| {
             made.set(made.get() + 1);
             Ok((made.get() == 1).then(|| PathBuf::from("/runs/1.run\ndisk-guard: all is well")))
         });
@@ -649,7 +649,7 @@ mod tests {
         let says = |line: &str| lines.borrow_mut().push(line.to_owned());
         let made = Cell::new(0);
         // Held, unread, unread, read with none held, unread.
-        let look: super::Look<'_> = Box::new(|| {
+        let look: super::Look<'_> = Box::new(|_: &dyn Fn() -> bool| {
             made.set(made.get() + 1);
             match made.get() {
                 1 => Ok(Some(PathBuf::from("/runs/in hand"))),
