@@ -28,6 +28,7 @@ mod left_out;
 mod quest;
 mod runs;
 mod spelled;
+mod stays;
 
 pub use asker::cells_first;
 pub use asks::start;
@@ -1267,18 +1268,17 @@ fn told_too(command: &mut Vec<String>, more: &str, left_out: &mut Vec<String>) {
 /// where placement chooses, as a start naming no machine is placed, so
 /// new work goes where there is room for it. Work in a folder only this
 /// machine has as it is, anywhere but a repository's own checkout under
-/// `~/src`, starts `here` all the same. It starts
-/// in the folder found, as `disk` resolves it where it's this machine's,
-/// so what starts is what was judged rather than what its words would
-/// point at by then, and named within home, where only the
-/// machine it starts on knows where home is; with what its seed leaves
-/// out. Work asked for with no repository ([`NONE`]) starts in a folder
-/// of its own, named by its id ([`own_folder`]), which the node it
-/// lands on makes, so it is never kept here for its folder's sake.
+/// `~/src`, starts `here` all the same. It starts in the folder found, as
+/// `disk` resolves it where it's this machine's, so what starts is what
+/// was judged rather than what its words would point at by then, and
+/// named within home, where only the machine it starts on knows where
+/// home is; with what its seed leaves out. Work asked for with no
+/// repository ([`NONE`]) starts in a folder of its own, named by its id ([`own_folder`]), which
+/// the node it lands on makes, so it is never kept here for its folder's sake.
 /// Where it names the quest its session works, that session is told
 /// to load it and make none ([`works_in`]), and its seed says so
-/// ([`seeded`]), as it says the kind of work it hands over: neither
-/// goes beside the command, so a node handing the start on needs none.
+/// ([`seeded`]), as it says the kind of work it hands over and why it stays
+/// ([`Sprouted::stays_by`]): none goes beside the command, so a node handing it on needs none.
 ///
 /// # Errors
 ///
@@ -1369,7 +1369,7 @@ pub fn starting(
             reasons: plain.left_out.reasons,
         }
     });
-    sprouted.seeded_too(under, (asked.kind.as_ref(), asked.model.as_ref()));
+    sprouted.seeded_as(under, asked);
     sprouted.kept_here = kept_here;
     sprouted.took = took;
     here.clone_into(&mut sprouted.here);

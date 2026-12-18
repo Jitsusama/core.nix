@@ -1,7 +1,8 @@
 //! What a worker socket holds a sprout to before it reads who asks:
 //! its words, the cell its work comes from, the quest it names, the
 //! id it names for its quest to be made under, the gift it asks of
-//! that quest and the taints it says its work tolerates. One refused here costs no
+//! that quest, why it says its session stays beside a quest, and the
+//! taints it says its work tolerates. One refused here costs no
 //! reading of a hold, and the node's log says a line of it, since no
 //! line after would.
 
@@ -26,6 +27,7 @@ type Said<'a> = (String, Named<'a>);
 /// asker, a fence other than the strict one, a cell that is none, a
 /// quest that is no id, an id for its quest to be made under that it
 /// may not name ([`made_as`]), a gift of no quest ([`gives_unnamed`]),
+/// why its session stays beside a quest ([`stays_unseeded`]),
 /// or more taints or a longer one than a
 /// sprout may name ([`keys_refused`]): in the words its asker hears,
 /// of which the log says its line ([`RefusedAt::said`]).
@@ -45,6 +47,22 @@ fn gives_unnamed(quest: Option<&str>, give: bool, here: &str) -> Option<String> 
         format!(
             "{here} takes `give` on a sprout only with `quest`, the hypha it gives, so nothing \
              was started: name the hypha or leave `give` out"
+        )
+    })
+}
+
+/// What refuses a sprout on `here` that says why its session
+/// `stays` and names the `quest` its lane works: such a lane makes
+/// no hypha, so it is handed no seed, and a seed alone carries the
+/// why. Started all the same, its session would be carried off its
+/// machine as any other is, which is what the word is said to
+/// prevent.
+fn stays_unseeded(quest: Option<&str>, stays: bool, here: &str) -> Option<String> {
+    (stays && quest.is_some()).then(|| {
+        format!(
+            "{here} hands a lane that names the hypha it works on no seed, and only a seed \
+             says why its session stays, so nothing was started: leave `quest` out, its \
+             session making a hypha of its own, or leave `stays` out"
         )
     })
 }
@@ -95,6 +113,8 @@ fn read<'a>(asked: &'a Sprouting, (realm, here): (&str, &str)) -> Result<Said<'a
     let under = made_as(quest, asked.quest_as.as_deref(), here);
     let under = under.map_err(|why| (why, Some(RefusedAt::NOT_MADE_AS)))?;
     gives_unnamed(quest, asked.give, here).map_or(Ok(()), |why| Err((why, None)))?;
+    let unseeded = stays_unseeded(quest, asked.stays.is_some(), here);
+    unseeded.map_or(Ok(()), |why| Err((why, None)))?;
     keys_refused(&asked.tolerates, realm).map_or(Ok(()), |why| Err((why, None)))?;
     Ok((words.to_owned(), (from, quest, under)))
 }

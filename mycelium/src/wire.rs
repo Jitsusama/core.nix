@@ -130,7 +130,7 @@ pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod spawned;
 pub use spawned::Spawned;
 mod sprout;
-pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout};
+pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout, WhyItStays};
 mod stands;
 pub use stands::{FailedCarry, Stands, StandsOn, StandsSaid};
 mod start;
