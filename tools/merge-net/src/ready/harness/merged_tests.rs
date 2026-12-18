@@ -605,25 +605,38 @@ fn a_run_with_an_older_main_stands_where_main_has_since_moved_no_path_the_head_m
 }
 
 #[test]
-fn a_run_with_an_older_main_lets_no_head_by_where_main_has_since_moved_a_path_of_the_heads() {
+fn a_run_with_an_older_main_stands_where_main_has_since_moved_of_the_heads_paths_only_the_rules() {
     // Both wrote to a list main gives to the rules alone, which the
-    // run weighed; main then writes to it again.
+    // run weighed; main then writes to it again. On 18 December a head
+    // was turned back twice in eighteen minutes, the second time for a
+    // folder's note main moved after its run of eleven minutes passed.
     let two = crossed("merged-past-given", Some("data/*.txt\n"), None);
     let list = two.repo.join("harness/data/list.txt");
     fs::write(list, "one\ntwo\nthree\nmain's again\nfive\nmain's\n").unwrap();
     let later = kept(&two.repo);
     let said = past(&two, "past-given", (&two.main, &later));
     let of = format!(
-        "it was merged with the main {}, and origin's main has since moved 1 path(s) of \
-         harness/ that the head moved too, such as harness/data/list.txt, which no rules \
-         read beside the head's: lay the run again",
-        short(&two.main)
+        "main's rules passed over the folder git makes of main {} and the head, {} (",
+        short(&two.main),
+        short(&two.made(&two.main))
     );
     fs::remove_dir_all(&two.repo).unwrap();
+    let told = said.expect(
+        "a run was let go for a path main gives to the rules alone, which main moved \
+         again since",
+    );
     assert!(
-        matches!(&said, Err(Unweighed::Not(why)) if why.ends_with(&of)),
-        "a path main gives to the rules alone, moved since the run by main and before it \
-         by the head, was let by on that run: {said:?}"
+        told.contains(&of)
+            && told.contains(
+                "), since which origin's main has moved 1 path(s) of harness/: 1 the head \
+                 moved too, harness/data/list.txt, each given to the rules alone by main's \
+                 harness/scripts/both-moved-by-rules.txt, whose rules ran before main moved \
+                 it again and not since; none of them is what its gate judges by; that \
+                 main's copies ran"
+            ),
+        "a head let by past a path the rules alone hold isn't told which run stands, \
+         which path main moved again, that main's list gives it to the rules, or that \
+         no rules ran since: {told}"
     );
 }
 

@@ -10,6 +10,9 @@
 //! machine's starts could do it from the person's machine and from
 //! no machine in the cloud.
 
+// The hour's moves, asked of the machine that made this one.
+mod moves;
+
 use tokio::io::{AsyncWriteExt as _, BufReader, Lines};
 use tokio::net::unix::OwnedReadHalf;
 

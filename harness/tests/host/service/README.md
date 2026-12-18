@@ -144,6 +144,20 @@ itself, and follows nothing with no way to exit or as no job, saying
 why; a Linux unit given a way to exit still asks systemctl. A restart
 onto the install's host code waits for a host given to go first, and
 one for the heap or a new unit alone asks none.
+way-back.test.ts checks what a host says before it restarts itself,
+over what it is given to hold: a case each for an idle, a busy and a
+parked conversation, one in a process of its own, one whose session
+file is gone and one the roster doesn't hold, each named with why and
+counted, one the host could not resume named apart, a host holding
+nothing, and a file's own characters kept from ending a line; and the
+steps a restart says, on systemd's road, on a Mac's and refused.
+serve-way-back.test.ts serves whole hosts with a window attached: the
+sentence a restart's stop draws on it before `restarting`, the stop's
+steps in the journal, and none of either once the restart is refused
+or the stop is no restart's. restart-way-back.test.ts follows a host
+whose heap has it restart, as a unit and as a launchd job: the way
+back said after the restart's line and before the first step, and a
+restart systemd refused taken back.
 came-back.test.ts checks what a ready host says it came back on and
 how the attended host reads its realm's background host by it, over an
 install and a runtime folder of the case's own and a real socket that

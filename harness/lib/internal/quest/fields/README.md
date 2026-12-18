@@ -9,7 +9,9 @@ orchestrator), the hypha whose Context it names as the one it works to
 (`works-to`), the hyphae it is tied to and why (`ties`), the needs its
 cell took from other cells (`serves`) and
 the cell its work split from (`split-from`), which presence says as
-mycelium's node reads them. A hypha whose session a cell started also
+mycelium's node reads them. Who asked for a hypha is read from its
+`asker` (`asker.ts`), and for a ramus as it closes as the hypha that
+leads it, while that stands (`ramus-leading.ts`). A hypha whose session a cell started also
 says when the start was counted (`split-at`) and the telling it came
 after (`split-told`), written once as it is made by
 `extensions/quest-workflow/sessions/split-at-birth.ts` and read by no

@@ -67,6 +67,7 @@
 //! node is to be started letting links rest until those are.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::business::Held;
 use crate::facts::{Machine, Readiness};
@@ -334,7 +335,26 @@ pub(super) fn of(
         says: said(&rows),
         weighs: Rest::WEIGHS.map(str::to_owned).to_vec(),
         machines: rows,
+        link_looks: BTreeMap::new(),
     }
+}
+
+/// `said` with how many looks this process's link with each machine
+/// it names made at what the node shares, under `places`, by what
+/// each look was ([`Places::looks_linked`]): for whoever asks the
+/// node's rests, since nothing of a look is logged. Counts alone,
+/// read from memory: the judgement stands as it was said, and what
+/// acts on it ([`super::rested`]) is handed none of them. What was
+/// counted of a machine `said` doesn't name, one this process
+/// links none of, is forgotten with the asking, so a node that
+/// links new machines by the hour keeps counts of those it links
+/// alone. A node that shares nothing says none.
+pub(super) fn looked(mut said: Rests, places: Option<&Arc<Places>>) -> Rests {
+    if let Some(places) = places {
+        let linked = said.machines.iter().map(|one| one.machine.as_str());
+        said.link_looks = places.looks_linked(linked);
+    }
+    said
 }
 
 /// What a node of this build weighs of no machine yet, as the line a

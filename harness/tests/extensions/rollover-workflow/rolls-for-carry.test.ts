@@ -13,6 +13,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import rolloverWorkflow from "../../../extensions/rollover-workflow/index.ts";
 import { rollsFor } from "../../../lib/internal/carry/rolls-here.ts";
 import { ROLLOVER_CARRY } from "../../../lib/internal/session/rollover.ts";
+import {
+	BEHIND_CARRY,
+	START_BEHIND,
+} from "../../../lib/internal/session/start-behind.ts";
 import { type FakePi, fakePi } from "../../support/fake-pi.ts";
 
 /** A machine's word that its arrival lays a rolled log's parent. */
@@ -83,6 +87,19 @@ describe("a session's roll as a carry is handed it", () => {
 			return typeof message?.content === "string" ? [message.content] : [];
 		});
 		expect(texts, "only what the compaction kept").toEqual(["kept"]);
+	});
+
+	it("keeps who the session's node said is behind its start, which the node where it lands can't say", async () => {
+		const launched = { at: 1, words: "c".repeat(64), from: "tern" };
+		const sessions = await started();
+		sessions.appendCustomEntry(START_BEHIND, launched);
+
+		const { rolls } = rollsFor(sessions, "skiff", LAYS);
+		const rolled = rolls?.roll("/store/log.jsonl.parent");
+
+		expect(rolled?.record.carried).toMatchObject({
+			[BEHIND_CARRY]: launched,
+		});
 	});
 
 	it("is handed for no machine that doesn't say it lays the parent, which is named as laying none where it gave a word, and for no session whose pi has closed", async () => {

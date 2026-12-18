@@ -148,7 +148,7 @@ What `../wire.rs` keeps apart from itself for its length:
   every reply a client of the socket may read.
 - `rests.rs`: which machines a node would let its link with rest,
   and what keeps each link, as a socket answers an ask for its
-  rests.
+  rests, with how many looks its link with each made.
 - `returned.rs`: what a session's own machine's node says of its
   return after a boot and of the holds it stood in before, read so
   that a word this build can't read costs that word alone and is

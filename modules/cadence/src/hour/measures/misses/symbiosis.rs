@@ -69,7 +69,7 @@ const PAST: i64 = DAY;
 const SLACK_MS: i64 = 3_600_000;
 
 /// The latest the hour after another's reads, in ms: the timer runs it at
-/// ten past each hour to within 30 s, with a few minutes' room. One
+/// thirteen past each hour to within a second, with a few minutes' room. One
 /// orchestrator handing the role to another held it no later than this past
 /// its own last hour, so a keep that failed at the handoff, leaving the hour
 /// after to hand it off again, can't stretch what it said that counts.

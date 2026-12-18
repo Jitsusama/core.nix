@@ -103,6 +103,9 @@ impl Carries {
         {
             return Err(crate::link::settle::landed::link_from_before(machine));
         }
+        if matches!(carried.0, Carried::Moves { .. }) && !self.0.contains(&Newer::Moves) {
+            return Err(crate::moves::asked::link_from_before(machine));
+        }
         let (kind, unread) = match &carried.0 {
             // A node that declares itself a worker lets by a take
             // that names a machine beside it, and says so, for the
@@ -149,6 +152,7 @@ impl Carries {
             | Carried::Settle { .. }
             | Carried::LayAhead(_)
             | Carried::SettleLanded(_)
+            | Carried::Moves { .. }
             | Carried::Steer { .. }
             | Carried::Update
             | Carried::Carry { .. }
@@ -200,52 +204,76 @@ mod tests {
 
     /// The word a link says each kind under, in the order it writes
     /// them after its machine.
-    const WORDS: [(&str, Newer); 30] = [
-        ("reopens", Newer::Reopening),
-        ("hyphae", Newer::Hypha),
-        ("senses", Newer::Senses),
-        ("runs", Newer::Run),
-        ("takes", Newer::Take),
-        ("stood", Newer::Stood),
-        ("stays", Newer::Stays),
-        ("held", Newer::Held),
+    const WORDS: &[(&str, Newer)] = &[
         ("beside", Newer::Beside),
         ("braked", Newer::Braked),
-        ("copies", Newer::Copies),
-        ("unbegun", Newer::Unbegun),
-        ("weighs", Newer::Weighs),
-        ("stands", Newer::Stands),
-        ("uses", Newer::Uses),
-        ("stops", Newer::Stops),
-        ("starts_of", Newer::StartsOf),
-        ("starts_named", Newer::StartsNamed),
-        ("entries", Newer::Entries),
-        ("feeds", Newer::Feeds),
-        ("entries_as", Newer::EntriesAs),
+        ("carries_starts", Newer::CarriesStarts),
         ("chemosense", Newer::Chemosense),
-        ("regrows", Newer::Regrows),
+        ("copies", Newer::Copies),
+        ("entries", Newer::Entries),
+        ("entries_as", Newer::EntriesAs),
+        ("feeds", Newer::Feeds),
+        ("held", Newer::Held),
+        ("hyphae", Newer::Hypha),
+        ("joins_back", Newer::JoinsBack),
+        ("lays_ahead", Newer::LaysAhead),
         ("machine_moved", Newer::MachineMoved),
+        ("moves", Newer::Moves),
+        ("regrows", Newer::Regrows),
+        ("reopens", Newer::Reopening),
+        ("runs", Newer::Run),
+        ("senses", Newer::Senses),
         ("sessions", Newer::Sessions),
         ("settles", Newer::Settles),
-        ("joins_back", Newer::JoinsBack),
-        ("carries_starts", Newer::CarriesStarts),
-        ("lays_ahead", Newer::LaysAhead),
         ("settles_landed", Newer::SettlesLanded),
+        ("stands", Newer::Stands),
+        ("starts_named", Newer::StartsNamed),
+        ("starts_of", Newer::StartsOf),
+        ("stays", Newer::Stays),
+        ("stood", Newer::Stood),
+        ("stops", Newer::Stops),
+        ("takes", Newer::Take),
+        ("unbegun", Newer::Unbegun),
+        ("uses", Newer::Uses),
+        ("weighs", Newer::Weighs),
     ];
 
     /// The line of a link that reaches osprey and carries nothing, as
     /// this build writes it: each word said, and said `false`.
     const NONE: &str = concat!(
-        r#"{"Carry":{"machine":"osprey","reopens":false,"hyphae":false,"#,
-        r#""senses":false,"runs":false,"takes":false,"stood":false,"#,
-        r#""stays":false,"held":false,"beside":false,"braked":false,"#,
-        r#""copies":false,"unbegun":false,"weighs":false,"stands":false,"#,
-        r#""uses":false,"stops":false,"starts_of":false,"#,
-        r#""starts_named":false,"entries":false,"feeds":false,"#,
-        r#""entries_as":false,"chemosense":false,"regrows":false,"#,
-        r#""machine_moved":false,"sessions":false,"settles":false,"#,
-        r#""joins_back":false,"carries_starts":false,"lays_ahead":false,"#,
-        r#""settles_landed":false}}"#,
+        r#"{"Carry":{"machine":"osprey""#,
+        r#","beside":false"#,
+        r#","braked":false"#,
+        r#","carries_starts":false"#,
+        r#","chemosense":false"#,
+        r#","copies":false"#,
+        r#","entries":false"#,
+        r#","entries_as":false"#,
+        r#","feeds":false"#,
+        r#","held":false"#,
+        r#","hyphae":false"#,
+        r#","joins_back":false"#,
+        r#","lays_ahead":false"#,
+        r#","machine_moved":false"#,
+        r#","moves":false"#,
+        r#","regrows":false"#,
+        r#","reopens":false"#,
+        r#","runs":false"#,
+        r#","senses":false"#,
+        r#","sessions":false"#,
+        r#","settles":false"#,
+        r#","settles_landed":false"#,
+        r#","stands":false"#,
+        r#","starts_named":false"#,
+        r#","starts_of":false"#,
+        r#","stays":false"#,
+        r#","stood":false"#,
+        r#","stops":false"#,
+        r#","takes":false"#,
+        r#","unbegun":false"#,
+        r#","uses":false"#,
+        r#","weighs":false"#,
+        "}}",
     );
 
     /// The line of a link that reaches osprey, each word of [`WORDS`] in
@@ -317,7 +345,7 @@ mod tests {
 
     #[test]
     fn each_word_of_a_links_line_said_alone_reads_as_its_own_kind() {
-        for (word, kind) in WORDS {
+        for &(word, kind) in WORDS {
             let alone = format!(r#"{{"Carry":{{"machine":"osprey","{word}":true}}}}"#);
 
             assert_eq!(
@@ -416,6 +444,24 @@ mod tests {
         assert!(
             machine.starts_with("invalid type: integer `7`, expected a string"),
             "a machine that is no name: {machine}"
+        );
+    }
+
+    // A node reads the line by its words and by no order, so the
+    // order a link writes them in is the one that keeps two changes
+    // apart: alphabetical. A word added out of its place fails here.
+    #[test]
+    fn a_link_of_this_build_writes_its_words_in_alphabetical_order() {
+        let written =
+            serde_json::to_string(&carries("osprey", true)).expect("the ask is written as JSON");
+        let words: Vec<&str> = (written.split('"').skip(1).step_by(2))
+            .filter(|word| !["Carry", "machine", "osprey"].contains(word))
+            .collect();
+        let mut ordered = words.clone();
+        ordered.sort_unstable();
+        assert_eq!(
+            words, ordered,
+            "wanted each word after the machine written at its alphabetical place"
         );
     }
 }

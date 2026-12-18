@@ -1,7 +1,14 @@
 //! Which machines a node would let its link with rest, and what keeps
-//! each link, as a socket answers an ask for its rests.
+//! each link, as a socket answers an ask for its rests, with how many
+//! looks its link with each made at what it shares.
 
-use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
+
+/// How many looks a link made, by a name of what each was.
+type Looks = BTreeMap<String, u64>;
 
 /// Which of the machines a node links itself it would let its link
 /// with rest, as it judges now ([`super::Request::Rests`]). Nothing
@@ -21,6 +28,46 @@ pub struct Rests {
     /// the order of their names, as [`super::Business::linked`] names
     /// them.
     pub machines: Vec<Rest>,
+    /// How many looks the node's own link with each of those
+    /// machines made at what the node shares, by the machine's
+    /// name and, under it, by a name of what each look was
+    /// ([`crate::share::exchange::Places::looks_linked`]): no more
+    /// machines than the node links, and a handful of names each.
+    /// They are counts, and weigh nothing of whether a link rests;
+    /// they are kept in memory alone, so a node started again
+    /// counts from nothing. A machine no such look was made with
+    /// is left out, and the whole where no look was counted, as at
+    /// a node that shares nothing. The names are open: one a later
+    /// node says is kept as any other. Read whole or not at all
+    /// ([`looks_read`]), so a judgement is never lost to a count.
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "looks_read"
+    )]
+    pub link_looks: BTreeMap<String, Looks>,
+}
+
+/// Reads what an answer says of its links' looks, whatever its
+/// shape: an object that holds, by each machine's name, an object
+/// of counts, and anything else, misshapen in any part, as not
+/// said. The counts ride on an answer whose cargo is a judgement,
+/// so no shape of them costs a reader the rest of it.
+fn looks_read<'de, D: Deserializer<'de>>(said: D) -> Result<BTreeMap<String, Looks>, D::Error> {
+    let Value::Object(said) = crate::heard::word(said)? else {
+        return Ok(BTreeMap::new());
+    };
+    let counts = |looks: &Value| -> Option<Looks> {
+        let named = looks.as_object()?.iter();
+        named
+            .map(|(name, count)| Some((name.clone(), count.as_u64()?)))
+            .collect()
+    };
+    let read: Option<BTreeMap<String, Looks>> = said
+        .iter()
+        .map(|(machine, looks)| Some((machine.clone(), counts(looks)?)))
+        .collect();
+    Ok(read.unwrap_or_default())
 }
 
 /// A machine a node links itself, and what keeps the node's link

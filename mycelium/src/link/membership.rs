@@ -29,7 +29,11 @@ pub(crate) use withdrawn::withdrawn;
 /// What this end of a link speaks; an end refuses one that speaks another.
 pub const VERSION: u32 = 1;
 
-/// What an end of a link says of itself, first.
+/// What an end of a link says of itself, first. After its machine,
+/// realm and version its words stand in alphabetical order, which is
+/// the order they are written in. An end reads them by name, so a
+/// word added goes at its place among them and two changes that each
+/// add one touch lines apart.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -42,310 +46,12 @@ pub struct Hello {
     pub realm: String,
     /// The link's version it speaks.
     pub version: u32,
-    /// Whether it says what its machine is, and keeps what the other end
-    /// says; an end older than this does neither, and would end a link
-    /// that sent it.
+    /// Whether it takes an arrangement the other end's node keeps
+    /// ([`Frame::Arrangement`](super::Frame::Arrangement)) for its
+    /// own node. An end older than this skips one, as a frame it
+    /// can't read, so none is sent to an end that doesn't say this.
     #[serde(default)]
-    pub facts: bool,
-    /// Whether it carries starts, asked of its machine's node and
-    /// answered; an end older than this does neither, and would end a
-    /// link that asked.
-    #[serde(default)]
-    pub starts: bool,
-    /// Whether it carries steers, writing them into its sessions' inboxes
-    /// and carrying talks' replies back; an end older than this does
-    /// neither, and would end a link that sent one.
-    #[serde(default)]
-    pub steers: bool,
-    /// Whether its way to the other end's machine can release that machine
-    /// once it hands over, as a provider's program can a machine it lent;
-    /// only an end that dialled one says so, and an end older than this
-    /// is never handed over to.
-    #[serde(default)]
-    pub releases: bool,
-    /// Whether it carries asks to update its machine, handing one to its
-    /// node when its key proved who asked and refusing it otherwise; an
-    /// end older than this does neither, and would end a link that asked.
-    #[serde(default)]
-    pub updates: bool,
-    /// Whether it carries runs, handing one to its node when its key
-    /// proved who asked and refusing it otherwise, and streaming back what
-    /// it says; an end older than this does neither, and would end a link
-    /// that asked.
-    #[serde(default)]
-    pub runs: bool,
-    /// Whether it carries the person's carry of a quest's sessions off
-    /// its machine, running the carry there when its key proved the
-    /// machine and the asking end saw the person ask, and refusing it
-    /// otherwise; an end older than this does neither, and would end a
-    /// link that asked.
-    #[serde(default)]
-    pub carries: bool,
-    /// Whether its node takes the carry a lane's starter asks of the
-    /// machine the lane stands on, judging it by its own book; an end
-    /// older than this drops who asks and would carry it as its
-    /// maker's program's, so none is asked of it.
-    #[serde(default)]
-    pub carries_starts: bool,
-    /// Whether it tells of the carries its machine's node ordered, and
-    /// keeps those the other end tells of so the person sees them from
-    /// here; an end older than this does neither, and would end a link
-    /// that told it.
-    #[serde(default)]
-    pub shows: bool,
-    /// Whether it carries an end of a session held on its machine, ending
-    /// it there when its key proved the machine and the asker may end
-    /// it, and refusing it otherwise; an end older than this does
-    /// neither, and would end a link that asked.
-    #[serde(default)]
-    pub ends: bool,
-    /// Whether it carries the end a starting cell asks of its own start,
-    /// asking its node, which ends it only where it booked that start as
-    /// an agent's relayed from the asking end's machine; an end older
-    /// than this can't read who asks, and would end a link that asked.
-    #[serde(default)]
-    pub ends_starts: bool,
-    /// Whether its node judges a reopening relayed to it, taking pi's
-    /// bare resume of a session only where that session ended there; an
-    /// end older than this takes one as any start, so none is asked of it.
-    #[serde(default)]
-    pub reopens: bool,
-    /// Whether it carries lends of model calls, handing a worker's to its
-    /// machine's lender and streaming back what it answers, and refusing
-    /// every other machine's; an end older than this does neither, and
-    /// would end a link that asked.
-    #[serde(default)]
-    pub lends: bool,
-    /// Whether it keeps a session the other end parked as parked, its
-    /// process gone and its address still there to send to, so it hears
-    /// of one; an end older than this would take one as running.
-    #[serde(default)]
-    pub parks: bool,
-    /// Whether its node runs the person's run sent to it as an agent's
-    /// (`asked_by`) through a shell that reads no profile of its home and
-    /// finds no tool there; an end older than this drops `asked_by` and
-    /// runs it through the login shell, profile and all, so none is asked
-    /// of it.
-    #[serde(default)]
-    pub plain_runs: bool,
-    /// Whether it carries a fed run's input, taking each piece of it
-    /// the other end says ([`Frame::Feed`](super::Frame::Feed)) for
-    /// its node and saying when it takes one more; an end older than
-    /// this reads no piece, so a run that is fed is not asked of it.
-    #[serde(default)]
-    pub feeds: bool,
-    /// Whether it hands the lend it is handed on to its node, which lends
-    /// its own sessions from it where it came from the machine that node
-    /// borrows from; an end older than this would end a link that handed
-    /// it one.
-    #[serde(default)]
-    pub hands: bool,
-    /// Whether it takes a presence it was sent as what moved of it since
-    /// ([`Frame::Patch`](super::Frame::Patch)), making it whole against
-    /// the presence last heard; an end older than this would skip one and
-    /// keep the presence it last had, so none is sent it.
-    #[serde(default)]
-    pub patches: bool,
-    /// Whether it carries asks to take a signed build
-    /// ([`Frame::Take`](super::Frame::Take)), handing one to its node
-    /// when its key proved the machine whose node was asked and refusing
-    /// it otherwise; an end older than this does neither, and would end
-    /// a link that asked.
-    #[serde(default)]
-    pub takes: bool,
-    /// Whether it carries asks to take pi as it carries other takes; an
-    /// end older than this reads one as a take it can't read, which
-    /// ends its link, so none is asked of it.
-    #[serde(default)]
-    pub takes_pi: bool,
-    /// Whether it asks its node how the take of the build its
-    /// machine runs went ([`Frame::Stood`](super::Frame::Stood)), or
-    /// refuses it saying why; an end older than this skips the
-    /// frame, as one it can't read, so the asker would wait on an
-    /// answer that never comes, and none is asked of it.
-    #[serde(default)]
-    pub stood: bool,
-    /// Whether it hands its node an ask to lay or lift the mark that
-    /// keeps its machine on the build it runs
-    /// ([`Frame::Stays`](super::Frame::Stays)), or refuses it saying
-    /// why; an end older than this skips the frame, as one it can't
-    /// read, so the asker would wait on an answer that never comes,
-    /// and none is asked of it.
-    #[serde(default)]
-    pub stays: bool,
-    /// Whether it hands its node the other end's ask whether an
-    /// arrival began no session here
-    /// ([`Frame::Unbegun`](super::Frame::Unbegun)), or refuses it
-    /// saying why; an end older than this skips the frame, as one it
-    /// can't read, so the asker would wait on an answer that never
-    /// comes, and none is asked of it.
-    #[serde(default)]
-    pub unbegun: bool,
-    /// Whether it hands its node the other end's ask to regrow a
-    /// session its machine keeps the line of
-    /// ([`Frame::Regrow`](super::Frame::Regrow)), or refuses it
-    /// saying why; an end older than this skips the frame, as one it
-    /// can't read, so the asker would wait on an answer that never
-    /// comes, and none is asked of it.
-    #[serde(default)]
-    pub regrows: bool,
-    /// Whether it weighs an arrival the other end would ask, as it
-    /// would answer one, and starts nothing
-    /// ([`Frame::Weigh`](super::Frame::Weigh)), or refuses it saying
-    /// why; an end older than this skips the frame, as one it can't
-    /// read, so the asker would wait on an answer that never comes,
-    /// and none is asked of it.
-    #[serde(default)]
-    pub weighs: bool,
-    /// Whether it hands its node the other end's ask how sessions
-    /// stand here ([`Frame::Stands`](super::Frame::Stands)), or
-    /// refuses it saying why; an end older than this skips the
-    /// frame, as one it can't read, so the asker would wait on an
-    /// answer that never comes, and none is asked of it.
-    #[serde(default)]
-    pub stands: bool,
-    /// Whether it hands its node the other end's ask what sessions
-    /// use here ([`Frame::Uses`](super::Frame::Uses)), or refuses
-    /// it saying why; an end older than this skips the frame, as
-    /// one it can't read, so none is asked of it.
-    #[serde(default)]
-    pub uses: bool,
-    /// Whether it answers [`Frame::Sessions`](super::Frame::Sessions),
-    /// which an end older than this skips, so none is asked of it.
-    #[serde(default)]
-    pub sessions: bool,
-    /// Whether it hands its node a secret's value the other end's
-    /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
-    /// or refuses it saying why; an end older than this skips the
-    /// frame, as one it can't read, so no value is sent to it.
-    #[serde(default)]
-    pub secrets: bool,
-    /// Whether it hands its node the other end's ask that a stop's
-    /// record be kept or dropped
-    /// ([`Frame::Stops`](super::Frame::Stops)), or refuses it saying
-    /// why; an end older than this skips the frame, as one it can't
-    /// read, so the asker would wait on an answer that never comes,
-    /// and none is asked of it.
-    #[serde(default)]
-    pub stops: bool,
-    /// Whether it hands its node the other end's ask that its
-    /// agents' starts be stopped, resumed or listed
-    /// ([`Frame::StartsOf`](super::Frame::StartsOf)), or refuses it
-    /// saying why; an end older than this skips the frame, as one it
-    /// can't read, so the asker would wait on an answer that never
-    /// comes, and none is asked of it.
-    #[serde(default)]
-    pub starts_of: bool,
-    /// Whether it hands its node the other end's ask for a session's
-    /// entries ([`Frame::Entries`](super::Frame::Entries)), or
-    /// refuses it saying why; an end older than this skips the frame,
-    /// as one it can't read, so the asker would wait on an answer
-    /// that never comes, and none is asked of it.
-    #[serde(default)]
-    pub entries: bool,
-    /// Whether it answers a quest asked of its node
-    /// ([`Frame::Hypha`](super::Frame::Hypha)), or refuses it saying
-    /// why; an end older than this skips the frame, as one it can't
-    /// read, so the asker would wait on an answer that never comes,
-    /// and none is asked of it.
-    #[serde(default)]
-    pub hyphae: bool,
-    /// Whether it answers what a machine asks to be told of an outside
-    /// source its machine reads ([`Frame::Senses`](super::Frame::Senses)),
-    /// or refuses it saying why; an end older than this skips the
-    /// frame, as one it can't read, so the asker would wait on an
-    /// answer that never comes, and none is asked of it.
-    #[serde(default)]
-    pub senses: bool,
-    /// Whether it reads the answer to a view asked of a quest
-    /// ([`crate::wire::View`]), of whatever kind: an end older than
-    /// this can't read one, and ends its link at the frame it rides
-    /// in, so none is asked of it and none is answered it.
-    #[serde(default)]
-    pub views: bool,
-    /// Whether it says the ways its machine holds to machines like its
-    /// own and keeps those it is said ([`Frame::Ways`](super::Frame::Ways));
-    /// an end older than this skips the frame, as one it can't read, so
-    /// none is sent it.
-    #[serde(default)]
-    pub ways: bool,
-    /// Whether it tells a worker, where its own machine is one, up to
-    /// [`stubs::MOST`](super::stubs::MOST) of its machine's sessions,
-    /// those past the first [`stubs::MOST_FROM`](super::stubs::MOST_FROM)
-    /// as who they are alone, and keeps as many of a worker's; an end
-    /// older than this keeps the fewer, so no more are told it.
-    #[serde(default)]
-    pub many: bool,
-    /// Whether it admits the arrival of a session that carries itself from
-    /// a machine beside its machine, by its maker's word that the machine
-    /// was given the quest, and opens its refusal of an arrival with
-    /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) to an end that
-    /// says this too; an end older than this admits only an arrival its
-    /// maker told of and refuses in words of its own, so no session is
-    /// parked toward it.
-    #[serde(default)]
-    pub seats: bool,
-    /// Whether it tells its node of every take that names its
-    /// machine, or says it is passed on, as one passed on, which its
-    /// machine's mark holds, from any end but the machine that made
-    /// it and whatever it holds the asker as; an end older than this
-    /// may hand one heard ahead of its asker's facts to its node as
-    /// a plain take, which no mark holds, so it is asked no build by
-    /// name.
-    #[serde(default)]
-    pub brakes: bool,
-    /// Whether its end hands its node the start of a session that a
-    /// machine its machine made carries back to it, while a carry it asked
-    /// that machine itself for the person stands unanswered, and asks no
-    /// carry back of a worker it would start nothing for; an end older than
-    /// this refuses that start as each a worker asks, so a machine asked to
-    /// carry back to it carries none.
-    #[serde(default)]
-    pub homes: bool,
-    /// Whether it takes a worker's word of a session living on a
-    /// machine that worker links itself ([`super::shown`]): kept for
-    /// its node's list alone where that node tells stubs, and let go,
-    /// said once a session, where not. An end older than this says in
-    /// its log each such word it lets go, and a machine says one again as
-    /// its session's state moves, so none is told it.
-    #[serde(default)]
-    pub lists: bool,
-    /// Whether its node keeps a start that says nobody attends its
-    /// session as one ([`crate::wire::Start::unattended`]): on its
-    /// book's line, in what it answers a session that asks who
-    /// started its hold, and on every start asked from that hold.
-    /// An end older than this, or its node, reads such a start
-    /// without the word and starts a session that asks as an
-    /// attended one does, so it is asked none that says it
-    /// ([`super::asks::older::cannot_carry`]).
-    #[serde(default)]
-    pub unattended: bool,
-    /// Whether it reads the word that a hypha it shares was renamed
-    /// ([`Say::Renamed`](crate::share::exchange::Say::Renamed)). An
-    /// end older than this can't read what the share then says, so
-    /// it is said none, nor either id of a hypha renamed.
-    #[serde(default)]
-    pub renames: bool,
-    /// Whether it takes the sessions a worker's viewers show
-    /// ([`Frame::Watched`](super::Frame::Watched)) and tells each
-    /// with its `footer` while it is named; an end older than this
-    /// skips the frame, as one it can't read, so none is sent it.
-    #[serde(default)]
-    pub watched: bool,
-    /// How many names of a [`Frame::Watched`](super::Frame::Watched)
-    /// this end takes. An end that says none takes eight and is never
-    /// said a view.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub watched_most: Option<usize>,
-    /// Whether it reads which session asks a session's entries (the
-    /// key `asker` of [`Frame::Entries`](super::Frame::Entries)) and
-    /// hands such an ask to its node as that session's
-    /// ([`crate::wire::Request::EntriesAs`]). An end older than this
-    /// passes over the key, and its node answers the ask as the
-    /// person's own, so no ask bearing it is sent to an end that
-    /// doesn't say this.
-    #[serde(default)]
-    pub entries_as: bool,
+    pub arrangements: bool,
     /// Whether it reads that the other end's node answers that end
     /// no more ([`Frame::Away`](super::Frame::Away)) and that it
     /// answers again ([`Frame::Back`](super::Frame::Back)). An end
@@ -359,19 +65,28 @@ pub struct Hello {
     /// so none is sent to an end that doesn't say this.
     #[serde(default)]
     pub biddings: bool,
-    /// Whether it takes an arrangement the other end's node keeps
-    /// ([`Frame::Arrangement`](super::Frame::Arrangement)) for its
-    /// own node. An end older than this skips one, as a frame it
-    /// can't read, so none is sent to an end that doesn't say this.
+    /// Whether it tells its node of every take that names its
+    /// machine, or says it is passed on, as one passed on, which its
+    /// machine's mark holds, from any end but the machine that made
+    /// it and whatever it holds the asker as; an end older than this
+    /// may hand one heard ahead of its asker's facts to its node as
+    /// a plain take, which no mark holds, so it is asked no build by
+    /// name.
     #[serde(default)]
-    pub arrangements: bool,
-    /// Whether it takes how the holds its machine's relayed starts
-    /// began on the other end's machine ended
-    /// ([`Frame::EndedHere`](super::Frame::EndedHere)) for its own
-    /// node. An end older than this skips one, as a frame it can't
-    /// read, so none is sent to an end that doesn't say this.
+    pub brakes: bool,
+    /// Whether it carries the person's carry of a quest's sessions off
+    /// its machine, running the carry there when its key proved the
+    /// machine and the asking end saw the person ask, and refusing it
+    /// otherwise; an end older than this does neither, and would end a
+    /// link that asked.
     #[serde(default)]
-    pub ended_here: bool,
+    pub carries: bool,
+    /// Whether its node takes the carry a lane's starter asks of the
+    /// machine the lane stands on, judging it by its own book; an end
+    /// older than this drops who asks and would carry it as its
+    /// maker's program's, so none is asked of it.
+    #[serde(default)]
+    pub carries_starts: bool,
     /// Whether it answers a chemosense asked of its node
     /// ([`Frame::Chemosense`](super::Frame::Chemosense)), or refuses
     /// it saying why, and reads the answer to one it asked. An end
@@ -380,49 +95,79 @@ pub struct Hello {
     /// none it asks is answered.
     #[serde(default)]
     pub chemosense: bool,
-    /// Whether it reads the `surface` a steer's frame says
-    /// ([`Frame::Steer`](super::Frame::Steer)) and has its node mark
-    /// the steer by it, or refuses the steer where a page asked it
-    /// and no mark was laid. An end older than this drops the word
-    /// unread and delivers the steer unmarked, which its session
-    /// reads as the person's own line, so none is sent a steer a
-    /// page asked.
+    /// Whether it takes how the holds its machine's relayed starts
+    /// began on the other end's machine ended
+    /// ([`Frame::EndedHere`](super::Frame::EndedHere)) for its own
+    /// node. An end older than this skips one, as a frame it can't
+    /// read, so none is sent to an end that doesn't say this.
     #[serde(default)]
-    pub steers_surface: bool,
-    /// Whether it passes on a steer whose frame names another
-    /// machine as the one its session lives on
-    /// ([`Frame::Steer`](super::Frame::Steer)). An end older than
-    /// this drops the word unread and writes the steer into an
-    /// inbox of its own machine, where no session reads it, so
-    /// none that doesn't say it is sent a steer for another machine.
+    pub ended_here: bool,
+    /// Whether it carries an end of a session held on its machine, ending
+    /// it there when its key proved the machine and the asker may end
+    /// it, and refusing it otherwise; an end older than this does
+    /// neither, and would end a link that asked.
     #[serde(default)]
-    pub steers_on: bool,
+    pub ends: bool,
+    /// Whether it carries the end a starting cell asks of its own start,
+    /// asking its node, which ends it only where it booked that start as
+    /// an agent's relayed from the asking end's machine; an end older
+    /// than this can't read who asks, and would end a link that asked.
+    #[serde(default)]
+    pub ends_starts: bool,
+    /// Whether it hands its node the other end's ask for a session's
+    /// entries ([`Frame::Entries`](super::Frame::Entries)), or
+    /// refuses it saying why; an end older than this skips the frame,
+    /// as one it can't read, so the asker would wait on an answer
+    /// that never comes, and none is asked of it.
+    #[serde(default)]
+    pub entries: bool,
+    /// Whether it reads which session asks a session's entries (the
+    /// key `asker` of [`Frame::Entries`](super::Frame::Entries)) and
+    /// hands such an ask to its node as that session's
+    /// ([`crate::wire::Request::EntriesAs`]). An end older than this
+    /// passes over the key, and its node answers the ask as the
+    /// person's own, so no ask bearing it is sent to an end that
+    /// doesn't say this.
+    #[serde(default)]
+    pub entries_as: bool,
+    /// Whether it says what its machine is, and keeps what the other end
+    /// says; an end older than this does neither, and would end a link
+    /// that sent it.
+    #[serde(default)]
+    pub facts: bool,
+    /// Whether it carries a fed run's input, taking each piece of it
+    /// the other end says ([`Frame::Feed`](super::Frame::Feed)) for
+    /// its node and saying when it takes one more; an end older than
+    /// this reads no piece, so a run that is fed is not asked of it.
+    #[serde(default)]
+    pub feeds: bool,
     /// Whether it takes a worker's word of the lines it got by
     /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
     /// copy of one so named. An end older than this skips the
     /// frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub got: bool,
-    /// Whether its node writes `from_proved` only into a line whose
-    /// sender it proved, and strikes the key from every other line
-    /// it hands on; an end from before this sends a file whole, so
-    /// no key is taken from it. It holds of an end newer than its
-    /// node too: an end sends the key only for what the memory of
-    /// its own process keeps as proved, which no file feeds.
+    /// Whether it hands the lend it is handed on to its node, which lends
+    /// its own sessions from it where it came from the machine that node
+    /// borrows from; an end older than this would end a link that handed
+    /// it one.
     #[serde(default)]
-    pub proves_from: bool,
-    /// Whether it keeps the key the end that made its machine says
-    /// it swears its carries by
-    /// ([`Frame::SwearBy`](super::Frame::SwearBy)) and takes the
-    /// lines workers swore ([`Frame::Sworn`](super::Frame::Sworn)).
-    /// An end older than this skips both, so neither is sent it.
+    pub hands: bool,
+    /// Whether its end hands its node the start of a session that a
+    /// machine its machine made carries back to it, while a carry it asked
+    /// that machine itself for the person stands unanswered, and asks no
+    /// carry back of a worker it would start nothing for; an end older than
+    /// this refuses that start as each a worker asks, so a machine asked to
+    /// carry back to it carries none.
     #[serde(default)]
-    pub swears: bool,
-    /// Whether it hands its node an ask to let go the trees a carry
-    /// left here ([`Frame::Settle`](super::Frame::Settle)); an end
-    /// from before the ask skips the frame, so none is asked of it.
+    pub homes: bool,
+    /// Whether it answers a quest asked of its node
+    /// ([`Frame::Hypha`](super::Frame::Hypha)), or refuses it saying
+    /// why; an end older than this skips the frame, as one it can't
+    /// read, so the asker would wait on an answer that never comes,
+    /// and none is asked of it.
     #[serde(default)]
-    pub settles: bool,
+    pub hyphae: bool,
     /// Whether, where it dialled this link, it hands its node an ask
     /// to join back a window that waits on the other end's machine
     /// ([`Frame::JoinBack`](super::Frame::JoinBack)), or refuses it
@@ -436,12 +181,275 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub lays_ahead: bool,
+    /// Whether it carries lends of model calls, handing a worker's to its
+    /// machine's lender and streaming back what it answers, and refusing
+    /// every other machine's; an end older than this does neither, and
+    /// would end a link that asked.
+    #[serde(default)]
+    pub lends: bool,
+    /// Whether it takes a worker's word of a session living on a
+    /// machine that worker links itself ([`super::shown`]): kept for
+    /// its node's list alone where that node tells stubs, and let go,
+    /// said once a session, where not. An end older than this says in
+    /// its log each such word it lets go, and a machine says one again as
+    /// its session's state moves, so none is told it.
+    #[serde(default)]
+    pub lists: bool,
+    /// Whether it tells a worker, where its own machine is one, up to
+    /// [`stubs::MOST`](super::stubs::MOST) of its machine's sessions,
+    /// those past the first [`stubs::MOST_FROM`](super::stubs::MOST_FROM)
+    /// as who they are alone, and keeps as many of a worker's; an end
+    /// older than this keeps the fewer, so no more are told it.
+    #[serde(default)]
+    pub many: bool,
+    /// Whether it hands its node an ask of the moves this machine holds
+    /// ([`Frame::Moves`](super::Frame::Moves)); an end from before it is asked none.
+    #[serde(default)]
+    pub moves: bool,
+    /// Whether it keeps a session the other end parked as parked, its
+    /// process gone and its address still there to send to, so it hears
+    /// of one; an end older than this would take one as running.
+    #[serde(default)]
+    pub parks: bool,
+    /// Whether it takes a presence it was sent as what moved of it since
+    /// ([`Frame::Patch`](super::Frame::Patch)), making it whole against
+    /// the presence last heard; an end older than this would skip one and
+    /// keep the presence it last had, so none is sent it.
+    #[serde(default)]
+    pub patches: bool,
+    /// Whether its node runs the person's run sent to it as an agent's
+    /// (`asked_by`) through a shell that reads no profile of its home and
+    /// finds no tool there; an end older than this drops `asked_by` and
+    /// runs it through the login shell, profile and all, so none is asked
+    /// of it.
+    #[serde(default)]
+    pub plain_runs: bool,
+    /// Whether its node writes `from_proved` only into a line whose
+    /// sender it proved, and strikes the key from every other line
+    /// it hands on; an end from before this sends a file whole, so
+    /// no key is taken from it. It holds of an end newer than its
+    /// node too: an end sends the key only for what the memory of
+    /// its own process keeps as proved, which no file feeds.
+    #[serde(default)]
+    pub proves_from: bool,
+    /// Whether it hands its node the other end's ask to regrow a
+    /// session its machine keeps the line of
+    /// ([`Frame::Regrow`](super::Frame::Regrow)), or refuses it
+    /// saying why; an end older than this skips the frame, as one it
+    /// can't read, so the asker would wait on an answer that never
+    /// comes, and none is asked of it.
+    #[serde(default)]
+    pub regrows: bool,
+    /// Whether its way to the other end's machine can release that machine
+    /// once it hands over, as a provider's program can a machine it lent;
+    /// only an end that dialled one says so, and an end older than this
+    /// is never handed over to.
+    #[serde(default)]
+    pub releases: bool,
+    /// Whether it reads the word that a hypha it shares was renamed
+    /// ([`Say::Renamed`](crate::share::exchange::Say::Renamed)). An
+    /// end older than this can't read what the share then says, so
+    /// it is said none, nor either id of a hypha renamed.
+    #[serde(default)]
+    pub renames: bool,
+    /// Whether its node judges a reopening relayed to it, taking pi's
+    /// bare resume of a session only where that session ended there; an
+    /// end older than this takes one as any start, so none is asked of it.
+    #[serde(default)]
+    pub reopens: bool,
+    /// Whether it carries runs, handing one to its node when its key
+    /// proved who asked and refusing it otherwise, and streaming back what
+    /// it says; an end older than this does neither, and would end a link
+    /// that asked.
+    #[serde(default)]
+    pub runs: bool,
+    /// Whether it admits the arrival of a session that carries itself from
+    /// a machine beside its machine, by its maker's word that the machine
+    /// was given the quest, and opens its refusal of an arrival with
+    /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) to an end that
+    /// says this too; an end older than this admits only an arrival its
+    /// maker told of and refuses in words of its own, so no session is
+    /// parked toward it.
+    #[serde(default)]
+    pub seats: bool,
+    /// Whether it hands its node a secret's value the other end's
+    /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
+    /// or refuses it saying why; an end older than this skips the
+    /// frame, as one it can't read, so no value is sent to it.
+    #[serde(default)]
+    pub secrets: bool,
+    /// Whether it answers what a machine asks to be told of an outside
+    /// source its machine reads ([`Frame::Senses`](super::Frame::Senses)),
+    /// or refuses it saying why; an end older than this skips the
+    /// frame, as one it can't read, so the asker would wait on an
+    /// answer that never comes, and none is asked of it.
+    #[serde(default)]
+    pub senses: bool,
+    /// Whether it answers [`Frame::Sessions`](super::Frame::Sessions),
+    /// which an end older than this skips, so none is asked of it.
+    #[serde(default)]
+    pub sessions: bool,
+    /// Whether it hands its node an ask to let go the trees a carry
+    /// left here ([`Frame::Settle`](super::Frame::Settle)); an end
+    /// from before the ask skips the frame, so none is asked of it.
+    #[serde(default)]
+    pub settles: bool,
     /// Whether it hands its node an ask to take the scratch a carry
     /// left here ([`Frame::SettleLanded`](super::Frame::SettleLanded));
     /// an end from before the ask skips the frame, so none is asked
     /// of it.
     #[serde(default)]
     pub settles_landed: bool,
+    /// Whether it tells of the carries its machine's node ordered, and
+    /// keeps those the other end tells of so the person sees them from
+    /// here; an end older than this does neither, and would end a link
+    /// that told it.
+    #[serde(default)]
+    pub shows: bool,
+    /// Whether it hands its node the other end's ask how sessions
+    /// stand here ([`Frame::Stands`](super::Frame::Stands)), or
+    /// refuses it saying why; an end older than this skips the
+    /// frame, as one it can't read, so the asker would wait on an
+    /// answer that never comes, and none is asked of it.
+    #[serde(default)]
+    pub stands: bool,
+    /// Whether it carries starts, asked of its machine's node and
+    /// answered; an end older than this does neither, and would end a
+    /// link that asked.
+    #[serde(default)]
+    pub starts: bool,
+    /// Whether it hands its node the other end's ask that its
+    /// agents' starts be stopped, resumed or listed
+    /// ([`Frame::StartsOf`](super::Frame::StartsOf)), or refuses it
+    /// saying why; an end older than this skips the frame, as one it
+    /// can't read, so the asker would wait on an answer that never
+    /// comes, and none is asked of it.
+    #[serde(default)]
+    pub starts_of: bool,
+    /// Whether it hands its node an ask to lay or lift the mark that
+    /// keeps its machine on the build it runs
+    /// ([`Frame::Stays`](super::Frame::Stays)), or refuses it saying
+    /// why; an end older than this skips the frame, as one it can't
+    /// read, so the asker would wait on an answer that never comes,
+    /// and none is asked of it.
+    #[serde(default)]
+    pub stays: bool,
+    /// Whether it carries steers, writing them into its sessions' inboxes
+    /// and carrying talks' replies back; an end older than this does
+    /// neither, and would end a link that sent one.
+    #[serde(default)]
+    pub steers: bool,
+    /// Whether it passes on a steer whose frame names another
+    /// machine as the one its session lives on
+    /// ([`Frame::Steer`](super::Frame::Steer)). An end older than
+    /// this drops the word unread and writes the steer into an
+    /// inbox of its own machine, where no session reads it, so
+    /// none that doesn't say it is sent a steer for another machine.
+    #[serde(default)]
+    pub steers_on: bool,
+    /// Whether it reads the `surface` a steer's frame says
+    /// ([`Frame::Steer`](super::Frame::Steer)) and has its node mark
+    /// the steer by it, or refuses the steer where a page asked it
+    /// and no mark was laid. An end older than this drops the word
+    /// unread and delivers the steer unmarked, which its session
+    /// reads as the person's own line, so none is sent a steer a
+    /// page asked.
+    #[serde(default)]
+    pub steers_surface: bool,
+    /// Whether it asks its node how the take of the build its
+    /// machine runs went ([`Frame::Stood`](super::Frame::Stood)), or
+    /// refuses it saying why; an end older than this skips the
+    /// frame, as one it can't read, so the asker would wait on an
+    /// answer that never comes, and none is asked of it.
+    #[serde(default)]
+    pub stood: bool,
+    /// Whether it hands its node the other end's ask that a stop's
+    /// record be kept or dropped
+    /// ([`Frame::Stops`](super::Frame::Stops)), or refuses it saying
+    /// why; an end older than this skips the frame, as one it can't
+    /// read, so the asker would wait on an answer that never comes,
+    /// and none is asked of it.
+    #[serde(default)]
+    pub stops: bool,
+    /// Whether it keeps the key the end that made its machine says
+    /// it swears its carries by
+    /// ([`Frame::SwearBy`](super::Frame::SwearBy)) and takes the
+    /// lines workers swore ([`Frame::Sworn`](super::Frame::Sworn)).
+    /// An end older than this skips both, so neither is sent it.
+    #[serde(default)]
+    pub swears: bool,
+    /// Whether it carries asks to take a signed build
+    /// ([`Frame::Take`](super::Frame::Take)), handing one to its node
+    /// when its key proved the machine whose node was asked and refusing
+    /// it otherwise; an end older than this does neither, and would end
+    /// a link that asked.
+    #[serde(default)]
+    pub takes: bool,
+    /// Whether it carries asks to take pi as it carries other takes; an
+    /// end older than this reads one as a take it can't read, which
+    /// ends its link, so none is asked of it.
+    #[serde(default)]
+    pub takes_pi: bool,
+    /// Whether its node keeps a start that says nobody attends its
+    /// session as one ([`crate::wire::Start::unattended`]): on its
+    /// book's line, in what it answers a session that asks who
+    /// started its hold, and on every start asked from that hold.
+    /// An end older than this, or its node, reads such a start
+    /// without the word and starts a session that asks as an
+    /// attended one does, so it is asked none that says it
+    /// ([`super::asks::older::cannot_carry`]).
+    #[serde(default)]
+    pub unattended: bool,
+    /// Whether it hands its node the other end's ask whether an
+    /// arrival began no session here
+    /// ([`Frame::Unbegun`](super::Frame::Unbegun)), or refuses it
+    /// saying why; an end older than this skips the frame, as one it
+    /// can't read, so the asker would wait on an answer that never
+    /// comes, and none is asked of it.
+    #[serde(default)]
+    pub unbegun: bool,
+    /// Whether it carries asks to update its machine, handing one to its
+    /// node when its key proved who asked and refusing it otherwise; an
+    /// end older than this does neither, and would end a link that asked.
+    #[serde(default)]
+    pub updates: bool,
+    /// Whether it hands its node the other end's ask what sessions
+    /// use here ([`Frame::Uses`](super::Frame::Uses)), or refuses
+    /// it saying why; an end older than this skips the frame, as
+    /// one it can't read, so none is asked of it.
+    #[serde(default)]
+    pub uses: bool,
+    /// Whether it reads the answer to a view asked of a quest
+    /// ([`crate::wire::View`]), of whatever kind: an end older than
+    /// this can't read one, and ends its link at the frame it rides
+    /// in, so none is asked of it and none is answered it.
+    #[serde(default)]
+    pub views: bool,
+    /// Whether it takes the sessions a worker's viewers show
+    /// ([`Frame::Watched`](super::Frame::Watched)) and tells each
+    /// with its `footer` while it is named; an end older than this
+    /// skips the frame, as one it can't read, so none is sent it.
+    #[serde(default)]
+    pub watched: bool,
+    /// How many names of a [`Frame::Watched`](super::Frame::Watched)
+    /// this end takes. An end that says none takes eight and is never
+    /// said a view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched_most: Option<usize>,
+    /// Whether it says the ways its machine holds to machines like its
+    /// own and keeps those it is said ([`Frame::Ways`](super::Frame::Ways));
+    /// an end older than this skips the frame, as one it can't read, so
+    /// none is sent it.
+    #[serde(default)]
+    pub ways: bool,
+    /// Whether it weighs an arrival the other end would ask, as it
+    /// would answer one, and starts nothing
+    /// ([`Frame::Weigh`](super::Frame::Weigh)), or refuses it saying
+    /// why; an end older than this skips the frame, as one it can't
+    /// read, so the asker would wait on an answer that never comes,
+    /// and none is asked of it.
+    #[serde(default)]
+    pub weighs: bool,
 }
 
 /// Which machines a node links with.
@@ -519,68 +527,69 @@ impl Membership for Realm {
             machine: self.machine.clone(),
             realm: self.name.clone(),
             version: VERSION,
-            facts: true,
-            starts: true,
-            steers: true,
-            releases: false,
-            updates: true,
-            runs: true,
-            carries: true,
-            carries_starts: true,
-            shows: true,
-            ends: true,
-            ends_starts: true,
-            reopens: true,
-            lends: true,
-            parks: true,
-            plain_runs: true,
-            feeds: true,
-            hands: true,
-            patches: true,
-            takes: true,
-            takes_pi: true,
-            stood: true,
-            stays: true,
-            unbegun: true,
-            regrows: true,
-            weighs: true,
-            stands: true,
-            uses: true,
-            sessions: true,
-            secrets: true,
-            stops: true,
-            starts_of: true,
-            entries: true,
-            hyphae: true,
-            senses: true,
-            views: true,
-            ways: true,
-            many: true,
-            seats: true,
-            brakes: true,
-            homes: true,
-            lists: true,
-            unattended: true,
-            renames: true,
-            watched: true,
-            watched_most: Some(super::presence::told::watched::WATCHED_MOST),
-            entries_as: true,
-            proves_from: true,
+            arrangements: true,
             away: true,
             biddings: true,
-            arrangements: true,
-            ended_here: true,
+            brakes: true,
+            carries: true,
+            carries_starts: true,
             chemosense: true,
-            steers_surface: true,
+            ended_here: true,
+            ends: true,
+            ends_starts: true,
+            entries: true,
+            entries_as: true,
+            facts: true,
+            feeds: true,
+            got: true,
+            hands: true,
+            homes: true,
+            hyphae: true,
+            joins_back: true,
+            lays_ahead: true,
+            lends: true,
+            lists: true,
+            many: true,
+            moves: true,
+            parks: true,
+            patches: true,
+            plain_runs: true,
+            proves_from: true,
+            regrows: true,
+            releases: false,
+            renames: true,
+            reopens: true,
+            runs: true,
+            seats: true,
+            secrets: true,
+            senses: true,
+            sessions: true,
+            settles: true,
+            settles_landed: true,
+            shows: true,
+            stands: true,
+            starts: true,
+            starts_of: true,
+            stays: true,
+            steers: true,
             // An end of this build hands such a steer to its node,
             // which passes a pick on, and writes none of it itself.
             steers_on: true,
-            got: true,
+            steers_surface: true,
+            stood: true,
+            stops: true,
             swears: true,
-            settles: true,
-            joins_back: true,
-            lays_ahead: true,
-            settles_landed: true,
+            takes: true,
+            takes_pi: true,
+            unattended: true,
+            unbegun: true,
+            updates: true,
+            uses: true,
+            views: true,
+            watched: true,
+            watched_most: Some(super::presence::told::watched::WATCHED_MOST),
+            ways: true,
+            weighs: true,
         }
     }
 

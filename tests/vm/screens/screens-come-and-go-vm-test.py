@@ -76,6 +76,19 @@ def test_a_console_switch_away_and_back_keeps_them_all(switched: Screens) -> Non
     switched.wait_for_surfaces(*EVERY_SURFACE)
 
 
+def test_the_session_coming_back_tells_nobody_the_idle_seat_resumed(switched: Screens) -> None:
+    """The session made active again, with no input of the person's, wakes no idle seat.
+
+    A session comes back at a timer's or the network's waking as at his, and his lid, power
+    key or key come as events of their own, so the coming back alone shows nobody there
+    (programs-wake-no-idle-seat.patch).
+    """
+    switched.niri_answers("a console switch")
+    assert not switched.seat_resumed("console-switch-watch"), (
+        "niri told a watcher the idle seat resumed as the session came back from a console switch"
+    )
+
+
 def test_the_machine_sleeps_and_wakes_at_a_key_and_keeps_them_all(slept: Screens) -> None:
     """The machine sleeps and wakes at a key, and keeps them all."""
     said = slept.machine.succeed("journalctl --boot --identifier=systemd-sleep --output=cat")

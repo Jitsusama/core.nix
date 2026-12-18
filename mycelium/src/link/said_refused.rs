@@ -31,4 +31,8 @@ pub(super) struct SaidRefused {
     /// The reasons it has said it refused an ask to take the scratch
     /// a carry left, each a bit (`End::settle_landed`).
     pub(super) settle_landed: u8,
+    /// What it keeps of the other end's asks of the moves this
+    /// machine holds: whether one is with its node, and the reasons
+    /// it has said it refused one ([`super::End::moves_here`]).
+    pub(super) moves: super::asks::moves::Asked,
 }

@@ -68,6 +68,7 @@ import {
 } from "./log-rolled.ts";
 import { neverAddedIn } from "./never-added.ts";
 import type { CarriedNote } from "./notes.ts";
+import { type ParkedCarried, parkFilesOf } from "./parked-along.ts";
 import {
 	ownSettingsAsideOnRoom,
 	type RoomTrees,
@@ -106,7 +107,11 @@ import {
 import { withinShare } from "./within-share.ts";
 
 /** What is carried, and where. */
-export interface Carrying extends StandingCarried, Lays, TellsFirst {
+export interface Carrying
+	extends StandingCarried,
+		Lays,
+		TellsFirst,
+		ParkedCarried {
 	readonly exec: Exec;
 	/** The handover folder: `handover/<this machine>/` in the quest's scratch. */
 	readonly into: string;
@@ -274,6 +279,9 @@ async function carryAll(
 	const paths = heldOnce(carrying.trees, home);
 	const held = await lastCopiesOf(carrying.exec, pins, [], paths);
 	if (held.length > 0) throw new CarryNotWhole(held);
+	// First of what is staged, so a park that can't go now costs no
+	// tree its packing.
+	const park = carrying.park?.(stage.folder);
 	const logged = async () => {
 		await carrying.tellsFirst?.();
 		if (file === undefined) return undefined;
@@ -346,6 +354,7 @@ async function carryAll(
 		...(carrying.above === undefined ? {} : { above: carrying.above }),
 		...(carrying.harness === undefined ? {} : { harness: carrying.harness }),
 		...standingSaid(carrying),
+		...park?.said,
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		...(await treesLeftBy(exec, trees, home)),
 		...neverAddedIn(trees, carrying.start?.kept),
@@ -366,6 +375,8 @@ async function carryAll(
 			// left behind.
 			stage.place(filesOf(trees), earlierOf(into, home, session.id));
 			stage.place(scratch?.placed ?? [], archivesOf(session.id));
+			// What an earlier carry kept of a park goes too, named again or not.
+			stage.place(park?.placed ?? [], parkFilesOf(session.id));
 			if (log !== undefined) {
 				// Each form drops the others an earlier carry left.
 				stage.place(filesOfLog(log), otherFormsOf(log));

@@ -2685,8 +2685,8 @@ async fn greet(
         pinned,
     } = says.into();
     let ours = Hello {
-        releases,
         lists,
+        releases,
         ..membership.hello()
     };
     if let Err(error) = send(writing, &Frame::Hello(ours)).await {
@@ -4080,7 +4080,7 @@ impl<S: Store> End<S> {
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
-            asked @ Frame::Regrow { .. } => self.regrow(asked),
+            of @ (Frame::Regrow { .. } | Frame::Moves { .. }) => self.of_its_node(of),
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             of @ (Frame::Sessions { .. } | Frame::JoinBack(_)) => self.of_its_own(of),
@@ -4304,18 +4304,18 @@ impl<S: Store> End<S> {
             // Judged as it's answered ([`Self::stood`]), by what proved
             // the link: a machine beside this one may ask as its maker may.
             | Frame::Stood { .. }
-            // Judged as it's answered ([`Self::unbegun`]), by what
-            // proved the link, and again by this machine's node: a
-            // machine asks it of an arrival its own carry asked here.
-            // And an arrival to weigh is judged as it's answered
-            // ([`Self::weigh`]), as the arrival itself would be.
+            // Judged as it's answered ([`Self::unbegun`]), by what proved the link, and again by
+            // this machine's node: a machine asks it of an arrival its own carry asked here. And
+            // an arrival to weigh is judged as it's answered ([`Self::weigh`]), as the arrival
+            // itself would be.
             | Frame::Unbegun { .. } | Frame::Weigh { .. }
             // Judged as they're answered ([`Self::stands`], [`Self::uses`],
             // [`Self::sessions_here`]), by what proved the link: how a session stands here, what it
             // uses and which sessions run here are said to a machine that is the one it says.
-            // As is an ask to settle a carry ([`Self::settle`]), and by the node.
+            // As is an ask to settle a carry ([`Self::settle`]) or of its moves, and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
             | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_) | Frame::SettleLanded(_)
+            | Frame::Moves { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
