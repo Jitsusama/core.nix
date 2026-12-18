@@ -54,6 +54,11 @@ reached are a place's, told in its machines' config.
   For the machine's sweep it moves the folder aside whole first, and
   one that holds more than a capture keeps is set aside with a note
   in place of staying.
+- **`lane-aside-work.ts`**: whether a folder set aside holds work
+  no remote has, asked before it goes: every repository in it found,
+  however deep, and asked for a commit no remote's branch holds, a
+  stash and an uncommitted change, any of which keeps it aside; and
+  the files outside any repository that go unkept, counted.
 - **`lane-aside.ts`**: an ended session's folder that holds more
   than a capture keeps, set aside whole on its own disk with a note
   of where it stood and whose it was: taken only by that note once

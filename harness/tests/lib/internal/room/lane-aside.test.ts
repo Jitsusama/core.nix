@@ -25,6 +25,8 @@ import {
 	noteAt,
 	noteRead,
 	QUIET_FOR_MS,
+	quietAgain,
+	quietDayCounted,
 	setAside,
 } from "../../../../lib/internal/room/lane-aside.ts";
 import { folder, lies, removeAll } from "../carry/support/machines.ts";
@@ -58,6 +60,7 @@ function room() {
 		why: "more than 400 files lie in it",
 		movedAt: new Date(MOVED).toISOString(),
 		quietSince: new Date(MOVED).toISOString(),
+		quietDays: 7,
 		bytes: 4096,
 		back: "Ask for it by its name.",
 	};
@@ -73,6 +76,7 @@ function going(at: Room, now: number, over: Partial<AsideGoing> = {}) {
 	const ask: AsideGoing = {
 		place: at.place,
 		standsIn: async () => undefined,
+		work: async () => ({ files: 1, bytes: 27, repositories: 0 }),
 		journal: (_record, line) => {
 			lines.push(line);
 			return true;
@@ -177,7 +181,23 @@ describe("a folder set aside that a pass comes to take", () => {
 		).toEqual([]);
 		expect(seen).toEqual([`${at.record} there`]);
 		expect(lines[0]).toContain(`The folder ${at.stood} on kestrel`);
-		expect(lines[0]).toContain("Nothing of it is kept.");
+		expect(lines[0]).toContain(
+			"No repository lies in it. Outside any repository it holds 27 bytes in files numbering 1, which go unkept. Nothing of it is kept.",
+		);
+	});
+
+	it("stays whole where a repository in it holds work no remote has, and no line says it goes", async () => {
+		const at = room();
+		const now = MOVED + QUIET_FOR_MS;
+		const held =
+			"the repository at clone holds commits no remote's branch it views holds, 2 in all";
+		const { ask, lines } = going(at, now, { work: async () => held });
+
+		const went = await asideGoes(ask, rowAt(at, now));
+
+		expect(went).toEqual({ went: false, came: `kept aside: ${held}` });
+		expect(lies(at.at)).toBe("there");
+		expect(lines).toEqual([]);
 	});
 
 	it("stays where its note says its days haven't passed, whatever the pass read before", async () => {
@@ -206,8 +226,10 @@ describe("a folder set aside that a pass comes to take", () => {
 			came: "kept aside: a process stands in it, so its quiet days begin again",
 		});
 		expect(lies(at.at)).toBe("there");
-		expect(rowAt(at, now + QUIET_FOR_MS - 1).is).toBe("waits");
-		expect(rowAt(at, now + QUIET_FOR_MS).is).toBe("due");
+		expect(rowAt(at, now + QUIET_FOR_MS)).toMatchObject({
+			is: "waits",
+			says: expect.stringContaining("quiet 0 of the 7 days it goes after"),
+		});
 	});
 
 	it("stays where who stands in it can't be asked", async () => {
@@ -239,6 +261,71 @@ describe("a folder set aside that a pass comes to take", () => {
 		});
 		expect(lies(at.at)).toBe("there");
 		expect(noteRead(noteAt(at.place, NAME))).toEqual(at.note);
+	});
+});
+
+describe("the quiet days of a folder set aside, counted by its machine's passes", () => {
+	/** Has the room's note say `days` were counted. */
+	function countedIs(at: Room, days: number) {
+		writeFileSync(
+			noteAt(at.place, NAME),
+			JSON.stringify({ ...at.note, quietDays: days }),
+		);
+	}
+
+	/** The days the room's note counts once a pass at each of `times` found nothing standing in it. */
+	const countedAt = (at: Room, times: number[]) =>
+		times.map((now) => {
+			quietDayCounted(at.place, rowAt(at, now), now);
+			return noteRead(noteAt(at.place, NAME))?.quietDays ?? 0;
+		});
+
+	it("waits by a note seven days old by the clock with two counted days", () => {
+		const at = room();
+		countedIs(at, 2);
+
+		expect(rowAt(at, MOVED + QUIET_FOR_MS)).toMatchObject({
+			is: "waits",
+			says: `quiet 2 of the 7 days it goes after, since ${at.note.quietSince}`,
+		});
+	});
+
+	it("counts a day once a calendar day, and none on the day it was moved", () => {
+		const at = room();
+		countedIs(at, 0);
+
+		const counts = countedAt(at, [
+			MOVED + 60_000,
+			MOVED + DAY,
+			MOVED + DAY + 60_000,
+			MOVED + 2 * DAY,
+		]);
+
+		expect(counts).toEqual([0, 1, 1, 2]);
+	});
+
+	it("is due once a pass counts its seventh day", () => {
+		const at = room();
+		countedIs(at, 6);
+		const now = MOVED + QUIET_FOR_MS;
+
+		const row = quietDayCounted(at.place, rowAt(at, now), now);
+
+		expect(row).toMatchObject({ is: "due" });
+	});
+
+	it("has its count put back to none where something stands in it, that day counting for none", () => {
+		const at = room();
+		const now = MOVED + 3 * DAY;
+
+		quietAgain(at.place, rowAt(at, now), now);
+		const counts = countedAt(at, [now + 60_000, now + DAY]);
+
+		expect(counts).toEqual([0, 1]);
+		expect(noteRead(noteAt(at.place, NAME))).toMatchObject({
+			quietSince: new Date(now).toISOString(),
+			countedOn: "2026-12-22",
+		});
 	});
 });
 

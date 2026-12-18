@@ -362,6 +362,18 @@ describe("a folder set aside, asked back by a session", () => {
 		return { stood, set: set.at, backAt, asking };
 	}
 
+	it("is not given back where the file of who asked doesn't read, which is left as it was: written anew it would forget the living askers of other folders", async () => {
+		const at = setAsideRoom("runs");
+		writeFileSync(at.backAt, "{not whole");
+
+		const back = await laneBack(at.asking);
+
+		expect(back).toMatchObject({ given: false });
+		expect(back.line).toContain("doesn't read");
+		expect(readFileSync(at.backAt, "utf8")).toBe("{not whole");
+		expect(lies(at.set)).toBe("there");
+	});
+
 	it("is given back whole to a session the node says runs, who asked kept beside the list", async () => {
 		const at = setAsideRoom("runs");
 

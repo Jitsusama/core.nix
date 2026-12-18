@@ -9,7 +9,7 @@
  * good: on 18 December 2026 four such folders held over 17 GB on one
  * machine, and one held 20 GB on another. Nothing can keep such a
  * folder but the disk it lies on. So it is moved whole, on that disk,
- * into a place of the sweep's own that no fenced command writes, with
+ * into a place of the sweep's own in the room's work folder, with
  * a note beside it, `<name>.note.json`, written before the move: where
  * it stood, the session it was made for and how its sessions ended,
  * why its capture was refused, when it was moved and since when it is
@@ -17,7 +17,15 @@
  *
  * It goes whole only by that note: once {@link QUIET_FOR_MS} have
  * passed since the later of its move and the last time a pass found
- * something standing in it. A folder there with no note that reads,
+ * something standing in it, and the note counts as many days in
+ * which a pass of this machine found nothing standing in it, one a
+ * calendar day (UTC) at most and none on the day it was moved or
+ * stood in. So a machine stopped for a week takes none at its first
+ * pass after, when no session could have asked: wall time alone
+ * never makes one due. And it goes only where every repository in it
+ * holds no work no remote has (`lane-aside-work.ts`); one that does
+ * stays aside, said in the list, until something keeps that work
+ * first. A folder there with no note that reads,
  * or whose note names another folder, never goes by its days.
  * Nothing here reads a folder's own dates, so none goes for its age
  * before it was moved aside and noted.
@@ -32,6 +40,12 @@
  * something that stood in the folder between two passes and left is
  * not seen, so its days are not begun again; and a folder whose
  * removal was cut short is finished by the next pass that takes.
+ * On a cloud room a fenced command of the account writes the room's
+ * disk whole, this place with it (a run on one showed so on 18
+ * December 2026), so the note and the mark are proof against
+ * accident, never against a session of that account, which could
+ * remove the folder by itself. A folder holding work no remote has
+ * stands aside for good until a head keeps that work first.
  */
 
 import {
@@ -49,6 +63,7 @@ import { messageOf } from "../carry/message.ts";
 import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import { laneShaped } from "./lane.ts";
+import { type AsideLoose, looseSaid } from "./lane-aside-work.ts";
 
 /** What the note beside a folder set aside is named after it. */
 export const NOTE_END = ".note.json";
@@ -60,6 +75,11 @@ export const GOES_MARK = ".goes";
 export const QUIET_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const DAY_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The calendar day (UTC) a time falls on. */
+const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /** What the note beside a folder set aside says of it. */
 export interface LaneNote {
@@ -77,6 +97,13 @@ export interface LaneNote {
 	/** When it was moved aside, and since when nothing was found standing in it. */
 	readonly movedAt: string;
 	readonly quietSince: string;
+	/**
+	 * The days counted since then in which a pass found nothing
+	 * standing in it, and the last day (UTC) counted; none on the day
+	 * it was moved or stood in.
+	 */
+	readonly quietDays?: number;
+	readonly countedOn?: string;
 	/** The bytes it held as the pass that moved it counted them, and whether it held more. */
 	readonly bytes?: number;
 	readonly more?: boolean;
@@ -139,6 +166,14 @@ export function noteRead(path: string): LaneNote | undefined {
 		...(text(kept.record) ? { record: kept.record } : {}),
 		...(typeof kept.bytes === "number" ? { bytes: kept.bytes } : {}),
 		...(kept.more === true ? { more: true } : {}),
+		...(typeof kept.quietDays === "number" &&
+		Number.isInteger(kept.quietDays) &&
+		kept.quietDays > 0
+			? { quietDays: kept.quietDays }
+			: {}),
+		...(text(kept.countedOn) && DAY_SHAPE.test(kept.countedOn)
+			? { countedOn: kept.countedOn }
+			: {}),
 	};
 }
 
@@ -248,13 +283,15 @@ export function asidesRead(
 				};
 			}
 			const quiet = now - Date.parse(note.quietSince);
-			const due = quiet >= quietMs;
+			// A day is one the clock passed and a pass counted, both.
+			const counted = Math.min(note.quietDays ?? 0, daysOf(quiet));
+			const due = quiet >= quietMs && counted >= days;
 			return {
 				at,
 				name,
 				note,
 				is: due ? "due" : "waits",
-				says: `quiet ${daysOf(quiet)} of the ${days} days it goes after, since ${note.quietSince}`,
+				says: `quiet ${counted} of the ${days} days it goes after, since ${note.quietSince}`,
 			};
 		});
 }
@@ -273,7 +310,12 @@ export function quietAgain(
 	try {
 		writeWhole(
 			noteAt(place, row.name),
-			noteText({ ...row.note, quietSince: new Date(now).toISOString() }),
+			noteText({
+				...row.note,
+				quietSince: new Date(now).toISOString(),
+				quietDays: 0,
+				countedOn: dayOf(now),
+			}),
 			{ durable: true },
 		);
 		return undefined;
@@ -282,11 +324,57 @@ export function quietAgain(
 	}
 }
 
+/**
+ * Counts today as a quiet day of the folder `row` names, for a pass
+ * that found nothing standing in it: once a calendar day (UTC) at
+ * most, and never the day it was moved or stood in. Answers the row
+ * as its note then has it, or as it waited with why the day couldn't
+ * be counted.
+ */
+export function quietDayCounted(
+	place: string,
+	row: AsideRow,
+	now: number,
+	quietMs: number = QUIET_FOR_MS,
+): AsideRow {
+	const { note } = row;
+	if (note === undefined || row.is === "going") return row;
+	const today = dayOf(now);
+	const last = note.countedOn ?? dayOf(Date.parse(note.quietSince));
+	if (today <= last) return row;
+	try {
+		writeWhole(
+			noteAt(place, row.name),
+			noteText({
+				...note,
+				quietDays: (note.quietDays ?? 0) + 1,
+				countedOn: today,
+			}),
+			{ durable: true },
+		);
+		const [counted] = asidesRead(place, now, quietMs).filter(
+			(one) => one.name === row.name,
+		);
+		return counted ?? row;
+	} catch (error) {
+		return {
+			...row,
+			is: "waits",
+			says: `${row.says}; today couldn't be counted in its note (${oneLine(messageOf(error))})`,
+		};
+	}
+}
+
 /** What taking a folder set aside needs of its machine. */
 export interface AsideGoing {
 	readonly place: string;
 	/** Why something stands in a folder, read strictly, or nothing. */
 	readonly standsIn: (folder: string) => Promise<string | undefined>;
+	/**
+	 * What goes unkept with a folder, or why it stays aside: work in a
+	 * repository of it that no remote has, or one that couldn't be asked.
+	 */
+	readonly work: (folder: string) => Promise<AsideLoose | string>;
 	/** Writes a line in the Journey of the hypha whose record is given. */
 	readonly journal: (record: string, line: string) => boolean;
 	/** Removes the one name from the place, leaving a mark beside it while it goes. */
@@ -308,7 +396,9 @@ export interface AsideWent {
  * that no longer says its days have passed, or anything standing in
  * it, keeps it, the second beginning its days again. The line that it
  * goes is written in its hypha's Journey before it does, where this
- * machine still keeps that record. It never throws.
+ * machine still keeps that record. A folder with work in a
+ * repository of it that no remote has, or with a repository that
+ * couldn't be asked, stays aside. It never throws.
  */
 export async function asideGoes(
 	going: AsideGoing,
@@ -347,8 +437,10 @@ export async function asideGoes(
 					: `${stood}, and its note couldn't be written to begin its quiet days again (${unsaid})`,
 			);
 		}
+		const loose = await going.work(fresh.at);
+		if (typeof loose === "string") return kept(loose);
 		const { note } = fresh;
-		const line = `The folder ${note.stood} on ${note.machine}, which a spawn made for session ${note.session} and this machine's sweep moved aside whole to ${fresh.at} on ${note.movedAt} since ${note.why}, is taken whole now: ${fresh.says}, and nobody asked for it back. Nothing of it is kept.`;
+		const line = `The folder ${note.stood} on ${note.machine}, which a spawn made for session ${note.session} and this machine's sweep moved aside whole to ${fresh.at} on ${note.movedAt} since ${note.why}, is taken whole now: ${fresh.says}, and nobody asked for it back. ${looseSaid(loose)} Nothing of it is kept.`;
 		const record = note.record;
 		if (
 			record !== undefined &&

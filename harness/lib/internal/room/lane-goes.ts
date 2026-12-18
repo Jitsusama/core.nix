@@ -32,7 +32,7 @@
  * The machine's sweep takes the folders of sessions that ended before
  * this rule ran on their machine, by the same going
  * (`extensions/quest-workflow/sessions/lanes-swept.ts`). It has the folder
- * moved aside whole first, into a folder no fenced command writes, so
+ * moved aside whole first, out from under its name, so
  * nothing comes to stand in it while it is captured: the capture is
  * made from there, and whatever keeps the folder puts it back whole
  * under its name. It asks again at each pass, so it says a stay in
@@ -115,7 +115,7 @@ export interface LaneGoing {
 	/** Removes the one name from the folder of trees; this machine's removal unless said. */
 	readonly remove?: (trees: string, name: string) => void;
 	/**
-	 * A folder on the trees' own disk that no fenced command writes,
+	 * A folder on the trees' own disk, in the room's work folder,
 	 * into which the folder is moved whole before its capture; captured
 	 * where it stands unless given.
 	 */
@@ -134,7 +134,7 @@ export interface LaneGoing {
 
 /** What a caller says of the folders it has set aside for holding more than a capture keeps. */
 export interface OverAside {
-	/** The folder, on the trees' own disk, that no fenced command writes. */
+	/** The folder, on the trees' own disk, in the room's work folder. */
 	readonly place: string;
 	/** When such a folder goes, as a line ends "It goes whole". */
 	readonly goes: string;

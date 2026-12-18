@@ -33,9 +33,13 @@ machine reads it, and where its sessions keep the work tool's trees.
   itself.
   And one that holds more than a capture keeps, set aside whole with
   its note where its caller names a place for such.
+- **`lane-aside-work.test.ts`**: the work in a folder set aside
+  that no remote has, which keeps it aside past its days: a commit,
+  a stash or an uncommitted change in a repository however deep, or
+  a repository that can't be asked.
 - **`lane-aside.test.ts`**: a folder set aside whole with its note:
-  waiting until its seven quiet days have passed and never due by
-  its own age, taken only by its note, its days begun again where
+  waiting until its machine's passes have counted seven quiet days,
+  never due by its own age or by the clock alone, taken only by its note, its days begun again where
   something stands in it, and given back to where it stood for a
   living session alone.
 - **`lanes-listed.test.ts`**: a lane's folder judged an ended

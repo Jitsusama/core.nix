@@ -35,13 +35,18 @@
  * their capture, with its note, and goes by that note once its quiet
  * days have passed (`lib/internal/room/lane-aside.ts`). A living
  * session gets one back by running the sweeper with
- * `--session-folders-back=NAME`, outside any fence, since no fenced
- * command writes the work folder: its `PI_SESSION_ID` says who asks,
+ * `--session-folders-back=NAME` in a command that can write the
+ * room's work folder: its `PI_SESSION_ID` says who asks,
  * the node is asked whether that session lives, by the same bar as a
  * word that lets a folder go, and the folder is moved back under the
  * pass's lock. Who asked is kept in a file beside the list and read
  * as a session of the folder from then on, so the folder stays while
- * the asker lives and goes the same road once it has ended.
+ * the asker lives and goes the same road once it has ended. On a
+ * cloud room a fenced command of the account writes that folder, as
+ * a run on one showed on 18 December 2026, so a fenced session there
+ * asks by itself, and the note and the mark are proof against
+ * accident only, never against a session of that account; where a
+ * fence keeps the folder read-only, the ask is made outside it.
  *
  * A pass that takes holds a lock in the room's work folder, so a
  * second run at once does nothing; one asked only to list holds none
@@ -62,7 +67,6 @@ import {
 } from "node:fs";
 import { userInfo } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { spawnExec } from "../../../lib/core/exec/index.ts";
 import { busyAmong } from "../../../lib/core/work/busy-among.ts";
 import {
@@ -96,6 +100,7 @@ import {
 	givenBack,
 	QUIET_FOR_MS,
 } from "../../../lib/internal/room/lane-aside.ts";
+import { looseOnly } from "../../../lib/internal/room/lane-aside-work.ts";
 import { laneGoes } from "../../../lib/internal/room/lane-goes.ts";
 import type {
 	HarnessSaid,
@@ -138,11 +143,6 @@ const OVER_ASIDE = ".lanes-aside";
 
 /** The file that keeps which sessions asked for which folders back, beside the list. */
 const ASKED_BACK = "sweep-lanes-back.json";
-
-/** The sweeper's own program, as the install this pass runs from has it. */
-const SWEEPER = fileURLToPath(
-	new URL("../../../scripts/pi-sweep.ts", import.meta.url),
-);
 
 /** The list's file, beside the sweep's log. */
 const LIST = "sweep-lanes.txt";
@@ -241,15 +241,16 @@ export function askedBackAt(path: string): Map<string, string[]> | string {
 		if (isRecord(error) && error.code === "ENOENT") return new Map();
 		kept = undefined;
 	}
-	if (!isRecord(kept)) {
-		return `the file of who asked for a folder back, ${path}, doesn't read, and it may name a living session of any folder; mending or removing it lifts this`;
+	const unread = `the file of who asked for a folder back, ${path}, doesn't read, and it may name a living session of any folder; mending it lifts this`;
+	if (!isRecord(kept)) return unread;
+	const asked = new Map<string, string[]>();
+	for (const [folder, ids] of Object.entries(kept)) {
+		if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
+			return unread;
+		}
+		asked.set(folder, ids);
 	}
-	return new Map(
-		Object.entries(kept).map(([folder, ids]) => [
-			folder,
-			Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [],
-		]),
-	);
+	return asked;
 }
 
 /** The eight characters a session's id, or a lane's name, ends in. */
@@ -426,11 +427,11 @@ function removeMarked(aside: string, name: string): void {
 }
 
 /** When a folder set aside goes, as the line that it was set aside says it. */
-const GOES_ONCE = `once ${QUIET_FOR_MS / (24 * 60 * 60 * 1000)} days have passed in which no pass of this machine's sweep found anything standing in it and no living session asked for it back`;
+const GOES_ONCE = `once this machine's sweep has counted ${QUIET_FOR_MS / (24 * 60 * 60 * 1000)} days, one a calendar day at most and none while the machine doesn't run, in which a pass of its found nothing standing in it and no living session asked for it back; it stays aside past them where a repository in it holds a commit no remote's branch it views holds, a stash or an uncommitted change`;
 
 /** How a living session asks for the folder `name` back, in a sentence. */
 const backSaid = (name: string): string =>
-	`A living session gets it back whole where it stood by running \`node ${SWEEPER} ${BACK_FLAG}${name}\` on that machine in a command outside any fence, its own PI_SESSION_ID saying who asks; the folder then stays while that session lives.`;
+	`A living session gets it back whole where it stood by running the sweeper of the harness that machine runs, \`scripts/pi-sweep.ts ${BACK_FLAG}${name}\`, on that machine in a command that can write the room's work folder, its own PI_SESSION_ID saying who asks; the folder then stays while that session lives.`;
 
 /** A pass over `trees` as this machine reads itself. */
 function askHere(
@@ -491,6 +492,7 @@ function askHere(
 					{
 						place: over,
 						standsIn: stoodIn,
+						work: (folder) => looseOnly(exec, folder),
 						journal: appendJourneyByPath,
 						remove: removeMarked,
 						now: Date.now,
@@ -673,7 +675,7 @@ export async function laneBack(
 		held = removalLock(join(work, PASS_LOCK));
 	} catch (error) {
 		return not(
-			`this command can't write ${work} (${oneLine(messageOf(error))}); a command outside any fence can`,
+			`this command can't write ${work} (${oneLine(messageOf(error))}); a command that can write it gives the folder back`,
 		);
 	}
 	if (held === undefined) {
@@ -699,12 +701,15 @@ export async function laneBack(
 					: "the node doesn't say it runs or is parked";
 			},
 			asked: (session) => {
-				const before = askedBackAt(backAt);
-				const kept = typeof before === "string" ? new Map() : before;
+				// A file that doesn't read may name living sessions of other
+				// folders: written anew it would forget them, so it refuses.
+				const kept = askedBackAt(backAt);
+				if (typeof kept === "string") throw new Error(kept);
 				const ids = new Set([...(kept.get(stood) ?? []), session]);
 				writeWhole(
 					backAt,
 					`${JSON.stringify(Object.fromEntries([...kept, [stood, [...ids]]]))}\n`,
+					{ durable: true },
 				);
 			},
 			journal: asking.journal ?? appendJourneyByPath,

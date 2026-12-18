@@ -71,6 +71,7 @@ import {
 	GOES_MARK,
 	notesAloneCleared,
 	quietAgain,
+	quietDayCounted,
 } from "./lane-aside.ts";
 import type { LaneWent } from "./lane-goes.ts";
 import {
@@ -504,24 +505,32 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 	let asideGoneBytes = 0;
 	for (const [at, row] of asides.entries()) {
 		if (ask.asides === undefined || unlisted !== undefined) break;
-		if (row.is === "unnoted") continue;
-		const stoodIn = busy?.has(row.at) === true;
-		if (busy === undefined || (row.is === "waits" && !stoodIn)) continue;
+		if (row.is === "unnoted" || busy === undefined) continue;
 		if ((await mayNot(asideGone)) !== undefined) break;
-		if (stoodIn) {
+		if (busy.has(row.at)) {
 			// Its days begin again from this pass, whether or not they had passed.
 			const unsaid = quietAgain(ask.asides.place, row, began);
 			const came = `kept aside: ${ASIDE_STOOD_IN}, ${unsaid === undefined ? "so its quiet days begin again" : `and its note couldn't be written to begin its quiet days again (${unsaid})`}`;
 			asides[at] = { ...row, came };
 			continue;
 		}
-		const went = await ask.asides.goes(row).catch(
+		// A day this pass found nothing standing in it is counted in its
+		// note, once a calendar day: only counted days make it due.
+		const counted = quietDayCounted(
+			ask.asides.place,
+			row,
+			began,
+			ask.asides.quietMs,
+		);
+		asides[at] = counted;
+		if (counted.is === "waits") continue;
+		const went = await ask.asides.goes(counted).catch(
 			(error: unknown): AsideWent => ({
 				went: false,
 				came: `kept aside: ${oneLine(messageOf(error))}`,
 			}),
 		);
-		asides[at] = { ...row, came: went.came };
+		asides[at] = { ...counted, came: went.came };
 		if (went.went) {
 			asideGone += 1;
 			asideGoneBytes += row.note?.bytes ?? 0;

@@ -570,6 +570,7 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 						{
 							place,
 							standsIn: async () => undefined,
+							work: async () => ({ files: 1, bytes: 4096, repositories: 0 }),
 							journal,
 							remove: (from, name) => removeAll([join(from, name)]),
 							now: () => now,
@@ -581,6 +582,12 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 		});
 		const set = join(place, basename(at.ended));
 		return { ask, place, set, journey };
+	}
+
+	/** Has the note of the room's folder set aside say the passes before counted `days` quiet days. */
+	function countedIs(at: ReturnType<typeof room>, place: string, days: number) {
+		const path = noteAt(place, basename(at.ended));
+		writeFileSync(path, JSON.stringify({ ...noteRead(path), quietDays: days }));
 	}
 
 	it("is set aside whole with its note, and listed so, in place of staying at every pass", async () => {
@@ -616,7 +623,8 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 	it("is listed among the folders set aside at the passes after, and stays until seven days have passed", async () => {
 		const at = room();
 		await lanesPass(passOver(at, MOVED).ask);
-		const { ask, set } = passOver(at, MOVED + QUIET_FOR_MS - 1);
+		const { ask, place, set } = passOver(at, MOVED + QUIET_FOR_MS - 1);
+		countedIs(at, place, 6);
 
 		const passed = await lanesPass(ask);
 
@@ -638,6 +646,7 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 		const at = room();
 		await lanesPass(passOver(at, MOVED).ask);
 		const { ask, place, set, journey } = passOver(at, MOVED + QUIET_FOR_MS);
+		countedIs(at, place, 6);
 
 		const passed = await lanesPass(ask);
 
@@ -655,6 +664,20 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 		expect(readFileSync(ask.listAt, "utf8")).toContain("\tgone: quiet 7 of");
 	});
 
+	it("stays, however old its note, at the first pass after its machine stood stopped: only days a pass counted make it due", async () => {
+		const at = room();
+		await lanesPass(passOver(at, MOVED).ask);
+		const { ask, set } = passOver(at, MOVED + 2 * QUIET_FOR_MS);
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(set)).toBe("there");
+		expect(passed).toMatchObject({ asideStood: 1, asideGone: 0 });
+		expect(readFileSync(ask.listAt, "utf8")).toContain(
+			"quiet 1 of the 7 days it goes after",
+		);
+	});
+
 	it("stays, its quiet days begun again, where a process stands in it as they pass", async () => {
 		const at = room();
 		await lanesPass(passOver(at, MOVED).ask);
@@ -662,6 +685,7 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 		const stood = passOver(at, due);
 
 		await lanesPass({ ...stood.ask, busy: async () => new Set([stood.set]) });
+		countedIs(at, stood.place, 6);
 		const before = await lanesPass(passOver(at, due + QUIET_FOR_MS - 1).ask);
 		const after = await lanesPass(passOver(at, due + QUIET_FOR_MS).ask);
 
