@@ -59,7 +59,7 @@ $knocked
 $knocked
 $knocked
 $held notices are held
-$held his desktop marks him away
+$held he said he was away
 $held his screen is locked
 $held his desktop's keys have been still
 $held his screen is locked

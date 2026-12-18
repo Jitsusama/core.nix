@@ -3195,6 +3195,14 @@ ShellRoot {
         const desktopHeld = now.all.find(row => row.key === "on:waiting:desktop");
         desktopHeld?.verbs();
         desktopHeld?.drawer();
+        // A step into Desktop's list, or into what's on screen, marks nothing: a notice
+        // there is read by Return on it, by dd on it or where it lives, never by where he
+        // rests, so neither row hands the launcher anything to do as it's stepped into
+        // (Launcher.qml's enter; O3RDTN's design of 2026-12-18).
+        expect("a step into Desktop's list or the notices on screen marks none seen",
+            desktopHeld !== undefined && desktopHeld.stepped === undefined
+                && now.onScreenRow().stepped === undefined,
+            JSON.stringify([typeof desktopHeld?.stepped, typeof now.onScreenRow().stepped]));
         const readOf = [...new Set(fieldsRead)].sort();
         expect("Now's rows read of a held notice only what heldSaid says of one",
             desktopHeld !== undefined && readOf.includes("id")
@@ -10235,7 +10243,7 @@ ShellRoot {
             + " and its Return says it goes to its session",
             JSON.stringify(actsOf(chosen)) === JSON.stringify([clears(chosen)])
                 && clearOf(chosen).name === "Clear It" && clearOf(chosen).act === "ending"
-                && clearOf(chosen).refusesWalks === true && row.verbSaid === "go to its session"
+                && clearOf(chosen).refusesWalks === true && row.verbSaid === "go to it"
                 && row.refusesWalks === undefined,
             JSON.stringify([actsOf(chosen), clearOf(chosen)?.name, row.verbSaid]));
         // Its session gone, Return has nowhere to go: the foot says so, and which
@@ -10906,7 +10914,7 @@ ShellRoot {
             + "was, its session told nothing more",
             [back.name, back.saves, back.tells, broughtBack, back.undone, stands(),
                 Sessions.broughtBack.slice(1), Sessions.steeredUnasked.length],
-            ["Bring It Back", "bring back", "back in Needs You \u00b7 u undoes it", before,
+            ["Bring It Back", "back", "back in Needs You \u00b7 u undoes it", before,
                 "back in Later", [false, true, 1, "1"], ["WANTL WANTL question@1 false"], 1]);
         theLauncher.open = true;
         saveOf(inLater()).run();
@@ -10990,7 +10998,7 @@ ShellRoot {
             ["later \u00b7 by you", { label: "Later",
                 value: "by you \u00b7 back when its owner says something new, or with ss" },
                 true, "Bring It Back",
-                "bring back", "back in Needs You \u00b7 u undoes it", "back in Later",
+                "back", "back in Needs You \u00b7 u undoes it", "back in Later",
                 [["back", "Sign In"], ["notNow", "Sign In"]], null]);
         WaitingOnYou.later = [];
         WaitingOnYou.worded = [];

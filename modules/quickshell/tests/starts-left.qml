@@ -123,7 +123,7 @@ QtObject {
         Expect.same("one he hasn't been at says none",
             StartsLeft.thereSaid(leftBar, starts, "13:10"), "");
         Expect.same("and its Return says what going there ends",
-            starts.leftGoes, "go to it, and it's read");
+            starts.leftGoes, "go to it, read");
 
         // Go To that finds nobody at a cell left says which of three ends it came to.
         const machine = written().find(one => one.id === "agents:machine")?.said ?? {};

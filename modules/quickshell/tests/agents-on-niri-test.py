@@ -150,8 +150,9 @@ DOZEN = (
 )  # fmt: skip
 # What making a cell's row makes: the row, and its Return, an act of the shell's own.
 ROW_AND_RETURN = 2
-# Past the two seconds a session's drawer kept on its row once took to tell its answer read:
-# a shell that still read by a stay would have said so by then.
+# Past the two seconds a session's drawer kept on its row, or its answer shown under its
+# Talk's field, once took to tell its answer read: a shell that still read by a stay would
+# have said so by then.
 PAST_A_STAY = 2.5
 # The pointer's stops down the launcher's card, close enough that it passes over every row.
 POINTER_STOPS = 24
@@ -1333,6 +1334,31 @@ def talk_cleared(shell: Shell) -> None:
     shell.launcher_until(lambda shown: shown["typed"] == "")
 
 
+def heard_by_return_alone(shell: Shell, talk: Path) -> None:
+    """Hold that an answer shown under Talk's field is heard by his Return on it and no stay.
+
+    Shown two seconds it was once told read, with no key of his. Now it stays unheard however
+    long it's shown; picked by j in normal, its foot says what Return does to it, and his
+    Return hears it, which the daemon says in the talk's file, and lets the pick go.
+    """
+    time.sleep(PAST_A_STAY)
+    assert '"stage":"read"' not in talk.read_text(), talk.read_text()
+    shell.normal()
+    shell.send_chars("j")
+    shell.launcher_until(
+        lambda shown: (
+            shown["talkPicked"] == 0
+            and "\u21b5 heard" in [said.replace("\xa0", " ") for said in shown["hints"]]
+        )
+    )
+    shell.send_key("ret")
+    deadline = time.monotonic() + 10
+    while '"stage":"read"' not in talk.read_text():
+        assert time.monotonic() < deadline, talk.read_text()
+        time.sleep(0.1)
+    shell.launcher_until(lambda shown: shown["talkPicked"] == -1)
+
+
 def read_whole(shell: Shell, words: str, answer: str, shoot: Callable[[str], None]) -> None:
     """Pick the newest talk under Talk's field, and hold that its drawer says it whole.
 
@@ -1370,7 +1396,9 @@ def test_a_talk_shows_under_its_field_sent_then_waiting_then_answered(
     Talk opened over empty rows and said nothing once sent (Joel at 19:30 on 2026-11-13: "no
     feedback, they need to feel more like the void"). Before any talk the card is the field
     and its foot alone; his words then stand with sent, then delivered as the session's row
-    says it, and its answer in their place, which is told read once shown two seconds. How
+    says it, and its answer in their place. Shown there, the answer is heard by no stay: only
+    his Return on it, picked under the field, tells its session he read it, under a foot that
+    says so (2026-12-18, the person: "some just hovering over them marks them as read"). How
     each stage reads is tests/talk-line.qml's.
     """
     words, answer = "is the tide in yet", "Rising, and full by six."
@@ -1424,11 +1452,7 @@ def test_a_talk_shows_under_its_field_sent_then_waiting_then_answered(
             lambda shown: standing(shown) == (1, words, "", "", [answer], "Listening Quest")
         )
         shoot("talk-answered")
-        # Shown while it's open, the answer is heard, which the daemon says in its file.
-        deadline = time.monotonic() + 10
-        while '"stage":"read"' not in talk.read_text():
-            assert time.monotonic() < deadline, talk.read_text()
-            time.sleep(0.1)
+        heard_by_return_alone(shell, talk)
         read_whole(shell, words, answer, shoot)
     finally:
         if talk is not None:
@@ -8675,7 +8699,7 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
         shell.launcher_until(lambda shown: "Panel Quest" in shown["rows"])
         shell.normal()
         shell.down_to("Panel Quest")
-        shell.launcher_until(foot_tells("ss bring back"))
+        shell.launcher_until(foot_tells("ss back"))
         shell.send_chars("ss")
         # Its row dims where it stood, or with Later's last row gone the launcher steps out.
         shell.launcher_until(

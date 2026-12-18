@@ -1700,11 +1700,10 @@ QtObject {
                 "sessions: rang the want bell for \"a/b\" (a want)",
                 "sessions: rang the want bell for \"a/b\" (a want)",
                 "sessions: rang the want bell for \"a/b\" (ask)",
-                `sessions: held the want bell for ${heldWord} (${heldWord}), since his desktop `
-                    + "marks him away",
-                "sessions: held the want bell for \"a/b\" (a want), since his desktop marks him "
-                    + "away",
-                "sessions: held the want bell for \"a/b\" (ask), since his desktop marks him away",
+                `sessions: held the want bell for ${heldWord} (${heldWord}), since he said he `
+                    + "was away",
+                "sessions: held the want bell for \"a/b\" (a want), since he said he was away",
+                "sessions: held the want bell for \"a/b\" (ask), since he said he was away",
                 `sessions: ${heldWord}'s viewer waited on no more, as no sessions kitty took it`,
                 `sessions: ${heldWord}'s place not told focused as its wait ended, behind an empty `
                     + "workspace and window 92 and window 93",
@@ -2678,7 +2677,7 @@ QtObject {
         // the two sounds can be counted.
         const set = { wants: "bell.oga", answered: "answer.oga" };
         const reply = { kind: "question", answer: true };
-        const sinceAway = ", since his desktop marks him away";
+        const sinceAway = ", since he said he was away";
         const sinceStill = ", since his desktop's keys have been still";
         const sinceQuiet = ", since notices are held";
         const sinceLocked = ", since his screen is locked";

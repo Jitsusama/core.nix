@@ -291,9 +291,10 @@ in
     ];
   };
 
-  # On a For You entry the foot names Return with its whole word, dd and ss as
-  # niri shows the launcher at 1.5 and 2, where a look's foot named no way to
-  # save it and then none to clear it
+  # On a For You entry the foot names Return with what comes of it, dd and ss
+  # as niri shows the launcher at 1.5 and 2, where a look's foot named no way
+  # to save it and then none to clear it, and at 2.25, where the three have no
+  # room beside the marks and the marks give way to them
   # (modules/quickshell/tests/for-you-foot-on-niri-test.py). It reads the real
   # foot, in the theme's own face on a screen 1280 across, since which keys
   # give way in what order is held in Qt's own engine

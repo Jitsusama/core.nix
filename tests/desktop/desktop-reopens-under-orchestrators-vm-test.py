@@ -1701,7 +1701,7 @@ SHELL_KEEPS = "~/.local/state/quickshell/by-shell/*/agents-starts-left.json"
 # The cell left SPROUT as the shells' files hold it.
 LEFT_KEPT = '[.[][] | select(.address == "SPROUT")]'
 # What the foot says Return on its row does, and its row's key as the journal quotes it.
-LEFT_GOES = "go to it, and it's read"
+LEFT_GOES = "go to it, read"
 LEFT_ROW = '"on:waiting:started:SPROUT"'
 
 

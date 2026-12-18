@@ -5,8 +5,9 @@ shell launcher_on_niri.py starts once a run. The nested screen is 1280 by 800, s
 launcher has its whole 680 across and at 2 only what a screen 640 wide leaves it, which are the
 two rooms the foot was read in when it named no way to save a look at 1.5 and no way to clear one
 at 2 (2026-12-18). A thing is read only by a key whose foot said it would be, so on an entry the
-foot keeps, short of room, Return with its whole word, then dd's, then ss's, and makes the room
-for the three where one line of its own has none. Which keys give way in what order is
+foot keeps, short of room, Return with its verb and what comes of it, then dd's, then ss's, and
+the facts' marks give way to those three where they still lack room, which a screen 569 across
+at 2.25 leaves them. Which keys give way in what order, and which marks, is
 modules/quickshell/tests/answers/foot.js's, in Qt's own engine; here the real foot is read, in the
 theme's own face, since only it says how wide the words are.
 """
@@ -30,9 +31,12 @@ if TYPE_CHECKING:
 
 # Where the harness leaves a look, a file each (launcher/Looks.js).
 LOOKS = Path(os.environ["XDG_STATE_HOME"]) / "pi/agentic-harness.pi/looks"
-# What a look that only shows keeps on its foot whatever the room: what Return does and ends, the
-# key that clears it and the key that saves it for later (launcher/words/on.json).
-LOOK_KEEPS = ["\u21b5 open, and it's seen", "dd clear", "ss later"]
+# What a look that only shows keeps on its foot whatever the room, Return first as the launcher
+# tells its keys: what Return does and ends, the key that clears it and the key that saves it for
+# later (launcher/words/on.json).
+LOOK_KEEPS = ["\u21b5 open, seen", "dd clear", "ss later"]
+# The way to every key, the first to give way of those an entry keeps past the rest.
+KEYS = "Space ? keys"
 
 
 @pytest.fixture(scope="module")
@@ -64,13 +68,21 @@ def hints(shown: Json) -> list[str]:
     return [said.replace("\xa0", " ") for said in shown["hints"]]
 
 
-@pytest.mark.parametrize("scale", ["1.5", "2"])
-def test_a_looks_foot_keeps_return_clear_and_later(shell: Shell, look: str, scale: str) -> None:
-    """On a look's row at 1.5 and at 2 the foot names Return's whole word, dd clear and ss later.
+@pytest.mark.parametrize(
+    ("scale", "keeps", "marks_gone"),
+    [("1.5", [*LOOK_KEEPS, KEYS], 0), ("2", LOOK_KEEPS, 0), ("2.25", LOOK_KEEPS, 1)],
+)
+def test_a_looks_foot_keeps_return_clear_and_later(
+    shell: Shell, look: str, scale: str, keeps: list[str], marks_gone: int
+) -> None:
+    """On a look's row the foot names Return and what comes of it, dd clear and ss later.
 
     At 1.5 Return said only "open"; at 2 it named Return, - up and Space ?, and neither dd nor
-    ss (2026-12-18, the person: "not all things react to a dd"). The link opens For You on the
-    look's row whichever menu holds it, so the case stands as For You's rows are laid out anew.
+    ss (2026-12-18, the person: "not all things react to a dd"). Now every other key gives way
+    first, Space ? the last of them, and no mark does while the three have room; at 2.25 they
+    have none beside the marks, which then give way to them, and to no key besides. The link
+    opens For You on the look's row whichever menu holds it, so the case stands as For You's
+    rows are laid out anew.
     """
     shell.as_account(f"niri msg output winit scale {scale}")
     try:
@@ -83,7 +95,9 @@ def test_a_looks_foot_keeps_return_clear_and_later(shell: Shell, look: str, scal
         # What a link opens drops every key for a moment (Prompt.qml's linkQuiet), Escape too.
         time.sleep(launcher_on_niri.LINK_QUIET + 0.1)
         shell.normal()
-        shell.launcher_until(lambda shown: set(LOOK_KEEPS) <= set(hints(shown)))
+        shell.launcher_until(
+            lambda shown: hints(shown) == keeps and min(shown["keysRoom"]["gone"], 1) == marks_gone
+        )
     finally:
         shell.close_launcher()
         shell.as_account("niri msg output winit scale 1")

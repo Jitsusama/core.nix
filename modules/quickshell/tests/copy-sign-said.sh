@@ -35,13 +35,13 @@ $showed "ALSO33" copied 12 bytes
 $showed $night 12 bytes
 $showed "HULL22" copied 40 bytes
 clipboard: the sign that "HULL22" copied 40 bytes went unseen, no frame of it said shown
-$dropped his desktop marks him away
+$dropped he said he was away
 $dropped his screen is locked
 $dropped a call is on
 $dropped his screen is shared
 $dropped his screen is shared
 $showed $night 12 bytes
-$dropped his desktop marks him away
+$dropped he said he was away
 $dropped a call is on
 $address
 $address

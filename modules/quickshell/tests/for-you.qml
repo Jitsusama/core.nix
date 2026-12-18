@@ -240,7 +240,7 @@ QtObject {
         const ran = [];
         const run = name => () => ran.push(name);
         const save = { name: "Save It for Later", command: "snooze", run: run("save") };
-        const back = { name: "Bring It Back", command: "snooze", saves: "bring back",
+        const back = { name: "Bring It Back", command: "snooze", saves: "back",
             back: true, tells: "back in Needs You", run: run("back") };
         const go = { name: "Go To", command: "buffer", run: run("go") };
         const named = { saves: () => ({ name: "By Name", run: run("named") }) };
@@ -250,8 +250,8 @@ QtObject {
                 Later.saveOf({}, [go]), Later.saveOf({}, [{ command: "snooze" }])],
             [save, save, "By Name", null, null]);
         expect("the foot says a save's own word for s, else its verb",
-            [Later.savesSaid(save, "later"), Later.savesSaid(back, "back")],
-            ["later", "bring back"]);
+            [Later.savesSaid(save, "later"), Later.savesSaid(back, "bring")],
+            ["later", "back"]);
         const rows = [{ at: 0, row: {} }, { at: 1, row: save }, { at: 2, row: named }];
         expect("over rows taken, each one's save with its place, rows with none left out",
             Later.savesIn(rows, () => [go]).map(one => [one.at, one.action.name]),

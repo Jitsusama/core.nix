@@ -5,7 +5,7 @@
 # handed over again with no word of a window while the walk has it queued to open none is
 # said to open none, as the walk has it, and no other is said left by the walk, queued or
 # begun; and one handed over to open no window that's parked here is said woken as it is,
-# its window with it; and a want's bell is said held each time his desktop marks him away,
+# its window with it; and a want's bell is said held each time he has said he's away,
 # held by other words each time his keys alone have been an hour still with his mark saying
 # here, the two counted apart and in sum, and rung each time neither holds, ten still
 # minutes among them; and an answer he didn't wait for is said sounded and held by words of
@@ -87,8 +87,8 @@ heard "a hand-over's word to open none left, for the one above and no other" 1 \
 # the mark's words are the ones said. The session's presence says no want
 # through these, as one a pace behind the daemon's record does, so each
 # line's kind is the record's, a question.
-heard "the want bell held each time his desktop marks him away" 3 \
-  "sessions: held the want bell for LIVE01 (question), since his desktop marks him away"
+heard "the want bell held each time he has said he's away" 3 \
+  "sessions: held the want bell for LIVE01 (question), since he said he was away"
 # Once as it was first heard, his keys an hour still from this run's
 # start, and once with his mark saying here and his keys still again.
 heard "the want bell held each time his keys alone are an hour still" 2 \
@@ -205,7 +205,7 @@ heard "an ask he cleared said back, asking something new" 1 \
 heard "the ask Agents' row held said carried into Later as saved" 1 \
   "launcher: 1 ask taken out earlier by dd on Agents' row is carried into Later as saved"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
-  "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
+  "sessions: held the want bell for LIVE01 (approval), since he said he was away"
 heard "the want bell held for a call held for him, his keys an hour still" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop's keys have been still"
 # An answer he didn't wait for is said by its own words, sounded and held,
@@ -213,14 +213,14 @@ heard "the want bell held for a call held for him, his keys an hour still" 1 \
 # (counted with the question's rings above).
 heard "an answer he didn't wait for sounded in the bell's place, him marked here" 1 \
   "sessions: sounded an answer for LIVE01, in the want bell's place"
-heard "the answer's sound held while his desktop marks him away" 1 \
-  "sessions: held the answer's sound for LIVE01, since his desktop marks him away"
+heard "the answer's sound held while he has said he's away" 1 \
+  "sessions: held the answer's sound for LIVE01, since he said he was away"
 heard "the answer's sound held while his keys alone are an hour still" 1 \
   "sessions: held the answer's sound for LIVE01, since his desktop's keys have been still"
 # Every sound held, by which away, whatever it was for: the rows above
 # and no other.
 heard "a sound held by his mark, the five above and no other" 5 \
-  ", since his desktop marks him away"
+  ", since he said he was away"
 heard "a sound held by an hour of still keys, the four above and no other" 4 \
   ", since his desktop's keys have been still"
 # A want the daemon says rings that rang for nothing here says why, so a
