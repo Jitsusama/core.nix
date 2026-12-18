@@ -6,7 +6,8 @@
 //! Each mark is asked of the disk once for the look too, a machine's own
 //! marks listed once among them. The judgement is made for each pair, each
 //! pair is answered as it is asked alone, and nothing read, a read that
-//! failed among it, outlives the look.
+//! failed among it, outlives the look, but what a README that stands
+//! as it stood said of keeping its documents home.
 
 use super::*;
 
@@ -559,12 +560,18 @@ fn a_look_reads_the_quests_as_they_stand_then() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let places = kept(dir.path());
     let asked = [("tern", DEEPER), ("osprey", DEEPER)];
+    // Whether a quest keeps its documents home is read of a README
+    // that stood a while only once, so it is held to neither look.
+    let read = || -> Vec<String> {
+        let mark = |read: &String| read.starts_with("home ");
+        noted().into_iter().filter(|read| !mark(read)).collect()
+    };
     counted::reads();
     assert_eq!(look(&places, &asked), [true, false]);
-    let first = noted();
+    let first = read();
     assert_eq!(look(&places, &asked), [true, false]);
     assert_eq!(
-        noted(),
+        read(),
         first,
         "the next look reads each quest anew, nothing kept from the last"
     );
@@ -580,6 +587,54 @@ fn a_look_reads_the_quests_as_they_stand_then() {
         look(&places, &asked),
         [true, true],
         "and a machine given the quest since reaches what hangs under it"
+    );
+}
+
+// A node at rest read every quest's README whole at each round its
+// links judged in, to say of its mark what it said the round
+// before. What a README says of keeping its documents home stands
+// by the file's stamp once the file has stood a moment, so the
+// looks after open it no more; one written since is read at the
+// next look, and it alone.
+#[test]
+fn a_readme_that_stands_as_it_stood_is_read_for_its_mark_by_no_later_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let asked = [("tern", DEEPER), ("osprey", DEEPER)];
+    let marks_read = || -> Vec<String> {
+        let mark = |read: &String| read.starts_with("home ");
+        noted().into_iter().filter(mark).collect()
+    };
+    counted::reads();
+    let ends = std::time::Instant::now() + Duration::from_secs(60);
+    let mut read = vec!["no look made".to_owned()];
+    while !read.is_empty() && std::time::Instant::now() < ends {
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(
+            look(&places, &asked),
+            [true, false],
+            "each look judges as the first did"
+        );
+        read = marks_read();
+    }
+    assert!(
+        read.is_empty(),
+        "a README nothing wrote since it was made is still read for its mark: {read:?}"
+    );
+    std::fs::write(
+        places.record(UNDER).join("README.md"),
+        format!("---\nparent: {GIVEN}\ndocuments: home\n---\n"),
+    )
+    .expect("its README written");
+    assert_eq!(
+        look(&places, &asked),
+        [false, false],
+        "a README marked since is read at the next look, and keeps home what is under it"
+    );
+    assert_eq!(
+        marks_read(),
+        [format!("home {UNDER}")],
+        "and it alone is read for its mark"
     );
 }
 
