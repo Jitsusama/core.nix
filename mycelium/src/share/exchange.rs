@@ -15289,6 +15289,7 @@ mod tests {
     mod failed_named;
     mod gift_named_next;
     mod given_read_once;
+    mod held_already;
     mod known_there;
     mod laid_before;
     mod made_here;

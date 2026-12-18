@@ -1,0 +1,169 @@
+//! A copy the machine that made a worker sends or names that the
+//! worker holds already, a worker beside it having brought the text
+//! first: what the worker says of it, so that machine reads the
+//! file as held there, and what it says to no other end.
+
+use super::beside_record::{
+    NOTES, attached, lacked_by_tern, link_home, made_two, notes_held, talk_beside, told_by,
+};
+use super::*;
+
+/// What `to` answers as it hears each of `says`, none of it passed
+/// on: what it asks stays on its way.
+fn heard_each(says: Vec<Say>, to: &mut Exchange) -> Vec<Say> {
+    let mut back = Vec::new();
+    for say in says {
+        back.extend(to.hear(say).expect("it hears"));
+    }
+    back
+}
+
+/// What `two` answers to all `one` says at a look made now
+/// ([`heard_each`]).
+fn asked_at_a_look(one: &mut Exchange, two: &mut Exchange) -> Vec<Say> {
+    one.watch.hear_anything();
+    heard_each(one.look().expect("it looks"), two)
+}
+
+/// Whether `says` ask for the file kept as `key`.
+fn asks_for(says: &[Say], key: &str) -> bool {
+    let asks = |say: &Say| matches!(say, Say::Want { file, .. } if file == key);
+    says.iter().any(asks)
+}
+
+/// How many files `says` say an end holds.
+fn said_held(says: &[Say]) -> usize {
+    let held = |say: &Say| match say {
+        Say::Holds { files, .. } => files.len(),
+        _ => 0,
+    };
+    says.iter().map(held).sum()
+}
+
+/// One more text than two rounds of asks take: with a round on its
+/// way and a round gone unanswered, one still waits its turn.
+const TEXTS: usize = 2 * ASKED_AT_ONCE + 1;
+
+/// The paths of the texts, in the order they are asked for.
+fn texts() -> Vec<String> {
+    (0..TEXTS)
+        .map(|at| format!("attachments/text-{at:02}.md"))
+        .collect()
+}
+
+/// The word of `machine` that it holds each of `keys` of [`QUEST`]
+/// as its ledger holds it now.
+fn named_by(machine: &Machine, keys: &[String]) -> Say {
+    let ledger = machine.places.ledgers().read(QUEST).expect("its ledger");
+    let held = |key: &String| (key.clone(), ledger.state_of(key));
+    Say::Holds {
+        quest: QUEST.to_owned(),
+        files: keys.iter().map(held).collect(),
+    }
+}
+
+// Seen as a machine was emptied: the machine its sessions went to
+// was given their hyphae, and took most files of each from the
+// worker they left a moment before the maker's own copy of each
+// came. That copy changed nothing there, so nothing was said of it,
+// and a wait on the maker for a hypha to reach that machine gave up
+// with all but a few of its files read as lacking.
+#[test]
+fn a_body_the_maker_sends_of_a_text_the_worker_beside_brought_first_is_said_held() {
+    let (osprey, skiff, tern) = made_two(true);
+    let (mut near, mut far) = link_home(&osprey, &tern);
+    talk(&mut near, &mut far);
+    skiff.write(NOTES, "written on skiff\n");
+    told_by(&osprey, &skiff);
+    let asked = asked_at_a_look(&mut near, &mut far);
+    let key = format!("record/{NOTES}");
+    assert!(
+        asks_for(&asked, &key),
+        "the control: tern asks osprey for the text osprey took from skiff"
+    );
+    talk_beside(&mut beside(&skiff, &tern));
+    assert_eq!(
+        (tern.read(NOTES).as_deref(), notes_held(&tern)),
+        (Some("written on skiff\n"), notes_held(&osprey)),
+        "the control: skiff brought the text first, at the version osprey made"
+    );
+
+    let sent = heard_each(asked, &mut near);
+    let said = heard_each(sent, &mut far);
+    assert_eq!(
+        (said_held(&said), files_named(&said)),
+        (1, BTreeSet::from([(QUEST.to_owned(), key)])),
+        "osprey's body changes nothing on tern, which says once that it holds the text"
+    );
+    let back = heard_each(said, &mut near);
+    assert!(back.is_empty(), "and osprey answers that with nothing");
+    talk(&mut near, &mut far);
+    assert_eq!(
+        lacked_by_tern(&osprey),
+        Vec::<String>::new(),
+        "so a wait on osprey reads tern as holding the text"
+    );
+    let laid = attached(&osprey);
+    assert_eq!(laid, ["notes.md"], "and osprey lays no copy beside its own");
+}
+
+// A file named again is asked no more where this end holds that
+// text by then, and its turn to be asked is let go: no body of it
+// comes, so nothing answers one, and no look finds a file the
+// maker's word left as it was.
+#[test]
+fn a_text_the_maker_names_again_is_said_held_where_its_ask_waited_or_went_unanswered() {
+    let (osprey, skiff, tern) = made_two(true);
+    let (mut near, mut far) = link_home(&osprey, &tern);
+    let names = texts();
+    let keys: Vec<String> = names.iter().map(|name| format!("record/{name}")).collect();
+    for name in &names {
+        osprey.write(name, "written on osprey\n");
+    }
+    talk(&mut near, &mut far);
+    told_by(&osprey, &skiff);
+    for name in &names {
+        skiff.write(name, "written again on skiff\n");
+    }
+    told_by(&osprey, &skiff);
+    asked_at_a_look(&mut near, &mut far);
+    far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+    let on_its_way: Vec<String> = far.wanted.keys().map(|(_, key)| key.clone()).collect();
+    let lapsed: Vec<String> = far.unanswered.iter().map(|(_, key)| key.clone()).collect();
+    let queued = far.to_want.get(QUEST).map_or(0, BTreeSet::len);
+    assert_eq!(
+        (lapsed.len(), on_its_way.len(), queued),
+        (ASKED_AT_ONCE, ASKED_AT_ONCE, 1),
+        "the control: a round of tern's asks went unanswered, a round is on its way, one waits"
+    );
+    let first: Vec<String> = lapsed.into_iter().take(1).collect();
+    heard_each(vec![named_by(&osprey, &first)], &mut far);
+    far.watch.hear_anything();
+    let looked = far.look().expect("tern looks");
+    assert_eq!(
+        said_held(&looked),
+        0,
+        "the control: named again while tern still lacks it, a text is said by no look"
+    );
+    talk_beside(&mut beside(&skiff, &tern));
+    let brought = |name: &&String| tern.read(name).as_deref() == Some("written again on skiff\n");
+    assert_eq!(
+        (names.iter().filter(brought).count(), named_by(&tern, &keys)),
+        (TEXTS, named_by(&osprey, &keys)),
+        "the control: skiff brought every text first, at the version osprey made"
+    );
+
+    let asked = heard_each(vec![named_by(&osprey, &keys)], &mut far);
+    assert_eq!(
+        files_named(&asked),
+        BTreeSet::new(),
+        "the control: named again, the texts tern holds by now are asked no more"
+    );
+    talk(&mut near, &mut far);
+    assert_eq!(
+        lacked_by_tern(&osprey),
+        on_its_way,
+        "tern's next look says each text whose ask waited or went unanswered, and \
+         leaves to their bodies those whose asks are on their way"
+    );
+}

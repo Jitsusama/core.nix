@@ -6,12 +6,12 @@
 use super::*;
 
 /// The key and the path of the file these cases write.
-const NOTES: &str = "attachments/notes.md";
+pub(super) const NOTES: &str = "attachments/notes.md";
 
 /// The maker's end and a worker's of a link between them: osprey's
 /// as of a worker it made, the worker's as made by it over a link a
 /// pinned key proved.
-fn link_home(maker: &Machine, worker: &Machine) -> (Exchange, Exchange) {
+pub(super) fn link_home(maker: &Machine, worker: &Machine) -> (Exchange, Exchange) {
     let mut near = maker.exchange(worker).for_worker();
     near.made = Made::ByThisEnd;
     (near, worker.exchange(maker).made(Made::ByTheOther, true))
@@ -19,7 +19,7 @@ fn link_home(maker: &Machine, worker: &Machine) -> (Exchange, Exchange) {
 
 /// The maker's end and a worker's, talking as a link begun now
 /// would until neither has more to say.
-fn told_by(maker: &Machine, worker: &Machine) {
+pub(super) fn told_by(maker: &Machine, worker: &Machine) {
     let (mut near, mut far) = link_home(maker, worker);
     talk(&mut near, &mut far);
 }
@@ -29,7 +29,7 @@ fn told_by(maker: &Machine, worker: &Machine) {
 /// only to read, as `tern_writes` says. Each worker has talked with
 /// osprey once, so each holds the quest and osprey's word of the
 /// other, and osprey says nothing after.
-fn made_two(tern_writes: bool) -> (Machine, Machine, Machine) {
+pub(super) fn made_two(tern_writes: bool) -> (Machine, Machine, Machine) {
     let osprey = Machine::new("osprey");
     let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
     shared(&osprey, QUEST, "# Shared\n");
@@ -50,12 +50,12 @@ fn made_two(tern_writes: bool) -> (Machine, Machine, Machine) {
 
 /// Skiff and tern talk over their own link until neither has more
 /// to say, on ends that live as long as the link would.
-fn talk_beside(ends: &mut (Exchange, Exchange)) {
+pub(super) fn talk_beside(ends: &mut (Exchange, Exchange)) {
     talk(&mut ends.0, &mut ends.1);
 }
 
 /// The names in the folder [`NOTES`] lies in, on `machine`.
-fn attached(machine: &Machine) -> Vec<String> {
+pub(super) fn attached(machine: &Machine) -> Vec<String> {
     let folder = machine.places.quests.join(QUEST).join("attachments");
     let names = fs::read_dir(folder).expect("the folder").flatten();
     let mut names: Vec<String> = names
@@ -235,7 +235,7 @@ fn a_text_taken_from_the_worker_beside_is_said_to_the_maker_only_once_the_maker_
 /// The files of [`QUEST`] osprey holds that tern, as osprey last
 /// heard it, lacks at osprey's versions: what a wait on osprey for
 /// the quest to reach tern reads and names as lacking.
-fn lacked_by_tern(osprey: &Machine) -> Vec<String> {
+pub(super) fn lacked_by_tern(osprey: &Machine) -> Vec<String> {
     let here = crate::share::reached::holds_here(&osprey.places, QUEST, "osprey")
         .expect("what osprey holds");
     let ledger = osprey.places.ledgers().read(QUEST).expect("its ledger");
@@ -245,7 +245,7 @@ fn lacked_by_tern(osprey: &Machine) -> Vec<String> {
 }
 
 /// What `machine`'s ledger holds of [`NOTES`].
-fn notes_held(machine: &Machine) -> State {
+pub(super) fn notes_held(machine: &Machine) -> State {
     let ledger = machine.places.ledgers().read(QUEST).expect("its ledger");
     ledger.state_of(&format!("record/{NOTES}"))
 }
